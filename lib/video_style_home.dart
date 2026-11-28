@@ -19026,30 +19026,50 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
             onTap: () => _settle(velocity: _open.value > .5 ? 400 : -400),
             child: SizedBox(
               width: double.infinity,
-              height: 22,
+              height: 34,
               child: Center(
                 child: AnimatedBuilder(
                   animation: _open,
-                  builder: (_, __) => Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 38,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: _riderBorder(context),
-                          borderRadius: BorderRadius.circular(9),
+                  builder: (_, __) {
+                    final open = _open.value > .5;
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: _riderBorder(context),
+                            borderRadius: BorderRadius.circular(9),
+                          ),
                         ),
-                      ),
-                      Icon(
-                        _open.value > .5
-                            ? Icons.keyboard_arrow_down_rounded
-                            : Icons.keyboard_arrow_up_rounded,
-                        size: 16,
-                        color: _riderMuted(context),
-                      ),
-                    ],
-                  ),
+                        const SizedBox(height: 3),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              open
+                                  ? Icons.keyboard_arrow_down_rounded
+                                  : Icons.keyboard_arrow_up_rounded,
+                              size: 15,
+                              color: _riderMuted(context),
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              open
+                                  ? 'Desliza hacia abajo para ocultar'
+                                  : 'Desliza hacia arriba para ver más',
+                              style: TextStyle(
+                                color: _riderMuted(context),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
