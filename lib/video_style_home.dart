@@ -5683,10 +5683,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
     final latLng = '$latitude,$longitude';
     final appUri = Uri.parse('waze://?ll=$latLng&navigate=yes');
-    final webUri = Uri.https(
-      'waze.com',
-      '/ul',
-      {'ll': latLng, 'navigate': 'yes'},
+    // La coma de «lat,lng» va literal: con Uri.https se codifica como %2C y
+    // Waze web no la interpreta como coordenadas.
+    final webUri = Uri.parse(
+      'https://waze.com/ul?ll=$latLng&navigate=yes&zoom=17',
     );
     try {
       if (await canLaunchUrl(appUri)) {
@@ -9003,10 +9003,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
 
     final latLng = '${target.latitude},${target.longitude}';
     final appUri = Uri.parse('waze://?ll=$latLng&navigate=yes');
-    final webUri = Uri.https(
-      'waze.com',
-      '/ul',
-      {'ll': latLng, 'navigate': 'yes'},
+    // La coma de «lat,lng» va literal: con Uri.https se codifica como %2C y
+    // Waze web no la interpreta como coordenadas.
+    final webUri = Uri.parse(
+      'https://waze.com/ul?ll=$latLng&navigate=yes&zoom=17',
     );
 
     try {
