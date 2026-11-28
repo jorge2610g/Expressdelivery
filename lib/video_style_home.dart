@@ -19365,6 +19365,8 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
                     ),
                   ),
                 ],
+                const SizedBox(width: 10),
+                _TripWazeTile(onTap: onMap),
               ],
             ),
           ),
@@ -19419,12 +19421,6 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
               ),
             ),
           ],
-          const SizedBox(height: 12),
-          _TripActionButton(
-            icon: Icons.navigation_rounded,
-            label: 'Waze',
-            onTap: onMap,
-          ),
           if (onCancel != null) ...[
             const SizedBox(height: 10),
             SizedBox(
@@ -19453,6 +19449,43 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
         ],
       ),
     ),
+    );
+  }
+}
+
+class _TripWazeTile extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _TripWazeTile({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    const wazeColor = Color(0xFF0B7FA8);
+    return Material(
+      color: const Color(0xFF33CCFF).withValues(alpha: .16),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.navigation_rounded, size: 20, color: wazeColor),
+              SizedBox(height: 2),
+              Text(
+                'Waze',
+                style: TextStyle(
+                  color: wazeColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
