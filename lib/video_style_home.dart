@@ -6184,15 +6184,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 'emergency' => .48,
                 _ => .52,
               };
-        // Con un viaje activo la tarjeta arranca cerrada (compacta) para no
-        // tapar el mapa; el pasajero la arrastra hacia arriba para ver todo.
-        final activePassengerPanelCollapsed = data?.activeTrip != null
-            ? switch (activePassengerStatus) {
-                'driver_waiting' || 'passenger_on_way' => .42,
-                'emergency' => .40,
-                _ => .27,
-              }
-            : activePassengerPanelFraction;
         final passengerSetupFlow = destination != null &&
             data?.openRide == null &&
             data?.activeTrip == null &&
@@ -6613,17 +6604,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                         : (compactSearching
                                     ? 'passenger-searching-'
                                     : 'passenger-home-') +
-                                panelRevision.toString() +
-                            (hasActivePassengerService
-                                ? '-$activePassengerStatus'
-                                : ''),
+                                panelRevision.toString(),
                   ),
                   initialChildSize: hasPassengerOffers
                       ? .72
                       : (compactSearching || submittingRide)
                           ? .36
                           : hasActivePassengerService
-                              ? activePassengerPanelCollapsed
+                              ? activePassengerPanelFraction
                               : destination == null
                                   ? homePanelFraction
                                   : routeConfirmed
@@ -6634,7 +6622,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                       : (compactSearching || submittingRide)
                           ? .36
                           : hasActivePassengerService
-                              ? activePassengerPanelCollapsed
+                              ? activePassengerPanelFraction
                               : destination == null
                                   ? homePanelFraction
                                   : routeConfirmed
@@ -6653,22 +6641,12 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                                       : confirmRouteFraction,
                   snap: compactSearching ||
                       submittingRide ||
-                      hasPassengerOffers ||
-                      (hasActivePassengerService &&
-                          activePassengerPanelCollapsed <
-                              activePassengerPanelFraction),
+                      hasPassengerOffers,
                   snapSizes: hasPassengerOffers
                       ? const [.52, .72, .92]
                       : (compactSearching || submittingRide)
                           ? const [.36, .42, .68]
-                          : (hasActivePassengerService &&
-                                  activePassengerPanelCollapsed <
-                                      activePassengerPanelFraction)
-                              ? [
-                                  activePassengerPanelCollapsed,
-                                  activePassengerPanelFraction,
-                                ]
-                              : null,
+                          : null,
                   builder: (context, scrollController) {
                     if (initialLoading) {
                       return _PassengerInitialPanel(
@@ -18745,6 +18723,9 @@ class _PassengerActiveTripCard extends StatefulWidget {
 }
 
 class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
+  // La tarjeta arranca cerrada para no tapar el mapa; se abre al tocar o
+  // arrastrar la barra de arriba.
+  bool _expanded = false;
   Map<String, dynamic>? partnerIdentity;
   Map<String, dynamic> get trip => widget.trip;
   Map<String, dynamic>? get driver => widget.driver;
@@ -19007,6 +18988,41 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _expanded = !_expanded),
+            onVerticalDragEnd: (d) {
+              final v = d.primaryVelocity ?? 0;
+              if (v < -80 && !_expanded) setState(() => _expanded = true);
+              if (v > 80 && _expanded) setState(() => _expanded = false);
+            },
+            child: SizedBox(
+              width: double.infinity,
+              height: 22,
+              child: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 38,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: _riderBorder(context),
+                        borderRadius: BorderRadius.circular(9),
+                      ),
+                    ),
+                    Icon(
+                      _expanded
+                          ? Icons.keyboard_arrow_down_rounded
+                          : Icons.keyboard_arrow_up_rounded,
+                      size: 16,
+                      color: _riderMuted(context),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
           // Vista compacta: siempre visible y deja ver el mapa.
           Row(
             children: [
@@ -19117,7 +19133,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
               const SizedBox(width: 7),
               Expanded(
                 child: _TripQuickAction(
-                  icon: Icons.sos_rounded,
+                  icon: Icons.warning_amber_rounded,
                   label: 'SOS',
                   danger: true,
                   onTap: onEmergency,
@@ -19143,7 +19159,8 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                 'comenzará la ruta de entrega.',
                 style: TextStyle(color: _riderMuted(context))),
             ),
-          // Detalle: se ve al arrastrar la tarjeta hacia arriba.
+          // Detalle: se ve al abrir la tarjeta.
+          if (_expanded) ...[
           const SizedBox(height: 12),
           Text(
             supporting,
@@ -19448,6 +19465,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                 ),
               ),
             ),
+          ],
           ],
         ],
       ),
