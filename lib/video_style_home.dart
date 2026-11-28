@@ -13872,6 +13872,11 @@ class _DriverBottomPanel extends StatelessWidget {
                     service: data.service,
                     trip: data.activeTrip!,
                   ),
+            onEmergency: () => raiseExpressTripEmergency(
+              context,
+              data.service,
+              data.activeTrip!['id'].toString(),
+            ),
             primaryLabel: _driverTripNextLabel(
               data.activeTrip!['status']?.toString(),
               parcel: _expressIsParcelTrip(data.activeTrip!),
@@ -18151,12 +18156,13 @@ class _SosPausedNotice extends StatelessWidget {
   }
 }
 
-class _DriverActiveTripCard extends StatelessWidget {
+class _DriverActiveTripCard extends StatefulWidget {
   final Map<String, dynamic> trip;
   final Map<String, dynamic>? passenger;
   final VoidCallback onMap;
   final VoidCallback onChat;
   final VoidCallback onCall;
+  final VoidCallback? onEmergency;
   final String? primaryLabel;
   final VoidCallback? onPrimary;
   final VoidCallback? onCancel;
@@ -18167,13 +18173,47 @@ class _DriverActiveTripCard extends StatelessWidget {
     required this.onMap,
     required this.onChat,
     required this.onCall,
+    this.onEmergency,
     this.primaryLabel,
     this.onPrimary,
     this.onCancel,
   });
 
   @override
+  State<_DriverActiveTripCard> createState() => _DriverActiveTripCardState();
+}
+
+class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
+    with SingleTickerProviderStateMixin {
+  // 0 = cerrada (compacta), 1 = abierta. Sigue al dedo al arrastrar.
+  late final AnimationController _open = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+  );
+  final GlobalKey _detailsKey = GlobalKey();
+
+  double get _detailsHeight {
+    final h = (_detailsKey.currentContext?.size?.height) ?? 0;
+    return h > 40 ? h : 200;
+  }
+
+  void _settle({double velocity = 0}) {
+    final target = velocity.abs() > 300
+        ? (velocity < 0 ? 1.0 : 0.0)
+        : (_open.value > .5 ? 1.0 : 0.0);
+    _open.animateTo(target, curve: Curves.easeOutCubic);
+  }
+
+  @override
+  void dispose() {
+    _open.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final trip = widget.trip;
+    final passenger = widget.passenger;
     final ride = trip['ride_requests'] is Map
         ? Map<String, dynamic>.from(trip['ride_requests'] as Map)
         : <String, dynamic>{};
@@ -18182,7 +18222,8 @@ class _DriverActiveTripCard extends StatelessWidget {
     final isParcel = _expressIsParcelTrip(trip);
     final sender = ride['parcel_sender_name']?.toString().trim() ?? '';
     final recipient = ride['parcel_recipient_name']?.toString().trim() ?? '';
-    final recipientPhone = ride['parcel_recipient_phone']?.toString().trim() ?? '';
+    final recipientPhone =
+        ride['parcel_recipient_phone']?.toString().trim() ?? '';
     final pickup = _expressDriverRouteLabel(
       ride,
       addressKey: 'pickup_address',
@@ -18197,218 +18238,368 @@ class _DriverActiveTripCard extends StatelessWidget {
       longitudeKey: 'destination_longitude',
       fallback: 'Resolviendo ubicación…',
     );
-    final fare = asDouble(trip['final_fare']) ??
-        asDouble(ride['proposed_fare']);
+    final fare = asDouble(trip['final_fare']) ?? asDouble(ride['proposed_fare']);
     final passengerDue = asDouble(trip['passenger_due_amount']);
     final promotionCredit = asDouble(trip['promotion_credit_amount']) ?? 0;
     final currency =
         ride['currency']?.toString() ?? trip['currency']?.toString() ?? 'BOB';
     final dark = _riderHomeDark(context);
+    final primaryLabel = widget.primaryLabel;
+    final onCancel = widget.onCancel;
+    final onEmergency = widget.onEmergency;
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: dark ? const Color(0xFF141414) : Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: _riderBorder(context)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1A000000),
-            blurRadius: 22,
-            offset: Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: expressBlue.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(16),
+    final title = switch (status) {
+      'driver_assigned' || 'driver_arriving' =>
+        isParcel ? 'Voy a recoger el paquete' : 'En camino al pasajero',
+      'driver_waiting' =>
+        isParcel ? 'Esperando al remitente' : 'Esperando al pasajero',
+      'in_progress' => isParcel ? 'Paquete en camino' : 'Viaje en curso',
+      _ => isParcel ? _parcelTripStatus(status) : _tripStatus(status),
+    };
+    final subtitle = isParcel
+        ? (status == 'in_progress'
+            ? 'Destinatario: ${recipient.isEmpty ? 'Por confirmar' : recipient}'
+            : 'Remitente: ${sender.isEmpty ? 'Cliente' : sender}')
+        : (passengerName == null || passengerName.isEmpty
+            ? 'Pasajero del viaje'
+            : passengerName);
+    final initial = (!isParcel && passengerName != null && passengerName.isNotEmpty)
+        ? passengerName.characters.first.toUpperCase()
+        : null;
+
+    // La cuarta casilla de la fila: Cancelar antes de abordar, SOS en viaje.
+    Widget? fourth;
+    if (onCancel != null) {
+      fourth = _TripQuickAction(
+        icon: Icons.close_rounded,
+        label: 'Cancelar',
+        danger: true,
+        onTap: onCancel,
+      );
+    } else if (onEmergency != null && status != 'emergency') {
+      fourth = _TripQuickAction(
+        icon: Icons.warning_amber_rounded,
+        label: 'SOS',
+        danger: true,
+        onTap: onEmergency,
+      );
+    }
+
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onVerticalDragUpdate: (d) {
+        _open.value =
+            (_open.value - d.delta.dy / _detailsHeight).clamp(0.0, 1.0);
+      },
+      onVerticalDragEnd: (d) => _settle(velocity: d.primaryVelocity ?? 0),
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: dark ? const Color(0xFF141414) : Colors.white,
+          borderRadius: BorderRadius.circular(24),
+          border: Border.all(color: _riderBorder(context)),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x1A000000),
+              blurRadius: 22,
+              offset: Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _TripSheetGrip(
+              open: _open,
+              onTap: () => _settle(velocity: _open.value > .5 ? 400 : -400),
+            ),
+            Row(
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: expressBlue.withValues(alpha: .12),
+                    shape: BoxShape.circle,
+                  ),
+                  alignment: Alignment.center,
+                  child: initial != null
+                      ? Text(
+                          initial,
+                          style: const TextStyle(
+                            color: expressBlue,
+                            fontSize: 20,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        )
+                      : Icon(
+                          isParcel
+                              ? Icons.inventory_2_outlined
+                              : Icons.person_rounded,
+                          color: expressBlue,
+                        ),
                 ),
-                child: Icon(
-                  isParcel ? Icons.inventory_2_outlined
-                      : Icons.local_taxi_rounded,
-                  color: expressBlue,
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: status == 'emergency'
+                              ? const Color(0xFFD92D20)
+                              : _riderText(context),
+                          fontSize: 16,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: _riderMuted(context),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      isParcel ? _parcelTripStatus(status) : _tripStatus(status),
-                      style: TextStyle(
-                        color: _riderText(context),
-                        fontSize: 19,
+                if (fare != null) ...[
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 7,
+                    ),
+                    decoration: BoxDecoration(
+                      color: expressBlue.withValues(alpha: .10),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      _rideMoney(passengerDue ?? fare, currency),
+                      style: const TextStyle(
+                        color: expressBlue,
+                        fontSize: 15,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      isParcel
-                          ? (status == 'in_progress'
-                              ? 'Destinatario: ${recipient.isEmpty ? 'Por confirmar' : recipient}'
-                              : 'Remitente: ${sender.isEmpty ? 'Cliente' : sender}')
-                          : (passengerName == null || passengerName.isEmpty
-                              ? 'Pasajero del viaje' : passengerName),
-                      style: TextStyle(
-                        color: _riderMuted(context),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (fare != null)
-                Text(
-                  _rideMoney(passengerDue ?? fare, currency),
-                  style: const TextStyle(
-                    color: expressBlue,
-                    fontSize: 18,
-                    fontWeight: FontWeight.w900,
                   ),
-                ),
-            ],
-          ),
-          if (promotionCredit > 0 && passengerDue != null) ...[
-            const SizedBox(height: 4),
-            Text(
-              'Tarifa ${_rideMoney(passengerDue + promotionCredit, currency)} · cobras ${_rideMoney(passengerDue, currency)} · ${_rideMoney(promotionCredit, currency)} de cupón acreditados en tu billetera',
-              style: TextStyle(color: _riderMuted(context), fontSize: 11, fontWeight: FontWeight.w700),
-            ),
-          ],
-          if (status == 'emergency') ...[
-            const SizedBox(height: 10),
-            _SosPausedNotice(parcel: isParcel),
-          ],
-          const SizedBox(height: 12),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: _riderSoftSurface(context),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: _riderBorder(context)),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _DriverRouteLine(
-                  icon: Icons.trip_origin_rounded,
-                  text: pickup,
-                ),
-                const SizedBox(height: 8),
-                _DriverRouteLine(
-                  icon: Icons.location_on_rounded,
-                  text: destination,
-                ),
+                ],
               ],
             ),
-          ),
-          if (isParcel) ...[
-            if (status == 'in_progress' && recipientPhone.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 9),
-                child: Text('Teléfono del destinatario: $recipientPhone',
-                  style: TextStyle(color: _riderMuted(context), fontSize: 12)),
-              ),
-          ],
-          const SizedBox(height: 11),
-          Row(
-            children: [
-              Expanded(
-                child: _TripActionButton(
-                  icon: Icons.navigation_rounded,
-                  label: 'Waze',
-                  onTap: onMap,
-                ),
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: _TripActionButton(
-                  icon: Icons.chat_bubble_outline_rounded,
-                  label: 'Chat',
-                  onTap: onChat,
-                ),
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: _TripActionButton(
-                  icon: Icons.phone_outlined,
-                  label: 'Llamar',
-                  onTap: onCall,
-                ),
-              ),
+            if (status == 'emergency') ...[
+              const SizedBox(height: 10),
+              _SosPausedNotice(parcel: isParcel),
             ],
-          ),
-          if (primaryLabel != null || onCancel != null) ...[
             const SizedBox(height: 10),
             Row(
               children: [
-                if (primaryLabel != null)
-                  Expanded(
-                    child: SizedBox(
-                      height: 48,
-                      child: FilledButton(
-                        onPressed: onPrimary,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: expressBlue,
-                          foregroundColor: Colors.white,
-                        ),
-                        child: Text(primaryLabel!),
-                      ),
-                    ),
+                Expanded(
+                  child: _TripQuickAction(
+                    icon: Icons.navigation_rounded,
+                    label: 'Waze',
+                    onTap: widget.onMap,
                   ),
-                if (primaryLabel != null && onCancel != null)
-                  const SizedBox(width: 8),
-                if (onCancel != null)
-                  Expanded(
-                    child: SizedBox(
-                      height: 48,
-                      child: OutlinedButton(
-                        onPressed: onCancel,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFFD92D20),
-                          side: const BorderSide(
-                            color: Color(0xFFF3B4AE),
-                          ),
-                        ),
-                        child: const Text('Cancelar'),
-                      ),
-                    ),
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: _TripQuickAction(
+                    icon: Icons.chat_bubble_outline_rounded,
+                    label: 'Chat',
+                    onTap: widget.onChat,
                   ),
+                ),
+                const SizedBox(width: 7),
+                Expanded(
+                  child: _TripQuickAction(
+                    icon: Icons.phone_outlined,
+                    label: 'Llamar',
+                    onTap: widget.onCall,
+                  ),
+                ),
+                if (fourth != null) ...[
+                  const SizedBox(width: 7),
+                  Expanded(child: fourth),
+                ],
               ],
             ),
-          ],
-          if (status == 'driver_waiting') ...[
-            const SizedBox(height: 10),
-            if (!isParcel)
-              _DriverPickupWaitNotice(
-                waitingSince:
-                    trip['driver_waiting_since']?.toString(),
-                passengerOnWayAt:
-                    trip['passenger_on_way_at']?.toString(),
+            if (status == 'driver_waiting') ...[
+              const SizedBox(height: 10),
+              if (!isParcel)
+                _DriverPickupWaitNotice(
+                  waitingSince: trip['driver_waiting_since']?.toString(),
+                  passengerOnWayAt: trip['passenger_on_way_at']?.toString(),
+                ),
+              const SizedBox(height: 8),
+              Text(
+                isParcel
+                    ? 'Cuando recibas el paquete del remitente, confirma la recogida.'
+                    : 'Pide al pasajero el PIN de 4 dígitos antes de iniciar el viaje.',
+                style: TextStyle(color: _riderMuted(context), fontSize: 11),
               ),
-            const SizedBox(height: 8),
-            Text(
-              isParcel
-                ? 'Cuando recibas el paquete del remitente, confirma la recogida.'
-                : 'Pide al pasajero el PIN de 4 dígitos antes de iniciar el viaje.',
-              style: TextStyle(
-                color: _riderMuted(context),
-                fontSize: 11,
+            ],
+            if (primaryLabel != null) ...[
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: FilledButton(
+                  onPressed: widget.onPrimary,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: expressBlue,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                  ),
+                  child: Text(
+                    primaryLabel,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            // Detalle: sube y baja con la tarjeta.
+            AnimatedBuilder(
+              animation: _open,
+              builder: (context, child) => ClipRect(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  heightFactor: _open.value,
+                  child: Opacity(opacity: _open.value, child: child),
+                ),
+              ),
+              child: Column(
+                key: _detailsKey,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const SizedBox(height: 12),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: _riderSoftSurface(context),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: _riderBorder(context)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        _DriverRouteLine(
+                          icon: Icons.trip_origin_rounded,
+                          text: pickup,
+                        ),
+                        const SizedBox(height: 8),
+                        _DriverRouteLine(
+                          icon: Icons.location_on_rounded,
+                          text: destination,
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (isParcel && status == 'in_progress' && recipientPhone.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 9),
+                      child: Text(
+                        'Teléfono del destinatario: $recipientPhone',
+                        style: TextStyle(
+                          color: _riderMuted(context),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  if (promotionCredit > 0 && passengerDue != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 9),
+                      child: Text(
+                        'Tarifa ${_rideMoney(passengerDue + promotionCredit, currency)} · cobras ${_rideMoney(passengerDue, currency)} · ${_rideMoney(promotionCredit, currency)} de cupón acreditados en tu billetera',
+                        style: TextStyle(
+                          color: _riderMuted(context),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                ],
               ),
             ),
           ],
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Barra superior de las tarjetas de viaje: asa, texto guía y toque para
+/// abrir o cerrar. El arrastre lo maneja la tarjeta entera.
+class _TripSheetGrip extends StatelessWidget {
+  final Animation<double> open;
+  final VoidCallback onTap;
+
+  const _TripSheetGrip({required this.open, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: SizedBox(
+        width: double.infinity,
+        height: 34,
+        child: Center(
+          child: AnimatedBuilder(
+            animation: open,
+            builder: (_, __) {
+              final isOpen = open.value > .5;
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: _riderBorder(context),
+                      borderRadius: BorderRadius.circular(9),
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        isOpen
+                            ? Icons.keyboard_arrow_down_rounded
+                            : Icons.keyboard_arrow_up_rounded,
+                        size: 15,
+                        color: _riderMuted(context),
+                      ),
+                      const SizedBox(width: 3),
+                      Text(
+                        isOpen
+                            ? 'Desliza hacia abajo para ocultar'
+                            : 'Desliza hacia arriba para ver más',
+                        style: TextStyle(
+                          color: _riderMuted(context),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
       ),
     );
   }
@@ -19674,42 +19865,6 @@ class _PassengerPickupWaitNoticeState
                 : Text(acknowledged ? 'Avisado' : 'Ya voy'),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _TripActionButton extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool danger;
-
-  const _TripActionButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.danger = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      onPressed: onTap,
-      style: OutlinedButton.styleFrom(
-        foregroundColor:
-            danger ? const Color(0xFFD92D20) : _riderText(context),
-        side: BorderSide(
-          color: danger
-              ? const Color(0xFFF3B4AE)
-              : _riderBorder(context),
-        ),
-        padding: const EdgeInsets.symmetric(vertical: 11),
-      ),
-      icon: Icon(icon, size: 18),
-      label: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(label),
       ),
     );
   }
