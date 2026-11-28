@@ -6184,6 +6184,15 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 'emergency' => .48,
                 _ => .52,
               };
+        // Con un viaje activo la tarjeta arranca cerrada (compacta) para no
+        // tapar el mapa; el pasajero la arrastra hacia arriba para ver todo.
+        final activePassengerPanelCollapsed = data?.activeTrip != null
+            ? switch (activePassengerStatus) {
+                'driver_waiting' || 'passenger_on_way' => .42,
+                'emergency' => .40,
+                _ => .27,
+              }
+            : activePassengerPanelFraction;
         final passengerSetupFlow = destination != null &&
             data?.openRide == null &&
             data?.activeTrip == null &&
@@ -6604,14 +6613,17 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                         : (compactSearching
                                     ? 'passenger-searching-'
                                     : 'passenger-home-') +
-                                panelRevision.toString(),
+                                panelRevision.toString() +
+                            (hasActivePassengerService
+                                ? '-$activePassengerStatus'
+                                : ''),
                   ),
                   initialChildSize: hasPassengerOffers
                       ? .72
                       : (compactSearching || submittingRide)
                           ? .36
                           : hasActivePassengerService
-                              ? activePassengerPanelFraction
+                              ? activePassengerPanelCollapsed
                               : destination == null
                                   ? homePanelFraction
                                   : routeConfirmed
@@ -6622,7 +6634,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                       : (compactSearching || submittingRide)
                           ? .36
                           : hasActivePassengerService
-                              ? activePassengerPanelFraction
+                              ? activePassengerPanelCollapsed
                               : destination == null
                                   ? homePanelFraction
                                   : routeConfirmed
@@ -6641,12 +6653,22 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                                       : confirmRouteFraction,
                   snap: compactSearching ||
                       submittingRide ||
-                      hasPassengerOffers,
+                      hasPassengerOffers ||
+                      (hasActivePassengerService &&
+                          activePassengerPanelCollapsed <
+                              activePassengerPanelFraction),
                   snapSizes: hasPassengerOffers
                       ? const [.52, .72, .92]
                       : (compactSearching || submittingRide)
                           ? const [.36, .42, .68]
-                          : null,
+                          : (hasActivePassengerService &&
+                                  activePassengerPanelCollapsed <
+                                      activePassengerPanelFraction)
+                              ? [
+                                  activePassengerPanelCollapsed,
+                                  activePassengerPanelFraction,
+                                ]
+                              : null,
                   builder: (context, scrollController) {
                     if (initialLoading) {
                       return _PassengerInitialPanel(
@@ -18953,9 +18975,23 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
 
     final surface = dark ? const Color(0xFF141414) : Colors.white;
     final soft = dark ? const Color(0xFF1E1E1E) : const Color(0xFFF7F9FC);
+    final vehicleLine = _vehicleLabel() +
+        (plate == null || plate.isEmpty ? '' : ' · $plate');
+    final showEta = eta != null && status != 'driver_waiting' && !isParcel;
+    final compactTitle = showEta ? '$headline · $eta min' : headline;
+    final showPin = !isParcel && beforeBoarding && pin != null && pin.isNotEmpty;
+
+    Widget pill(Widget child) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            color: expressBlue.withValues(alpha: .10),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: child,
+        );
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
         color: surface,
         borderRadius: BorderRadius.circular(24),
@@ -18971,65 +19007,151 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Vista compacta: siempre visible y deja ver el mapa.
           Row(
             children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: expressBlue.withValues(alpha: .12),
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: Icon(
-                  isParcel ? Icons.inventory_2_outlined
-                      : Icons.local_taxi_rounded,
-                  color: expressBlue,
-                ),
+              _PrivateDriverPortrait(
+                driverId: trip['driver_id']?.toString(),
+                path: driverProfile?['profile_photo_path']?.toString(),
+                fallbackUrl: avatar,
               ),
-              const SizedBox(width: 11),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      headline,
+                      compactTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: _riderText(context),
-                        fontSize: 19,
+                        color: status == 'emergency'
+                            ? const Color(0xFFD92D20)
+                            : _riderText(context),
+                        fontSize: 16,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      supporting,
+                      vehicleLine,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: _riderMuted(context),
-                        fontSize: 12,
+                        fontSize: 12.5,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
               ),
-              if (eta != null && status != 'driver_waiting')
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 7,
+              if (showPin) ...[
+                const SizedBox(width: 8),
+                pill(
+                  Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'PIN',
+                        style: TextStyle(
+                          color: expressBlue,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: .8,
+                        ),
+                      ),
+                      Text(
+                        pin!,
+                        style: const TextStyle(
+                          color: expressBlue,
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 2,
+                        ),
+                      ),
+                    ],
                   ),
-                  decoration: BoxDecoration(
-                    color: expressBlue.withValues(alpha: .10),
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  child: Text(
-                    '$eta min',
+                ),
+              ] else if (fare != null && fare > 0) ...[
+                const SizedBox(width: 8),
+                pill(
+                  Text(
+                    _rideMoney(passengerDue ?? fare, currency),
                     style: const TextStyle(
                       color: expressBlue,
+                      fontSize: 15,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
                 ),
+              ],
             ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _TripQuickAction(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  label: 'Chat',
+                  onTap: onChat,
+                ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: _TripQuickAction(
+                  icon: Icons.phone_outlined,
+                  label: 'Llamar',
+                  onTap: onCall,
+                ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: _TripQuickAction(
+                  icon: Icons.share_outlined,
+                  label: 'Compartir',
+                  onTap: onShare,
+                ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: _TripQuickAction(
+                  icon: Icons.sos_rounded,
+                  label: 'SOS',
+                  danger: true,
+                  onTap: onEmergency,
+                ),
+              ),
+            ],
+          ),
+          if (!isParcel && status == 'driver_waiting') ...[
+            const SizedBox(height: 11),
+            _PassengerPickupWaitNotice(
+              waitingSince: DateTime.tryParse(
+                trip['driver_waiting_since']?.toString() ?? '',
+              ),
+              alreadyAcknowledged:
+                  trip['passenger_on_way_at']?.toString().isNotEmpty == true,
+              onAcknowledge: onPassengerOnWay,
+            ),
+          ],
+          if (isParcel && status == 'driver_waiting')
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text('Cuando el repartidor reciba el paquete, '
+                'comenzará la ruta de entrega.',
+                style: TextStyle(color: _riderMuted(context))),
+            ),
+          // Detalle: se ve al arrastrar la tarjeta hacia arriba.
+          const SizedBox(height: 12),
+          Text(
+            supporting,
+            style: TextStyle(
+              color: _riderMuted(context),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           if (fare != null && fare > 0) ...[
             const SizedBox(height: 11),
@@ -19255,7 +19377,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
               ),
             ),
           ],
-          if (!isParcel && beforeBoarding && pin != null && pin.isNotEmpty) ...[
+          if (showPin) ...[
             const SizedBox(height: 11),
             Container(
               width: double.infinity,
@@ -19299,72 +19421,11 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
               ),
             ),
           ],
-          if (!isParcel && status == 'driver_waiting') ...[
-            const SizedBox(height: 11),
-            _PassengerPickupWaitNotice(
-              waitingSince: DateTime.tryParse(
-                trip['driver_waiting_since']?.toString() ?? '',
-              ),
-              alreadyAcknowledged:
-                  trip['passenger_on_way_at']?.toString().isNotEmpty == true,
-              onAcknowledge: onPassengerOnWay,
-            ),
-          ],
-          if (isParcel && status == 'driver_waiting')
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Text('Cuando el repartidor reciba el paquete, '
-                'comenzará la ruta de entrega.',
-                style: TextStyle(color: _riderMuted(context))),
-            ),
           const SizedBox(height: 12),
-          Row(
-            children: [
-              Expanded(
-                child: _TripActionButton(
-                  icon: Icons.navigation_rounded,
-                  label: 'Waze',
-                  onTap: onMap,
-                ),
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: _TripActionButton(
-                  icon: Icons.chat_bubble_outline_rounded,
-                  label: 'Chat',
-                  onTap: onChat,
-                ),
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: _TripActionButton(
-                  icon: Icons.phone_outlined,
-                  label: 'Llamar',
-                  onTap: onCall,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: _TripActionButton(
-                  icon: Icons.share_outlined,
-                  label: 'Compartir',
-                  onTap: onShare,
-                ),
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: _TripActionButton(
-                  icon: Icons.sos_rounded,
-                  label: 'Emergencia',
-                  danger: true,
-                  onTap: onEmergency,
-                ),
-              ),
-            ],
+          _TripActionButton(
+            icon: Icons.navigation_rounded,
+            label: 'Waze',
+            onTap: onMap,
           ),
           if (onCancel != null) ...[
             const SizedBox(height: 10),
@@ -19389,6 +19450,56 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _TripQuickAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool danger;
+
+  const _TripQuickAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.danger = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = danger ? const Color(0xFFD92D20) : _riderText(context);
+    return Material(
+      color: danger
+          ? const Color(0xFFD92D20).withValues(alpha: .08)
+          : _riderBorder(context).withValues(alpha: .35),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: SizedBox(
+          height: 46,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(icon, size: 19, color: color),
+              const SizedBox(height: 2),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
