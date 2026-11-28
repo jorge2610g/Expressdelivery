@@ -1,5 +1,5 @@
 {
   "version_name": "1.6.9",
-  "build_number": 181,
-  "changelog": "Express 1.6.9 build 181 para Prueba interna. Conductor: solicitud de precio fijo que aparece al instante y con contadores sincronizados, elección de Moto Express o Moto Plus al conectarse (6:00 a 18:00) con etiqueta de modo, cambio de modo, aviso a las 18:00 y reglas de la sombrilla con 3 oportunidades. Pasajero: servicio Moto Plus con descripción, pregunta de sombrilla al terminar, nueva tarjeta compacta mientras el conductor responde (foto, color, placa y reloj de 3 minutos, con aviso de conductor no disponible) y sin menciones a entornos de prueba o producción. Incluye los cambios de la 180. Solo Prueba interna; QA manual de dispositivo pendiente."
+  "build_number": 182,
+  "changelog": "Express 1.6.9 build 182 para Prueba interna. Pasajero y conductor: tarjeta de viaje compacta que arranca cerrada para dejar ver el mapa, se desliza con el dedo y muestra un texto guía; en el pasajero, sin información repetida, con Waze junto al conductor y PIN o tarifa a la vista. Conductor: una sola fila de botones iguales (Waze, Chat, Llamar y Cancelar antes de abordar o SOS en viaje) y botón principal siempre visible. Waze corregido: el enlace de respaldo ya lleva las coordenadas sin codificar. Corrección del pedido de viaje con Moto Plus. Incluye los cambios de la 181. Solo Prueba interna; QA manual de dispositivo pendiente."
 }
