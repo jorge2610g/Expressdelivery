@@ -1717,6 +1717,24 @@ class ExpressService {
     );
   }
 
+  /// Viaje en espera: oferta pendiente y reserva del conductor que está por
+  /// terminar su viaje actual.
+  Future<Map<String, dynamic>> driverQueuedOffer() async {
+    final raw = await supabase.rpc('driver_queued_offer_v1');
+    return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+  }
+
+  /// Acepta el viaje en espera: queda reservado y empieza al completar el actual.
+  Future<void> acceptQueuedDispatch(String rideRequestId) async {
+    await supabase.rpc(
+      'driver_accept_queued_dispatch_v1',
+      params: {
+        'p_ride_request_id': rideRequestId,
+        'p_channel': runtimeChannel,
+      },
+    );
+  }
+
   Future<void> declineFixedDispatch(String rideRequestId) async {
     await supabase.rpc(
       'driver_decline_fixed_dispatch_v1',

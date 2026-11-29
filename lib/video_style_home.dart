@@ -74,6 +74,7 @@ import 'call_preferences_page.dart';
 import 'driver_permissions_page.dart';
 import 'call_overlay_sync.dart';
 import 'call_presence.dart';
+import 'queued_trip_ui.dart';
 import 'trip_payment_qr.dart';
 
 // Official Flutter panels reused by the public, backend-free presentation.
@@ -13861,6 +13862,10 @@ class _DriverBottomPanel extends StatelessWidget {
           ),
           const SizedBox(height: 10),
         ],
+        if (data.activeTrip != null &&
+            !_expressIsParcelTrip(data.activeTrip!) &&
+            data.activeTrip!['status']?.toString() == 'in_progress')
+          DriverQueuedTripPanel(service: data.service),
         if (data.activeTrip != null)
           _DriverActiveTripCard(
             trip: data.activeTrip!,
