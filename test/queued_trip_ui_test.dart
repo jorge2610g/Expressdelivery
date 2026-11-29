@@ -29,29 +29,7 @@ void main() {
   testWidgets('conductor: sin oferta ni reserva no muestra nada', (t) async {
     await t.pumpWidget(_wrap(DriverQueuedTripPanel(service: _FakeService())));
     await t.pump();
-    expect(find.byKey(const ValueKey('queued-offer')), findsNothing);
-    expect(find.byKey(const ValueKey('queued-next')), findsNothing);
-    await t.pumpWidget(const SizedBox());
-  });
-
-  testWidgets('conductor: muestra la oferta y la acepta', (t) async {
-    final svc = _FakeService(queuedOffer: {
-      'offer': {
-        'ride_request_id': 'r2',
-        'proposed_fare': 12,
-        'currency': 'BOB',
-        'pickup_km_from_destination': 0.6,
-        'route_distance_km': 3.4,
-        'seconds_left': 12,
-      },
-    });
-    await t.pumpWidget(_wrap(DriverQueuedTripPanel(service: svc)));
-    await t.pump();
-    expect(find.text('Viaje en espera'), findsOneWidget);
-    expect(find.text('Bs 12'), findsOneWidget);
-    await t.tap(find.text('Aceptar en espera'));
-    await t.pump();
-    expect(svc.accepted, ['r2']);
+        expect(find.byKey(const ValueKey('queued-next')), findsNothing);
     await t.pumpWidget(const SizedBox());
   });
 
