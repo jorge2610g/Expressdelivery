@@ -2,6 +2,7 @@ import 'express_offline_banner.dart';
 import 'offline_status.dart';
 import 'passenger_ads.dart';
 import 'passenger_content_sheet.dart';
+import 'trip_photo_viewer.dart';
 import 'driver_backup_policy.dart';
 import 'driver_floating_offers.dart';
 import 'driver_floating_offer_focus.dart';
@@ -18263,6 +18264,8 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
         : (passengerName == null || passengerName.isEmpty
             ? 'Pasajero del viaje'
             : passengerName);
+    final passengerPhotoUrl =
+        isParcel ? '' : (passenger?['avatar_url']?.toString().trim() ?? '');
     final initial = (!isParcel && passengerName != null && passengerName.isNotEmpty)
         ? passengerName.characters.first.toUpperCase()
         : null;
@@ -18315,7 +18318,20 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
             ),
             Row(
               children: [
-                Container(
+                TripTappablePhoto(
+                  onTap: passengerPhotoUrl.isEmpty
+                      ? null
+                      : () => showTripPhotoViewer(
+                            context,
+                            title: 'Pasajero',
+                            icon: Icons.person_rounded,
+                            caption: (passengerName == null ||
+                                    passengerName.isEmpty)
+                                ? 'Pasajero del viaje'
+                                : passengerName,
+                            networkUrl: passengerPhotoUrl,
+                          ),
+                  child: Container(
                   width: 48,
                   height: 48,
                   decoration: BoxDecoration(
@@ -18323,7 +18339,23 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                     shape: BoxShape.circle,
                   ),
                   alignment: Alignment.center,
-                  child: initial != null
+                  clipBehavior: Clip.antiAlias,
+                  child: passengerPhotoUrl.isNotEmpty
+                      ? Image.network(
+                          passengerPhotoUrl,
+                          width: 48,
+                          height: 48,
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) => Text(
+                            initial ?? '',
+                            style: const TextStyle(
+                              color: expressBlue,
+                              fontSize: 20,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        )
+                      : initial != null
                       ? Text(
                           initial,
                           style: const TextStyle(
@@ -18338,6 +18370,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                               : Icons.person_rounded,
                           color: expressBlue,
                         ),
+                ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -19268,10 +19301,29 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
           // Vista compacta: siempre visible y deja ver el mapa.
           Row(
             children: [
-              _PrivateDriverPortrait(
-                driverId: trip['driver_id']?.toString(),
-                path: driverProfile?['profile_photo_path']?.toString(),
-                fallbackUrl: avatar,
+              TripTappablePhoto(
+                onTap: () {
+                  final driverId = trip['driver_id']?.toString() ?? '';
+                  if (driverId.isEmpty) return;
+                  showTripPhotoViewer(
+                    context,
+                    title: isParcel ? 'Repartidor' : 'Conductor',
+                    icon: Icons.person_rounded,
+                    caption: (name == null || name.isEmpty)
+                        ? 'Conductor'
+                        : name,
+                    resolvePath: () => tripDriverPortraitPath(
+                      driverId,
+                      driverProfile?['profile_photo_path']?.toString(),
+                    ),
+                    networkUrl: avatar,
+                  );
+                },
+                child: _PrivateDriverPortrait(
+                  driverId: trip['driver_id']?.toString(),
+                  path: driverProfile?['profile_photo_path']?.toString(),
+                  fallbackUrl: avatar,
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -19304,6 +19356,11 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
                   ],
                 ),
               ),
+              if ((trip['driver_id']?.toString() ?? '').isNotEmpty)
+                TripVehicleThumb(
+                  driverId: trip['driver_id'].toString(),
+                  caption: vehicleLine,
+                ),
               if (showPin) ...[
                 const SizedBox(width: 8),
                 pill(
