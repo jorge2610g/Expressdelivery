@@ -71,4 +71,26 @@ void main() {
     expect(find.text('Cancelar viaje'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
+
+  testWidgets('pasajero: con queuedBuilder se muestra la vista de viaje normal',
+      (t) async {
+    final svc = _FakeService(state: {
+      'mode': 'sequential',
+      'ride_status': 'searching',
+      'queued': {'full_name': 'Conductor Prueba', 'eta_minutes': 6},
+    });
+    Map<String, dynamic>? notified;
+    await t.pumpWidget(_wrap(FixedDispatchSearchCard(
+      service: svc,
+      ride: const {'id': 'r2'},
+      onCancel: () {},
+      onQueuedChanged: (q) => notified = q,
+      queuedBuilder: (q) => Text('vista ${q['full_name']}'),
+    )));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.text('vista Conductor Prueba'), findsOneWidget);
+    expect(notified?['eta_minutes'], 6);
+    await t.pumpWidget(const SizedBox());
+  });
 }
