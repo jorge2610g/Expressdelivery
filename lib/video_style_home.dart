@@ -74,6 +74,7 @@ import 'call_preferences_page.dart';
 import 'driver_permissions_page.dart';
 import 'call_overlay_sync.dart';
 import 'call_presence.dart';
+import 'trip_payment_qr.dart';
 
 // Official Flutter panels reused by the public, backend-free presentation.
 part 'express_moto_demo_widgets.dart';
@@ -19222,7 +19223,29 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
           child: child,
         );
 
-    return GestureDetector(
+    final tripIdForQr = trip['id']?.toString() ?? '';
+    final qrButton = (isParcel || tripIdForQr.isEmpty)
+        ? const SizedBox.shrink()
+        : Padding(
+            padding: const EdgeInsets.only(bottom: 10, right: 6),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: TripPaymentQrButton(
+                tripId: tripIdForQr,
+                driverName: name ?? '',
+                vehicleLine: vehicleLine,
+                amountText: fare == null
+                    ? null
+                    : _rideMoney(passengerDue ?? fare, currency),
+              ),
+            ),
+          );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        qrButton,
+        Flexible(child: GestureDetector(
       behavior: HitTestBehavior.translucent,
       onVerticalDragUpdate: (d) {
         _open.value = (_open.value - d.delta.dy / _detailsHeight).clamp(0.0, 1.0);
@@ -19717,6 +19740,8 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
         ],
       ),
     ),
+    )),
+      ],
     );
   }
 }
