@@ -6522,18 +6522,32 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                   !effectivePassengerFlowMinimized)
                 Align(
                   alignment: Alignment.bottomCenter,
-                  child: AnimatedSize(
-                    duration: data!.activeTrip != null
-                        ? Duration.zero
-                        : const Duration(milliseconds: 220),
-                    curve: Curves.easeOutCubic,
-                    alignment: Alignment.bottomCenter,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxHeight: MediaQuery.sizeOf(context).height * .72,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // «QR de pago»: sobre el mapa, sin fondo, para que se
+                      // siga viendo la ubicación del conductor.
+                      if (data!.activeTrip != null &&
+                          !_expressIsParcelTrip(data!.activeTrip!))
+                        _PassengerTripQrFloat(data: data!),
+                      Flexible(
+                        child: AnimatedSize(
+                          duration: data!.activeTrip != null
+                              ? Duration.zero
+                              : const Duration(milliseconds: 220),
+                          curve: Curves.easeOutCubic,
+                          alignment: Alignment.bottomCenter,
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              maxHeight:
+                                  MediaQuery.sizeOf(context).height * .72,
+                            ),
+                            child: _buildPassengerBottomPanel(null, data!),
+                          ),
+                        ),
                       ),
-                      child: _buildPassengerBottomPanel(null, data!),
-                    ),
+                    ],
                   ),
                 ),
               // Search/radar has variable content (drivers looking, offers,
@@ -19223,29 +19237,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
           child: child,
         );
 
-    final tripIdForQr = trip['id']?.toString() ?? '';
-    final qrButton = (isParcel || tripIdForQr.isEmpty)
-        ? const SizedBox.shrink()
-        : Padding(
-            padding: const EdgeInsets.only(bottom: 10, right: 6),
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: TripPaymentQrButton(
-                tripId: tripIdForQr,
-                driverName: name ?? '',
-                vehicleLine: vehicleLine,
-                amountText: fare == null
-                    ? null
-                    : _rideMoney(passengerDue ?? fare, currency),
-              ),
-            ),
-          );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        qrButton,
-        Flexible(child: GestureDetector(
+    return GestureDetector(
       behavior: HitTestBehavior.translucent,
       onVerticalDragUpdate: (d) {
         _open.value = (_open.value - d.delta.dy / _detailsHeight).clamp(0.0, 1.0);
@@ -19740,8 +19732,6 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
         ],
       ),
     ),
-    )),
-      ],
     );
   }
 }
@@ -21101,6 +21091,50 @@ class _PriceModeCard extends StatelessWidget {
               ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Botón «QR de pago» sobre el mapa, encima de la tarjeta, sin fondo.
+class _PassengerTripQrFloat extends StatelessWidget {
+  final _PassengerStateData data;
+  const _PassengerTripQrFloat({required this.data});
+
+  @override
+  Widget build(BuildContext context) {
+    final trip = data.activeTrip!;
+    final id = trip['id']?.toString() ?? '';
+    if (id.isEmpty) return const SizedBox.shrink();
+    final vehicle = data.driverVehicle;
+    final parts = <String>[
+      for (final k in ['color', 'brand', 'model'])
+        if (vehicle?[k]?.toString().trim().isNotEmpty == true)
+          vehicle![k].toString().trim(),
+    ];
+    final plate = vehicle?['plate']?.toString().trim();
+    final line = [
+      if (parts.isNotEmpty) parts.join(' '),
+      if (plate != null && plate.isNotEmpty) plate,
+    ].join(' · ');
+    final ride = trip['ride_requests'] is Map
+        ? Map<String, dynamic>.from(trip['ride_requests'] as Map)
+        : <String, dynamic>{};
+    final fare = asDouble(trip['passenger_due_amount']) ??
+        asDouble(trip['final_fare']) ??
+        asDouble(ride['proposed_fare']);
+    final currency =
+        ride['currency']?.toString() ?? trip['currency']?.toString() ?? 'BOB';
+    return Padding(
+      padding: const EdgeInsets.only(right: 18, bottom: 12),
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: TripPaymentQrButton(
+          tripId: id,
+          driverName: data.counterpart?['full_name']?.toString() ?? '',
+          vehicleLine: line,
+          amountText: fare == null ? null : _rideMoney(fare, currency),
         ),
       ),
     );
