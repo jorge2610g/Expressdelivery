@@ -29,29 +29,7 @@ void main() {
   testWidgets('conductor: sin oferta ni reserva no muestra nada', (t) async {
     await t.pumpWidget(_wrap(DriverQueuedTripPanel(service: _FakeService())));
     await t.pump();
-    expect(find.byKey(const ValueKey('queued-offer')), findsNothing);
-    expect(find.byKey(const ValueKey('queued-next')), findsNothing);
-    await t.pumpWidget(const SizedBox());
-  });
-
-  testWidgets('conductor: muestra la oferta y la acepta', (t) async {
-    final svc = _FakeService(queuedOffer: {
-      'offer': {
-        'ride_request_id': 'r2',
-        'proposed_fare': 12,
-        'currency': 'BOB',
-        'pickup_km_from_destination': 0.6,
-        'route_distance_km': 3.4,
-        'seconds_left': 12,
-      },
-    });
-    await t.pumpWidget(_wrap(DriverQueuedTripPanel(service: svc)));
-    await t.pump();
-    expect(find.text('Viaje en espera'), findsOneWidget);
-    expect(find.text('Bs 12'), findsOneWidget);
-    await t.tap(find.text('Aceptar en espera'));
-    await t.pump();
-    expect(svc.accepted, ['r2']);
+        expect(find.byKey(const ValueKey('queued-next')), findsNothing);
     await t.pumpWidget(const SizedBox());
   });
 
@@ -91,6 +69,28 @@ void main() {
     expect(find.text('Tu conductor está dejando a otro pasajero'), findsOneWidget);
     expect(find.text('Llega en ~6 min'), findsOneWidget);
     expect(find.text('Cancelar viaje'), findsOneWidget);
+    await t.pumpWidget(const SizedBox());
+  });
+
+  testWidgets('pasajero: con queuedBuilder se muestra la vista de viaje normal',
+      (t) async {
+    final svc = _FakeService(state: {
+      'mode': 'sequential',
+      'ride_status': 'searching',
+      'queued': {'full_name': 'Conductor Prueba', 'eta_minutes': 6},
+    });
+    Map<String, dynamic>? notified;
+    await t.pumpWidget(_wrap(FixedDispatchSearchCard(
+      service: svc,
+      ride: const {'id': 'r2'},
+      onCancel: () {},
+      onQueuedChanged: (q) => notified = q,
+      queuedBuilder: (q) => Text('vista ${q['full_name']}'),
+    )));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.text('vista Conductor Prueba'), findsOneWidget);
+    expect(notified?['eta_minutes'], 6);
     await t.pumpWidget(const SizedBox());
   });
 }

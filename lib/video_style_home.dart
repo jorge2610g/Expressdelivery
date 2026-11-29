@@ -1258,6 +1258,20 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   bool creating = false;
   bool routing = false;
   double passengerMapZoom = 14.6;
+  // Viaje en espera: conductor reservado que todavía termina otro viaje.
+  Map<String, dynamic>? queuedDriver;
+
+  void _onQueuedDriverChanged(Map<String, dynamic>? next) {
+    if (!mounted) return;
+    final before = queuedDriver;
+    final same = (before == null && next == null) ||
+        (before != null &&
+            next != null &&
+            before['latitude'] == next['latitude'] &&
+            before['longitude'] == next['longitude']);
+    if (same) return;
+    setState(() => queuedDriver = next);
+  }
   bool? lastReportedPassengerFlowActive;
   bool? lastReportedTripNavigationLock;
   bool passengerFlowMinimized = false;
@@ -6058,6 +6072,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     onCancelRide: _cancelOpenRide,
                     onFixedExpired: _cancelExpiredRideSilently,
                     onFixedAdvanced: _refreshHome,
+                    onQueuedChanged: _onQueuedDriverChanged,
                     onCancelTrip: _cancelActiveTrip,
                     onCancelDelivery: _cancelActiveDelivery,
                     onTripTracking: _openPassengerTripInWaze,
@@ -6448,6 +6463,38 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                   ),
                 ),
               );
+            }
+          }
+
+          if (searchingNow && queuedDriver != null) {
+            final q = queuedDriver!;
+            final qLat = asDouble(q['latitude']);
+            final qLng = asDouble(q['longitude']);
+            if (qLat != null && qLng != null) {
+              final qPoint = LatLng(qLat, qLng);
+              markers.add(
+                Marker(
+                  point: qPoint,
+                  width: 48,
+                  height: 56,
+                  child: ExpressMapVehicleMarker(
+                    vehicleType: expressMapVehicleType(q['vehicle_type']),
+                    scale: _expressMapMarkerScale(passengerMapZoom),
+                    headingDegrees: asDouble(q['heading_degrees']),
+                  ),
+                ),
+              );
+              final pLat = asDouble(q['pickup_latitude']);
+              final pLng = asDouble(q['pickup_longitude']);
+              if (pLat != null && pLng != null) {
+                lines.add(
+                  Polyline(
+                    points: [qPoint, LatLng(pLat, pLng)],
+                    strokeWidth: 4,
+                    color: expressBlue,
+                  ),
+                );
+              }
             }
           }
 
@@ -6943,6 +6990,7 @@ class _PassengerBottomPanel extends StatelessWidget {
   final ValueChanged<Map<String, dynamic>> onCancelRide;
   final ValueChanged<String> onFixedExpired;
   final VoidCallback onFixedAdvanced;
+  final ValueChanged<Map<String, dynamic>?> onQueuedChanged;
   final ValueChanged<Map<String, dynamic>> onCancelTrip;
   final ValueChanged<Map<String, dynamic>> onCancelDelivery;
   final ValueChanged<Map<String, dynamic>> onTripTracking;
@@ -7011,6 +7059,7 @@ class _PassengerBottomPanel extends StatelessWidget {
     required this.onCancelRide,
     required this.onFixedExpired,
     required this.onFixedAdvanced,
+    required this.onQueuedChanged,
     required this.onCancelTrip,
     required this.onCancelDelivery,
     required this.onTripTracking,
@@ -7214,6 +7263,12 @@ class _PassengerBottomPanel extends StatelessWidget {
             onCancel: () => onCancelRide(data.openRide!),
             onExpired: () => onFixedExpired(data.openRide!['id'].toString()),
             onAdvanced: onFixedAdvanced,
+            onQueuedChanged: onQueuedChanged,
+            queuedBuilder: (queued) => _PassengerQueuedTripView(
+              ride: data.openRide!,
+              queued: queued,
+              onCancel: () => onCancelRide(data.openRide!),
+            ),
           )
         else if (data.openRide != null)
           Column(
@@ -8786,6 +8841,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
   final Set<String> viewedRideRequestIds = <String>{};
   bool viewedRideRequestIdsLoaded = false;
   String? driverRequestPopupId;
+  // Viaje en espera: oferta que llega mientras el conductor termina otro viaje.
+  Map<String, dynamic>? queuedOfferRide;
+  String? _queuedOfferDismissedId;
+  Timer? _queuedOfferTimer;
+  bool _queuedOfferChecking = false;
   // The shell hides navigation for *every* foreground driver task, not just
   // the 30-second offer acceptance wait.
   bool? lastReportedDriverFocusLocked;
@@ -9302,6 +9362,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
       // La sugerencia de sobreposición aparece al empezar un viaje, no al abrir la app.
     });
     WidgetsBinding.instance.addObserver(this);
+    _queuedOfferTimer =
+        Timer.periodic(const Duration(seconds: 3), (_) => _checkQueuedOffer());
     // Never replay an action received while this driver screen was unmounted.
     driverFloatingOfferFocus.value = null;
     driverFloatingOfferFocus.addListener(_onFloatingOfferFocus);
@@ -10710,6 +10772,25 @@ class _DriverMapHomeState extends State<DriverMapHome>
       return;
     }
 
+    // Viaje en espera: queda reservado y empieza al completar el viaje actual.
+    if (ride['queued_offer'] == true) {
+      try {
+        await widget.service.acceptQueuedDispatch(ride['id'].toString());
+        if (!mounted) return;
+        _closeDriverRequestPopup(showNext: false);
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Viaje en espera confirmado. Empieza al terminar el actual.'),
+        ));
+      } catch (e) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(friendlyRideOfferError(e))),
+        );
+        _closeDriverRequestPopup(showNext: false);
+      }
+      return;
+    }
+
     // Precio fijo con asignación uno a uno: aceptar confirma el viaje directo.
     if (ride['dispatch_style'] == 'sequential') {
       try {
@@ -11760,7 +11841,42 @@ class _DriverMapHomeState extends State<DriverMapHome>
     });
   }
 
+  /// Viaje en espera: si el conductor está por terminar su viaje y le ofrecieron
+  /// otro, se abre la misma ventana completa que una solicitud normal.
+  Future<void> _checkQueuedOffer() async {
+    final base = cachedData;
+    if (!mounted ||
+        _queuedOfferChecking ||
+        driverRequestPopupId != null ||
+        base == null ||
+        base.activeTrip == null ||
+        _expressIsParcelTrip(base.activeTrip!) ||
+        base.activeTrip!['status']?.toString() != 'in_progress') {
+      return;
+    }
+    _queuedOfferChecking = true;
+    try {
+      final data = await widget.service.driverQueuedOffer();
+      final offer = data['offer'];
+      if (!mounted || offer is! Map || driverRequestPopupId != null) return;
+      final ride = Map<String, dynamic>.from(offer);
+      final id = ride['id']?.toString();
+      if (id == null || id.isEmpty || id == _queuedOfferDismissedId) return;
+      ride['queued_offer'] = true;
+      queuedOfferRide = ride;
+      _openDriverRequestPopup(ride);
+    } catch (_) {
+      // Sin red: se reintenta en el próximo ciclo.
+    } finally {
+      _queuedOfferChecking = false;
+    }
+  }
+
   void _closeDriverRequestPopup({bool showNext = true}) {
+    if (queuedOfferRide != null &&
+        queuedOfferRide!['id']?.toString() == driverRequestPopupId) {
+      _queuedOfferDismissedId = driverRequestPopupId;
+    }
     stopExpressAlertSound();
     driverRequestPopupTimer?.cancel();
     driverRequestPopupTimer = null;
@@ -12391,6 +12507,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     timer?.cancel();
     _driverFloatingBarValidityTimer?.cancel();
     _driverEmergencyRefreshTimer?.cancel();
+    _queuedOfferTimer?.cancel();
     driverRequestPopupTimer?.cancel();
     driverDeliveryPopupTimer?.cancel();
     driverOfferPendingTimer?.cancel();
@@ -12469,6 +12586,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
               driverPopupRide = ride;
               break;
             }
+          }
+          if (driverPopupRide == null &&
+              queuedOfferRide != null &&
+              queuedOfferRide!['id']?.toString() == driverRequestPopupId) {
+            driverPopupRide = queuedOfferRide;
           }
         }
 
@@ -13212,7 +13334,9 @@ class _DriverRequestPopup extends StatelessWidget {
                         borderRadius: BorderRadius.circular(99),
                       ),
                       child: Text(
-                        ride['_express_delivery'] == true
+                        ride['queued_offer'] == true
+                            ? 'Viaje en espera'
+                            : ride['_express_delivery'] == true
                             ? ride['marketplace_order_id'] == null
                                 ? 'Solicitud de envío'
                                 : 'Solicitud de restaurante'
@@ -13357,6 +13481,33 @@ class _DriverRequestPopup extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (ride['queued_offer'] == true) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        key: const ValueKey('queued-offer-note'),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 9),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF0C7),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: const Row(children: [
+                          Icon(Icons.hourglass_top_rounded,
+                              size: 18, color: Color(0xFFB54708)),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Empieza cuando dejes a tu pasajero actual. '
+                              'Si rechazas, sigues con tu viaje.',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF93370D)),
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ],
                     if (fixedCoupon) ...[
                       const SizedBox(height: 6),
                       Text(
@@ -21142,6 +21293,103 @@ class _PassengerTripQrFloat extends StatelessWidget {
           amountText: fare == null ? null : _rideMoney(fare, currency),
         ),
       ),
+    );
+  }
+}
+
+/// Viaje en espera visto por el pasajero: la misma tarjeta de un viaje normal
+/// con una franja que avisa que su conductor todavía está dejando a otro pasajero.
+class _PassengerQueuedTripView extends StatelessWidget {
+  final Map<String, dynamic> ride;
+  final Map<String, dynamic> queued;
+  final VoidCallback onCancel;
+
+  const _PassengerQueuedTripView({
+    required this.ride,
+    required this.queued,
+    required this.onCancel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final eta = (queued['eta_minutes'] as num?)?.toInt();
+    final trip = <String, dynamic>{
+      'id': ride['id'],
+      'status': 'driver_arriving',
+      'boarding_pin': null,
+      'final_fare': ride['proposed_fare'],
+      'ride_requests': {
+        ...ride,
+        'currency': ride['currency'],
+        'proposed_fare': ride['proposed_fare'],
+      },
+      'queued_wait': true,
+    };
+    void notYet() {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Disponible cuando tu conductor termine su viaje actual.'),
+      ));
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          key: const ValueKey('queued-wait-banner'),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFEF0C7),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: Row(children: [
+            const Icon(Icons.hourglass_top_rounded,
+                size: 18, color: Color(0xFFB54708)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                eta == null
+                    ? 'En espera · tu conductor está dejando a otro pasajero'
+                    : 'En espera · tu conductor está dejando a otro pasajero · llega en ~$eta min',
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF93370D),
+                ),
+              ),
+            ),
+          ]),
+        ),
+        const SizedBox(height: 10),
+        _PassengerActiveTripCard(
+          trip: trip,
+          driver: {
+            'id': queued['driver_id'],
+            'full_name': queued['full_name'],
+            'avatar_url': queued['avatar_url'],
+          },
+          driverProfile: {
+            'rating': queued['rating'],
+            'completed_trips': queued['completed_trips'],
+            'vehicle_summary': queued['vehicle_summary'],
+          },
+          vehicle: {
+            'plate': queued['vehicle_plate'],
+            'color': queued['vehicle_color'],
+            'brand': queued['vehicle_brand'],
+            'model': queued['vehicle_model'],
+            'vehicle_type': queued['vehicle_type'],
+          },
+          adSettings: const {},
+          onMap: notYet,
+          onChat: notYet,
+          onCall: notYet,
+          onShare: notYet,
+          onEmergency: notYet,
+          onPassengerOnWay: () async => false,
+          onCancel: onCancel,
+        ),
+      ],
     );
   }
 }

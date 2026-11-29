@@ -26,6 +26,8 @@ class FixedDispatchSearchCard extends StatefulWidget {
     required this.onCancel,
     this.onExpired,
     this.onAdvanced,
+    this.onQueuedChanged,
+    this.queuedBuilder,
   });
 
   final ExpressService service;
@@ -39,6 +41,14 @@ class FixedDispatchSearchCard extends StatefulWidget {
   /// Se llama en cuanto un conductor tomó el viaje: la pantalla del pasajero
   /// se actualiza al instante, sin esperar al sondeo general.
   final VoidCallback? onAdvanced;
+
+  /// Avisa al mapa de la pantalla cuando el conductor reservado cambia de lugar
+  /// (viaje en espera). Llega null cuando ya no hay reserva.
+  final ValueChanged<Map<String, dynamic>?>? onQueuedChanged;
+
+  /// Si se da, el viaje en espera se muestra con esta vista (la misma tarjeta de
+  /// un viaje normal) en lugar de la tarjeta sencilla.
+  final Widget Function(Map<String, dynamic> queued)? queuedBuilder;
 
   @override
   State<FixedDispatchSearchCard> createState() =>
@@ -142,6 +152,9 @@ class _FixedDispatchSearchCardState extends State<FixedDispatchSearchCard> {
         _lostUntil = DateTime.now().add(const Duration(seconds: 4));
       }
       _lastCurrent = newCurrent;
+      widget.onQueuedChanged?.call(state['queued'] is Map
+          ? Map<String, dynamic>.from(state['queued'] as Map)
+          : null);
       setState(() {
         _state = state;
         _failed = false;
@@ -338,6 +351,10 @@ class _FixedDispatchSearchCardState extends State<FixedDispatchSearchCard> {
   Widget build(BuildContext context) {
     // Viaje en espera: un conductor aceptó mientras termina otro viaje.
     if (_state['queued'] is Map) {
+      final builder = widget.queuedBuilder;
+      if (builder != null) {
+        return builder(Map<String, dynamic>.from(_state['queued'] as Map));
+      }
       return PassengerQueuedTripCard(
         queued: Map<String, dynamic>.from(_state['queued'] as Map),
         onCancel: widget.onCancel,
