@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'driver_portrait.dart';
+import 'queued_trip_ui.dart';
 import 'vehicle_color_badge.dart';
 import 'services/express_service.dart';
 
@@ -335,6 +336,13 @@ class _FixedDispatchSearchCardState extends State<FixedDispatchSearchCard> {
 
   @override
   Widget build(BuildContext context) {
+    // Viaje en espera: un conductor aceptó mientras termina otro viaje.
+    if (_state['queued'] is Map) {
+      return PassengerQueuedTripCard(
+        queued: Map<String, dynamic>.from(_state['queued'] as Map),
+        onCancel: widget.onCancel,
+      );
+    }
     final current = _state['current'] is Map
         ? Map<String, dynamic>.from(_state['current'] as Map)
         : null;
