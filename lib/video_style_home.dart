@@ -74,6 +74,7 @@ import 'call_preferences_page.dart';
 import 'driver_permissions_page.dart';
 import 'call_overlay_sync.dart';
 import 'call_presence.dart';
+import 'trip_whatsapp.dart';
 import 'queued_trip_ui.dart';
 import 'trip_payment_qr.dart';
 
@@ -7190,11 +7191,13 @@ class _PassengerBottomPanel extends StatelessWidget {
                 ),
               ),
             ),
-            onCall: () => ExpressPrivateVoiceCall.instance.startTripCall(
-              context: context,
-              service: data.service,
-              trip: data.activeTrip!,
-            ),
+            onCall: () => _expressIsParcelTrip(data.activeTrip!)
+                ? ExpressPrivateVoiceCall.instance.startTripCall(
+                    context: context,
+                    service: data.service,
+                    trip: data.activeTrip!,
+                  )
+                : openTripWhatsApp(context, data.activeTrip!, asDriver: false),
             onShare: () => shareExpressTrip(
               context,
               data.service,
@@ -14057,11 +14060,7 @@ class _DriverBottomPanel extends StatelessWidget {
                     service: data.service,
                     trip: data.activeTrip!,
                   )
-                : ExpressPrivateVoiceCall.instance.startTripCall(
-                    context: context,
-                    service: data.service,
-                    trip: data.activeTrip!,
-                  ),
+                : openTripWhatsApp(context, data.activeTrip!, asDriver: true),
             onEmergency: () => raiseExpressTripEmergency(
               context,
               data.service,
@@ -18638,13 +18637,18 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                   ),
                 ),
                 const SizedBox(width: 7),
-                Expanded(
-                  child: _TripQuickAction(
-                    icon: Icons.phone_outlined,
-                    label: 'Llamar',
-                    onTap: widget.onCall,
+                if (isParcel ||
+                    tripWhatsAppAvailable(status: status, isParcel: isParcel))
+                  Expanded(
+                    child: _TripQuickAction(
+                      icon: isParcel
+                          ? Icons.phone_outlined
+                          : Icons.chat_rounded,
+                      label: isParcel ? 'Llamar' : 'WhatsApp',
+                      accent: isParcel ? null : const Color(0xFF1FA855),
+                      onTap: widget.onCall,
+                    ),
                   ),
-                ),
                 if (fourth != null) ...[
                   const SizedBox(width: 7),
                   Expanded(child: fourth),
@@ -19603,14 +19607,18 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
                 ),
               ),
               const SizedBox(width: 7),
-              Expanded(
-                child: _TripQuickAction(
-                  icon: Icons.phone_outlined,
-                  label: 'Llamar',
-                  onTap: onCall,
+              if (isParcel ||
+                  tripWhatsAppAvailable(status: status, isParcel: isParcel)) ...[
+                Expanded(
+                  child: _TripQuickAction(
+                    icon: isParcel ? Icons.phone_outlined : Icons.chat_rounded,
+                    label: isParcel ? 'Llamar' : 'WhatsApp',
+                    accent: isParcel ? null : const Color(0xFF1FA855),
+                    onTap: onCall,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 7),
+                const SizedBox(width: 7),
+              ],
               Expanded(
                 child: _TripQuickAction(
                   icon: Icons.share_outlined,
@@ -19952,21 +19960,27 @@ class _TripQuickAction extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
   final bool danger;
+  final Color? accent;
 
   const _TripQuickAction({
     required this.icon,
     required this.label,
     required this.onTap,
     this.danger = false,
+    this.accent,
   });
 
   @override
   Widget build(BuildContext context) {
-    final color = danger ? const Color(0xFFD92D20) : _riderText(context);
+    final color = danger
+        ? const Color(0xFFD92D20)
+        : (accent ?? _riderText(context));
     return Material(
       color: danger
           ? const Color(0xFFD92D20).withValues(alpha: .08)
-          : _riderBorder(context).withValues(alpha: .35),
+          : accent != null
+              ? accent!.withValues(alpha: .12)
+              : _riderBorder(context).withValues(alpha: .35),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
