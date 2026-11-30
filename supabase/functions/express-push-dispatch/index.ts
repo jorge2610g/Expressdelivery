@@ -501,6 +501,7 @@ Deno.serve(async (req: Request) => {
       "delivery_assigned",
       "delivery_cancelled",
       "passenger_on_way",
+      "service_message",
       "emergency",
     ]);
     const urgent = urgentTypes.has(type);
@@ -532,9 +533,10 @@ Deno.serve(async (req: Request) => {
     let webDelivered = 0;
     let webInvalid = 0;
 
-    // Web push subscriptions currently lack a runtime channel. Keep the
-    // existing Production behavior; Preview may use only scoped native tokens.
-    if (runtimeChannel === "production" && subscriptions?.length) {
+    // La suscripción web pertenece al usuario y cada cuenta está fijada a un
+    // solo entorno (account_runtime_bindings). La notificación ya lleva el canal
+    // de esa cuenta, así que una cuenta Preview solo recibe avisos Preview.
+    if (subscriptions?.length) {
       webpush.setVapidDetails(
         "mailto:soporte@expressdelivery.pro",
         config.vapid_public_key!,
