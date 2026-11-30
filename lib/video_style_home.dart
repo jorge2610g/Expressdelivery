@@ -11554,6 +11554,18 @@ class _DriverMapHomeState extends State<DriverMapHome>
       return;
     }
     if (driverRequestQueueAdvancing) return;
+    // Viaje en espera: la oferta llega justo cuando el conductor tiene un viaje
+    // en curso y está «ocupado». Esta rutina cerraba cualquier ventana en ese
+    // estado, por eso la oferta se cerraba al instante. Solo se cierra si el
+    // viaje en curso ya terminó; el resto (tiempo, rechazo, cancelación) lo
+    // controlan el contador, el servidor y el cierre en tiempo real.
+    final queuedOpenId = queuedOfferRide?['id']?.toString();
+    if (queuedOpenId != null && driverRequestPopupId == queuedOpenId) {
+      if (data.activeTrip == null) {
+        _closeDriverRequestPopup(showNext: false);
+      }
+      return;
+    }
     if (!mounted ||
         data.profile['approval_status'] != 'approved' ||
         data.profile['online_status'] != 'online' ||
