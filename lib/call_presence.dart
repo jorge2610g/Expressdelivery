@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'call_overlay_sync.dart' show expressZegoCallsEnabled;
 import 'services/express_service.dart';
 
 /// Informa al servidor si la app está dentro o fuera de primer plano. Las
@@ -16,12 +17,16 @@ class ExpressCallPresence {
   static ExpressService? _service;
 
   static void start(ExpressService service) {
-    _service = service;
-    _heartbeat ??= Timer.periodic(
-      const Duration(seconds: 60),
-      (_) => _report(true),
-    );
-    _report(true);
+    // Con las llamadas por internet apagadas en el admin no hay nada que avisar.
+    unawaited(expressZegoCallsEnabled().then((enabled) {
+      if (!enabled) return;
+      _service = service;
+      _heartbeat ??= Timer.periodic(
+        const Duration(seconds: 60),
+        (_) => _report(true),
+      );
+      _report(true);
+    }));
   }
 
   static void stop() {

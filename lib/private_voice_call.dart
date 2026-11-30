@@ -1,4 +1,5 @@
 import 'call_caller_label.dart';
+import 'call_overlay_sync.dart' show expressZegoCallsEnabled;
 import 'dart:async';
 import 'dart:convert';
 
@@ -361,6 +362,13 @@ class ExpressPrivateVoiceCall {
         // Do not tear down an active audio call during Android resume.
         if (!kIsWeb &&
             ZegoUIKitPrebuiltCallInvitationService().isInCalling) {
+          return;
+        }
+
+        // Llamadas por internet apagadas en el admin: no se conecta con ZEGO
+        // ni se pide nada al servidor (evita miles de errores al día).
+        if (!await expressZegoCallsEnabled()) {
+          await uninitialize();
           return;
         }
 
