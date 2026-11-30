@@ -1,5 +1,5 @@
 {
   "version_name": "1.6.9",
-  "build_number": 183,
-  "changelog": "Express 1.6.9 build 183 para Prueba interna. Pasajero: al tocar la foto del conductor se abre la foto completa con una X para cerrar; junto al título de la tarjeta de viaje aparece la miniatura del vehículo, que también se abre completa («Vehículo asignado»). Conductor: al tocar la foto del pasajero se abre completa. Incluye los cambios de la 182. Solo Prueba interna; QA manual de dispositivo pendiente."
+  "build_number": 184,
+  "changelog": "Express 1.6.9 build 184 para Prueba interna. Pasajero: botón redondo de QR de pago sobre el mapa durante el viaje; búsqueda con radar que sigue al conductor que decide, con «Pensando…» y el mapa que se abre según la distancia; botón de WhatsApp con mensaje según la etapa del viaje en lugar de «Llamar». Conductor: viaje en espera (segunda oferta con ventana completa cuando está por terminar el viaje actual, solo si está dentro de la app viendo el viaje); mensajes automáticos en el chat al aceptar y al llegar; WhatsApp en lugar de llamada. Las llamadas por internet quedan apagadas. Incluye los cambios de la 183. Solo Prueba interna; QA manual de dispositivo pendiente."
 }
