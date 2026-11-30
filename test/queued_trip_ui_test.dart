@@ -12,7 +12,8 @@ class _FakeService implements ExpressService {
   final declined = <String>[];
 
   @override
-  Future<Map<String, dynamic>> driverQueuedOffer() async => queuedOffer;
+  Future<Map<String, dynamic>> driverQueuedOffer({bool viewing = false}) async =>
+      queuedOffer;
   @override
   Future<void> acceptQueuedDispatch(String id) async => accepted.add(id);
   @override
