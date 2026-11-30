@@ -28,6 +28,7 @@ class FixedDispatchSearchCard extends StatefulWidget {
     this.onAdvanced,
     this.onQueuedChanged,
     this.queuedBuilder,
+    this.onCurrentChanged,
   });
 
   final ExpressService service;
@@ -45,6 +46,11 @@ class FixedDispatchSearchCard extends StatefulWidget {
   /// Avisa al mapa de la pantalla cuando el conductor reservado cambia de lugar
   /// (viaje en espera). Llega null cuando ya no hay reserva.
   final ValueChanged<Map<String, dynamic>?>? onQueuedChanged;
+
+  /// Conductor al que se le ofrece el viaje ahora (con su posición), o null.
+  /// Sirve para dibujarlo en el mapa mientras «piensa».
+  final void Function(String rideId, Map<String, dynamic>? current)?
+      onCurrentChanged;
 
   /// Si se da, el viaje en espera se muestra con esta vista (la misma tarjeta de
   /// un viaje normal) en lugar de la tarjeta sencilla.
@@ -152,6 +158,10 @@ class _FixedDispatchSearchCardState extends State<FixedDispatchSearchCard> {
         _lostUntil = DateTime.now().add(const Duration(seconds: 4));
       }
       _lastCurrent = newCurrent;
+      widget.onCurrentChanged?.call(
+        _rideId,
+        current is Map ? Map<String, dynamic>.from(current) : null,
+      );
       widget.onQueuedChanged?.call(state['queued'] is Map
           ? Map<String, dynamic>.from(state['queued'] as Map)
           : null);

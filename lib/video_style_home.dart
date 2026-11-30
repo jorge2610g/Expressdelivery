@@ -74,6 +74,7 @@ import 'call_preferences_page.dart';
 import 'driver_permissions_page.dart';
 import 'call_overlay_sync.dart';
 import 'call_presence.dart';
+import 'search_radar_marker.dart';
 import 'trip_whatsapp.dart';
 import 'queued_trip_ui.dart';
 import 'trip_payment_qr.dart';
@@ -1261,6 +1262,98 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   double passengerMapZoom = 14.6;
   // Viaje en espera: conductor reservado que todavía termina otro viaje.
   Map<String, dynamic>? queuedDriver;
+  // Búsqueda de conductor: el que decide ahora, los que ya pasaron y la
+  // animación de cámara que abre el mapa según la distancia.
+  Map<String, dynamic>? searchDriver;
+  String? _searchRideId;
+  final List<LatLng> searchPassed = <LatLng>[];
+  Timer? _searchCameraTimer;
+
+  LatLng? _searchPoint(Map<String, dynamic>? driver) {
+    final lat = asDouble(driver?['latitude']);
+    final lng = asDouble(driver?['longitude']);
+    if (lat == null || lng == null) return null;
+    return LatLng(lat, lng);
+  }
+
+  void _onSearchDriverChanged(
+    Map<String, dynamic> ride,
+    Map<String, dynamic>? current,
+  ) {
+    if (!mounted) return;
+    final rideId = ride['id']?.toString();
+    if (rideId != _searchRideId) {
+      _searchRideId = rideId;
+      searchPassed.clear();
+      searchDriver = null;
+    }
+    final before = searchDriver;
+    final beforeId = before?['driver_id']?.toString();
+    final nextId = current?['driver_id']?.toString();
+    final changedDriver = beforeId != nextId;
+    final beforePoint = _searchPoint(before);
+    final nextPoint = _searchPoint(current);
+    final moved = beforePoint != nextPoint;
+    if (!changedDriver && !moved) return;
+    if (before != null && changedDriver && beforePoint != null) {
+      searchPassed.add(beforePoint);
+    }
+    setState(() => searchDriver = current);
+    final pickupLat = asDouble(ride['pickup_latitude']);
+    final pickupLng = asDouble(ride['pickup_longitude']);
+    if (nextPoint != null && pickupLat != null && pickupLng != null) {
+      _fitSearchCamera(LatLng(pickupLat, pickupLng), nextPoint);
+    }
+  }
+
+  /// Abre o cierra el mapa para que entren la recogida y el conductor que
+  /// decide ahora, con un movimiento suave.
+  void _fitSearchCamera(LatLng pickupPoint, LatLng driverPoint) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      try {
+        final size = MediaQuery.sizeOf(context);
+        final target = CameraFit.bounds(
+          bounds: LatLngBounds.fromPoints([pickupPoint, driverPoint]),
+          padding: EdgeInsets.fromLTRB(
+            64,
+            MediaQuery.paddingOf(context).top + 150,
+            64,
+            size.height * .42,
+          ),
+          maxZoom: 16.2,
+        ).fit(mapController.camera);
+        _animateSearchCamera(target.center, target.zoom);
+      } catch (_) {}
+    });
+  }
+
+  void _animateSearchCamera(LatLng center, double zoom) {
+    _searchCameraTimer?.cancel();
+    final from = mapController.camera;
+    final startedAt = DateTime.now();
+    const total = Duration(milliseconds: 700);
+    _searchCameraTimer = Timer.periodic(const Duration(milliseconds: 16), (t) {
+      if (!mounted) {
+        t.cancel();
+        return;
+      }
+      final raw =
+          DateTime.now().difference(startedAt).inMilliseconds / total.inMilliseconds;
+      final k = raw.clamp(0.0, 1.0);
+      final e = 1 - math.pow(1 - k, 3).toDouble();
+      try {
+        mapController.move(
+          LatLng(
+            from.center.latitude + (center.latitude - from.center.latitude) * e,
+            from.center.longitude + (center.longitude - from.center.longitude) * e,
+          ),
+          from.zoom + (zoom - from.zoom) * e,
+        );
+      } catch (_) {}
+      if (k >= 1) t.cancel();
+    });
+  }
 
   void _onQueuedDriverChanged(Map<String, dynamic>? next) {
     if (!mounted) return;
@@ -5854,6 +5947,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     passengerMapPositionSubscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     searchRenewalWatch?.cancel();
+    _searchCameraTimer?.cancel();
     timer?.cancel();
     passengerOfferRealtimeDebounce?.cancel();
     zoneServiceCatalogDebounce?.cancel();
@@ -6074,6 +6168,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     onFixedExpired: _cancelExpiredRideSilently,
                     onFixedAdvanced: _refreshHome,
                     onQueuedChanged: _onQueuedDriverChanged,
+                    onSearchDriverChanged: _onSearchDriverChanged,
                     onCancelTrip: _cancelActiveTrip,
                     onCancelDelivery: _cancelActiveDelivery,
                     onTripTracking: _openPassengerTripInWaze,
@@ -6441,13 +6536,16 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     LatLng(lat, lng),
                   ) >
                   900;
-              if (farFromPickup || camera.zoom < 13.8 || camera.zoom > 15.4) {
+              if (searchDriver == null &&
+                  (farFromPickup || camera.zoom < 13.8 || camera.zoom > 15.4)) {
                 _focusSearchCamera(ride);
               }
             });
           }
 
-          if (data != null && data.nearbyDrivers.isNotEmpty) {
+          if (data != null &&
+              data.nearbyDrivers.isNotEmpty &&
+              !(searchingNow && searchDriver != null)) {
             for (final driver in data.nearbyDrivers) {
               final lat = asDouble(driver['latitude']);
               final lng = asDouble(driver['longitude']);
@@ -6461,6 +6559,63 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     vehicleType: expressMapVehicleType(driver['vehicle_type']),
                     scale: _expressMapMarkerScale(passengerMapZoom),
                     headingDegrees: asDouble(driver['heading_degrees']),
+                  ),
+                ),
+              );
+            }
+          }
+
+          if (searchingNow &&
+              searchDriver != null &&
+              data.openRide?['id']?.toString() == _searchRideId) {
+            final point = _searchPoint(searchDriver);
+            final pLat = asDouble(data.openRide!['pickup_latitude']);
+            final pLng = asDouble(data.openRide!['pickup_longitude']);
+            for (final passed in searchPassed) {
+              markers.add(
+                Marker(
+                  point: passed,
+                  width: 34,
+                  height: 34,
+                  child: Opacity(
+                    opacity: .5,
+                    child: ColorFiltered(
+                      colorFilter: const ColorFilter.mode(
+                        Color(0xFF98A2B3),
+                        BlendMode.modulate,
+                      ),
+                      child: ExpressMapVehicleMarker(
+                        vehicleType: expressMapVehicleType(
+                          searchDriver!['vehicle_type'],
+                        ),
+                        scale: .8,
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }
+            if (point != null) {
+              if (pLat != null && pLng != null) {
+                lines.add(
+                  Polyline(
+                    points: [point, LatLng(pLat, pLng)],
+                    strokeWidth: 3,
+                    color: const Color(0xFF2E6BFF),
+                    pattern: StrokePattern.dashed(segments: const [8, 7]),
+                  ),
+                );
+              }
+              markers.add(
+                Marker(
+                  point: point,
+                  width: 190,
+                  height: 190,
+                  child: SearchRadarMarker(
+                    vehicleType: expressMapVehicleType(
+                      searchDriver!['vehicle_type'],
+                    ),
+                    headingDegrees: asDouble(searchDriver!['heading_degrees']),
                   ),
                 ),
               );
@@ -6992,6 +7147,8 @@ class _PassengerBottomPanel extends StatelessWidget {
   final ValueChanged<String> onFixedExpired;
   final VoidCallback onFixedAdvanced;
   final ValueChanged<Map<String, dynamic>?> onQueuedChanged;
+  final void Function(Map<String, dynamic> ride, Map<String, dynamic>? current)
+      onSearchDriverChanged;
   final ValueChanged<Map<String, dynamic>> onCancelTrip;
   final ValueChanged<Map<String, dynamic>> onCancelDelivery;
   final ValueChanged<Map<String, dynamic>> onTripTracking;
@@ -7061,6 +7218,7 @@ class _PassengerBottomPanel extends StatelessWidget {
     required this.onFixedExpired,
     required this.onFixedAdvanced,
     required this.onQueuedChanged,
+    required this.onSearchDriverChanged,
     required this.onCancelTrip,
     required this.onCancelDelivery,
     required this.onTripTracking,
@@ -7267,6 +7425,8 @@ class _PassengerBottomPanel extends StatelessWidget {
             onExpired: () => onFixedExpired(data.openRide!['id'].toString()),
             onAdvanced: onFixedAdvanced,
             onQueuedChanged: onQueuedChanged,
+            onCurrentChanged: (rideId, current) =>
+                onSearchDriverChanged(data.openRide!, current),
             queuedBuilder: (queued) => _PassengerQueuedTripView(
               ride: data.openRide!,
               queued: queued,
