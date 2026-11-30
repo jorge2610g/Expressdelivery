@@ -1719,8 +1719,14 @@ class ExpressService {
 
   /// Viaje en espera: oferta pendiente y reserva del conductor que está por
   /// terminar su viaje actual.
-  Future<Map<String, dynamic>> driverQueuedOffer() async {
-    final raw = await supabase.rpc('driver_queued_offer_v1');
+  ///
+  /// [viewing] avisa al servidor que el conductor está dentro de la app mirando
+  /// su viaje: solo así se le ofrece un viaje en espera (sin notificación).
+  Future<Map<String, dynamic>> driverQueuedOffer({bool viewing = false}) async {
+    final raw = await supabase.rpc(
+      'driver_queued_offer_v1',
+      params: {'p_viewing': viewing},
+    );
     return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
   }
 

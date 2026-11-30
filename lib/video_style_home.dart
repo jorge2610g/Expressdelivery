@@ -11859,16 +11859,22 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final base = cachedData;
     if (!mounted ||
         _queuedOfferChecking ||
-        driverRequestPopupId != null ||
         base == null ||
         base.activeTrip == null ||
         _expressIsParcelTrip(base.activeTrip!) ||
         base.activeTrip!['status']?.toString() != 'in_progress') {
       return;
     }
+    // Solo se avisa «estoy viendo» con la app en primer plano y esta pantalla
+    // al frente. Si el conductor sale de la app o abre otra pantalla, el
+    // servidor deja de ofrecerle el viaje en espera y lo pasa a otro conductor.
+    final viewing =
+        _appInForeground && (ModalRoute.of(context)?.isCurrent ?? true);
+    if (!viewing) return;
     _queuedOfferChecking = true;
     try {
-      final data = await widget.service.driverQueuedOffer();
+      final data = await widget.service.driverQueuedOffer(viewing: true);
+      if (driverRequestPopupId != null) return;
       final offer = data['offer'];
       if (!mounted || offer is! Map || driverRequestPopupId != null) return;
       final ride = Map<String, dynamic>.from(offer);
