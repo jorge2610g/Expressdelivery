@@ -1,0 +1,46 @@
+name: Promote Google Play Production
+
+# Solo manual y solo desde main. Requiere escribir la confirmación exacta.
+# Promueve un versionCode que ya está en Prueba interna; no sube artefactos.
+on:
+  workflow_dispatch:
+    inputs:
+      version_code:
+        description: 'versionCode a promover (build en Prueba interna)'
+        required: true
+      confirm:
+        description: 'Escribe PROMOVER A PRODUCCION para confirmar'
+        required: true
+      dry_run:
+        description: 'true = solo muestra el plan, no cambia nada'
+        required: true
+        default: 'true'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: promote-play-production
+  cancel-in-progress: false
+
+jobs:
+  promote:
+    if: github.ref == 'refs/heads/main' && inputs.confirm == 'PROMOVER A PRODUCCION'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Promote Internal build to Production
+        shell: bash
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          VERSION_CODE: ${{ inputs.version_code }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --quiet 'google-auth==2.62.0' 'requests==2.34.2'
+          python scripts/play_promote_to_production.py
