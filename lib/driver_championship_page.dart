@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'friendly_app_error.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'championship_prize_format.dart';
@@ -341,7 +342,7 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
             Text('No se pudo cargar el campeonato',
               style:TextStyle(color:ink,fontSize:17)),
             const SizedBox(height:9),
-            Text(snapshot.error.toString(),textAlign:TextAlign.center,
+            Text(friendlyAppError(snapshot.error!),textAlign:TextAlign.center,
               style:TextStyle(color:muted,fontSize:12)),
             TextButton.icon(onPressed:_refresh,icon:Icon(Icons.refresh),
               label:Text('Reintentar')),

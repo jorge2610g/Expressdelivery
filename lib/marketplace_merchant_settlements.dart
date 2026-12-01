@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'friendly_app_error.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'marketplace_chat_attachments.dart';
@@ -71,7 +72,7 @@ class _MarketplaceMerchantSettlementsPageState
                     if(context.mounted && path!=null)setLocal(()=>receiptPath=path);
                   }catch(e){
                     if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content:Text('Imagen no enviada: $e')));
+                      SnackBar(content:Text(friendlyActionError('Imagen no enviada', e))));
                   }
                 },
                 icon:Icon(receiptPath==null?Icons.add_photo_alternate_outlined:
@@ -110,7 +111,7 @@ class _MarketplaceMerchantSettlementsPageState
       }
     }catch(e){
       if(mounted)ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content:Text('No se pudo informar: $e')));
+        SnackBar(content:Text(friendlyActionError('No se pudo informar', e))));
     }finally{if(mounted)setState(()=>busy=false);}
   }
   @override
@@ -124,7 +125,7 @@ class _MarketplaceMerchantSettlementsPageState
           if(snapshot.connectionState!=ConnectionState.done){
             return const Center(child:CircularProgressIndicator());}
           if(snapshot.hasError)return Center(child:Text(
-            'No se pudieron cargar los cortes: ${snapshot.error}'));
+            friendlyActionError('No se pudieron cargar los cortes', snapshot.error)));
           final cuts=snapshot.data??<Map<String,dynamic>>[];
           if(cuts.isEmpty)return const Center(child:Padding(
             padding:EdgeInsets.all(24),child:Text(

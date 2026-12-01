@@ -1,4 +1,5 @@
 import 'express_offline_banner.dart';
+import 'friendly_app_error.dart';
 import 'offline_status.dart';
 import 'passenger_ads.dart';
 import 'passenger_content_sheet.dart';
@@ -605,7 +606,7 @@ Future<void> shareExpressTrip(
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text('No se pudo crear el enlace del viaje: $error'),
+        content: Text(friendlyActionError('No se pudo crear el enlace del viaje', error)),
       ),
     );
     return;
@@ -700,7 +701,7 @@ Future<void> raiseExpressTripEmergency(
   } catch (e) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text('No se pudo registrar la alerta: $e')),
+      SnackBar(content: Text(friendlyActionError('No se pudo registrar la alerta', e))),
     );
   }
 }
@@ -979,7 +980,7 @@ class _ExpressRatingDialogState extends State<_ExpressRatingDialog> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('No se pudo guardar la calificación: ' + e.toString()),
+          content: Text(friendlyActionError('No se pudo guardar la calificación', e)),
         ),
       );
     }
@@ -4657,7 +4658,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo continuar la búsqueda: $e')),
+          SnackBar(content: Text(friendlyActionError('No se pudo continuar la búsqueda', e))),
         );
         return _reopenSearchRenewalDecision(ride);
       }
@@ -4688,7 +4689,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo actualizar la oferta: $e')),
+          SnackBar(content: Text(friendlyActionError('No se pudo actualizar la oferta', e))),
         );
         return _reopenSearchRenewalDecision(ride);
       }
@@ -4866,7 +4867,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo tomar o guardar la foto: $error')),
+          SnackBar(content: Text(friendlyActionError('No se pudo tomar o guardar la foto', error))),
         );
       }
     } finally {
@@ -7066,7 +7067,7 @@ class _PassengerInitialPanel extends StatelessWidget {
           const SizedBox(height: 8),
           if (error != null)
             Text(
-              error.toString(),
+              friendlyAppError(error),
               style: const TextStyle(
                 color: expressMuted,
                 fontSize: 11,
@@ -11132,7 +11133,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
       _refreshDriverHome();
     } catch (error) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-        content: Text('No se pudo enviar la oferta: $error'),
+        content: Text(friendlyActionError('No se pudo enviar la oferta', error)),
       ));
     }
   }
@@ -11279,7 +11280,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No se pudo finalizar: ' + e.toString())),
+          SnackBar(content: Text(friendlyActionError('No se pudo finalizar', e))),
         );
       } finally {
         if (mounted) setState(() => driverRideActionBusy = false);
@@ -11414,7 +11415,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
       _refreshDriverHome();
       final message = e.toString().contains('PIN incorrecto')
           ? 'El PIN no coincide. Pídeselo nuevamente al pasajero.'
-          : 'No se pudo avanzar: ' + e.toString();
+          : friendlyActionError('No se pudo avanzar', e);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(message)),
       );
@@ -11438,7 +11439,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo avanzar: ' + e.toString())),
+        SnackBar(content: Text(friendlyActionError('No se pudo avanzar', e))),
       );
     }
   }
@@ -11465,7 +11466,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo cancelar: ' + e.toString())),
+        SnackBar(content: Text(friendlyActionError('No se pudo cancelar', e))),
       );
     }
   }
@@ -11484,7 +11485,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo cancelar: ' + e.toString())),
+        SnackBar(content: Text(friendlyActionError('No se pudo cancelar', e))),
       );
     }
   }
@@ -20244,7 +20245,7 @@ class _PassengerPickupWaitNoticeState
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo avisar: $error')),
+        SnackBar(content: Text(friendlyActionError('No se pudo avisar', error))),
       );
     } finally {
       if (mounted) setState(() => busy = false);

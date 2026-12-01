@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'friendly_app_error.dart';
 import 'location_picker.dart';
 import 'services/express_service.dart';
 
@@ -72,7 +73,7 @@ class SavedAddressesPageState extends State<SavedAddressesPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo guardar: $e')),
+        SnackBar(content: Text(friendlyActionError('No se pudo guardar', e))),
       );
     }
   }

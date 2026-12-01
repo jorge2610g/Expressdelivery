@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'friendly_app_error.dart';
 import 'avisos_page.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
@@ -95,7 +96,7 @@ class _ChatsTabState extends State<_ChatsTab> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo enviar a soporte: $e')),
+        SnackBar(content: Text(friendlyActionError('No se pudo enviar a soporte', e))),
       );
     } finally {
       if (mounted) setState(() => sending = false);
@@ -328,7 +329,7 @@ class _ServiceChatPageState extends State<ServiceChatPage> {
       if (mounted) setState(() => refresh++);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No se pudo enviar: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyActionError('No se pudo enviar', e))));
     } finally {
       if (mounted) setState(() => sending = false);
     }
@@ -497,7 +498,7 @@ class _RatingsTab extends StatelessWidget {
                   if (dialogContext.mounted) Navigator.pop(dialogContext, true);
                 } catch (e) {
                   if (!dialogContext.mounted) return;
-                  ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content: Text('No se pudo guardar la calificación: $e')));
+                  ScaffoldMessenger.of(dialogContext).showSnackBar(SnackBar(content: Text(friendlyActionError('No se pudo guardar la calificación', e))));
                 }
               },
               child: const Text('Enviar'),
