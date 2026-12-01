@@ -17,7 +17,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
-import 'package:geolocator/geolocator.dart' show Position;
+import 'package:geolocator/geolocator.dart' show Geolocator, Position;
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -36,6 +36,9 @@ import 'driver_realtime_scope.dart';
 import 'benefits_page.dart';
 import 'benefits_service.dart';
 import 'express_account_pages.dart';
+import 'driver_blocker_actions.dart';
+import 'driver_setup.dart' show DriverVehicleDocumentsPage;
+import 'driver_subscription_page.dart' show DriverSubscriptionPage;
 import 'saved_addresses_page.dart';
 import 'core/driver_work_scope.dart';
 import 'express_branding.dart';
@@ -10544,6 +10547,20 @@ class _DriverMapHomeState extends State<DriverMapHome>
     return true;
   }
 
+  /// Acceso directo desde un aviso que bloquea al conductor.
+  void _openDriverBlockerAction(DriverBlockerAction action) {
+    if (!mounted) return;
+    final Widget page = switch (action) {
+      DriverBlockerAction.plans => const DriverSubscriptionPage(),
+      DriverBlockerAction.documents =>
+        DriverVehicleDocumentsPage(service: widget.service),
+    };
+    Navigator.push<void>(context, MaterialPageRoute<void>(builder: (_) => page))
+        .then((_) {
+      if (mounted) widget.onChanged();
+    });
+  }
+
   Future<void> _toggleOnline(Map<String, dynamic> profile) async {
     if (busy) return;
 
@@ -10610,8 +10627,33 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   const SizedBox(height: 10),
                   for (final item in missing)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Text('• $item'),
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('• $item'),
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: TextButton.icon(
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                    horizontal: 8, vertical: 0),
+                                minimumSize: const Size(0, 32),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              icon: const Icon(Icons.arrow_forward_rounded,
+                                  size: 16),
+                              label: Text(driverBlockerActionLabel(
+                                  driverBlockerActionFor(item))),
+                              onPressed: () {
+                                Navigator.pop(dialogContext);
+                                _openDriverBlockerAction(
+                                    driverBlockerActionFor(item));
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                 ],
               ),
@@ -10713,6 +10755,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
           : e.toString().replaceFirst('Bad state: ', '').trim();
       final normalized = rawMessage.toLowerCase();
       final String displayMessage;
+      SnackBarAction? blockerAction;
       if (normalized.contains('no coincide con tu zona')) {
         displayMessage = 'Tu GPS actual no coincide con tu zona registrada. '
             'Comprueba tu zona en Perfil y vuelve a intentarlo dentro '
@@ -10728,18 +10771,33 @@ class _DriverMapHomeState extends State<DriverMapHome>
           normalized.contains('gps reciente')) {
         displayMessage = 'No fue posible validar tu GPS. '
             'Activa la ubicación precisa y vuelve a intentarlo.';
+        blockerAction = SnackBarAction(
+          label: 'Abrir ajustes',
+          onPressed: () => Geolocator.openAppSettings(),
+        );
       } else if (normalized.contains('suspendido por irregularidad')) {
         displayMessage = rawMessage;
       } else if (normalized.contains('suscripci')) {
         displayMessage = 'Necesitas una suscripción activa '
             'para conectarte en esta zona.';
+        blockerAction = SnackBarAction(
+          label: 'Ver planes',
+          onPressed: () => _openDriverBlockerAction(DriverBlockerAction.plans),
+        );
       } else {
-        displayMessage = 'No pudimos conectarte. '
-            'Inténtalo nuevamente; si persiste, contacta con soporte.';
+        // Si el servidor explica el motivo en español, se muestra; si no,
+        // el aviso genérico de reintento.
+        displayMessage = friendlyActionError('No pudimos conectarte', e);
       }
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(displayMessage)));
+        ..showSnackBar(SnackBar(
+          content: Text(displayMessage),
+          action: blockerAction,
+          duration: blockerAction == null
+              ? const Duration(seconds: 4)
+              : const Duration(seconds: 8),
+        ));
     }
   }
 
