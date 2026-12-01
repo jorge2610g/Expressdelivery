@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'benefits_service.dart';
 import 'benefit_audience_label.dart';
+import 'challenge_join_message.dart';
 import 'money_format.dart';
 
 class BenefitsPage extends StatefulWidget {
@@ -119,7 +120,7 @@ class _BenefitsPageState extends State<BenefitsPage> {
       ][month];
 
   Widget _challengeCard(BuildContext context, Map<String, dynamic> item,
-      {bool completed = false}) {
+      {bool completed = false, String? blockedBy}) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
     final titleSurface = dark ? const Color(0xFF183226) : const Color(0xFFF0FDF4);
@@ -214,12 +215,20 @@ class _BenefitsPageState extends State<BenefitsPage> {
               SizedBox(
                 height: 40,
                 child: FilledButton(
-                  onPressed: _joiningChallengeId == item['id']?.toString()
+                  onPressed: blockedBy != null || _joiningChallengeId == item['id']?.toString()
                       ? null
                       : () => _joinChallenge(context, item['id']?.toString() ?? ''),
-                  child: Text(_joiningChallengeId == item['id']?.toString() ? 'Inscribiendo…' : 'Inscribirme'),
+                  child: Text(blockedBy != null
+                      ? 'Ya estás inscrito en otro reto'
+                      : _joiningChallengeId == item['id']?.toString() ? 'Inscribiendo…' : 'Inscribirme'),
                 ),
               ),
+              if (blockedBy != null) ...[
+                const SizedBox(height: 6),
+                Text('Estás inscrito en «$blockedBy». Los retos exclusivos no se combinan.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant)),
+              ],
             ],
           ]),
         ),
@@ -296,7 +305,11 @@ class _BenefitsPageState extends State<BenefitsPage> {
         else
           ...rows.map((item) => Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
-            child: _challengeCard(context, item, completed: _challengeTab == 'history'),
+            child: _challengeCard(context, item,
+                completed: _challengeTab == 'history',
+                blockedBy: _challengeTab == 'available'
+                    ? challengeBlockedBy(item, challenges)
+                    : null),
           )),
       ]),
     );
@@ -512,7 +525,7 @@ class _BenefitsPageState extends State<BenefitsPage> {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Te inscribiste en el reto.')));
     } catch (error) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No se pudo inscribir: $error')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyChallengeJoinError(error))));
       }
     } finally {
       if (mounted) setState(() => _joiningChallengeId = null);
