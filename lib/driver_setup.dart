@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'friendly_app_error.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -635,7 +636,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       );
       if (path != null && mounted) setState(() => vehiclePhotoPaths.add(path));
     } catch (e) {
-      _snack('No se pudo subir la foto: ' + e.toString());
+      _snack(friendlyActionError('No se pudo subir la foto', e));
     } finally {
       if (mounted) setState(() => saving = false);
     }
@@ -878,7 +879,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       );
       if (mounted) Navigator.pop(context, result);
     } catch (e) {
-      _snack('No se pudo enviar el registro: ' + e.toString());
+      _snack(friendlyActionError('No se pudo enviar el registro', e));
     } finally {
       if (mounted) setState(() => saving = false);
     }

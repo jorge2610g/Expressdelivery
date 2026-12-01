@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'friendly_app_error.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'money_format.dart';
@@ -34,7 +35,7 @@ class _MarketplaceMerchantCataloguePageState
      });
      if(mounted)setState(_refresh);
    }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(
-     SnackBar(content:Text('No se pudo cambiar el estado: $e')));}
+     SnackBar(content:Text(friendlyActionError('No se pudo cambiar el estado', e))));}
    finally{if(mounted)setState(()=>saving=false);}
  }
  Future<void> _edit(Map<String,dynamic>? item,String currency)async{
@@ -90,7 +91,7 @@ class _MarketplaceMerchantCataloguePageState
          });
          if(mounted)setState(_refresh);
        }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(
-         SnackBar(content:Text('No se pudo guardar el producto: $e')));}
+         SnackBar(content:Text(friendlyActionError('No se pudo guardar el producto', e))));}
        finally{if(mounted)setState(()=>saving=false);}
      }
    }
@@ -105,7 +106,7 @@ class _MarketplaceMerchantCataloguePageState
        if(snapshot.connectionState!=ConnectionState.done)
          return const Center(child:CircularProgressIndicator());
        if(snapshot.hasError)return Center(child:Text(
-         'No se pudo cargar el restaurante: ${snapshot.error}'));
+         friendlyActionError('No se pudo cargar el restaurante', snapshot.error)));
        final data=snapshot.data??<String,dynamic>{};
        final merchant=data['merchant'] is Map?Map<String,dynamic>.from(data['merchant']):{};
        final stats=data['stats'] is Map?Map<String,dynamic>.from(data['stats']):{};

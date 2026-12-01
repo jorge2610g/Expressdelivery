@@ -1,4 +1,5 @@
 import 'driver_work_permissions_page.dart';
+import 'friendly_app_error.dart';
 import 'driver_payment_qr.dart';
 import 'call_preferences_page.dart';
 import 'call_overlay_sync.dart';
@@ -1535,7 +1536,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo iniciar el pago: $e')),
+        SnackBar(content: Text(friendlyActionError('No se pudo iniciar el pago', e))),
       );
     }
   }
@@ -1583,7 +1584,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo iniciar el pago: $e')),
+        SnackBar(content: Text(friendlyActionError('No se pudo iniciar el pago', e))),
       );
     }
   }
@@ -1599,7 +1600,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo simular el pago: $e')),
+        SnackBar(content: Text(friendlyActionError('No se pudo simular el pago', e))),
       );
     }
   }
@@ -1676,7 +1677,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo iniciar el pago: $e')),
+        SnackBar(content: Text(friendlyActionError('No se pudo iniciar el pago', e))),
       );
     }
   }

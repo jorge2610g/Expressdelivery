@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'friendly_app_error.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -742,7 +743,7 @@ class _MarketplaceOrderPageState extends State<MarketplaceOrderPage> {
       await _reload();
     } catch (e) {
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo enviar la imagen: $e')));
+        SnackBar(content: Text(friendlyActionError('No se pudo enviar la imagen', e))));
     } finally {
       if (mounted) setState(() => sending = false);
     }

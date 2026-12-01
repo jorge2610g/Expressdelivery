@@ -1,4 +1,5 @@
 import 'call_caller_label.dart';
+import 'friendly_app_error.dart';
 import 'call_overlay_sync.dart' show expressZegoCallsEnabled;
 import 'dart:async';
 import 'dart:convert';
@@ -164,7 +165,7 @@ class ExpressPrivateVoiceCall {
         }
       } catch (error) {
         if (context.mounted) {
-          _message(context, 'No se pudo abrir la llamada: $error');
+          _message(context, friendlyActionError('No se pudo abrir la llamada', error));
         }
       }
     }
@@ -691,7 +692,7 @@ class ExpressPrivateVoiceCall {
       }
     } catch (error) {
       if (context.mounted) {
-        _message(context, 'No se pudo abrir la llamada: $error');
+        _message(context, friendlyActionError('No se pudo abrir la llamada', error));
       }
     }
   }

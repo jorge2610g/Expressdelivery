@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'friendly_app_error.dart';
 import 'dart:convert';
 import 'dart:math' as math;
 
@@ -1369,7 +1370,7 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
   void _snack(Object value) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(value.toString())),
+      SnackBar(content: Text(value is String ? value : friendlyAppError(value))),
     );
   }
 
@@ -1674,7 +1675,7 @@ class _DeliveryProfileTab extends StatelessWidget {
       } catch (e) {
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(e.toString())),
+            SnackBar(content: Text(friendlyAppError(e))),
           );
         }
       }
@@ -3285,7 +3286,7 @@ class _DeliveryCheckoutV2PageState
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
+          SnackBar(content: Text(friendlyAppError(e))),
         );
       }
     }
@@ -3303,7 +3304,7 @@ class _DeliveryCheckoutV2PageState
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
+        SnackBar(content: Text(friendlyAppError(e))),
       );
       return;
     }
@@ -3389,7 +3390,7 @@ class _DeliveryCheckoutV2PageState
       } catch (e) {
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
+          SnackBar(content: Text(friendlyAppError(e))),
         );
       }
       return;
@@ -3412,7 +3413,7 @@ class _DeliveryCheckoutV2PageState
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
+        SnackBar(content: Text(friendlyAppError(e))),
       );
     }
   }
@@ -3948,7 +3949,7 @@ class _DeliveryCheckoutV2PageState
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(e.toString())),
+            SnackBar(content: Text(friendlyAppError(e))),
           );
         }
       }
@@ -4032,7 +4033,7 @@ class _DeliveryCheckoutV2PageState
       } catch (_) {}
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(e.toString())),
+          SnackBar(content: Text(friendlyAppError(e))),
         );
       }
     } finally {
@@ -4238,7 +4239,7 @@ class _DeliveryOrderTrackingPageState
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString())),
+        SnackBar(content: Text(friendlyAppError(e))),
       );
     }
   }
@@ -5530,7 +5531,7 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(e.toString())),
+            SnackBar(content: Text(friendlyAppError(e))),
           );
         }
       }

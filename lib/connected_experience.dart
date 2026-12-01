@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'friendly_app_error.dart';
 import 'app_update_push.dart';
 import 'connected_center.dart';
 import 'live_meeting_bubble.dart';
@@ -2308,7 +2309,7 @@ class _ParcelOfferSelectionPageState extends State<_ParcelOfferSelectionPage> {
     }catch(e){
       if(mounted){
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-          content:Text('No se pudo aceptar la oferta: '+e.toString())));
+          content:Text(friendlyActionError('No se pudo aceptar la oferta', e))));
         _refresh();
       }
     }finally{if(mounted)setState(()=>accepting=false);}
@@ -2727,7 +2728,7 @@ class _ProfilePageState extends State<_ProfilePage> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo guardar: $e')),
+        SnackBar(content: Text(friendlyActionError('No se pudo guardar', e))),
       );
     }
   }
@@ -3999,7 +4000,7 @@ class _DriverHomeState extends State<_DriverHome> {
       setState(() => refresh++);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No se pudo aceptar: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyActionError('No se pudo aceptar', e))));
     }
   }
 
@@ -4207,7 +4208,7 @@ class _DriverServicesState extends State<_DriverServices> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo avanzar el viaje: $e')),
+        SnackBar(content: Text(friendlyActionError('No se pudo avanzar el viaje', e))),
       );
     }
   }
@@ -4221,7 +4222,7 @@ class _DriverServicesState extends State<_DriverServices> {
       widget.onChanged();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('No se pudo avanzar el delivery: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyActionError('No se pudo avanzar el delivery', e))));
     }
   }
 
@@ -4246,7 +4247,7 @@ class _DriverServicesState extends State<_DriverServices> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo cancelar el viaje: $e')),
+        SnackBar(content: Text(friendlyActionError('No se pudo cancelar el viaje', e))),
       );
     }
   }
@@ -4264,7 +4265,7 @@ class _DriverServicesState extends State<_DriverServices> {
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('No se pudo cancelar el delivery: $e')),
+        SnackBar(content: Text(friendlyActionError('No se pudo cancelar el delivery', e))),
       );
     }
   }
