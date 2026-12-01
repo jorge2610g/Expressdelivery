@@ -253,9 +253,9 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
         label:Text('Ver clasificación'))),
     ]));
   }
-  Widget _ranking(List<Map<String,dynamic>> rows)=>Column(
+  Widget _ranking(List<Map<String,dynamic>> rows,{bool finalized=false})=>Column(
     crossAxisAlignment:CrossAxisAlignment.start,children:[
-      _heading('Podio actual'),_podium(rows),const SizedBox(height:15),
+      _heading(finalized?'Podio final':'Podio actual'),_podium(rows),const SizedBox(height:15),
       _card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         _heading('Clasificación · Top 10'),
         if(rows.isEmpty)
@@ -381,6 +381,8 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
       final end=DateTime.tryParse(d['ends_at']?.toString()??'');
       final hours=end==null?0:end.toLocal().difference(DateTime.now()).inHours;
       final days=hours<=0?0:(hours+23)~/24;
+      // El servidor indica si el campeonato ya fue finalizado por el administrador.
+      final finalized=d['finalized']==true;
       return RefreshIndicator(onRefresh:_refresh,child:ListView(
         padding:const EdgeInsets.fromLTRB(14,14,14,28),children:[
           _card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
@@ -390,15 +392,16 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
               Expanded(child:Text(d['title']?.toString()??'Campeonato Express',
                 style:TextStyle(color:ink,fontSize:20,
                   fontWeight:FontWeight.w900))),
-              const Chip(label:Text('Activo',style:TextStyle(color:Colors.white,fontSize:11)),
-                backgroundColor:Color(0xFF1BAA72)),
+              Chip(label:Text(finalized?'Finalizado':'Activo',
+                  style:const TextStyle(color:Colors.white,fontSize:11)),
+                backgroundColor:finalized?const Color(0xFF64748B):const Color(0xFF1BAA72)),
             ]),
             const SizedBox(height:9),
             Text((d['zone_name']?.toString()??'')+' · '+
               _service(d['service_key']?.toString()??'*'),
               style:TextStyle(color:muted,fontSize:12)),
             const SizedBox(height:6),
-            Text('⏱ '+days.toString()+' días restantes',
+            Text(finalized?'🏁 Campeonato terminado':'⏱ '+days.toString()+' días restantes',
               style:TextStyle(color:gold,fontSize:12)),
             const SizedBox(height:8),
             Text('Solo cuentan los viajes completados durante el campeonato.',
@@ -414,7 +417,7 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
           if(_tab==0)...[
             _myStats(d,rows),const SizedBox(height:16),
             _myMonth(d),
-            _heading('Líderes del campeonato'),
+            _heading(finalized?'Podio final':'Líderes del campeonato'),
             _podium(rows),const SizedBox(height:16),
             _card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
               _heading('¿Cómo participar?'),
@@ -428,7 +431,7 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
                 label:Text('Ver premios')))
             ]))
           ]else if(_tab==1)...[
-            _ranking(rows),const SizedBox(height:12),_myStats(d,rows)
+            _ranking(rows,finalized:finalized),const SizedBox(height:12),_myStats(d,rows)
           ]else _prizes(d),
         ]));
     }),
