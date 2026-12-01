@@ -794,6 +794,8 @@ class _CurrentSubscriptionCard extends StatelessWidget {
     final status = state['status']?.toString() ?? 'inactive';
     final planPayment = state['currency_code']?.toString().toUpperCase() == 'BOB';
     final title = planPayment ? 'PLAN' : 'SUSCRIPCIÓN';
+    final gift = active && state['is_welcome_gift'] == true;
+    final giftDays = int.tryParse(state['gift_days']?.toString() ?? '') ?? 0;
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -816,7 +818,9 @@ class _CurrentSubscriptionCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            active
+            gift
+                ? '🎁 REGALO DE BIENVENIDA'
+                : active
                 ? '$title ${planPayment ? 'ACTIVO' : 'ACTIVA'}'
                 : planPayment ? 'SIN PLAN ACTIVO' : 'SIN SUSCRIPCIÓN ACTIVA',
             style: const TextStyle(
@@ -828,7 +832,11 @@ class _CurrentSubscriptionCard extends StatelessWidget {
           ),
           const SizedBox(height: 5),
           Text(
-            active ? (plan ?? 'Plan Express') : 'Elige un plan para comenzar',
+            gift
+                ? (giftDays > 0 ? '$giftDays días de regalo' : 'Días de regalo')
+                : active
+                    ? (plan ?? 'Plan Express')
+                    : 'Elige un plan para comenzar',
             style: const TextStyle(
               color: Colors.white,
               fontSize: 23,
@@ -841,6 +849,13 @@ class _CurrentSubscriptionCard extends StatelessWidget {
               'Vence: ' + formatDate(state['expires_at']),
               style: const TextStyle(color: Color(0xFFD7E2F4)),
             ),
+            if (gift) ...[
+              const SizedBox(height: 4),
+              const Text(
+                'Conéctate y desconéctate cuando quieras. Al terminar el regalo, elige un plan para seguir trabajando.',
+                style: TextStyle(color: Color(0xFFD7E2F4), fontSize: 12),
+              ),
+            ],
             const SizedBox(height: 18),
             Row(
               children: [
