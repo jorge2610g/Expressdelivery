@@ -10613,54 +10613,35 @@ class _DriverMapHomeState extends State<DriverMapHome>
         if (missing.isNotEmpty) {
           if (!mounted) return;
           setState(() => busy = false);
+          final notice = driverBlockerNoticeFor(missing);
           await showDialog<void>(
             context: context,
             builder: (dialogContext) => AlertDialog(
-              title: const Text('Completa tu registro'),
+              title: Text(notice.title),
               content: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Para conectarte completa los requisitos pendientes:',
-                  ),
-                  const SizedBox(height: 10),
-                  for (final item in missing)
+                  Text(notice.message),
+                  if (notice.items.isNotEmpty) const SizedBox(height: 10),
+                  for (final item in notice.items)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('• $item'),
-                          Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 8, vertical: 0),
-                                minimumSize: const Size(0, 32),
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              icon: const Icon(Icons.arrow_forward_rounded,
-                                  size: 16),
-                              label: Text(driverBlockerActionLabel(
-                                  driverBlockerActionFor(item))),
-                              onPressed: () {
-                                Navigator.pop(dialogContext);
-                                _openDriverBlockerAction(
-                                    driverBlockerActionFor(item));
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Text('• $item'),
                     ),
                 ],
               ),
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Cerrar'),
+                  child: const Text('Ahora no'),
+                ),
+                FilledButton(
+                  onPressed: () {
+                    Navigator.pop(dialogContext);
+                    _openDriverBlockerAction(notice.action);
+                  },
+                  child: Text(driverBlockerActionLabel(notice.action)),
                 ),
               ],
             ),
