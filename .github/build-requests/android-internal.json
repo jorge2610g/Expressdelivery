@@ -1,5 +1,5 @@
 {
   "version_name": "1.6.9",
-  "build_number": 184,
-  "changelog": "Express 1.6.9 build 184 para Prueba interna. Pasajero: botón redondo de QR de pago sobre el mapa durante el viaje; búsqueda con radar que sigue al conductor que decide, con «Pensando…» y el mapa que se abre según la distancia; botón de WhatsApp con mensaje según la etapa del viaje en lugar de «Llamar». Conductor: viaje en espera (segunda oferta con ventana completa cuando está por terminar el viaje actual, solo si está dentro de la app viendo el viaje); mensajes automáticos en el chat al aceptar y al llegar; WhatsApp en lugar de llamada. Las llamadas por internet quedan apagadas. Incluye los cambios de la 183. Solo Prueba interna; QA manual de dispositivo pendiente."
+  "build_number": 185,
+  "changelog": "Express 1.6.9 build 185 para Prueba interna. Incluye los cambios de la 184. Conductor: regalo de bienvenida (tarjeta «N días de regalo» en Suscripción), avisos de bloqueo con su propio título y descripción (suscripción, documentos, deuda) y acceso directo a planes, documentos o billetera; zona y distancia sin límite solo para la cuenta autorizada; lista de ofertas para todos los conductores activos. Retos y toda la app: mensajes claros en lugar de errores técnicos (p. ej. al inscribirse en un reto). Campeonato con metas editables. Solo Prueba interna; QA manual de dispositivo pendiente."
 }
