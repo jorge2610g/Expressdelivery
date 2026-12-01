@@ -4,7 +4,7 @@ const String expressCompiledPackageName = String.fromEnvironment(
 );
 
 const String expressWebAuthRedirectUrl =
-    'https://jorge2610g.github.io/Expressdelivery/';
+    'https://expressviajes.online/';
 
 String expressAuthRedirectUrl({
   required bool isWeb,
