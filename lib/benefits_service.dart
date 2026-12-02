@@ -79,4 +79,25 @@ class BenefitsService {
     if (raw is! Map) throw StateError('No se pudo validar el cupón.');
     return Map<String, dynamic>.from(raw);
   }
+
+  /// Cupón de «solo primer viaje» que el pasajero puede usar ahora, validado por el servidor
+  /// con las mismas reglas que un código escrito a mano. {valid:false} si no hay ninguno.
+  Future<Map<String, dynamic>> autoFirstTripCoupon({
+    required double latitude,
+    required double longitude,
+    required String category,
+    required num fare,
+    required String paymentMethod,
+  }) async {
+    final raw = await supabase.rpc('auto_first_trip_coupon_v1', params: {
+      'p_channel': ExpressRuntimeChannel.name,
+      'p_lat': latitude,
+      'p_lng': longitude,
+      'p_category': category,
+      'p_fare': fare,
+      'p_payment_method': paymentMethod,
+    });
+    if (raw is! Map) return const {'valid': false};
+    return Map<String, dynamic>.from(raw);
+  }
 }
