@@ -1253,6 +1253,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   // confirming a new route or navigating back. A stale CLP/BOB quote can
   // never overwrite the current selection.
   int fareQuoteEpoch = 0;
+  // Tarifa aproximada de los demás servicios, para la tarjeta en lista.
+  Map<String, double> serviceFares = const <String, double>{};
   List<Map<String, dynamic>> rideServices = _fallbackRideServices;
   Map<String, dynamic> runtimeSettings = const <String, dynamic>{};
   Map<String, dynamic>? activeZone;
@@ -3905,6 +3907,52 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
   }
 
+  Future<void> _loadOtherServiceFares(
+    int epoch,
+    double distance,
+    int duration,
+    PickedLocation? origin,
+  ) async {
+    final keys = <String>[
+      for (final service in rideServices)
+        if (service['service_key'] != null &&
+            service['service_key'].toString() != category &&
+            service['service_key'].toString() != 'parcel' &&
+            service['service_key'].toString() != 'delivery' &&
+            service['enabled'] != false &&
+            service['passenger_visible'] != false)
+          service['service_key'].toString(),
+    ];
+    final found = <String, double>{};
+    await Future.wait(keys.map((key) async {
+      try {
+        final quote = origin == null
+            ? await widget.service.quoteFare(
+                serviceKey: key,
+                distanceKm: distance,
+                durationMinutes: duration,
+                previewDemand: expressPreviewDemandMode,
+              )
+            : await widget.service.quoteServiceFareForLocation(
+                serviceKey: key,
+                distanceKm: distance,
+                durationMinutes: duration,
+                latitude: origin.latitude,
+                longitude: origin.longitude,
+                destinationLatitude: destination?.latitude,
+                destinationLongitude: destination?.longitude,
+              );
+        if (!passengerRideFareIsReady(quote)) return;
+        final amount = asDouble(quote['recommended_fare']) ??
+            asDouble(quote['minimum_allowed_fare']) ??
+            asDouble(quote['amount']);
+        if (amount != null && amount > 0) found[key] = amount;
+      } catch (_) {}
+    }));
+    if (!mounted || epoch != fareQuoteEpoch) return;
+    setState(() => serviceFares = found);
+  }
+
   Future<void> _refreshFareQuote() async {
     final distance = routeDistanceKm;
     final duration = routeDurationMinutes;
@@ -3918,6 +3966,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       quoting = true;
       // Do not display old fare/currency during a new server calculation.
       fareQuote = const <String, dynamic>{};
+      serviceFares = const <String, double>{};
     });
     try {
       // Envíos: usan su propia tarifa («parcel») y no la del vehículo, para no
@@ -4008,6 +4057,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           fare = _fixedAmount() ?? fare;
         }
       });
+      if (serviceType != 'delivery' &&
+          runtimeSettings['passenger_sliding_card_enabled'] == true) {
+        unawaited(_loadOtherServiceFares(requestEpoch, distance, duration, origin));
+      }
       // Si hay cupón aplicado, la tarifa vuelve a ser la mínima y el cupón se revalida.
       final couponCode = benefitCoupon.text.trim();
       if (!_fixedChosen && couponCode.isNotEmpty) {
@@ -6137,6 +6190,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     fare: fare,
                     fareReady: passengerRideFareIsReady(fareQuote),
                     fixedPrice: _fixedChosen,
+                    serviceFares: serviceFares,
                     priceChoice: _bothPrices
                         ? RidePriceChoice(
                             selected: priceChoice,
@@ -7217,6 +7271,7 @@ class _PassengerBottomPanel extends StatelessWidget {
   final double fareIncrement;
   final bool fareReady;
   final bool fixedPrice;
+  final Map<String, double> serviceFares;
   final RidePriceChoice? priceChoice;
   final DateTime? scheduledFor;
   final PickedLocation? pickup;
@@ -7290,6 +7345,7 @@ class _PassengerBottomPanel extends StatelessWidget {
     required this.fareIncrement,
     required this.fareReady,
     this.fixedPrice = false,
+    this.serviceFares = const <String, double>{},
     this.priceChoice,
     required this.scheduledFor,
     required this.pickup,
@@ -7355,6 +7411,7 @@ class _PassengerBottomPanel extends StatelessWidget {
       return _RideServiceChooserPanel(
         service: data.service,
         zoneId: zoneId,
+        serviceFares: serviceFares,
         services: services,
         serviceType: serviceType,
         parcelAvailable: parcelAvailable,
@@ -15496,6 +15553,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
   final num minimumFare;
   final bool fareReady;
   final bool fixedPrice;
+  final Map<String, double> serviceFares;
   final RidePriceChoice? priceChoice;
   final DateTime? scheduledFor;
   final double? routeDistanceKm;
@@ -15543,6 +15601,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
     required this.minimumFare,
     required this.fareReady,
     this.fixedPrice = false,
+    this.serviceFares = const <String, double>{},
     this.priceChoice,
     required this.scheduledFor,
     required this.routeDistanceKm,
@@ -16270,8 +16329,18 @@ class _RideListCardState extends State<_RideListCard>
                         : (service['description']?.toString().trim() ?? ''),
                   ),
                 ),
-                Icon(Icons.chevron_right_rounded,
-                    color: _riderMuted(context)),
+                if (p.serviceFares[service['service_key']?.toString()] != null)
+                  Text(
+                    'Aprox. ' +
+                        _rideMoney(
+                            p.serviceFares[service['service_key'].toString()],
+                            p.currencyCode),
+                    style: TextStyle(
+                      color: _riderText(context),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
               ],
             ),
           ),
