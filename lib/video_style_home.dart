@@ -15672,17 +15672,13 @@ class _RideServiceChooserPanel extends StatelessWidget {
       );
     }
 
-    // Tarjeta deslizable (interruptor del panel: passenger_sliding_card_enabled).
-    // Cerrada: título, precio con cupón, pago y botón. Abierta: añade ruta,
-    // servicios y anuncio. Apagada, la tarjeta es la de siempre.
-    final sliding = serviceType != 'delivery' &&
-        settings['passenger_sliding_card_enabled'] == true;
+    // Tarjeta en lista que sube y baja (interruptor del panel:
+    // app_settings.passenger_sliding_card_enabled). Solo para viajes.
+    if (serviceType != 'delivery' &&
+        settings['passenger_sliding_card_enabled'] == true) {
+      return _RideListCard(panel: this);
+    }
 
-    Widget shell(
-      bool expanded,
-      Widget Function(Widget child) fold,
-      Widget Function(Widget child) grab,
-    ) {
     return Container(
       decoration: BoxDecoration(
         color: surface,
@@ -15700,9 +15696,6 @@ class _RideServiceChooserPanel extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            grab(Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
             const SizedBox(height: 7),
             Container(
               width: 42,
@@ -15714,20 +15707,6 @@ class _RideServiceChooserPanel extends StatelessWidget {
                 borderRadius: BorderRadius.circular(99),
               ),
             ),
-            if (sliding)
-              Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Text(
-                  expanded
-                      ? 'Desliza hacia abajo para ocultar'
-                      : 'Desliza hacia arriba para ver más',
-                  style: TextStyle(
-                    color: _riderMuted(context),
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 10, 18, 6),
               child: Stack(
@@ -15774,11 +15753,9 @@ class _RideServiceChooserPanel extends StatelessWidget {
                 ],
               ),
             ),
-              ],
-            )),
             if (routeDistanceKm != null &&
                 routeDurationMinutes != null)
-              fold(Padding(
+              Padding(
                 padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
                 child: _RouteSummary(
                   distanceKm: routeDistanceKm!,
@@ -15789,7 +15766,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
                   quoting: quoting,
                   fareReady: fareReady,
                 ),
-              )),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
               child: _RideFareControlCard(
@@ -15842,7 +15819,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
                   label: const Text('No se pudo calcular la tarifa · Reintentar'),
                 ),
               ),
-            fold(Padding(
+            Padding(
               padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -15874,9 +15851,9 @@ class _RideServiceChooserPanel extends StatelessWidget {
                     ),
                 ],
               ),
-            )),
+            ),
             if (service != null)
-              fold(Padding(
+              Padding(
                 padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
                 child: PassengerAdSlot(
                   service: service!,
@@ -15884,7 +15861,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
                   placement: 'ride_chooser',
                   compact: true,
                 ),
-              )),
+              ),
             Container(
               padding: EdgeInsets.fromLTRB(
                 18,
@@ -15976,61 +15953,774 @@ class _RideServiceChooserPanel extends StatelessWidget {
         ),
       ),
     );
-    }
-
-    if (!sliding) return shell(true, (child) => child, (child) => child);
-    return _SlidingChooser(builder: shell);
   }
 }
 
-/// Tarjeta «Elige tu viaje» que sube y baja. Se abre y se cierra arrastrando o
-/// tocando la barra de arriba; el pie (pago y botón) no se mueve.
-class _SlidingChooser extends StatefulWidget {
-  final Widget Function(
-    bool expanded,
-    Widget Function(Widget child) fold,
-    Widget Function(Widget child) grab,
-  ) builder;
+/// Tarjeta «Elige tu viaje» en lista: la fila elegida va arriba (elevada) y el
+/// resto se muestra al deslizar hacia arriba. El pago y el botón no se mueven.
+/// Conserva los dos modos de precio: precio fijo y ofrece tu precio.
+class _RideListCard extends StatefulWidget {
+  final _RideServiceChooserPanel panel;
 
-  const _SlidingChooser({required this.builder});
+  const _RideListCard({required this.panel});
 
   @override
-  State<_SlidingChooser> createState() => _SlidingChooserState();
+  State<_RideListCard> createState() => _RideListCardState();
 }
 
-class _SlidingChooserState extends State<_SlidingChooser> {
-  bool _expanded = false;
+class _RideListCardState extends State<_RideListCard>
+    with SingleTickerProviderStateMixin {
+  // 0 = cerrada (solo la fila elegida), 1 = abierta (toda la lista).
+  late final AnimationController _open = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 240),
+  );
+  late final CurvedAnimation _curve =
+      CurvedAnimation(parent: _open, curve: Curves.easeOutCubic);
+  static const double _dragRange = 220;
 
-  void _set(bool value) {
-    if (value == _expanded) return;
-    setState(() => _expanded = value);
+  @override
+  void dispose() {
+    _curve.dispose();
+    _open.dispose();
+    super.dispose();
   }
 
-  Widget _fold(Widget child) => AnimatedSize(
-        duration: const Duration(milliseconds: 240),
-        curve: Curves.easeInOutCubic,
-        alignment: Alignment.topCenter,
-        child: ClipRect(
-          child: _expanded
-              ? child
-              : const SizedBox(width: double.infinity, height: 0),
+  void _settle({double velocity = 0}) {
+    final target = velocity.abs() > 300
+        ? (velocity < 0 ? 1.0 : 0.0)
+        : (_open.value > .5 ? 1.0 : 0.0);
+    _open.animateTo(target, curve: Curves.easeOutCubic);
+  }
+
+  void _toggle() => _open.animateTo(
+        _open.value > .5 ? 0 : 1,
+        curve: Curves.easeOutCubic,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.panel;
+    final dark = _riderHomeDark(context);
+    final sheet = dark ? const Color(0xFF121212) : const Color(0xFFF4F5F8);
+    final footer = dark ? const Color(0xFF151515) : const Color(0xFFFDFDFD);
+    final choice = p.priceChoice;
+    final offerMode = choice != null && choice.selected == 'offer';
+    final couponApplied = p.benefitCouponDiscount > 0 &&
+        p.benefitCouponCode.isNotEmpty &&
+        p.fareReady &&
+        !p.quoting;
+    final others = p.services.where((service) {
+      final key = service['service_key']?.toString() ?? '';
+      return key.isNotEmpty &&
+          key != 'parcel' &&
+          key != 'delivery' &&
+          key != p.category &&
+          service['passenger_visible'] != false;
+    }).toList();
+
+    final fold = <Widget>[
+      if (choice != null && offerMode)
+        _flatRow(
+          context,
+          icon: p.selectedIcon,
+          title: p.selectedLabel,
+          subtitle: 'Precio fijo',
+          trailing: p.fareReady
+              ? _rideMoney(choice.fixedAmount ?? p.fare, p.currencyCode)
+              : '',
+          onTap: () => choice.onSelect('fixed'),
+        ),
+      if (choice != null && !offerMode)
+        _flatRow(
+          context,
+          icon: p.selectedIcon,
+          title: 'Ofrece tu precio',
+          subtitle: p.selectedLabel,
+          trailing: p.fareReady && choice.offerAmount != null
+              ? _rideMoney(choice.offerAmount, p.currencyCode)
+              : '',
+          badge: Icons.sell_rounded,
+          onTap: p.quoting || !p.fareReady
+              ? null
+              : () => choice.onSelect('offer'),
+        ),
+      for (final service in others)
+        _flatRow(
+          context,
+          icon: _rideServiceIcon(service),
+          title: service['name']?.toString().trim().isNotEmpty == true
+              ? service['name'].toString().trim()
+              : service['service_key'].toString(),
+          subtitle: service['enabled'] == false
+              ? 'No disponible'
+              : _rideServiceSeats(service).toString() + ' pasajeros',
+          trailing: '',
+          onTap: service['enabled'] == false
+              ? null
+              : () => p.onCategory(service['service_key'].toString()),
+        ),
+      if (p.routeDistanceKm != null && p.routeDurationMinutes != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
+          child: Row(
+            children: [
+              Icon(Icons.route_rounded, size: 14, color: _riderMuted(context)),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  p.routeDistanceKm!.toStringAsFixed(1) +
+                      ' km · ' +
+                      p.routeDurationMinutes.toString() +
+                      ' min' +
+                      (p.zoneName != null
+                          ? ' · ' + p.zoneName! + ' · ' + p.currencyCode.toUpperCase()
+                          : ''),
+                  style: TextStyle(
+                    color: _riderMuted(context),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              TextButton(
+                onPressed: p.onReviewRoute,
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                ),
+                child: const Text('Cambiar ruta'),
+              ),
+            ],
+          ),
+        ),
+      if (p.service != null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(2, 6, 2, 0),
+          child: PassengerAdSlot(
+            service: p.service!,
+            zoneId: p.zoneId,
+            placement: 'ride_chooser',
+            compact: true,
+          ),
+        ),
+    ];
+
+    return Container(
+      decoration: BoxDecoration(
+        color: sheet,
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x26000000),
+            blurRadius: 24,
+            offset: Offset(0, -6),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            AnimatedBuilder(
+              animation: _open,
+              builder: (context, _) => GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: _toggle,
+                onVerticalDragUpdate: (details) {
+                  _open.value =
+                      (_open.value - details.delta.dy / _dragRange).clamp(0.0, 1.0);
+                },
+                onVerticalDragEnd: (details) =>
+                    _settle(velocity: details.primaryVelocity ?? 0),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(0, 8, 0, 6),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: dark
+                              ? const Color(0xFF444444)
+                              : const Color(0xFFD0D5DD),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        _open.value > .5
+                            ? 'Desliza hacia abajo para ocultar'
+                            : 'Desliza hacia arriba para ver más',
+                        style: TextStyle(
+                          color: _riderMuted(context),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 0, 10, 0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _selectedCard(context, offerMode, couponApplied),
+                  if (!p.quoting && !p.fareReady)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: OutlinedButton.icon(
+                        onPressed: p.onRetryFare,
+                        icon: const Icon(Icons.refresh_rounded, size: 16),
+                        label: const Text('No se pudo calcular la tarifa · Reintentar'),
+                      ),
+                    ),
+                  SizeTransition(
+                    sizeFactor: _curve,
+                    axisAlignment: -1,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 4),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: fold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Container(
+              padding: EdgeInsets.fromLTRB(
+                14,
+                8,
+                14,
+                10 + MediaQuery.viewPaddingOf(context).bottom,
+              ),
+              decoration: BoxDecoration(
+                color: footer,
+                border: Border(top: BorderSide(color: _riderBorder(context))),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: InkWell(
+                          onTap: p.onPayment,
+                          borderRadius: BorderRadius.circular(10),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 6),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.payments_rounded,
+                                    size: 18, color: Color(0xFFF5A623)),
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Text(
+                                    _paymentLabel(p.payment),
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: _riderText(context),
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                                Icon(Icons.chevron_right_rounded,
+                                    size: 18, color: _riderMuted(context)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      InkWell(
+                        onTap: p.onSchedule,
+                        borderRadius: BorderRadius.circular(10),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              vertical: 6, horizontal: 4),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.schedule_rounded,
+                                  size: 16, color: _riderMuted(context)),
+                              const SizedBox(width: 5),
+                              Text(
+                                p.scheduledFor == null
+                                    ? 'Ahora'
+                                    : _formatSchedule(p.scheduledFor!),
+                                style: TextStyle(
+                                  color: _riderText(context),
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Icon(Icons.chevron_right_rounded,
+                                  size: 18, color: _riderMuted(context)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: FilledButton(
+                      onPressed: p.creating ||
+                              p.quoting ||
+                              !p.fareReady ||
+                              !p.selectedAvailable
+                          ? null
+                          : p.onCreate,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: expressBlue,
+                        foregroundColor: Colors.white,
+                        shape: const StadiumBorder(),
+                        textStyle: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      child: p.creating
+                          ? const SizedBox.square(
+                              dimension: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : Text(
+                              !p.selectedAvailable
+                                  ? 'Servicio no disponible'
+                                  : offerMode
+                                      ? 'Confirmar · ofreces ' +
+                                          _rideMoney(p.fare, p.currencyCode)
+                                      : 'Confirmar ' + p.selectedLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _selectedCard(BuildContext context, bool offerMode, bool couponApplied) {
+    final p = widget.panel;
+    final dark = _riderHomeDark(context);
+    final card = dark ? const Color(0xFF1D1D1D) : Colors.white;
+    final choice = p.priceChoice;
+    final locked = p.quoting || !p.fareReady || couponApplied || p.fixedPrice;
+    final fixedBase = (choice?.fixedAmount ?? p.fare);
+    final fixedShown =
+        couponApplied ? fixedBase - p.benefitCouponDiscount : fixedBase;
+    final minus = p.fare.toDouble() <= p.minimumFare.toDouble() + .001;
+    final step = p.currencyCode.toUpperCase() == 'CLP' ? 100.0 : 0.50;
+
+    final tile = Container(
+      width: 54,
+      height: 40,
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFF2D2D2D) : const Color(0xFFEAF2FF),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Icon(p.selectedIcon, color: expressBlue, size: 26),
+    );
+
+    Widget top;
+    if (!offerMode) {
+      top = Row(
+        children: [
+          tile,
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        p.selectedLabel,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: _riderText(context),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    if (choice != null) ...[
+                      const SizedBox(width: 6),
+                      _tag(context, 'Fijo'),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    Icon(Icons.person_rounded,
+                        size: 13, color: _riderMuted(context)),
+                    const SizedBox(width: 3),
+                    Text(
+                      p.selectedSeats.toString() + ' · ' + p._durationText(),
+                      style: TextStyle(
+                        color: _riderMuted(context),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(
+                p.quoting
+                    ? 'Calculando…'
+                    : p.fareReady
+                        ? _rideMoney(fixedShown, p.currencyCode)
+                        : 'Sin tarifa',
+                style: const TextStyle(
+                  color: expressBlue,
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              if (couponApplied)
+                Container(
+                  margin: const EdgeInsets.only(top: 3),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                  decoration: BoxDecoration(
+                    color: expressBlue.withValues(alpha: .12),
+                    borderRadius: BorderRadius.circular(7),
+                  ),
+                  child: Text(
+                    '-' +
+                        _rideMoney(p.benefitCouponDiscount, p.currencyCode) +
+                        '  ' +
+                        _rideMoney(fixedBase, p.currencyCode),
+                    style: TextStyle(
+                      color: _riderMuted(context),
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      decoration: TextDecoration.lineThrough,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      );
+    } else {
+      top = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              tile,
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Ofrece tu precio',
+                      style: TextStyle(
+                        color: _riderText(context),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                    Text(
+                      p.selectedLabel +
+                          ' · mínimo ' +
+                          _rideMoney(p.minimumFare, p.currencyCode),
+                      style: TextStyle(
+                        color: _riderMuted(context),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              _stepButton(context, '−', locked || minus ? null : () => p._changeFare(-step)),
+              Expanded(
+                child: InkWell(
+                  onTap: locked ? null : p.onEditFare,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        p.quoting
+                            ? 'Calculando…'
+                            : p.fareReady
+                                ? _rideMoney(p.fare, p.currencyCode)
+                                : 'Sin tarifa',
+                        style: TextStyle(
+                          color: _riderText(context),
+                          fontSize: 19,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      if (!locked) ...[
+                        const SizedBox(width: 5),
+                        Icon(Icons.edit_rounded,
+                            size: 14, color: _riderMuted(context)),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              _stepButton(context, '+', locked ? null : () => p._changeFare(step)),
+            ],
+          ),
+        ],
+      );
+    }
+
+    final Widget? strip;
+    if (couponApplied) {
+      strip = Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        color: const Color(0xFF22C55E).withValues(alpha: .14),
+        child: Row(
+          children: [
+            const Icon(Icons.local_offer_rounded,
+                size: 14, color: Color(0xFF16A34A)),
+            const SizedBox(width: 6),
+            Expanded(
+              child: Text(
+                (p.benefitCouponAuto
+                        ? 'Cupón aplicado automáticamente'
+                        : 'Cupón ' + p.benefitCouponCode + ' aplicado') +
+                    (offerMode ? ' · tarifa fija' : ''),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: Color(0xFF16A34A),
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            if (p.onRemoveCoupon != null)
+              GestureDetector(
+                onTap: p.onRemoveCoupon,
+                child: const Text(
+                  'Quitar',
+                  style: TextStyle(
+                    color: expressBlue,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    } else if (!offerMode) {
+      strip = InkWell(
+        onTap: p.quoting || !p.fareReady ? null : p.onCoupon,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          color: expressBlue.withValues(alpha: .10),
+          child: const Center(
+            child: Text(
+              '¿Tienes un cupón? Toca para usarlo',
+              style: TextStyle(
+                color: expressBlue,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+          ),
+        ),
+      );
+    } else {
+      strip = null;
+    }
+
+    return Material(
+      color: card,
+      elevation: 2,
+      shadowColor: Colors.black26,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 10, 10, 10),
+            child: top,
+          ),
+          if (strip != null) strip,
+        ],
+      ),
+    );
+  }
+
+  Widget _tag(BuildContext context, String text) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+        decoration: BoxDecoration(
+          color: expressBlue.withValues(alpha: .12),
+          borderRadius: BorderRadius.circular(6),
+        ),
+        child: Text(
+          text,
+          style: const TextStyle(
+            color: expressBlue,
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+          ),
         ),
       );
 
-  Widget _grab(Widget child) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => _set(!_expanded),
-        onVerticalDragEnd: (details) {
-          final v = details.primaryVelocity ?? 0;
-          if (v < -150) _set(true);
-          if (v > 150) _set(false);
-        },
-        child: child,
-      );
+  Widget _stepButton(BuildContext context, String label, VoidCallback? onTap) {
+    final dark = _riderHomeDark(context);
+    return Opacity(
+      opacity: onTap == null ? .4 : 1,
+      child: Material(
+        color: dark ? const Color(0xFF262626) : Colors.white,
+        shape: StadiumBorder(
+          side: BorderSide(
+            color: dark ? const Color(0xFF383838) : const Color(0xFFD9DDE3),
+          ),
+        ),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 52,
+            height: 30,
+            child: Center(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: _riderText(context),
+                  fontSize: 17,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
-  @override
-  Widget build(BuildContext context) =>
-      widget.builder(_expanded, _fold, _grab);
+  Widget _flatRow(
+    BuildContext context, {
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required String trailing,
+    IconData? badge,
+    VoidCallback? onTap,
+  }) {
+    final dark = _riderHomeDark(context);
+    return Opacity(
+      opacity: onTap == null ? .6 : 1,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 9),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 54,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: dark
+                            ? const Color(0xFF262626)
+                            : const Color(0xFFE9ECF2),
+                        borderRadius: BorderRadius.circular(11),
+                      ),
+                      child: Icon(icon, size: 22, color: _riderText(context)),
+                    ),
+                    if (badge != null)
+                      Positioned(
+                        right: 0,
+                        bottom: -2,
+                        child: Icon(badge,
+                            size: 15, color: const Color(0xFF16A34A)),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _riderText(context),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _riderMuted(context),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (trailing.isNotEmpty)
+                Text(
+                  trailing,
+                  style: TextStyle(
+                    color: _riderText(context),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _RideServiceSlots extends StatelessWidget {
