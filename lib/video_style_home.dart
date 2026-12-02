@@ -16149,26 +16149,23 @@ class _RideListCardState extends State<_RideListCard>
         ),
     ];
 
-    final others = <Map<String, dynamic>>[
-      for (final service in listed)
-        if (service['service_key']?.toString() != p.category) service,
-    ];
     final current = listed.firstWhere(
       (s) => s['service_key']?.toString() == p.category,
       orElse: () => p.selectedService,
     );
 
-    final fixedRow = offerOnly
-        ? const SizedBox.shrink()
-        : _optionCard(
+    final fixedActive = !offerMode && !offerOnly;
+    final fixedRow = _optionCard(
             context,
-            active: !offerMode,
-            onTap: choice == null || busy ? null : () => choice.onSelect('fixed'),
+            active: fixedActive,
+            onTap: choice == null || busy || !offerMode
+                ? null
+                : () => choice.onSelect('fixed'),
             child: Column(
               children: [
                 Row(
                   children: [
-                    _vehicleTile(context, current, !offerMode),
+                    _vehicleTile(context, current, fixedActive),
                     const SizedBox(width: 12),
                     Expanded(
                       child: _serviceTitle(
@@ -16179,20 +16176,21 @@ class _RideListCardState extends State<_RideListCard>
                             : 'Llegada ' + _clock(arrival),
                       ),
                     ),
+                    if (!offerOnly)
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
                           priceText,
                           style: TextStyle(
-                            color: !offerMode
+                            color: fixedActive
                                 ? expressBlue
                                 : _riderText(context),
                             fontSize: 20,
                             fontWeight: FontWeight.w900,
                           ),
                         ),
-                        if (couponApplied && !offerMode)
+                        if (couponApplied && fixedActive)
                           Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -16232,7 +16230,7 @@ class _RideListCardState extends State<_RideListCard>
                   ],
                 ),
                 // Los cupones solo se usan con precio fijo.
-                if (!offerMode)
+                if (fixedActive)
                   Padding(
                     padding: const EdgeInsets.only(top: 8),
                     child: couponApplied
@@ -16284,12 +16282,10 @@ class _RideListCardState extends State<_RideListCard>
                       child: _serviceTitle(
                         context,
                         {'name': 'Pon tu precio'},
-                        offerOnly
-                            ? _name(current) +
-                                ' · mínimo ' +
-                                _rideMoney(p.minimumFare, p.currencyCode)
-                            : 'Mínimo ' +
-                                _rideMoney(p.minimumFare, p.currencyCode),
+                        'Para ' +
+                            _name(current) +
+                            ' · mínimo ' +
+                            _rideMoney(p.minimumFare, p.currencyCode),
                         seats: false,
                       ),
                     ),
@@ -16306,16 +16302,18 @@ class _RideListCardState extends State<_RideListCard>
             ),
           );
 
-    final otherRows = Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        for (final service in others)
-          _optionCard(
+    Widget otherRow(Map<String, dynamic> service) => _optionCard(
             context,
             active: false,
             onTap: service['enabled'] == false
                 ? null
-                : () => p.onCategory(service['service_key'].toString()),
+                : () {
+                    // Tocar un servicio siempre va a su precio fijo.
+                    if (choice != null && offerMode && !busy) {
+                      choice.onSelect('fixed');
+                    }
+                    p.onCategory(service['service_key'].toString());
+                  },
             child: Row(
               children: [
                 _vehicleTile(context, service, false),
@@ -16343,9 +16341,7 @@ class _RideListCardState extends State<_RideListCard>
                   ),
               ],
             ),
-          ),
-      ],
-    );
+          );
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -16402,14 +16398,23 @@ class _RideListCardState extends State<_RideListCard>
                       ),
                     ),
                   ),
-                  // Al bajar la tarjeta solo queda la opción activa.
-                  offerMode
-                      ? SizeTransition(
-                          sizeFactor: _curve,
-                          axisAlignment: -1,
-                          child: fixedRow,
-                        )
-                      : fixedRow,
+                  // Lista fija en su orden; al bajar la tarjeta solo queda la
+                  // opción activa.
+                  for (final service in listed)
+                    if (service['service_key']?.toString() == p.category)
+                      fixedActive
+                          ? fixedRow
+                          : SizeTransition(
+                              sizeFactor: _curve,
+                              axisAlignment: -1,
+                              child: fixedRow,
+                            )
+                    else
+                      SizeTransition(
+                        sizeFactor: _curve,
+                        axisAlignment: -1,
+                        child: otherRow(service),
+                      ),
                   offerMode || offerOnly
                       ? offerRow
                       : SizeTransition(
@@ -16417,12 +16422,6 @@ class _RideListCardState extends State<_RideListCard>
                           axisAlignment: -1,
                           child: offerRow,
                         ),
-                  if (others.isNotEmpty)
-                    SizeTransition(
-                      sizeFactor: _curve,
-                      axisAlignment: -1,
-                      child: otherRows,
-                    ),
                   if (!p.quoting && !p.fareReady)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
