@@ -16402,8 +16402,21 @@ class _RideListCardState extends State<_RideListCard>
                       ),
                     ),
                   ),
-                  fixedRow,
-                  offerRow,
+                  // Al bajar la tarjeta solo queda la opción activa.
+                  offerMode
+                      ? SizeTransition(
+                          sizeFactor: _curve,
+                          axisAlignment: -1,
+                          child: fixedRow,
+                        )
+                      : fixedRow,
+                  offerMode || offerOnly
+                      ? offerRow
+                      : SizeTransition(
+                          sizeFactor: _curve,
+                          axisAlignment: -1,
+                          child: offerRow,
+                        ),
                   if (others.isNotEmpty)
                     SizeTransition(
                       sizeFactor: _curve,
