@@ -16053,85 +16053,78 @@ class _RideListCardState extends State<_RideListCard>
           child: child,
         );
 
+    // Primero se elige el servicio (una sola casilla marcada en toda la
+    // lista); el tipo de precio se elige dentro del servicio elegido.
     final rows = <Widget>[];
     for (final service in listed) {
       final key = service['service_key'].toString();
-      final current = key == p.category;
-      final selected = current && !offerMode;
+      final selected = key == p.category;
       final enabled = service['enabled'] != false;
       final name = service['name']?.toString().trim().isNotEmpty == true
           ? service['name'].toString().trim()
           : key;
       final fixedBase = choice?.fixedAmount ?? p.fare;
-      final String price;
-      if (selected) {
-        price = p.quoting
-            ? 'Calculando…'
-            : p.fareReady
-                ? _rideMoney(
-                    couponApplied ? fixedBase - p.benefitCouponDiscount : fixedBase,
-                    p.currencyCode)
-                : 'Sin tarifa';
-      } else if (current && choice != null && p.fareReady) {
-        price = _rideMoney(choice.fixedAmount ?? p.fare, p.currencyCode);
-      } else {
-        price = '';
-      }
+      final showFixedPrice = selected && !offerMode && !offerOnly;
+      final price = !showFixedPrice
+          ? ''
+          : p.quoting
+              ? 'Calculando…'
+              : p.fareReady
+                  ? _rideMoney(
+                      couponApplied
+                          ? fixedBase - p.benefitCouponDiscount
+                          : fixedBase,
+                      p.currencyCode)
+                  : 'Sin tarifa';
+      final showStepper = selected && (offerMode || offerOnly);
+      final below = selected && (choice != null || showStepper)
+          ? Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (choice != null) _modeToggle(context, choice, offerMode),
+                if (showStepper) ...[
+                  const SizedBox(height: 8),
+                  _stepper(context, locked),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Text(
+                      'Mínimo ' + _rideMoney(p.minimumFare, p.currencyCode),
+                      style: TextStyle(
+                        color: _riderMuted(context),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            )
+          : null;
       final row = _row(
         context,
         selected: selected,
         icon: _rideServiceIcon(service),
         title: name,
-        tag: selected && choice != null ? 'Fijo' : null,
         subtitle: !enabled
             ? 'No disponible'
-            : current
+            : selected
                 ? _rideServiceSeats(service).toString() +
                     ' · ' +
                     p._durationText()
                 : _rideServiceSeats(service).toString() + ' pasajeros',
         price: price,
-        priceStruck: selected && couponApplied
+        priceStruck: showFixedPrice && couponApplied
             ? '-' +
                 _rideMoney(p.benefitCouponDiscount, p.currencyCode) +
                 '  ' +
                 _rideMoney(fixedBase, p.currencyCode)
             : null,
-        below: selected && offerOnly
-            ? _stepper(context, locked)
-            : null,
-        strip: selected && !offerOnly ? _couponStrip(context, couponApplied) : null,
-        onTap: !enabled || selected
-            ? null
-            : () {
-                if (choice != null && offerMode) choice.onSelect('fixed');
-                if (!current) p.onCategory(key);
-              },
+        below: below,
+        // Los cupones solo se usan con precio fijo.
+        strip: showFixedPrice ? _couponStrip(context, couponApplied) : null,
+        onTap: !enabled || selected ? null : () => p.onCategory(key),
       );
       rows.add(selected ? row : fold(row));
-    }
-    if (choice != null) {
-      final row = _row(
-        context,
-        selected: offerMode,
-        icon: p.selectedIcon,
-        badge: Icons.sell_rounded,
-        title: 'Ofrece tu precio',
-        subtitle: offerMode
-            ? p.selectedLabel +
-                ' · mínimo ' +
-                _rideMoney(p.minimumFare, p.currencyCode)
-            : p.selectedLabel,
-        price: !offerMode && p.fareReady && choice.offerAmount != null
-            ? _rideMoney(choice.offerAmount, p.currencyCode)
-            : '',
-        below: offerMode ? _stepper(context, locked) : null,
-        strip: null,
-        onTap: offerMode || p.quoting || !p.fareReady
-            ? null
-            : () => choice.onSelect('offer'),
-      );
-      rows.add(offerMode ? row : fold(row));
     }
     if (!p.quoting && !p.fareReady) {
       rows.add(
@@ -16400,9 +16393,7 @@ class _RideListCardState extends State<_RideListCard>
     required String title,
     required String subtitle,
     required String price,
-    String? tag,
     String? priceStruck,
-    IconData? badge,
     Widget? below,
     Widget? strip,
     VoidCallback? onTap,
@@ -16468,16 +16459,6 @@ class _RideListCardState extends State<_RideListCard>
                                     : _riderText(context),
                               ),
                             ),
-                            if (badge != null)
-                              Positioned(
-                                right: 0,
-                                bottom: -2,
-                                child: Icon(
-                                  badge,
-                                  size: 15,
-                                  color: const Color(0xFF16A34A),
-                                ),
-                              ),
                           ],
                         ),
                       ),
@@ -16502,10 +16483,6 @@ class _RideListCardState extends State<_RideListCard>
                                     ),
                                   ),
                                 ),
-                                if (tag != null) ...[
-                                  const SizedBox(width: 6),
-                                  _tag(context, tag),
-                                ],
                               ],
                             ),
                             Text(
@@ -16576,6 +16553,65 @@ class _RideListCardState extends State<_RideListCard>
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _modeToggle(BuildContext context, RidePriceChoice choice, bool offerMode) {
+    final p = widget.panel;
+    final dark = _riderHomeDark(context);
+    final busy = p.quoting || !p.fareReady;
+    Widget seg(String mode, String label, double? amount) {
+      final on = (mode == 'offer') == offerMode;
+      return Expanded(
+        child: GestureDetector(
+          onTap: busy || on ? null : () => choice.onSelect(mode),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.symmetric(vertical: 7),
+            decoration: BoxDecoration(
+              color: on ? expressBlue : Colors.transparent,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label,
+                  style: TextStyle(
+                    color: on ? Colors.white : _riderText(context),
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (amount != null)
+                  Text(
+                    _rideMoney(amount, p.currencyCode),
+                    style: TextStyle(
+                      color: on ? Colors.white70 : _riderMuted(context),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFF262626) : const Color(0xFFEEF0F4),
+        borderRadius: BorderRadius.circular(13),
+      ),
+      child: Row(
+        children: [
+          seg('fixed', 'Precio fijo', p.fareReady ? choice.fixedAmount : null),
+          seg('offer', 'Ofrece tu precio',
+              p.fareReady ? choice.offerAmount : null),
+        ],
       ),
     );
   }
@@ -16681,22 +16717,6 @@ class _RideListCardState extends State<_RideListCard>
       ),
     );
   }
-
-  Widget _tag(BuildContext context, String text) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-        decoration: BoxDecoration(
-          color: expressBlue.withValues(alpha: .12),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(
-          text,
-          style: const TextStyle(
-            color: expressBlue,
-            fontSize: 10,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      );
 
   Widget _stepButton(BuildContext context, String label, VoidCallback? onTap) {
     final dark = _riderHomeDark(context);
