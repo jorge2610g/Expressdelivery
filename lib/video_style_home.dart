@@ -7105,7 +7105,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                               ? Padding(
                                   padding:
                                       const EdgeInsets.symmetric(horizontal: 8),
-                                  child: _DemandPricingChip(quote: fareQuote),
+                                  child: runtimeSettings['passenger_demand_meter_enabled'] ==
+                                          true
+                                      ? _DemandMeter(quote: fareQuote)
+                                      : _DemandPricingChip(quote: fareQuote),
                                 )
                               : const SizedBox.shrink(),
                         ),
@@ -21920,6 +21923,270 @@ class _DemandPricingChip extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Nivel de demanda para el contador: posición en la barra (0–1), color,
+/// título y explicación para el pasajero.
+class _DemandLevelInfo {
+  final double position;
+  final Color color;
+  final String title;
+  final String detail;
+
+  const _DemandLevelInfo(this.position, this.color, this.title, this.detail);
+
+  static _DemandLevelInfo of(String level) {
+    switch (level) {
+      case 'low':
+        return const _DemandLevelInfo(
+          .06,
+          Color(0xFF16A34A),
+          'Hay conductores de sobra',
+          'Hay más conductores que pedidos en tu zona, por eso el precio baja un poco.',
+        );
+      case 'elevated':
+        return const _DemandLevelInfo(
+          .34,
+          Color(0xFF84A60E),
+          'Algo más de pedidos',
+          'Hay un poco más de pedidos que conductores en tu zona. El precio sube ligeramente y es temporal.',
+        );
+      case 'medium':
+        return const _DemandLevelInfo(
+          .56,
+          Color(0xFFD99A00),
+          'Precio un poco mayor',
+          'Ahora hay más pedidos que conductores disponibles en tu zona. Subimos el precio para que más conductores vengan hacia ti. Es temporal.',
+        );
+      case 'high':
+        return const _DemandLevelInfo(
+          .78,
+          Color(0xFFEA6A0A),
+          'Alta demanda',
+          'Hay muchos más pedidos que conductores en tu zona. El precio aumentó para atraer conductores. Este aumento es temporal.',
+        );
+      case 'critical':
+        return const _DemandLevelInfo(
+          .95,
+          Color(0xFFDC2626),
+          'Demanda muy alta',
+          'Casi no hay conductores libres para tantos pedidos. El precio está en su punto más alto para traer conductores a tu zona. Es temporal.',
+        );
+      default:
+        return const _DemandLevelInfo(
+          .14,
+          Color(0xFF16A34A),
+          'Precio normal',
+          'Hay conductores suficientes para los pedidos de tu zona, por eso el precio es el habitual.',
+        );
+    }
+  }
+}
+
+/// Contador de demanda sobre el mapa: la barra se mueve y cambia de color
+/// según la demanda (verde → rojo). Al tocarlo explica por qué. Se activa con
+/// el interruptor `passenger_demand_meter_enabled` del panel.
+class _DemandMeter extends StatelessWidget {
+  final Map<String, dynamic> quote;
+
+  const _DemandMeter({required this.quote});
+
+  @override
+  Widget build(BuildContext context) {
+    final level = quote['demand_level']?.toString() ?? 'normal';
+    final info = _DemandLevelInfo.of(level);
+    final multiplier = asDouble(quote['demand_multiplier']);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(26),
+        onTap: () => _showDemandExplanation(context, quote),
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 250),
+          padding: const EdgeInsets.fromLTRB(12, 7, 10, 7),
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: .97),
+            borderRadius: BorderRadius.circular(26),
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x2E000000), blurRadius: 14, offset: Offset(0, 5)),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.directions_car_rounded,
+                  size: 17, color: Color(0xFF111827)),
+              const SizedBox(width: 8),
+              _DemandBar(position: info.position, color: info.color, width: 70),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  expressDemandMultiplierBadge(multiplier),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: info.color,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 2),
+              Icon(Icons.chevron_right_rounded, size: 17, color: info.color),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DemandBar extends StatelessWidget {
+  final double position;
+  final Color color;
+  final double width;
+  final bool scale;
+
+  const _DemandBar({
+    required this.position,
+    required this.color,
+    required this.width,
+    this.scale = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      height: 16,
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final w = box.maxWidth;
+          return TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: position.clamp(0, 1).toDouble()),
+            duration: const Duration(milliseconds: 700),
+            curve: Curves.easeOutCubic,
+            builder: (context, value, _) {
+              return Stack(
+                alignment: Alignment.centerLeft,
+                clipBehavior: Clip.none,
+                children: [
+                  Container(
+                    height: 8,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(5),
+                      gradient: scale
+                          ? const LinearGradient(colors: [
+                              Color(0xFF16A34A),
+                              Color(0xFF84A60E),
+                              Color(0xFFD99A00),
+                              Color(0xFFEA6A0A),
+                              Color(0xFFDC2626),
+                            ])
+                          : null,
+                      color: scale ? null : const Color(0xFFE5E7EB),
+                    ),
+                  ),
+                  if (!scale)
+                    Container(
+                      height: 8,
+                      width: (w - 8) * value + 8,
+                      decoration: BoxDecoration(
+                        color: color,
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
+                  Positioned(
+                    left: (w - 16) * value,
+                    child: Container(
+                      width: 16,
+                      height: 16,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: Colors.white,
+                        border: Border.all(color: color, width: 4),
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      ),
+    );
+  }
+}
+
+Future<void> _showDemandExplanation(
+    BuildContext context, Map<String, dynamic> quote) {
+  final level = quote['demand_level']?.toString() ?? 'normal';
+  final info = _DemandLevelInfo.of(level);
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: Colors.white,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (sheetContext) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(info.title,
+                style: const TextStyle(
+                    fontSize: 20, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 8),
+            Text(info.detail,
+                style: const TextStyle(
+                    fontSize: 14, height: 1.4, color: Color(0xFF334155))),
+            const SizedBox(height: 18),
+            _DemandBar(
+              position: info.position,
+              color: info.color,
+              width: double.infinity,
+              scale: true,
+            ),
+            const SizedBox(height: 6),
+            const Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Text('Más conductores',
+                    style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                Text('Más pedidos',
+                    style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+              ],
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'Se actualiza solo. Si prefieres no pagar más, puedes esperar un momento o programar el viaje para más tarde.',
+              style: TextStyle(
+                  fontSize: 12, height: 1.4, color: Color(0xFF64748B)),
+            ),
+            const SizedBox(height: 14),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => Navigator.of(sheetContext).pop(),
+                style: FilledButton.styleFrom(
+                  backgroundColor: info.color,
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14)),
+                ),
+                child: const Text('Entendido',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _RoutePointMapPin extends StatelessWidget {
