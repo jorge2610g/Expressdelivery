@@ -16124,10 +16124,14 @@ class _RideListCardState extends State<_RideListCard>
               const Icon(Icons.local_offer_rounded,
                   size: 14, color: Color(0xFF16A34A)),
               const SizedBox(width: 5),
-              Text(
-                (p.benefitCouponAuto ? 'Cupón automático −' : 'Cupón −') +
-                    _rideMoney(p.benefitCouponDiscount, p.currencyCode),
-                style: const TextStyle(color: Color(0xFF16A34A)),
+              Flexible(
+                child: Text(
+                  (p.benefitCouponAuto ? 'Cupón automático −' : 'Cupón −') +
+                      _rideMoney(p.benefitCouponDiscount, p.currencyCode),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Color(0xFF16A34A)),
+                ),
               ),
               if (p.onRemoveCoupon != null) ...[
                 const SizedBox(width: 8),
@@ -16468,7 +16472,7 @@ class _RideListCardState extends State<_RideListCard>
             onTap: onTap,
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: DefaultTextStyle(
+              child: DefaultTextStyle.merge(
                 style: TextStyle(
                   color: _riderText(context),
                   fontSize: 12,
