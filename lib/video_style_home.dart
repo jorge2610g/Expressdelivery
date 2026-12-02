@@ -75,6 +75,7 @@ import 'services/express_service.dart';
 import 'passenger_search_fare_step.dart';
 
 import 'call_preferences_page.dart';
+import 'driver_battery_notice.dart';
 import 'driver_permissions_page.dart';
 import 'call_overlay_sync.dart';
 import 'call_presence.dart';
@@ -10707,6 +10708,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
       profile['online_status'] = wasOnline ? 'offline' : 'online';
       setState(() => busy = false);
       widget.onChanged();
+      // Primera vez En línea: guía para que Android no congele la ubicación.
+      if (!wasOnline) unawaited(showDriverBatteryNoticeOnce(context));
     } catch (e) {
       if (!mounted) return;
       setState(() => busy = false);

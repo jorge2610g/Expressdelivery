@@ -119,6 +119,20 @@ class _DriverPermissionsPageState extends State<DriverPermissionsPage>
           }
         },
       ),
+      if (android)
+        _ServiceStatus(
+          title: 'Ubicación en segundo plano y batería',
+          active: locationPermission == LocationPermission.always,
+          activeText:
+              'Ubicación en «Permitir siempre». Revisa también que la batería de Express esté en «Sin restricciones» para que tu punto en el mapa no se congele.',
+          pendingText:
+              'Pendiente. Para que tu punto en el mapa no se quede pegado cuando bloqueas la pantalla: pon la ubicación en «Permitir siempre» y la batería de Express en «Sin restricciones».',
+          actionLabel: 'Abrir ajustes de Express',
+          alwaysShowAction: true,
+          onActivate: () async {
+            await openAppSettings();
+          },
+        ),
       _ServiceStatus(
         title: 'Notificaciones',
         active: notifications.isGranted,
