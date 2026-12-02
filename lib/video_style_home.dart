@@ -16119,78 +16119,6 @@ class _RideListCardState extends State<_RideListCard>
             ],
           ),
         ),
-      // Los cupones solo se usan con precio fijo.
-      if (fixedMode && couponApplied)
-        _glass(
-          context,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.local_offer_rounded,
-                  size: 14, color: Color(0xFF16A34A)),
-              const SizedBox(width: 5),
-              Flexible(
-                child: Text(
-                  (p.benefitCouponAuto ? 'Cupón automático −' : 'Cupón −') +
-                      _rideMoney(p.benefitCouponDiscount, p.currencyCode),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: Color(0xFF16A34A)),
-                ),
-              ),
-              if (p.onRemoveCoupon != null) ...[
-                const SizedBox(width: 8),
-                GestureDetector(
-                  onTap: p.onRemoveCoupon,
-                  child: const Text(
-                    'Quitar',
-                    style: TextStyle(color: expressBlue),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      if (fixedMode && !couponApplied)
-        _glass(
-          context,
-          onTap: busy ? null : p.onCoupon,
-          child: const Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.local_offer_outlined, size: 14, color: expressBlue),
-              SizedBox(width: 5),
-              Text('¿Tienes un cupón?', style: TextStyle(color: expressBlue)),
-            ],
-          ),
-        ),
-      _glass(
-        context,
-        onTap: p.onPayment,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.payments_rounded,
-                size: 14, color: Color(0xFFF5A623)),
-            const SizedBox(width: 5),
-            Text(_paymentLabel(p.payment)),
-          ],
-        ),
-      ),
-      _glass(
-        context,
-        onTap: p.onSchedule,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.schedule_rounded, size: 14),
-            const SizedBox(width: 5),
-            Text(p.scheduledFor == null
-                ? 'Ahora'
-                : _formatSchedule(p.scheduledFor!)),
-          ],
-        ),
-      ),
     ];
 
     // ── Selección: categorías y variante (se pliegan al cerrar) ──
@@ -16254,6 +16182,63 @@ class _RideListCardState extends State<_RideListCard>
               ),
           ])
         : null;
+
+
+    // Lo que cambia (pago, cuándo y cupón) va dentro de la tarjeta, en una
+    // sola fila de cápsulas pequeñas. El cupón solo existe con precio fijo.
+    final utilRow = Row(
+      children: [
+        _miniChip(
+          context,
+          icon: Icons.payments_rounded,
+          iconColor: const Color(0xFFF5A623),
+          label: _paymentLabel(p.payment),
+          onTap: p.onPayment,
+        ),
+        const SizedBox(width: 6),
+        _miniChip(
+          context,
+          icon: Icons.schedule_rounded,
+          label: p.scheduledFor == null
+              ? 'Ahora'
+              : _formatSchedule(p.scheduledFor!),
+          onTap: p.onSchedule,
+        ),
+        if (fixedMode) ...[
+          const SizedBox(width: 6),
+          Flexible(
+            child: couponApplied
+                ? _miniChip(
+                    context,
+                    icon: Icons.local_offer_rounded,
+                    iconColor: const Color(0xFF16A34A),
+                    label: 'Cupón −' +
+                        _rideMoney(p.benefitCouponDiscount, p.currencyCode),
+                    color: const Color(0xFF16A34A),
+                    onTap: null,
+                    trailing: p.onRemoveCoupon == null
+                        ? null
+                        : GestureDetector(
+                            onTap: p.onRemoveCoupon,
+                            child: const Padding(
+                              padding: EdgeInsets.only(left: 4),
+                              child: Icon(Icons.close_rounded,
+                                  size: 14, color: Color(0xFF16A34A)),
+                            ),
+                          ),
+                  )
+                : _miniChip(
+                    context,
+                    icon: Icons.local_offer_outlined,
+                    iconColor: expressBlue,
+                    label: 'Cupón',
+                    color: expressBlue,
+                    onTap: busy ? null : p.onCoupon,
+                  ),
+          ),
+        ],
+      ],
+    );
 
     final fixedBase = choice?.fixedAmount ?? p.fare;
     final priceText = p.quoting
@@ -16409,6 +16394,8 @@ class _RideListCardState extends State<_RideListCard>
                             'No se pudo calcular la tarifa · Reintentar'),
                       ),
                     ),
+                  const SizedBox(height: 8),
+                  Align(alignment: Alignment.centerLeft, child: utilRow),
                   const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,
@@ -16551,6 +16538,51 @@ class _RideListCardState extends State<_RideListCard>
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+
+  /// Cápsula pequeña (alto 30) para pago, cuándo y cupón dentro de la tarjeta.
+  Widget _miniChip(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback? onTap,
+    Color? iconColor,
+    Color? color,
+    Widget? trailing,
+  }) {
+    final dark = _riderHomeDark(context);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        height: 30,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: dark ? const Color(0xFF262626) : const Color(0xFFF1F3F6),
+          borderRadius: BorderRadius.circular(99),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: iconColor ?? _riderText(context)),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: color ?? _riderText(context),
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            if (trailing != null) trailing,
+          ],
         ),
       ),
     );
