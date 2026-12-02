@@ -15672,6 +15672,17 @@ class _RideServiceChooserPanel extends StatelessWidget {
       );
     }
 
+    // Tarjeta deslizable (interruptor del panel: passenger_sliding_card_enabled).
+    // Cerrada: título, precio con cupón, pago y botón. Abierta: añade ruta,
+    // servicios y anuncio. Apagada, la tarjeta es la de siempre.
+    final sliding = serviceType != 'delivery' &&
+        settings['passenger_sliding_card_enabled'] == true;
+
+    Widget shell(
+      bool expanded,
+      Widget Function(Widget child) fold,
+      Widget Function(Widget child) grab,
+    ) {
     return Container(
       decoration: BoxDecoration(
         color: surface,
@@ -15689,6 +15700,9 @@ class _RideServiceChooserPanel extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
+            grab(Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
             const SizedBox(height: 7),
             Container(
               width: 42,
@@ -15700,6 +15714,20 @@ class _RideServiceChooserPanel extends StatelessWidget {
                 borderRadius: BorderRadius.circular(99),
               ),
             ),
+            if (sliding)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  expanded
+                      ? 'Desliza hacia abajo para ocultar'
+                      : 'Desliza hacia arriba para ver más',
+                  style: TextStyle(
+                    color: _riderMuted(context),
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 10, 18, 6),
               child: Stack(
@@ -15746,9 +15774,11 @@ class _RideServiceChooserPanel extends StatelessWidget {
                 ],
               ),
             ),
+              ],
+            )),
             if (routeDistanceKm != null &&
                 routeDurationMinutes != null)
-              Padding(
+              fold(Padding(
                 padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
                 child: _RouteSummary(
                   distanceKm: routeDistanceKm!,
@@ -15759,7 +15789,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
                   quoting: quoting,
                   fareReady: fareReady,
                 ),
-              ),
+              )),
             Padding(
               padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
               child: _RideFareControlCard(
@@ -15812,7 +15842,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
                   label: const Text('No se pudo calcular la tarifa · Reintentar'),
                 ),
               ),
-            Padding(
+            fold(Padding(
               padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -15844,9 +15874,9 @@ class _RideServiceChooserPanel extends StatelessWidget {
                     ),
                 ],
               ),
-            ),
+            )),
             if (service != null)
-              Padding(
+              fold(Padding(
                 padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
                 child: PassengerAdSlot(
                   service: service!,
@@ -15854,7 +15884,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
                   placement: 'ride_chooser',
                   compact: true,
                 ),
-              ),
+              )),
             Container(
               padding: EdgeInsets.fromLTRB(
                 18,
@@ -15946,7 +15976,61 @@ class _RideServiceChooserPanel extends StatelessWidget {
         ),
       ),
     );
+    }
+
+    if (!sliding) return shell(true, (child) => child, (child) => child);
+    return _SlidingChooser(builder: shell);
   }
+}
+
+/// Tarjeta «Elige tu viaje» que sube y baja. Se abre y se cierra arrastrando o
+/// tocando la barra de arriba; el pie (pago y botón) no se mueve.
+class _SlidingChooser extends StatefulWidget {
+  final Widget Function(
+    bool expanded,
+    Widget Function(Widget child) fold,
+    Widget Function(Widget child) grab,
+  ) builder;
+
+  const _SlidingChooser({required this.builder});
+
+  @override
+  State<_SlidingChooser> createState() => _SlidingChooserState();
+}
+
+class _SlidingChooserState extends State<_SlidingChooser> {
+  bool _expanded = false;
+
+  void _set(bool value) {
+    if (value == _expanded) return;
+    setState(() => _expanded = value);
+  }
+
+  Widget _fold(Widget child) => AnimatedSize(
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeInOutCubic,
+        alignment: Alignment.topCenter,
+        child: ClipRect(
+          child: _expanded
+              ? child
+              : const SizedBox(width: double.infinity, height: 0),
+        ),
+      );
+
+  Widget _grab(Widget child) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _set(!_expanded),
+        onVerticalDragEnd: (details) {
+          final v = details.primaryVelocity ?? 0;
+          if (v < -150) _set(true);
+          if (v > 150) _set(false);
+        },
+        child: child,
+      );
+
+  @override
+  Widget build(BuildContext context) =>
+      widget.builder(_expanded, _fold, _grab);
 }
 
 class _RideServiceSlots extends StatelessWidget {
