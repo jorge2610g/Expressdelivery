@@ -16154,6 +16154,10 @@ class _RideListCardState extends State<_RideListCard>
       orElse: () => p.selectedService,
     );
 
+    // «Pon tu precio» de moto unificado (interruptor del panel): se oferta una
+    // sola moto económica y el conductor indica si trae sombrilla.
+    final unifiedMotoOffer = p.settings['moto_offer_unified_enabled'] == true &&
+        (current['service_key']?.toString().startsWith('motorcycle') ?? false);
     final fixedActive = !offerMode && !offerOnly;
     final fixedRow = _optionCard(
             context,
@@ -16269,7 +16273,12 @@ class _RideListCardState extends State<_RideListCard>
             active: offerMode || offerOnly,
             onTap: choice == null || busy || offerMode
                 ? null
-                : () => choice.onSelect('offer'),
+                : () {
+                    choice.onSelect('offer');
+                    if (unifiedMotoOffer && p.category != 'motorcycle') {
+                      p.onCategory('motorcycle');
+                    }
+                  },
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -16282,10 +16291,13 @@ class _RideListCardState extends State<_RideListCard>
                       child: _serviceTitle(
                         context,
                         {'name': 'Pon tu precio'},
-                        'Para ' +
-                            _name(current) +
-                            ' · mínimo ' +
-                            _rideMoney(p.minimumFare, p.currencyCode),
+                        unifiedMotoOffer
+                            ? 'Moto · con o sin sombrilla · mínimo ' +
+                                _rideMoney(p.minimumFare, p.currencyCode)
+                            : 'Para ' +
+                                _name(current) +
+                                ' · mínimo ' +
+                                _rideMoney(p.minimumFare, p.currencyCode),
                         seats: false,
                       ),
                     ),
@@ -19005,6 +19017,44 @@ class _PassengerDriverOfferCard extends StatelessWidget {
               ),
             ],
           ),
+          if (offer['moto_umbrella'] is bool)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: (offer['moto_umbrella'] == true
+                          ? const Color(0xFF2E90FA)
+                          : const Color(0xFFF5C451))
+                      .withValues(alpha: .18),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      offer['moto_umbrella'] == true
+                          ? Icons.beach_access_rounded
+                          : Icons.two_wheeler_rounded,
+                      size: 14,
+                      color: _riderText(context),
+                    ),
+                    const SizedBox(width: 5),
+                    Text(
+                      offer['moto_umbrella'] == true
+                          ? 'Con sombrilla'
+                          : 'Sin sombrilla',
+                      style: TextStyle(
+                        color: _riderText(context),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
           const SizedBox(height: 9),
           Row(
             children: [
