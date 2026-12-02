@@ -22123,29 +22123,6 @@ Future<void> _showDemandExplanation(
     BuildContext context, Map<String, dynamic> quote) {
   final level = quote['demand_level']?.toString() ?? 'normal';
   final info = _DemandLevelInfo.of(level);
-  final requests = (quote['demand_requests'] as num?)?.toInt();
-  final drivers = (quote['demand_drivers'] as num?)?.toInt();
-  final multiplier = asDouble(quote['demand_multiplier']) ?? 1;
-  Widget stat(String value, String label) => Expanded(
-        child: Container(
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: const Color(0xFFF1F5F9),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(value,
-                  style: const TextStyle(
-                      fontSize: 18, fontWeight: FontWeight.w900)),
-              Text(label,
-                  style: const TextStyle(
-                      fontSize: 11, color: Color(0xFF475569), height: 1.2)),
-            ],
-          ),
-        ),
-      );
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
@@ -22184,23 +22161,6 @@ Future<void> _showDemandExplanation(
                     style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
               ],
             ),
-            if (requests != null && drivers != null) ...[
-              const SizedBox(height: 14),
-              IntrinsicHeight(
-                child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  stat('$requests', 'pedidos en tu zona'),
-                  const SizedBox(width: 8),
-                  stat('$drivers', 'conductores cerca'),
-                  const SizedBox(width: 8),
-                  stat(
-                    'x${multiplier.toStringAsFixed(multiplier % 1 == 0 ? 0 : 1)}',
-                    'multiplicador',
-                  ),
-                ],
-              )),
-            ],
             const SizedBox(height: 12),
             const Text(
               'Se actualiza solo. Si prefieres no pagar más, puedes esperar un momento o programar el viaje para más tarde.',
