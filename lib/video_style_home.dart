@@ -13,6 +13,7 @@ import 'dart:async';
 import 'dart:typed_data';
 import 'cancellation_fee_confirmation.dart';
 import 'dart:math' as math;
+import 'dart:ui' as dui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -15979,9 +15980,19 @@ class _RideServiceChooserPanel extends StatelessWidget {
   }
 }
 
-/// Tarjeta «Elige tu viaje» en lista: la fila elegida va arriba (elevada) y el
-/// resto se muestra al deslizar hacia arriba. El pago y el botón no se mueven.
-/// Conserva los dos modos de precio: precio fijo y ofrece tu precio.
+/// Opción de un selector de dos o más segmentos (variante o tipo de precio).
+class _SegItem {
+  final String label;
+  final bool on;
+  final VoidCallback? onTap;
+
+  const _SegItem(this.label, {required this.on, this.onTap});
+}
+
+/// Tarjeta «Elige tu viaje» limpia: solo lo que se decide (categoría,
+/// variante, tipo de precio y confirmar). Ruta, cupón, pago y «Cuándo» salen
+/// sobre el mapa en cápsulas transparentes. Escala a muchos servicios porque
+/// las categorías se deslizan de lado y nunca hacen crecer la tarjeta.
 class _RideListCard extends StatefulWidget {
   final _RideServiceChooserPanel panel;
 
@@ -15993,15 +16004,15 @@ class _RideListCard extends StatefulWidget {
 
 class _RideListCardState extends State<_RideListCard>
     with SingleTickerProviderStateMixin {
-  // 0 = cerrada (solo la fila elegida), 1 = abierta (toda la lista).
+  // 0 = cerrada (solo precio y botón), 1 = abierta (categorías y variantes).
   late final AnimationController _open = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 240),
-    value: 1, // abierta: se ven todos los servicios de entrada
+    value: 1,
   );
   late final CurvedAnimation _curve =
       CurvedAnimation(parent: _open, curve: Curves.easeOutCubic);
-  static const double _dragRange = 220;
+  static const double _dragRange = 160;
 
   @override
   void dispose() {
@@ -16022,18 +16033,53 @@ class _RideListCardState extends State<_RideListCard>
         curve: Curves.easeOutCubic,
       );
 
+  // Express y Plus de moto comparten la categoría «Moto».
+  String _group(Map<String, dynamic> service) {
+    final key = service['service_key']?.toString() ?? '';
+    final vehicle = service['vehicle_type']?.toString();
+    if (key.startsWith('motorcycle') || vehicle == 'motorcycle') return 'moto';
+    // Taxi: Express (economy) y Plus (comfort) comparten la categoría.
+    if (key == 'economy' || key == 'comfort') return 'taxi';
+    return key;
+  }
+
+  String _name(Map<String, dynamic> service) {
+    final name = service['name']?.toString().trim() ?? '';
+    return name.isNotEmpty ? name : service['service_key'].toString();
+  }
+
+  String _groupLabel(String group, Map<String, dynamic> first) =>
+      group == 'moto'
+          ? 'Moto'
+          : group == 'taxi'
+              ? 'Taxi'
+              : _name(first);
+
+  String _variantLabel(Map<String, dynamic> service, String groupLabel) {
+    final name = _name(service);
+    final prefix = groupLabel.toLowerCase() + ' ';
+    return name.toLowerCase().startsWith(prefix)
+        ? name.substring(prefix.length)
+        : name;
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.panel;
     final dark = _riderHomeDark(context);
-    final sheet = dark ? const Color(0xFF121212) : const Color(0xFFF4F5F8);
-    final footer = dark ? const Color(0xFF151515) : const Color(0xFFFDFDFD);
+    final sheet = dark ? const Color(0xFF161616) : Colors.white;
     final choice = p.priceChoice;
     final offerMode = choice != null && choice.selected == 'offer';
     final couponApplied = p.benefitCouponDiscount > 0 &&
         p.benefitCouponCode.isNotEmpty &&
         p.fareReady &&
         !p.quoting;
+    // Sin elección entre fijo y ofertado, la tarifa ofertada lleva el − / +.
+    final offerOnly = choice == null && !p.fixedPrice;
+    final fixedMode = !offerMode && !offerOnly;
+    final busy = p.quoting || !p.fareReady;
+    final locked = busy || couponApplied || p.fixedPrice;
+
     final listed = p.services.where((service) {
       final key = service['service_key']?.toString() ?? '';
       return key.isNotEmpty &&
@@ -16044,311 +16090,316 @@ class _RideListCardState extends State<_RideListCard>
     if (!listed.any((s) => s['service_key']?.toString() == p.category)) {
       listed.insert(0, p.selectedService);
     }
-    // Sin elección entre fijo y ofertado, el servicio elegido lleva el − / +
-    // cuando la tarifa es ofertada.
-    final offerOnly = choice == null && !p.fixedPrice;
-    final locked = p.quoting || !p.fareReady || couponApplied || p.fixedPrice;
-
-    // Lo que no está elegido se pliega al cerrar la tarjeta; lo elegido queda.
-    Widget fold(Widget child) => SizeTransition(
-          sizeFactor: _curve,
-          axisAlignment: -1,
-          child: child,
-        );
-
-    final rows = <Widget>[];
+    final groups = <String, List<Map<String, dynamic>>>{};
     for (final service in listed) {
-      final key = service['service_key'].toString();
-      final current = key == p.category;
-      final selected = current && !offerMode;
-      final enabled = service['enabled'] != false;
-      final name = service['name']?.toString().trim().isNotEmpty == true
-          ? service['name'].toString().trim()
-          : key;
-      final fixedBase = choice?.fixedAmount ?? p.fare;
-      final String price;
-      if (selected) {
-        price = p.quoting
-            ? 'Calculando…'
-            : p.fareReady
-                ? _rideMoney(
-                    couponApplied ? fixedBase - p.benefitCouponDiscount : fixedBase,
-                    p.currencyCode)
-                : 'Sin tarifa';
-      } else if (current && choice != null && p.fareReady) {
-        price = _rideMoney(choice.fixedAmount ?? p.fare, p.currencyCode);
-      } else {
-        price = '';
-      }
-      final row = _row(
-        context,
-        selected: selected,
-        icon: _rideServiceIcon(service),
-        title: name,
-        tag: selected && choice != null ? 'Fijo' : null,
-        subtitle: !enabled
-            ? 'No disponible'
-            : current
-                ? _rideServiceSeats(service).toString() +
-                    ' · ' +
-                    p._durationText()
-                : _rideServiceSeats(service).toString() + ' pasajeros',
-        price: price,
-        priceStruck: selected && couponApplied
-            ? '-' +
-                _rideMoney(p.benefitCouponDiscount, p.currencyCode) +
-                '  ' +
-                _rideMoney(fixedBase, p.currencyCode)
-            : null,
-        below: selected && offerOnly
-            ? _stepper(context, locked)
-            : null,
-        strip: selected && !offerOnly ? _couponStrip(context, couponApplied) : null,
-        onTap: !enabled || selected
-            ? null
-            : () {
-                if (choice != null && offerMode) choice.onSelect('fixed');
-                if (!current) p.onCategory(key);
-              },
-      );
-      rows.add(selected ? row : fold(row));
+      groups.putIfAbsent(_group(service), () => []).add(service);
     }
-    if (choice != null) {
-      final row = _row(
-        context,
-        selected: offerMode,
-        icon: p.selectedIcon,
-        badge: Icons.sell_rounded,
-        title: 'Ofrece tu precio',
-        subtitle: offerMode
-            ? p.selectedLabel +
-                ' · mínimo ' +
-                _rideMoney(p.minimumFare, p.currencyCode)
-            : p.selectedLabel,
-        price: !offerMode && p.fareReady && choice.offerAmount != null
-            ? _rideMoney(choice.offerAmount, p.currencyCode)
-            : '',
-        below: offerMode ? _stepper(context, locked) : null,
-        strip: null,
-        onTap: offerMode || p.quoting || !p.fareReady
-            ? null
-            : () => choice.onSelect('offer'),
-      );
-      rows.add(offerMode ? row : fold(row));
-    }
-    if (!p.quoting && !p.fareReady) {
-      rows.add(
-        Padding(
-          padding: const EdgeInsets.only(top: 6),
-          child: OutlinedButton.icon(
-            onPressed: p.onRetryFare,
-            icon: const Icon(Icons.refresh_rounded, size: 16),
-            label: const Text('No se pudo calcular la tarifa · Reintentar'),
-          ),
-        ),
-      );
-    }
-    if (p.routeDistanceKm != null && p.routeDurationMinutes != null) {
-      rows.add(
-        fold(
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 6, 8, 2),
-            child: Row(
-              children: [
-                Icon(Icons.route_rounded, size: 14, color: _riderMuted(context)),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    p.routeDistanceKm!.toStringAsFixed(1) +
-                        ' km · ' +
-                        p.routeDurationMinutes.toString() +
-                        ' min' +
-                        (p.zoneName != null
-                            ? ' · ' +
-                                p.zoneName! +
-                                ' · ' +
-                                p.currencyCode.toUpperCase()
-                            : ''),
-                    style: TextStyle(
-                      color: _riderMuted(context),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-                TextButton(
-                  onPressed: p.onReviewRoute,
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
-                  child: const Text('Cambiar ruta'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-    if (p.service != null) {
-      rows.add(
-        fold(
-          Padding(
-            padding: const EdgeInsets.fromLTRB(2, 6, 2, 0),
-            child: PassengerAdSlot(
-              service: p.service!,
-              zoneId: p.zoneId,
-              placement: 'ride_chooser',
-              compact: true,
-            ),
-          ),
-        ),
-      );
-    }
+    final currentGroup = groups.entries.firstWhere(
+      (entry) => entry.value
+          .any((s) => s['service_key']?.toString() == p.category),
+      orElse: () => groups.entries.first,
+    );
+    final variants = currentGroup.value;
+    final groupLabel = _groupLabel(currentGroup.key, variants.first);
 
-    return Container(
-      decoration: BoxDecoration(
-        color: sheet,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x26000000),
-            blurRadius: 24,
-            offset: Offset(0, -6),
+    // ── Sobre el mapa: ruta, cupón, pago y cuándo ──
+    final chips = <Widget>[
+      if (p.routeDistanceKm != null && p.routeDurationMinutes != null)
+        _glass(
+          context,
+          onTap: p.onReviewRoute,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.route_rounded, size: 14),
+              const SizedBox(width: 5),
+              Text(p.routeDistanceKm!.toStringAsFixed(1) +
+                  ' km · ' +
+                  p.routeDurationMinutes.toString() +
+                  ' min'),
+              const SizedBox(width: 5),
+              Icon(Icons.edit_rounded, size: 12, color: _riderMuted(context)),
+            ],
+          ),
+        ),
+    ];
+
+    // ── Selección: categorías y variante (se pliegan al cerrar) ──
+    final pick = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          physics: const BouncingScrollPhysics(),
+          child: Row(
+            children: [
+              for (final entry in groups.entries) ...[
+                _catChip(
+                  context,
+                  icon: _rideServiceIcon(entry.value.first),
+                  label: _groupLabel(entry.key, entry.value.first),
+                  on: entry.key == currentGroup.key,
+                  enabled: entry.value.any((s) => s['enabled'] != false),
+                  onTap: () {
+                    if (entry.key == currentGroup.key) return;
+                    final target = entry.value.firstWhere(
+                      (s) => s['enabled'] != false,
+                      orElse: () => entry.value.first,
+                    );
+                    p.onCategory(target['service_key'].toString());
+                  },
+                ),
+                const SizedBox(width: 8),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+
+    // Interruptor pequeño de variante: solo si la categoría tiene dos
+    // (Moto: sin/con sombrilla; Auto: Express/Plus). Va junto al precio y se
+    // ve también con la tarjeta cerrada.
+    final umbrella = currentGroup.key == 'moto' && variants.length == 2;
+    final variantSwitch = variants.length > 1
+        ? _miniSwitch(context, [
+            for (var i = 0; i < variants.length; i++)
+              _SegItem(
+                umbrella
+                    ? (i == 0 ? 'Sin sombrilla' : 'Con sombrilla')
+                    : currentGroup.key == 'taxi'
+                        ? (variants[i]['service_key']?.toString() == 'economy'
+                            ? 'Express'
+                            : 'Plus')
+                        : _variantLabel(variants[i], groupLabel),
+                on: variants[i]['service_key']?.toString() == p.category,
+                onTap: variants[i]['enabled'] == false
+                    ? null
+                    : () {
+                        if (variants[i]['service_key']?.toString() !=
+                            p.category) {
+                          p.onCategory(variants[i]['service_key'].toString());
+                        }
+                      },
+              ),
+          ])
+        : null;
+
+
+    // Lo que cambia (pago, cuándo y cupón) va dentro de la tarjeta, en una
+    // sola fila de cápsulas pequeñas. El cupón solo existe con precio fijo.
+    final utilRow = Row(
+      children: [
+        _miniChip(
+          context,
+          icon: Icons.payments_rounded,
+          iconColor: const Color(0xFFF5A623),
+          label: _paymentLabel(p.payment),
+          onTap: p.onPayment,
+        ),
+        const SizedBox(width: 6),
+        _miniChip(
+          context,
+          icon: Icons.schedule_rounded,
+          label: p.scheduledFor == null
+              ? 'Ahora'
+              : _formatSchedule(p.scheduledFor!),
+          onTap: p.onSchedule,
+        ),
+        if (fixedMode) ...[
+          const SizedBox(width: 6),
+          Flexible(
+            child: couponApplied
+                ? _miniChip(
+                    context,
+                    icon: Icons.local_offer_rounded,
+                    iconColor: const Color(0xFF16A34A),
+                    label: 'Cupón −' +
+                        _rideMoney(p.benefitCouponDiscount, p.currencyCode),
+                    color: const Color(0xFF16A34A),
+                    onTap: null,
+                    trailing: p.onRemoveCoupon == null
+                        ? null
+                        : GestureDetector(
+                            onTap: p.onRemoveCoupon,
+                            child: const Padding(
+                              padding: EdgeInsets.only(left: 4),
+                              child: Icon(Icons.close_rounded,
+                                  size: 14, color: Color(0xFF16A34A)),
+                            ),
+                          ),
+                  )
+                : _miniChip(
+                    context,
+                    icon: Icons.local_offer_outlined,
+                    iconColor: expressBlue,
+                    label: 'Cupón',
+                    color: expressBlue,
+                    onTap: busy ? null : p.onCoupon,
+                  ),
           ),
         ],
-      ),
-      child: SafeArea(
-        top: false,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            AnimatedBuilder(
-              animation: _open,
-              builder: (context, _) => GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: _toggle,
-                onVerticalDragUpdate: (details) {
-                  _open.value =
-                      (_open.value - details.delta.dy / _dragRange).clamp(0.0, 1.0);
-                },
-                onVerticalDragEnd: (details) =>
-                    _settle(velocity: details.primaryVelocity ?? 0),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(0, 8, 0, 6),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        width: 36,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: dark
-                              ? const Color(0xFF444444)
-                              : const Color(0xFFD0D5DD),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        _open.value > .5
-                            ? 'Desliza hacia abajo para ocultar'
-                            : 'Desliza hacia arriba para ver más',
-                        style: TextStyle(
-                          color: _riderMuted(context),
-                          fontSize: 10,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+      ],
+    );
+
+    final fixedBase = choice?.fixedAmount ?? p.fare;
+    final priceText = p.quoting
+        ? 'Calculando…'
+        : p.fareReady
+            ? _rideMoney(
+                couponApplied ? fixedBase - p.benefitCouponDiscount : fixedBase,
+                p.currencyCode)
+            : 'Sin tarifa';
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+            child: Wrap(spacing: 8, runSpacing: 6, children: chips),
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: sheet,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x26000000),
+                blurRadius: 24,
+                offset: Offset(0, -6),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(10, 0, 10, 0),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: rows,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              padding: EdgeInsets.fromLTRB(
-                14,
-                8,
-                14,
-                10 + MediaQuery.viewPaddingOf(context).bottom,
-              ),
-              decoration: BoxDecoration(
-                color: footer,
-                border: Border(top: BorderSide(color: _riderBorder(context))),
-              ),
+            ],
+          ),
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _toggle,
+                    onVerticalDragUpdate: (details) {
+                      _open.value = (_open.value - details.delta.dy / _dragRange)
+                          .clamp(0.0, 1.0);
+                    },
+                    onVerticalDragEnd: (details) =>
+                        _settle(velocity: details.primaryVelocity ?? 0),
+                    child: SizedBox(
+                      width: double.infinity,
+                      height: 22,
+                      child: Center(
+                        child: Container(
+                          width: 36,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: dark
+                                ? const Color(0xFF444444)
+                                : const Color(0xFFD0D5DD),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  SizeTransition(
+                    sizeFactor: _curve,
+                    axisAlignment: -1,
+                    child: pick,
+                  ),
                   Row(
                     children: [
                       Expanded(
-                        child: InkWell(
-                          onTap: p.onPayment,
-                          borderRadius: BorderRadius.circular(10),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 6),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.payments_rounded,
-                                    size: 18, color: Color(0xFFF5A623)),
-                                const SizedBox(width: 8),
-                                Flexible(
-                                  child: Text(
-                                    _paymentLabel(p.payment),
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: _riderText(context),
-                                      fontSize: 13,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                Icon(Icons.chevron_right_rounded,
-                                    size: 18, color: _riderMuted(context)),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      InkWell(
-                        onTap: p.onSchedule,
-                        borderRadius: BorderRadius.circular(10),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(
-                              vertical: 6, horizontal: 4),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.schedule_rounded,
-                                  size: 16, color: _riderMuted(context)),
-                              const SizedBox(width: 5),
-                              Text(
-                                p.scheduledFor == null
-                                    ? 'Ahora'
-                                    : _formatSchedule(p.scheduledFor!),
+                        child: variantSwitch != null
+                            ? Align(
+                                alignment: Alignment.centerLeft,
+                                child: variantSwitch,
+                              )
+                            : Text(
+                                p.selectedLabel,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: _riderText(context),
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w900,
                                 ),
                               ),
-                              Icon(Icons.chevron_right_rounded,
-                                  size: 18, color: _riderMuted(context)),
-                            ],
+                      ),
+                      if (fixedMode) ...[
+                        if (couponApplied)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: Text(
+                              _rideMoney(fixedBase, p.currencyCode),
+                              style: TextStyle(
+                                color: _riderMuted(context),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                decoration: TextDecoration.lineThrough,
+                              ),
+                            ),
+                          ),
+                        Text(
+                          priceText,
+                          style: const TextStyle(
+                            color: expressBlue,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
-                      ),
+                      ] else
+                        Text(
+                          'Mínimo ' +
+                              _rideMoney(p.minimumFare, p.currencyCode),
+                          style: TextStyle(
+                            color: _riderMuted(context),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                     ],
                   ),
-                  const SizedBox(height: 6),
+                  if (choice != null) ...[
+                    const SizedBox(height: 8),
+                    _segmented(
+                      context,
+                      [
+                        _SegItem(
+                          'Precio fijo',
+                          on: !offerMode,
+                          onTap: busy ? null : () => choice.onSelect('fixed'),
+                        ),
+                        _SegItem(
+                          'Ofrece tu precio',
+                          on: offerMode,
+                          onTap: busy ? null : () => choice.onSelect('offer'),
+                        ),
+                      ],
+                    ),
+                  ],
+                  if (offerMode || offerOnly) ...[
+                    const SizedBox(height: 8),
+                    _stepper(context, locked),
+                  ],
+                  if (!p.quoting && !p.fareReady)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 6),
+                      child: OutlinedButton.icon(
+                        onPressed: p.onRetryFare,
+                        icon: const Icon(Icons.refresh_rounded, size: 16),
+                        label: const Text(
+                            'No se pudo calcular la tarifa · Reintentar'),
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  Align(alignment: Alignment.centerLeft, child: utilRow),
+                  const SizedBox(height: 10),
                   SizedBox(
                     width: double.infinity,
                     height: 48,
@@ -16376,7 +16427,7 @@ class _RideListCardState extends State<_RideListCard>
                           : Text(
                               !p.selectedAvailable
                                   ? 'Servicio no disponible'
-                                  : offerMode
+                                  : offerMode || offerOnly
                                       ? 'Confirmar · ofreces ' +
                                           _rideMoney(p.fare, p.currencyCode)
                                       : 'Confirmar ' + p.selectedLabel,
@@ -16385,198 +16436,271 @@ class _RideListCardState extends State<_RideListCard>
                             ),
                     ),
                   ),
+                  if (p.service != null)
+                    SizeTransition(
+                      sizeFactor: _curve,
+                      axisAlignment: -1,
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: PassengerAdSlot(
+                          service: p.service!,
+                          zoneId: p.zoneId,
+                          placement: 'ride_chooser',
+                          compact: true,
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Cápsula transparente sobre el mapa.
+  Widget _glass(BuildContext context,
+      {required Widget child, VoidCallback? onTap}) {
+    final dark = _riderHomeDark(context);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(99),
+      child: BackdropFilter(
+        filter: dui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: Material(
+          color: dark ? const Color(0x99000000) : const Color(0xA6FFFFFF),
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: DefaultTextStyle.merge(
+                style: TextStyle(
+                  color: _riderText(context),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                ),
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _catChip(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required bool on,
+    required bool enabled,
+    required VoidCallback onTap,
+  }) {
+    final dark = _riderHomeDark(context);
+    return Opacity(
+      opacity: enabled ? 1 : .45,
+      child: Material(
+        color: on
+            ? expressBlue.withValues(alpha: .10)
+            : (dark ? const Color(0xFF262626) : const Color(0xFFF1F5F9)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: on
+              ? const BorderSide(color: expressBlue, width: 2)
+              : BorderSide.none,
+        ),
+        child: InkWell(
+          customBorder: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
+          onTap: enabled ? onTap : null,
+          child: SizedBox(
+            width: 74,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    icon,
+                    size: 26,
+                    color: on ? expressBlue : _riderText(context),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: on ? expressBlue : _riderMuted(context),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Cápsula pequeña (alto 30) para pago, cuándo y cupón dentro de la tarjeta.
+  Widget _miniChip(
+    BuildContext context, {
+    required IconData icon,
+    required String label,
+    required VoidCallback? onTap,
+    Color? iconColor,
+    Color? color,
+    Widget? trailing,
+  }) {
+    final dark = _riderHomeDark(context);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        height: 30,
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        decoration: BoxDecoration(
+          color: dark ? const Color(0xFF262626) : const Color(0xFFF1F3F6),
+          borderRadius: BorderRadius.circular(99),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 14, color: iconColor ?? _riderText(context)),
+            const SizedBox(width: 5),
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: color ?? _riderText(context),
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+            if (trailing != null) trailing,
           ],
         ),
       ),
     );
   }
 
-  /// Una fila de la lista. Elegida: tarjeta elevada con precio y casilla
-  /// marcada. No elegida: fila plana con círculo vacío; al tocarla se elige.
-  Widget _row(
-    BuildContext context, {
-    required bool selected,
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required String price,
-    String? tag,
-    String? priceStruck,
-    IconData? badge,
-    Widget? below,
-    Widget? strip,
-    VoidCallback? onTap,
-  }) {
+  /// Interruptor pequeño y discreto (alto 28) para la variante del servicio.
+  Widget _miniSwitch(BuildContext context, List<_SegItem> items) {
     final dark = _riderHomeDark(context);
-    final card = dark ? const Color(0xFF1D1D1D) : Colors.white;
-    final tapDisabled = onTap == null && !selected;
-    return Opacity(
-      opacity: tapDisabled ? .55 : 1,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOut,
-        margin: EdgeInsets.symmetric(vertical: selected ? 3 : 0),
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: selected ? card : Colors.transparent,
-          borderRadius: BorderRadius.circular(16),
-          boxShadow: selected
-              ? const [
-                  BoxShadow(
-                    color: Color(0x1F000000),
-                    blurRadius: 10,
-                    offset: Offset(0, 3),
+    return Container(
+      height: 28,
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFF262626) : const Color(0xFFEEF0F4),
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final item in items)
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: item.on ? null : item.onTap,
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                decoration: BoxDecoration(
+                  color: item.on ? expressBlue : Colors.transparent,
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  item.label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    color: item.on ? Colors.white : _riderText(context),
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
                   ),
-                ]
-              : const [],
-        ),
-        child: Material(
-          type: MaterialType.transparency,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              InkWell(
-                onTap: onTap,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 9, 10, 9),
-                  child: Row(
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Selector de dos o más segmentos; el activo va relleno de azul.
+  Widget _segmented(BuildContext context, List<_SegItem> items) {
+    final dark = _riderHomeDark(context);
+    return Container(
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: dark ? const Color(0xFF262626) : const Color(0xFFEEF0F4),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          for (final item in items)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: item.on ? null : item.onTap,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  padding: const EdgeInsets.symmetric(vertical: 7),
+                  decoration: BoxDecoration(
+                    color: item.on ? expressBlue : Colors.transparent,
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      SizedBox(
-                        width: 54,
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          alignment: Alignment.center,
-                          children: [
-                            Container(
-                              width: 48,
-                              height: 36,
-                              decoration: BoxDecoration(
-                                color: selected
-                                    ? (dark
-                                        ? const Color(0xFF2D2D2D)
-                                        : const Color(0xFFEAF2FF))
-                                    : (dark
-                                        ? const Color(0xFF262626)
-                                        : const Color(0xFFE9ECF2)),
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              child: Icon(
-                                icon,
-                                size: 24,
-                                color: selected
-                                    ? expressBlue
-                                    : _riderText(context),
-                              ),
-                            ),
-                            if (badge != null)
-                              Positioned(
-                                right: 0,
-                                bottom: -2,
-                                child: Icon(
-                                  badge,
-                                  size: 15,
-                                  color: const Color(0xFF16A34A),
-                                ),
-                              ),
-                          ],
+                      Text(
+                        item.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: item.on ? Colors.white : _riderText(context),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
                         ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Flexible(
-                                  child: Text(
-                                    title,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: _riderText(context),
-                                      fontSize: 15,
-                                      fontWeight: selected
-                                          ? FontWeight.w800
-                                          : FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                                if (tag != null) ...[
-                                  const SizedBox(width: 6),
-                                  _tag(context, tag),
-                                ],
-                              ],
-                            ),
-                            Text(
-                              subtitle,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: _riderMuted(context),
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (price.isNotEmpty)
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              price,
-                              style: TextStyle(
-                                color:
-                                    selected ? expressBlue : _riderText(context),
-                                fontSize: selected ? 16 : 14,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                            if (priceStruck != null)
-                              Container(
-                                margin: const EdgeInsets.only(top: 3),
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 6, vertical: 1),
-                                decoration: BoxDecoration(
-                                  color: expressBlue.withValues(alpha: .12),
-                                  borderRadius: BorderRadius.circular(7),
-                                ),
-                                child: Text(
-                                  priceStruck,
-                                  style: TextStyle(
-                                    color: _riderMuted(context),
-                                    fontSize: 10.5,
-                                    fontWeight: FontWeight.w700,
-                                    decoration: TextDecoration.lineThrough,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      const SizedBox(width: 8),
-                      Icon(
-                        selected
-                            ? Icons.check_circle_rounded
-                            : Icons.radio_button_unchecked_rounded,
-                        size: 22,
-                        color: selected ? expressBlue : _riderMuted(context),
                       ),
                     ],
                   ),
                 ),
               ),
-              if (below != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-                  child: below,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _stepButton(BuildContext context, String label, VoidCallback? onTap) {
+    final dark = _riderHomeDark(context);
+    return Opacity(
+      opacity: onTap == null ? .4 : 1,
+      child: Material(
+        color: dark ? const Color(0xFF262626) : const Color(0xFFF1F5F9),
+        borderRadius: BorderRadius.circular(12),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onTap: onTap,
+          child: SizedBox(
+            width: 52,
+            height: 38,
+            child: Center(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: _riderText(context),
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
                 ),
-              if (strip != null) strip,
-            ],
+              ),
+            ),
           ),
         ),
       ),
@@ -16605,7 +16729,7 @@ class _RideListCardState extends State<_RideListCard>
                           : 'Sin tarifa',
                   style: TextStyle(
                     color: _riderText(context),
-                    fontSize: 19,
+                    fontSize: 22,
                     fontWeight: FontWeight.w900,
                   ),
                 ),
@@ -16622,118 +16746,6 @@ class _RideListCardState extends State<_RideListCard>
       ],
     );
   }
-
-  Widget? _couponStrip(BuildContext context, bool couponApplied) {
-    final p = widget.panel;
-    if (couponApplied) {
-      return Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        color: const Color(0xFF22C55E).withValues(alpha: .14),
-        child: Row(
-          children: [
-            const Icon(Icons.local_offer_rounded,
-                size: 14, color: Color(0xFF16A34A)),
-            const SizedBox(width: 6),
-            Expanded(
-              child: Text(
-                p.benefitCouponAuto
-                    ? 'Cupón aplicado automáticamente'
-                    : 'Cupón ' + p.benefitCouponCode + ' aplicado',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: Color(0xFF16A34A),
-                  fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ),
-            if (p.onRemoveCoupon != null)
-              GestureDetector(
-                onTap: p.onRemoveCoupon,
-                child: const Text(
-                  'Quitar',
-                  style: TextStyle(
-                    color: expressBlue,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      );
-    }
-    return InkWell(
-      onTap: p.quoting || !p.fareReady ? null : p.onCoupon,
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        color: expressBlue.withValues(alpha: .10),
-        child: const Center(
-          child: Text(
-            '¿Tienes un cupón? Toca para usarlo',
-            style: TextStyle(
-              color: expressBlue,
-              fontSize: 11.5,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _tag(BuildContext context, String text) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-        decoration: BoxDecoration(
-          color: expressBlue.withValues(alpha: .12),
-          borderRadius: BorderRadius.circular(6),
-        ),
-        child: Text(
-          text,
-          style: const TextStyle(
-            color: expressBlue,
-            fontSize: 10,
-            fontWeight: FontWeight.w800,
-          ),
-        ),
-      );
-
-  Widget _stepButton(BuildContext context, String label, VoidCallback? onTap) {
-    final dark = _riderHomeDark(context);
-    return Opacity(
-      opacity: onTap == null ? .4 : 1,
-      child: Material(
-        color: dark ? const Color(0xFF262626) : Colors.white,
-        shape: StadiumBorder(
-          side: BorderSide(
-            color: dark ? const Color(0xFF383838) : const Color(0xFFD9DDE3),
-          ),
-        ),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onTap,
-          child: SizedBox(
-            width: 52,
-            height: 30,
-            child: Center(
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: _riderText(context),
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
 }
 
 class _RideServiceSlots extends StatelessWidget {
