@@ -3893,7 +3893,15 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       fareManuallyEdited = false;
       final next = mode == 'fixed' ? _fixedAmount() : _offerAmount();
       if (next != null && next > 0) fare = next;
+      // Los cupones solo valen con precio fijo: al ofertar se quitan (sin
+      // marcarlos como rechazados, para que vuelvan solos con precio fijo).
+      if (mode == 'offer' && benefitCoupon.text.trim().isNotEmpty) {
+        _clearBenefitCoupon();
+      }
     });
+    if (mode == 'fixed' && serviceType != 'delivery') {
+      unawaited(_tryAutoFirstTripCoupon());
+    }
   }
 
   Future<void> _refreshFareQuote() async {
@@ -4001,7 +4009,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       });
       // Si hay cupón aplicado, la tarifa vuelve a ser la mínima y el cupón se revalida.
       final couponCode = benefitCoupon.text.trim();
-      if (couponCode.isNotEmpty && serviceType != 'delivery') {
+      if (!_fixedChosen && couponCode.isNotEmpty) {
+        setState(_clearBenefitCoupon);
+      } else if (couponCode.isNotEmpty && serviceType != 'delivery') {
         unawaited(_validateBenefitCoupon(couponCode, announce: false));
       } else if (couponCode.isEmpty && serviceType != 'delivery') {
         // Sin cupón puesto: si hay uno de primer viaje disponible, se aplica solo.
@@ -4893,6 +4903,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     if (_autoCouponDismissed || _autoCouponChecking) return;
     final origin = pickup;
     if (origin == null || serviceType == 'delivery') return;
+    if (!_fixedChosen) return; // cupones: solo con precio fijo
     if (benefitCoupon.text.trim().isNotEmpty) return;
     _autoCouponChecking = true;
     try {
@@ -4945,11 +4956,17 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
   String? _couponForRequest(String serviceType) {
     final code = benefitCoupon.text.trim().toUpperCase();
-    if (code.isEmpty || serviceType == 'delivery') return null;
+    if (code.isEmpty || serviceType == 'delivery' || !_fixedChosen) return null;
     return code;
   }
 
   Future<void> _chooseCoupon() async {
+    if (!_fixedChosen) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Los cupones solo se pueden usar con precio fijo.'),
+      ));
+      return;
+    }
     final controller = TextEditingController(text: benefitCoupon.text);
     final result = await showDialog<String>(
       context: context,
@@ -5142,6 +5159,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       return;
     }
 
+    if (!_fixedChosen && benefitCoupon.text.trim().isNotEmpty) {
+      setState(_clearBenefitCoupon);
+    }
     final typedCoupon = benefitCoupon.text.trim();
     if (typedCoupon.isNotEmpty && serviceType != 'delivery') {
       try {
@@ -16080,7 +16100,7 @@ class _RideListCardState extends State<_RideListCard>
         below: selected && offerOnly
             ? _stepper(context, locked)
             : null,
-        strip: selected ? _couponStrip(context, couponApplied) : null,
+        strip: selected && !offerOnly ? _couponStrip(context, couponApplied) : null,
         onTap: !enabled || selected
             ? null
             : () {
