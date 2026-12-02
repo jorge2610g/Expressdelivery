@@ -4003,6 +4003,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       final couponCode = benefitCoupon.text.trim();
       if (couponCode.isNotEmpty && serviceType != 'delivery') {
         unawaited(_validateBenefitCoupon(couponCode, announce: false));
+      } else if (couponCode.isEmpty && serviceType != 'delivery') {
+        // Sin cupón puesto: si hay uno de primer viaje disponible, se aplica solo.
+        unawaited(_tryAutoFirstTripCoupon());
       }
     } catch (_) {
       // If network/quote fails, the chooser displays retry and Confirm stays
@@ -4881,6 +4884,56 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
   bool _createServiceInFlight = false;
 
+  // Cupón de primer viaje automático: no se reintenta si el pasajero lo quitó a propósito.
+  bool _autoCouponDismissed = false;
+  bool _autoCouponChecking = false;
+
+  Future<void> _tryAutoFirstTripCoupon() async {
+    if (_autoCouponDismissed || _autoCouponChecking) return;
+    final origin = pickup;
+    if (origin == null || serviceType == 'delivery') return;
+    if (benefitCoupon.text.trim().isNotEmpty) return;
+    _autoCouponChecking = true;
+    try {
+      // Con cupón la tarifa es la mínima del servidor: se consulta con esa tarifa.
+      final quoteMinimum = asDouble(fareQuote['minimum_allowed_fare']);
+      final checkFare =
+          (quoteMinimum != null && quoteMinimum > 0) ? quoteMinimum : fare;
+      final check = await BenefitsService().autoFirstTripCoupon(
+        latitude: origin.latitude,
+        longitude: origin.longitude,
+        category: category,
+        fare: checkFare,
+        paymentMethod: payment,
+      );
+      if (!mounted || check['valid'] != true) return;
+      if (_autoCouponDismissed || benefitCoupon.text.trim().isNotEmpty) return;
+      final code = check['code']?.toString() ?? '';
+      if (code.isEmpty) return;
+      await _validateBenefitCoupon(code, announce: false);
+      if (!mounted || benefitCoupon.text.trim().isEmpty) return;
+      final currency = passengerRideCurrency(
+        fareQuote: fareQuote,
+        activeZone: activeZone,
+        routeConfirmed: routeConfirmed,
+      );
+      final discount = benefitCouponDiscount;
+      if (discount <= 0) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text('🎁 Cupón de primer viaje aplicado: descuento de ' +
+            _rideMoney(discount, currency) +
+            '. Pagarás ' +
+            _rideMoney(fare - discount, currency) +
+            '. Puedes quitarlo en el botón de cupón.'),
+        duration: const Duration(seconds: 6),
+      ));
+    } catch (_) {
+      // Es una ayuda: si falla, el pasajero puede escribir el código a mano.
+    } finally {
+      _autoCouponChecking = false;
+    }
+  }
+
   void _clearBenefitCoupon() {
     benefitCoupon.clear();
     benefitCouponDiscount = 0;
@@ -4930,6 +4983,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     controller.dispose();
     if (result == null || !mounted) return;
     if (result.isEmpty) {
+      // Si lo quita a propósito, el cupón automático no se vuelve a poner solo.
+      _autoCouponDismissed = true;
       setState(_clearBenefitCoupon);
       return;
     }
