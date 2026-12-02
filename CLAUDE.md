@@ -1,3 +1,7 @@
+## Regla permanente del propietario (2026-12-02): todo con interruptor en el panel
+
+Cada función nueva debe poder **activarse y desactivarse desde el panel de administración**, sin pedirle a una IA que lo haga, y dejar claro en su historial cómo se originó cada caso (p. ej. cupón aplicado automáticamente o puesto por el cliente). Si una función no puede llevar interruptor, hay que decirlo y pedir decisión antes de publicarla.
+
 # CLAUDE.md — Express Principal
 
 ## Trabajo en curso — Beneficios Express (2026-11-24)

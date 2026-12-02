@@ -1268,6 +1268,7 @@ class ExpressService {
     String? recipientPhone,
     String? packageDetails,
     String? benefitCouponCode,
+    bool benefitCouponAuto = false,
     List<String> parcelPhotos = const [],
     String? pricingMode,
   }) async {
@@ -1440,6 +1441,9 @@ class ExpressService {
       'payment_method': paymentMethod,
       if (benefitCouponCode?.trim().isNotEmpty == true)
         'benefit_coupon_code': benefitCouponCode!.trim().toUpperCase(),
+      // Informativo para el historial del cupón: lo puso la app sola o lo escribió el cliente.
+      if (benefitCouponAuto)
+        'benefit_coupon_auto': true,
       'status': 'searching',
       'scheduled_for': scheduledFor?.toUtc().toIso8601String(),
       'expires_at': expiresAt.toIso8601String(),

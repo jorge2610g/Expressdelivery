@@ -4886,6 +4886,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
   // Cupón de primer viaje automático: no se reintenta si el pasajero lo quitó a propósito.
   bool _autoCouponDismissed = false;
+  bool benefitCouponAuto = false;
   bool _autoCouponChecking = false;
 
   Future<void> _tryAutoFirstTripCoupon() async {
@@ -4912,6 +4913,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       if (code.isEmpty) return;
       await _validateBenefitCoupon(code, announce: false);
       if (!mounted || benefitCoupon.text.trim().isEmpty) return;
+      benefitCouponAuto = true;
       final currency = passengerRideCurrency(
         fareQuote: fareQuote,
         activeZone: activeZone,
@@ -4935,6 +4937,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   }
 
   void _clearBenefitCoupon() {
+    benefitCouponAuto = false;
     benefitCoupon.clear();
     benefitCouponDiscount = 0;
     benefitCouponFare = null;
@@ -4988,6 +4991,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       setState(_clearBenefitCoupon);
       return;
     }
+    // Lo escribió el cliente: ya no cuenta como cupón automático.
+    benefitCouponAuto = false;
     await _validateBenefitCoupon(result, announce: true);
   }
 
@@ -5273,6 +5278,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           pricingMode: _fixedChosen && serviceType != 'delivery' ? 'fixed' : null,
           paymentMethod: payment,
           benefitCouponCode: _couponForRequest(serviceType),
+          benefitCouponAuto: benefitCouponAuto,
           pickupLatitude: from.latitude,
           pickupLongitude: from.longitude,
           destinationLatitude: to.latitude,
