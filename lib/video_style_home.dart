@@ -6187,6 +6187,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     benefitCouponCode: benefitCoupon.text.trim(),
                     benefitCouponDiscount:
                         benefitCouponFare == fare ? benefitCouponDiscount : 0,
+                    benefitCouponAuto: benefitCouponAuto,
+                    onRemoveCoupon: () {
+                      // Si lo quita a propósito, el cupón automático no se vuelve a poner solo.
+                      setState(() {
+                        _autoCouponDismissed = true;
+                        _clearBenefitCoupon();
+                      });
+                    },
                     onCoupon: () => _chooseCoupon(),
                     onFare: (value) {
                       setState(() {
@@ -7177,6 +7185,8 @@ class _PassengerBottomPanel extends StatelessWidget {
   final String payment;
   final String benefitCouponCode;
   final double benefitCouponDiscount;
+  final bool benefitCouponAuto;
+  final VoidCallback? onRemoveCoupon;
   final VoidCallback onCoupon;
   final num fare;
   final num minimumFare;
@@ -7248,6 +7258,8 @@ class _PassengerBottomPanel extends StatelessWidget {
     required this.payment,
     required this.benefitCouponCode,
     this.benefitCouponDiscount = 0,
+    this.benefitCouponAuto = false,
+    this.onRemoveCoupon,
     required this.onCoupon,
     required this.fare,
     required this.minimumFare,
@@ -7358,6 +7370,8 @@ class _PassengerBottomPanel extends StatelessWidget {
         onPayment: () => _choosePayment(context),
         benefitCouponCode: benefitCouponCode,
         benefitCouponDiscount: benefitCouponDiscount,
+        benefitCouponAuto: benefitCouponAuto,
+        onRemoveCoupon: onRemoveCoupon,
         onCoupon: onCoupon,
         onCreate: onCreate,
       );
@@ -15474,6 +15488,8 @@ class _RideServiceChooserPanel extends StatelessWidget {
   final VoidCallback onPayment;
   final String benefitCouponCode;
   final double benefitCouponDiscount;
+  final bool benefitCouponAuto;
+  final VoidCallback? onRemoveCoupon;
   final VoidCallback onCoupon;
   final VoidCallback onCreate;
 
@@ -15519,6 +15535,8 @@ class _RideServiceChooserPanel extends StatelessWidget {
     required this.onPayment,
     required this.benefitCouponCode,
     this.benefitCouponDiscount = 0,
+    this.benefitCouponAuto = false,
+    this.onRemoveCoupon,
     required this.onCoupon,
     required this.onCreate,
   });
@@ -15771,6 +15789,20 @@ class _RideServiceChooserPanel extends StatelessWidget {
                 ),
               ),
             ),
+            if (benefitCouponDiscount > 0 &&
+                benefitCouponCode.isNotEmpty &&
+                fareReady &&
+                !quoting &&
+                serviceType != 'delivery')
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 0, 18, 10),
+                child: _AppliedCouponBanner(
+                  code: benefitCouponCode,
+                  auto: benefitCouponAuto,
+                  savedText: _rideMoney(benefitCouponDiscount, currencyCode),
+                  onRemove: onRemoveCoupon,
+                ),
+              ),
             if (!quoting && !fareReady)
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 0, 18, 8),
@@ -16299,6 +16331,15 @@ class _RideFareControlCard extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.end,
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        if (couponDiscount > 0 && fareReady && !quoting)
+                          Text(
+                            _rideMoney(fare, currencyCode),
+                            style: TextStyle(
+                              color: _riderMuted(context),
+                              fontSize: 12,
+                              decoration: TextDecoration.lineThrough,
+                            ),
+                          ),
                         Text(
                           quoting
                               ? 'Calculando…'
@@ -21686,6 +21727,62 @@ class _PassengerQueuedTripView extends StatelessWidget {
           onCancel: onCancel,
         ),
       ],
+    );
+  }
+}
+
+
+/// Aviso visible de que hay un cupón aplicado: cuánto se ahorra y cómo quitarlo.
+class _AppliedCouponBanner extends StatelessWidget {
+  const _AppliedCouponBanner({
+    required this.code,
+    required this.auto,
+    required this.savedText,
+    this.onRemove,
+  });
+
+  final String code;
+  final bool auto;
+  final String savedText;
+  final VoidCallback? onRemove;
+
+  @override
+  Widget build(BuildContext context) {
+    const green = Color(0xFF22C55E);
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
+      decoration: BoxDecoration(
+        color: green.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: green.withValues(alpha: 0.5)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.local_offer_rounded, color: green, size: 20),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  auto ? '🎁 Cupón de primer viaje aplicado' : 'Cupón aplicado',
+                  style: TextStyle(
+                    color: _riderText(context),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                Text(
+                  'Ahorras $savedText · Código $code',
+                  style: TextStyle(color: _riderMuted(context), fontSize: 11.5),
+                ),
+              ],
+            ),
+          ),
+          if (onRemove != null)
+            TextButton(onPressed: onRemove, child: const Text('Quitar')),
+        ],
+      ),
     );
   }
 }
