@@ -3408,6 +3408,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
     setState(() => passengerFlowMinimized = true);
     _reportPassengerFlowState(false);
+    if (extraTripsAllowLeave && cachedData?.activeTrip != null) {
+      // Vuelve el encuadre del mapa a la ubicación del pasajero.
+      passengerMapZoom = 14.6;
+      unawaited(_locate(resetPickupToGps: true));
+    }
   }
 
   void _restorePassengerFlow() {
@@ -6681,7 +6686,12 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         final markers = <Marker>[];
         final lines = <Polyline>[];
 
-        final activeTrip = data?.activeTrip;
+        // «Varios mototaxis»: al salir del viaje con la flecha, el mapa vuelve
+        // a ser el del inicio (sin la ruta ni el conductor del viaje).
+        final activeTrip = (effectivePassengerFlowMinimized &&
+                extraTripsAllowLeave)
+            ? null
+            : data?.activeTrip;
         if (activeTrip != null) {
           final status = activeTrip['status']?.toString() ?? 'driver_assigned';
           final ride = activeTrip['ride_requests'] is Map
