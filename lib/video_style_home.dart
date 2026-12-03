@@ -17835,15 +17835,23 @@ class _RideListCardState extends State<_RideListCard>
           borderRadius: BorderRadius.circular(12),
           onTap: onTap,
           child: SizedBox(
-            width: 52,
+            width: 72,
             height: 38,
             child: Center(
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: _riderText(context),
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: TextStyle(
+                      color: _riderText(context),
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
                 ),
               ),
             ),
