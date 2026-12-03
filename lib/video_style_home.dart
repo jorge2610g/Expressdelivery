@@ -3930,8 +3930,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
   /// Cupón con precio ofertado (interruptor del panel): con cupón la tarifa queda
   /// en la base por km, sin −/+, y el conductor solo acepta o rechaza.
-  bool get _couponInOfferAllowed =>
-      runtimeSettings['coupon_in_offer_mode_enabled'] == true;
+  bool get _couponInOfferAllowed => true;
 
   bool get _couponAllowed => _fixedChosen || _couponInOfferAllowed;
 
@@ -4119,8 +4118,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           fare = _fixedAmount() ?? fare;
         }
       });
-      if (serviceType != 'delivery' &&
-          runtimeSettings['passenger_sliding_card_enabled'] == true) {
+      if (serviceType != 'delivery') {
         unawaited(_loadOtherServiceFares(requestEpoch, distance, duration, origin));
       }
       // Si hay cupón aplicado, la tarifa vuelve a ser la mínima y el cupón se revalida.
@@ -5084,9 +5082,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
   /// Los cupones disponibles que todavía no están puestos.
   List<Map<String, dynamic>> _couponsToOffer() {
-    if (runtimeSettings['passenger_available_coupons_enabled'] != true ||
-        serviceType == 'delivery' ||
-        !_couponAllowed) {
+    if (serviceType == 'delivery' || !_couponAllowed) {
       return const [];
     }
     final applied = benefitCoupon.text.trim().toUpperCase();
@@ -5097,8 +5093,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   }
 
   Future<void> _loadAvailableCoupons() async {
-    if (runtimeSettings['passenger_available_coupons_enabled'] != true ||
-        serviceType == 'delivery') {
+    if (serviceType == 'delivery') {
       if (availableCoupons.isNotEmpty && mounted) {
         setState(() => availableCoupons = const []);
       }
@@ -6265,11 +6260,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   ) {
     return _PassengerBottomPanel(
                       topBannerOnMap: _homeTopBannerActive,
-                      homeFold: runtimeSettings[
-                                  'passenger_home_sheet_collapsible_enabled'] ==
-                              true
-                          ? homeFold
-                          : null,
+                      homeFold: homeFold,
                       controller: controller,
                       data: data,
                     zoneId: activeZone?['id']?.toString(),
@@ -6946,8 +6937,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         // del panel: app_settings.passenger_home_top_banner_enabled). Solo en el
         // inicio, sin viaje ni flujo en curso.
         final homeTopBanner =
-            runtimeSettings['passenger_home_top_banner_enabled'] == true &&
-                !initialLoading &&
+            !initialLoading &&
                 destination == null &&
                 data.openRide == null &&
                 data.activeTrip == null &&
@@ -7167,10 +7157,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                               // Barra de la promoción de fidelidad, arriba de la
                               // tarjeta y sobre el mapa (interruptor del panel:
                               // app_settings.passenger_home_loyalty_bar_enabled).
-                              if (runtimeSettings[
-                                      'passenger_home_loyalty_bar_enabled'] ==
-                                  true)
-                                const Padding(
+                              const Padding(
                                   padding: EdgeInsets.fromLTRB(14, 0, 14, 8),
                                   child: _LoyaltyHomeBar(floating: true),
                                 ),
@@ -7317,10 +7304,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 Positioned.fill(
                   child: SafeArea(
                     child: _OffersScroller(
-                      redesign:
-                          runtimeSettings['passenger_offer_card_v2_enabled'] == true,
+                      redesign: true,
                       child: _OffersCard(
-                        redesign: runtimeSettings['passenger_offer_card_v2_enabled'] == true,
+                        redesign: true,
                         key: ValueKey(
                           'passenger-map-offers-' +
                               offerRide['id'].toString() +
@@ -7437,10 +7423,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                               ? Padding(
                                   padding:
                                       const EdgeInsets.symmetric(horizontal: 8),
-                                  child: runtimeSettings['passenger_demand_meter_enabled'] ==
-                                          true
-                                      ? _DemandMeter(quote: fareQuote)
-                                      : _DemandPricingChip(quote: fareQuote),
+                                  child: _DemandMeter(quote: fareQuote),
                                 )
                               : const SizedBox.shrink(),
                         ),
@@ -16328,10 +16311,8 @@ class _RideServiceChooserPanel extends StatelessWidget {
       );
     }
 
-    // Tarjeta en lista que sube y baja (interruptor del panel:
-    // app_settings.passenger_sliding_card_enabled). Solo para viajes.
-    if (serviceType != 'delivery' &&
-        settings['passenger_sliding_card_enabled'] == true) {
+    // Tarjeta en lista que sube y baja. Solo para viajes.
+    if (serviceType != 'delivery') {
       return _RideListCard(panel: this);
     }
 
@@ -16905,10 +16886,8 @@ class _RideListCardState extends State<_RideListCard>
     // no se dibuja la oferta para no mostrar un parpadeo al cambiar de servicio.
     final modeUnknown = choice == null && !p.fixedPrice && busy;
     final offerOnly = choice == null && !p.fixedPrice && !busy;
-    // Cupón con precio ofertado (interruptor del panel): sin −/+, solo aceptar/rechazar.
-    final couponOffer = couponApplied &&
-        (offerMode || offerOnly) &&
-        p.settings['coupon_in_offer_mode_enabled'] == true;
+    // Cupón con precio ofertado: sin −/+, solo aceptar/rechazar.
+    final couponOffer = couponApplied && (offerMode || offerOnly);
     final locked = busy ||
         p.fixedPrice ||
         couponOffer ||
@@ -16981,226 +16960,15 @@ class _RideListCardState extends State<_RideListCard>
 
     // «Pon tu precio» de moto unificado (interruptor del panel): se oferta una
     // sola moto económica y el conductor indica si trae sombrilla.
-    final unifiedMotoOffer = p.settings['moto_offer_unified_enabled'] == true &&
+    final unifiedMotoOffer =
         (current['service_key']?.toString().startsWith('motorcycle') ?? false);
-    final fixedActive = !offerMode && !offerOnly;
-    final fixedRow = _optionCard(
-            context,
-            active: fixedActive,
-            onTap: choice == null || busy || !offerMode
-                ? null
-                : () => choice.onSelect('fixed'),
-            child: Column(
-              children: [
-                Row(
-                  children: [
-                    _vehicleTile(context, current, fixedActive),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _serviceTitle(
-                        context,
-                        current,
-                        arrival == null
-                            ? 'Precio fijo'
-                            : 'Llegada ' + _clock(arrival),
-                      ),
-                    ),
-                    if (!offerOnly)
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          priceText,
-                          style: TextStyle(
-                            color: fixedActive
-                                ? expressBlue
-                                : _riderText(context),
-                            fontSize: 20,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        if (couponApplied && fixedActive)
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                    horizontal: 5, vertical: 1),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF16A34A)
-                                      .withValues(alpha: .12),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  '−' +
-                                      _rideMoney(p.benefitCouponDiscount,
-                                          p.currencyCode),
-                                  style: const TextStyle(
-                                    color: Color(0xFF16A34A),
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                _rideMoney(fixedBase, p.currencyCode),
-                                style: TextStyle(
-                                  color: _riderMuted(context),
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  decoration: TextDecoration.lineThrough,
-                                ),
-                              ),
-                            ],
-                          ),
-                      ],
-                    ),
-                  ],
-                ),
-                // Los cupones solo se usan con precio fijo.
-                if (fixedActive)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 8),
-                    child: couponApplied
-                        ? _couponBanner(
-                            context,
-                            (p.benefitCouponAuto
-                                    ? 'Cupón automático aplicado'
-                                    : 'Cupón aplicado') +
-                                ' · −' +
-                                _rideMoney(
-                                    p.benefitCouponDiscount, p.currencyCode),
-                            applied: true,
-                            actionLabel: p.onRemoveCoupon == null
-                                ? null
-                                : 'Quitar',
-                            onTap: p.onRemoveCoupon,
-                          )
-                        : _unappliedCouponBanner(context, busy),
-                  ),
-              ],
-            ),
-          );
 
     final offerAmount = offerMode || offerOnly
         ? p.fare
         : (choice?.offerAmount ?? p.fare);
-    final offerRow = choice == null && !offerOnly
-        ? const SizedBox.shrink()
-        : _optionCard(
-            context,
-            active: offerMode || offerOnly,
-            onTap: choice == null || busy || offerMode
-                ? null
-                : () {
-                    choice.onSelect('offer');
-                    if (unifiedMotoOffer && p.category != 'motorcycle') {
-                      p.onCategory('motorcycle');
-                    }
-                  },
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    _vehicleTile(context, current, offerMode || offerOnly,
-                        badge: Icons.handshake_rounded),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: _serviceTitle(
-                        context,
-                        {'name': 'Pon tu precio'},
-                        unifiedMotoOffer
-                            ? 'Moto · mínimo ' +
-                                _rideMoney(p.minimumFare, p.currencyCode)
-                            : 'Para ' +
-                                _name(current) +
-                                ' · mínimo ' +
-                                _rideMoney(p.minimumFare, p.currencyCode),
-                        seats: false,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                if (couponOffer && (offerMode || offerOnly))
-                  _offerCouponPrice(context, offerAmount)
-                else
-                  _offerStepper(
-                    context,
-                    amount: offerAmount,
-                    enabled: (offerMode || offerOnly) && !locked,
-                    showEdit: (offerMode || offerOnly) && !locked,
-                  ),
-                // Cupón manual también con precio ofertado (interruptor del panel).
-                if ((offerMode || offerOnly) &&
-                    p.settings['coupon_in_offer_mode_enabled'] == true)
-                  Padding(
-                    padding: const EdgeInsets.only(top: 6),
-                    child: couponApplied
-                        ? _couponBanner(
-                            context,
-                            (p.benefitCouponAuto
-                                    ? 'Cupón automático aplicado'
-                                    : 'Cupón aplicado') +
-                                ' · −' +
-                                _rideMoney(
-                                    p.benefitCouponDiscount, p.currencyCode),
-                            applied: true,
-                            actionLabel:
-                                p.onRemoveCoupon == null ? null : 'Quitar',
-                            onTap: p.onRemoveCoupon,
-                          )
-                        : _unappliedCouponBanner(context, busy),
-                  ),
-              ],
-            ),
-          );
 
-    Widget otherRow(Map<String, dynamic> service) => _optionCard(
-            context,
-            active: false,
-            onTap: service['enabled'] == false
-                ? null
-                : () {
-                    // Tocar un servicio siempre va a su precio fijo.
-                    if (choice != null && offerMode && !busy) {
-                      choice.onSelect('fixed');
-                    }
-                    p.onCategory(service['service_key'].toString());
-                  },
-            child: Row(
-              children: [
-                _vehicleTile(context, service, false),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: _serviceTitle(
-                    context,
-                    service,
-                    service['enabled'] == false
-                        ? 'No disponible por ahora'
-                        : _rideServiceDescription(service),
-                  ),
-                ),
-                if (p.serviceFares[service['service_key']?.toString()] != null)
-                  Text(
-                    'Aprox. ' +
-                        _rideMoney(
-                            p.serviceFares[service['service_key'].toString()],
-                            p.currencyCode),
-                    style: TextStyle(
-                      color: _riderText(context),
-                      fontSize: 15,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-              ],
-            ),
-          );
 
     // ── Carrusel de tipos de servicio (app_settings.passenger_service_carousel_enabled) ──
-    final carouselOn = p.settings['passenger_service_carousel_enabled'] == true;
     final groupKeys = <String>[];
     for (final s in listed) {
       final g = _rideGroupKey(s);
@@ -17494,8 +17262,7 @@ class _RideListCardState extends State<_RideListCard>
                     enabled: !locked,
                     showEdit: !locked,
                   ),
-                if (p.settings['coupon_in_offer_mode_enabled'] == true)
-                  Padding(
+                Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: couponApplied
                         ? _couponBanner(
@@ -17639,34 +17406,7 @@ class _RideListCardState extends State<_RideListCard>
                       ),
                     ),
                   ),
-                  if (carouselOn)
-                    ...carouselChildren
-                  else ...[
-                  // Lista fija en su orden; al bajar la tarjeta solo queda la
-                  // opción activa.
-                  for (final service in listed)
-                    if (service['service_key']?.toString() == p.category)
-                      fixedActive
-                          ? fixedRow
-                          : SizeTransition(
-                              sizeFactor: _curve,
-                              axisAlignment: -1,
-                              child: fixedRow,
-                            )
-                    else
-                      SizeTransition(
-                        sizeFactor: _curve,
-                        axisAlignment: -1,
-                        child: otherRow(service),
-                      ),
-                  offerMode || offerOnly
-                      ? offerRow
-                      : SizeTransition(
-                          sizeFactor: _curve,
-                          axisAlignment: -1,
-                          child: offerRow,
-                        ),
-                  ],
+                  ...carouselChildren,
                   if (!p.quoting && !p.fareReady)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
@@ -18026,38 +17766,6 @@ class _RideListCardState extends State<_RideListCard>
   }
 
   /// Precio de la oferta con cupón: base por km con el descuento, sin −/+.
-  Widget _offerCouponPrice(BuildContext context, num amount) {
-    final p = widget.panel;
-    return Column(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Text(
-              _rideMoney(amount - p.benefitCouponDiscount, p.currencyCode),
-              style: TextStyle(
-                color: _riderText(context),
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(width: 8),
-            Text(
-              _rideMoney(amount, p.currencyCode),
-              style: TextStyle(
-                color: _riderMuted(context),
-                fontSize: 13,
-                fontWeight: FontWeight.w700,
-                decoration: TextDecoration.lineThrough,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
 
   Widget _offerStepper(
     BuildContext context, {
@@ -23732,85 +23440,6 @@ class _RadarSweepPainter extends CustomPainter {
 }
 
 
-class _DemandPricingChip extends StatelessWidget {
-  final Map<String, dynamic> quote;
-
-  const _DemandPricingChip({required this.quote});
-
-  @override
-  Widget build(BuildContext context) {
-    final multiplier = asDouble(quote['demand_multiplier']);
-    final level = quote['demand_level']?.toString() ?? 'normal';
-
-    final Color background;
-    final Color foreground;
-    final IconData icon;
-    switch (level) {
-      case 'low':
-        background = const Color(0xFFEAF7EF);
-        foreground = const Color(0xFF067647);
-        icon = Icons.trending_down_rounded;
-        break;
-      case 'critical':
-        background = const Color(0xFFFFE9E7);
-        foreground = const Color(0xFFB42318);
-        icon = Icons.local_fire_department_rounded;
-        break;
-      case 'high':
-      case 'very_high':
-        background = const Color(0xFFFFF0E5);
-        foreground = const Color(0xFFB54708);
-        icon = Icons.trending_up_rounded;
-        break;
-      case 'medium':
-      case 'elevated':
-        background = const Color(0xFFFFF7D6);
-        foreground = const Color(0xFF8A6100);
-        icon = Icons.bolt_rounded;
-        break;
-      default:
-        background = const Color(0xFFEAF7EF);
-        foreground = const Color(0xFF067647);
-        icon = Icons.check_circle_rounded;
-    }
-
-    return Container(
-      constraints: const BoxConstraints(maxWidth: 210),
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-      decoration: BoxDecoration(
-        color: background.withValues(alpha: .96),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: foreground.withValues(alpha: .20)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x22000000),
-            blurRadius: 14,
-            offset: Offset(0, 5),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, color: foreground, size: 17),
-          const SizedBox(width: 7),
-          Flexible(
-            child: Text(
-              expressDemandMultiplierBadge(multiplier),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: foreground,
-                fontSize: 11.5,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
 
 /// Nivel de demanda para el contador: posición en la barra (0–1), color,
 /// título y explicación para el pasajero.
