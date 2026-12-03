@@ -5472,12 +5472,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
       // Carga central solo durante la publicación; al confirmar el servidor se
       // retira y la pantalla normal de búsqueda toma el control.
-      final createdRide = await runExpressPublishing<Map<String, dynamic>>(
+      // El pago previo del taxista extra va por fuera: la carga solo se ve
+      // mientras se publica, no encima del diálogo de pago.
+      final createdRide = await runWithExtraPrepay<Map<String, dynamic>>(
         context,
-        () => runWithExtraPrepay<Map<String, dynamic>>(
+        widget.service,
+        currency: fareQuote['currency']?.toString() ?? '',
+        () => runExpressPublishing<Map<String, dynamic>>(
           context,
-          widget.service,
-          currency: fareQuote['currency']?.toString() ?? '',
           () => widget.service.createRideRequest(
           category: category,
           serviceMode: serviceType == 'delivery' ? 'parcel' : 'taxi',
