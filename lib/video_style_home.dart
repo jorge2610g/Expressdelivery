@@ -4078,6 +4078,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         unawaited(_loadOtherServiceFares(requestEpoch, distance, duration, origin));
       }
       // Si hay cupón aplicado, la tarifa vuelve a ser la mínima y el cupón se revalida.
+      unawaited(_loadAvailableCoupons());
       final couponCode = benefitCoupon.text.trim();
       if (!_couponAllowed && couponCode.isNotEmpty) {
         setState(_clearBenefitCoupon);
@@ -5030,6 +5031,61 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     return code;
   }
 
+  // Cupones disponibles del pasajero (interruptor del panel:
+  // app_settings.passenger_available_coupons_enabled).
+  List<Map<String, dynamic>> availableCoupons = const [];
+  int _availableCouponsEpoch = 0;
+
+  /// Los cupones disponibles que todavía no están puestos.
+  List<Map<String, dynamic>> _couponsToOffer() {
+    if (runtimeSettings['passenger_available_coupons_enabled'] != true ||
+        serviceType == 'delivery' ||
+        !_couponAllowed) {
+      return const [];
+    }
+    final applied = benefitCoupon.text.trim().toUpperCase();
+    return [
+      for (final c in availableCoupons)
+        if (c['code']?.toString().toUpperCase() != applied) c,
+    ];
+  }
+
+  Future<void> _loadAvailableCoupons() async {
+    if (runtimeSettings['passenger_available_coupons_enabled'] != true ||
+        serviceType == 'delivery') {
+      if (availableCoupons.isNotEmpty && mounted) {
+        setState(() => availableCoupons = const []);
+      }
+      return;
+    }
+    final origin = pickup;
+    if (origin == null) return;
+    final epoch = ++_availableCouponsEpoch;
+    final quoteMinimum = asDouble(fareQuote['minimum_allowed_fare']);
+    final checkFare =
+        (quoteMinimum != null && quoteMinimum > 0) ? quoteMinimum : fare;
+    try {
+      final list = await BenefitsService().availableCoupons(
+        latitude: origin.latitude,
+        longitude: origin.longitude,
+        category: category,
+        fare: checkFare,
+        paymentMethod: payment,
+      );
+      if (!mounted || epoch != _availableCouponsEpoch) return;
+      setState(() => availableCoupons = list);
+    } catch (_) {
+      // Es un aviso: si falla, el pasajero puede escribir el código a mano.
+    }
+  }
+
+  /// «Tienes un cupón de 30%, agrégalo»: lo pone el pasajero con un toque.
+  Future<void> _addAvailableCoupon(String code) async {
+    benefitCouponAuto = false;
+    _autoCouponDismissed = false;
+    await _validateBenefitCoupon(code, announce: true);
+  }
+
   Future<void> _chooseCoupon() async {
     if (!_couponAllowed) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -5038,9 +5094,21 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       return;
     }
     final controller = TextEditingController(text: benefitCoupon.text);
+    final offered = _couponsToOffer();
+    final dialogCurrency = passengerRideCurrency(
+      fareQuote: fareQuote,
+      activeZone: activeZone,
+      routeConfirmed: routeConfirmed,
+    );
     final result = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => _couponDialog(dialogContext, controller),
+      builder: (dialogContext) => _couponDialog(
+        dialogContext,
+        controller,
+        available: offered,
+        currency: dialogCurrency,
+        offerAllowed: _couponInOfferAllowed,
+      ),
     );
     controller.dispose();
     if (result == null || !mounted) return;
@@ -6267,6 +6335,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                       });
                     },
                     onCoupon: () => _chooseCoupon(),
+                    availableCoupons: _couponsToOffer(),
+                    onAddCoupon: _addAvailableCoupon,
                     onFare: (value) {
                       setState(() {
                         final floor =
@@ -7279,6 +7349,8 @@ class _PassengerBottomPanel extends StatelessWidget {
   final bool benefitCouponAuto;
   final VoidCallback? onRemoveCoupon;
   final VoidCallback onCoupon;
+  final List<Map<String, dynamic>> availableCoupons;
+  final ValueChanged<String>? onAddCoupon;
   final num fare;
   final num minimumFare;
   final double fareIncrement;
@@ -7354,6 +7426,8 @@ class _PassengerBottomPanel extends StatelessWidget {
     this.benefitCouponAuto = false,
     this.onRemoveCoupon,
     required this.onCoupon,
+    this.availableCoupons = const [],
+    this.onAddCoupon,
     required this.fare,
     required this.minimumFare,
     required this.fareIncrement,
@@ -7468,6 +7542,8 @@ class _PassengerBottomPanel extends StatelessWidget {
         benefitCouponAuto: benefitCouponAuto,
         onRemoveCoupon: onRemoveCoupon,
         onCoupon: onCoupon,
+        availableCoupons: availableCoupons,
+        onAddCoupon: onAddCoupon,
         onCreate: onCreate,
       );
     }
@@ -15840,6 +15916,8 @@ class _RideServiceChooserPanel extends StatelessWidget {
   final bool benefitCouponAuto;
   final VoidCallback? onRemoveCoupon;
   final VoidCallback onCoupon;
+  final List<Map<String, dynamic>> availableCoupons;
+  final ValueChanged<String>? onAddCoupon;
   final VoidCallback onCreate;
 
   const _RideServiceChooserPanel({
@@ -15888,6 +15966,8 @@ class _RideServiceChooserPanel extends StatelessWidget {
     this.benefitCouponAuto = false,
     this.onRemoveCoupon,
     required this.onCoupon,
+    this.availableCoupons = const [],
+    this.onAddCoupon,
     required this.onCreate,
   });
 
@@ -16308,8 +16388,22 @@ class _RideServiceChooserPanel extends StatelessWidget {
 
 /// Diálogo para escribir un cupón: amplio, con texto de ayuda completo y sin
 /// mencionar formas de pago que aquí no existen.
+String _availableCouponLabel(Map<String, dynamic> c, String currency) {
+  final value = asDouble(c['value']);
+  if (c['discount_type'] == 'percent' && value != null) {
+    final text = value == value.roundToDouble()
+        ? value.toStringAsFixed(0)
+        : value.toString();
+    return '$text%';
+  }
+  return _rideMoney(asDouble(c['discount']) ?? value ?? 0, currency);
+}
+
 Widget _couponDialog(
-    BuildContext dialogContext, TextEditingController controller) {
+    BuildContext dialogContext, TextEditingController controller,
+    {List<Map<String, dynamic>> available = const [],
+    String currency = 'CLP',
+    bool offerAllowed = false}) {
   return AlertDialog(
     insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
     contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
@@ -16319,7 +16413,8 @@ Widget _couponDialog(
     ),
     content: SizedBox(
       width: double.maxFinite,
-      child: Column(
+      child: SingleChildScrollView(
+       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -16339,7 +16434,9 @@ Widget _couponDialog(
             ),
             decoration: InputDecoration(
               labelText: 'Código del cupón',
-              helperText: 'Se aplica a viajes con precio fijo.',
+              helperText: offerAllowed
+                  ? 'Se aplica al precio base del viaje.'
+                  : 'Se aplica a viajes con precio fijo.',
               helperMaxLines: 3,
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
@@ -16348,7 +16445,59 @@ Widget _couponDialog(
               ),
             ),
           ),
+          if (available.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            const Text(
+              'Tus cupones disponibles',
+              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
+            ),
+            const SizedBox(height: 8),
+            for (final c in available)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: Material(
+                  color: const Color(0xFF16A34A).withValues(alpha: .10),
+                  borderRadius: BorderRadius.circular(12),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => Navigator.pop(
+                        dialogContext, c['code']?.toString() ?? ''),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 10),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.local_offer_rounded,
+                              size: 16, color: Color(0xFF16A34A)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Tienes un cupón de ' +
+                                  _availableCouponLabel(c, currency),
+                              style: const TextStyle(
+                                color: Color(0xFF16A34A),
+                                fontSize: 14,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          const Text(
+                            'Agregar',
+                            style: TextStyle(
+                              color: expressBlue,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+          ],
         ],
+      ),
       ),
     ),
     actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
@@ -16702,12 +16851,7 @@ class _RideListCardState extends State<_RideListCard>
                                 : 'Quitar',
                             onTap: p.onRemoveCoupon,
                           )
-                        : _couponBanner(
-                            context,
-                            'Disfruta los cupones disponibles',
-                            applied: false,
-                            onTap: busy ? null : p.onCoupon,
-                          ),
+                        : _unappliedCouponBanner(context, busy),
                   ),
               ],
             ),
@@ -16782,12 +16926,7 @@ class _RideListCardState extends State<_RideListCard>
                                 p.onRemoveCoupon == null ? null : 'Quitar',
                             onTap: p.onRemoveCoupon,
                           )
-                        : _couponBanner(
-                            context,
-                            'Disfruta los cupones disponibles',
-                            applied: false,
-                            onTap: busy ? null : p.onCoupon,
-                          ),
+                        : _unappliedCouponBanner(context, busy),
                   ),
               ],
             ),
@@ -17146,12 +17285,7 @@ class _RideListCardState extends State<_RideListCard>
                                 p.onRemoveCoupon == null ? null : 'Quitar',
                             onTap: p.onRemoveCoupon,
                           )
-                        : _couponBanner(
-                            context,
-                            'Disfruta los cupones disponibles',
-                            applied: false,
-                            onTap: busy ? null : p.onCoupon,
-                          ),
+                        : _unappliedCouponBanner(context, busy),
                   ),
                 if (!couponOffer)
                 Padding(
@@ -17185,12 +17319,7 @@ class _RideListCardState extends State<_RideListCard>
                     actionLabel: p.onRemoveCoupon == null ? null : 'Quitar',
                     onTap: p.onRemoveCoupon,
                   )
-                : _couponBanner(
-                    context,
-                    'Disfruta los cupones disponibles',
-                    applied: false,
-                    onTap: busy ? null : p.onCoupon,
-                  ),
+                : _unappliedCouponBanner(context, busy),
           ),
       ],
     ];
@@ -17586,6 +17715,30 @@ class _RideListCardState extends State<_RideListCard>
             ),
           ),
       ],
+    );
+  }
+
+  /// Sin cupón puesto: avisa si el pasajero tiene uno disponible («Tienes un cupón
+  /// de 30%, ¿quieres agregarlo?») o deja la entrada manual de siempre.
+  Widget _unappliedCouponBanner(BuildContext context, bool busy) {
+    final p = widget.panel;
+    final offered = p.availableCoupons;
+    if (offered.isNotEmpty && p.onAddCoupon != null) {
+      final c = offered.first;
+      return _couponBanner(
+        context,
+        'Tienes un cupón de ' +
+            _availableCouponLabel(c, p.currencyCode),
+        applied: false,
+        actionLabel: 'Agregar',
+        onTap: busy ? null : () => p.onAddCoupon!(c['code'].toString()),
+      );
+    }
+    return _couponBanner(
+      context,
+      'Disfruta los cupones disponibles',
+      applied: false,
+      onTap: busy ? null : p.onCoupon,
     );
   }
 
