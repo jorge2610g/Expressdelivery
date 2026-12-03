@@ -2,6 +2,15 @@
 
 Cada función nueva debe poder **activarse y desactivarse desde el panel de administración**, sin pedirle a una IA que lo haga, y dejar claro en su historial cómo se originó cada caso (p. ej. cupón aplicado automáticamente o puesto por el cliente). Si una función no puede llevar interruptor, hay que decirlo y pedir decisión antes de publicarla.
 
+## Regla permanente del propietario (2026-12-03): unir y publicar sin volver a preguntar
+
+Cuando el propietario pida un cambio, la IA lo termina, abre el PR, espera a que todas las pruebas estén en verde y **lo une y publica sin pedir otro «únelo»**. Después comprueba `version.json` e informa. Límites que siguen vigentes:
+
+- Solo cambios que el propietario pidió en esa conversación, y solo la web (Expressdelivery y Adminexpress; el panel con su despliegue canónico).
+- Si las pruebas fallan, se arreglan antes de unir. Nunca se salta una prueba.
+- No genera APK sin la frase literal «genera APK». No promueve a Producción ni a Google Play, no marca actualizaciones críticas ni envía avisos sin orden explícita.
+- Los cambios de base de datos siguen siendo migraciones nuevas, y cada función nueva lleva su interruptor en el panel.
+
 # CLAUDE.md — Express Principal
 
 ## Trabajo en curso — Beneficios Express (2026-11-24)
