@@ -17768,7 +17768,13 @@ class _RideListCardState extends State<_RideListCard>
                           : Text(
                               !p.selectedAvailable
                                   ? 'Servicio no disponible'
-                                  : offerMode || offerOnly
+                                  : couponOffer
+                                      // Con cupón el precio es fijo: se muestra lo que paga.
+                                      ? 'Confirmar · pagas ' +
+                                          _rideMoney(
+                                              p.fare - p.benefitCouponDiscount,
+                                              p.currencyCode)
+                                      : offerMode || offerOnly
                                       ? 'Confirmar · ofreces ' +
                                           _rideMoney(p.fare, p.currencyCode)
                                       : 'Confirmar ' + p.selectedLabel,
@@ -19539,8 +19545,11 @@ class _PassengerSearchStatusCardState
 
     String title;
     String subtitle;
+    // Con cupón el precio es fijo (el conductor solo acepta o rechaza).
+    final fixedWithCoupon = widget.ride['pricing_mode']?.toString() == 'fixed' &&
+        (widget.ride['benefit_coupon_code']?.toString() ?? '').isNotEmpty;
     if (elapsed < 36) {
-      title = 'Ofreciendo tu tarifa';
+      title = fixedWithCoupon ? 'Buscando conductor' : 'Ofreciendo tu tarifa';
       subtitle = widget.nearbyCount > 0
           ? '${widget.nearbyCount} conductores están cerca'
           : 'Esperando que un conductor responda';
@@ -19937,8 +19946,11 @@ class _OffersCardState extends State<_OffersCard> {
 
     String title;
     String subtitle;
+    // Con cupón el precio es fijo (el conductor solo acepta o rechaza).
+    final fixedWithCoupon = widget.ride['pricing_mode']?.toString() == 'fixed' &&
+        (widget.ride['benefit_coupon_code']?.toString() ?? '').isNotEmpty;
     if (elapsed < 36) {
-      title = 'Ofreciendo tu tarifa';
+      title = fixedWithCoupon ? 'Buscando conductor' : 'Ofreciendo tu tarifa';
       subtitle = widget.nearbyCount > 0
           ? '${widget.nearbyCount} conductores están cerca'
           : 'Esperando que un conductor responda';
