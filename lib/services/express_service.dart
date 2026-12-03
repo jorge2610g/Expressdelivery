@@ -2647,6 +2647,14 @@ class ExpressService {
         'amount': amount,
       });
 
+  /// Solo cuentas de Prueba: abona dinero de prueba como si se hubiera pagado el QR.
+  Future<void> simulateExtraTripPrepay(num amount) async {
+    await supabase.rpc(
+      'preview_simulate_extra_trip_prepay_v1',
+      params: {'p_amount': amount},
+    );
+  }
+
   /// Estado de los viajes adicionales (interruptor del panel, límite, saldo).
   Future<Map<String, dynamic>> extraTripStatus({num? amount}) async {
     final value = await supabase.rpc(

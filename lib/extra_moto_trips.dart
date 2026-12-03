@@ -273,14 +273,10 @@ class _ExtraMotoTripsPageState extends State<ExtraMotoTripsPage> {
       final amount = _asNum(quote['minimum_allowed_fare']) ??
           _asNum(quote['recommended_fare']) ??
           _asNum(quote['amount']);
-      final mode = quote['price_mode']?.toString();
       setState(() {
         _quoting = false;
         if (amount == null || amount <= 0) {
           _quoteMessage = 'No pudimos calcular el precio. Intenta otra vez.';
-        } else if (mode != null && mode != 'fixed') {
-          _quoteMessage =
-              'Este servicio no tiene precio fijo en tu zona, por eso no se puede pedir como viaje adicional.';
         } else {
           _fare = amount;
           _currency = quote['currency']?.toString() ?? '';
@@ -314,7 +310,9 @@ class _ExtraMotoTripsPageState extends State<ExtraMotoTripsPage> {
         }
         final shortfall = _asNum(status['shortfall']) ?? 0;
         if (shortfall > 0) {
-          final paid = await _payWithQr(shortfall);
+          final paid = status['simulated_payment'] == true
+              ? await _simulateQr(shortfall)
+              : await _payWithQr(shortfall);
           if (!paid) return;
         }
         try {
@@ -363,6 +361,47 @@ class _ExtraMotoTripsPageState extends State<ExtraMotoTripsPage> {
     final cut = text.indexOf(', code:');
     if (cut > 0) text = text.substring(0, cut);
     return text.replaceAll(RegExp(r'\s*\[\[EXTRA_PREPAY:[^\]]*\]\]'), '');
+  }
+
+  /// Cuentas de Prueba: no se mueve dinero real; el pago se simula con un botón.
+  Future<bool> _simulateQr(double amount) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Pago del viaje adicional (Prueba)'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 150,
+            height: 150,
+            color: Colors.white,
+            alignment: Alignment.center,
+            child: const Icon(Icons.qr_code_2_rounded, size: 120, color: Colors.black87),
+          ),
+          const SizedBox(height: 10),
+          Text('$_currency ${amount.toStringAsFixed(2)}',
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          const Text(
+            'Cuenta de Prueba: este pago es simulado y no mueve dinero real.',
+            textAlign: TextAlign.center,
+          ),
+        ]),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Simular pago'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return false;
+    await widget.service.simulateExtraTripPrepay(amount);
+    return true;
   }
 
   Future<bool> _payWithQr(double amount) async {

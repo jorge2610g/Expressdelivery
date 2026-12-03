@@ -252,9 +252,12 @@ Deno.serve(async (req:Request)=>{
           throw Error('Monto permitido: entre 1 y 5.000 de la moneda local');
         if(purpose==='extra_trip_prepay'){
           const sw=assertNoError(await root.from('app_settings')
-            .select('extra_moto_trips_enabled').eq('id',true).maybeSingle(),
+            .select('extra_moto_trips_enabled,extra_moto_trips_preview_only')
+            .eq('id',true).maybeSingle(),
             'No se pudo comprobar la función');
-          if(sw?.extra_moto_trips_enabled!==true)
+          // Este servicio solo atiende cuentas de Producción: con «solo Prueba» no se cobra.
+          if(sw?.extra_moto_trips_enabled!==true||
+             sw?.extra_moto_trips_preview_only!==false)
             throw Error('Los viajes adicionales no están habilitados');
         }
       }
