@@ -16506,6 +16506,13 @@ class _RideListCardState extends State<_RideListCard>
     return name.isNotEmpty ? name : service['service_key'].toString();
   }
 
+  /// Descripción del servicio sin las frases de sombrilla: el conductor y el pasajero
+  /// ya lo ven durante el uso de la app.
+  String _rideServiceDescription(Map<String, dynamic> service) {
+    final text = service['description']?.toString().trim() ?? '';
+    return text.toLowerCase().contains('sombrilla') ? '' : text;
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.panel;
@@ -16735,7 +16742,7 @@ class _RideListCardState extends State<_RideListCard>
                         context,
                         {'name': 'Pon tu precio'},
                         unifiedMotoOffer
-                            ? 'Moto · con o sin sombrilla · mínimo ' +
+                            ? 'Moto · mínimo ' +
                                 _rideMoney(p.minimumFare, p.currencyCode)
                             : 'Para ' +
                                 _name(current) +
@@ -16782,7 +16789,7 @@ class _RideListCardState extends State<_RideListCard>
                     service,
                     service['enabled'] == false
                         ? 'No disponible por ahora'
-                        : (service['description']?.toString().trim() ?? ''),
+                        : _rideServiceDescription(service),
                   ),
                 ),
                 if (p.serviceFares[service['service_key']?.toString()] != null)
@@ -16925,7 +16932,7 @@ class _RideListCardState extends State<_RideListCard>
                     ? 'No disponible por ahora'
                     : selected && arrival != null
                         ? 'Llegada ' + _clock(arrival)
-                        : (service['description']?.toString().trim() ?? ''),
+                        : _rideServiceDescription(service),
                 subtitleLines: 2,
               ),
             ),
@@ -17081,7 +17088,7 @@ class _RideListCardState extends State<_RideListCard>
                 Padding(
                   padding: const EdgeInsets.only(top: 6, left: 4),
                   child: Text(
-                    (unifiedMotoOffer ? 'Moto · con o sin sombrilla · ' : '') +
+                    (unifiedMotoOffer ? 'Moto · ' : '') +
                         'mínimo ' +
                         _rideMoney(p.minimumFare, p.currencyCode),
                     style: TextStyle(
@@ -17593,16 +17600,6 @@ class _RideListCardState extends State<_RideListCard>
               ),
             ),
           ],
-        ),
-        const SizedBox(height: 2),
-        Text(
-          'Tarifa fija con cupón: el conductor solo acepta o rechaza.',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: _riderMuted(context),
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
         ),
       ],
     );
