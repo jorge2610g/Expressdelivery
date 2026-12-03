@@ -22293,11 +22293,14 @@ Future<void> _showDemandExplanation(
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: _riderSurface(context),
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
-    builder: (sheetContext) => SafeArea(
+    builder: (sheetContext) {
+      final text = _riderText(sheetContext);
+      final muted = _riderMuted(sheetContext);
+      return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(20, 18, 20, 16),
         child: Column(
@@ -22305,12 +22308,11 @@ Future<void> _showDemandExplanation(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(info.title,
-                style: const TextStyle(
-                    fontSize: 20, fontWeight: FontWeight.w900)),
+                style: TextStyle(
+                    fontSize: 20, fontWeight: FontWeight.w900, color: text)),
             const SizedBox(height: 8),
             Text(info.detail,
-                style: const TextStyle(
-                    fontSize: 14, height: 1.4, color: Color(0xFF334155))),
+                style: TextStyle(fontSize: 14, height: 1.4, color: text)),
             const SizedBox(height: 18),
             _DemandBar(
               position: info.position,
@@ -22319,20 +22321,19 @@ Future<void> _showDemandExplanation(
               scale: true,
             ),
             const SizedBox(height: 6),
-            const Row(
+            Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Text('Más conductores',
-                    style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                    style: TextStyle(fontSize: 11, color: muted)),
                 Text('Más pedidos',
-                    style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                    style: TextStyle(fontSize: 11, color: muted)),
               ],
             ),
             const SizedBox(height: 12),
-            const Text(
+            Text(
               'Se actualiza solo. Si prefieres no pagar más, puedes esperar un momento o programar el viaje para más tarde.',
-              style: TextStyle(
-                  fontSize: 12, height: 1.4, color: Color(0xFF64748B)),
+              style: TextStyle(fontSize: 12, height: 1.4, color: muted),
             ),
             const SizedBox(height: 14),
             SizedBox(
@@ -22341,6 +22342,7 @@ Future<void> _showDemandExplanation(
                 onPressed: () => Navigator.of(sheetContext).pop(),
                 style: FilledButton.styleFrom(
                   backgroundColor: info.color,
+                  foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(vertical: 14),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14)),
@@ -22352,7 +22354,8 @@ Future<void> _showDemandExplanation(
           ],
         ),
       ),
-    ),
+    );
+    },
   );
 }
 
