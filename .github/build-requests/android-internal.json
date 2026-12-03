@@ -1,5 +1,5 @@
 {
   "version_name": "1.6.9",
-  "build_number": 185,
-  "changelog": "Express 1.6.9 build 185 para Prueba interna. Incluye los cambios de la 184. Conductor: regalo de bienvenida (tarjeta «N días de regalo» en Suscripción), avisos de bloqueo con su propio título y descripción (suscripción, documentos, deuda) y acceso directo a planes, documentos o billetera; zona y distancia sin límite solo para la cuenta autorizada; lista de ofertas para todos los conductores activos. Retos y toda la app: mensajes claros en lugar de errores técnicos (p. ej. al inscribirse en un reto). Campeonato con metas editables. Solo Prueba interna; QA manual de dispositivo pendiente."
+  "build_number": 186,
+  "changelog": "Express 1.6.9 build 186 para Prueba interna. Incluye los cambios de la 185. Pasajero: banner de anuncios arriba del mapa con el mapa encuadrado entre el banner y la barra de viaje gratis, botones de menú y GPS sobre el mapa, título de inicio centrado, tarjeta de tarifa sin parpadeo con cupón, el mapa se reajusta al subir o bajar las tarjetas (con interruptor), cupones disponibles y barra de fidelidad, con cupón el viaje va como precio fijo a un conductor a la vez y sin cupón sigue ofertado, botón «Confirmar · pagas $X» y búsqueda «Buscando conductor». Todo con interruptor en el panel. Solo Prueba interna; QA manual de dispositivo pendiente."
 }
