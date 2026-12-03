@@ -165,7 +165,9 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
       .map((e)=>Map<String,dynamic>.from(e)).toList():[];
   }
   String _service(String raw) {
-    if(raw=='motorcycle') return 'Moto';
+    if(raw=='moto') return 'Moto Express y Moto Plus';
+    if(raw=='motorcycle') return 'Moto Express';
+    if(raw=='motorcycle_comfort') return 'Moto Plus';
     if(raw=='economy') return 'Express';
     if(raw=='comfort') return 'Comfort';
     if(raw=='xl') return 'XL';
