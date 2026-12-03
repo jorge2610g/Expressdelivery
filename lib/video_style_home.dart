@@ -7076,6 +7076,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
                       child: _OffersCard(
+                        redesign: runtimeSettings['passenger_offer_card_v2_enabled'] == true,
                         key: ValueKey(
                           'passenger-map-offers-' +
                               offerRide['id'].toString() +
@@ -18928,9 +18929,12 @@ class _OffersCard extends StatefulWidget {
   final ValueChanged<Map<String, dynamic>> onDecline;
   final ValueChanged<Map<String, dynamic>> onExpire;
   final VoidCallback onCancel;
+  // Interruptor del panel: app_settings.passenger_offer_card_v2_enabled.
+  final bool redesign;
 
   const _OffersCard({
     super.key,
+    this.redesign = false,
     required this.ride,
     required this.offers,
     required this.viewedCount,
@@ -19130,6 +19134,7 @@ class _OffersCardState extends State<_OffersCard> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (visibleOffers.isNotEmpty) ...[
+          if (!widget.redesign) ...[
           Align(
             alignment: Alignment.centerLeft,
             child: FilledButton.icon(
@@ -19191,8 +19196,24 @@ class _OffersCardState extends State<_OffersCard> {
               ),
             ],
           ),
+          ] else
+            _OffersHeaderV2(
+              count: visibleOffers.length,
+              onCancel: widget.onCancel,
+            ),
           const SizedBox(height: 12),
           for (final item in visibleOffers) ...[
+            if (widget.redesign)
+              _PassengerDriverOfferCardV2(
+                offer: item.offer,
+                currency: widget.ride['currency']?.toString() ?? 'BOB',
+                remainingSeconds: _remainingSeconds(item),
+                passengerFare: asDouble(widget.ride['proposed_fare']),
+                serviceKey: widget.ride['category']?.toString(),
+                onAccept: () => widget.onOffer(item.offer),
+                onReject: () => widget.onDecline(item.offer),
+              )
+            else
             _PassengerDriverOfferCard(
               offer: item.offer,
               currency: widget.ride['currency']?.toString() ?? 'BOB',
@@ -19634,6 +19655,362 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Encabezado del rediseño de ofertas (interruptor `passenger_offer_card_v2_enabled`).
+class _OffersHeaderV2 extends StatelessWidget {
+  final int count;
+  final VoidCallback onCancel;
+
+  const _OffersHeaderV2({required this.count, required this.onCancel});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+      decoration: BoxDecoration(
+        color: _riderSurface(context),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: _riderBorder(context)),
+        boxShadow: const [
+          BoxShadow(color: Color(0x26000000), blurRadius: 16, offset: Offset(0, 5)),
+        ],
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  count == 1 ? 'Tienes 1 oferta' : 'Tienes $count ofertas',
+                  style: TextStyle(
+                    color: _riderText(context),
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                Row(
+                  children: [
+                    const Icon(Icons.verified_user_rounded,
+                        color: expressBlue, size: 15),
+                    const SizedBox(width: 5),
+                    Flexible(
+                      child: Text(
+                        'Elige a tu conductor · todos verificados',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: _riderMuted(context),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton(
+            onPressed: onCancel,
+            style: TextButton.styleFrom(
+              foregroundColor: const Color(0xFFB42318),
+              backgroundColor: const Color(0xFFB42318).withValues(alpha: .10),
+              shape: const StadiumBorder(),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+            ),
+            child: const Text('Cancelar'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tarjeta de oferta rediseñada: foto grande, precio protagonista, datos en
+/// chips, cuenta regresiva dentro del botón Aceptar.
+class _PassengerDriverOfferCardV2 extends StatelessWidget {
+  final Map<String, dynamic> offer;
+  final String currency;
+  final int remainingSeconds;
+  final double? passengerFare;
+  final String? serviceKey;
+  final VoidCallback onAccept;
+  final VoidCallback onReject;
+
+  const _PassengerDriverOfferCardV2({
+    required this.offer,
+    required this.currency,
+    required this.remainingSeconds,
+    required this.passengerFare,
+    this.serviceKey,
+    required this.onAccept,
+    required this.onReject,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final user = offer['driver_user'] is Map
+        ? Map<String, dynamic>.from(offer['driver_user'] as Map)
+        : <String, dynamic>{};
+    final profile = offer['driver_profiles'] is Map
+        ? Map<String, dynamic>.from(offer['driver_profiles'] as Map)
+        : <String, dynamic>{};
+    final name = user['full_name']?.toString().trim();
+    final avatar = user['avatar_url']?.toString().trim();
+    final fare = asDouble(offer['proposed_fare']) ?? 0;
+    final eta = (offer['eta_minutes'] as num?)?.toInt();
+    final driverKm = asDouble(offer['driver_distance_km']);
+    final rating = asDouble(profile['rating']);
+    final completedTrips = (profile['completed_trips'] as num?)?.toInt() ?? 0;
+    final vehicle = profile['vehicle_summary']?.toString().trim();
+    final matchesPassengerFare =
+        passengerFare != null && (fare - passengerFare!).abs() < .01;
+    final secs = remainingSeconds.clamp(0, 30);
+    final bool? umbrella =
+        offer['moto_umbrella'] is bool ? offer['moto_umbrella'] as bool : null;
+    final plus = umbrella ?? (serviceKey == 'motorcycle_comfort');
+    final showMotoTag = umbrella != null || serviceKey == 'motorcycle_comfort';
+
+    Widget chip(IconData icon, String text) => Expanded(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+            decoration: BoxDecoration(
+              color: _riderSoftSurface(context),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 15, color: expressBlue),
+                const SizedBox(width: 5),
+                Flexible(
+                  child: Text(
+                    text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: _riderText(context),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+
+    return Container(
+      width: double.infinity,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: _riderSurface(context),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: _riderBorder(context)),
+        boxShadow: const [
+          BoxShadow(color: Color(0x26000000), blurRadius: 16, offset: Offset(0, 5)),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LinearProgressIndicator(
+            value: secs / 30,
+            minHeight: 4,
+            backgroundColor: _riderBorder(context),
+            valueColor: AlwaysStoppedAnimation<Color>(
+              secs <= 8 ? const Color(0xFFF79009) : expressBlue,
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(
+                      width: 62,
+                      height: 62,
+                      child: _OfferDriverPortrait(
+                        driverId: offer['driver_id']?.toString(),
+                        approvedPath: authorizedOfferPortraitPath(offer),
+                        fallbackUrl: avatar,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            name == null || name.isEmpty ? 'Conductor' : name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: _riderText(context),
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            (rating == null
+                                    ? '★ 5.0'
+                                    : '★ ${rating.toStringAsFixed(2)}') +
+                                (completedTrips > 0
+                                    ? ' · $completedTrips viajes'
+                                    : ''),
+                            style: TextStyle(
+                              color: _riderMuted(context),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (vehicle != null && vehicle.isNotEmpty)
+                            Text(
+                              vehicle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: _riderMuted(context),
+                                fontSize: 12,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          _rideMoney(fare, currency),
+                          style: const TextStyle(
+                            color: expressBlue,
+                            fontSize: 26,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        if (matchesPassengerFare)
+                          Container(
+                            margin: const EdgeInsets.only(top: 3),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF12B76A)
+                                  .withValues(alpha: .14),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: const Text(
+                              'Tu tarifa',
+                              style: TextStyle(
+                                color: Color(0xFF027A48),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+                if (showMotoTag) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: (plus
+                              ? const Color(0xFF2E90FA)
+                              : const Color(0xFFF5C451))
+                          .withValues(alpha: .18),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          plus
+                              ? Icons.beach_access_rounded
+                              : Icons.two_wheeler_rounded,
+                          size: 15,
+                          color: plus ? expressBlue : _riderText(context),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(
+                          plus ? 'Moto Plus · con sombrilla' : 'Moto Express',
+                          style: TextStyle(
+                            color: plus ? expressBlue : _riderText(context),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+                if (eta != null || driverKm != null) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      if (eta != null) chip(Icons.schedule_rounded, 'Llega en $eta min'),
+                      if (eta != null && driverKm != null) const SizedBox(width: 8),
+                      if (driverKm != null)
+                        chip(Icons.near_me_rounded,
+                            'a ${driverKm.toStringAsFixed(1)} km'),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      flex: 2,
+                      child: OutlinedButton(
+                        onPressed: onReject,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: _riderText(context),
+                          minimumSize: const Size(0, 50),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16)),
+                        ),
+                        child: const Text('Rechazar'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 3,
+                      child: FilledButton(
+                        onPressed: onAccept,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: expressBlue,
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size(0, 50),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16)),
+                          textStyle: const TextStyle(
+                              fontSize: 16, fontWeight: FontWeight.w900),
+                        ),
+                        child: Text('Aceptar · $secs s'),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
