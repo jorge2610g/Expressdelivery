@@ -8,6 +8,8 @@ import 'package:permission_handler/permission_handler.dart';
 import 'call_overlay_sync.dart';
 import 'driver_floating_offers.dart';
 import 'driver_background_location.dart';
+import 'friendly_app_error.dart';
+import 'core/supabase_client.dart';
 import 'services/express_service.dart';
 
 /// Un servicio que el conductor puede tener activo o pendiente. La pantalla solo
@@ -70,11 +72,22 @@ class _DriverPermissionsPageState extends State<DriverPermissionsPage>
     if (state == AppLifecycleState.resumed) unawaited(_load());
   }
 
+  // Interruptor del panel: app_settings.driver_phone_test_enabled.
+  bool _phoneTestEnabled = false;
+
   Future<void> _load() async {
     final seq = ++_loadSeq;
     final statuses = await _readStatuses();
+    var testEnabled = false;
+    try {
+      final settings = await widget.service.appSettings(forceRefresh: true);
+      testEnabled = settings['driver_phone_test_enabled'] == true;
+    } catch (_) {}
     if (!mounted || seq != _loadSeq) return;
-    setState(() => items = statuses);
+    setState(() {
+      items = statuses;
+      _phoneTestEnabled = testEnabled;
+    });
   }
 
   Future<void> _activate(_ServiceStatus item) async {
@@ -201,6 +214,7 @@ class _DriverPermissionsPageState extends State<DriverPermissionsPage>
                     item: item,
                     onActivate: () => _activate(item),
                   ),
+                if (_phoneTestEnabled) const _PhoneTestCard(),
               ],
             ),
     );
@@ -258,6 +272,121 @@ class _ServiceCard extends StatelessWidget {
                 ),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Prueba de teléfono: el conductor se manda un aviso de prueba y confirma si le
+/// llegó y sonó. Cada prueba queda en el historial del panel.
+class _PhoneTestCard extends StatefulWidget {
+  const _PhoneTestCard();
+
+  @override
+  State<_PhoneTestCard> createState() => _PhoneTestCardState();
+}
+
+class _PhoneTestCardState extends State<_PhoneTestCard> {
+  bool _busy = false;
+  String? _testId;
+  String? _message;
+
+  Future<void> _start() async {
+    setState(() {
+      _busy = true;
+      _message = null;
+    });
+    try {
+      final raw = await supabase.rpc('driver_phone_test_start_v1');
+      final id = (raw is Map ? raw['test_id'] : null)?.toString();
+      if (!mounted) return;
+      setState(() {
+        _testId = id;
+        _message = 'Enviamos el aviso de prueba. Debería llegar en unos segundos '
+            'y sonar. Cuando llegue, dinos qué pasó.';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _message = friendlyAppError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _answer(bool heard) async {
+    final id = _testId;
+    if (id == null) return;
+    setState(() => _busy = true);
+    try {
+      await supabase.rpc('driver_phone_test_answer_v1',
+          params: {'p_test_id': id, 'p_heard': heard});
+      if (!mounted) return;
+      setState(() {
+        _testId = null;
+        _message = heard
+            ? 'Perfecto: tu teléfono recibe y suena las solicitudes.'
+            : 'Revisa que las notificaciones de Express estén activas, que el '
+                'teléfono no esté en silencio ni en ahorro de batería, y vuelve '
+                'a probar. Si sigue igual, escribe a soporte.';
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _message = friendlyAppError(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(children: [
+              const Icon(Icons.notifications_active_rounded),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('Probar mi teléfono',
+                    style: Theme.of(context).textTheme.titleMedium),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            Text(
+              'Te mandamos un aviso de prueba para comprobar que te llega y suena '
+              'como una solicitud real.',
+              style: TextStyle(color: scheme.onSurfaceVariant),
+            ),
+            if (_message != null) ...[
+              const SizedBox(height: 8),
+              Text(_message!),
+            ],
+            const SizedBox(height: 12),
+            if (_testId != null)
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                FilledButton(
+                  onPressed: _busy ? null : () => _answer(true),
+                  child: const Text('Sí, me llegó y sonó'),
+                ),
+                OutlinedButton(
+                  onPressed: _busy ? null : () => _answer(false),
+                  child: const Text('No me llegó o no sonó'),
+                ),
+              ])
+            else
+              Align(
+                alignment: Alignment.centerRight,
+                child: FilledButton(
+                  onPressed: _busy ? null : _start,
+                  child: Text(_busy ? 'Enviando…' : 'Enviar aviso de prueba'),
+                ),
+              ),
           ],
         ),
       ),
