@@ -16222,9 +16222,12 @@ class _RideListCardState extends State<_RideListCard>
         p.benefitCouponCode.isNotEmpty &&
         p.fareReady &&
         !p.quoting;
-    // Sin elección entre fijo y ofertado, la tarifa ofertada lleva el − / +.
-    final offerOnly = choice == null && !p.fixedPrice;
     final busy = p.quoting || !p.fareReady;
+    // Sin elección entre fijo y ofertado, la tarifa ofertada lleva el − / +.
+    // Mientras se calcula la tarifa todavía no se sabe el modo del servicio:
+    // no se dibuja la oferta para no mostrar un parpadeo al cambiar de servicio.
+    final modeUnknown = choice == null && !p.fixedPrice && busy;
+    final offerOnly = choice == null && !p.fixedPrice && !busy;
     final locked = busy || p.fixedPrice || (couponApplied && !offerMode && !offerOnly);
 
     final listed = p.services.where((service) {
@@ -16726,7 +16729,12 @@ class _RideListCardState extends State<_RideListCard>
                   child: tierRow(service),
                 ),
         fixedOfferSwitch(),
-        if (offerMode || offerOnly)
+        if (modeUnknown)
+          const Padding(
+            padding: EdgeInsets.only(top: 4, bottom: 8),
+            child: _RideShimmer(height: 50, radius: 14),
+          )
+        else if (offerMode || offerOnly)
           Padding(
             padding: const EdgeInsets.only(bottom: 4),
             child: Column(
