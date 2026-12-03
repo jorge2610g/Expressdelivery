@@ -16039,6 +16039,94 @@ class _RideServiceChooserPanel extends StatelessWidget {
   }
 }
 
+/// Tipo de vehículo para el carrusel de la tarjeta (moto, auto, motocar, carga).
+String _rideGroupKey(Map<String, dynamic> service) {
+  final key = service['service_key']?.toString() ?? '';
+  final vehicle = service['vehicle_type']?.toString() ?? '';
+  if (key.startsWith('motorcycle') || vehicle == 'motorcycle') return 'moto';
+  if (key.contains('motocar') || vehicle == 'motocar' || vehicle == 'mototaxi') {
+    return 'motocar';
+  }
+  if (key == 'carga' || vehicle == 'cargo' || vehicle == 'truck') {
+    return 'carga';
+  }
+  return 'auto';
+}
+
+String _rideGroupLabel(String group) {
+  switch (group) {
+    case 'moto':
+      return 'Moto';
+    case 'motocar':
+      return 'Motocar';
+    case 'carga':
+      return 'Carga';
+    default:
+      return 'Auto';
+  }
+}
+
+IconData _rideGroupIcon(String group) {
+  switch (group) {
+    case 'moto':
+      return Icons.two_wheeler_rounded;
+    case 'motocar':
+      return Icons.electric_rickshaw_rounded;
+    case 'carga':
+      return Icons.local_shipping_rounded;
+    default:
+      return Icons.directions_car_filled_rounded;
+  }
+}
+
+/// Esqueleto de carga con brillo animado: evita que la tarjeta se vea en blanco.
+class _RideShimmer extends StatefulWidget {
+  final double? width;
+  final double height;
+  final double radius;
+
+  const _RideShimmer({this.width, required this.height, this.radius = 10});
+
+  @override
+  State<_RideShimmer> createState() => _RideShimmerState();
+}
+
+class _RideShimmerState extends State<_RideShimmer>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1300),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = _riderHomeDark(context);
+    final base = dark ? const Color(0xFF262626) : const Color(0xFFF1F5F9);
+    final glow = dark ? const Color(0xFF343434) : const Color(0xFFE3E8F0);
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) => Container(
+        width: widget.width,
+        height: widget.height,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(widget.radius),
+          gradient: LinearGradient(
+            begin: Alignment(-1.5 + 3 * _c.value, 0),
+            end: Alignment(-0.5 + 3 * _c.value, 0),
+            colors: [base, glow, base],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Tarjeta de viaje deslizable: lista de servicios, precio fijo u ofertado.
 class _RideListCard extends StatefulWidget {
   final _RideServiceChooserPanel panel;
@@ -16355,6 +16443,291 @@ class _RideListCardState extends State<_RideListCard>
             ),
           );
 
+    // ── Carrusel de tipos de servicio (app_settings.passenger_service_carousel_enabled) ──
+    final carouselOn = p.settings['passenger_service_carousel_enabled'] == true;
+    final groupKeys = <String>[];
+    for (final s in listed) {
+      final g = _rideGroupKey(s);
+      if (!groupKeys.contains(g)) groupKeys.add(g);
+    }
+    final currentGroup = _rideGroupKey(current);
+    final tiers = listed.where((s) => _rideGroupKey(s) == currentGroup).toList();
+
+    Widget carouselTabs() => SizedBox(
+          height: 40,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: groupKeys.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 8),
+            itemBuilder: (context, i) {
+              final g = groupKeys[i];
+              final on = g == currentGroup;
+              return Material(
+                color: on
+                    ? expressBlue.withValues(alpha: .12)
+                    : (dark
+                        ? const Color(0xFF262626)
+                        : const Color(0xFFF1F5F9)),
+                shape: StadiumBorder(
+                  side: BorderSide(
+                    color: on ? expressBlue : Colors.transparent,
+                    width: 1.5,
+                  ),
+                ),
+                child: InkWell(
+                  customBorder: const StadiumBorder(),
+                  onTap: on
+                      ? null
+                      : () {
+                          final first = listed
+                              .firstWhere((s) => _rideGroupKey(s) == g);
+                          p.onCategory(first['service_key'].toString());
+                        },
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(_rideGroupIcon(g),
+                            size: 20,
+                            color: on ? expressBlue : _riderText(context)),
+                        const SizedBox(width: 6),
+                        Text(
+                          _rideGroupLabel(g),
+                          style: TextStyle(
+                            color: on ? expressBlue : _riderText(context),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        );
+
+    Widget tierRow(Map<String, dynamic> service) {
+      final key = service['service_key']?.toString() ?? '';
+      final selected = key == p.category;
+      final fare = p.serviceFares[key];
+      Widget price;
+      if (selected) {
+        price = p.quoting
+            ? const _RideShimmer(width: 64, height: 18)
+            : Text(
+                priceText,
+                style: TextStyle(
+                  color: expressBlue,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                ),
+              );
+      } else if (fare != null) {
+        price = Text(
+          'Aprox. ' + _rideMoney(fare, p.currencyCode),
+          style: TextStyle(
+            color: _riderText(context),
+            fontSize: 15,
+            fontWeight: FontWeight.w900,
+          ),
+        );
+      } else if (p.quoting) {
+        price = const _RideShimmer(width: 56, height: 16);
+      } else {
+        price = const SizedBox.shrink();
+      }
+      return _optionCard(
+        context,
+        active: selected,
+        onTap: selected || service['enabled'] == false
+            ? null
+            : () {
+                // En moto con oferta única, Plus solo existe a precio fijo.
+                if (choice != null &&
+                    offerMode &&
+                    unifiedMotoOffer &&
+                    key == 'motorcycle_comfort' &&
+                    !busy) {
+                  choice.onSelect('fixed');
+                }
+                p.onCategory(key);
+              },
+        child: Row(
+          children: [
+            _vehicleTile(context, service, selected),
+            const SizedBox(width: 12),
+            Expanded(
+              child: _serviceTitle(
+                context,
+                service,
+                service['enabled'] == false
+                    ? 'No disponible por ahora'
+                    : selected && arrival != null
+                        ? 'Llegada ' + _clock(arrival)
+                        : (service['description']?.toString().trim() ?? ''),
+              ),
+            ),
+            price,
+          ],
+        ),
+      );
+    }
+
+    Widget fixedOfferSwitch() {
+      if (choice == null) return const SizedBox.shrink();
+      Widget seg(String label, String value) {
+        final on = (value == 'offer') == offerMode;
+        return Expanded(
+          child: InkWell(
+            borderRadius: BorderRadius.circular(10),
+            onTap: busy || on
+                ? null
+                : () {
+                    choice.onSelect(value);
+                    if (value == 'offer' &&
+                        unifiedMotoOffer &&
+                        p.category != 'motorcycle') {
+                      p.onCategory('motorcycle');
+                    }
+                  },
+            child: Container(
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: on
+                    ? (dark ? const Color(0xFF3A3A3A) : Colors.white)
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+                boxShadow: on
+                    ? const [
+                        BoxShadow(color: Color(0x1F000000), blurRadius: 4),
+                      ]
+                    : null,
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: on ? _riderText(context) : _riderMuted(context),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+
+      return Container(
+        margin: const EdgeInsets.only(top: 4, bottom: 8),
+        padding: const EdgeInsets.all(3),
+        decoration: BoxDecoration(
+          color: dark ? const Color(0xFF262626) : const Color(0xFFF1F5F9),
+          borderRadius: BorderRadius.circular(13),
+        ),
+        child: Row(
+          children: [seg('Precio fijo', 'fixed'), seg('Ofertado', 'offer')],
+        ),
+      );
+    }
+
+    final carouselChildren = <Widget>[
+      if (p.services.isEmpty) ...[
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Row(
+            children: const [
+              _RideShimmer(width: 84, height: 36, radius: 99),
+              SizedBox(width: 8),
+              _RideShimmer(width: 84, height: 36, radius: 99),
+              SizedBox(width: 8),
+              _RideShimmer(width: 84, height: 36, radius: 99),
+            ],
+          ),
+        ),
+        for (var i = 0; i < 2; i++)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 6),
+            child: _RideShimmer(height: 62, radius: 16),
+          ),
+        const Padding(
+          padding: EdgeInsets.only(top: 4, bottom: 8),
+          child: _RideShimmer(height: 38, radius: 13),
+        ),
+      ] else ...[
+        if (groupKeys.length >= 2)
+          SizeTransition(
+            sizeFactor: _curve,
+            axisAlignment: -1,
+            child: Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: carouselTabs(),
+            ),
+          ),
+        for (final service in tiers)
+          service['service_key']?.toString() == p.category
+              ? tierRow(service)
+              : SizeTransition(
+                  sizeFactor: _curve,
+                  axisAlignment: -1,
+                  child: tierRow(service),
+                ),
+        fixedOfferSwitch(),
+        if (offerMode || offerOnly)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _offerStepper(
+                  context,
+                  amount: offerAmount,
+                  enabled: !locked,
+                  showEdit: !locked,
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6, left: 4),
+                  child: Text(
+                    (unifiedMotoOffer ? 'Moto · con o sin sombrilla · ' : '') +
+                        'mínimo ' +
+                        _rideMoney(p.minimumFare, p.currencyCode),
+                    style: TextStyle(
+                      color: _riderMuted(context),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: couponApplied
+                ? _couponBanner(
+                    context,
+                    (p.benefitCouponAuto
+                            ? 'Cupón automático aplicado'
+                            : 'Cupón aplicado') +
+                        ' · −' +
+                        _rideMoney(p.benefitCouponDiscount, p.currencyCode),
+                    applied: true,
+                    actionLabel: p.onRemoveCoupon == null ? null : 'Quitar',
+                    onTap: p.onRemoveCoupon,
+                  )
+                : _couponBanner(
+                    context,
+                    'Disfruta los cupones disponibles',
+                    applied: false,
+                    onTap: busy ? null : p.onCoupon,
+                  ),
+          ),
+      ],
+    ];
+
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -16444,6 +16817,9 @@ class _RideListCardState extends State<_RideListCard>
                       ),
                     ),
                   ),
+                  if (carouselOn)
+                    ...carouselChildren
+                  else ...[
                   // Lista fija en su orden; al bajar la tarjeta solo queda la
                   // opción activa.
                   for (final service in listed)
@@ -16468,6 +16844,7 @@ class _RideListCardState extends State<_RideListCard>
                           axisAlignment: -1,
                           child: offerRow,
                         ),
+                  ],
                   if (!p.quoting && !p.fareReady)
                     Padding(
                       padding: const EdgeInsets.only(top: 6),
