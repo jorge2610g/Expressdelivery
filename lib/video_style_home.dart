@@ -1228,6 +1228,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   // Banner arriba del mapa (interruptor passenger_home_top_banner_enabled).
   bool _homeTopBannerActive = false;
   double _homeBannerBottom = 0;
+  // Hay un banner activo arriba del mapa; si no, el menú se queda arriba.
+  bool _homeHasBanner = false;
   double _homeSheetHeight = 0;
   PickedLocation? pickup;
   // True while the origin is the automatic GPS point ("Mi ubicación actual").
@@ -6931,6 +6933,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           if (!homeTopBanner) {
             _homeBannerBottom = 0;
             _homeSheetHeight = 0;
+            _homeHasBanner = false;
           }
         }
 
@@ -7093,10 +7096,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                             padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
                             child: Row(
                               children: [
-                                _CircleButton(
-                                  icon: Icons.menu_rounded,
-                                  onPressed: _showPassengerMenu,
-                                ),
+                                if (_homeHasBanner)
+                                  _CircleButton(
+                                    icon: Icons.menu_rounded,
+                                    onPressed: _showPassengerMenu,
+                                  ),
                                 const Spacer(),
                                 _CircleButton(
                                   icon: routing
@@ -7308,11 +7312,18 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     bottom: false,
                     child: _MeasureSize(
                       enabled: true,
-                      onChange: (size) => _onHomeLayoutChanged(
-                        bannerBottom: MediaQuery.paddingOf(context).top +
-                            10 +
-                            size.height,
-                      ),
+                      onChange: (size) {
+                        final hasBanner = size.height > 24;
+                        if (hasBanner != _homeHasBanner && mounted) {
+                          setState(() => _homeHasBanner = hasBanner);
+                        }
+                        final top = MediaQuery.paddingOf(context).top;
+                        _onHomeLayoutChanged(
+                          bannerBottom: hasBanner
+                              ? top + 10 + size.height
+                              : top + 72,
+                        );
+                      },
                       child: Padding(
                         padding: const EdgeInsets.only(top: 10),
                         child: DecoratedBox(
@@ -7333,6 +7344,21 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                             compact: true,
                           ),
                         ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (homeTopBanner && !_homeHasBanner)
+                Positioned(
+                  top: 0,
+                  left: 14,
+                  child: SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 10),
+                      child: _CircleButton(
+                        icon: Icons.menu_rounded,
+                        onPressed: _showPassengerMenu,
                       ),
                     ),
                   ),
