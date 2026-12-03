@@ -7637,6 +7637,12 @@ class _PassengerBottomPanel extends StatelessWidget {
               serviceType: 'ride',
               onTap: onDestination,
             ),
+            // Barra de avance de la promoción de fidelidad (interruptor del panel:
+            // app_settings.passenger_home_loyalty_bar_enabled).
+            if (settings['passenger_home_loyalty_bar_enabled'] == true) ...[
+              const SizedBox(height: 10),
+              const _LoyaltyHomeBar(),
+            ],
             PassengerAdSlot(
               service: data.service,
               zoneId: zoneId,
@@ -15028,6 +15034,128 @@ class _HomeDestinationSearch extends StatelessWidget {
               color: _riderMuted(context),
               size: 23,
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Barra de avance en el inicio: «Te faltan N viajes para tu viaje gratis».
+/// Se oculta sola si no hay promoción de fidelidad activa o no se puede leer.
+class _LoyaltyHomeBar extends StatefulWidget {
+  const _LoyaltyHomeBar();
+
+  @override
+  State<_LoyaltyHomeBar> createState() => _LoyaltyHomeBarState();
+}
+
+class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
+  Map<String, dynamic>? item;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final rows = await BenefitsService().loyaltyProgress();
+    if (!mounted) return;
+    Map<String, dynamic>? found;
+    for (final row in rows) {
+      if (((row['threshold'] as num?)?.toInt() ?? 0) > 0) {
+        found = row;
+        break;
+      }
+    }
+    setState(() => item = found);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final row = item;
+    if (row == null) return const SizedBox.shrink();
+    final threshold = (row['threshold'] as num?)?.toInt() ?? 0;
+    final done = (row['progress'] as num?)?.toInt() ?? 0;
+    final remaining = (row['remaining'] as num?)?.toInt() ?? threshold;
+    final available = row['coupon_available'] == true;
+    final value = threshold <= 0 ? 0.0 : (done / threshold).clamp(0.0, 1.0);
+    final accent = available ? const Color(0xFF12B76A) : expressBlue;
+    final title = available
+        ? '¡Tienes un viaje gratis!'
+        : 'Te faltan $remaining ${remaining == 1 ? 'viaje' : 'viajes'} para tu viaje gratis';
+    final subtitle = available
+        ? 'Úsalo en tu próximo viaje con el icono del cupón'
+        : 'Llevas $done de $threshold viajes pagados';
+    return InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const BenefitsPage()),
+      ),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
+        decoration: BoxDecoration(
+          color: accent.withValues(alpha: .08),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: accent.withValues(alpha: .35)),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: .16),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                available ? Icons.card_giftcard_rounded : Icons.stars_rounded,
+                color: accent,
+                size: 22,
+              ),
+            ),
+            const SizedBox(width: 11),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: _riderText(context),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      height: 1.15,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: LinearProgressIndicator(
+                      value: available ? 1.0 : value,
+                      minHeight: 6,
+                      backgroundColor: _riderBorder(context),
+                      valueColor: AlwaysStoppedAnimation<Color>(accent),
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: _riderMuted(context),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: _riderMuted(context)),
           ],
         ),
       ),
