@@ -193,6 +193,7 @@ class _ActiveRequestsCardState extends State<ActiveRequestsCard> {
 
   Future<void> _open() async {
     if (_trips.length == 1) {
+      ExpressService.setFocusedRideRequest(_trips.first['request_id']?.toString());
       widget.onOpenMain();
       return;
     }
@@ -355,22 +356,11 @@ class _ActiveRequestsPageState extends State<ActiveRequestsPage> {
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(18),
-        onTap: () async {
-          if (!prepaid) {
-            Navigator.pop(context);
-            widget.onOpenMain();
-            return;
-          }
-          await Navigator.push<void>(
-            context,
-            MaterialPageRoute<void>(
-              builder: (_) => ExtraMotoTripsPage(
-                service: widget.service,
-                pickup: null,
-              ),
-            ),
-          );
-          if (mounted) await _load();
+        onTap: () {
+          // Misma pantalla del viaje, con los datos de la solicitud elegida.
+          ExpressService.setFocusedRideRequest(t['request_id']?.toString());
+          Navigator.pop(context);
+          widget.onOpenMain();
         },
         child: Padding(
           padding: const EdgeInsets.all(14),

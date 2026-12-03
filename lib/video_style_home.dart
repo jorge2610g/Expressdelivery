@@ -7296,7 +7296,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
               if (effectivePassengerFlowMinimized && rawPassengerFlowActive)
                 ActiveRequestsCard(
                   service: widget.service,
-                  onOpenMain: _restorePassengerFlow,
+                  onOpenMain: () {
+                    _restorePassengerFlow();
+                    _refreshHome();
+                  },
                   onChanged: _refreshHome,
                   fallback: Align(
                   alignment: Alignment.bottomCenter,
