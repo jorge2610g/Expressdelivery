@@ -16763,6 +16763,32 @@ class _RideListCardState extends State<_RideListCard>
                     enabled: (offerMode || offerOnly) && !locked,
                     showEdit: (offerMode || offerOnly) && !locked,
                   ),
+                // Cupón manual también con precio ofertado (interruptor del panel).
+                if ((offerMode || offerOnly) &&
+                    p.settings['coupon_in_offer_mode_enabled'] == true)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: couponApplied
+                        ? _couponBanner(
+                            context,
+                            (p.benefitCouponAuto
+                                    ? 'Cupón automático aplicado'
+                                    : 'Cupón aplicado') +
+                                ' · −' +
+                                _rideMoney(
+                                    p.benefitCouponDiscount, p.currencyCode),
+                            applied: true,
+                            actionLabel:
+                                p.onRemoveCoupon == null ? null : 'Quitar',
+                            onTap: p.onRemoveCoupon,
+                          )
+                        : _couponBanner(
+                            context,
+                            'Disfruta los cupones disponibles',
+                            applied: false,
+                            onTap: busy ? null : p.onCoupon,
+                          ),
+                  ),
               ],
             ),
           );
