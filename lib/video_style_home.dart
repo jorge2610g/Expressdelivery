@@ -1230,6 +1230,18 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   double _homeBannerBottom = 0;
   // Hay un banner activo arriba del mapa; si no, el menú se queda arriba.
   bool _homeHasBanner = false;
+  // Reajuste del mapa al achicar/agrandar tarjetas (map_follow_cards_enabled).
+  String? _panelMode;
+  double? _panelHeight;
+
+  void _onPanelResized(String mode, double height) {
+    final prev = _panelMode == mode ? _panelHeight : null;
+    _panelMode = mode;
+    _panelHeight = height;
+    if (runtimeSettings['map_follow_cards_enabled'] != true) return;
+    if (prev == null || (height - prev).abs() < 2) return;
+    shiftMapForPanelChange(mapController, height - prev);
+  }
   double _homeSheetHeight = 0;
   PickedLocation? pickup;
   // True while the origin is the automatic GPS point ("Mi ubicación actual").
@@ -7035,7 +7047,12 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                               maxHeight:
                                   MediaQuery.sizeOf(context).height * .72,
                             ),
-                            child: _buildPassengerBottomPanel(null, data!),
+                            child: _MeasureSize(
+                              enabled: true,
+                              onChange: (size) =>
+                                  _onPanelResized('active', size.height),
+                              child: _buildPassengerBottomPanel(null, data!),
+                            ),
                           ),
                         ),
                       ),
@@ -7088,7 +7105,12 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     child: SingleChildScrollView(
                       primary: false,
                       physics: const ClampingScrollPhysics(),
-                      child: _buildPassengerBottomPanel(null, data),
+                      child: _MeasureSize(
+                        enabled: true,
+                        onChange: (size) =>
+                            _onPanelResized('chooser', size.height),
+                        child: _buildPassengerBottomPanel(null, data),
+                      ),
                     ),
                   ),
                 ),
@@ -7131,9 +7153,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                             ),
                           ),
                         _MeasureSize(
-                          enabled: homeTopBanner,
-                          onChange: (size) => _onHomeLayoutChanged(
-                              sheetHeight: size.height),
+                          enabled: true,
+                          onChange: (size) {
+                            if (homeTopBanner) {
+                              _onHomeLayoutChanged(sheetHeight: size.height);
+                            } else {
+                              _onPanelResized('home', size.height);
+                            }
+                          },
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
@@ -9353,6 +9380,29 @@ class _DriverMapHomeState extends State<DriverMapHome>
   bool overlayAllowed = false;
   String? overlayPromptTripId;
   final mapController = MapController();
+  // Reajuste del mapa al achicar/agrandar tarjetas (map_follow_cards_enabled).
+  bool _mapFollowCards = false;
+  double? _driverPanelHeight;
+
+  Future<void> _loadMapFollowCardsFlag() async {
+    try {
+      final row = await supabase
+          .from('app_settings')
+          .select('map_follow_cards_enabled')
+          .eq('id', true)
+          .maybeSingle();
+      if (mounted) _mapFollowCards = row?['map_follow_cards_enabled'] == true;
+    } catch (_) {
+      _mapFollowCards = false;
+    }
+  }
+
+  void _onDriverPanelResized(double height) {
+    final prev = _driverPanelHeight;
+    _driverPanelHeight = height;
+    if (!_mapFollowCards || prev == null || (height - prev).abs() < 2) return;
+    shiftMapForPanelChange(mapController, height - prev);
+  }
   final locationService = const ExpressLocationService();
   StreamSubscription? positionSubscription;
   StreamSubscription<String>? driverForegroundPushSubscription;
@@ -9951,6 +10001,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
         () => _expressConnectivityProbe(widget.service);
     ExpressConnectivityMonitor.instance.addListener(_onConnectivityChanged);
     super.initState();
+    unawaited(_loadMapFollowCardsFlag());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(_checkIntegrityStatus());
@@ -13680,7 +13731,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
               if (driverPopupRide == null && driverPopupDelivery == null)
                 Align(
                   alignment: Alignment.bottomCenter,
-                  child: Column(
+                  child: _MeasureSize(
+                    enabled: true,
+                    onChange: (size) => _onDriverPanelResized(size.height),
+                    child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Align(
@@ -13759,6 +13813,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     ),
                   ),
                     ],
+                  ),
                   ),
                 ),
               if (driverOfferPendingRideId != null &&
@@ -24712,4 +24767,15 @@ class _MeasureSizeState extends State<_MeasureSize> {
           child: KeyedSubtree(key: _key, child: widget.child),
         ),
       );
+}
+
+
+/// Cuando una tarjeta sobre el mapa cambia de alto, mueve el mapa la mitad de ese
+/// cambio para que lo que estaba centrado en la parte visible siga centrado.
+void shiftMapForPanelChange(MapController controller, double deltaHeight) {
+  try {
+    final camera = controller.camera;
+    controller.move(camera.center, camera.zoom,
+        offset: Offset(0, -deltaHeight / 2));
+  } catch (_) {}
 }
