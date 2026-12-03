@@ -16568,6 +16568,7 @@ class _RideListCardState extends State<_RideListCard>
                     : selected && arrival != null
                         ? 'Llegada ' + _clock(arrival)
                         : (service['description']?.toString().trim() ?? ''),
+                subtitleLines: 2,
               ),
             ),
             price,
@@ -17072,6 +17073,7 @@ class _RideListCardState extends State<_RideListCard>
     Map<String, dynamic> service,
     String subtitle, {
     bool seats = true,
+    int subtitleLines = 1,
   }) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -17109,7 +17111,7 @@ class _RideListCardState extends State<_RideListCard>
         if (subtitle.isNotEmpty)
           Text(
             subtitle,
-            maxLines: 1,
+            maxLines: subtitleLines,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: _riderMuted(context),
