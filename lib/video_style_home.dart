@@ -7253,6 +7253,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                         countryCode: _passengerCountryCode,
                         searchZone: _passengerSearchZone,
                         onChanged: _refreshHome,
+                        onOpenMain: _restorePassengerFlow,
                       ),
                     ),
                   ),
