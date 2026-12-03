@@ -5024,35 +5024,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     final controller = TextEditingController(text: benefitCoupon.text);
     final result = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Cupón de descuento'),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.characters,
-          decoration: const InputDecoration(
-            labelText: 'Código',
-            helperText: 'Aplica a viajes en efectivo o QR del conductor.',
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancelar'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, ''),
-            child: const Text('Quitar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(
-              dialogContext,
-              controller.text.trim().toUpperCase(),
-            ),
-            child: const Text('Aplicar'),
-          ),
-        ],
-      ),
+      builder: (dialogContext) => _couponDialog(dialogContext, controller),
     );
     controller.dispose();
     if (result == null || !mounted) return;
@@ -16037,6 +16009,72 @@ class _RideServiceChooserPanel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Diálogo para escribir un cupón: amplio, con texto de ayuda completo y sin
+/// mencionar formas de pago que aquí no existen.
+Widget _couponDialog(
+    BuildContext dialogContext, TextEditingController controller) {
+  return AlertDialog(
+    insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+    contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+    title: const Text(
+      'Cupón de descuento',
+      style: TextStyle(fontWeight: FontWeight.w900),
+    ),
+    content: SizedBox(
+      width: double.maxFinite,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Escribe el código de tu cupón tal como te lo dieron.',
+            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: controller,
+            autofocus: true,
+            textCapitalization: TextCapitalization.characters,
+            style: const TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 1,
+            ),
+            decoration: InputDecoration(
+              labelText: 'Código del cupón',
+              helperText: 'Se aplica a viajes con precio fijo.',
+              helperMaxLines: 3,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
+    actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(dialogContext),
+        child: const Text('Cancelar'),
+      ),
+      TextButton(
+        onPressed: () => Navigator.pop(dialogContext, ''),
+        child: const Text('Quitar'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.pop(
+          dialogContext,
+          controller.text.trim().toUpperCase(),
+        ),
+        child: const Text('Aplicar'),
+      ),
+    ],
+  );
 }
 
 /// Tipo de vehículo para el carrusel de la tarjeta (moto, auto, motocar, carga).
