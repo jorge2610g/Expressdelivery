@@ -3408,7 +3408,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
     setState(() => passengerFlowMinimized = true);
     _reportPassengerFlowState(false);
-    if (extraTripsAllowLeave && cachedData?.activeTrip != null) {
+    if (_composingExtraTrip) {
       // Vuelve el encuadre del mapa a la ubicación del pasajero.
       passengerMapZoom = 14.6;
       unawaited(_locate(resetPickupToGps: true));
@@ -3418,7 +3418,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   /// «Varios mototaxis»: con un viaje en curso, pedir otro desde el inicio no
   /// debe devolver la pantalla al viaje anterior.
   bool get _composingExtraTrip =>
-      extraTripsAllowLeave && cachedData?.activeTrip != null;
+      extraTripsAllowLeave &&
+      (cachedData?.activeTrip != null || cachedData?.openRide != null);
 
   void _restorePassengerFlow() {
     setState(() => passengerFlowMinimized = false);
@@ -5522,26 +5523,12 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       if (!mounted) return;
       setState(_clearBenefitCoupon);
 
-      // Segundo (o tercer) mototaxi: ya está pagado y buscando. El seguimiento
-      // del primer viaje no se toca; se ve desde «solicitudes activas».
+      // Segundo (o tercer) mototaxi: ya está pagado. La pantalla principal pasa
+      // a mostrar su búsqueda (como un viaje normal) hasta que un conductor lo
+      // acepte; para cambiar de viaje se sale con la flecha y se ve la lista.
       if (createdRide['extra_trip'] == true) {
-        setState(() {
-          destination = null;
-          routeConfirmed = false;
-          scheduledFor = null;
-          routeDistanceKm = null;
-          routeDurationMinutes = null;
-          roadRoute = const [];
-          fareManuallyEdited = false;
-        });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Tu segundo mototaxi ya está en búsqueda.'),
-          ),
-        );
-        widget.onChanged();
-        _refreshHome();
-        return;
+        ExpressService.setFocusedRideRequest(createdRide['id']?.toString());
+        setState(() => passengerFlowMinimized = false);
       }
 
       final previous = cachedData;
