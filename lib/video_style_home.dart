@@ -16395,18 +16395,52 @@ class _RideListCardState extends State<_RideListCard>
                         _settle(velocity: details.primaryVelocity ?? 0),
                     child: SizedBox(
                       width: double.infinity,
-                      height: 22,
-                      child: Center(
-                        child: Container(
-                          width: 36,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: dark
-                                ? const Color(0xFF444444)
-                                : const Color(0xFFD0D5DD),
-                            borderRadius: BorderRadius.circular(99),
+                      height: 38,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: dark
+                                  ? const Color(0xFF444444)
+                                  : const Color(0xFFD0D5DD),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
                           ),
-                        ),
+                          const SizedBox(height: 4),
+                          // La pista cambia según la tarjeta esté abierta o cerrada.
+                          AnimatedBuilder(
+                            animation: _open,
+                            builder: (context, _) {
+                              final isOpen = _open.value > .5;
+                              return Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    isOpen
+                                        ? Icons.keyboard_arrow_down_rounded
+                                        : Icons.keyboard_arrow_up_rounded,
+                                    size: 16,
+                                    color: _riderMuted(context),
+                                  ),
+                                  const SizedBox(width: 2),
+                                  Text(
+                                    isOpen
+                                        ? 'Desliza hacia abajo para ver menos'
+                                        : 'Desliza hacia arriba para ver más',
+                                    style: TextStyle(
+                                      color: _riderMuted(context),
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              );
+                            },
+                          ),
+                        ],
                       ),
                     ),
                   ),
