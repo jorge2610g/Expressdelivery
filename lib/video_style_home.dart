@@ -16845,9 +16845,23 @@ class _RideListCardState extends State<_RideListCard>
     return name.isNotEmpty ? name : service['service_key'].toString();
   }
 
+  /// Aviso fijo de las motos: Moto Plus siempre lleva sombrilla; Moto Express es
+  /// mixto (puede llegar con o sin sombrilla).
+  String _motoUmbrellaTag(Map<String, dynamic> service) {
+    switch (service['service_key']?.toString()) {
+      case 'motorcycle_comfort':
+        return 'Servicio con sombrilla';
+      case 'motorcycle':
+        return 'Servicio mixto: con o sin sombrilla';
+    }
+    return '';
+  }
+
   /// Descripción del servicio sin las frases de sombrilla: el conductor y el pasajero
   /// ya lo ven durante el uso de la app.
   String _rideServiceDescription(Map<String, dynamic> service) {
+    final tag = _motoUmbrellaTag(service);
+    if (tag.isNotEmpty) return tag;
     final text = service['description']?.toString().trim() ?? '';
     return text.toLowerCase().contains('sombrilla') ? '' : text;
   }
@@ -17117,7 +17131,11 @@ class _RideListCardState extends State<_RideListCard>
                 service['enabled'] == false
                     ? 'No disponible por ahora'
                     : selected && arrival != null
-                        ? 'Llegada ' + _clock(arrival)
+                        ? (_motoUmbrellaTag(service).isEmpty
+                            ? 'Llegada ' + _clock(arrival)
+                            : _motoUmbrellaTag(service) +
+                                ' · Llegada ' +
+                                _clock(arrival))
                         : _rideServiceDescription(service),
                 subtitleLines: 2,
               ),
