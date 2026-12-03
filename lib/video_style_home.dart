@@ -7073,8 +7073,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
               if (hasPassengerOffers && !passengerFlowMinimized)
                 Positioned.fill(
                   child: SafeArea(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                    child: _OffersScroller(
+                      redesign:
+                          runtimeSettings['passenger_offer_card_v2_enabled'] == true,
                       child: _OffersCard(
                         redesign: runtimeSettings['passenger_offer_card_v2_enabled'] == true,
                         key: ValueKey(
@@ -19130,7 +19131,42 @@ class _OffersCardState extends State<_OffersCard> {
       subtitle = 'Ampliando el área de búsqueda';
     }
 
-    return Column(
+    if (widget.redesign && visibleOffers.isNotEmpty) {
+      // Rediseño: el encabezado queda fijo y solo las ofertas se desplazan.
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _OffersHeaderV2(
+            count: visibleOffers.length,
+            onCancel: widget.onCancel,
+          ),
+          const SizedBox(height: 12),
+          Expanded(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Column(
+                children: [
+                  for (final item in visibleOffers) ...[
+                    _PassengerDriverOfferCardV2(
+                      offer: item.offer,
+                      currency: widget.ride['currency']?.toString() ?? 'BOB',
+                      remainingSeconds: _remainingSeconds(item),
+                      passengerFare: asDouble(widget.ride['proposed_fare']),
+                      serviceKey: widget.ride['category']?.toString(),
+                      onAccept: () => widget.onOffer(item.offer),
+                      onReject: () => widget.onDecline(item.offer),
+                    ),
+                    const SizedBox(height: 10),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+
+    final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (visibleOffers.isNotEmpty) ...[
@@ -19196,24 +19232,9 @@ class _OffersCardState extends State<_OffersCard> {
               ),
             ],
           ),
-          ] else
-            _OffersHeaderV2(
-              count: visibleOffers.length,
-              onCancel: widget.onCancel,
-            ),
+          ],
           const SizedBox(height: 12),
           for (final item in visibleOffers) ...[
-            if (widget.redesign)
-              _PassengerDriverOfferCardV2(
-                offer: item.offer,
-                currency: widget.ride['currency']?.toString() ?? 'BOB',
-                remainingSeconds: _remainingSeconds(item),
-                passengerFare: asDouble(widget.ride['proposed_fare']),
-                serviceKey: widget.ride['category']?.toString(),
-                onAccept: () => widget.onOffer(item.offer),
-                onReject: () => widget.onDecline(item.offer),
-              )
-            else
             _PassengerDriverOfferCard(
               offer: item.offer,
               currency: widget.ride['currency']?.toString() ?? 'BOB',
@@ -19384,6 +19405,8 @@ class _OffersCardState extends State<_OffersCard> {
         ],
       ],
     );
+    // Con el rediseño el contenedor no desplaza: sin ofertas visibles, se desplaza aquí.
+    return widget.redesign ? SingleChildScrollView(child: content) : content;
   }
 }
 
@@ -19659,6 +19682,24 @@ class _PassengerDriverOfferCard extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Contenedor de las ofertas: con el rediseño no desplaza todo junto (el encabezado
+/// queda fijo y la lista de ofertas se desplaza por dentro); sin él, como siempre.
+class _OffersScroller extends StatelessWidget {
+  final bool redesign;
+  final Widget child;
+
+  const _OffersScroller({required this.redesign, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    const padding = EdgeInsets.fromLTRB(16, 12, 16, 28);
+    if (!redesign) {
+      return SingleChildScrollView(padding: padding, child: child);
+    }
+    return Padding(padding: padding, child: child);
   }
 }
 
