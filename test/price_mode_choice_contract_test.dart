@@ -20,7 +20,10 @@ void main() {
   });
 
   test('el viaje se crea con el precio fijo solo si el pasajero lo eligió', () {
-    expect(home, contains("pricingMode: _fixedChosen && serviceType != 'delivery' ? 'fixed' : null"));
+    // Precio fijo elegido, o cupón con precio ofertado (interruptor del panel): el
+    // servidor convierte la solicitud con cupón en precio fijo (aceptar/rechazar).
+    expect(home, contains("pricingMode: (_fixedChosen || _couponForRequest(serviceType) != null) &&"));
+    expect(home, contains("coupon_in_offer_mode_enabled"));
     expect(service, contains("if (pricingMode == 'fixed') 'pricing_mode': 'fixed'"));
     expect(service, contains("if (priceMode == 'fixed') 'p_price_mode': 'fixed'"));
   });
