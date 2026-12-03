@@ -1205,7 +1205,14 @@ class PassengerMapHome extends StatefulWidget {
 }
 
 class _PassengerMapHomeState extends State<PassengerMapHome>
-    with WidgetsBindingObserver {
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
+  // Tarjeta del inicio que se achica/agranda deslizando (1 = abierta, 0 = solo el buscador).
+  // Interruptor del panel: app_settings.passenger_home_sheet_collapsible_enabled.
+  late final AnimationController homeFold = AnimationController(
+    vsync: this,
+    value: 1,
+    duration: const Duration(milliseconds: 240),
+  );
   // Sobreposición activa: muestra las opciones que dependen de ella (burbuja, ofertas emergentes, llamadas).
   bool overlayAllowed = false;
   String? overlayPromptTripId;
@@ -6058,6 +6065,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
   @override
   void dispose() {
+    homeFold.dispose();
     ExpressConnectivityMonitor.instance.removeListener(_onConnectivityChanged);
     benefitCoupon.dispose();
     if (renewalDecisionOpen && renewalDecisionRideId != null) {
@@ -6131,7 +6139,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     _PassengerStateData data,
   ) {
     return _PassengerBottomPanel(
-
+                      homeFold: runtimeSettings[
+                                  'passenger_home_sheet_collapsible_enabled'] ==
+                              true
+                          ? homeFold
+                          : null,
                       controller: controller,
                       data: data,
                     zoneId: activeZone?['id']?.toString(),
@@ -7240,6 +7252,7 @@ class _PassengerInitialPanel extends StatelessWidget {
 }
 
 class _PassengerBottomPanel extends StatelessWidget {
+  final AnimationController? homeFold;
   final ScrollController? controller;
   final _PassengerStateData data;
   final String? zoneId;
@@ -7314,6 +7327,7 @@ class _PassengerBottomPanel extends StatelessWidget {
   final VoidCallback onSavedPlaces;
 
   const _PassengerBottomPanel({
+    this.homeFold,
     required this.controller,
     required this.data,
     this.zoneId,
@@ -7467,13 +7481,21 @@ class _PassengerBottomPanel extends StatelessWidget {
       children: [
         if (destination == null && data.activeTrip == null &&
             data.activeDelivery == null && data.openRide == null) ...[
-          PassengerAdSlot(
-            service: data.service,
-            zoneId: zoneId,
-            placement: 'taxi_home_top',
-            compact: true,
+          if (homeFold != null) _HomeFoldHandle(open: homeFold!),
+          _HomeFoldBox(
+            open: homeFold,
+            child: Column(
+              children: [
+                PassengerAdSlot(
+                  service: data.service,
+                  zoneId: zoneId,
+                  placement: 'taxi_home_top',
+                  compact: true,
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
         ],
         if (data.pendingRating != null &&
             data.activeTrip == null &&
@@ -7663,30 +7685,37 @@ class _PassengerBottomPanel extends StatelessWidget {
               serviceType: 'ride',
               onTap: onDestination,
             ),
-            PassengerAdSlot(
-              service: data.service,
-              zoneId: zoneId,
-              placement: 'map_home',
+            _HomeFoldBox(
+              open: homeFold,
+              child: Column(
+                children: [
+                  PassengerAdSlot(
+                    service: data.service,
+                    zoneId: zoneId,
+                    placement: 'map_home',
+                  ),
+                  const SizedBox(height: 13),
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: _RiderSectionTitle('Lugares guardados'),
+                      ),
+                      TextButton(
+                        onPressed: onSavedPlaces,
+                        child: const Text('Ver todos'),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  _SavedPlacesGrid(
+                    saved: data.saved,
+                    onSaved: onSaved,
+                    onManage: onSavedPlaces,
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              ),
             ),
-            const SizedBox(height: 13),
-            Row(
-              children: [
-                const Expanded(
-                  child: _RiderSectionTitle('Lugares guardados'),
-                ),
-                TextButton(
-                  onPressed: onSavedPlaces,
-                  child: const Text('Ver todos'),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-            _SavedPlacesGrid(
-              saved: data.saved,
-              onSaved: onSaved,
-              onManage: onSavedPlaces,
-            ),
-            const SizedBox(height: 8),
           ] else if (!routeConfirmed) ...[
             Center(
               child: Text(
@@ -15063,6 +15092,108 @@ class _HomeDestinationSearch extends StatelessWidget {
 
 /// Barra de avance en el inicio: «Te faltan N viajes para tu viaje gratis».
 /// Se oculta sola si no hay promoción de fidelidad activa o no se puede leer.
+/// Parte de la tarjeta del inicio que se esconde al deslizar hacia abajo.
+class _HomeFoldBox extends StatelessWidget {
+  final AnimationController? open;
+  final Widget child;
+  const _HomeFoldBox({required this.open, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = open;
+    if (controller == null) return child;
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final v = controller.value.clamp(0.0, 1.0);
+        return ClipRect(
+          child: Align(
+            alignment: Alignment.topCenter,
+            heightFactor: v,
+            child: Opacity(opacity: v, child: child),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Asa para achicar o agrandar la tarjeta del inicio y dejar ver el mapa.
+class _HomeFoldHandle extends StatelessWidget {
+  final AnimationController open;
+  const _HomeFoldHandle({required this.open});
+
+  static const double _range = 220;
+
+  void _settle(double velocity) {
+    final target = velocity.abs() > 300
+        ? (velocity < 0 ? 1.0 : 0.0)
+        : (open.value > .5 ? 1.0 : 0.0);
+    open.animateTo(target, curve: Curves.easeOutCubic);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = _riderHomeDark(context);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: () => open.animateTo(open.value > .5 ? 0 : 1,
+          curve: Curves.easeOutCubic),
+      onVerticalDragUpdate: (d) {
+        open.value = (open.value - d.delta.dy / _range).clamp(0.0, 1.0);
+      },
+      onVerticalDragEnd: (d) => _settle(d.primaryVelocity ?? 0),
+      child: SizedBox(
+        width: double.infinity,
+        height: 34,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 36,
+              height: 4,
+              decoration: BoxDecoration(
+                color: dark ? const Color(0xFF444444) : const Color(0xFFD0D5DD),
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+            const SizedBox(height: 4),
+            AnimatedBuilder(
+              animation: open,
+              builder: (context, _) {
+                final isOpen = open.value > .5;
+                return Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      isOpen
+                          ? Icons.keyboard_arrow_down_rounded
+                          : Icons.keyboard_arrow_up_rounded,
+                      size: 16,
+                      color: _riderMuted(context),
+                    ),
+                    const SizedBox(width: 2),
+                    Text(
+                      isOpen
+                          ? 'Desliza hacia abajo para ver el mapa'
+                          : 'Desliza hacia arriba para ver más',
+                      style: TextStyle(
+                        color: _riderMuted(context),
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class _LoyaltyHomeBar extends StatefulWidget {
   /// `floating`: va sobre el mapa, con fondo translúcido en vez de tarjeta sólida.
   final bool floating;
