@@ -423,16 +423,31 @@ class ExpressService {
 
   // La limpieza de ofertas vencidas la hace ahora una tarea programada en el
   // servidor (cada minuto). El cliente ya no la llama desde el inicio.
+  /// «Varios mototaxis»: solicitud de viaje que la pantalla principal debe
+  /// mostrar primero (el original o un taxista extra). Null = el de siempre.
+  static String? focusedRideRequestId;
+
+  static void setFocusedRideRequest(String? id) {
+    focusedRideRequestId = id;
+    _preloadedPassengerUserId = null;
+    _preloadedPassengerHomeState = null;
+  }
+
   Future<Map<String, dynamic>> _fetchPassengerHomeState() async {
+    final focus = focusedRideRequestId;
     final row = await supabase.rpc(
       'passenger_home_state_v2',
-      params: {'p_channel': runtimeChannel},
+      params: {
+        'p_channel': runtimeChannel,
+        if (focus != null) 'p_focus_ride_request_id': focus,
+      },
     );
     return Map<String, dynamic>.from(row as Map);
   }
 
   /// Descarta el estado precargado en memoria de la cuenta anterior.
   static void forgetPreloadedPassengerState() {
+    focusedRideRequestId = null;
     _preloadedPassengerUserId = null;
     _preloadedPassengerHomeState = null;
   }
@@ -445,9 +460,13 @@ class ExpressService {
   }
 
   Future<Map<String, dynamic>?> passengerActiveTripLiveState() async {
+    final focus = focusedRideRequestId;
     final row = await supabase.rpc(
       'passenger_active_trip_live_state_v2',
-      params: {'p_channel': runtimeChannel},
+      params: {
+        'p_channel': runtimeChannel,
+        if (focus != null) 'p_focus_ride_request_id': focus,
+      },
     );
     if (row is Map) return Map<String, dynamic>.from(row);
     return null;
