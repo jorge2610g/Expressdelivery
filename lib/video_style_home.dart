@@ -16506,6 +16506,13 @@ class _RideListCardState extends State<_RideListCard>
     return name.isNotEmpty ? name : service['service_key'].toString();
   }
 
+  /// Descripción del servicio sin las frases de sombrilla: el conductor y el pasajero
+  /// ya lo ven durante el uso de la app.
+  String _rideServiceDescription(Map<String, dynamic> service) {
+    final text = service['description']?.toString().trim() ?? '';
+    return text.toLowerCase().contains('sombrilla') ? '' : text;
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = widget.panel;
@@ -16735,7 +16742,7 @@ class _RideListCardState extends State<_RideListCard>
                         context,
                         {'name': 'Pon tu precio'},
                         unifiedMotoOffer
-                            ? 'Moto · con o sin sombrilla · mínimo ' +
+                            ? 'Moto · mínimo ' +
                                 _rideMoney(p.minimumFare, p.currencyCode)
                             : 'Para ' +
                                 _name(current) +
@@ -16755,6 +16762,32 @@ class _RideListCardState extends State<_RideListCard>
                     amount: offerAmount,
                     enabled: (offerMode || offerOnly) && !locked,
                     showEdit: (offerMode || offerOnly) && !locked,
+                  ),
+                // Cupón manual también con precio ofertado (interruptor del panel).
+                if ((offerMode || offerOnly) &&
+                    p.settings['coupon_in_offer_mode_enabled'] == true)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: couponApplied
+                        ? _couponBanner(
+                            context,
+                            (p.benefitCouponAuto
+                                    ? 'Cupón automático aplicado'
+                                    : 'Cupón aplicado') +
+                                ' · −' +
+                                _rideMoney(
+                                    p.benefitCouponDiscount, p.currencyCode),
+                            applied: true,
+                            actionLabel:
+                                p.onRemoveCoupon == null ? null : 'Quitar',
+                            onTap: p.onRemoveCoupon,
+                          )
+                        : _couponBanner(
+                            context,
+                            'Disfruta los cupones disponibles',
+                            applied: false,
+                            onTap: busy ? null : p.onCoupon,
+                          ),
                   ),
               ],
             ),
@@ -16782,7 +16815,7 @@ class _RideListCardState extends State<_RideListCard>
                     service,
                     service['enabled'] == false
                         ? 'No disponible por ahora'
-                        : (service['description']?.toString().trim() ?? ''),
+                        : _rideServiceDescription(service),
                   ),
                 ),
                 if (p.serviceFares[service['service_key']?.toString()] != null)
@@ -16873,16 +16906,60 @@ class _RideListCardState extends State<_RideListCard>
       final fare = p.serviceFares[key];
       Widget price;
       if (selected) {
+        final selectedPrice = Text(
+          priceText,
+          style: TextStyle(
+            color: expressBlue,
+            fontSize: 20,
+            fontWeight: FontWeight.w900,
+          ),
+        );
         price = p.quoting
             ? const _RideShimmer(width: 64, height: 18)
-            : Text(
-                priceText,
-                style: TextStyle(
-                  color: expressBlue,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                ),
-              );
+            : couponApplied
+                // Con cupón, el precio base tachado va junto al precio con descuento.
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      selectedPrice,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 5, vertical: 1),
+                            decoration: BoxDecoration(
+                              color:
+                                  const Color(0xFF16A34A).withValues(alpha: .12),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              '−' +
+                                  _rideMoney(
+                                      p.benefitCouponDiscount, p.currencyCode),
+                              style: const TextStyle(
+                                color: Color(0xFF16A34A),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            _rideMoney(fixedBase, p.currencyCode),
+                            style: TextStyle(
+                              color: _riderMuted(context),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              decoration: TextDecoration.lineThrough,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  )
+                : selectedPrice;
       } else if (fare != null) {
         price = Text(
           'Aprox. ' + _rideMoney(fare, p.currencyCode),
@@ -16925,7 +17002,7 @@ class _RideListCardState extends State<_RideListCard>
                     ? 'No disponible por ahora'
                     : selected && arrival != null
                         ? 'Llegada ' + _clock(arrival)
-                        : (service['description']?.toString().trim() ?? ''),
+                        : _rideServiceDescription(service),
                 subtitleLines: 2,
               ),
             ),
@@ -17045,9 +17122,7 @@ class _RideListCardState extends State<_RideListCard>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (couponOffer)
-                  _offerCouponPrice(context, offerAmount)
-                else
+                if (!couponOffer)
                   _offerStepper(
                     context,
                     amount: offerAmount,
@@ -17078,10 +17153,11 @@ class _RideListCardState extends State<_RideListCard>
                             onTap: busy ? null : p.onCoupon,
                           ),
                   ),
+                if (!couponOffer)
                 Padding(
                   padding: const EdgeInsets.only(top: 6, left: 4),
                   child: Text(
-                    (unifiedMotoOffer ? 'Moto · con o sin sombrilla · ' : '') +
+                    (unifiedMotoOffer ? 'Moto · ' : '') +
                         'mínimo ' +
                         _rideMoney(p.minimumFare, p.currencyCode),
                     style: TextStyle(
@@ -17593,16 +17669,6 @@ class _RideListCardState extends State<_RideListCard>
               ),
             ),
           ],
-        ),
-        const SizedBox(height: 2),
-        Text(
-          'Tarifa fija con cupón: el conductor solo acepta o rechaza.',
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: _riderMuted(context),
-            fontSize: 11,
-            fontWeight: FontWeight.w600,
-          ),
         ),
       ],
     );
