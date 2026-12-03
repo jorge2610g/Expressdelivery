@@ -5475,6 +5475,17 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       // retira y la pantalla normal de búsqueda toma el control.
       // El pago previo del taxista extra va por fuera: la carga solo se ve
       // mientras se publica, no encima del diálogo de pago.
+      if (_composingExtraTrip &&
+          serviceType != 'delivery' &&
+          (category == 'motorcycle' || category == 'motorcycle_comfort')) {
+        await chooseExtraTripPayment(
+          context,
+          widget.service,
+          (fare as num).toDouble(),
+          fareQuote['currency']?.toString() ?? '',
+        );
+        if (!mounted) return;
+      }
       final createdRide = await runWithExtraPrepay<Map<String, dynamic>>(
         context,
         widget.service,

@@ -148,6 +148,76 @@ class _QrWithSearchingBeneath extends StatelessWidget {
   }
 }
 
+/// Antes de publicar un viaje adicional, el pasajero elige cómo pagarlo:
+/// con el saldo de su billetera o con QR. Nunca se paga solo por tener saldo.
+/// Si elige QR teniendo saldo suficiente, el QR cubre el precio completo y el
+/// saldo queda intacto. Lanza [ExtraPrepayCancelled] si cancela.
+Future<void> chooseExtraTripPayment(
+  BuildContext context,
+  ExpressService service,
+  double fare,
+  String currency,
+) async {
+  if (fare <= 0) return;
+  final status = await service.extraTripStatus(amount: fare);
+  if (!context.mounted) return;
+  if (status['enabled'] != true || (_asNum(status['active_count']) ?? 0) < 1) {
+    return;
+  }
+  final available = _asNum(status['available_balance']) ?? 0;
+  final enough = available >= fare;
+  String two(double v) => v.toStringAsFixed(v == v.roundToDouble() ? 0 : 2);
+  var selected = enough ? 'wallet' : 'qr';
+  final choice = await showDialog<String>(
+    context: context,
+    barrierDismissible: false,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (context, setLocal) => AlertDialog(
+        title: const Text('¿Cómo pagas este mototaxi?'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text('Precio fijo: $currency ${two(fare)}',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 12),
+          RadioListTile<String>(
+            value: 'wallet',
+            groupValue: selected,
+            onChanged: enough ? (v) => setLocal(() => selected = v!) : null,
+            title: const Text('Saldo de mi billetera'),
+            subtitle: Text(enough
+                ? 'Disponible: $currency ${two(available)}'
+                : 'Disponible: $currency ${two(available)} · no alcanza'),
+          ),
+          RadioListTile<String>(
+            value: 'qr',
+            groupValue: selected,
+            onChanged: (v) => setLocal(() => selected = v!),
+            title: const Text('Pagar con QR'),
+            subtitle: Text(enough
+                ? 'Pagas $currency ${two(fare)} y tu saldo no se toca'
+                : 'Pagas lo que falta con QR'),
+          ),
+        ]),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, selected),
+            child: const Text('Pagar'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (choice == null) throw const ExtraPrepayCancelled();
+  if (choice == 'qr' && enough) {
+    if (!context.mounted) throw const ExtraPrepayCancelled();
+    final paid = await payExtraTripShortfall(context, service, fare, currency);
+    if (!paid) throw const ExtraPrepayCancelled();
+  }
+}
+
 /// Ejecuta la creación de un viaje; si el servidor pide pagar un viaje adicional
 /// por adelantado (error EXTRA_PREPAY), cobra la diferencia y reintenta.
 /// Lanza [ExtraPrepayCancelled] si el pasajero no completa el pago.
