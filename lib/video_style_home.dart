@@ -7298,6 +7298,29 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                   service: widget.service,
                   onOpenMain: _restorePassengerFlow,
                   onChanged: _refreshHome,
+                  // Debajo de la tarjeta va el panel normal de pedir viaje
+                  // («¿A dónde vas?») para poder pedir otro sin salir del inicio.
+                  bottomPanel: data == null
+                      ? null
+                      : ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxHeight: MediaQuery.sizeOf(context).height * .66,
+                          ),
+                          child: SingleChildScrollView(
+                            primary: false,
+                            physics: const ClampingScrollPhysics(),
+                            child: _buildPassengerBottomPanel(
+                              null,
+                              _PassengerStateData(
+                                service: widget.service,
+                                saved: data.saved,
+                                nearbyDrivers: data.nearbyDrivers,
+                                viewedCount: data.viewedCount,
+                                viewers: data.viewers,
+                              ),
+                            ),
+                          ),
+                        ),
                   fallback: Align(
                   alignment: Alignment.bottomCenter,
                   child: SafeArea(

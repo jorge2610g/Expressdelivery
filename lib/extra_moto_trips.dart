@@ -144,12 +144,15 @@ class ActiveRequestsCard extends StatefulWidget {
   final VoidCallback onOpenMain;
   final VoidCallback onChanged;
   final Widget fallback;
+  /// Panel normal de pedir viaje que va debajo de la tarjeta.
+  final Widget? bottomPanel;
   const ActiveRequestsCard({
     super.key,
     required this.service,
     required this.onOpenMain,
     required this.onChanged,
     required this.fallback,
+    this.bottomPanel,
   });
 
   @override
@@ -215,12 +218,7 @@ class _ActiveRequestsCardState extends State<ActiveRequestsCard> {
     if (!_enabled || _trips.isEmpty) return widget.fallback;
     final theme = Theme.of(context);
     final one = _trips.length == 1;
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: SafeArea(
-        top: false,
-        minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-        child: Material(
+    final card = Material(
           elevation: 8,
           color: theme.colorScheme.surface,
           borderRadius: BorderRadius.circular(22),
@@ -270,7 +268,30 @@ class _ActiveRequestsCardState extends State<ActiveRequestsCard> {
               ]),
             ),
           ),
+        );
+    final panel = widget.bottomPanel;
+    if (panel == null) {
+      return Align(
+        alignment: Alignment.bottomCenter,
+        child: SafeArea(
+          top: false,
+          minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+          child: card,
         ),
+      );
+    }
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+            child: card,
+          ),
+          panel,
+        ],
       ),
     );
   }
