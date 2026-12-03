@@ -6936,7 +6936,21 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                       routeConfirmed))
                 if (!initialLoading && data != null && destination == null)
                   PassengerContentSheet(
-                    child: _buildPassengerBottomPanel(null, data),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Barra de la promoción de fidelidad, arriba de la tarjeta y
+                        // sobre el mapa (interruptor del panel:
+                        // app_settings.passenger_home_loyalty_bar_enabled).
+                        if (runtimeSettings['passenger_home_loyalty_bar_enabled'] ==
+                            true)
+                          const Padding(
+                            padding: EdgeInsets.fromLTRB(14, 0, 14, 8),
+                            child: _LoyaltyHomeBar(floating: true),
+                          ),
+                        _buildPassengerBottomPanel(null, data),
+                      ],
+                    ),
                   )
                 else
                 DraggableScrollableSheet(
@@ -7637,12 +7651,6 @@ class _PassengerBottomPanel extends StatelessWidget {
               serviceType: 'ride',
               onTap: onDestination,
             ),
-            // Barra de avance de la promoción de fidelidad (interruptor del panel:
-            // app_settings.passenger_home_loyalty_bar_enabled).
-            if (settings['passenger_home_loyalty_bar_enabled'] == true) ...[
-              const SizedBox(height: 10),
-              const _LoyaltyHomeBar(),
-            ],
             PassengerAdSlot(
               service: data.service,
               zoneId: zoneId,
@@ -15044,7 +15052,9 @@ class _HomeDestinationSearch extends StatelessWidget {
 /// Barra de avance en el inicio: «Te faltan N viajes para tu viaje gratis».
 /// Se oculta sola si no hay promoción de fidelidad activa o no se puede leer.
 class _LoyaltyHomeBar extends StatefulWidget {
-  const _LoyaltyHomeBar();
+  /// `floating`: va sobre el mapa, con fondo translúcido en vez de tarjeta sólida.
+  final bool floating;
+  const _LoyaltyHomeBar({this.floating = false});
 
   @override
   State<_LoyaltyHomeBar> createState() => _LoyaltyHomeBarState();
@@ -15088,7 +15098,9 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
     final subtitle = available
         ? 'Úsalo en tu próximo viaje con el icono del cupón'
         : 'Llevas $done de $threshold viajes pagados';
-    return InkWell(
+    final floating = widget.floating;
+    final dark = _riderHomeDark(context);
+    final bar = InkWell(
       borderRadius: BorderRadius.circular(18),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const BenefitsPage()),
@@ -15096,9 +15108,11 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
         decoration: BoxDecoration(
-          color: accent.withValues(alpha: .08),
+          color: floating
+              ? (dark ? const Color(0x66000000) : const Color(0x59FFFFFF))
+              : accent.withValues(alpha: .08),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: accent.withValues(alpha: .35)),
+          border: Border.all(color: accent.withValues(alpha: floating ? .5 : .35)),
         ),
         child: Row(
           children: [
@@ -15158,6 +15172,14 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
             Icon(Icons.chevron_right_rounded, color: _riderMuted(context)),
           ],
         ),
+      ),
+    );
+    if (!floating) return bar;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: BackdropFilter(
+        filter: dui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: Material(type: MaterialType.transparency, child: bar),
       ),
     );
   }
