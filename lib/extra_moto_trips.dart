@@ -160,9 +160,13 @@ class ActiveRequestsCard extends StatefulWidget {
 }
 
 class _ActiveRequestsCardState extends State<ActiveRequestsCard> {
+  // Se recuerda el último resultado para que la tarjeta no parpadee con la
+  // barra antigua cada vez que se vuelve al inicio.
+  static bool _lastEnabled = false;
+  static List<Map<String, dynamic>> _lastTrips = const [];
   Timer? _timer;
-  bool _enabled = false;
-  List<Map<String, dynamic>> _trips = const [];
+  bool _enabled = _lastEnabled;
+  List<Map<String, dynamic>> _trips = _lastTrips;
 
   @override
   void initState() {
@@ -187,6 +191,8 @@ class _ActiveRequestsCardState extends State<ActiveRequestsCard> {
         setState(() {
           _enabled = on;
           _trips = trips;
+          _lastEnabled = on;
+          _lastTrips = trips;
         });
       }
     } catch (_) {

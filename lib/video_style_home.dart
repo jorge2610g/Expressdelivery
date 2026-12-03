@@ -3340,7 +3340,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     if (!_pickupFromGps && pickup != null) {
       final point = LatLng(pickup!.latitude, pickup!.longitude);
       setState(() {
-        passengerFlowMinimized = false;
+        passengerFlowMinimized = _composingExtraTrip;
         destination = null;
         routeConfirmed = false;
         scheduledFor = null;
@@ -3360,7 +3360,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
     final point = current;
     setState(() {
-      passengerFlowMinimized = false;
+      passengerFlowMinimized = _composingExtraTrip;
       destination = null;
       routeConfirmed = false;
       scheduledFor = null;
@@ -3414,6 +3414,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       unawaited(_locate(resetPickupToGps: true));
     }
   }
+
+  /// «Varios mototaxis»: con un viaje en curso, pedir otro desde el inicio no
+  /// debe devolver la pantalla al viaje anterior.
+  bool get _composingExtraTrip =>
+      extraTripsAllowLeave && cachedData?.activeTrip != null;
 
   void _restorePassengerFlow() {
     setState(() => passengerFlowMinimized = false);
@@ -3669,7 +3674,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     );
     if (result == null || !mounted) return;
     setState(() {
-      passengerFlowMinimized = false;
+      passengerFlowMinimized = _composingExtraTrip;
       destination = result;
       routeConfirmed = false;
     });
@@ -3924,7 +3929,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     final lng = asDouble(row['longitude']);
     if (lat == null || lng == null) return;
     setState(() {
-      passengerFlowMinimized = false;
+      passengerFlowMinimized = _composingExtraTrip;
       destination = PickedLocation(
         label: row['address']?.toString() ??
             row['label']?.toString() ??
