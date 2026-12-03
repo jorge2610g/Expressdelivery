@@ -37,7 +37,8 @@ Future<bool> payExtraTripShortfall(
     final ok = await showDialog<bool>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
+      builder: (dialogContext) => _QrWithSearchingBeneath(
+        dialog: AlertDialog(
         title: const Text('Pago del segundo mototaxi (Prueba)'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           Container(
@@ -67,6 +68,7 @@ Future<bool> payExtraTripShortfall(
             child: const Text('Simular pago'),
           ),
         ],
+        ),
       ),
     );
     if (ok != true) return false;
@@ -79,15 +81,71 @@ Future<bool> payExtraTripShortfall(
   await showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => DriverWalletGatewayDialog(
-      service: service,
-      checkout: checkout,
-      onApproved: () {
-        approved = true;
-      },
+    builder: (_) => _QrWithSearchingBeneath(
+      dialog: DriverWalletGatewayDialog(
+        service: service,
+        checkout: checkout,
+        onApproved: () {
+          approved = true;
+        },
+      ),
     ),
   );
   return approved;
+}
+
+/// El QR de pago arriba y, debajo, el aviso «Buscando conductores…». Al
+/// confirmarse el pago se cierra el QR y la búsqueda sigue en pantalla.
+class _QrWithSearchingBeneath extends StatelessWidget {
+  final Widget dialog;
+  const _QrWithSearchingBeneath({required this.dialog});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      type: MaterialType.transparency,
+      child: SafeArea(
+        child: Center(
+          child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(child: dialog),
+                Container(
+                  margin: const EdgeInsets.fromLTRB(24, 10, 24, 0),
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.surface,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(strokeWidth: 3),
+                    ),
+                    const SizedBox(width: 12),
+                    Flexible(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text('Buscando conductores…',
+                              style: theme.textTheme.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w900)),
+                          Text('Se publica apenas se confirme el pago.',
+                              style: theme.textTheme.bodySmall),
+                        ],
+                      ),
+                    ),
+                  ]),
+                ),
+              ],
+            ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Ejecuta la creación de un viaje; si el servidor pide pagar un viaje adicional
