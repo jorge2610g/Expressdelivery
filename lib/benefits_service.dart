@@ -80,6 +80,30 @@ class BenefitsService {
     return Map<String, dynamic>.from(raw);
   }
 
+  /// Cupones que el pasajero puede usar ahora (los de aplicación automática y los suyos),
+  /// validados por el servidor. Lista vacía si el interruptor del panel está apagado.
+  Future<List<Map<String, dynamic>>> availableCoupons({
+    required double latitude,
+    required double longitude,
+    required String category,
+    required num fare,
+    required String paymentMethod,
+  }) async {
+    final raw = await supabase.rpc('available_coupons_v1', params: {
+      'p_channel': ExpressRuntimeChannel.name,
+      'p_lat': latitude,
+      'p_lng': longitude,
+      'p_category': category,
+      'p_fare': fare,
+      'p_payment_method': paymentMethod,
+    });
+    if (raw is! List) return const [];
+    return raw
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
+  }
+
   /// Cupón de «solo primer viaje» que el pasajero puede usar ahora, validado por el servidor
   /// con las mismas reglas que un código escrito a mano. {valid:false} si no hay ninguno.
   Future<Map<String, dynamic>> autoFirstTripCoupon({
