@@ -1225,6 +1225,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   DateTime? lastPassengerCameraMoveAt;
 
   LatLng? current;
+  // Banner arriba del mapa (interruptor passenger_home_top_banner_enabled).
+  bool _homeTopBannerActive = false;
+  double _homeBannerBottom = 0;
+  double _homeSheetHeight = 0;
   PickedLocation? pickup;
   // True while the origin is the automatic GPS point ("Mi ubicación actual").
   // That point must follow the fresh fix; a manually chosen origin never does.
@@ -2958,17 +2962,42 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   void _centerPassengerMap(LatLng point, double zoom) {
     if (!mounted) return;
     final size = MediaQuery.sizeOf(context);
-    final occluded = sheetController.isAttached
-        ? sheetController.size * size.height
-        : _rideChooserSheetFraction(context) * size.height;
+    final topBanner = _homeTopBannerActive && _homeSheetHeight > 0;
+    final occluded = topBanner
+        ? _homeSheetHeight + 8
+        : sheetController.isAttached
+            ? sheetController.size * size.height
+            : _rideChooserSheetFraction(context) * size.height;
     final offset = visibleAreaCenterOffset(
       viewportHeight: size.height,
-      topInset: MediaQuery.paddingOf(context).top + 72,
+      topInset: topBanner
+          ? math.max(MediaQuery.paddingOf(context).top + 8,
+              _homeBannerBottom + 8)
+          : MediaQuery.paddingOf(context).top + 72,
       bottomOccludedHeight: occluded,
     );
     try {
       mapController.move(point, zoom, offset: offset);
     } catch (_) {}
+  }
+
+  /// Vuelve a encuadrar el mapa cuando cambia el alto del banner o de la
+  /// tarjeta (por ejemplo al achicarla deslizando).
+  void _onHomeLayoutChanged({double? bannerBottom, double? sheetHeight}) {
+    var changed = false;
+    if (bannerBottom != null && (bannerBottom - _homeBannerBottom).abs() > 1) {
+      _homeBannerBottom = bannerBottom;
+      changed = true;
+    }
+    if (sheetHeight != null && (sheetHeight - _homeSheetHeight).abs() > 1) {
+      _homeSheetHeight = sheetHeight;
+      changed = true;
+    }
+    if (!changed || !mounted || !_homeTopBannerActive) return;
+    final point = pickup != null
+        ? LatLng(pickup!.latitude, pickup!.longitude)
+        : current;
+    if (point != null) _centerPassengerMap(point, passengerMapZoom);
   }
 
   Map<String, dynamic> _retainNewerPassengerDriverLocation(
@@ -6207,6 +6236,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     _PassengerStateData data,
   ) {
     return _PassengerBottomPanel(
+                      topBannerOnMap: _homeTopBannerActive,
                       homeFold: runtimeSettings[
                                   'passenger_home_sheet_collapsible_enabled'] ==
                               true
@@ -6881,6 +6911,29 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           }
         }
 
+        // Banner arriba del mapa, botones abajo y mapa encuadrado (interruptor
+        // del panel: app_settings.passenger_home_top_banner_enabled). Solo en el
+        // inicio, sin viaje ni flujo en curso.
+        final homeTopBanner =
+            runtimeSettings['passenger_home_top_banner_enabled'] == true &&
+                !initialLoading &&
+                destination == null &&
+                data.openRide == null &&
+                data.activeTrip == null &&
+                data.activeDelivery == null &&
+                effectivePassengerOffers.isEmpty &&
+                !hasActivePassengerService &&
+                !effectivePassengerFlowMinimized &&
+                !(compactSearching || submittingRide) &&
+                !passengerFlowActive;
+        if (homeTopBanner != _homeTopBannerActive) {
+          _homeTopBannerActive = homeTopBanner;
+          if (!homeTopBanner) {
+            _homeBannerBottom = 0;
+            _homeSheetHeight = 0;
+          }
+        }
+
         return Scaffold(
           body: Stack(
             children: [
@@ -7033,16 +7086,50 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        // Barra de la promoción de fidelidad, arriba de la tarjeta y
-                        // sobre el mapa (interruptor del panel:
-                        // app_settings.passenger_home_loyalty_bar_enabled).
-                        if (runtimeSettings['passenger_home_loyalty_bar_enabled'] ==
-                            true)
-                          const Padding(
-                            padding: EdgeInsets.fromLTRB(14, 0, 14, 8),
-                            child: _LoyaltyHomeBar(floating: true),
+                        // Menú y ubicación abajo, sobre el mapa, con el banner
+                        // arriba (passenger_home_top_banner_enabled).
+                        if (homeTopBanner)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                            child: Row(
+                              children: [
+                                _CircleButton(
+                                  icon: Icons.menu_rounded,
+                                  onPressed: _showPassengerMenu,
+                                ),
+                                const Spacer(),
+                                _CircleButton(
+                                  icon: routing
+                                      ? Icons.route_rounded
+                                      : Icons.my_location_rounded,
+                                  onPressed: () =>
+                                      _locate(resetPickupToGps: true),
+                                  busy: locating || routing,
+                                ),
+                              ],
+                            ),
                           ),
-                        _buildPassengerBottomPanel(null, data),
+                        _MeasureSize(
+                          enabled: homeTopBanner,
+                          onChange: (size) => _onHomeLayoutChanged(
+                              sheetHeight: size.height),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              // Barra de la promoción de fidelidad, arriba de la
+                              // tarjeta y sobre el mapa (interruptor del panel:
+                              // app_settings.passenger_home_loyalty_bar_enabled).
+                              if (runtimeSettings[
+                                      'passenger_home_loyalty_bar_enabled'] ==
+                                  true)
+                                const Padding(
+                                  padding: EdgeInsets.fromLTRB(14, 0, 14, 8),
+                                  child: _LoyaltyHomeBar(floating: true),
+                                ),
+                              _buildPassengerBottomPanel(null, data),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   )
@@ -7212,7 +7299,45 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
               // Place the small map controls LAST in the Stack so the
               // full-screen, transparent quote scroller cannot intercept
               // taps on Volver or the GPS button in Taxi / Envíos.
-              if (effectivePassengerOffers.isEmpty)
+              if (homeTopBanner)
+                Positioned(
+                  top: 0,
+                  left: 14,
+                  right: 14,
+                  child: SafeArea(
+                    bottom: false,
+                    child: _MeasureSize(
+                      enabled: true,
+                      onChange: (size) => _onHomeLayoutChanged(
+                        bannerBottom: MediaQuery.paddingOf(context).top +
+                            10 +
+                            size.height,
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: BorderRadius.circular(16),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x33000000),
+                                blurRadius: 10,
+                                offset: Offset(0, 3),
+                              ),
+                            ],
+                          ),
+                          child: PassengerAdSlot(
+                            service: data.service,
+                            zoneId: activeZone?['id']?.toString(),
+                            placement: 'taxi_home_top',
+                            compact: true,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              if (effectivePassengerOffers.isEmpty && !homeTopBanner)
                 Positioned(
                   top: 10,
                   left: 14,
@@ -7322,6 +7447,7 @@ class _PassengerInitialPanel extends StatelessWidget {
 }
 
 class _PassengerBottomPanel extends StatelessWidget {
+  final bool topBannerOnMap;
   final AnimationController? homeFold;
   final ScrollController? controller;
   final _PassengerStateData data;
@@ -7399,6 +7525,7 @@ class _PassengerBottomPanel extends StatelessWidget {
   final VoidCallback onSavedPlaces;
 
   const _PassengerBottomPanel({
+    this.topBannerOnMap = false,
     this.homeFold,
     required this.controller,
     required this.data,
@@ -7558,20 +7685,21 @@ class _PassengerBottomPanel extends StatelessWidget {
         if (destination == null && data.activeTrip == null &&
             data.activeDelivery == null && data.openRide == null) ...[
           if (homeFold != null) _HomeFoldHandle(open: homeFold!),
-          _HomeFoldBox(
-            open: homeFold,
-            child: Column(
-              children: [
-                PassengerAdSlot(
-                  service: data.service,
-                  zoneId: zoneId,
-                  placement: 'taxi_home_top',
-                  compact: true,
-                ),
-                const SizedBox(height: 8),
-              ],
+          if (!topBannerOnMap)
+            _HomeFoldBox(
+              open: homeFold,
+              child: Column(
+                children: [
+                  PassengerAdSlot(
+                    service: data.service,
+                    zoneId: zoneId,
+                    placement: 'taxi_home_top',
+                    compact: true,
+                  ),
+                  const SizedBox(height: 8),
+                ],
+              ),
             ),
-          ),
         ],
         if (data.pendingRating != null &&
             data.activeTrip == null &&
@@ -24488,4 +24616,57 @@ class _AppliedCouponBanner extends StatelessWidget {
       ),
     );
   }
+}
+
+
+/// Avisa del tamaño de su hijo cada vez que cambia (por ejemplo al achicar la
+/// tarjeta del inicio), para volver a encuadrar el mapa.
+class _MeasureSize extends StatefulWidget {
+  final bool enabled;
+  final ValueChanged<Size> onChange;
+  final Widget child;
+  const _MeasureSize({
+    required this.enabled,
+    required this.onChange,
+    required this.child,
+  });
+
+  @override
+  State<_MeasureSize> createState() => _MeasureSizeState();
+}
+
+class _MeasureSizeState extends State<_MeasureSize> {
+  final GlobalKey _key = GlobalKey();
+
+  void _report() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !widget.enabled) return;
+      final box = _key.currentContext?.findRenderObject();
+      if (box is RenderBox && box.hasSize) widget.onChange(box.size);
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _report();
+  }
+
+  @override
+  void didUpdateWidget(covariant _MeasureSize oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _report();
+  }
+
+  @override
+  Widget build(BuildContext context) => NotificationListener<
+          SizeChangedLayoutNotification>(
+        onNotification: (_) {
+          _report();
+          return false;
+        },
+        child: SizeChangedLayoutNotifier(
+          child: KeyedSubtree(key: _key, child: widget.child),
+        ),
+      );
 }
