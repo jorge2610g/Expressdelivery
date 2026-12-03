@@ -31,6 +31,7 @@ class ExtraMotoEntryButton extends StatefulWidget {
   final Future<String?> Function() countryCode;
   final Future<({LatLng center, double radiusKm})?> Function() searchZone;
   final VoidCallback onChanged;
+  final VoidCallback? onOpenMain;
   const ExtraMotoEntryButton({
     super.key,
     required this.service,
@@ -38,6 +39,7 @@ class ExtraMotoEntryButton extends StatefulWidget {
     required this.countryCode,
     required this.searchZone,
     required this.onChanged,
+    this.onOpenMain,
   });
 
   @override
@@ -47,13 +49,14 @@ class ExtraMotoEntryButton extends StatefulWidget {
 class _ExtraMotoEntryButtonState extends State<ExtraMotoEntryButton> {
   Timer? _timer;
   Map<String, dynamic>? _status;
+  List<Map<String, dynamic>> _trips = const [];
 
   @override
   void initState() {
     super.initState();
     unawaited(_load());
     _timer = Timer.periodic(
-      const Duration(seconds: 20),
+      const Duration(seconds: 10),
       (_) => unawaited(_load()),
     );
   }
@@ -67,7 +70,15 @@ class _ExtraMotoEntryButtonState extends State<ExtraMotoEntryButton> {
   Future<void> _load() async {
     try {
       final status = await widget.service.extraTripStatus();
-      if (mounted) setState(() => _status = status);
+      final trips = status['enabled'] == true
+          ? await widget.service.extraTrips()
+          : const <Map<String, dynamic>>[];
+      if (mounted) {
+        setState(() {
+          _status = status;
+          _trips = trips;
+        });
+      }
     } catch (_) {
       // Sin respuesta no se muestra el botón: la función sigue apagada para el pasajero.
     }
@@ -94,6 +105,32 @@ class _ExtraMotoEntryButtonState extends State<ExtraMotoEntryButton> {
     widget.onChanged();
   }
 
+  static const _colors = <Color>[
+    Color(0xFF1F3FAE),
+    Color(0xFFE4572E),
+    Color(0xFF7B3FE4),
+  ];
+
+  String _short(Map<String, dynamic> t) {
+    final status = t['status']?.toString() ?? '';
+    final name = (t['driver_name'] ?? '').toString();
+    switch (status) {
+      case 'searching':
+      case 'offers_received':
+        return 'Buscando conductor';
+      case 'driver_waiting':
+        return '${name.isEmpty ? 'Tu conductor' : name} ya llegó';
+      case 'driver_assigned':
+      case 'driver_arriving':
+        return '${name.isEmpty ? 'Conductor' : name} en camino';
+      case 'passenger_on_way':
+      case 'in_progress':
+        return '${name.isEmpty ? 'Conductor' : name} · en viaje';
+      default:
+        return name.isEmpty ? status : name;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final status = _status;
@@ -103,32 +140,91 @@ class _ExtraMotoEntryButtonState extends State<ExtraMotoEntryButton> {
     final active = (status['active_count'] as num?)?.toInt() ?? 0;
     final canMore = status['can_request_more'] == true;
     if (active < 1) return const SizedBox.shrink();
-    return Material(
-      elevation: 6,
-      color: Theme.of(context).colorScheme.primary,
-      borderRadius: BorderRadius.circular(22),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(22),
-        onTap: _open,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(
-              canMore ? Icons.add_circle_outline : Icons.list_alt_rounded,
-              size: 18,
-              color: Theme.of(context).colorScheme.onPrimary,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              canMore ? 'Taxista extra' : 'Mis viajes ($active)',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.onPrimary,
-                fontWeight: FontWeight.w800,
+    final theme = Theme.of(context);
+    Widget chip({
+      required Color color,
+      required IconData icon,
+      required String title,
+      String? subtitle,
+      required VoidCallback onTap,
+    }) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 6),
+        child: Material(
+          elevation: 5,
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: onTap,
+            child: Container(
+              constraints: const BoxConstraints(maxWidth: 230),
+              padding: const EdgeInsets.fromLTRB(8, 7, 12, 7),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border(left: BorderSide(color: color, width: 5)),
               ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                CircleAvatar(
+                  radius: 14,
+                  backgroundColor: color,
+                  child: Icon(icon, size: 16, color: Colors.white),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w800, fontSize: 12.5)),
+                      if (subtitle != null)
+                        Text(subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: theme.textTheme.bodySmall
+                                ?.copyWith(fontSize: 11)),
+                    ],
+                  ),
+                ),
+              ]),
             ),
-          ]),
+          ),
         ),
-      ),
+      );
+    }
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        for (var i = 0; i < _trips.length && i < 3; i++)
+          chip(
+            color: _colors[i % _colors.length],
+            icon: Icons.two_wheeler_rounded,
+            title: 'Viaje ${i + 1}',
+            subtitle: _short(_trips[i]),
+            onTap: () {
+              if (_trips[i]['extra_trip'] != true &&
+                  widget.onOpenMain != null) {
+                widget.onOpenMain!();
+              } else {
+                unawaited(_open());
+              }
+            },
+          ),
+        if (canMore)
+          chip(
+            color: theme.colorScheme.primary,
+            icon: Icons.add_rounded,
+            title: 'Taxista extra',
+            subtitle: 'Mismo viaje',
+            onTap: _open,
+          ),
+      ],
     );
   }
 }
