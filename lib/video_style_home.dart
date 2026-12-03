@@ -16216,7 +16216,6 @@ class _RideListCardState extends State<_RideListCard>
       if (p.routeDistanceKm != null && p.routeDurationMinutes != null)
         _glass(
           context,
-          onTap: p.onReviewRoute,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -16230,8 +16229,21 @@ class _RideListCardState extends State<_RideListCard>
                 const SizedBox(width: 6),
                 Text('· Llegada ' + _clock(arrival)),
               ],
+            ],
+          ),
+        ),
+      // El lápiz solo no se entendía: ahora dice qué hace.
+      if (p.routeDistanceKm != null && p.routeDurationMinutes != null)
+        _glass(
+          context,
+          onTap: p.onReviewRoute,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.edit_location_alt_rounded,
+                  size: 14, color: expressBlue),
               const SizedBox(width: 5),
-              Icon(Icons.edit_rounded, size: 12, color: _riderMuted(context)),
+              Text('Cambiar ruta', style: TextStyle(color: expressBlue)),
             ],
           ),
         ),
