@@ -1405,6 +1405,25 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   bool? lastReportedPassengerFlowActive;
   bool? lastReportedTripNavigationLock;
   bool passengerFlowMinimized = false;
+  // Con «Varios mototaxis a la vez» encendido para esta cuenta, el pasajero puede
+  // salir del viaje en curso (sin candado) para pedir otro mototaxi.
+  bool extraTripsAllowLeave = false;
+  DateTime? _extraTripsFlagCheckedAt;
+
+  Future<void> _loadExtraTripsFlag() async {
+    final last = _extraTripsFlagCheckedAt;
+    if (last != null && DateTime.now().difference(last).inSeconds < 15) return;
+    _extraTripsFlagCheckedAt = DateTime.now();
+    try {
+      final status = await widget.service.extraTripStatus();
+      final on = status['enabled'] == true;
+      if (mounted && on != extraTripsAllowLeave) {
+        setState(() => extraTripsAllowLeave = on);
+      }
+    } catch (_) {
+      // Sin respuesta se conserva el comportamiento de siempre (con candado).
+    }
+  }
   bool quoting = false;
   bool fareManuallyEdited = false;
   bool routeConfirmed = false;
@@ -1564,6 +1583,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     } else {
       homeFuture = _load(++loadRevision);
     }
+    unawaited(_loadExtraTripsFlag());
 
     _locate();
     _startPassengerMapFollow();
@@ -2831,6 +2851,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   }
 
   void _refreshHome() {
+    unawaited(_loadExtraTripsFlag());
     if (homeRefreshInFlight) {
       homeRefreshQueued = true;
       return;
@@ -3297,6 +3318,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
   bool _passengerTripNavigationLocked(Map<String, dynamic>? trip) {
     if (trip == null) return false;
+    if (extraTripsAllowLeave) return false;
     return const <String>{
       'driver_assigned',
       'driver_arriving',
