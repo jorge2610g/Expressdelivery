@@ -8,7 +8,8 @@ void main() {
     // map Stack than the back arrow and swallowed taps on the arrow.
     final source = File('lib/video_style_home.dart').readAsStringSync();
     final chooser = source.indexOf('// The Taxi / Envíos chooser must size');
-    final topBar = source.indexOf('if (effectivePassengerOffers.isEmpty)\n'
+    final topBar = source.indexOf(
+        'if (effectivePassengerOffers.isEmpty && !homeTopBanner)\n'
         '                Positioned(\n'
         '                  top: 10,');
     expect(chooser, greaterThanOrEqualTo(0));
