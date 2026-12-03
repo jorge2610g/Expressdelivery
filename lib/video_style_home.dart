@@ -7942,7 +7942,7 @@ class _PassengerBottomPanel extends StatelessWidget {
             ),
             const SizedBox(height: 2),
             Align(
-              alignment: Alignment.centerLeft,
+              alignment: Alignment.center,
               child: Text(
                 '¿A dónde vas?',
                 textAlign: TextAlign.center,
