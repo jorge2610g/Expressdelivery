@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'cancellation_fee_confirmation.dart';
@@ -472,6 +473,152 @@ class _ExtraMotoTripsPageState extends State<ExtraMotoTripsPage> {
     }
   }
 
+  static const _driverColors = <Color>[
+    Color(0xFF1F3FAE),
+    Color(0xFFE4572E),
+    Color(0xFF7B3FE4),
+  ];
+
+  Widget _tripsMap() {
+    final t = _template;
+    if (t == null) return const SizedBox.shrink();
+    final from = _loc(t, 'pickup');
+    final to = _loc(t, 'destination');
+    if (from == null || to == null) return const SizedBox.shrink();
+    final a = LatLng(from.latitude, from.longitude);
+    final b = LatLng(to.latitude, to.longitude);
+    final markers = <Marker>[
+      Marker(
+        point: a,
+        width: 40,
+        height: 40,
+        child: const Icon(Icons.my_location_rounded,
+            color: Color(0xFF22A559), size: 30),
+      ),
+      Marker(
+        point: b,
+        width: 40,
+        height: 40,
+        child: const Icon(Icons.location_on_rounded,
+            color: Color(0xFFEF4444), size: 34),
+      ),
+    ];
+    final points = <LatLng>[a, b];
+    for (var i = 0; i < _trips.length; i++) {
+      final lat = _asNum(_trips[i]['driver_latitude']);
+      final lng = _asNum(_trips[i]['driver_longitude']);
+      if (lat == null || lng == null) continue;
+      final p = LatLng(lat, lng);
+      points.add(p);
+      markers.add(Marker(
+        point: p,
+        width: 38,
+        height: 38,
+        child: Container(
+          decoration: BoxDecoration(
+            color: _driverColors[i % _driverColors.length],
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 2),
+          ),
+          child: const Icon(Icons.two_wheeler_rounded,
+              color: Colors.white, size: 20),
+        ),
+      ));
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(22),
+      child: SizedBox(
+        height: 210,
+        child: FlutterMap(
+          options: MapOptions(
+            initialCameraFit: CameraFit.coordinates(
+              coordinates: points,
+              padding: const EdgeInsets.all(40),
+              maxZoom: 16,
+            ),
+            interactionOptions: const InteractionOptions(
+              flags: InteractiveFlag.pinchZoom | InteractiveFlag.drag,
+            ),
+          ),
+          children: [
+            const ExpressBaseTileLayer(),
+            const ExpressMapAttribution(),
+            PolylineLayer(polylines: [
+              Polyline(points: [a, b], strokeWidth: 4, color: const Color(0xFF22A559)),
+            ]),
+            MarkerLayer(markers: markers),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _driverCard(Map<String, dynamic> trip, int index) {
+    final theme = Theme.of(context);
+    final color = _driverColors[index % _driverColors.length];
+    final status = trip['status']?.toString() ?? '';
+    final prepaid = trip['extra_trip'] == true;
+    final name = (trip['driver_name'] ?? '').toString();
+    final vehicle = (trip['vehicle_summary'] ?? '').toString();
+    final fare = _asNum(trip['fare']);
+    final currency = (trip['currency'] ?? _currency).toString();
+    final searching = status == 'searching' || status == 'offers_received';
+    final title = searching
+        ? 'Buscando conductor…'
+        : switch (status) {
+            'driver_waiting' => '${name.isEmpty ? 'Tu conductor' : name} ya llegó',
+            'driver_assigned' ||
+            'driver_arriving' =>
+              '${name.isEmpty ? 'Tu conductor' : name} viene en camino',
+            _ => name.isEmpty ? _statusLabel(status) : name,
+          };
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: color.withValues(alpha: 0.45), width: 1.5),
+      ),
+      child: Row(children: [
+        CircleAvatar(
+          backgroundColor: color,
+          child: const Icon(Icons.two_wheeler_rounded, color: Colors.white),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(title,
+                style: theme.textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w900)),
+            Text([
+              _extraMotoServices[trip['category']] ?? '${trip['category']}',
+              if (vehicle.isNotEmpty) vehicle,
+              _statusLabel(status),
+            ].join(' · '),
+                style: theme.textTheme.bodySmall),
+            const SizedBox(height: 4),
+            Text(
+              prepaid
+                  ? '✓ Viaje pagado · no pagas nada'
+                  : (fare == null
+                      ? 'Se cobra al finalizar'
+                      : 'Tienes que pagar: $currency ${fare.toStringAsFixed(2)}'),
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                color: prepaid ? const Color(0xFF14A05A) : theme.colorScheme.primary,
+              ),
+            ),
+          ]),
+        ),
+        TextButton(
+          onPressed: _busy ? null : () => _cancel(trip),
+          child: const Text('Cancelar'),
+        ),
+      ]),
+    );
+  }
+
   String _statusLabel(String status) {
     switch (status) {
       case 'searching':
@@ -511,37 +658,18 @@ class _ExtraMotoTripsPageState extends State<ExtraMotoTripsPage> {
                     'Pedir más de un mototaxi no está disponible por ahora.',
                   ),
                 if (enabled) ...[
-                  Text('Tus viajes activos (${_trips.length} de $max)',
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w800)),
-                  const SizedBox(height: 8),
                   if (_trips.isEmpty)
-                    const Text('No tienes viajes activos.'),
-                  for (final trip in _trips)
-                    Card(
-                      child: ListTile(
-                        title: Text(
-                          '${_extraMotoServices[trip['category']] ?? trip['category']}'
-                          ' · ${_statusLabel(trip['status']?.toString() ?? '')}',
-                        ),
-                        subtitle: Text([
-                          if ((trip['destination_address'] ?? '')
-                              .toString()
-                              .isNotEmpty)
-                            'Destino: ${trip['destination_address']}',
-                          if ((trip['driver_name'] ?? '').toString().isNotEmpty)
-                            'Conductor: ${trip['driver_name']}'
-                                '${(trip['vehicle_summary'] ?? '').toString().isNotEmpty ? ' · ${trip['vehicle_summary']}' : ''}',
-                          if (trip['extra_trip'] == true)
-                            'Viaje adicional pagado por QR',
-                        ].join('\n')),
-                        isThreeLine: true,
-                        trailing: TextButton(
-                          onPressed: _busy ? null : () => _cancel(trip),
-                          child: const Text('Cancelar'),
-                        ),
-                      ),
-                    ),
+                    const Text('No tienes viajes activos.')
+                  else ...[
+                    _tripsMap(),
+                    const SizedBox(height: 12),
+                    Text('Tus conductores (${_trips.length} de $max)',
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 8),
+                    for (var i = 0; i < _trips.length; i++)
+                      _driverCard(_trips[i], i),
+                  ],
                   const SizedBox(height: 20),
                   Text('Solicitar un taxista extra',
                       style: theme.textTheme.titleMedium
