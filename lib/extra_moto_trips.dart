@@ -23,42 +23,149 @@ double? _asNum(Object? v) {
   return double.tryParse(v?.toString() ?? '');
 }
 
-/// Botón flotante del inicio: aparece solo si el interruptor está encendido y
-/// el pasajero ya tiene un viaje o una solicitud activa.
-class ExtraMotoEntryButton extends StatefulWidget {
+/// Paga por QR (o simula el pago en cuentas de Prueba) lo que falta en la
+/// billetera para un viaje adicional. Devuelve true si el pago se confirmó.
+Future<bool> payExtraTripShortfall(
+  BuildContext context,
+  ExpressService service,
+  double amount,
+  String currency,
+) async {
+  final status = await service.extraTripStatus(amount: amount);
+  if (!context.mounted) return false;
+  if (status['simulated_payment'] == true) {
+    final ok = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Pago del segundo mototaxi (Prueba)'),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            width: 150,
+            height: 150,
+            color: Colors.white,
+            alignment: Alignment.center,
+            child: const Icon(Icons.qr_code_2_rounded,
+                size: 120, color: Colors.black87),
+          ),
+          const SizedBox(height: 10),
+          Text('$currency ${amount.toStringAsFixed(2)}',
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 8),
+          const Text(
+            'Cuenta de Prueba: este pago es simulado y no mueve dinero real.',
+            textAlign: TextAlign.center,
+          ),
+        ]),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Simular pago'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return false;
+    await service.simulateExtraTripPrepay(amount);
+    return true;
+  }
+  final checkout = await service.createExtraTripPrepayGateway(amount);
+  if (!context.mounted) return false;
+  var approved = false;
+  await showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => DriverWalletGatewayDialog(
+      service: service,
+      checkout: checkout,
+      onApproved: () {
+        approved = true;
+      },
+    ),
+  );
+  return approved;
+}
+
+/// Ejecuta la creación de un viaje; si el servidor pide pagar un viaje adicional
+/// por adelantado (error EXTRA_PREPAY), cobra la diferencia y reintenta.
+/// Lanza [ExtraPrepayCancelled] si el pasajero no completa el pago.
+class ExtraPrepayCancelled implements Exception {
+  const ExtraPrepayCancelled();
+}
+
+Future<T> runWithExtraPrepay<T>(
+  BuildContext context,
+  ExpressService service,
+  Future<T> Function() create, {
+  String currency = '',
+}) async {
+  for (var attempt = 0;; attempt++) {
+    try {
+      return await create();
+    } catch (e) {
+      final m = RegExp(r'EXTRA_PREPAY:([0-9]+(?:\.[0-9]+)?)').firstMatch(e.toString());
+      if (m == null || attempt >= 2 || !context.mounted) rethrow;
+      final amount = double.tryParse(m.group(1) ?? '');
+      if (amount == null || amount <= 0) rethrow;
+      final paid = await payExtraTripShortfall(context, service, amount, currency);
+      if (!paid) throw const ExtraPrepayCancelled();
+    }
+  }
+}
+
+String _tripStatusShort(Map<String, dynamic> t) {
+  final status = t['status']?.toString() ?? '';
+  final name = (t['driver_name'] ?? '').toString();
+  switch (status) {
+    case 'searching':
+    case 'offers_received':
+      return 'Buscando conductor';
+    case 'driver_waiting':
+      return '${name.isEmpty ? 'Tu conductor' : name} ya llegó';
+    case 'driver_assigned':
+    case 'driver_arriving':
+      return '${name.isEmpty ? 'Conductor' : name} en camino';
+    case 'passenger_on_way':
+    case 'in_progress':
+      return '${name.isEmpty ? 'Conductor' : name} · en viaje';
+    default:
+      return name.isEmpty ? status : name;
+  }
+}
+
+/// Tarjeta sobre el panel del inicio: «N solicitudes activas». Con el
+/// interruptor apagado (o sin viajes) muestra [fallback].
+class ActiveRequestsCard extends StatefulWidget {
   final ExpressService service;
-  final PickedLocation? Function() pickup;
-  final Future<String?> Function() countryCode;
-  final Future<({LatLng center, double radiusKm})?> Function() searchZone;
+  final VoidCallback onOpenMain;
   final VoidCallback onChanged;
-  final VoidCallback? onOpenMain;
-  const ExtraMotoEntryButton({
+  final Widget fallback;
+  const ActiveRequestsCard({
     super.key,
     required this.service,
-    required this.pickup,
-    required this.countryCode,
-    required this.searchZone,
+    required this.onOpenMain,
     required this.onChanged,
-    this.onOpenMain,
+    required this.fallback,
   });
 
   @override
-  State<ExtraMotoEntryButton> createState() => _ExtraMotoEntryButtonState();
+  State<ActiveRequestsCard> createState() => _ActiveRequestsCardState();
 }
 
-class _ExtraMotoEntryButtonState extends State<ExtraMotoEntryButton> {
+class _ActiveRequestsCardState extends State<ActiveRequestsCard> {
   Timer? _timer;
-  Map<String, dynamic>? _status;
+  bool _enabled = false;
   List<Map<String, dynamic>> _trips = const [];
 
   @override
   void initState() {
     super.initState();
     unawaited(_load());
-    _timer = Timer.periodic(
-      const Duration(seconds: 10),
-      (_) => unawaited(_load()),
-    );
+    _timer = Timer.periodic(const Duration(seconds: 10), (_) => unawaited(_load()));
   }
 
   @override
@@ -70,33 +177,31 @@ class _ExtraMotoEntryButtonState extends State<ExtraMotoEntryButton> {
   Future<void> _load() async {
     try {
       final status = await widget.service.extraTripStatus();
-      final trips = status['enabled'] == true
-          ? await widget.service.extraTrips()
-          : const <Map<String, dynamic>>[];
+      final on = status['enabled'] == true;
+      final trips =
+          on ? await widget.service.extraTrips() : const <Map<String, dynamic>>[];
       if (mounted) {
         setState(() {
-          _status = status;
+          _enabled = on;
           _trips = trips;
         });
       }
     } catch (_) {
-      // Sin respuesta no se muestra el botón: la función sigue apagada para el pasajero.
+      // Sin respuesta se conserva la tarjeta de siempre.
     }
   }
 
   Future<void> _open() async {
-    final zone = await widget.searchZone();
-    final country = await widget.countryCode();
-    if (!mounted) return;
+    if (_trips.length == 1) {
+      widget.onOpenMain();
+      return;
+    }
     await Navigator.push<void>(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => ExtraMotoTripsPage(
+        builder: (_) => ActiveRequestsPage(
           service: widget.service,
-          pickup: widget.pickup(),
-          countryCode: country,
-          zoneCenter: zone?.center,
-          zoneRadiusKm: zone?.radiusKm,
+          onOpenMain: widget.onOpenMain,
         ),
       ),
     );
@@ -105,126 +210,207 @@ class _ExtraMotoEntryButtonState extends State<ExtraMotoEntryButton> {
     widget.onChanged();
   }
 
-  static const _colors = <Color>[
-    Color(0xFF1F3FAE),
-    Color(0xFFE4572E),
-    Color(0xFF7B3FE4),
-  ];
+  @override
+  Widget build(BuildContext context) {
+    if (!_enabled || _trips.isEmpty) return widget.fallback;
+    final theme = Theme.of(context);
+    final one = _trips.length == 1;
+    return Align(
+      alignment: Alignment.bottomCenter,
+      child: SafeArea(
+        top: false,
+        minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+        child: Material(
+          elevation: 8,
+          color: theme.colorScheme.surface,
+          borderRadius: BorderRadius.circular(22),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(22),
+            onTap: _open,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+              child: Row(children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(
+                    color: theme.colorScheme.primary.withValues(alpha: .12),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(Icons.two_wheeler_rounded,
+                      color: theme.colorScheme.primary),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        one
+                            ? _tripStatusShort(_trips.first)
+                            : '${_trips.length} solicitudes activas',
+                        style: TextStyle(
+                          color: theme.colorScheme.primary,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      Text(
+                        one
+                            ? (_trips.first['destination_address'] ?? '').toString()
+                            : 'Toca para ver cada viaje',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(Icons.chevron_right_rounded),
+              ]),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
-  String _short(Map<String, dynamic> t) {
-    final status = t['status']?.toString() ?? '';
-    final name = (t['driver_name'] ?? '').toString();
-    switch (status) {
-      case 'searching':
-      case 'offers_received':
-        return 'Buscando conductor';
-      case 'driver_waiting':
-        return '${name.isEmpty ? 'Tu conductor' : name} ya llegó';
-      case 'driver_assigned':
-      case 'driver_arriving':
-        return '${name.isEmpty ? 'Conductor' : name} en camino';
-      case 'passenger_on_way':
-      case 'in_progress':
-        return '${name.isEmpty ? 'Conductor' : name} · en viaje';
-      default:
-        return name.isEmpty ? status : name;
+/// Lista «Solicitudes activas»: una tarjeta por viaje para saltar de uno a otro.
+class ActiveRequestsPage extends StatefulWidget {
+  final ExpressService service;
+  final VoidCallback onOpenMain;
+  const ActiveRequestsPage({
+    super.key,
+    required this.service,
+    required this.onOpenMain,
+  });
+
+  @override
+  State<ActiveRequestsPage> createState() => _ActiveRequestsPageState();
+}
+
+class _ActiveRequestsPageState extends State<ActiveRequestsPage> {
+  Timer? _timer;
+  List<Map<String, dynamic>> _trips = const [];
+  bool _loaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+    _timer = Timer.periodic(const Duration(seconds: 8), (_) => unawaited(_load()));
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    try {
+      final trips = await widget.service.extraTrips();
+      if (mounted) {
+        setState(() {
+          _trips = trips;
+          _loaded = true;
+        });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _loaded = true);
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final status = _status;
-    if (status == null || status['enabled'] != true) {
-      return const SizedBox.shrink();
-    }
-    final active = (status['active_count'] as num?)?.toInt() ?? 0;
-    final canMore = status['can_request_more'] == true;
-    if (active < 1) return const SizedBox.shrink();
     final theme = Theme.of(context);
-    Widget chip({
-      required Color color,
-      required IconData icon,
-      required String title,
-      String? subtitle,
-      required VoidCallback onTap,
-    }) {
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 6),
-        child: Material(
-          elevation: 5,
-          color: theme.colorScheme.surface,
-          borderRadius: BorderRadius.circular(16),
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: onTap,
-            child: Container(
-              constraints: const BoxConstraints(maxWidth: 230),
-              padding: const EdgeInsets.fromLTRB(8, 7, 12, 7),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(16),
-                border: Border(left: BorderSide(color: color, width: 5)),
-              ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                CircleAvatar(
-                  radius: 14,
-                  backgroundColor: color,
-                  child: Icon(icon, size: 16, color: Colors.white),
+    return Scaffold(
+      appBar: AppBar(title: const Text('Solicitudes activas')),
+      body: !_loaded
+          ? const Center(child: CircularProgressIndicator())
+          : _trips.isEmpty
+              ? const Center(child: Text('No tienes viajes activos.'))
+              : ListView(
+                  padding: const EdgeInsets.all(14),
+                  children: [
+                    for (var i = 0; i < _trips.length; i++)
+                      _item(theme, _trips[i], i),
+                  ],
                 ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w800, fontSize: 12.5)),
-                      if (subtitle != null)
-                        Text(subtitle,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall
-                                ?.copyWith(fontSize: 11)),
-                    ],
-                  ),
-                ),
-              ]),
-            ),
-          ),
-        ),
-      );
-    }
+    );
+  }
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.end,
-      children: [
-        for (var i = 0; i < _trips.length && i < 3; i++)
-          chip(
-            color: _colors[i % _colors.length],
-            icon: Icons.two_wheeler_rounded,
-            title: 'Viaje ${i + 1}',
-            subtitle: _short(_trips[i]),
-            onTap: () {
-              if (_trips[i]['extra_trip'] != true &&
-                  widget.onOpenMain != null) {
-                widget.onOpenMain!();
-              } else {
-                unawaited(_open());
-              }
-            },
-          ),
-        if (canMore)
-          chip(
-            color: theme.colorScheme.primary,
-            icon: Icons.add_rounded,
-            title: 'Taxista extra',
-            subtitle: 'Mismo viaje',
-            onTap: _open,
-          ),
-      ],
+  Widget _item(ThemeData theme, Map<String, dynamic> t, int i) {
+    final prepaid = t['extra_trip'] == true;
+    final fare = _asNum(t['fare']);
+    final currency = (t['currency'] ?? '').toString();
+    const colors = <Color>[Color(0xFF1F3FAE), Color(0xFFE4572E), Color(0xFF7B3FE4)];
+    final color = colors[i % colors.length];
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: color.withValues(alpha: .5), width: 1.5),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(18),
+        onTap: () async {
+          if (!prepaid) {
+            Navigator.pop(context);
+            widget.onOpenMain();
+            return;
+          }
+          await Navigator.push<void>(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => ExtraMotoTripsPage(
+                service: widget.service,
+                pickup: null,
+              ),
+            ),
+          );
+          if (mounted) await _load();
+        },
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: .12),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(_tripStatusShort(t),
+                    style: TextStyle(color: color, fontWeight: FontWeight.w800)),
+              ),
+              const Spacer(),
+              if (fare != null)
+                Text('$currency ${fare.toStringAsFixed(2)}',
+                    style: const TextStyle(fontWeight: FontWeight.w900)),
+            ]),
+            const SizedBox(height: 10),
+            Text((t['pickup_address'] ?? '').toString(),
+                maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 4),
+            Text((t['destination_address'] ?? '').toString(),
+                maxLines: 2, overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 8),
+            Text(
+              prepaid
+                  ? 'Viaje ${i + 1} · ✓ Pagado · no pagas nada'
+                  : 'Viaje ${i + 1} · Por pagar al finalizar',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                color: prepaid ? const Color(0xFF14A05A) : theme.colorScheme.primary,
+              ),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -415,9 +601,9 @@ class _ExtraMotoTripsPageState extends State<ExtraMotoTripsPage> {
         }
         final shortfall = _asNum(status['shortfall']) ?? 0;
         if (shortfall > 0) {
-          final paid = status['simulated_payment'] == true
-              ? await _simulateQr(shortfall)
-              : await _payWithQr(shortfall);
+          if (!mounted) return;
+          final paid = await payExtraTripShortfall(
+              context, widget.service, shortfall, _currency);
           if (!paid) return;
         }
         try {
@@ -466,65 +652,6 @@ class _ExtraMotoTripsPageState extends State<ExtraMotoTripsPage> {
     final cut = text.indexOf(', code:');
     if (cut > 0) text = text.substring(0, cut);
     return text.replaceAll(RegExp(r'\s*\[\[EXTRA_PREPAY:[^\]]*\]\]'), '');
-  }
-
-  /// Cuentas de Prueba: no se mueve dinero real; el pago se simula con un botón.
-  Future<bool> _simulateQr(double amount) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Pago del viaje adicional (Prueba)'),
-        content: Column(mainAxisSize: MainAxisSize.min, children: [
-          Container(
-            width: 150,
-            height: 150,
-            color: Colors.white,
-            alignment: Alignment.center,
-            child: const Icon(Icons.qr_code_2_rounded, size: 120, color: Colors.black87),
-          ),
-          const SizedBox(height: 10),
-          Text('$_currency ${amount.toStringAsFixed(2)}',
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 8),
-          const Text(
-            'Cuenta de Prueba: este pago es simulado y no mueve dinero real.',
-            textAlign: TextAlign.center,
-          ),
-        ]),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Simular pago'),
-          ),
-        ],
-      ),
-    );
-    if (ok != true) return false;
-    await widget.service.simulateExtraTripPrepay(amount);
-    return true;
-  }
-
-  Future<bool> _payWithQr(double amount) async {
-    final checkout = await widget.service.createExtraTripPrepayGateway(amount);
-    if (!mounted) return false;
-    var approved = false;
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => DriverWalletGatewayDialog(
-        service: widget.service,
-        checkout: checkout,
-        onApproved: () {
-          approved = true;
-        },
-      ),
-    );
-    return approved;
   }
 
   Future<void> _cancel(Map<String, dynamic> trip) async {
