@@ -119,7 +119,7 @@ class _ExtraMotoEntryButtonState extends State<ExtraMotoEntryButton> {
             ),
             const SizedBox(width: 6),
             Text(
-              canMore ? 'Otro mototaxi' : 'Mis viajes ($active)',
+              canMore ? 'Taxista extra' : 'Mis viajes ($active)',
               style: TextStyle(
                 color: Theme.of(context).colorScheme.onPrimary,
                 fontWeight: FontWeight.w800,
@@ -155,8 +155,6 @@ class _ExtraMotoTripsPageState extends State<ExtraMotoTripsPage> {
   Timer? _timer;
   Map<String, dynamic> _status = const {};
   List<Map<String, dynamic>> _trips = const [];
-  String _category = 'motorcycle';
-  PickedLocation? _destination;
   double? _fare;
   String _currency = '';
   String? _quoteMessage;
@@ -192,6 +190,10 @@ class _ExtraMotoTripsPageState extends State<ExtraMotoTripsPage> {
         _trips = results[1] as List<Map<String, dynamic>>;
         _loaded = true;
       });
+      if (_fare == null && !_quoting && _quoteMessage == null &&
+          _template != null && _status['can_request_more'] == true) {
+        unawaited(_requote());
+      }
     } catch (_) {
       if (mounted) setState(() => _loaded = true);
     }
@@ -202,29 +204,23 @@ class _ExtraMotoTripsPageState extends State<ExtraMotoTripsPage> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Future<void> _pickDestination() async {
-    final from = widget.pickup;
-    final result = await Navigator.push<PickedLocation>(
-      context,
-      MaterialPageRoute<PickedLocation>(
-        builder: (_) => LocationPickerPage(
-          title: '¿A dónde va el otro mototaxi?',
-          countryCode: widget.countryCode,
-          zoneCenter: widget.zoneCenter,
-          zoneRadiusKm: widget.zoneRadiusKm,
-          initialLabel: _destination?.label,
-          initialLatitude: _destination?.latitude,
-          initialLongitude: _destination?.longitude,
-          forbiddenLatitude: from?.latitude,
-          forbiddenLongitude: from?.longitude,
-          forbiddenMessage:
-              'No puedes usar la misma ubicación como origen y destino.',
-        ),
-      ),
+  /// Viaje que se repite: el original (el más antiguo que sigue activo).
+  Map<String, dynamic>? get _template {
+    for (final t in _trips) {
+      if (t['extra_trip'] != true) return t;
+    }
+    return _trips.isEmpty ? null : _trips.first;
+  }
+
+  PickedLocation? _loc(Map<String, dynamic> t, String prefix) {
+    final lat = _asNum(t['${prefix}_latitude']);
+    final lng = _asNum(t['${prefix}_longitude']);
+    if (lat == null || lng == null) return null;
+    return PickedLocation(
+      label: (t['${prefix}_address'] ?? '').toString(),
+      latitude: lat,
+      longitude: lng,
     );
-    if (result == null || !mounted) return;
-    setState(() => _destination = result);
-    await _requote();
   }
 
   Future<({double km, int minutes})> _route(
@@ -249,18 +245,27 @@ class _ExtraMotoTripsPageState extends State<ExtraMotoTripsPage> {
   }
 
   Future<void> _requote() async {
-    final from = widget.pickup;
-    final to = _destination;
-    if (from == null || to == null) return;
+    final t = _template;
+    if (t == null) return;
+    final from = _loc(t, 'pickup');
+    final to = _loc(t, 'destination');
+    if (from == null || to == null) {
+      setState(() => _quoteMessage = 'No pudimos leer la ruta de tu viaje.');
+      return;
+    }
     setState(() {
       _quoting = true;
       _fare = null;
       _quoteMessage = null;
     });
     try {
-      final route = await _route(from, to);
+      final storedKm = _asNum(t['route_distance_km']);
+      final storedMin = _asNum(t['route_duration_minutes']);
+      final route = (storedKm != null && storedKm > 0)
+          ? (km: storedKm, minutes: (storedMin ?? 1).round().clamp(1, 1440))
+          : await _route(from, to);
       final quote = await widget.service.quoteServiceFareForLocation(
-        serviceKey: _category,
+        serviceKey: t['category']?.toString() ?? 'motorcycle',
         distanceKm: route.km,
         durationMinutes: route.minutes,
         latitude: from.latitude,
@@ -294,10 +299,13 @@ class _ExtraMotoTripsPageState extends State<ExtraMotoTripsPage> {
   }
 
   Future<void> _requestExtra() async {
-    final from = widget.pickup;
-    final to = _destination;
+    final t = _template;
     final fare = _fare;
-    if (_busy || from == null || to == null || fare == null) return;
+    if (_busy || t == null || fare == null) return;
+    final from = _loc(t, 'pickup');
+    final to = _loc(t, 'destination');
+    if (from == null || to == null) return;
+    final category = t['category']?.toString() ?? 'motorcycle';
     setState(() => _busy = true);
     try {
       for (var attempt = 0; attempt < 3; attempt++) {
@@ -316,9 +324,13 @@ class _ExtraMotoTripsPageState extends State<ExtraMotoTripsPage> {
           if (!paid) return;
         }
         try {
-          final route = await _route(from, to);
+          final storedKm = _asNum(t['route_distance_km']);
+          final storedMin = _asNum(t['route_duration_minutes']);
+          final route = (storedKm != null && storedKm > 0)
+              ? (km: storedKm, minutes: (storedMin ?? 1).round().clamp(1, 1440))
+              : await _route(from, to);
           await widget.service.createRideRequest(
-            category: _category,
+            category: category,
             pickupAddress: from.label,
             destinationAddress: to.label,
             proposedFare: fare,
@@ -331,11 +343,7 @@ class _ExtraMotoTripsPageState extends State<ExtraMotoTripsPage> {
             routeDurationMinutes: route.minutes,
           );
           if (!mounted) return;
-          setState(() {
-            _destination = null;
-            _fare = null;
-          });
-          _snack('Tu mototaxi adicional ya está en búsqueda.');
+          _snack('Tu taxista extra ya está en búsqueda.');
           await _reload();
           return;
         } catch (e) {
@@ -492,7 +500,7 @@ class _ExtraMotoTripsPageState extends State<ExtraMotoTripsPage> {
     final shortfall = _asNum(_status['shortfall']) ?? 0;
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Varios mototaxis')),
+      appBar: AppBar(title: const Text('Taxista extra')),
       body: !_loaded
           ? const Center(child: CircularProgressIndicator())
           : ListView(
@@ -535,47 +543,26 @@ class _ExtraMotoTripsPageState extends State<ExtraMotoTripsPage> {
                       ),
                     ),
                   const SizedBox(height: 20),
-                  Text('Pedir otro mototaxi',
+                  Text('Solicitar un taxista extra',
                       style: theme.textTheme.titleMedium
                           ?.copyWith(fontWeight: FontWeight.w800)),
                   const SizedBox(height: 4),
                   const Text(
-                    'El segundo y el tercer viaje se pagan por QR antes de '
-                    'enviar la solicitud. Los cupones no se aplican a viajes '
-                    'adicionales. Si cancelas, tu pago sigue en tu billetera '
-                    'para usarlo en otro viaje.',
+                    'Se pide otro conductor para el mismo viaje: misma recogida, '
+                    'mismo destino y mismo precio. Cada conductor ve tu ubicación '
+                    'y tu ruta en su propio panel. El pago del taxista extra es '
+                    'por QR antes de enviar la solicitud. Los cupones no se aplican. '
+                    'Si cancelas, tu pago sigue en tu billetera.',
                   ),
                   const SizedBox(height: 12),
                   if (!canMore)
                     Text('Ya tienes el máximo de $max viajes a la vez.')
+                  else if (_template == null)
+                    const Text('No tienes un viaje activo para repetir.')
                   else ...[
-                    Wrap(spacing: 8, children: [
-                      for (final entry in _extraMotoServices.entries)
-                        ChoiceChip(
-                          label: Text(entry.value),
-                          selected: _category == entry.key,
-                          onSelected: _busy
-                              ? null
-                              : (_) {
-                                  setState(() => _category = entry.key);
-                                  unawaited(_requote());
-                                },
-                        ),
-                    ]),
-                    const SizedBox(height: 12),
-                    if (widget.pickup == null)
-                      const Text(
-                        'Activa tu ubicación en el inicio para pedir otro mototaxi.',
-                      )
-                    else ...[
-                      Text('Recogida: ${widget.pickup!.label}'),
-                      const SizedBox(height: 8),
-                      OutlinedButton.icon(
-                        onPressed: _busy ? null : _pickDestination,
-                        icon: const Icon(Icons.place_outlined),
-                        label: Text(_destination?.label ?? 'Elegir destino'),
-                      ),
-                    ],
+                    Text('Servicio: ${_extraMotoServices[_template!['category']] ?? _template!['category']}'),
+                    Text('Recogida: ${_template!['pickup_address'] ?? ''}'),
+                    Text('Destino: ${_template!['destination_address'] ?? ''}'),
                     const SizedBox(height: 12),
                     if (_quoting) const LinearProgressIndicator(),
                     if (_quoteMessage != null) Text(_quoteMessage!),
@@ -603,7 +590,7 @@ class _ExtraMotoTripsPageState extends State<ExtraMotoTripsPage> {
                             : const Icon(Icons.qr_code_2_rounded),
                         label: Text(shortfall > 0
                             ? 'Pagar con QR y pedir'
-                            : 'Pedir mototaxi'),
+                            : 'Solicitar taxista extra'),
                       ),
                     ],
                   ],
