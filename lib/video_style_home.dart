@@ -5442,7 +5442,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       // retira y la pantalla normal de búsqueda toma el control.
       final createdRide = await runExpressPublishing<Map<String, dynamic>>(
         context,
-        () => widget.service.createRideRequest(
+        () => runWithExtraPrepay<Map<String, dynamic>>(
+          context,
+          widget.service,
+          currency: fareQuote['currency']?.toString() ?? '',
+          () => widget.service.createRideRequest(
           category: category,
           serviceMode: serviceType == 'delivery' ? 'parcel' : 'taxi',
           parcelKind: serviceType == 'delivery' ? parcelKind : null,
@@ -5478,10 +5482,33 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           demandDrivers: (fareQuote['demand_drivers'] as num?)?.toInt(),
           demandSectorKey: fareQuote['demand_sector_key']?.toString(),
         ),
+        ),
       );
 
       if (!mounted) return;
       setState(_clearBenefitCoupon);
+
+      // Segundo (o tercer) mototaxi: ya está pagado y buscando. El seguimiento
+      // del primer viaje no se toca; se ve desde «solicitudes activas».
+      if (createdRide['extra_trip'] == true) {
+        setState(() {
+          destination = null;
+          routeConfirmed = false;
+          scheduledFor = null;
+          routeDistanceKm = null;
+          routeDurationMinutes = null;
+          roadRoute = const [];
+          fareManuallyEdited = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Tu segundo mototaxi ya está en búsqueda.'),
+          ),
+        );
+        widget.onChanged();
+        _refreshHome();
+        return;
+      }
 
       final previous = cachedData;
       final optimistic = _PassengerStateData(
@@ -5535,6 +5562,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       _refreshHome();
     } catch (e) {
       if (!mounted) return;
+      if (e is ExtraPrepayCancelled) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('No se completó el pago del segundo mototaxi.'),
+          ),
+        );
+        return;
+      }
       final debtAction = await showCancellationDebtBlock(
         context,
         e,
@@ -7236,30 +7271,12 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     );
                 },
               ),
-              // Varios mototaxis (interruptor del panel): el botón solo aparece
-              // con la función encendida y un viaje o solicitud ya activa.
-              if (serviceType != 'delivery' &&
-                  !effectivePassengerFlowMinimized &&
-                  (data?.activeTrip != null || data?.openRide != null))
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  child: SafeArea(
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 64, right: 12),
-                      child: ExtraMotoEntryButton(
-                        service: widget.service,
-                        pickup: () => pickup,
-                        countryCode: _passengerCountryCode,
-                        searchZone: _passengerSearchZone,
-                        onChanged: _refreshHome,
-                        onOpenMain: _restorePassengerFlow,
-                      ),
-                    ),
-                  ),
-                ),
               if (effectivePassengerFlowMinimized && rawPassengerFlowActive)
-                Align(
+                ActiveRequestsCard(
+                  service: widget.service,
+                  onOpenMain: _restorePassengerFlow,
+                  onChanged: _refreshHome,
+                  fallback: Align(
                   alignment: Alignment.bottomCenter,
                   child: SafeArea(
                     top: false,
@@ -7321,6 +7338,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                       ),
                     ),
                   ),
+                ),
                 ),
               if (hasPassengerOffers && !passengerFlowMinimized)
                 Positioned.fill(
