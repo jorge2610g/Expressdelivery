@@ -3875,6 +3875,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   bool get _bothPrices =>
       fareQuote['price_mode']?.toString() == 'both' && fixedQuote.isNotEmpty;
 
+  /// Cupón con precio ofertado (interruptor del panel): con cupón la tarifa queda
+  /// en la base por km, sin −/+, y el conductor solo acepta o rechaza.
+  bool get _couponInOfferAllowed =>
+      runtimeSettings['coupon_in_offer_mode_enabled'] == true;
+
+  bool get _couponAllowed => _fixedChosen || _couponInOfferAllowed;
+
   bool get _fixedChosen =>
       fareQuote['price_mode']?.toString() == 'fixed' ||
       (_bothPrices && priceChoice == 'fixed');
@@ -3898,11 +3905,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       if (next != null && next > 0) fare = next;
       // Los cupones solo valen con precio fijo: al ofertar se quitan (sin
       // marcarlos como rechazados, para que vuelvan solos con precio fijo).
-      if (mode == 'offer' && benefitCoupon.text.trim().isNotEmpty) {
+      if (mode == 'offer' &&
+          !_couponInOfferAllowed &&
+          benefitCoupon.text.trim().isNotEmpty) {
         _clearBenefitCoupon();
       }
     });
-    if (mode == 'fixed' && serviceType != 'delivery') {
+    if ((mode == 'fixed' || _couponInOfferAllowed) && serviceType != 'delivery') {
       unawaited(_tryAutoFirstTripCoupon());
     }
   }
@@ -4063,7 +4072,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       }
       // Si hay cupón aplicado, la tarifa vuelve a ser la mínima y el cupón se revalida.
       final couponCode = benefitCoupon.text.trim();
-      if (!_fixedChosen && couponCode.isNotEmpty) {
+      if (!_couponAllowed && couponCode.isNotEmpty) {
         setState(_clearBenefitCoupon);
       } else if (couponCode.isNotEmpty && serviceType != 'delivery') {
         unawaited(_validateBenefitCoupon(couponCode, announce: false));
@@ -4957,7 +4966,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     if (_autoCouponDismissed || _autoCouponChecking) return;
     final origin = pickup;
     if (origin == null || serviceType == 'delivery') return;
-    if (!_fixedChosen) return; // cupones: solo con precio fijo
+    if (!_couponAllowed) return; // cupones: precio fijo (u ofertado si el panel lo permite)
     if (benefitCoupon.text.trim().isNotEmpty) return;
     _autoCouponChecking = true;
     try {
@@ -5010,12 +5019,12 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
   String? _couponForRequest(String serviceType) {
     final code = benefitCoupon.text.trim().toUpperCase();
-    if (code.isEmpty || serviceType == 'delivery' || !_fixedChosen) return null;
+    if (code.isEmpty || serviceType == 'delivery' || !_couponAllowed) return null;
     return code;
   }
 
   Future<void> _chooseCoupon() async {
-    if (!_fixedChosen) {
+    if (!_couponAllowed) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('Los cupones solo se pueden usar con precio fijo.'),
       ));
@@ -5185,7 +5194,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       return;
     }
 
-    if (!_fixedChosen && benefitCoupon.text.trim().isNotEmpty) {
+    if (!_couponAllowed && benefitCoupon.text.trim().isNotEmpty) {
       setState(_clearBenefitCoupon);
     }
     final typedCoupon = benefitCoupon.text.trim();
@@ -5321,7 +5330,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           pickupAddress: resolvedPickupAddress,
           destinationAddress: resolvedDestinationAddress,
           proposedFare: fare,
-          pricingMode: _fixedChosen && serviceType != 'delivery' ? 'fixed' : null,
+          pricingMode: (_fixedChosen || _couponForRequest(serviceType) != null) &&
+                  serviceType != 'delivery'
+              ? 'fixed'
+              : null,
           paymentMethod: payment,
           benefitCouponCode: _couponForRequest(serviceType),
           benefitCouponAuto: benefitCouponAuto,
@@ -16358,7 +16370,14 @@ class _RideListCardState extends State<_RideListCard>
     // no se dibuja la oferta para no mostrar un parpadeo al cambiar de servicio.
     final modeUnknown = choice == null && !p.fixedPrice && busy;
     final offerOnly = choice == null && !p.fixedPrice && !busy;
-    final locked = busy || p.fixedPrice || (couponApplied && !offerMode && !offerOnly);
+    // Cupón con precio ofertado (interruptor del panel): sin −/+, solo aceptar/rechazar.
+    final couponOffer = couponApplied &&
+        (offerMode || offerOnly) &&
+        p.settings['coupon_in_offer_mode_enabled'] == true;
+    final locked = busy ||
+        p.fixedPrice ||
+        couponOffer ||
+        (couponApplied && !offerMode && !offerOnly);
 
     final listed = p.services.where((service) {
       final key = service['service_key']?.toString() ?? '';
@@ -16575,12 +16594,15 @@ class _RideListCardState extends State<_RideListCard>
                   ],
                 ),
                 const SizedBox(height: 8),
-                _offerStepper(
-                  context,
-                  amount: offerAmount,
-                  enabled: (offerMode || offerOnly) && !locked,
-                  showEdit: (offerMode || offerOnly) && !locked,
-                ),
+                if (couponOffer && (offerMode || offerOnly))
+                  _offerCouponPrice(context, offerAmount)
+                else
+                  _offerStepper(
+                    context,
+                    amount: offerAmount,
+                    enabled: (offerMode || offerOnly) && !locked,
+                    showEdit: (offerMode || offerOnly) && !locked,
+                  ),
               ],
             ),
           );
@@ -16870,12 +16892,39 @@ class _RideListCardState extends State<_RideListCard>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                _offerStepper(
-                  context,
-                  amount: offerAmount,
-                  enabled: !locked,
-                  showEdit: !locked,
-                ),
+                if (couponOffer)
+                  _offerCouponPrice(context, offerAmount)
+                else
+                  _offerStepper(
+                    context,
+                    amount: offerAmount,
+                    enabled: !locked,
+                    showEdit: !locked,
+                  ),
+                if (p.settings['coupon_in_offer_mode_enabled'] == true)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: couponApplied
+                        ? _couponBanner(
+                            context,
+                            (p.benefitCouponAuto
+                                    ? 'Cupón automático aplicado'
+                                    : 'Cupón aplicado') +
+                                ' · −' +
+                                _rideMoney(
+                                    p.benefitCouponDiscount, p.currencyCode),
+                            applied: true,
+                            actionLabel:
+                                p.onRemoveCoupon == null ? null : 'Quitar',
+                            onTap: p.onRemoveCoupon,
+                          )
+                        : _couponBanner(
+                            context,
+                            'Disfruta los cupones disponibles',
+                            applied: false,
+                            onTap: busy ? null : p.onCoupon,
+                          ),
+                  ),
                 Padding(
                   padding: const EdgeInsets.only(top: 6, left: 4),
                   child: Text(
@@ -17359,6 +17408,50 @@ class _RideListCardState extends State<_RideListCard>
           ),
         ),
       ),
+    );
+  }
+
+  /// Precio de la oferta con cupón: base por km con el descuento, sin −/+.
+  Widget _offerCouponPrice(BuildContext context, num amount) {
+    final p = widget.panel;
+    return Column(
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(
+              _rideMoney(amount - p.benefitCouponDiscount, p.currencyCode),
+              style: TextStyle(
+                color: _riderText(context),
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              _rideMoney(amount, p.currencyCode),
+              style: TextStyle(
+                color: _riderMuted(context),
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                decoration: TextDecoration.lineThrough,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text(
+          'Tarifa fija con cupón: el conductor solo acepta o rechaza.',
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: _riderMuted(context),
+            fontSize: 11,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
     );
   }
 
