@@ -16880,16 +16880,60 @@ class _RideListCardState extends State<_RideListCard>
       final fare = p.serviceFares[key];
       Widget price;
       if (selected) {
+        final selectedPrice = Text(
+          priceText,
+          style: TextStyle(
+            color: expressBlue,
+            fontSize: 20,
+            fontWeight: FontWeight.w900,
+          ),
+        );
         price = p.quoting
             ? const _RideShimmer(width: 64, height: 18)
-            : Text(
-                priceText,
-                style: TextStyle(
-                  color: expressBlue,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                ),
-              );
+            : couponApplied
+                // Con cupón, el precio base tachado va junto al precio con descuento.
+                ? Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      selectedPrice,
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 5, vertical: 1),
+                            decoration: BoxDecoration(
+                              color:
+                                  const Color(0xFF16A34A).withValues(alpha: .12),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              '−' +
+                                  _rideMoney(
+                                      p.benefitCouponDiscount, p.currencyCode),
+                              style: const TextStyle(
+                                color: Color(0xFF16A34A),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 5),
+                          Text(
+                            _rideMoney(fixedBase, p.currencyCode),
+                            style: TextStyle(
+                              color: _riderMuted(context),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              decoration: TextDecoration.lineThrough,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  )
+                : selectedPrice;
       } else if (fare != null) {
         price = Text(
           'Aprox. ' + _rideMoney(fare, p.currencyCode),
@@ -17052,9 +17096,7 @@ class _RideListCardState extends State<_RideListCard>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (couponOffer)
-                  _offerCouponPrice(context, offerAmount)
-                else
+                if (!couponOffer)
                   _offerStepper(
                     context,
                     amount: offerAmount,
@@ -17085,6 +17127,7 @@ class _RideListCardState extends State<_RideListCard>
                             onTap: busy ? null : p.onCoupon,
                           ),
                   ),
+                if (!couponOffer)
                 Padding(
                   padding: const EdgeInsets.only(top: 6, left: 4),
                   child: Text(
