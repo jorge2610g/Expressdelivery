@@ -85,12 +85,14 @@ async function makeCheckout(row:any,cfg:any,user:any) {
         secret_key:cfg.secret_key,
         monto:Number(row.amount),
         data:[{
-          source:'express',type:row.purpose==='cancellation_debt'?'cancellation_fee_debt':'driver_wallet_topup',
+          source:'express',type:row.purpose==='cancellation_debt'?'cancellation_fee_debt':row.purpose==='extra_trip_prepay'?'extra_trip_prepay':'driver_wallet_topup',
           checkout_id:row.id,user_id:row.user_id,
         }],
         vigencia:'0/00:15',uso_unico:true,
         detalle:row.purpose==='cancellation_debt'
           ?'Express · Pago deuda de cancelación'
+          :row.purpose==='extra_trip_prepay'
+          ?'Express · Pago de viaje adicional'
           :'Express · Recarga de billetera',
       }),
     });
@@ -114,6 +116,8 @@ async function makeCheckout(row:any,cfg:any,user:any) {
       items:[{
         id:row.id,title:row.purpose==='cancellation_debt'
           ?'Pago deuda de cancelación Express'
+          :row.purpose==='extra_trip_prepay'
+          ?'Pago de viaje adicional Express'
           :'Recarga Billetera Express',
         quantity:1,currency_id:'CLP',
         unit_price:Number(row.amount),
@@ -210,7 +214,8 @@ Deno.serve(async (req:Request)=>{
     const action=String(body.action||'');
     if(action==='create'){
       const purpose=body.purpose==='cancellation_debt'
-        ?'cancellation_debt':'wallet_topup';
+        ?'cancellation_debt'
+        :body.purpose==='extra_trip_prepay'?'extra_trip_prepay':'wallet_topup';
       const account=assertNoError(await root.from('users')
         .select('active_mode,account_status,phone')
         .eq('id',user.id).maybeSingle(),'Cuenta no disponible');
@@ -245,6 +250,13 @@ Deno.serve(async (req:Request)=>{
         amount=amountNumber(body.amount);
         if(!Number.isFinite(amount)||amount<1||amount>5000)
           throw Error('Monto permitido: entre 1 y 5.000 de la moneda local');
+        if(purpose==='extra_trip_prepay'){
+          const sw=assertNoError(await root.from('app_settings')
+            .select('extra_moto_trips_enabled').eq('id',true).maybeSingle(),
+            'No se pudo comprobar la función');
+          if(sw?.extra_moto_trips_enabled!==true)
+            throw Error('Los viajes adicionales no están habilitados');
+        }
       }
       let profile:any=null;
       if(purpose==='wallet_topup'){
@@ -297,6 +309,8 @@ Deno.serve(async (req:Request)=>{
         }
         throw Error(existing.purpose==='cancellation_debt'
           ?'Ya tienes un pago de deuda pendiente. Revísalo desde Pagos y billetera antes de iniciar otro.'
+          :existing.purpose==='extra_trip_prepay'
+          ?'Ya tienes un pago de viaje adicional pendiente. Termínalo o espera a que venza antes de iniciar otro.'
           :'Ya tienes una recarga pendiente. Revísala desde Pagos y billetera antes de iniciar otro.');
       }
       const cfg=await getProvider(root,skeleton);
@@ -341,6 +355,8 @@ Deno.serve(async (req:Request)=>{
       if(result.paid){
         const finalizeRpc=row.purpose==='cancellation_debt'
           ?'service_finalize_verified_cancellation_debt_gateway'
+          :row.purpose==='extra_trip_prepay'
+          ?'service_finalize_verified_extra_trip_prepay'
           :'service_finalize_verified_wallet_gateway';
         const settled=assertNoError(await root.rpc(finalizeRpc,{
           p_checkout_id:row.id,
@@ -349,6 +365,8 @@ Deno.serve(async (req:Request)=>{
           p_verified_currency:result.currency,
         }), row.purpose==='cancellation_debt'
           ?'No se pudo confirmar el pago de la deuda'
+          :row.purpose==='extra_trip_prepay'
+          ?'No se pudo confirmar el pago del viaje adicional'
           :'No se pudo acreditar el pago confirmado');
         return reply({ok:true,approved:settled.paid===true,
           ...safeCheckout({...row,status:'paid'})});

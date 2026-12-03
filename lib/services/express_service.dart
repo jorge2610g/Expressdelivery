@@ -2639,6 +2639,36 @@ class ExpressService {
         'purpose': 'cancellation_debt',
       });
 
+  /// Pago por QR previo para pedir otro mototaxi mientras ya hay un viaje activo.
+  Future<Map<String, dynamic>> createExtraTripPrepayGateway(num amount) =>
+      _driverWalletGateway({
+        'action': 'create',
+        'purpose': 'extra_trip_prepay',
+        'amount': amount,
+      });
+
+  /// Estado de los viajes adicionales (interruptor del panel, límite, saldo).
+  Future<Map<String, dynamic>> extraTripStatus({num? amount}) async {
+    final value = await supabase.rpc(
+      'passenger_extra_trip_status_v1',
+      params: {'p_amount': amount},
+    );
+    if (value is! Map) {
+      throw StateError('No se pudo consultar los viajes adicionales.');
+    }
+    return Map<String, dynamic>.from(value);
+  }
+
+  /// Viajes y solicitudes activas del pasajero (el original y los adicionales).
+  Future<List<Map<String, dynamic>>> extraTrips() async {
+    final value = await supabase.rpc('passenger_extra_trips_v1');
+    if (value is! List) return const [];
+    return value
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
+  }
+
   Future<Map<String, dynamic>> myCancellationFeeDebts() async {
     final value = await supabase.rpc(
       'my_cancellation_fee_debts_v1',

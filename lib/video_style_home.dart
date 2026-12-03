@@ -1,4 +1,5 @@
 import 'express_offline_banner.dart';
+import 'extra_moto_trips.dart';
 import 'friendly_app_error.dart';
 import 'offline_status.dart';
 import 'passenger_ads.dart';
@@ -7235,6 +7236,27 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     );
                 },
               ),
+              // Varios mototaxis (interruptor del panel): el botón solo aparece
+              // con la función encendida y un viaje o solicitud ya activa.
+              if (serviceType != 'delivery' &&
+                  !effectivePassengerFlowMinimized &&
+                  (data?.activeTrip != null || data?.openRide != null))
+                Positioned(
+                  top: 0,
+                  right: 0,
+                  child: SafeArea(
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 64, right: 12),
+                      child: ExtraMotoEntryButton(
+                        service: widget.service,
+                        pickup: () => pickup,
+                        countryCode: _passengerCountryCode,
+                        searchZone: _passengerSearchZone,
+                        onChanged: _refreshHome,
+                      ),
+                    ),
+                  ),
+                ),
               if (effectivePassengerFlowMinimized && rawPassengerFlowActive)
                 Align(
                   alignment: Alignment.bottomCenter,

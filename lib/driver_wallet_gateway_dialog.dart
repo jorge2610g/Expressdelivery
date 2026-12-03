@@ -32,6 +32,7 @@ class _DriverWalletGatewayDialogState
   bool get mercadoPago => widget.checkout['provider'] == 'mercado_pago';
   bool get cancellationDebt =>
       widget.checkout['purpose'] == 'cancellation_debt';
+  bool get extraTrip => widget.checkout['purpose'] == 'extra_trip_prepay';
   String get payUrl => widget.checkout['checkout_url']?.toString() ?? '';
 
   @override
@@ -39,7 +40,7 @@ class _DriverWalletGatewayDialogState
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     timer = Timer.periodic(
-      const Duration(seconds: 8),
+      Duration(seconds: widget.checkout['purpose'] == 'extra_trip_prepay' ? 4 : 8),
       (_) => unawaited(_verify()),
     );
     WidgetsBinding.instance.addPostFrameCallback((_) => unawaited(_verify()));
@@ -68,7 +69,9 @@ class _DriverWalletGatewayDialogState
         confirmed = true;
         setState(() => message = cancellationDebt
             ? '¡Pago confirmado! La deuda de cancelación quedó pagada.'
-            : '¡Pago confirmado! El saldo ya se acreditó en tu billetera.');
+            : extraTrip
+                ? '¡Pago confirmado! Ya puedes pedir tu viaje adicional.'
+                : '¡Pago confirmado! El saldo ya se acreditó en tu billetera.');
         await widget.onApproved();
         return;
       }
@@ -126,9 +129,11 @@ class _DriverWalletGatewayDialogState
     final amount = widget.checkout['amount']?.toString() ?? '';
     final currency = widget.checkout['currency_code']?.toString() ?? '';
     return AlertDialog(
-      title: Text(mercadoPago
-          ? (cancellationDebt ? 'Deuda con Mercado Pago' : 'Recarga con Mercado Pago')
-          : (cancellationDebt ? 'Deuda con VeriPagos' : 'Recarga con VeriPagos')),
+      title: Text(extraTrip
+          ? (mercadoPago ? 'Viaje adicional con Mercado Pago' : 'Pago del viaje adicional')
+          : mercadoPago
+              ? (cancellationDebt ? 'Deuda con Mercado Pago' : 'Recarga con Mercado Pago')
+              : (cancellationDebt ? 'Deuda con VeriPagos' : 'Recarga con VeriPagos')),
       content: SizedBox(
         width: 380,
         child: SingleChildScrollView(
@@ -151,7 +156,9 @@ class _DriverWalletGatewayDialogState
             Text(
               cancellationDebt
                   ? 'La deuda se considera pagada solo cuando Express verifica la confirmación del proveedor.'
-                  : 'Nunca se acreditará saldo solo por abrir el enlace o mostrar el QR. Debe confirmarlo el proveedor.',
+                  : extraTrip
+                      ? 'Tu pago queda en la billetera y se usa para este viaje. Si lo cancelas, el dinero sigue en tu billetera para otro viaje.'
+                      : 'Nunca se acreditará saldo solo por abrir el enlace o mostrar el QR. Debe confirmarlo el proveedor.',
               textAlign: TextAlign.center,
               style: const TextStyle(fontSize: 12)),
           ]),
