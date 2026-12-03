@@ -1252,6 +1252,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   final TextEditingController benefitCoupon = TextEditingController();
   // Descuento validado por el servidor para la tarifa que se muestra (benefitCouponFare).
   double benefitCouponDiscount = 0;
+  // Validaciones del cupón en curso: mientras responde el servidor se sigue
+  // mostrando el cupón (sin barra −/+) para que la tarjeta no parpadee.
+  int _couponValidations = 0;
   num? benefitCouponFare;
   bool paymentInitializedFromProfile = false;
   // Si la persona eligió un método en la pantalla del viaje, no se sobrescribe
@@ -5157,6 +5160,17 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   /// Valida el cupón para la tarifa actual. El descuento que se muestra es el que
   /// devuelve el servidor para esa tarifa, y es el mismo que se guarda y acredita.
   Future<void> _validateBenefitCoupon(String code, {required bool announce}) async {
+    _couponValidations++;
+    try {
+      await _validateBenefitCouponNow(code, announce: announce);
+    } finally {
+      _couponValidations--;
+      if (mounted) setState(() {});
+    }
+  }
+
+  Future<void> _validateBenefitCouponNow(String code,
+      {required bool announce}) async {
     final origin = pickup;
     // Con cupón la tarifa es la mínima del servidor: el pasajero no la puede subir ni bajar.
     final quoteMinimum = asDouble(fareQuote['minimum_allowed_fare']);
@@ -6356,8 +6370,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                       paymentChosenByUser = true;
                     }),
                     benefitCouponCode: benefitCoupon.text.trim(),
-                    benefitCouponDiscount:
-                        benefitCouponFare == fare ? benefitCouponDiscount : 0,
+                    benefitCouponDiscount: (benefitCouponFare == fare ||
+                            (_couponValidations > 0 &&
+                                benefitCoupon.text.trim().isNotEmpty))
+                        ? benefitCouponDiscount
+                        : 0,
                     benefitCouponAuto: benefitCouponAuto,
                     onRemoveCoupon: () {
                       // Si lo quita a propósito, el cupón automático no se vuelve a poner solo.
