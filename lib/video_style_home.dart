@@ -1443,6 +1443,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   String? passengerMapTripStageKey;
   LatLng? passengerLastMapFollowPoint;
   DateTime? passengerLastMapFollowAt;
+  // Si la persona mueve el mapa durante el viaje, el auto-centrado espera un rato.
+  DateTime? passengerMapUserMovedAt;
+  static const Duration _mapUserPause = Duration(seconds: 30);
   String? passengerActiveRoadRouteKey;
   List<LatLng> passengerActiveRoadRoute = const [];
   bool passengerActiveRoadRouteLoading = false;
@@ -3107,9 +3110,15 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
             double.infinity);
 
     // Keep the moving marker in view without continually interrupting map
-    // tiles. The passenger map is non-draggable during an active trip.
+    // tiles. Si la persona mueve el mapa, se respeta unos segundos.
+    final userMovedAt = passengerMapUserMovedAt;
     if (!stageChanged &&
-        (movedKm < .05 || elapsed < const Duration(seconds: 10))) {
+        userMovedAt != null &&
+        now.difference(userMovedAt) < _mapUserPause) {
+      return;
+    }
+    if (!stageChanged &&
+        (movedKm < .025 || elapsed < const Duration(seconds: 5))) {
       return;
     }
 
@@ -3129,6 +3138,15 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           ),
         );
       } catch (_) {}
+    });
+  }
+
+  // Botón de centrar durante el viaje: vuelve a encuadrar conductor y destino.
+  void _recenterPassengerTrip() {
+    setState(() {
+      passengerMapUserMovedAt = null;
+      passengerMapTripStageKey = null;
+      passengerLastMapFollowAt = null;
     });
   }
 
@@ -7095,10 +7113,17 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                         : LatLng(pickup!.latitude, pickup!.longitude),
                     initialZoom: current == null && pickup == null ? 13 : 14.6,
                     // El selector de ubicaciones es otra pantalla.
-                    interactionOptions: const InteractionOptions(
-                      flags: InteractiveFlag.none,
+                    // Durante un viaje el pasajero puede mover y acercar el mapa.
+                    interactionOptions: InteractionOptions(
+                      flags: data?.activeTrip != null
+                          ? InteractiveFlag.drag |
+                              InteractiveFlag.pinchZoom |
+                              InteractiveFlag.doubleTapZoom |
+                              InteractiveFlag.flingAnimation
+                          : InteractiveFlag.none,
                     ),
-                    onPositionChanged: (camera, _) {
+                    onPositionChanged: (camera, hasGesture) {
+                      if (hasGesture) passengerMapUserMovedAt = DateTime.now();
                       if ((camera.zoom - passengerMapZoom).abs() < .04) return;
                       setState(() => passengerMapZoom = camera.zoom);
                     },
@@ -7583,8 +7608,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                         icon: routing
                             ? Icons.route_rounded
                             : Icons.my_location_rounded,
-                        onPressed: () => _locate(resetPickupToGps: true),
-                        busy: locating || routing,
+                        onPressed: data?.activeTrip != null
+                            ? _recenterPassengerTrip
+                            : () => _locate(resetPickupToGps: true),
+                        busy: (locating || routing) && data?.activeTrip == null,
                       ),
                     ],
                   ),
@@ -9699,6 +9726,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
   bool driverActiveRoadRouteLoading = false;
   LatLng? driverLastCameraPoint;
   DateTime? driverLastCameraAt;
+  DateTime? driverMapUserMovedAt;
+  static const Duration _mapUserPause = Duration(seconds: 30);
   bool driverFollowLocation = true;
   bool driverMapContextLoading = false;
   List<Map<String, dynamic>> driverHeatCells = const [];
@@ -9793,8 +9822,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
             double.infinity);
     // Keep GPS markers live without repeatedly refitting the viewport. Small
     // GPS jitter used to cancel map tile downloads before they could paint.
+    final userMovedAt = driverMapUserMovedAt;
+    if (userMovedAt != null && now.difference(userMovedAt) < _mapUserPause) {
+      return;
+    }
     if (last != null &&
-        (movedKm < .05 || elapsed < const Duration(seconds: 10))) {
+        (movedKm < .025 || elapsed < const Duration(seconds: 5))) {
       return;
     }
 
@@ -10511,7 +10544,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
           speedMps: kIsWeb ? null : position.speed);
       driverPosition.value = point;
       // Keep a close driver camera on reload; recenter resets the zoom.
-      if (recenter) driverMapZoom = 15.2;
+      if (recenter) {
+        driverMapZoom = 15.2;
+        driverMapUserMovedAt = null;
+        driverLastCameraAt = null;
+      }
       _centerDriverMap(point, driverMapZoom);
     } catch (_) {}
   }
@@ -13580,7 +13617,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   options: MapOptions(
                     initialCenter: current ?? expressFallback,
                     initialZoom: current == null ? 13 : 15,
-                    onPositionChanged: (camera, _) {
+                    onPositionChanged: (camera, hasGesture) {
+                      if (hasGesture) driverMapUserMovedAt = DateTime.now();
                       if ((camera.zoom - driverMapZoom).abs() < .04) return;
                       setState(() => driverMapZoom = camera.zoom);
                     },
