@@ -63,6 +63,7 @@ import 'driver_offer_amount_dialog.dart';
 import 'pickup_wait_countdown.dart';
 import 'map_visible_camera.dart';
 import 'map_vehicle_marker.dart';
+import 'device_compass.dart';
 import 'map_vehicle_heading.dart';
 import 'passenger_trip_guard.dart';
 import 'ride_offer_error_messages.dart';
@@ -1223,6 +1224,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   final GlobalKey _passengerPanelKey = GlobalKey();
   final locationService = const ExpressLocationService();
   StreamSubscription<Position>? passengerMapPositionSubscription;
+  StreamSubscription<double>? passengerCompassSubscription;
+  double? passengerCompassDegrees;
   DateTime? lastPassengerCameraMoveAt;
 
   LatLng? current;
@@ -3465,6 +3468,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
   // Sigue el GPS local sin consultar el backend ni sobrescribir un origen manual.
   void _startPassengerMapFollow() {
+    passengerCompassSubscription?.cancel();
+    passengerCompassSubscription = deviceCompassHeading().listen((degrees) {
+      if (!mounted) return;
+      setState(() => passengerCompassDegrees = degrees);
+    }, onError: (_) {});
     passengerMapPositionSubscription?.cancel();
     passengerMapPositionSubscription = locationService
         .positionStream(highFrequency: false)
@@ -6302,6 +6310,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       );
     }
     passengerMapPositionSubscription?.cancel();
+    passengerCompassSubscription?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     searchRenewalWatch?.cancel();
     _searchCameraTimer?.cancel();
@@ -6782,22 +6791,21 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
               driverEtaTag =
                   '${math.max(1, (meters / 1000 / 22 * 60).round())} min';
             }
+            final tripRide = activeTrip['ride_requests'] is Map
+                ? Map<String, dynamic>.from(activeTrip['ride_requests'] as Map)
+                : const <String, dynamic>{};
             markers.add(
-              mapPointMarker(
+              mapVehicleMarker(
+                key: ValueKey('passenger-driver-${activeTrip['id']}'),
                 point: driverPoint,
-                width: 52,
-                height: 52,
-                color: const Color(0xFFEF5A3A),
-                icon: compactVehicleIcon(activeVehicleType),
-                tag: driverEtaTag,
-                classic: ExpressMapVehicleMarker(
-                  key: ValueKey('passenger-driver-${activeTrip['id']}'),
+                kind: mapVehicleKind(
                   vehicleType: activeVehicleType,
-                  position: driverPoint,
-                  headingDegrees: asDouble(data?.driverProfile?['heading_degrees']),
-                  navigating: inTrip,
-                  scale: _expressMapMarkerScale(passengerMapZoom),
+                  category: tripRide['category']?.toString(),
                 ),
+                headingDegrees:
+                    asDouble(data?.driverProfile?['heading_degrees']),
+                tag: driverEtaTag,
+                scale: _expressMapMarkerScale(passengerMapZoom),
               ),
             );
           }
@@ -6809,6 +6817,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 height: 50,
                 color: beforePickup ? expressBlue : const Color(0xFF12B76A),
                 label: beforePickup ? 'A' : 'B',
+                stick: true,
                 // Mismo lenguaje visual que el conductor: A azul (recogida),
                 // B verde (destino). Antes el destino era un pin oscuro.
                 classic: beforePickup
@@ -6865,7 +6874,15 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
             }
           }
 
-          if (pickup != null) {
+          final pickupNearMe = pickup != null &&
+              current != null &&
+              const Distance().as(
+                    LengthUnit.Meter,
+                    LatLng(pickup!.latitude, pickup!.longitude),
+                    current!,
+                  ) <
+                  15;
+          if (pickup != null && !pickupNearMe) {
             markers.add(
               mapPointMarker(
                 point: LatLng(pickup!.latitude, pickup!.longitude),
@@ -6877,23 +6894,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                   scale: _expressMapMarkerScale(passengerMapZoom),
                   child: const _MapPin(
                     icon: Icons.my_location_rounded,
-                    dark: false,
-                  ),
-                ),
-              ),
-            );
-          } else if (current != null) {
-            markers.add(
-              mapPointMarker(
-                point: current!,
-                width: 50,
-                height: 50,
-                color: expressBlue,
-                icon: Icons.person_rounded,
-                classic: Transform.scale(
-                  scale: _expressMapMarkerScale(passengerMapZoom),
-                  child: const _MapPin(
-                    icon: Icons.person_rounded,
                     dark: false,
                   ),
                 ),
@@ -6950,20 +6950,25 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
               final lat = asDouble(driver['latitude']);
               final lng = asDouble(driver['longitude']);
               if (lat == null || lng == null) continue;
+              final kind = mapVehicleKind(
+                vehicleType: driver['vehicle_type']?.toString(),
+                category: category,
+              );
+              // Antes de pedir, solo se ven los vehículos del servicio elegido.
+              if (data.openRide == null) {
+                final wantsMoto = category == 'motorcycle' ||
+                    category == 'motorcycle_comfort';
+                final wantsMotocar = category == 'motocar';
+                final isMoto = kind == MapVehicleKind.moto;
+                final isMotocar = kind == MapVehicleKind.motocar;
+                if (wantsMoto != isMoto || wantsMotocar != isMotocar) continue;
+              }
               markers.add(
-                mapPointMarker(
+                mapVehicleMarker(
                   point: LatLng(lat, lng),
-                  width: 48,
-                  height: 56,
-                  color: const Color(0xFFEF5A3A),
-                  icon: compactVehicleIcon(
-                    expressMapVehicleType(driver['vehicle_type']),
-                  ),
-                  classic: ExpressMapVehicleMarker(
-                    vehicleType: expressMapVehicleType(driver['vehicle_type']),
-                    scale: _expressMapMarkerScale(passengerMapZoom),
-                    headingDegrees: asDouble(driver['heading_degrees']),
-                  ),
+                  kind: kind,
+                  headingDegrees: asDouble(driver['heading_degrees']),
+                  scale: _expressMapMarkerScale(passengerMapZoom),
                 ),
               );
             }
@@ -7033,19 +7038,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
             if (qLat != null && qLng != null) {
               final qPoint = LatLng(qLat, qLng);
               markers.add(
-                mapPointMarker(
+                mapVehicleMarker(
                   point: qPoint,
-                  width: 48,
-                  height: 56,
-                  color: const Color(0xFFEF5A3A),
-                  icon: compactVehicleIcon(
-                    expressMapVehicleType(q['vehicle_type']),
+                  kind: mapVehicleKind(
+                    vehicleType: q['vehicle_type']?.toString(),
+                    category: category,
                   ),
-                  classic: ExpressMapVehicleMarker(
-                    vehicleType: expressMapVehicleType(q['vehicle_type']),
-                    scale: _expressMapMarkerScale(passengerMapZoom),
-                    headingDegrees: asDouble(q['heading_degrees']),
-                  ),
+                  headingDegrees: asDouble(q['heading_degrees']),
+                  scale: _expressMapMarkerScale(passengerMapZoom),
                 ),
               );
               final pLat = asDouble(q['pickup_latitude']);
@@ -7095,6 +7095,20 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
             _homeSheetHeight = 0;
             _homeHasBanner = false;
           }
+        }
+
+        // Tú: punto azul con franja de dirección (sin palito). Dentro del
+        // vehículo, durante el viaje, no se dibuja aparte.
+        final myTripStatus = data?.activeTrip?['status']?.toString();
+        if (current != null &&
+            myTripStatus != 'in_progress' &&
+            myTripStatus != 'emergency') {
+          markers.add(
+            mapMeDotMarker(
+              point: current!,
+              headingDegrees: passengerCompassDegrees,
+            ),
+          );
         }
 
         return Scaffold(
@@ -13559,6 +13573,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     ? expressBlue
                     : const Color(0xFF12B76A),
                 label: activeTripBeforePickup ? 'A' : 'B',
+                stick: true,
                 classic: _MapPin(
                   icon: activeTripBeforePickup
                       ? Icons.trip_origin_rounded
@@ -13666,22 +13681,19 @@ class _DriverMapHomeState extends State<DriverMapHome>
                         if (point == null) return const SizedBox.shrink();
                         return MarkerLayer(
                           markers: [
-                            Marker(
+                            mapVehicleMarker(
+                              key: ValueKey('own-driver-${widget.service.userId}'),
                               point: point,
-                              width: 52,
-                              height: 52,
-                              child: Transform.scale(
-                                scale: .55,
-                                child: ExpressMapVehicleMarker(
-                                  key: ValueKey('own-driver-${widget.service.userId}'),
-                                  vehicleType: driverMapVehicleType,
-                                  headingDegrees: driverMapHeading.degrees,
-                                  navigating: const {'in_progress', 'emergency'}
-                                      .contains(data?.activeTrip?['status']) ||
-                                      const {'in_progress', 'picked_up', 'out_for_delivery'}
-                                          .contains(data?.activeDelivery?['status']),
-                                ),
+                              kind: mapVehicleKind(
+                                vehicleType: driverMapVehicleType,
+                                category: (data?.activeTrip?['ride_requests']
+                                        is Map)
+                                    ? (data!.activeTrip!['ride_requests']
+                                            as Map)['category']
+                                        ?.toString()
+                                    : null,
                               ),
+                              headingDegrees: driverMapHeading.degrees,
                             ),
                           ],
                         );
