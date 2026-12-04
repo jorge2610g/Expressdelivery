@@ -1511,10 +1511,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     ExpressConnectivityMonitor.instance.probe =
         () => _expressConnectivityProbe(widget.service);
     ExpressConnectivityMonitor.instance.addListener(_onConnectivityChanged);
-    CompactMapMarkers.enabled.addListener(_onCompactMarkersChanged);
-    unawaited(CompactMapMarkers.refresh(
-      () => widget.service.appSettings(forceRefresh: true),
-    ));
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -6274,15 +6270,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     _refreshHome();
   }
 
-  void _onCompactMarkersChanged() {
-    if (mounted) setState(() {});
-  }
-
   @override
   void dispose() {
     homeFold.dispose();
     ExpressConnectivityMonitor.instance.removeListener(_onConnectivityChanged);
-    CompactMapMarkers.enabled.removeListener(_onCompactMarkersChanged);
     benefitCoupon.dispose();
     if (renewalDecisionOpen && renewalDecisionRideId != null) {
       unawaited(
@@ -10129,10 +10120,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
     ExpressConnectivityMonitor.instance.probe =
         () => _expressConnectivityProbe(widget.service);
     ExpressConnectivityMonitor.instance.addListener(_onConnectivityChanged);
-    CompactMapMarkers.enabled.addListener(_onCompactMarkersChanged);
-    unawaited(CompactMapMarkers.refresh(
-      () => widget.service.appSettings(forceRefresh: true),
-    ));
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -13340,14 +13327,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
     _refreshDriverHome();
   }
 
-  void _onCompactMarkersChanged() {
-    if (mounted) setState(() {});
-  }
-
   @override
   void dispose() {
     ExpressConnectivityMonitor.instance.removeListener(_onConnectivityChanged);
-    CompactMapMarkers.enabled.removeListener(_onCompactMarkersChanged);
     timer?.cancel();
     _driverFloatingBarValidityTimer?.cancel();
     _driverEmergencyRefreshTimer?.cancel();
@@ -13651,9 +13633,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                               width: 52,
                               height: 52,
                               child: Transform.scale(
-                                scale: CompactMapMarkers.enabled.value
-                                    ? .55
-                                    : _expressMapMarkerScale(driverMapZoom),
+                                scale: .55,
                                 child: ExpressMapVehicleMarker(
                                   key: ValueKey('own-driver-${widget.service.userId}'),
                                   vehicleType: driverMapVehicleType,
