@@ -1,5 +1,7 @@
 import 'dart:async';
 import 'dart:html' as html;
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 /// Convierte el evento de orientación del navegador en rumbo geográfico.
 /// Android entrega `alpha` (antihorario, con `absolute`); iPhone entrega
@@ -23,14 +25,19 @@ Stream<double> deviceCompassHeading() {
   }
 
   void handle(html.Event event, {required bool absoluteEvent}) {
-    final dynamic e = event;
     double? heading;
     try {
-      final ios = e.webkitCompassHeading;
-      if (ios is num) {
-        heading = ios.toDouble();
-      } else if (e.alpha is num && (absoluteEvent || e.absolute == true)) {
-        heading = 360 - (e.alpha as num).toDouble();
+      // Lectura directa de propiedades JS: el tipo Dart del evento no expone
+      // alpha ni webkitCompassHeading y un acceso dinámico lanzaría error.
+      final obj = event as JSObject;
+      final ios = obj.getProperty<JSAny?>('webkitCompassHeading'.toJS);
+      final alpha = obj.getProperty<JSAny?>('alpha'.toJS);
+      final abs = obj.getProperty<JSAny?>('absolute'.toJS);
+      if (ios.isA<JSNumber>()) {
+        heading = (ios as JSNumber).toDartDouble;
+      } else if (alpha.isA<JSNumber>() &&
+          (absoluteEvent || (abs.isA<JSBoolean>() && (abs as JSBoolean).toDart))) {
+        heading = 360 - (alpha as JSNumber).toDartDouble;
       }
     } catch (_) {
       return;
