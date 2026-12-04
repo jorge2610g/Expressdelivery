@@ -295,91 +295,33 @@ MapVehicleKind mapVehicleKind({String? vehicleType, String? category}) {
   return MapVehicleKind.car;
 }
 
-/// Vehículo visto desde arriba (frente hacia arriba), sin palito. Colores:
-/// auto plomo, confort gris azulado claro, moto azul Express.
+/// Vehículo 3D visto desde arriba (frente hacia arriba), sin palito. Auto
+/// plomo, confort perla azulada y moto azul Express.
 class TopDownVehicle extends StatelessWidget {
   final MapVehicleKind kind;
   final double width;
 
-  const TopDownVehicle({super.key, required this.kind, this.width = 28});
+  const TopDownVehicle({super.key, required this.kind, this.width = 44});
+
+  static String assetFor(MapVehicleKind kind) => switch (kind) {
+        MapVehicleKind.car => 'assets/map_markers/car_standard.png',
+        MapVehicleKind.comfort => 'assets/map_markers/car_comfort.png',
+        MapVehicleKind.moto => 'assets/map_markers/moto_map.png',
+        MapVehicleKind.motocar => 'assets/map_markers/motocar_map.png',
+      };
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final color = switch (kind) {
-      MapVehicleKind.car => dark ? const Color(0xFFAAB3C0) : const Color(0xFF59616D),
-      MapVehicleKind.comfort => dark ? const Color(0xFF9DB6D4) : const Color(0xFF8AA0B8),
-      MapVehicleKind.moto => dark ? const Color(0xFF5F8DFF) : const Color(0xFF2F6BFF),
-      MapVehicleKind.motocar => dark ? const Color(0xFF5F8DFF) : const Color(0xFF2F6BFF),
-    };
-    final halo = dark ? const Color(0xFF0F1115) : Colors.white;
-    return CustomPaint(
-      size: Size(width, width * 36 / 28),
-      painter: _TopDownVehiclePainter(kind: kind, color: color, halo: halo),
+    return Image.asset(
+      assetFor(kind),
+      width: width,
+      height: width * 1.5,
+      fit: BoxFit.contain,
+      cacheWidth: 192,
+      filterQuality: FilterQuality.high,
+      gaplessPlayback: true,
     );
   }
-}
-
-class _TopDownVehiclePainter extends CustomPainter {
-  final MapVehicleKind kind;
-  final Color color;
-  final Color halo;
-
-  const _TopDownVehiclePainter({
-    required this.kind,
-    required this.color,
-    required this.halo,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    canvas.save();
-    canvas.scale(size.width / 28, size.height / 36);
-    final fill = Paint()..color = color;
-    final line = Paint()
-      ..color = halo
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    final glass = Paint()..color = const Color(0x8C0B0E14);
-    final shadow = Paint()
-      ..color = const Color(0x66000000)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 2);
-    void shape(Rect r, double radius) {
-      final rr = RRect.fromRectAndRadius(r, Radius.circular(radius));
-      canvas.drawRRect(rr.shift(const Offset(0, 1)), shadow);
-      canvas.drawRRect(rr, fill);
-      canvas.drawRRect(rr, line);
-    }
-
-    if (kind == MapVehicleKind.moto || kind == MapVehicleKind.motocar) {
-      shape(const Rect.fromLTWH(12, 1, 4, 34), 2);
-      shape(const Rect.fromLTWH(3, 8, 22, 3.6), 1.8);
-      final body = Rect.fromCenter(center: const Offset(14, 20), width: 11.2, height: 14.4);
-      canvas.drawOval(body.shift(const Offset(0, 1)), shadow);
-      canvas.drawOval(body, fill);
-      canvas.drawOval(body, line);
-      canvas.drawCircle(const Offset(14, 17), 3.3, glass);
-    } else {
-      shape(const Rect.fromLTWH(3, 2, 22, 32), 9);
-      final windshield = Path()
-        ..moveTo(7.5, 12.5)
-        ..cubicTo(7.5, 10.5, 9.5, 9.1, 14, 9.1)
-        ..cubicTo(18.5, 9.1, 20.5, 10.5, 20.5, 12.5)
-        ..lineTo(19.5, 15.5)
-        ..lineTo(8.5, 15.5)
-        ..close();
-      canvas.drawPath(windshield, glass);
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(const Rect.fromLTWH(8, 21, 12, 6), const Radius.circular(2.5)),
-        Paint()..color = const Color(0x660B0E14),
-      );
-    }
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(_TopDownVehiclePainter old) =>
-      old.kind != kind || old.color != color || old.halo != halo;
 }
 
 /// Marcador de un vehículo: silueta que gira según su rumbo, con minutos
@@ -392,11 +334,11 @@ Marker mapVehicleMarker({
   double scale = 1,
   Key? key,
 }) {
-  final w = 28.0 * scale.clamp(.7, 1.3);
+  final w = 44.0 * scale.clamp(.7, 1.3);
   return Marker(
     point: point,
-    width: 64,
-    height: 72,
+    width: 88,
+    height: 100,
     child: _TopDownVehicleMarker(
       key: key,
       kind: kind,
