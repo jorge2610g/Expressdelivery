@@ -6,22 +6,11 @@ import 'package:latlong2/latlong.dart' show LatLng;
 
 import 'map_vehicle_heading.dart';
 
-/// Marcadores compactos del mapa (interruptor del panel:
-/// app_settings.compact_map_markers_enabled). Apagado = diseño de siempre.
+/// Medidas de los marcadores compactos del mapa: círculo pequeño con palito;
+/// el punto exacto es la punta del palito. Siempre activos (sin interruptor).
 class CompactMapMarkers {
   CompactMapMarkers._();
 
-  static final ValueNotifier<bool> enabled = ValueNotifier<bool>(false);
-
-  /// Lee el interruptor del servidor (ya viene en la configuración pública).
-  static Future<void> refresh(Future<Map<String, dynamic>> Function() load) async {
-    try {
-      final settings = await load();
-      enabled.value = settings['compact_map_markers_enabled'] == true;
-    } catch (_) {}
-  }
-
-  /// Tamaño del marcador compacto: el punto exacto es la punta del palito.
   static const double pinWidth = 56;
   static const double pinHeight = 50;
 }
@@ -105,8 +94,8 @@ class CompactMapPin extends StatelessWidget {
   }
 }
 
-/// Marcador de un punto: compacto (con palito) si el interruptor está
-/// encendido; si no, el widget de siempre con su tamaño de siempre.
+/// Marcador de un punto: círculo pequeño con palito que toca el suelo.
+/// `width`, `height` y `classic` quedan por compatibilidad con las llamadas.
 Marker mapPointMarker({
   required LatLng point,
   required double width,
@@ -117,9 +106,6 @@ Marker mapPointMarker({
   IconData? icon,
   String? tag,
 }) {
-  if (!CompactMapMarkers.enabled.value) {
-    return Marker(point: point, width: width, height: height, child: classic);
-  }
   return Marker(
     point: point,
     width: CompactMapMarkers.pinWidth,
