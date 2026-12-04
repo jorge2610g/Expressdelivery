@@ -9649,6 +9649,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
   late Future<_DriverStateData> driverFuture;
   final ValueNotifier<LatLng?> driverPosition = ValueNotifier<LatLng?>(null);
   final driverMapHeading = MapVehicleHeading();
+  final ValueNotifier<double?> driverCompass = ValueNotifier<double?>(null);
+  StreamSubscription<double>? driverCompassSubscription;
   String driverMapVehicleType = 'unknown';
   final Set<String> viewedRideRequestIds = <String>{};
   bool viewedRideRequestIdsLoaded = false;
@@ -10170,6 +10172,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
         () => _expressConnectivityProbe(widget.service);
     ExpressConnectivityMonitor.instance.addListener(_onConnectivityChanged);
     super.initState();
+    driverCompassSubscription = deviceCompassHeading().listen(
+      (degrees) => driverCompass.value = degrees,
+      onError: (_) {},
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(_checkIntegrityStatus());
@@ -13393,6 +13399,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
     driverHeatTimer?.cancel();
     positionSubscription?.cancel();
     driverForegroundPushSubscription?.cancel();
+    driverCompassSubscription?.cancel();
+    driverCompass.dispose();
     driverRideRequestsChannel?.unsubscribe();
     driverDeliveriesChannel?.unsubscribe();
     driverNotificationsChannel?.unsubscribe();
@@ -13679,27 +13687,25 @@ class _DriverMapHomeState extends State<DriverMapHome>
                       ),
                     ValueListenableBuilder<LatLng?>(
                       valueListenable: driverPosition,
-                      builder: (context, point, _) {
+                      builder: (context, point, _) => ValueListenableBuilder<double?>(
+                      valueListenable: driverCompass,
+                      builder: (context, compass, __) {
                         if (point == null) return const SizedBox.shrink();
                         return MarkerLayer(
                           markers: [
-                            mapVehicleMarker(
-                              key: ValueKey('own-driver-${widget.service.userId}'),
+                            // El conductor se ve como punto azul con franja hacia
+                            // donde mira (brújula; si no hay, el rumbo del GPS).
+                            mapMeDotMarker(
                               point: point,
-                              kind: mapVehicleKind(
-                                vehicleType: driverMapVehicleType,
-                                category: (data?.activeTrip?['ride_requests']
-                                        is Map)
-                                    ? (data!.activeTrip!['ride_requests']
-                                            as Map)['category']
-                                        ?.toString()
-                                    : null,
-                              ),
-                              headingDegrees: driverMapHeading.degrees,
+                              headingDegrees: compass ??
+                                  (driverMapHeading.degrees != 0
+                                      ? driverMapHeading.degrees
+                                      : null),
                             ),
                           ],
                         );
                       },
+                      ),
                     ),
                     if (markers.isNotEmpty) MarkerLayer(markers: markers),
                     const ExpressMapAttribution(),
@@ -17189,17 +17195,29 @@ class _RideListCardState extends State<_RideListCard>
     final tiers = listed.where((s) => _rideGroupKey(s) == currentGroup).toList();
     // Motocar «Muy pronto» (interruptor del panel): tarjeta tachada y sin
     // poder pedirla mientras el servicio no exista en la zona.
+    final autoSoon =
+        p.settings['auto_coming_soon_enabled'] == true && currentGroup != 'auto';
     final motocarSoon = p.settings['motocar_coming_soon_enabled'] == true &&
-        !groupKeys.contains('motocar');
+        !groupKeys.contains('motocar') &&
+        currentGroup != 'motocar';
+    final soonGroups = <String>[
+      if (autoSoon) 'auto',
+      if (motocarSoon) 'motocar',
+    ];
+    final shownGroups = [
+      for (final g in groupKeys)
+        if (!(autoSoon && g == 'auto')) g,
+    ];
 
     Widget carouselTabs() => SizedBox(
           height: 40,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            itemCount: groupKeys.length + (motocarSoon ? 1 : 0),
+            itemCount: shownGroups.length + soonGroups.length,
             separatorBuilder: (_, __) => const SizedBox(width: 8),
             itemBuilder: (context, i) {
-              if (i >= groupKeys.length) {
+              if (i >= shownGroups.length) {
+                final soonGroup = soonGroups[i - shownGroups.length];
                 final muted = _riderMuted(context);
                 return Material(
                   color: dark
@@ -17211,9 +17229,11 @@ class _RideListCardState extends State<_RideListCard>
                     onTap: () => ScaffoldMessenger.of(context)
                       ..hideCurrentSnackBar()
                       ..showSnackBar(
-                        const SnackBar(
-                          content: Text('Motocar llega muy pronto.'),
-                          duration: Duration(seconds: 2),
+                        SnackBar(
+                          content: Text(soonGroup == 'auto'
+                              ? 'Auto llega muy pronto.'
+                              : 'Motocar llega muy pronto.'),
+                          duration: const Duration(seconds: 2),
                         ),
                       ),
                     child: Padding(
@@ -17221,14 +17241,14 @@ class _RideListCardState extends State<_RideListCard>
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(_rideGroupIcon('motocar'), size: 20, color: muted),
+                          Icon(_rideGroupIcon(soonGroup), size: 20, color: muted),
                           const SizedBox(width: 6),
                           Column(
                             mainAxisSize: MainAxisSize.min,
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                _rideGroupLabel('motocar'),
+                                _rideGroupLabel(soonGroup),
                                 style: TextStyle(
                                   color: muted,
                                   fontSize: 14,
@@ -17254,7 +17274,7 @@ class _RideListCardState extends State<_RideListCard>
                   ),
                 );
               }
-              final g = groupKeys[i];
+              final g = shownGroups[i];
               final on = g == currentGroup;
               return Material(
                 color: on
@@ -17500,7 +17520,7 @@ class _RideListCardState extends State<_RideListCard>
           child: _RideShimmer(height: 38, radius: 13),
         ),
       ] else ...[
-        if (groupKeys.length + (motocarSoon ? 1 : 0) >= 2)
+        if (shownGroups.length + soonGroups.length >= 2)
           SizeTransition(
             sizeFactor: _curve,
             axisAlignment: -1,
