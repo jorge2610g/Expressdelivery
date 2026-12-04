@@ -115,6 +115,99 @@ class SalesCodeStore {
   }
 }
 
+/// Campo opcional «Código de asesor» con validación en vivo. Nunca bloquea el
+/// registro: si el código no existe solo avisa y se puede dejar vacío.
+class SalesCodeField extends StatefulWidget {
+  final TextEditingController controller;
+  final bool fromQr;
+  final TextInputAction textInputAction;
+  const SalesCodeField({
+    super.key,
+    required this.controller,
+    this.fromQr = false,
+    this.textInputAction = TextInputAction.next,
+  });
+
+  @override
+  State<SalesCodeField> createState() => _SalesCodeFieldState();
+}
+
+class _SalesCodeFieldState extends State<SalesCodeField> {
+  Timer? _debounce;
+  String? _advisor; // nombre de pila si el código existe
+  bool _unknown = false;
+  String? _checked;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_onChanged);
+    _onChanged();
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    widget.controller.removeListener(_onChanged);
+    super.dispose();
+  }
+
+  void _onChanged() {
+    final code = normalizeSalesCode(widget.controller.text);
+    if (code == _checked) return;
+    _debounce?.cancel();
+    if (code == null) {
+      _checked = null;
+      if (_advisor != null || _unknown) {
+        setState(() {
+          _advisor = null;
+          _unknown = false;
+        });
+      }
+      return;
+    }
+    _debounce = Timer(const Duration(milliseconds: 450), () async {
+      String? name;
+      try {
+        final value = await supabase.rpc('sales_code_preview', params: {'p_code': code});
+        name = value?.toString().trim();
+      } catch (_) {
+        return; // sin conexión: no se opina sobre el código
+      }
+      if (!mounted || normalizeSalesCode(widget.controller.text) != code) return;
+      setState(() {
+        _checked = code;
+        _advisor = (name == null || name.isEmpty) ? null : name;
+        _unknown = _advisor == null;
+      });
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final ok = _advisor != null;
+    return TextField(
+      controller: widget.controller,
+      textCapitalization: TextCapitalization.characters,
+      textInputAction: widget.textInputAction,
+      decoration: InputDecoration(
+        labelText: 'Código de asesor (opcional)',
+        prefixIcon: Icon(ok ? Icons.verified_outlined : Icons.badge_outlined),
+        helperText: ok
+            ? (widget.fromQr
+                ? 'Código cargado desde tu enlace · Asesor: $_advisor'
+                : 'Asesor: $_advisor')
+            : 'Si no tienes código de asesor, omite esta opción.',
+        helperMaxLines: 2,
+        errorText: _unknown
+            ? 'No encontramos este código. Revísalo con tu asesor o déjalo vacío.'
+            : null,
+        errorMaxLines: 2,
+      ),
+    );
+  }
+}
+
 /// Muestra a la persona registrada su código de verificación para el asesor.
 /// No muestra nada si la cuenta no llegó por un asesor.
 class SalesVerificationOverlay extends StatefulWidget {

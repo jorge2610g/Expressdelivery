@@ -14,6 +14,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/runtime_channel.dart';
 import 'cancellation_debt_messages.dart';
 import 'core/supabase_client.dart';
+import 'sales_advisor.dart';
 import 'driver_floating_offers.dart';
 import 'driver_setup.dart';
 import 'driver_photo_reupload_banner.dart';
@@ -148,6 +149,8 @@ class _ExpressPhoneRequiredGateState
   List<Map<String, dynamic>> catalog = const [];
   bool saving = false;
   String? error;
+  final salesCode = TextEditingController();
+  bool salesFromQr = false;
 
   static const _fallbackCountries = <Map<String, dynamic>>[
     {'country_code': 'CL', 'name': 'Chile', 'calling_code': '+56'},
@@ -161,6 +164,31 @@ class _ExpressPhoneRequiredGateState
     super.initState();
     country = widget.countryCode?.toUpperCase() ?? 'CL';
     _resolveCountry();
+    _loadSalesCode();
+  }
+
+  // Código del asesor guardado desde el QR o el enlace de Google Play.
+  Future<void> _loadSalesCode() async {
+    final code = await SalesCodeStore.read();
+    if (code == null || !mounted) return;
+    setState(() {
+      salesCode.text = code;
+      salesFromQr = true;
+    });
+  }
+
+  Future<void> _attachSalesCode() async {
+    final code = normalizeSalesCode(salesCode.text);
+    if (code == null) return;
+    try {
+      await supabase.rpc('sales_attach_my_code', params: {
+        'p_code': code,
+        'p_origin': salesFromQr && code == await SalesCodeStore.read() ? 'qr' : 'codigo',
+      });
+      await SalesCodeStore.clear();
+    } catch (_) {
+      // El código del asesor nunca bloquea guardar el teléfono.
+    }
   }
 
   Future<void> _resolveCountry() async {
@@ -203,6 +231,7 @@ class _ExpressPhoneRequiredGateState
   @override
   void dispose() {
     phone.dispose();
+    salesCode.dispose();
     super.dispose();
   }
 
@@ -232,6 +261,7 @@ class _ExpressPhoneRequiredGateState
       if (updated?['phone']?.toString() != normalized) {
         throw StateError('No se pudo confirmar el teléfono guardado.');
       }
+      await _attachSalesCode();
       widget.onSaved();
     } on PhoneAlreadyRegisteredException {
       if (mounted) setState(() => error = PhoneAlreadyRegisteredException.message);
@@ -303,6 +333,12 @@ class _ExpressPhoneRequiredGateState
                   prefixText: '${_dial()} ',
                 ),
                 onSubmitted: (_) { if (!saving) _submit(); },
+              ),
+              const SizedBox(height: 12),
+              SalesCodeField(
+                controller: salesCode,
+                fromQr: salesFromQr,
+                textInputAction: TextInputAction.done,
               ),
               if (error != null) ...[
                 const SizedBox(height: 12),
