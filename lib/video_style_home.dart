@@ -6959,7 +6959,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 final wantsMoto = category == 'motorcycle' ||
                     category == 'motorcycle_comfort';
                 final wantsMotocar = category == 'motocar';
-                final isMoto = kind == MapVehicleKind.moto;
+                final isMoto = kind == MapVehicleKind.moto ||
+                    kind == MapVehicleKind.motoPlus;
                 final isMotocar = kind == MapVehicleKind.motocar;
                 if (wantsMoto != isMoto || wantsMotocar != isMotocar) continue;
               }

@@ -282,15 +282,18 @@ class _NavigationArrow extends CustomPainter {
 
 
 /// Servicio que decide la silueta y el color del vehículo en el mapa.
-enum MapVehicleKind { car, comfort, moto, motocar }
+enum MapVehicleKind { car, comfort, moto, motoPlus, motocar }
 
 MapVehicleKind mapVehicleKind({String? vehicleType, String? category}) {
   final c = (category ?? '').toLowerCase();
   if (c == 'comfort' || c == 'xl') return MapVehicleKind.comfort;
   final t = expressMapVehicleType(vehicleType);
-  if (t == 'motorcycle') return MapVehicleKind.moto;
+  if (t == 'motorcycle') {
+    return c == 'motorcycle_comfort' ? MapVehicleKind.motoPlus : MapVehicleKind.moto;
+  }
   if (t == 'motocar') return MapVehicleKind.motocar;
-  if (c == 'motorcycle' || c == 'motorcycle_comfort') return MapVehicleKind.moto;
+  if (c == 'motorcycle_comfort') return MapVehicleKind.motoPlus;
+  if (c == 'motorcycle') return MapVehicleKind.moto;
   if (c == 'motocar') return MapVehicleKind.motocar;
   return MapVehicleKind.car;
 }
@@ -307,6 +310,7 @@ class TopDownVehicle extends StatelessWidget {
         MapVehicleKind.car => 'assets/map_markers/car_standard.png',
         MapVehicleKind.comfort => 'assets/map_markers/car_comfort.png',
         MapVehicleKind.moto => 'assets/map_markers/moto_map.png',
+        MapVehicleKind.motoPlus => 'assets/map_markers/moto_plus_map.png',
         MapVehicleKind.motocar => 'assets/map_markers/motocar_map.png',
       };
 
