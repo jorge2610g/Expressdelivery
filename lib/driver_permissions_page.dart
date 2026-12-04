@@ -104,6 +104,14 @@ class _DriverPermissionsPageState extends State<DriverPermissionsPage>
     final notifications = await Permission.notification.status;
     final microphone = await Permission.microphone.status;
     final overlay = await isOverlayGranted();
+    // Android: la app está fuera de la lista de ahorro de batería (Sin restricciones).
+    var batteryUnrestricted = false;
+    if (android) {
+      try {
+        batteryUnrestricted =
+            await Permission.ignoreBatteryOptimizations.isGranted;
+      } catch (_) {}
+    }
     final bubbleOn =
         await DriverFloatingOfferSettings(accountId: widget.service.userId).isEnabled();
 
@@ -135,13 +143,17 @@ class _DriverPermissionsPageState extends State<DriverPermissionsPage>
       if (android)
         _ServiceStatus(
           title: 'Ubicación en segundo plano y batería',
-          active: locationPermission == LocationPermission.always,
+          // Express no usa el permiso «Permitir siempre» (Google Play lo restringe):
+          // sigue la ubicación con un servicio visible con notificación. Lo que sí
+          // puede congelar el punto en el mapa es que la batería de Express esté
+          // restringida, así que eso es lo que se revisa.
+          active: gpsPermitted && batteryUnrestricted,
           activeText:
-              'Ubicación en «Permitir siempre». Revisa también que la batería de Express esté en «Sin restricciones» para que tu punto en el mapa no se congele.',
-          pendingText:
-              'Pendiente. Para que tu punto en el mapa no se quede pegado cuando bloqueas la pantalla: pon la ubicación en «Permitir siempre» y la batería de Express en «Sin restricciones».',
+              'Todo listo. La ubicación sigue activa con la pantalla bloqueada y la batería de Express está «Sin restricciones».',
+          pendingText: !gpsPermitted
+              ? 'Pendiente. Primero permite la ubicación de Express (tarjeta de arriba).'
+              : 'Pendiente. Pon la batería de Express en «Sin restricciones» para que tu punto en el mapa no se congele al bloquear la pantalla.',
           actionLabel: 'Abrir ajustes de Express',
-          alwaysShowAction: true,
           onActivate: () async {
             await openAppSettings();
           },
