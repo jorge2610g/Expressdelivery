@@ -6912,6 +6912,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 height: 50,
                 color: const Color(0xFF12B76A),
                 label: 'B',
+                stick: true,
                 // Destino con la misma B verde que usa el conductor.
                 classic: const _RoutePointMapPin(
                   label: 'B',
@@ -17186,14 +17187,73 @@ class _RideListCardState extends State<_RideListCard>
     }
     final currentGroup = _rideGroupKey(current);
     final tiers = listed.where((s) => _rideGroupKey(s) == currentGroup).toList();
+    // Motocar «Muy pronto» (interruptor del panel): tarjeta tachada y sin
+    // poder pedirla mientras el servicio no exista en la zona.
+    final motocarSoon = p.settings['motocar_coming_soon_enabled'] == true &&
+        !groupKeys.contains('motocar');
 
     Widget carouselTabs() => SizedBox(
           height: 40,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            itemCount: groupKeys.length,
+            itemCount: groupKeys.length + (motocarSoon ? 1 : 0),
             separatorBuilder: (_, __) => const SizedBox(width: 8),
             itemBuilder: (context, i) {
+              if (i >= groupKeys.length) {
+                final muted = _riderMuted(context);
+                return Material(
+                  color: dark
+                      ? const Color(0xFF262626)
+                      : const Color(0xFFF1F5F9),
+                  shape: const StadiumBorder(),
+                  child: InkWell(
+                    customBorder: const StadiumBorder(),
+                    onTap: () => ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(
+                        const SnackBar(
+                          content: Text('Motocar llega muy pronto.'),
+                          duration: Duration(seconds: 2),
+                        ),
+                      ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(_rideGroupIcon('motocar'), size: 20, color: muted),
+                          const SizedBox(width: 6),
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _rideGroupLabel('motocar'),
+                                style: TextStyle(
+                                  color: muted,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  decoration: TextDecoration.lineThrough,
+                                  decorationThickness: 2,
+                                ),
+                              ),
+                              Text(
+                                'Muy pronto',
+                                style: TextStyle(
+                                  color: muted,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }
               final g = groupKeys[i];
               final on = g == currentGroup;
               return Material(
@@ -17440,7 +17500,7 @@ class _RideListCardState extends State<_RideListCard>
           child: _RideShimmer(height: 38, radius: 13),
         ),
       ] else ...[
-        if (groupKeys.length >= 2)
+        if (groupKeys.length + (motocarSoon ? 1 : 0) >= 2)
           SizeTransition(
             sizeFactor: _curve,
             axisAlignment: -1,
