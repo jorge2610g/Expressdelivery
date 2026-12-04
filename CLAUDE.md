@@ -1,6 +1,9 @@
-## Regla permanente del propietario (2026-12-02): todo con interruptor en el panel
+## Regla permanente del propietario (2026-12-04, reemplaza la del 2026-12-02): interruptor solo en funciones grandes
 
-Cada función nueva debe poder **activarse y desactivarse desde el panel de administración**, sin pedirle a una IA que lo haga, y dejar claro en su historial cómo se originó cada caso (p. ej. cupón aplicado automáticamente o puesto por el cliente). Si una función no puede llevar interruptor, hay que decirlo y pedir decisión antes de publicarla.
+- **Función grande = interruptor en el panel.** Es grande un servicio o modo nuevo, algo que mueva dinero (pagos, billetera, cupones como programa), que cambie cómo se asignan o se pagan los viajes, o una prueba para el equipo (ejemplos: «Probar mi teléfono», «Varios mototaxis a la vez»). Se puede activar y desactivar desde el panel sin pedirle a una IA, y deja en su historial cómo se originó cada caso.
+- **Cambio pequeño = sin interruptor.** Una tarjeta, un botón, un texto, un banner, un marcador, un ajuste de diseño o de comportamiento menor se publica directo. Si no le gusta al propietario, pide el cambio y la IA lo revierte o lo corrige.
+- **Nunca crear un interruptor por iniciativa propia.** Solo cuando el propietario lo pide. Si la IA duda de si una función es grande, lo dice y pregunta antes de publicar.
+- Los interruptores pequeños que ya existen en el panel no se borran sin orden del propietario.
 
 ## Regla permanente del propietario (2026-12-03): unir y publicar sin volver a preguntar
 
