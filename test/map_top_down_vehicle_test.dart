@@ -11,6 +11,8 @@ void main() {
     expect(mapVehicleKind(vehicleType: 'motocar'), MapVehicleKind.motocar);
     expect(mapVehicleKind(vehicleType: 'car'), MapVehicleKind.car);
     expect(mapVehicleKind(category: 'motorcycle'), MapVehicleKind.moto);
+    expect(mapVehicleKind(vehicleType: 'motorcycle', category: 'motorcycle_comfort'),
+        MapVehicleKind.motoPlus);
   });
 
   test('el palito solo aparece cuando se pide', () {
