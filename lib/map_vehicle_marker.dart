@@ -33,6 +33,10 @@ class CompactMapPin extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Modo oscuro: palito, base y etiqueta en blanco para que se vean sobre el mapa.
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final line = dark ? Colors.white : const Color(0xFF16181D);
+    final tagText = dark ? const Color(0xFF16181D) : Colors.white;
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
@@ -42,14 +46,14 @@ class CompactMapPin extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
             margin: const EdgeInsets.only(bottom: 2),
             decoration: BoxDecoration(
-              color: const Color(0xFF16181D),
+              color: line,
               borderRadius: BorderRadius.circular(8),
             ),
             child: Text(
               tag!,
               maxLines: 1,
-              style: const TextStyle(
-                color: Colors.white,
+              style: TextStyle(
+                color: tagText,
                 fontSize: 10,
                 fontWeight: FontWeight.w800,
                 height: 1.1,
@@ -80,13 +84,13 @@ class CompactMapPin extends StatelessWidget {
                   ),
                 ),
         ),
-        Container(width: 2, height: 12, color: const Color(0xFF16181D)),
+        Container(width: 2, height: 12, color: line),
         Container(
           width: 6,
           height: 6,
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: Color(0xFF16181D),
+            color: line,
           ),
         ),
       ],
