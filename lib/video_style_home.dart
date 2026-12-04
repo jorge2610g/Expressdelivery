@@ -2850,6 +2850,23 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
   }
 
+  /// Cambiar de un viaje a otro (Varios mototaxis): primero se carga el viaje
+  /// elegido y solo entonces se muestra la pantalla principal, para que no
+  /// quede pintado el viaje anterior mientras llegan los datos nuevos.
+  Future<void> _openFocusedTrip() async {
+    loadRevision++; // descarta cargas en vuelo del viaje anterior
+    homeRefreshInFlight = false;
+    homeRefreshQueued = false;
+    _refreshHome();
+    try {
+      await homeFuture.timeout(const Duration(seconds: 4));
+    } catch (_) {
+      // Si tarda o falla, se abre igual con lo que haya.
+    }
+    if (!mounted) return;
+    _restorePassengerFlow();
+  }
+
   void _refreshHome() {
     unawaited(_loadExtraTripsFlag());
     if (homeRefreshInFlight) {
@@ -5481,7 +5498,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         await chooseExtraTripPayment(
           context,
           widget.service,
-          (fare as num).toDouble(),
+          fare.toDouble(),
           fareQuote['currency']?.toString() ?? '',
         );
         if (!mounted) return;
@@ -7311,10 +7328,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
               if (effectivePassengerFlowMinimized && rawPassengerFlowActive)
                 ActiveRequestsCard(
                   service: widget.service,
-                  onOpenMain: () {
-                    _restorePassengerFlow();
-                    _refreshHome();
-                  },
+                  onOpenMain: () => unawaited(_openFocusedTrip()),
                   onChanged: _refreshHome,
                   // Debajo de la tarjeta va el panel normal de pedir viaje
                   // («¿A dónde vas?») para poder pedir otro sin salir del inicio.
