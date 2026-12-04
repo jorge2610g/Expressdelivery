@@ -17901,7 +17901,10 @@ class _RideListCardState extends State<_RideListCard>
     final minus = p.fare.toDouble() <= p.minimumFare.toDouble() + .001;
     final step = p.currencyCode.toUpperCase() == 'CLP' ? 100.0 : 0.50;
     final label = step >= 100 ? '100' : '0.50';
-    return Row(
+    // Alto fijo: el cartel de cupones de abajo no debe pisar los botones.
+    return SizedBox(
+      height: 42,
+      child: Row(
       children: [
         _stepButton(context, '−' + label,
             enabled && !minus ? () => p._changeFare(-step) : null),
@@ -17933,6 +17936,7 @@ class _RideListCardState extends State<_RideListCard>
         _stepButton(
             context, '+' + label, enabled ? () => p._changeFare(step) : null),
       ],
+      ),
     );
   }
 
@@ -17976,17 +17980,18 @@ class _RideListCardState extends State<_RideListCard>
           borderRadius: BorderRadius.circular(12),
           onTap: onTap,
           child: SizedBox(
-            width: 72,
-            height: 38,
+            width: 76,
+            height: 40,
             child: Center(
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 6),
+                padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Text(
                     label,
                     maxLines: 1,
                     softWrap: false,
+                    textScaler: TextScaler.noScaling,
                     style: TextStyle(
                       color: _riderText(context),
                       fontSize: 18,
