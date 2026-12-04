@@ -1,5 +1,5 @@
 -- Los marcadores compactos del mapa quedan siempre activos (decisión del propietario):
--- se quita su interruptor del panel y la columna.
+-- se quita su interruptor del panel. La columna compact_map_markers_enabled queda sin uso.
 create or replace function public.app_feature_switch_keys_v1()
 returns text[]
 language sql
@@ -15,4 +15,3 @@ as $$
     'simulated_drivers_move_enabled','auto_trip_messages_enabled'
   ]
 $$;
-alter table public.app_settings drop column if exists compact_map_markers_enabled;
