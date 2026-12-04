@@ -3123,6 +3123,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           CameraFit.bounds(
             bounds: LatLngBounds.fromPoints([driverPoint, target]),
             padding: const EdgeInsets.fromLTRB(46, 170, 46, 330),
+            // Con conductor y pasajero juntos el mapa no se acerca de más:
+            // se ve el entorno en vez de un fondo gris sin calles.
+            maxZoom: 16.5,
           ),
         );
       } catch (_) {}
@@ -9773,6 +9776,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
           CameraFit.bounds(
             bounds: LatLngBounds.fromPoints([point, target]),
             padding: const EdgeInsets.fromLTRB(46, 118, 46, 330),
+            maxZoom: 16.5,
           ),
         );
       } catch (_) {
@@ -13507,6 +13511,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     CameraFit.bounds(
                       bounds: LatLngBounds.fromPoints([origin, target]),
                       padding: const EdgeInsets.fromLTRB(46, 120, 46, 330),
+                      maxZoom: 16.5,
                     ),
                   );
                 });
