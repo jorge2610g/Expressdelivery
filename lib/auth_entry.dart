@@ -397,6 +397,8 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
             'phone_country_code': phoneCountryCode,
             if (normalizeSalesCode(salesCode.text) != null)
               'sales_code': normalizeSalesCode(salesCode.text),
+            if (normalizeSalesCode(salesCode.text) != null)
+              'sales_origin': _cameFromSalesQr ? 'qr' : 'codigo',
             'account_type': 'passenger',
             'active_mode': 'passenger',
           },
@@ -682,14 +684,9 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
                           ],
                         ),
                         const SizedBox(height: 12),
-                        TextField(
+                        SalesCodeField(
                           controller: salesCode,
-                          textCapitalization: TextCapitalization.characters,
-                          textInputAction: TextInputAction.next,
-                          decoration: const InputDecoration(
-                            labelText: 'Código de asesor (opcional)',
-                            prefixIcon: Icon(Icons.badge_outlined),
-                          ),
+                          fromQr: _cameFromSalesQr,
                         ),
                         const SizedBox(height: 12),
                       ],
