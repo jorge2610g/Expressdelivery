@@ -6912,6 +6912,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 height: 50,
                 color: const Color(0xFF12B76A),
                 label: 'B',
+                stick: true,
                 // Destino con la misma B verde que usa el conductor.
                 classic: const _RoutePointMapPin(
                   label: 'B',
@@ -9648,6 +9649,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
   late Future<_DriverStateData> driverFuture;
   final ValueNotifier<LatLng?> driverPosition = ValueNotifier<LatLng?>(null);
   final driverMapHeading = MapVehicleHeading();
+  final ValueNotifier<double?> driverCompass = ValueNotifier<double?>(null);
+  StreamSubscription<double>? driverCompassSubscription;
   String driverMapVehicleType = 'unknown';
   final Set<String> viewedRideRequestIds = <String>{};
   bool viewedRideRequestIdsLoaded = false;
@@ -10169,6 +10172,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
         () => _expressConnectivityProbe(widget.service);
     ExpressConnectivityMonitor.instance.addListener(_onConnectivityChanged);
     super.initState();
+    driverCompassSubscription = deviceCompassHeading().listen(
+      (degrees) => driverCompass.value = degrees,
+      onError: (_) {},
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(_checkIntegrityStatus());
@@ -13392,6 +13399,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
     driverHeatTimer?.cancel();
     positionSubscription?.cancel();
     driverForegroundPushSubscription?.cancel();
+    driverCompassSubscription?.cancel();
+    driverCompass.dispose();
     driverRideRequestsChannel?.unsubscribe();
     driverDeliveriesChannel?.unsubscribe();
     driverNotificationsChannel?.unsubscribe();
@@ -13678,27 +13687,25 @@ class _DriverMapHomeState extends State<DriverMapHome>
                       ),
                     ValueListenableBuilder<LatLng?>(
                       valueListenable: driverPosition,
-                      builder: (context, point, _) {
+                      builder: (context, point, _) => ValueListenableBuilder<double?>(
+                      valueListenable: driverCompass,
+                      builder: (context, compass, __) {
                         if (point == null) return const SizedBox.shrink();
                         return MarkerLayer(
                           markers: [
-                            mapVehicleMarker(
-                              key: ValueKey('own-driver-${widget.service.userId}'),
+                            // El conductor se ve como punto azul con franja hacia
+                            // donde mira (brújula; si no hay, el rumbo del GPS).
+                            mapMeDotMarker(
                               point: point,
-                              kind: mapVehicleKind(
-                                vehicleType: driverMapVehicleType,
-                                category: (data?.activeTrip?['ride_requests']
-                                        is Map)
-                                    ? (data!.activeTrip!['ride_requests']
-                                            as Map)['category']
-                                        ?.toString()
-                                    : null,
-                              ),
-                              headingDegrees: driverMapHeading.degrees,
+                              headingDegrees: compass ??
+                                  (driverMapHeading.degrees != 0
+                                      ? driverMapHeading.degrees
+                                      : null),
                             ),
                           ],
                         );
                       },
+                      ),
                     ),
                     if (markers.isNotEmpty) MarkerLayer(markers: markers),
                     const ExpressMapAttribution(),
@@ -17186,15 +17193,88 @@ class _RideListCardState extends State<_RideListCard>
     }
     final currentGroup = _rideGroupKey(current);
     final tiers = listed.where((s) => _rideGroupKey(s) == currentGroup).toList();
+    // Motocar «Muy pronto» (interruptor del panel): tarjeta tachada y sin
+    // poder pedirla mientras el servicio no exista en la zona.
+    final autoSoon =
+        p.settings['auto_coming_soon_enabled'] == true && currentGroup != 'auto';
+    final motocarSoon = p.settings['motocar_coming_soon_enabled'] == true &&
+        !groupKeys.contains('motocar') &&
+        currentGroup != 'motocar';
+    final soonGroups = <String>[
+      if (autoSoon) 'auto',
+      if (motocarSoon) 'motocar',
+    ];
+    final shownGroups = [
+      for (final g in groupKeys)
+        if (!(autoSoon && g == 'auto')) g,
+    ];
 
     Widget carouselTabs() => SizedBox(
           height: 40,
           child: ListView.separated(
             scrollDirection: Axis.horizontal,
-            itemCount: groupKeys.length,
+            itemCount: shownGroups.length + soonGroups.length,
             separatorBuilder: (_, __) => const SizedBox(width: 8),
             itemBuilder: (context, i) {
-              final g = groupKeys[i];
+              if (i >= shownGroups.length) {
+                final soonGroup = soonGroups[i - shownGroups.length];
+                final muted = _riderMuted(context);
+                return Material(
+                  color: dark
+                      ? const Color(0xFF262626)
+                      : const Color(0xFFF1F5F9),
+                  shape: const StadiumBorder(),
+                  child: InkWell(
+                    customBorder: const StadiumBorder(),
+                    onTap: () => ScaffoldMessenger.of(context)
+                      ..hideCurrentSnackBar()
+                      ..showSnackBar(
+                        SnackBar(
+                          content: Text(soonGroup == 'auto'
+                              ? 'Auto llega muy pronto.'
+                              : 'Motocar llega muy pronto.'),
+                          duration: const Duration(seconds: 2),
+                        ),
+                      ),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(_rideGroupIcon(soonGroup), size: 20, color: muted),
+                          const SizedBox(width: 6),
+                          Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                _rideGroupLabel(soonGroup),
+                                style: TextStyle(
+                                  color: muted,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                  decoration: TextDecoration.lineThrough,
+                                  decorationThickness: 2,
+                                ),
+                              ),
+                              Text(
+                                'Muy pronto',
+                                style: TextStyle(
+                                  color: muted,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w700,
+                                  height: 1,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              }
+              final g = shownGroups[i];
               final on = g == currentGroup;
               return Material(
                 color: on
@@ -17440,7 +17520,7 @@ class _RideListCardState extends State<_RideListCard>
           child: _RideShimmer(height: 38, radius: 13),
         ),
       ] else ...[
-        if (groupKeys.length >= 2)
+        if (shownGroups.length + soonGroups.length >= 2)
           SizeTransition(
             sizeFactor: _curve,
             axisAlignment: -1,

@@ -98,9 +98,10 @@ class CompactMapPin extends StatelessWidget {
   }
 }
 
-/// Marcador de un punto. Con `stick: true` (solo recogida/destino dentro de un
-/// viaje activo) es el círculo pequeño con palito que toca el suelo; sin
-/// palito se usa el marcador `classic` de siempre.
+/// Marcador de un punto de referencia (recogida A, destino B). Por defecto es
+/// el círculo pequeño con palito que toca el suelo; `stick: false` usa el
+/// marcador `classic`. La ubicación de la persona y los vehículos nunca llevan
+/// palito (punto azul y silueta del vehículo).
 Marker mapPointMarker({
   required LatLng point,
   required double width,
@@ -110,7 +111,7 @@ Marker mapPointMarker({
   String? label,
   IconData? icon,
   String? tag,
-  bool stick = false,
+  bool stick = true,
 }) {
   if (!stick) {
     return Marker(point: point, width: width, height: height, child: classic);
