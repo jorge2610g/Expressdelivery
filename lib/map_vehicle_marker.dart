@@ -1,9 +1,140 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart' show Marker;
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import 'map_vehicle_heading.dart';
+
+/// Marcadores compactos del mapa (interruptor del panel:
+/// app_settings.compact_map_markers_enabled). Apagado = diseño de siempre.
+class CompactMapMarkers {
+  CompactMapMarkers._();
+
+  static final ValueNotifier<bool> enabled = ValueNotifier<bool>(false);
+
+  /// Lee el interruptor del servidor (ya viene en la configuración pública).
+  static Future<void> refresh(Future<Map<String, dynamic>> Function() load) async {
+    try {
+      final settings = await load();
+      enabled.value = settings['compact_map_markers_enabled'] == true;
+    } catch (_) {}
+  }
+
+  /// Tamaño del marcador compacto: el punto exacto es la punta del palito.
+  static const double pinWidth = 56;
+  static const double pinHeight = 50;
+}
+
+/// Círculo pequeño + palito que toca el suelo. Usar con
+/// `Marker(alignment: Alignment.topCenter, width: pinWidth, height: pinHeight)`.
+class CompactMapPin extends StatelessWidget {
+  final Color color;
+  final String? label;
+  final IconData? icon;
+  final String? tag;
+
+  const CompactMapPin({
+    super.key,
+    required this.color,
+    this.label,
+    this.icon,
+    this.tag,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (tag != null)
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            margin: const EdgeInsets.only(bottom: 2),
+            decoration: BoxDecoration(
+              color: const Color(0xFF16181D),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Text(
+              tag!,
+              maxLines: 1,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 10,
+                fontWeight: FontWeight.w800,
+                height: 1.1,
+              ),
+            ),
+          ),
+        Container(
+          width: 20,
+          height: 20,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: color,
+            border: Border.all(color: Colors.white, width: 2),
+            boxShadow: const [
+              BoxShadow(color: Color(0x66000000), blurRadius: 3, offset: Offset(0, 1)),
+            ],
+          ),
+          child: icon != null
+              ? Icon(icon, size: 11, color: Colors.white)
+              : Text(
+                  label ?? '',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    height: 1,
+                  ),
+                ),
+        ),
+        Container(width: 2, height: 12, color: const Color(0xFF16181D)),
+        Container(
+          width: 6,
+          height: 6,
+          decoration: const BoxDecoration(
+            shape: BoxShape.circle,
+            color: Color(0xFF16181D),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Marcador de un punto: compacto (con palito) si el interruptor está
+/// encendido; si no, el widget de siempre con su tamaño de siempre.
+Marker mapPointMarker({
+  required LatLng point,
+  required double width,
+  required double height,
+  required Widget classic,
+  required Color color,
+  String? label,
+  IconData? icon,
+  String? tag,
+}) {
+  if (!CompactMapMarkers.enabled.value) {
+    return Marker(point: point, width: width, height: height, child: classic);
+  }
+  return Marker(
+    point: point,
+    width: CompactMapMarkers.pinWidth,
+    height: CompactMapMarkers.pinHeight,
+    alignment: Alignment.topCenter,
+    child: CompactMapPin(color: color, label: label, icon: icon, tag: tag),
+  );
+}
+
+IconData compactVehicleIcon(String type) => switch (type) {
+      'motorcycle' => Icons.two_wheeler_rounded,
+      'motocar' => Icons.electric_rickshaw_rounded,
+      _ => Icons.directions_car_rounded,
+    };
+
 
 /// Shared marker for passenger and driver. Artwork points north; rotation stays
 /// map-relative so panning/rotating the map does not change geographic heading.

@@ -1511,6 +1511,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     ExpressConnectivityMonitor.instance.probe =
         () => _expressConnectivityProbe(widget.service);
     ExpressConnectivityMonitor.instance.addListener(_onConnectivityChanged);
+    CompactMapMarkers.enabled.addListener(_onCompactMarkersChanged);
+    unawaited(CompactMapMarkers.refresh(
+      () => widget.service.appSettings(forceRefresh: true),
+    ));
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -6270,10 +6274,15 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     _refreshHome();
   }
 
+  void _onCompactMarkersChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
     homeFold.dispose();
     ExpressConnectivityMonitor.instance.removeListener(_onConnectivityChanged);
+    CompactMapMarkers.enabled.removeListener(_onCompactMarkersChanged);
     benefitCoupon.dispose();
     if (renewalDecisionOpen && renewalDecisionRideId != null) {
       unawaited(
@@ -6749,17 +6758,32 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                   : null;
 
           if (driverPoint != null) {
+            final activeVehicleType = expressMapVehicleType(
+              data?.driverVehicle?['vehicle_type'],
+              summary: data?.driverProfile?['vehicle_summary']?.toString(),
+            );
+            // Minutos de llegada que se ven arriba del marcador compacto.
+            String? driverEtaTag;
+            if (target != null) {
+              final meters = const Distance().as(
+                LengthUnit.Meter,
+                driverPoint,
+                target,
+              );
+              driverEtaTag =
+                  '${math.max(1, (meters / 1000 / 22 * 60).round())} min';
+            }
             markers.add(
-              Marker(
+              mapPointMarker(
                 point: driverPoint,
                 width: 52,
                 height: 52,
-                child: ExpressMapVehicleMarker(
+                color: const Color(0xFFEF5A3A),
+                icon: compactVehicleIcon(activeVehicleType),
+                tag: driverEtaTag,
+                classic: ExpressMapVehicleMarker(
                   key: ValueKey('passenger-driver-${activeTrip['id']}'),
-                  vehicleType: expressMapVehicleType(
-                    data?.driverVehicle?['vehicle_type'],
-                    summary: data?.driverProfile?['vehicle_summary']?.toString(),
-                  ),
+                  vehicleType: activeVehicleType,
                   position: driverPoint,
                   headingDegrees: asDouble(data?.driverProfile?['heading_degrees']),
                   navigating: inTrip,
@@ -6770,13 +6794,15 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           }
           if (target != null) {
             markers.add(
-              Marker(
+              mapPointMarker(
                 point: target,
                 width: 50,
                 height: 50,
+                color: beforePickup ? expressBlue : const Color(0xFF12B76A),
+                label: beforePickup ? 'A' : 'B',
                 // Mismo lenguaje visual que el conductor: A azul (recogida),
                 // B verde (destino). Antes el destino era un pin oscuro.
-                child: beforePickup
+                classic: beforePickup
                     ? const _RoutePointMapPin(
                         label: 'A',
                         background: expressBlue,
@@ -6832,11 +6858,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
           if (pickup != null) {
             markers.add(
-              Marker(
+              mapPointMarker(
                 point: LatLng(pickup!.latitude, pickup!.longitude),
                 width: 50,
                 height: 50,
-                child: Transform.scale(
+                color: expressBlue,
+                label: 'A',
+                classic: Transform.scale(
                   scale: _expressMapMarkerScale(passengerMapZoom),
                   child: const _MapPin(
                     icon: Icons.my_location_rounded,
@@ -6847,11 +6875,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
             );
           } else if (current != null) {
             markers.add(
-              Marker(
+              mapPointMarker(
                 point: current!,
                 width: 50,
                 height: 50,
-                child: Transform.scale(
+                color: expressBlue,
+                icon: Icons.person_rounded,
+                classic: Transform.scale(
                   scale: _expressMapMarkerScale(passengerMapZoom),
                   child: const _MapPin(
                     icon: Icons.person_rounded,
@@ -6864,15 +6894,17 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
           if (destination != null && !searchingNow) {
             markers.add(
-              Marker(
+              mapPointMarker(
                 point: LatLng(
                   destination!.latitude,
                   destination!.longitude,
                 ),
                 width: 50,
                 height: 50,
+                color: const Color(0xFF12B76A),
+                label: 'B',
                 // Destino con la misma B verde que usa el conductor.
-                child: const _RoutePointMapPin(
+                classic: const _RoutePointMapPin(
                   label: 'B',
                   background: Color(0xFF12B76A),
                 ),
@@ -6910,11 +6942,15 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
               final lng = asDouble(driver['longitude']);
               if (lat == null || lng == null) continue;
               markers.add(
-                Marker(
+                mapPointMarker(
                   point: LatLng(lat, lng),
                   width: 48,
                   height: 56,
-                  child: ExpressMapVehicleMarker(
+                  color: const Color(0xFFEF5A3A),
+                  icon: compactVehicleIcon(
+                    expressMapVehicleType(driver['vehicle_type']),
+                  ),
+                  classic: ExpressMapVehicleMarker(
                     vehicleType: expressMapVehicleType(driver['vehicle_type']),
                     scale: _expressMapMarkerScale(passengerMapZoom),
                     headingDegrees: asDouble(driver['heading_degrees']),
@@ -6988,11 +7024,15 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
             if (qLat != null && qLng != null) {
               final qPoint = LatLng(qLat, qLng);
               markers.add(
-                Marker(
+                mapPointMarker(
                   point: qPoint,
                   width: 48,
                   height: 56,
-                  child: ExpressMapVehicleMarker(
+                  color: const Color(0xFFEF5A3A),
+                  icon: compactVehicleIcon(
+                    expressMapVehicleType(q['vehicle_type']),
+                  ),
+                  classic: ExpressMapVehicleMarker(
                     vehicleType: expressMapVehicleType(q['vehicle_type']),
                     scale: _expressMapMarkerScale(passengerMapZoom),
                     headingDegrees: asDouble(q['heading_degrees']),
@@ -10089,6 +10129,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
     ExpressConnectivityMonitor.instance.probe =
         () => _expressConnectivityProbe(widget.service);
     ExpressConnectivityMonitor.instance.addListener(_onConnectivityChanged);
+    CompactMapMarkers.enabled.addListener(_onCompactMarkersChanged);
+    unawaited(CompactMapMarkers.refresh(
+      () => widget.service.appSettings(forceRefresh: true),
+    ));
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -13296,9 +13340,14 @@ class _DriverMapHomeState extends State<DriverMapHome>
     _refreshDriverHome();
   }
 
+  void _onCompactMarkersChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
     ExpressConnectivityMonitor.instance.removeListener(_onConnectivityChanged);
+    CompactMapMarkers.enabled.removeListener(_onCompactMarkersChanged);
     timer?.cancel();
     _driverFloatingBarValidityTimer?.cancel();
     _driverEmergencyRefreshTimer?.cancel();
@@ -13422,11 +13471,13 @@ class _DriverMapHomeState extends State<DriverMapHome>
         if (driverPopupJob != null) {
           if (popupPickup != null) {
             markers.add(
-              Marker(
+              mapPointMarker(
                 point: popupPickup,
                 width: 46,
                 height: 46,
-                child: const _RoutePointMapPin(
+                color: expressBlue,
+                label: 'A',
+                classic: const _RoutePointMapPin(
                   label: 'A',
                   background: expressBlue,
                 ),
@@ -13435,11 +13486,13 @@ class _DriverMapHomeState extends State<DriverMapHome>
           }
           if (popupDestination != null) {
             markers.add(
-              Marker(
+              mapPointMarker(
                 point: popupDestination,
                 width: 46,
                 height: 46,
-                child: const _RoutePointMapPin(
+                color: const Color(0xFF12B76A),
+                label: 'B',
+                classic: const _RoutePointMapPin(
                   label: 'B',
                   background: Color(0xFF12B76A),
                 ),
@@ -13479,11 +13532,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
 
           if (activeTripTarget != null) {
             markers.add(
-              Marker(
+              mapPointMarker(
                 point: activeTripTarget,
                 width: 50,
                 height: 50,
-                child: _MapPin(
+                color: activeTripBeforePickup
+                    ? expressBlue
+                    : const Color(0xFF12B76A),
+                label: activeTripBeforePickup ? 'A' : 'B',
+                classic: _MapPin(
                   icon: activeTripBeforePickup
                       ? Icons.trip_origin_rounded
                       : Icons.location_on_rounded,
@@ -13594,7 +13651,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
                               width: 52,
                               height: 52,
                               child: Transform.scale(
-                                scale: _expressMapMarkerScale(driverMapZoom),
+                                scale: CompactMapMarkers.enabled.value
+                                    ? .55
+                                    : _expressMapMarkerScale(driverMapZoom),
                                 child: ExpressMapVehicleMarker(
                                   key: ValueKey('own-driver-${widget.service.userId}'),
                                   vehicleType: driverMapVehicleType,
