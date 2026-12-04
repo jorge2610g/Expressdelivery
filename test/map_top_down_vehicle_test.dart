@@ -15,7 +15,7 @@ void main() {
         MapVehicleKind.motoPlus);
   });
 
-  test('el palito solo aparece cuando se pide', () {
+  test('los puntos de referencia llevan palito por defecto', () {
     const point = LatLng(-17.78, -63.18);
     final plain = mapPointMarker(
       point: point,
@@ -24,6 +24,7 @@ void main() {
       classic: const SizedBox(),
       color: Colors.blue,
       label: 'A',
+      stick: false,
     );
     final pin = mapPointMarker(
       point: point,
@@ -32,7 +33,6 @@ void main() {
       classic: const SizedBox(),
       color: Colors.blue,
       label: 'A',
-      stick: true,
     );
     expect(plain.child, isA<SizedBox>());
     expect(pin.child, isA<CompactMapPin>());
