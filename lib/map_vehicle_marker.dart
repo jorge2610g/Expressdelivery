@@ -310,7 +310,8 @@ class TopDownVehicle extends StatelessWidget {
         MapVehicleKind.car => 'assets/map_markers/car_standard.png',
         MapVehicleKind.comfort => 'assets/map_markers/car_comfort.png',
         MapVehicleKind.moto => 'assets/map_markers/moto_map.png',
-        MapVehicleKind.motoPlus => 'assets/map_markers/moto_plus_map.png',
+        // Moto Plus se ve igual que la moto por ahora (sin sombrilla).
+        MapVehicleKind.motoPlus => 'assets/map_markers/moto_map.png',
         MapVehicleKind.motocar => 'assets/map_markers/motocar_map.png',
       };
 
