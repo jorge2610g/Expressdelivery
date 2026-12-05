@@ -340,8 +340,8 @@ Marker mapVehicleMarker({
   double scale = 1,
   Key? key,
 }) {
-  // Moto/auto más chicos (30 en vez de 44) para no tapar la cuadra.
-  final w = 30.0 * scale.clamp(.6, 1.3);
+  // Tamaño parecido al punto azul de «tu ubicación» (18): no tapa la cuadra.
+  final w = 18.0 * scale.clamp(.75, 1.2);
   return Marker(
     point: point,
     width: 88,
