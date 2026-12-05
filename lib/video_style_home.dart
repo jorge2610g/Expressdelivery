@@ -13109,8 +13109,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
 
     if (!automatic) return;
 
-    // Sonido de Express: suena mientras el popup esté visible (máx. 30 s).
-    startExpressAlertSound(durationSeconds: 30);
+    // Sonido de Express para el conductor: ofertado 30 s, precio fijo 15 s.
+    startExpressAlertSound(durationSeconds: sequentialDispatch ? 15 : 30);
     driverRequestPopupTimer =
         Timer.periodic(const Duration(milliseconds: 250), (timer) {
       if (!mounted || driverRequestPopupId != id) {
@@ -20462,7 +20462,8 @@ class _OffersCardState extends State<_OffersCard> {
 
     _fillVisibleSlots(DateTime.now().toUtc());
     if (added) {
-      startExpressAlertSound(durationSeconds: 5);
+      // Pasajero: solo un sonido corto que avisa que entró una oferta.
+      startExpressAlertSound(durationSeconds: 2);
     }
   }
 
