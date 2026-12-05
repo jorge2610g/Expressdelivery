@@ -72,7 +72,7 @@ Future<void> disablePushNotifications(String accessToken) async {
 
 void startExpressAlertSound({int durationSeconds = 15}) {
   try {
-    _expressStartAlertTone(durationSeconds.clamp(1, 15).toJS);
+    _expressStartAlertTone(durationSeconds.clamp(1, 30).toJS);
   } catch (_) {}
 }
 
