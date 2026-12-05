@@ -9984,11 +9984,26 @@ class _DriverMapHomeState extends State<DriverMapHome>
     try {
       if (overview && route != null) {
         if (!driverNavLastOverview) {
+          // La vista general debe notarse distinta del seguimiento (zoom 17,2):
+          // incluye la ruta gris y al conductor, y suma un margen mínimo de
+          // ~450 m para que una ruta corta tampoco quede igual de cerca.
+          final pts = <LatLng>[
+            ...route.points,
+            ...driverNav.altRoute,
+            if (point != null) point,
+          ];
+          final raw = LatLngBounds.fromPoints(pts);
+          final c = raw.center;
+          final halfLat = math.max((raw.north - raw.south) / 2, 0.004);
+          final halfLng = math.max((raw.east - raw.west) / 2, 0.004);
           mapController.fitCamera(
             CameraFit.bounds(
-              bounds: LatLngBounds.fromPoints(route.points),
+              bounds: LatLngBounds(
+                LatLng(c.latitude - halfLat, c.longitude - halfLng),
+                LatLng(c.latitude + halfLat, c.longitude + halfLng),
+              ),
               padding: const EdgeInsets.fromLTRB(40, 190, 40, 330),
-              maxZoom: 17,
+              maxZoom: 16,
             ),
           );
         }
