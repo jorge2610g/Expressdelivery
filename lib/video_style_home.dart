@@ -13109,8 +13109,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
 
     if (!automatic) return;
 
-    // Sonido corto dentro de la app; el popup permanece visible 15 s.
-    startExpressAlertSound(durationSeconds: 2);
+    // Sonido de Express: suena mientras el popup esté visible (máx. 15 s).
+    startExpressAlertSound(durationSeconds: 15);
     driverRequestPopupTimer =
         Timer.periodic(const Duration(milliseconds: 250), (timer) {
       if (!mounted || driverRequestPopupId != id) {
@@ -13355,7 +13355,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
       }
     });
     if (!automatic) return;
-    startExpressAlertSound(durationSeconds: 2);
+    startExpressAlertSound(durationSeconds: 15);
     driverDeliveryPopupTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted || driverDeliveryPopupId != id) {
         timer.cancel();
