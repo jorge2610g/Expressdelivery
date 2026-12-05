@@ -287,7 +287,24 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
     });
   }
 
+  // En OpenStreetMap casi no hay números de casa: «Fresia 2039» no existe y no
+  // devolvía nada. Si no hay resultados con el número, se busca la calle sola y
+  // se le deja el número que escribió el usuario.
   Future<List<_PlaceSuggestion>> _fetchSuggestions(String query) async {
+    final direct = await _photonSuggestions(query);
+    if (direct.isNotEmpty) return direct;
+    final match = RegExp(
+      r'^(.*?[A-Za-zÁÉÍÓÚÜÑáéíóúüñ].*?)[\s,#]+(\d{1,6})\s*$',
+    ).firstMatch(query.trim());
+    final street = match?.group(1)?.trim();
+    if (street == null || street.length < 3) return direct;
+    return _photonSuggestions(street, typedNumber: match!.group(2));
+  }
+
+  Future<List<_PlaceSuggestion>> _photonSuggestions(
+    String query, {
+    String? typedNumber,
+  }) async {
     final bias = selected;
     final params = <String, String>{
       'q': query,
@@ -316,7 +333,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
             if (!kIsWeb) 'User-Agent': 'ExpressDelivery/1.5 (https://expressviajes.online)',
           },
         )
-        .timeout(const Duration(seconds: 8));
+        .timeout(const Duration(seconds: 6));
 
     if (response.statusCode != 200) {
       throw Exception('No se pudo buscar la dirección. Intenta nuevamente.');
@@ -376,6 +393,12 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
         props['state']?.toString().trim() ?? '',
         props['country']?.toString().trim() ?? '',
       ].where((part) => part.isNotEmpty).toList();
+      if (typedNumber != null &&
+          house.isEmpty &&
+          props['osm_key']?.toString() == 'highway' &&
+          parts.isNotEmpty) {
+        parts[0] = '${parts[0]} $typedNumber';
+      }
 
       final uniqueParts = <String>[];
       for (final part in parts) {
