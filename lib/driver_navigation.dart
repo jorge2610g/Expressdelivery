@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_tts/flutter_tts.dart';
+import 'package:flutter_map/flutter_map.dart' show Marker;
 import 'package:latlong2/latlong.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
@@ -386,4 +387,39 @@ class DriverNavFloatingButton extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// Flecha azul del conductor mientras navega: gira hacia donde avanza
+/// (brújula; si no hay, el rumbo del GPS).
+Marker driverNavArrowMarker({required LatLng point, required double degrees}) {
+  return Marker(
+    point: point,
+    width: 56,
+    height: 56,
+    child: IgnorePointer(
+      child: Center(
+        child: AnimatedRotation(
+          turns: degrees / 360,
+          duration: const Duration(milliseconds: 250),
+          child: Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: const Color(0xFF2F6BFF),
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 3),
+              boxShadow: const [
+                BoxShadow(blurRadius: 6, color: Colors.black45),
+              ],
+            ),
+            child: const Icon(
+              Icons.navigation_rounded,
+              color: Colors.white,
+              size: 24,
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
 }
