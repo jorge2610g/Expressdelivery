@@ -9264,6 +9264,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
   /// administrador resuelve la alerta, el viaje vuelve a su estado normal y el
   /// conductor recupera el servicio sin esperar el respaldo de 12 s.
   Timer? _driverEmergencyRefreshTimer;
+  Timer? _driverSubscriptionWatchTimer;
+  bool _driverSubscriptionNoticeShown = false;
 
   Future<void> _checkActiveDriverFloatingBar() async {
     if (!mounted || _appInForeground || _driverFloatingBarCheckInFlight) {
@@ -10738,6 +10740,73 @@ class _DriverMapHomeState extends State<DriverMapHome>
         _refreshDriverActiveTripIfNeeded();
       },
     );
+    // Si la suscripción vence mientras está en línea, se le avisa y se le
+    // ofrece comprar otra (antes seguía «en línea» sin recibir viajes).
+    _driverSubscriptionWatchTimer = Timer.periodic(
+      const Duration(seconds: 60),
+      (_) => unawaited(_checkDriverSubscriptionExpired()),
+    );
+    Future<void>.delayed(
+      const Duration(seconds: 5),
+      () {
+        if (mounted) unawaited(_checkDriverSubscriptionExpired());
+      },
+    );
+  }
+
+  Future<void> _checkDriverSubscriptionExpired() async {
+    if (!mounted || busy) return;
+    final state = cachedData;
+    if (state == null || state.profile['online_status'] != 'online') {
+      return;
+    }
+    // Nunca se saca de línea a quien está en medio de un viaje o delivery.
+    if (state.activeTrip != null || state.activeDelivery != null) return;
+    final bool allowed;
+    try {
+      allowed = await widget.service.driverSubscriptionAllowsDispatch();
+    } catch (_) {
+      return;
+    }
+    if (!mounted) return;
+    if (allowed) {
+      _driverSubscriptionNoticeShown = false;
+      return;
+    }
+    if (_driverSubscriptionNoticeShown) return;
+    _driverSubscriptionNoticeShown = true;
+    try {
+      await widget.service.setDriverOnline(false);
+      await positionSubscription?.cancel();
+      positionSubscription = null;
+      state.profile['online_status'] = 'offline';
+    } catch (_) {}
+    if (!mounted) return;
+    widget.onChanged();
+    final buy = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Tu suscripción venció'),
+        content: const Text(
+          'Sin una suscripción activa no puedes recibir viajes, así que te '
+          'pusimos fuera de línea. Compra una suscripción para volver a '
+          'conectarte.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Ahora no'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Ver planes'),
+          ),
+        ],
+      ),
+    );
+    if (buy == true && mounted) {
+      _openDriverBlockerAction(DriverBlockerAction.plans);
+    }
   }
 
   /// Consulta el viaje cada 4 s solo si está en emergencia. Fuera de esa
@@ -13728,6 +13797,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     timer?.cancel();
     _driverFloatingBarValidityTimer?.cancel();
     _driverEmergencyRefreshTimer?.cancel();
+    _driverSubscriptionWatchTimer?.cancel();
     _queuedOfferTimer?.cancel();
     _driverNavSwitchTimer?.cancel();
     _cameraAnim?.cancel();
