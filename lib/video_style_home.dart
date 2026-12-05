@@ -6882,7 +6882,21 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     current!,
                   ) <
                   15;
-          if (pickup != null && !pickupNearMe) {
+          if (pickup != null && searchingNow) {
+            // Buscando conductor: solo el ícono de recogida con el radar.
+            markers.add(
+              Marker(
+                point: LatLng(pickup!.latitude, pickup!.longitude),
+                width: 44,
+                height: 66,
+                alignment: Alignment.topCenter,
+                child: SquarePointPin(
+                  icon: Icons.person_rounded,
+                  dark: Theme.of(context).brightness == Brightness.dark,
+                ),
+              ),
+            );
+          } else if (pickup != null && !pickupNearMe) {
             markers.add(
               mapPointMarker(
                 point: LatLng(pickup!.latitude, pickup!.longitude),
@@ -7103,6 +7117,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         // vehículo, durante el viaje, no se dibuja aparte.
         final myTripStatus = data?.activeTrip?['status']?.toString();
         if (current != null &&
+            !searchingNow &&
             myTripStatus != 'in_progress' &&
             myTripStatus != 'emergency') {
           markers.add(
