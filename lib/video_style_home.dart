@@ -1251,6 +1251,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   // True while the origin is the automatic GPS point ("Mi ubicación actual").
   // That point must follow the fresh fix; a manually chosen origin never does.
   bool _pickupFromGps = false;
+  // Calle y número del punto GPS (solo para mostrar; el origen sigue siendo
+  // «Mi ubicación actual» con sus coordenadas).
+  String? _pickupGpsAddress;
+  String? _pickupGpsAddressKey;
   PickedLocation? destination;
   String serviceType = 'ride';
   bool parcelAvailable = false;
@@ -3657,6 +3661,25 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     } catch (_) {
       return null;
     }
+  }
+
+  /// Resuelve la calle del punto GPS para mostrarla en «Confirma tu ruta».
+  void _ensurePickupGpsAddress() {
+    final p = pickup;
+    if (!_pickupFromGps || p == null) return;
+    final key = '${p.latitude.toStringAsFixed(4)},${p.longitude.toStringAsFixed(4)}';
+    if (_pickupGpsAddressKey == key) return;
+    _pickupGpsAddressKey = key;
+    _pickupGpsAddress = null;
+    unawaited(() async {
+      final address = await _expressReverseGeocodeAddress(
+        LatLng(p.latitude, p.longitude),
+      );
+      if (!mounted || _pickupGpsAddressKey != key) return;
+      final clean = address?.trim();
+      if (clean == null || clean.isEmpty) return;
+      setState(() => _pickupGpsAddress = clean);
+    }());
   }
 
   Future<void> _pickPickup() async {
@@ -6373,6 +6396,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     ScrollController? controller,
     _PassengerStateData data,
   ) {
+    if (destination != null) _ensurePickupGpsAddress();
     return _PassengerBottomPanel(
                       topBannerOnMap: _homeTopBannerActive,
                       homeFold: homeFold,
@@ -6525,6 +6549,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     },
                     onSchedule: (value) =>
                         setState(() => scheduledFor = value),
+                    pickupFromGps: _pickupFromGps,
+                    pickupGpsAddress: _pickupGpsAddress,
                     onPickup: _pickPickup,
                     onDestination: _pickDestination,
                     onConfirmRoute: () {
@@ -7763,6 +7789,8 @@ class _PassengerBottomPanel extends StatelessWidget {
   final ValueChanged<String> onPayment;
   final ValueChanged<num> onFare;
   final ValueChanged<DateTime?> onSchedule;
+  final bool pickupFromGps;
+  final String? pickupGpsAddress;
   final VoidCallback onPickup;
   final VoidCallback onDestination;
   final VoidCallback onConfirmRoute;
@@ -7841,6 +7869,8 @@ class _PassengerBottomPanel extends StatelessWidget {
     required this.onPayment,
     required this.onFare,
     required this.onSchedule,
+    this.pickupFromGps = false,
+    this.pickupGpsAddress,
     required this.onPickup,
     required this.onDestination,
     required this.onConfirmRoute,
@@ -8207,6 +8237,8 @@ class _PassengerBottomPanel extends StatelessWidget {
             const SizedBox(height: 12),
             _CompactRoutePoints(
               pickup: pickup,
+              pickupFromGps: pickupFromGps,
+              pickupGpsAddress: pickupGpsAddress,
               destination: destination!,
               onPickup: onPickup,
               onDestination: onDestination,
@@ -16336,12 +16368,16 @@ class _SavedPlaceTile extends StatelessWidget {
 
 class _CompactRoutePoints extends StatelessWidget {
   final PickedLocation? pickup;
+  final bool pickupFromGps;
+  final String? pickupGpsAddress;
   final PickedLocation destination;
   final VoidCallback onPickup;
   final VoidCallback onDestination;
 
   const _CompactRoutePoints({
     required this.pickup,
+    this.pickupFromGps = false,
+    this.pickupGpsAddress,
     required this.destination,
     required this.onPickup,
     required this.onDestination,
@@ -16353,7 +16389,13 @@ class _CompactRoutePoints extends StatelessWidget {
       children: [
         _AddressTile(
           icon: Icons.trip_origin_rounded,
-          text: pickup?.label ?? 'Elegir punto de partida',
+          text: pickupFromGps &&
+                  (pickupGpsAddress?.isNotEmpty ?? false)
+              ? pickupGpsAddress!
+              : pickup?.label ?? 'Elegir punto de partida',
+          badge: pickupFromGps && (pickupGpsAddress?.isNotEmpty ?? false)
+              ? 'Tomado de tu ubicación actual'
+              : null,
           onTap: onPickup,
         ),
         const SizedBox(height: 8),
@@ -16370,12 +16412,14 @@ class _CompactRoutePoints extends StatelessWidget {
 class _AddressTile extends StatelessWidget {
   final IconData icon;
   final String text;
+  final String? badge;
   final VoidCallback onTap;
   final bool prominent = false;
 
   const _AddressTile({
     required this.icon,
     required this.text,
+    this.badge,
     required this.onTap,
 
   });
@@ -16401,17 +16445,45 @@ class _AddressTile extends StatelessWidget {
             Icon(icon, color: expressBlue),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                text,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontWeight:
-                      prominent ? FontWeight.w900 : FontWeight.w700,
-                  color: prominent
-                      ? _riderText(context)
-                      : _riderMuted(context),
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (badge != null)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 3),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF22A06B).withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color:
+                              const Color(0xFF22A06B).withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: Text(
+                        badge!,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF22A06B),
+                        ),
+                      ),
+                    ),
+                  Text(
+                    text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight:
+                          prominent ? FontWeight.w900 : FontWeight.w700,
+                      color: prominent
+                          ? _riderText(context)
+                          : _riderMuted(context),
+                    ),
+                  ),
+                ],
               ),
             ),
             const Icon(Icons.chevron_right_rounded),
