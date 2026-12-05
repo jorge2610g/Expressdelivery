@@ -879,6 +879,23 @@ jobs:
             fi
           done
           echo "Firebase Android configuration is complete."
+      - name: Verify Mapbox token
+        if: steps.claim.outputs.has_job == 'true'
+        shell: bash
+        env:
+          MAPBOX_PUBLIC_TOKEN: ${{ secrets.MAPBOX_PUBLIC_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [[ "$MAPBOX_PUBLIC_TOKEN" != pk.* ]]; then
+            echo "::error::MAPBOX_PUBLIC_TOKEN is missing or invalid: the map would be blank."
+            exit 1
+          fi
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 20 "https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/512/0/0/0?access_token=$MAPBOX_PUBLIC_TOKEN")
+          if [[ "$code" != 200 ]]; then
+            echo "::error::Mapbox rejected the token (HTTP $code): the map would be blank."
+            exit 1
+          fi
+
       - name: Build release APK
         if: steps.claim.outputs.has_job == 'true' && steps.claim.outputs.artifact_type != 'aab'
         shell: bash

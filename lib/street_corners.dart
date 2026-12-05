@@ -4,6 +4,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart';
 
+import 'map_provider.dart';
+
 /// Esquinas (cruces de calles) cercanas a un punto, para que el punto de
 /// recogida quede donde un vehículo sí puede detenerse.
 class StreetCorners {
@@ -66,12 +68,16 @@ class StreetCorners {
 
   /// Cruces en 200 m a la redonda. Devuelve lista vacía si falla la red.
   static Future<List<LatLng>> around(LatLng point) async {
-    final key = '${point.latitude.toStringAsFixed(3)},'
+    final key =
+        '${point.latitude.toStringAsFixed(3)},'
         '${point.longitude.toStringAsFixed(3)}';
     final cached = _cache[key];
     if (cached != null) return cached;
+    // Overpass es un servicio de OpenStreetMap: apagado con el resto del respaldo.
+    if (!ExpressMapProvider.osmEnabled) return const [];
     try {
-      final query = '[out:json][timeout:8];'
+      final query =
+          '[out:json][timeout:8];'
           'way(around:200,${point.latitude},${point.longitude})'
           '["highway"~"^(residential|tertiary|secondary|primary|trunk|unclassified|living_street)\$"];'
           'out body;>;out skel qt;';
