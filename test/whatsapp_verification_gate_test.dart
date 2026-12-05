@@ -35,6 +35,14 @@ void main() {
     expect(find.text('Verifica tu WhatsApp'), findsNothing);
   });
 
+  test('solo acepta de portapapeles un código de exactamente 6 dígitos', () {
+    expect(whatsAppCodeFromClipboard('188669'), '188669');
+    expect(whatsAppCodeFromClipboard(' 188669\n'), '188669');
+    expect(whatsAppCodeFromClipboard('1886691'), isNull);
+    expect(whatsAppCodeFromClipboard('hola 188669'), isNull);
+    expect(whatsAppCodeFromClipboard(null), isNull);
+  });
+
   test('mensajes de error en español', () {
     expect(whatsAppVerificationErrorText('wrong_code'), contains('no es correcto'));
     expect(whatsAppVerificationErrorText('expired'), contains('venció'));

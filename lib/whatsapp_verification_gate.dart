@@ -28,6 +28,13 @@ class WhatsAppVerificationStatus {
   }
 }
 
+/// Código de 6 dígitos que la persona copió desde el WhatsApp («Copiar código»).
+/// Solo acepta un texto que sea exactamente 6 dígitos, para no pegar cualquier cosa.
+String? whatsAppCodeFromClipboard(String? text) {
+  final value = (text ?? '').trim();
+  return RegExp(r'^\d{6}$').hasMatch(value) ? value : null;
+}
+
 /// Mensaje claro para cada error que devuelve la función `whatsapp-verify`.
 String whatsAppVerificationErrorText(String? code) {
   switch (code) {
@@ -170,8 +177,10 @@ class _WhatsAppVerificationPage extends StatefulWidget {
       _WhatsAppVerificationPageState();
 }
 
-class _WhatsAppVerificationPageState extends State<_WhatsAppVerificationPage> {
+class _WhatsAppVerificationPageState extends State<_WhatsAppVerificationPage>
+    with WidgetsBindingObserver {
   final _code = TextEditingController();
+  String? _lastPasted;
   bool _sent = false;
   bool _busy = false;
   String? _error;
@@ -179,10 +188,38 @@ class _WhatsAppVerificationPageState extends State<_WhatsAppVerificationPage> {
   Timer? _tick;
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _tick?.cancel();
     _code.dispose();
     super.dispose();
+  }
+
+  // Al volver del WhatsApp con el código copiado, se escribe solo.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _pasteFromClipboard(auto: true);
+  }
+
+  Future<void> _pasteFromClipboard({bool auto = false}) async {
+    if (!_sent || _busy) return;
+    try {
+      final data = await Clipboard.getData(Clipboard.kTextPlain);
+      final code = whatsAppCodeFromClipboard(data?.text);
+      if (code == null || !mounted) return;
+      if (auto && code == _lastPasted) return;
+      _lastPasted = code;
+      _code.text = code;
+      _confirm();
+    } catch (_) {
+      // Sin permiso para leer el portapapeles: queda el botón «Pegar código».
+    }
   }
 
   void _startCooldown(int seconds) {
@@ -320,6 +357,11 @@ class _WhatsAppVerificationPageState extends State<_WhatsAppVerificationPage> {
                               child:
                                   CircularProgressIndicator(strokeWidth: 2))
                           : const Text('Verificar'),
+                    ),
+                    TextButton.icon(
+                      onPressed: _busy ? null : () => _pasteFromClipboard(),
+                      icon: const Icon(Icons.content_paste_rounded, size: 18),
+                      label: const Text('Pegar código copiado'),
                     ),
                     TextButton(
                       onPressed: (_busy || _cooldown > 0) ? null : _send,
