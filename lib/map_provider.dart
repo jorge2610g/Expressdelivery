@@ -1628,7 +1628,11 @@ class _ExpressBaseTileLayerState extends State<ExpressBaseTileLayer> {
   // un cliente nuevo en vez de dejar el mapa vacío. Reintenta con pausa
   // hasta que llegue la primera tesela.
   void _scheduleMapboxRetry(int generation, int attempt) {
-    final delay = Duration(seconds: attempt <= 2 ? 5 : 10);
+    // Arranque en frío: si la primera petición se queda sin respuesta, la
+    // capa se rehace pronto (antes esperaba 5 s y el mapa tardaba ~10 s).
+    final delay = Duration(
+      seconds: attempt <= 2 ? 2 : (attempt == 3 ? 4 : 8),
+    );
     _coldStartTimer = Timer(delay, () {
       if (!mounted || ExpressMapProvider.osmEnabled) return;
       if (_active?.generation != generation) return;
