@@ -59,18 +59,23 @@
       }
 
       let expressOfferBuffer = null;
+      let expressNoticeBuffer = null;
       let expressAlertSource = null;
       let expressOfferLoading = false;
       function expressLoadOfferSound() {
-        if (expressOfferBuffer || expressOfferLoading) return;
+        if ((expressOfferBuffer && expressNoticeBuffer) || expressOfferLoading) return;
         expressOfferLoading = true;
-        try {
-          fetch('sounds/express_oferta.wav')
+        const load = (url, assign) =>
+          fetch(url)
             .then((r) => r.arrayBuffer())
             .then((data) => expressAlertAudioContext.decodeAudioData(data))
-            .then((buffer) => { expressOfferBuffer = buffer; })
-            .catch(() => {})
-            .finally(() => { expressOfferLoading = false; });
+            .then(assign)
+            .catch(() => {});
+        try {
+          Promise.all([
+            load('sounds/express_oferta.wav', (b) => { expressOfferBuffer = b; }),
+            load('sounds/express_aviso.wav', (b) => { expressNoticeBuffer = b; }),
+          ]).finally(() => { expressOfferLoading = false; });
         } catch (_) { expressOfferLoading = false; }
       }
       window.addEventListener('pointerdown', function once() {
@@ -108,12 +113,14 @@
           );
 
           // Sonido propio de Express (web/sounds/express_oferta.wav) en bucle.
-          if (expressOfferBuffer) {
+          // Aviso corto (pasajero): una sola vez, sin bucle.
+          const shortNotice = maxSeconds <= 3 && expressNoticeBuffer;
+          if (shortNotice || expressOfferBuffer) {
             try {
               const source = expressAlertAudioContext.createBufferSource();
               const gainNode = expressAlertAudioContext.createGain();
-              source.buffer = expressOfferBuffer;
-              source.loop = true;
+              source.buffer = shortNotice ? expressNoticeBuffer : expressOfferBuffer;
+              source.loop = !shortNotice;
               gainNode.gain.value = 0.9;
               source.connect(gainNode);
               gainNode.connect(expressAlertAudioContext.destination);
