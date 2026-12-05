@@ -50,6 +50,7 @@ void main() {
 
   test('el selector filtra por zona y pide más resultados cuando hay zona', () {
     final picker = File('lib/location_picker.dart').readAsStringSync();
+    expect(picker, contains("'limit': widget.zoneCenter == null ? '10' : '40',"));
     expect(picker, contains('expressInsideZone('));
     expect(picker, contains('final LatLng? zoneCenter;'));
   });
