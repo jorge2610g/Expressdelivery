@@ -48,23 +48,22 @@ void main() {
     expect(first, second);
     expect(first, isNot(differentTile));
     expect(ExpressMapProvider.offlineTileCacheMaxBytes, 350000000);
-    expect(
-      ExpressMapProvider.offlineTileFreshAge,
-      const Duration(hours: 12),
-    );
+    expect(ExpressMapProvider.offlineTileFreshAge, const Duration(hours: 12));
   });
 
-  test('missing or invalid Mapbox token keeps OpenStreetMap primary', () {
-    expect(
-      ExpressMapProvider.tileUrlForToken(''),
-      ExpressMapProvider.osmTileUrl,
-    );
-    expect(
-      ExpressMapProvider.tileUrlForToken('sk.server-secret'),
-      ExpressMapProvider.osmTileUrl,
-    );
-    expect(ExpressMapProvider.fallbackTileUrlForToken(''), isNull);
-  });
+  test(
+    'sin token válido no se usa OpenStreetMap ni se filtra un token privado',
+    () {
+      final empty = ExpressMapProvider.tileUrlForToken('');
+      final secret = ExpressMapProvider.tileUrlForToken('sk.server-secret');
+      for (final url in [empty, secret]) {
+        expect(url, startsWith('https://api.mapbox.com/'));
+        expect(url, isNot(contains('openstreetmap')));
+        expect(url, isNot(contains('sk.server-secret')));
+      }
+      expect(ExpressMapProvider.fallbackTileUrlForToken(''), isNull);
+    },
+  );
 
   test('quota state parses limits and computes highest usage ratio', () {
     final state = ExpressMapQuotaState.fromMap({

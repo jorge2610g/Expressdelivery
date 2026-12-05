@@ -463,6 +463,32 @@ class ExpressMapProvider {
   static Future<String?> reverseGeocodeCountryCode({
     required LatLng point,
   }) async {
+    if (mapboxConfigured) {
+      try {
+        final response = await routeHttpClient
+            .get(Uri.https('api.mapbox.com', '/search/geocode/v6/reverse', {
+              'longitude': point.longitude.toString(),
+              'latitude': point.latitude.toString(),
+              'types': 'country',
+              'access_token': _mapboxToken,
+            }))
+            .timeout(const Duration(seconds: 7));
+        if (response.statusCode == 200) {
+          final decoded = jsonDecode(response.body);
+          final features = decoded is Map ? decoded['features'] : null;
+          if (features is List && features.isNotEmpty && features.first is Map) {
+            final props = (features.first as Map)['properties'];
+            final context = props is Map ? props['context'] : null;
+            final country = context is Map ? context['country'] : null;
+            final code = country is Map
+                ? country['country_code']?.toString().trim().toUpperCase()
+                : null;
+            if (code != null && code.length == 2) return code;
+          }
+        }
+      } catch (_) {}
+    }
+    if (!osmEnabled) return null;
     final uri = Uri.https('photon.komoot.io', '/reverse', {
       'lat': point.latitude.toString(),
       'lon': point.longitude.toString(),
@@ -733,9 +759,12 @@ class ExpressMapProvider {
 
   static String tileUrlForToken(String token) {
     final value = token.trim();
-    if (!value.startsWith('pk.')) return osmTileUrl;
+    final valid = value.startsWith('pk.');
+    // Sin token válido solo se cae a OpenStreetMap si el respaldo está activo;
+    // nunca se mete en la URL un token que no sea público (pk.).
+    if (!valid && osmEnabled) return osmTileUrl;
     return 'https://api.mapbox.com/styles/v1/mapbox/streets-v12/tiles/512/{z}/{x}/{y}{r}'
-        '?access_token=${Uri.encodeQueryComponent(value)}';
+        '?access_token=${Uri.encodeQueryComponent(valid ? value : '')}';
   }
 
   static String? fallbackTileUrlForToken(String token) =>
