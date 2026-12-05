@@ -819,6 +819,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
               options: MapOptions(
                 initialCenter: initialCenter,
                 initialZoom: selected == null ? 12 : 16,
+                minZoom: 9,
                 maxZoom: 19.5,
                 interactionOptions: const InteractionOptions(
                   flags: InteractiveFlag.all,
