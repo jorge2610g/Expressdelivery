@@ -73,11 +73,20 @@
             .catch(() => {});
         try {
           Promise.all([
-            load('sounds/express_oferta.wav', (b) => { expressOfferBuffer = b; }),
-            load('sounds/express_aviso.wav', (b) => { expressNoticeBuffer = b; }),
+            load('sounds/express_oferta.wav?v=20261205', (b) => { expressOfferBuffer = b; }),
+            load('sounds/express_aviso.wav?v=20261205', (b) => { expressNoticeBuffer = b; }),
           ]).finally(() => { expressOfferLoading = false; });
         } catch (_) { expressOfferLoading = false; }
       }
+      // Precarga el sonido de Express al abrir la página (sin esperar un toque),
+      // para que la primera oferta ya suene con el sonido de marca.
+      try {
+        const PreCtor = window.AudioContext || window.webkitAudioContext;
+        if (PreCtor) {
+          expressAlertAudioContext ||= new PreCtor();
+          expressLoadOfferSound();
+        }
+      } catch (_) {}
       window.addEventListener('pointerdown', function once() {
         window.removeEventListener('pointerdown', once);
         try {
