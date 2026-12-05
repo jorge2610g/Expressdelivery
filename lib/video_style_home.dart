@@ -4306,7 +4306,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         builder: (dialogContext) => AlertDialog(
           title: const Text('¿El conductor tenía sombrilla?'),
           content: const Text(
-            'Pediste Moto Plus. Tu respuesta ayuda a que el servicio sea '
+            'El conductor se ofreció con sombrilla. Tu respuesta ayuda a que el servicio sea '
             'confiable. Si dices que no tenía, revisamos al conductor.',
           ),
           actions: [
@@ -21398,7 +21398,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                         ),
                         const SizedBox(width: 5),
                         Text(
-                          plus ? 'Moto Plus · con sombrilla' : 'Moto Express',
+                          plus ? 'Moto con sombrilla' : 'Moto sin sombrilla',
                           style: TextStyle(
                             color: plus ? expressBlue : _riderText(context),
                             fontSize: 12,
