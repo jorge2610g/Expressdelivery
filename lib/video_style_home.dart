@@ -7169,6 +7169,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 child: FlutterMap(
                   mapController: mapController,
                   options: MapOptions(
+                    minZoom: 9,
                     initialCenter: pickup == null
                         ? current ?? expressFallback
                         : LatLng(pickup!.latitude, pickup!.longitude),
@@ -14079,6 +14080,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 child: FlutterMap(
                   mapController: mapController,
                   options: MapOptions(
+                    minZoom: 9,
                     initialCenter: current ?? expressFallback,
                     initialZoom: current == null ? 13 : 15,
                     onPositionChanged: (camera, hasGesture) {
