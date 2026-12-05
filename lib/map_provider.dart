@@ -1626,6 +1626,33 @@ class _ExpressBaseTileLayerState extends State<ExpressBaseTileLayer> {
     if (_built && mounted) setState(() {});
   }
 
+  // Capa de contexto: pocas teselas de zoom bajo, escaladas, que quedan
+  // debajo de la capa real. Al alejar el mapa, la zona recién descubierta
+  // muestra calles borrosas en vez de gris mientras llegan las teselas
+  // nítidas. Nunca tapa nada: las teselas reales van encima.
+  Widget _underlayLayer(BuildContext context, _TileLayerSpec spec) {
+    final mapbox = spec.mapbox;
+    return TileLayer(
+      key: ValueKey<String>('underlay-${spec.generation}'),
+      urlTemplate: mapbox
+          ? ExpressMapProvider.primaryTileUrl
+          : ExpressMapProvider.osmTileUrl,
+      fallbackUrl: mapbox ? ExpressMapProvider.fallbackTileUrl : null,
+      tileDimension: mapbox ? 512 : 256,
+      zoomOffset: mapbox ? -1 : 0,
+      retinaMode: false,
+      minNativeZoom: mapbox ? 11 : 12,
+      maxNativeZoom: mapbox ? 11 : 12,
+      keepBuffer: 2,
+      panBuffer: 0,
+      tileDisplay: const TileDisplay.instantaneous(),
+      tileProvider: spec.provider,
+      tileBuilder: widget.tileBuilder,
+      userAgentPackageName: 'com.express.usuario1',
+      errorTileCallback: (_, __, ___) {},
+    );
+  }
+
   Widget _tileLayer(BuildContext context, _TileLayerSpec spec) {
     final mapbox = spec.mapbox;
     return TileLayer(
@@ -1648,7 +1675,7 @@ class _ExpressBaseTileLayerState extends State<ExpressBaseTileLayer> {
       panBuffer: 1,
       // Fade replacement tiles in while the previous zoom remains underneath.
       tileDisplay: const TileDisplay.fadeIn(
-        duration: Duration(milliseconds: 140),
+        duration: Duration(milliseconds: 90),
       ),
       tileProvider: spec.provider,
       tileBuilder: widget.tileBuilder,
@@ -1667,6 +1694,15 @@ class _ExpressBaseTileLayerState extends State<ExpressBaseTileLayer> {
     final active = _active!;
     return Stack(
       children: <Widget>[
+        // Color de calle en lugar del gris por defecto de flutter_map.
+        Positioned.fill(
+          child: ColoredBox(
+            color: widget.tileBuilder == null
+                ? const Color(0xFFF2EFE9)
+                : const Color(0xFF14161A),
+          ),
+        ),
+        _underlayLayer(context, active),
         if (outgoing != null) _tileLayer(context, outgoing),
         _tileLayer(context, active),
       ],
