@@ -35,11 +35,28 @@ class DriverNavController extends ChangeNotifier {
       ExpressMapProvider.navigationRoutesJson(from: from, to: to);
 
   static FlutterTts? _tts;
+  static Future<void>? _ttsReady;
+
+  // La voz se configura una sola vez (antes se reconfiguraba en cada aviso y
+  // cada aviso esperaba ese trámite). En la web la velocidad 0.5 es la mitad
+  // de la normal: por eso sonaba muy lenta.
+  static Future<FlutterTts> _prepareTts() async {
+    final tts = _tts ??= FlutterTts();
+    _ttsReady ??= () async {
+      await tts.setLanguage('es');
+      await tts.setSpeechRate(kIsWeb ? 1.05 : 0.55);
+      await tts.setPitch(1.0);
+      await tts.setVolume(1.0);
+    }();
+    await _ttsReady;
+    return tts;
+  }
+
   static Future<void> _defaultSpeak(String text) async {
     try {
-      final tts = _tts ??= FlutterTts();
-      await tts.setLanguage('es');
-      await tts.setSpeechRate(0.5);
+      final tts = await _prepareTts();
+      // Un aviso nuevo corta el anterior: nada queda en cola y suena tarde.
+      await tts.stop();
       await tts.speak(text);
     } catch (_) {}
   }
@@ -103,6 +120,9 @@ class DriverNavController extends ChangeNotifier {
     destination = to;
     targetKey = key;
     if (_keepAwake) unawaited(WakelockPlus.enable().catchError((_) {}));
+    if (!muted && identical(_speak, _defaultSpeak)) {
+      unawaited(_prepareTts().then<void>((_) {}).catchError((_) {}));
+    }
     notifyListeners();
     onPosition(from);
     return true;
