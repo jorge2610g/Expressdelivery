@@ -9994,6 +9994,78 @@ class _DriverMapHomeState extends State<DriverMapHome>
     return pts.sublist(best);
   }
 
+  // Animación de cámara: en vez de saltar de golpe entre seguimiento y vista
+  // ampliada, el mapa se desliza y hace zoom despacio hacia el nuevo encuadre.
+  Timer? _cameraAnim;
+
+  void _animateMap({
+    required LatLng toCenter,
+    required double toZoom,
+    Offset toOffset = Offset.zero,
+    Duration duration = const Duration(milliseconds: 900),
+    Curve curve = Curves.easeInOutCubic,
+  }) {
+    _cameraAnim?.cancel();
+    final MapCamera cam;
+    try {
+      cam = mapController.camera;
+    } catch (_) {
+      return;
+    }
+    final fromCenter = cam.center;
+    final fromZoom = cam.zoom;
+    final startedAt = DateTime.now();
+    final userAtStart = driverMapUserMovedAt;
+    _cameraAnim = Timer.periodic(const Duration(milliseconds: 16), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      // Si el conductor toca o arrastra el mapa, la animación se detiene.
+      if (driverMapUserMovedAt != userAtStart) {
+        timer.cancel();
+        return;
+      }
+      final raw = DateTime.now().difference(startedAt).inMilliseconds /
+          duration.inMilliseconds;
+      final t = raw >= 1 ? 1.0 : curve.transform(raw.clamp(0.0, 1.0));
+      final center = LatLng(
+        fromCenter.latitude + (toCenter.latitude - fromCenter.latitude) * t,
+        fromCenter.longitude + (toCenter.longitude - fromCenter.longitude) * t,
+      );
+      try {
+        mapController.move(
+          center,
+          fromZoom + (toZoom - fromZoom) * t,
+          offset: toOffset * t,
+        );
+      } catch (_) {
+        timer.cancel();
+        return;
+      }
+      if (raw >= 1) timer.cancel();
+    });
+  }
+
+  void _animateToFit(
+    CameraFit fit, {
+    Duration duration = const Duration(milliseconds: 900),
+  }) {
+    try {
+      final target = fit.fit(mapController.camera);
+      _animateMap(
+        toCenter: target.center,
+        toZoom: target.zoom,
+        duration: duration,
+      );
+    } catch (_) {
+      try {
+        mapController.fitCamera(fit);
+      } catch (_) {}
+    }
+  }
+
+  bool driverNavJustStarted = false;
   DateTime? driverNavLastFitAt;
   LatLng? driverNavLastFitPoint;
 
@@ -10003,7 +10075,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final target = _driverTripTarget(cachedData?.activeTrip);
     if (!mounted || p == null || target == null) return;
     try {
-      mapController.fitCamera(
+      _animateToFit(
         CameraFit.bounds(
           bounds: LatLngBounds.fromPoints([p, target]),
           padding: const EdgeInsets.fromLTRB(46, 118, 46, 330),
@@ -10018,6 +10090,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final active = driverNav.active;
     if (active != driverNavLastActive) {
       driverNavLastActive = active;
+      if (active) driverNavJustStarted = true;
       setState(() {});
       if (!active) {
         // Salir de Navegar: vuelve a centrarse en los dos puntos, sin ruta azul.
@@ -10063,7 +10136,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
           // Margen mínimo ~90 m: una ruta muy corta no se pega al borde.
           final halfLat = math.max((raw.north - raw.south) / 2, 0.0008);
           final halfLng = math.max((raw.east - raw.west) / 2, 0.0008);
-          mapController.fitCamera(
+          _animateToFit(
             CameraFit.bounds(
               bounds: LatLngBounds(
                 LatLng(c.latitude - halfLat, c.longitude - halfLng),
@@ -10072,6 +10145,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
               padding: const EdgeInsets.fromLTRB(40, 190, 40, 330),
               maxZoom: 17,
             ),
+            // Al entrar a la vista ampliada, zoom lento; los ajustes mientras
+            // se avanza son más cortos.
+            duration: driverNavLastOverview
+                ? const Duration(milliseconds: 700)
+                : const Duration(milliseconds: 1100),
           );
         }
       } else if (point != null) {
@@ -10085,7 +10163,20 @@ class _DriverMapHomeState extends State<DriverMapHome>
             topInset: MediaQuery.paddingOf(context).top + 150,
             bottomOccludedHeight: .30 * size.height,
           );
-          mapController.move(point, 17.2, offset: offset);
+          // Cambio de modo (ampliar -> seguir o recién iniciada): zoom lento.
+          // Seguimiento normal con GPS: deslizamiento corto y suave.
+          _animateMap(
+            toCenter: point,
+            toZoom: 17.2,
+            toOffset: offset,
+            duration: driverNavLastOverview || driverNavJustStarted
+                ? const Duration(milliseconds: 1100)
+                : const Duration(milliseconds: 600),
+            curve: driverNavLastOverview || driverNavJustStarted
+                ? Curves.easeInOutCubic
+                : Curves.easeOut,
+          );
+          driverNavJustStarted = false;
         }
       }
     } catch (_) {}
@@ -13607,6 +13698,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     _driverEmergencyRefreshTimer?.cancel();
     _queuedOfferTimer?.cancel();
     _driverNavSwitchTimer?.cancel();
+    _cameraAnim?.cancel();
     driverRequestPopupTimer?.cancel();
     driverDeliveryPopupTimer?.cancel();
     driverOfferPendingTimer?.cancel();
