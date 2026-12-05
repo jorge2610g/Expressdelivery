@@ -1564,6 +1564,9 @@ class _ExpressBaseTileLayerState extends State<ExpressBaseTileLayer> {
       provider: _newTileProvider(mapbox: mapbox, generation: generation),
     );
     if (_built) setState(() {});
+    if (mapbox && _outgoing == null && !ExpressMapProvider.osmEnabled) {
+      _scheduleMapboxRetry(generation, 1);
+    }
     if (mapbox && _outgoing == null && ExpressMapProvider.osmEnabled) {
       _coldStartTimer = Timer(mapboxColdStartFallbackDelay, () {
         if (!mounted) return;
@@ -1589,6 +1592,29 @@ class _ExpressBaseTileLayerState extends State<ExpressBaseTileLayer> {
         setState(() {});
       });
     }
+  }
+
+  // Solo Mapbox: si no llega ninguna tesela real (petición perdida, límite
+  // de tasa momentáneo, red que se recupera), la capa se vuelve a crear con
+  // un cliente nuevo en vez de dejar el mapa vacío. Reintenta con pausa
+  // hasta que llegue la primera tesela.
+  void _scheduleMapboxRetry(int generation, int attempt) {
+    final delay = Duration(seconds: attempt <= 2 ? 5 : 10);
+    _coldStartTimer = Timer(delay, () {
+      if (!mounted || ExpressMapProvider.osmEnabled) return;
+      if (_active?.generation != generation) return;
+      if (_lastRealGeneration == generation || _outgoing != null) return;
+      final next = _handover.beginWithoutOutgoing(true);
+      final old = _active;
+      _active = _TileLayerSpec(
+        mapbox: true,
+        generation: next,
+        provider: _newTileProvider(mapbox: true, generation: next),
+      );
+      old?.provider.freeze();
+      setState(() {});
+      _scheduleMapboxRetry(next, attempt + 1);
+    });
   }
 
   ExpressHandoverTileProvider _newTileProvider({
