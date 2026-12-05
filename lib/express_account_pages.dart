@@ -13,6 +13,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'phone_country_location.dart';
+import 'whatsapp_verification_gate.dart';
 
 import 'connected_center.dart';
 import 'core/runtime_channel.dart';
@@ -3296,6 +3297,7 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
                     style: TextStyle(color: _hubMutedText(context)),
                   ),
                 ),
+              const WhatsAppStatusChip(),
               const SizedBox(height: 18),
               Row(
                 children: [

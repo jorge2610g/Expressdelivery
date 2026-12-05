@@ -146,10 +146,12 @@ class _WhatsAppVerificationGateState extends State<WhatsAppVerificationGate> {
               onSignOut: widget.onSignOut,
               onNotConfigured: () {
                 if (mounted) {
-                  setState(() => _status = const WhatsAppVerificationStatus(
-                        required: false,
-                        verified: false,
-                      ));
+                  setState(
+                    () => _status = const WhatsAppVerificationStatus(
+                      required: false,
+                      verified: false,
+                    ),
+                  );
                 }
               },
             ),
@@ -255,8 +257,10 @@ class _WhatsAppVerificationPageState extends State<_WhatsAppVerificationPage>
         setState(() => _sent = true);
         _startCooldown((data['resend_in'] as num?)?.toInt() ?? 45);
       } else {
-        setState(() => _error =
-            whatsAppVerificationErrorText(data['error']?.toString()));
+        setState(
+          () =>
+              _error = whatsAppVerificationErrorText(data['error']?.toString()),
+        );
       }
     } catch (error) {
       if (!mounted) return;
@@ -284,8 +288,10 @@ class _WhatsAppVerificationPageState extends State<_WhatsAppVerificationPage>
       if (data['ok'] == true) {
         await widget.onVerified();
       } else {
-        setState(() => _error =
-            whatsAppVerificationErrorText(data['error']?.toString()));
+        setState(
+          () =>
+              _error = whatsAppVerificationErrorText(data['error']?.toString()),
+        );
       }
     } catch (_) {
       if (mounted) {
@@ -311,16 +317,18 @@ class _WhatsAppVerificationPageState extends State<_WhatsAppVerificationPage>
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const Icon(Icons.verified_user_rounded,
-                      size: 56, color: Color(0xFF22A06B)),
+                  const Icon(
+                    Icons.verified_user_rounded,
+                    size: 56,
+                    color: Color(0xFF22A06B),
+                  ),
                   const SizedBox(height: 16),
                   Text(
                     'Verifica tu WhatsApp',
                     textAlign: TextAlign.center,
-                    style: Theme.of(context)
-                        .textTheme
-                        .headlineSmall
-                        ?.copyWith(fontWeight: FontWeight.w900),
+                    style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
                   ),
                   const SizedBox(height: 10),
                   Text(
@@ -339,11 +347,14 @@ class _WhatsAppVerificationPageState extends State<_WhatsAppVerificationPage>
                       maxLength: 6,
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       style: const TextStyle(
-                          fontSize: 28,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 8),
+                        fontSize: 28,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 8,
+                      ),
                       decoration: const InputDecoration(
-                          counterText: '', hintText: '000000'),
+                        counterText: '',
+                        hintText: '000000',
+                      ),
                       onChanged: (v) {
                         if (v.length == 6) _confirm();
                       },
@@ -354,8 +365,8 @@ class _WhatsAppVerificationPageState extends State<_WhatsAppVerificationPage>
                       child: _busy
                           ? const SizedBox.square(
                               dimension: 18,
-                              child:
-                                  CircularProgressIndicator(strokeWidth: 2))
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
                           : const Text('Verificar'),
                     ),
                     TextButton.icon(
@@ -365,9 +376,11 @@ class _WhatsAppVerificationPageState extends State<_WhatsAppVerificationPage>
                     ),
                     TextButton(
                       onPressed: (_busy || _cooldown > 0) ? null : _send,
-                      child: Text(_cooldown > 0
-                          ? 'Pedir otro código en $_cooldown s'
-                          : 'Pedir otro código'),
+                      child: Text(
+                        _cooldown > 0
+                            ? 'Pedir otro código en $_cooldown s'
+                            : 'Pedir otro código',
+                      ),
                     ),
                   ] else
                     FilledButton.icon(
@@ -375,16 +388,18 @@ class _WhatsAppVerificationPageState extends State<_WhatsAppVerificationPage>
                       icon: _busy
                           ? const SizedBox.square(
                               dimension: 18,
-                              child:
-                                  CircularProgressIndicator(strokeWidth: 2))
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
                           : const Icon(Icons.chat_rounded),
                       label: const Text('Enviar código por WhatsApp'),
                     ),
                   if (_error != null) ...[
                     const SizedBox(height: 10),
-                    Text(_error!,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: scheme.error)),
+                    Text(
+                      _error!,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: scheme.error),
+                    ),
                   ],
                   if (widget.onSignOut != null) ...[
                     const SizedBox(height: 16),
@@ -397,6 +412,88 @@ class _WhatsAppVerificationPageState extends State<_WhatsAppVerificationPage>
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Etiqueta del perfil: «WhatsApp verificado» o «WhatsApp sin verificar».
+/// Si falta verificar, al tocarla se abre la verificación.
+class WhatsAppStatusChip extends StatefulWidget {
+  const WhatsAppStatusChip({super.key, this.statusLoader});
+
+  final Future<WhatsAppVerificationStatus> Function()? statusLoader;
+
+  @override
+  State<WhatsAppStatusChip> createState() => _WhatsAppStatusChipState();
+}
+
+class _WhatsAppStatusChipState extends State<WhatsAppStatusChip> {
+  WhatsAppVerificationStatus? _status;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final loader = widget.statusLoader;
+      final status = loader != null
+          ? await loader()
+          : WhatsAppVerificationStatus.fromJson(
+              await supabase.rpc('whatsapp_verification_status_v1'),
+            );
+      if (mounted) setState(() => _status = status);
+    } catch (_) {}
+  }
+
+  void _verify() {
+    final phone = _status?.phone ?? '';
+    if (phone.isEmpty) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (routeContext) => _WhatsAppVerificationPage(
+          phone: phone,
+          onVerified: () async {
+            await _load();
+            if (routeContext.mounted) Navigator.of(routeContext).pop();
+          },
+          onNotConfigured: () => Navigator.of(routeContext).pop(),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final status = _status;
+    if (status == null || (status.phone ?? '').isEmpty) {
+      return const SizedBox.shrink();
+    }
+    final ok = status.verified;
+    final color = ok ? const Color(0xFF1B8A4B) : const Color(0xFFB26A00);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.only(top: 8),
+        child: ActionChip(
+          key: const ValueKey('whatsapp-status-chip'),
+          avatar: Icon(
+            ok ? Icons.verified_rounded : Icons.error_outline_rounded,
+            size: 18,
+            color: color,
+          ),
+          label: Text(
+            ok
+                ? 'WhatsApp verificado'
+                : 'WhatsApp sin verificar · toca para verificar',
+            style: TextStyle(color: color, fontWeight: FontWeight.w800),
+          ),
+          side: BorderSide(color: color.withValues(alpha: .45)),
+          backgroundColor: color.withValues(alpha: .08),
+          onPressed: ok ? null : _verify,
         ),
       ),
     );
