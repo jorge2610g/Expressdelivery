@@ -14,6 +14,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'map_tile_handover.dart';
+import 'vector_basemap.dart';
 
 class ExpressMapRoute {
   final List<LatLng> points;
@@ -863,7 +864,32 @@ class ExpressMapProvider {
     }
   }
 
+  static const String _vectorFlagKey = 'express_vector_map_enabled_v1';
+
+  /// Interruptor del panel para el mapa vectorial (solo web). Se lee del
+  /// valor guardado en el navegador para que el mapa no cambie de estilo a
+  /// mitad de carga, y se actualiza con el valor del servidor.
+  static final ValueNotifier<bool> vectorMapEnabled =
+      ValueNotifier<bool>(false);
+
+  static Future<void> refreshVectorMapFlag() async {
+    if (!vectorBasemapSupported || publicTokenForVectorMap.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_vectorFlagKey) == true && !vectorMapEnabled.value) {
+        vectorMapEnabled.value = true;
+      }
+      final config = await supabase.rpc('app_runtime_config');
+      final settings = config is Map ? config['settings'] : null;
+      final on = settings is Map &&
+          settings['driver_vector_map_test_enabled'] == true;
+      await prefs.setBool(_vectorFlagKey, on);
+      if (vectorMapEnabled.value != on) vectorMapEnabled.value = on;
+    } catch (_) {}
+  }
+
   static Future<void> initializeQuotaGuard() async {
+    unawaited(refreshVectorMapFlag());
     await refreshQuotaState();
   }
 
@@ -1514,7 +1540,10 @@ class _MapboxCountingHttpClient extends http.BaseClient {
   }
 }
 
-class ExpressBaseTileLayer extends StatefulWidget {
+/// Capa base de todos los mapas. En web, con el interruptor del panel
+/// «Prueba: mapa vectorial» encendido, dibuja el mapa vectorial (Mapbox GL);
+/// en Android y con el interruptor apagado, usa las teselas de siempre.
+class ExpressBaseTileLayer extends StatelessWidget {
   final TileBuilder? tileBuilder;
 
   const ExpressBaseTileLayer({
@@ -1523,7 +1552,57 @@ class ExpressBaseTileLayer extends StatefulWidget {
   });
 
   @override
-  State<ExpressBaseTileLayer> createState() => _ExpressBaseTileLayerState();
+  Widget build(BuildContext context) {
+    if (!vectorBasemapSupported) {
+      return _RasterTileLayer(tileBuilder: tileBuilder);
+    }
+    return ValueListenableBuilder<bool>(
+      valueListenable: ExpressMapProvider.vectorMapEnabled,
+      builder: (context, vector, _) => vector
+          ? const _ExpressVectorLayer()
+          : _RasterTileLayer(tileBuilder: tileBuilder),
+    );
+  }
+}
+
+/// Mapa vectorial detrás de flutter_map, con la cámara sincronizada. Va como
+/// hijo de FlutterMap, así que se redibuja con cada cambio de cámara.
+class _ExpressVectorLayer extends StatefulWidget {
+  const _ExpressVectorLayer();
+
+  @override
+  State<_ExpressVectorLayer> createState() => _ExpressVectorLayerState();
+}
+
+class _ExpressVectorLayerState extends State<_ExpressVectorLayer> {
+  final VectorBasemapController _controller = VectorBasemapController();
+
+  @override
+  Widget build(BuildContext context) {
+    final camera = MapCamera.of(context);
+    _controller.move(
+      camera.center.latitude,
+      camera.center.longitude,
+      camera.zoom,
+    );
+    return ExpressVectorBasemap(
+      controller: _controller,
+      token: ExpressMapProvider.publicTokenForVectorMap,
+      dark: Theme.of(context).brightness == Brightness.dark,
+      latitude: camera.center.latitude,
+      longitude: camera.center.longitude,
+      zoom: camera.zoom,
+    );
+  }
+}
+
+class _RasterTileLayer extends StatefulWidget {
+  final TileBuilder? tileBuilder;
+
+  const _RasterTileLayer({this.tileBuilder});
+
+  @override
+  State<_RasterTileLayer> createState() => _ExpressBaseTileLayerState();
 }
 
 class _TileLayerSpec {
@@ -1538,7 +1617,7 @@ class _TileLayerSpec {
   final ExpressHandoverTileProvider provider;
 }
 
-class _ExpressBaseTileLayerState extends State<ExpressBaseTileLayer> {
+class _ExpressBaseTileLayerState extends State<_RasterTileLayer> {
   // Mantiene visible el mapa anterior hasta que la nueva fuente entrega su
   // primer mosaico real. No hay temporizador ni retirada a ciegas: el mapa
   // nunca se queda en blanco por un cambio de cuota o de fuente.
