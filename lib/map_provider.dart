@@ -116,9 +116,9 @@ class ExpressMapQuotaState {
 class ExpressMapProvider {
   ExpressMapProvider._();
 
-  // Temporary owner-requested OSM-only trial. This gates all Mapbox requests,
-  // including tiles, directions and geocoding, until the owner asks to restore it.
-  static const bool mapboxEnabled = false;
+  // Mapbox reactivado por orden del propietario (2026-12-05). Esta bandera sigue
+  // siendo el corte general de tiles, rutas y búsqueda si hace falta apagarlo.
+  static const bool mapboxEnabled = true;
 
   static const String _mapboxToken =
       String.fromEnvironment('MAPBOX_PUBLIC_TOKEN');
@@ -1024,6 +1024,59 @@ class ExpressMapProvider {
     }
     _routeCache[key] = _CachedRoute(route, DateTime.now());
     return route;
+  }
+
+  /// Ruta con pasos, textos de giro y voz en español para la navegación del
+  /// conductor. Devuelve la primera ruta tal como la entrega Mapbox, o null si
+  /// Mapbox no está disponible (sin cuota, sin conexión o apagado).
+  static Future<Map<String, dynamic>?> navigationRouteJson({
+    required LatLng from,
+    required LatLng to,
+  }) async {
+    if (!canUseMapboxDirections) return null;
+    noteMapboxDirectionRequest();
+    try {
+      final coordinates =
+          '${from.longitude},${from.latitude};${to.longitude},${to.latitude}';
+      final uri = Uri.parse(
+        'https://api.mapbox.com/directions/v5/mapbox/driving-traffic/'
+        '$coordinates',
+      ).replace(
+        queryParameters: <String, String>{
+          'overview': 'full',
+          'geometries': 'geojson',
+          'steps': 'true',
+          'banner_instructions': 'true',
+          'voice_instructions': 'true',
+          'language': 'es',
+          'access_token': _mapboxToken.trim(),
+        },
+      );
+      final response =
+          await routeHttpClient.get(uri).timeout(const Duration(seconds: 6));
+      if (response.statusCode == 429) {
+        _openDirectionsCircuit(const Duration(minutes: 2));
+        return null;
+      }
+      if (response.statusCode >= 500) {
+        _openDirectionsCircuit(const Duration(seconds: 45));
+        return null;
+      }
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        _openDirectionsCircuit(const Duration(minutes: 10));
+        return null;
+      }
+      if (response.statusCode != 200) return null;
+      final decoded = jsonDecode(response.body);
+      if (decoded is! Map || decoded['routes'] is! List) return null;
+      final routes = decoded['routes'] as List;
+      if (routes.isEmpty || routes.first is! Map) return null;
+      return Map<String, dynamic>.from(routes.first as Map);
+    } on TimeoutException {
+      return null;
+    } catch (_) {
+      return null;
+    }
   }
 
   static Future<ExpressMapRoute?> _mapboxRoute({

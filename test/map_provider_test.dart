@@ -2,8 +2,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:expressdelivery/map_provider.dart';
 
 void main() {
-  test('the temporary OSM-only trial disables live Mapbox requests', () {
-    expect(ExpressMapProvider.mapboxEnabled, isFalse);
+  test('Mapbox está reactivado y sin token público no hace pedidos', () {
+    expect(ExpressMapProvider.mapboxEnabled, isTrue);
     expect(ExpressMapProvider.mapboxConfigured, isFalse);
     expect(ExpressMapProvider.canUseMapboxTiles, isFalse);
     expect(ExpressMapProvider.canUseMapboxDirections, isFalse);
