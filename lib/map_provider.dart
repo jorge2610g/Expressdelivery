@@ -120,6 +120,10 @@ class ExpressMapProvider {
   // siendo el corte general de tiles, rutas y búsqueda si hace falta apagarlo.
   static const bool mapboxEnabled = true;
 
+  // OpenStreetMap, Photon, Nominatim y OSRM apagados por orden del propietario
+  // (2026-12-05): solo Mapbox. Poner en true reactiva el respaldo anterior.
+  static bool osmEnabled = false;
+
   static const String _mapboxToken =
       String.fromEnvironment('MAPBOX_PUBLIC_TOKEN');
   static const String _quotaCacheKey = 'express_mapbox_quota_state_v1';
@@ -252,6 +256,7 @@ class ExpressMapProvider {
         // Fall back to OpenStreetMap geocoding below.
       }
     }
+    if (!osmEnabled) return const [];
     return _searchAddressWithPhoton(
       query: cleanQuery,
       city: city,
@@ -541,6 +546,7 @@ class ExpressMapProvider {
       }
     }
 
+    if (!osmEnabled) return null;
     final photonFuture = _photonReverseLabel(
       point,
       countryCode: normalizedCountry,
@@ -723,7 +729,7 @@ class ExpressMapProvider {
       tileUrlForToken(_mapboxToken);
 
   static String? get fallbackTileUrl =>
-      mapboxConfigured ? osmTileUrl : null;
+      mapboxConfigured && osmEnabled ? osmTileUrl : null;
 
   static String tileUrlForToken(String token) {
     final value = token.trim();
@@ -1009,7 +1015,7 @@ class ExpressMapProvider {
     if (canUseMapboxDirections) {
       route = await _mapboxRoute(from: from, to: to);
     }
-    route ??= await _osrmRoute(from: from, to: to);
+    if (osmEnabled) route ??= await _osrmRoute(from: from, to: to);
     if (route == null) {
       // Línea recta solo para dibujar un trazo de respaldo. No se cachea: si se
       // guardara, ocultaría una ruta real que el servidor devuelva después.
@@ -1534,7 +1540,9 @@ class _ExpressBaseTileLayerState extends State<ExpressBaseTileLayer> {
 
   void _onModeChanged() {
     _osmFallback = false;
-    _applyMode(ExpressMapProvider.useMapboxTiles.value);
+    _applyMode(
+      !ExpressMapProvider.osmEnabled || ExpressMapProvider.useMapboxTiles.value,
+    );
   }
 
   void _applyMode(bool requestedMapbox) {
@@ -1556,7 +1564,7 @@ class _ExpressBaseTileLayerState extends State<ExpressBaseTileLayer> {
       provider: _newTileProvider(mapbox: mapbox, generation: generation),
     );
     if (_built) setState(() {});
-    if (mapbox && _outgoing == null) {
+    if (mapbox && _outgoing == null && ExpressMapProvider.osmEnabled) {
       _coldStartTimer = Timer(mapboxColdStartFallbackDelay, () {
         if (!mounted) return;
         if (!coldStartNeedsOsmFallback(

@@ -12,10 +12,12 @@ void main() {
   late http.Client originalClient;
 
   setUp(() {
+    ExpressMapProvider.osmEnabled = true; // prueba del respaldo OSM apagado en producción
     originalClient = ExpressMapProvider.routeHttpClient;
   });
 
   tearDown(() {
+    ExpressMapProvider.osmEnabled = false;
     ExpressMapProvider.routeHttpClient.close();
     ExpressMapProvider.routeHttpClient = originalClient;
   });

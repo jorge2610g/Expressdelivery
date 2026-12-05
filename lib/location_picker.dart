@@ -301,7 +301,53 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
     return _photonSuggestions(street, typedNumber: match!.group(2));
   }
 
-  Future<List<_PlaceSuggestion>> _photonSuggestions(
+  // Mapbox (Search Box / Geocoding). Photon queda apagado (osmEnabled).
+  Future<List<_PlaceSuggestion>> _mapboxSuggestions(
+    String query, {
+    String? typedNumber,
+  }) async {
+    final country = (widget.countryCode ?? 'BO').trim();
+    final bias = selected ?? widget.zoneCenter ?? const LatLng(-14.8333, -64.9);
+    final found = await ExpressMapProvider.searchAddress(
+      query: query,
+      countryCode: country.length == 2 ? country : 'BO',
+      proximity: bias,
+    );
+    final results = <_PlaceSuggestion>[];
+    final seen = <String>{};
+    for (final item in found) {
+      final zoneCenter = widget.zoneCenter;
+      final zoneRadiusKm = widget.zoneRadiusKm;
+      if (zoneCenter != null &&
+          zoneRadiusKm != null &&
+          !expressInsideZone(
+            latitude: item.latitude,
+            longitude: item.longitude,
+            center: zoneCenter,
+            radiusKm: zoneRadiusKm,
+          )) {
+        continue;
+      }
+      var label = item.label;
+      if (typedNumber != null && !label.contains(typedNumber)) {
+        final parts = label.split(', ');
+        parts[0] = '${parts[0]} $typedNumber';
+        label = parts.join(', ');
+      }
+      if (!seen.add(label.toLowerCase())) continue;
+      results.add(
+        _PlaceSuggestion(
+          label: label,
+          latitude: item.latitude,
+          longitude: item.longitude,
+        ),
+      );
+    }
+    return results;
+  }
+
+  // Respaldo anterior con Photon: apagado, se conserva sin borrar.
+  Future<List<_PlaceSuggestion>> _photonSuggestionsLegacy(
     String query, {
     String? typedNumber,
   }) async {
@@ -425,6 +471,14 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
     }
     return results;
   }
+
+  Future<List<_PlaceSuggestion>> _photonSuggestions(
+    String query, {
+    String? typedNumber,
+  }) =>
+      ExpressMapProvider.osmEnabled
+          ? _photonSuggestionsLegacy(query, typedNumber: typedNumber)
+          : _mapboxSuggestions(query, typedNumber: typedNumber);
 
   String _friendlyLocationError(Object error) {
     final raw = error.toString().replaceFirst('Exception: ', '').trim();
