@@ -18,6 +18,7 @@ import 'core/supabase_client.dart';
 import 'express_motion.dart';
 import 'express_splash.dart';
 import 'maintenance_gate.dart';
+import 'whatsapp_verification_gate.dart';
 import 'mobile_update_gate.dart';
 import 'map_provider.dart';
 import 'push_notifications.dart';
@@ -230,7 +231,10 @@ class _ExpressMobileAppState extends State<ExpressMobileApp> with WidgetsBinding
       builder: (context, child) {
         return MaintenanceGate(
           onSignOut: _logout,
-          child: AndroidReleaseUpdateGate(child: child ?? const SizedBox.shrink()),
+          child: WhatsAppVerificationGate(
+            onSignOut: _logout,
+            child: AndroidReleaseUpdateGate(child: child ?? const SizedBox.shrink()),
+          ),
         );
       },
       theme: ExpressTheme.light().copyWith(
