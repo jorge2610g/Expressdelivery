@@ -13888,13 +13888,19 @@ class _DriverMapHomeState extends State<DriverMapHome>
                           markers: [
                             // El conductor se ve como punto azul con franja hacia
                             // donde mira (brújula; si no hay, el rumbo del GPS).
-                            mapMeDotMarker(
-                              point: point,
-                              headingDegrees: compass ??
-                                  (driverMapHeading.degrees != 0
-                                      ? driverMapHeading.degrees
-                                      : null),
-                            ),
+                            if (driverNav.active)
+                              driverNavArrowMarker(
+                                point: point,
+                                degrees: compass ?? driverMapHeading.degrees,
+                              )
+                            else
+                              mapMeDotMarker(
+                                point: point,
+                                headingDegrees: compass ??
+                                    (driverMapHeading.degrees != 0
+                                        ? driverMapHeading.degrees
+                                        : null),
+                              ),
                           ],
                         );
                       },
