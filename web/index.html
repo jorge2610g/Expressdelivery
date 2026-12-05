@@ -27,6 +27,66 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
+  <!-- Prueba del mapa vectorial (solo se carga si el interruptor del panel lo pide). -->
+  <script>
+    window.expressVectorMap = (function () {
+      var GL = 'https://api.mapbox.com/mapbox-gl-js/v3.9.4/';
+      var loading = null;
+      var maps = new WeakMap();
+      function load() {
+        if (loading) return loading;
+        loading = new Promise(function (resolve, reject) {
+          var l = document.createElement('link');
+          l.rel = 'stylesheet'; l.href = GL + 'mapbox-gl.css';
+          document.head.appendChild(l);
+          var s = document.createElement('script');
+          s.src = GL + 'mapbox-gl.js'; s.onload = resolve; s.onerror = reject;
+          document.head.appendChild(s);
+        });
+        return loading;
+      }
+      function style(dark) {
+        return dark ? 'mapbox://styles/mapbox/dark-v11' : 'mapbox://styles/mapbox/streets-v12';
+      }
+      return {
+        create: function (el, token, dark, lat, lng, zoom, onLoaded) {
+          var t0 = performance.now();
+          var entry = { map: null, cam: [lng, lat, zoom] };
+          maps.set(el, entry);
+          load().then(function () {
+            if (maps.get(el) !== entry) return;
+            mapboxgl.accessToken = token;
+            var map = new mapboxgl.Map({
+              container: el, style: style(dark), center: [entry.cam[0], entry.cam[1]],
+              zoom: entry.cam[2], interactive: false, attributionControl: true,
+              fadeDuration: 0, trackResize: true
+            });
+            entry.map = map;
+            var done = false;
+            map.on('idle', function () {
+              if (done) return; done = true;
+              var ms = Math.round(performance.now() - t0);
+              console.log('[EXPRESS_VECTOR] listo en ' + ms + ' ms');
+              try { onLoaded(ms); } catch (e) {}
+            });
+          });
+        },
+        move: function (el, lat, lng, zoom) {
+          var entry = maps.get(el); if (!entry) return;
+          entry.cam = [lng, lat, zoom];
+          if (entry.map) entry.map.jumpTo({ center: [lng, lat], zoom: zoom });
+        },
+        setDark: function (el, dark) {
+          var entry = maps.get(el);
+          if (entry && entry.map) entry.map.setStyle(style(dark));
+        },
+        destroy: function (el) {
+          var entry = maps.get(el); maps.delete(el);
+          if (entry && entry.map) { try { entry.map.remove(); } catch (e) {} }
+        }
+      };
+    })();
+  </script>
   <!-- Browser-only ZEGO Voice Call Kit adapter. Provider SDKs load lazily
        after a signed Token04 is received from zego-call; native Flutter
        Call Kit is never invoked on Web. -->

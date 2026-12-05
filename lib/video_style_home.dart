@@ -54,6 +54,7 @@ import 'express_journey_dialog.dart';
 import 'location_picker.dart';
 import 'social_links.dart';
 import 'location_service.dart';
+import 'vector_basemap.dart';
 import 'map_provider.dart';
 import 'push_notifications.dart';
 import 'express_diagnostics_hub.dart';
@@ -9950,6 +9951,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
 
   bool driverInAppNavigationEnabled = false;
 
+  // Prueba del mapa vectorial (interruptor del panel, solo web).
+  bool driverVectorMapTest = false;
+  final VectorBasemapController driverVectorMap = VectorBasemapController();
+  int? driverVectorMapMs;
+
   Future<void> _loadDriverNavigationSwitch() async {
     try {
       final config = await widget.service.runtimeConfig(forceRefresh: true);
@@ -9958,6 +9964,16 @@ class _DriverMapHomeState extends State<DriverMapHome>
           settings['driver_in_app_navigation_enabled'] == true;
       if (mounted && on != driverInAppNavigationEnabled) {
         setState(() => driverInAppNavigationEnabled = on);
+      }
+      final vectorOn = vectorBasemapSupported &&
+          settings is Map &&
+          settings['driver_vector_map_test_enabled'] == true &&
+          ExpressMapProvider.publicTokenForVectorMap.isNotEmpty;
+      if (mounted && vectorOn != driverVectorMapTest) {
+        setState(() {
+          driverVectorMapTest = vectorOn;
+          driverVectorMapMs = null;
+        });
       }
       // Si el panel apaga el interruptor, la navegación en curso se cierra.
       if (mounted && !on && driverNav.active) driverNav.stop();
@@ -14076,21 +14092,42 @@ class _DriverMapHomeState extends State<DriverMapHome>
               // queda sin tamaño cuando aparece la oferta (popup) y la
               // pantalla se vuelve blanca.
               const SizedBox.expand(),
+              if (driverVectorMapTest)
+                Positioned.fill(
+                  child: ExpressVectorBasemap(
+                    controller: driverVectorMap,
+                    token: ExpressMapProvider.publicTokenForVectorMap,
+                    dark: _riderHomeDark(context),
+                    latitude: (current ?? expressFallback).latitude,
+                    longitude: (current ?? expressFallback).longitude,
+                    zoom: current == null ? 13 : 15,
+                    onLoaded: (ms) {
+                      if (mounted) setState(() => driverVectorMapMs = ms);
+                    },
+                  ),
+                ),
               Positioned.fill(
                 child: FlutterMap(
                   mapController: mapController,
                   options: MapOptions(
                     minZoom: 9,
+                    backgroundColor: driverVectorMapTest
+                        ? Colors.transparent
+                        : const Color(0xFFE0E0E0),
                     initialCenter: current ?? expressFallback,
                     initialZoom: current == null ? 13 : 15,
                     onPositionChanged: (camera, hasGesture) {
+                      if (driverVectorMapTest) {
+                        driverVectorMap.move(camera.center.latitude,
+                            camera.center.longitude, camera.zoom);
+                      }
                       if (hasGesture) driverMapUserMovedAt = DateTime.now();
                       if ((camera.zoom - driverMapZoom).abs() < .15) return;
                       setState(() => driverMapZoom = camera.zoom);
                     },
                   ),
                   children: [
-                    _expressMapTileLayer(context),
+                    if (!driverVectorMapTest) _expressMapTileLayer(context),
                     if (driverPopupJob == null && heatCircles.isNotEmpty)
                       CircleLayer(circles: heatCircles),
                     if (driverPopupJob == null && heatMarkers.isNotEmpty)
@@ -14168,6 +14205,34 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   ],
                 ),
               ),
+              if (driverVectorMapTest)
+                Positioned(
+                  left: 12,
+                  bottom: 12,
+                  child: SafeArea(
+                    child: IgnorePointer(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: .72),
+                          borderRadius: BorderRadius.circular(99),
+                        ),
+                        child: Text(
+                          driverVectorMapMs == null
+                              ? 'Mapa vectorial (prueba) · cargando…'
+                              : 'Mapa vectorial (prueba) · listo en '
+                                  '${(driverVectorMapMs! / 1000).toStringAsFixed(1)} s',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
               Positioned(
                 top: 2,
                 left: 10,

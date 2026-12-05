@@ -1,0 +1,113 @@
+import 'dart:html' as html;
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
+import 'dart:ui_web' as ui_web;
+
+import 'package:flutter/widgets.dart';
+
+const bool vectorBasemapSupported = true;
+
+JSObject? get _glue {
+  final value = globalContext.getProperty<JSAny?>('expressVectorMap'.toJS);
+  return value.isA<JSObject>() ? value as JSObject : null;
+}
+
+/// Mueve el mapa vectorial para que siga la cámara de flutter_map.
+/// flutter_map mide el mundo en teselas de 256 px y Mapbox GL en 512 px:
+/// el zoom de GL es el de flutter_map menos 1.
+class VectorBasemapController {
+  html.Element? _element;
+
+  void move(double latitude, double longitude, double flutterMapZoom) {
+    final element = _element;
+    final glue = _glue;
+    if (element == null || glue == null) return;
+    glue.callMethodVarArgs<JSAny?>('move'.toJS, <JSAny?>[
+      element as JSObject,
+      latitude.toJS,
+      longitude.toJS,
+      (flutterMapZoom - 1).toJS,
+    ]);
+  }
+}
+
+class ExpressVectorBasemap extends StatefulWidget {
+  const ExpressVectorBasemap({
+    super.key,
+    required this.controller,
+    required this.token,
+    required this.dark,
+    required this.latitude,
+    required this.longitude,
+    required this.zoom,
+    this.onLoaded,
+  });
+
+  final VectorBasemapController controller;
+  final String token;
+  final bool dark;
+  final double latitude;
+  final double longitude;
+  final double zoom;
+  final void Function(int milliseconds)? onLoaded;
+
+  @override
+  State<ExpressVectorBasemap> createState() => _ExpressVectorBasemapState();
+}
+
+class _ExpressVectorBasemapState extends State<ExpressVectorBasemap> {
+  static int _counter = 0;
+  late final String _viewType = 'express-vector-basemap-${_counter++}';
+  late final html.DivElement _element;
+
+  @override
+  void initState() {
+    super.initState();
+    _element = html.DivElement()
+      ..style.width = '100%'
+      ..style.height = '100%'
+      ..style.pointerEvents = 'none';
+    widget.controller._element = _element;
+    ui_web.platformViewRegistry.registerViewFactory(_viewType, (int _) => _element);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _create());
+  }
+
+  void _create() {
+    final glue = _glue;
+    if (glue == null || !mounted) return;
+    glue.callMethodVarArgs<JSAny?>('create'.toJS, <JSAny?>[
+      _element as JSObject,
+      widget.token.toJS,
+      widget.dark.toJS,
+      widget.latitude.toJS,
+      widget.longitude.toJS,
+      (widget.zoom - 1).toJS,
+      ((JSNumber ms) {
+        final cb = widget.onLoaded;
+        if (cb != null) cb(ms.toDartInt);
+      }).toJS,
+    ]);
+  }
+
+  @override
+  void didUpdateWidget(covariant ExpressVectorBasemap oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.dark != widget.dark) {
+      _glue?.callMethodVarArgs<JSAny?>('setDark'.toJS, <JSAny?>[
+        _element as JSObject,
+        widget.dark.toJS,
+      ]);
+    }
+  }
+
+  @override
+  void dispose() {
+    _glue?.callMethodVarArgs<JSAny?>(
+        'destroy'.toJS, <JSAny?>[_element as JSObject]);
+    widget.controller._element = null;
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => HtmlElementView(viewType: _viewType);
+}
