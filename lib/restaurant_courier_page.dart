@@ -503,10 +503,7 @@ class _CourierFormState extends State<_CourierForm> {
                       onTap: (_, point) => _setDestination(point),
                     ),
                     children: [
-                      TileLayer(
-                        urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                        userAgentPackageName: 'online.expressviajes',
-                      ),
+                      const ExpressBaseTileLayer(),
                       if (_route.length > 1)
                         PolylineLayer(polylines: [
                           Polyline(

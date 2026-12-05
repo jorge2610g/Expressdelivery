@@ -967,11 +967,7 @@ class _RestaurantApplicationPageState extends State<RestaurantApplicationPage> {
                   },
                 ),
                 children: [
-                  TileLayer(
-                    urlTemplate:
-                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                    userAgentPackageName: 'online.expressviajes',
-                  ),
+                  const ExpressBaseTileLayer(),
                 ],
               ),
               const IgnorePointer(
@@ -1010,7 +1006,7 @@ class _RestaurantApplicationPageState extends State<RestaurantApplicationPage> {
                   child: const Padding(
                     padding: EdgeInsets.symmetric(horizontal: 8, vertical: 5),
                     child: Text(
-                      '© OpenStreetMap contributors',
+                      '© Mapbox © OpenStreetMap',
                       style: TextStyle(fontSize: 10),
                     ),
                   ),

@@ -327,11 +327,7 @@ class _RestaurantCourierProfilePageState
                             onTap: _canEdit ? (_, pt) => _setPoint(pt) : null,
                           ),
                           children: [
-                            TileLayer(
-                              urlTemplate:
-                                  'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-                              userAgentPackageName: 'online.expressviajes',
-                            ),
+                            const ExpressBaseTileLayer(),
                             if (_point != null)
                               MarkerLayer(markers: [
                                 Marker(

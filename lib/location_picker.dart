@@ -301,125 +301,45 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
     return _photonSuggestions(street, typedNumber: match!.group(2));
   }
 
+  // Solo Mapbox (Search Box / Geocoding). OpenStreetMap y Photon están apagados.
   Future<List<_PlaceSuggestion>> _photonSuggestions(
     String query, {
     String? typedNumber,
   }) async {
-    final bias = selected;
-    final params = <String, String>{
-      'q': query,
-      // Con zona se piden más resultados: el filtro por radio descarta muchos.
-      'limit': widget.zoneCenter == null ? '10' : '40',
-    };
-    if (bias != null) {
-      params['lat'] = bias.latitude.toString();
-      params['lon'] = bias.longitude.toString();
-      params['zoom'] = '14';
-      params['location_bias_scale'] = '0.25';
-    }
-
-    // Photon supports search-as-you-type. The previous implementation used
-    // public Nominatim as an autocomplete endpoint, which can be throttled or
-    // rejected because that use is not supported by the public service.
-    final uri = Uri.https('photon.komoot.io', '/api', params);
-    final response = await http
-        .get(
-          uri,
-          headers: const {
-            'Accept': 'application/json',
-            'Accept-Language': 'es',
-            // Browser transports forbid custom User-Agent; native requests
-            // identify the app to the public geocoder.
-            if (!kIsWeb) 'User-Agent': 'ExpressDelivery/1.5 (https://expressviajes.online)',
-          },
-        )
-        .timeout(const Duration(seconds: 6));
-
-    if (response.statusCode != 200) {
-      throw Exception('No se pudo buscar la dirección. Intenta nuevamente.');
-    }
-
-    final decoded = jsonDecode(response.body);
-    if (decoded is! Map || decoded['features'] is! List) return const [];
-
+    final country = (widget.countryCode ?? 'BO').trim();
+    final bias = selected ?? widget.zoneCenter ?? const LatLng(-14.8333, -64.9);
+    final found = await ExpressMapProvider.searchAddress(
+      query: query,
+      countryCode: country.length == 2 ? country : 'BO',
+      proximity: bias,
+    );
     final results = <_PlaceSuggestion>[];
     final seen = <String>{};
-    final seenLabels = <String>{};
-    for (final raw in decoded['features'] as List) {
-      if (raw is! Map) continue;
-      final feature = Map<String, dynamic>.from(raw);
-      final geometry = feature['geometry'];
-      final properties = feature['properties'];
-      if (geometry is! Map || properties is! Map) continue;
-      if (!expressPhotonInCountry(
-        Map<String, dynamic>.from(properties),
-        widget.countryCode,
-      )) {
-        continue;
-      }
-      final coordinates = geometry['coordinates'];
-      if (coordinates is! List || coordinates.length < 2) continue;
-      final longitude = (coordinates[0] as num?)?.toDouble();
-      final latitude = (coordinates[1] as num?)?.toDouble();
-      if (latitude == null || longitude == null) continue;
+    for (final item in found) {
       final zoneCenter = widget.zoneCenter;
       final zoneRadiusKm = widget.zoneRadiusKm;
       if (zoneCenter != null &&
           zoneRadiusKm != null &&
           !expressInsideZone(
-            latitude: latitude,
-            longitude: longitude,
+            latitude: item.latitude,
+            longitude: item.longitude,
             center: zoneCenter,
             radiusKm: zoneRadiusKm,
           )) {
         continue;
       }
-
-      final props = Map<String, dynamic>.from(properties);
-      final street = props['street']?.toString().trim() ?? '';
-      final house = props['housenumber']?.toString().trim() ?? '';
-      final streetLine = [
-        if (street.isNotEmpty) street,
-        if (house.isNotEmpty) house,
-      ].join(' ');
-      final parts = <String>[
-        props['name']?.toString().trim() ?? '',
-        streetLine,
-        props['district']?.toString().trim() ?? '',
-        props['city']?.toString().trim() ??
-            props['town']?.toString().trim() ??
-            props['village']?.toString().trim() ??
-            '',
-        props['state']?.toString().trim() ?? '',
-        props['country']?.toString().trim() ?? '',
-      ].where((part) => part.isNotEmpty).toList();
-      if (typedNumber != null &&
-          house.isEmpty &&
-          props['osm_key']?.toString() == 'highway' &&
-          parts.isNotEmpty) {
+      var label = item.label;
+      if (typedNumber != null && !label.contains(typedNumber)) {
+        final parts = label.split(', ');
         parts[0] = '${parts[0]} $typedNumber';
+        label = parts.join(', ');
       }
-
-      final uniqueParts = <String>[];
-      for (final part in parts) {
-        if (!uniqueParts.any(
-          (current) => current.toLowerCase() == part.toLowerCase(),
-        )) {
-          uniqueParts.add(part);
-        }
-      }
-      final label = uniqueParts.join(', ');
-      if (label.isEmpty) continue;
-      final key =
-          '${latitude.toStringAsFixed(6)}:${longitude.toStringAsFixed(6)}';
-      // The same place often comes back with slightly different coordinates;
-      // de-duplicate by visible label too so the list never repeats a row.
-      if (!seen.add(key) || !seenLabels.add(label.toLowerCase())) continue;
+      if (!seen.add(label.toLowerCase())) continue;
       results.add(
         _PlaceSuggestion(
           label: label,
-          latitude: latitude,
-          longitude: longitude,
+          latitude: item.latitude,
+          longitude: item.longitude,
         ),
       );
     }

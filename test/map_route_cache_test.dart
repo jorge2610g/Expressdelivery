@@ -40,11 +40,13 @@ void main() {
   }
 
   setUp(() {
+    ExpressMapProvider.osmEnabled = true; // prueba del respaldo OSM apagado en producción
     originalClient = ExpressMapProvider.routeHttpClient;
     networkCalls = 0;
   });
 
   tearDown(() {
+    ExpressMapProvider.osmEnabled = false;
     ExpressMapProvider.routeHttpClient = originalClient;
   });
 
