@@ -233,9 +233,7 @@ class _ExpressMobileAppState extends State<ExpressMobileApp> with WidgetsBinding
           onSignOut: _logout,
           child: WhatsAppVerificationGate(
             onSignOut: _logout,
-            child: AndroidReleaseUpdateGate(
-              child: child ?? const SizedBox.shrink(),
-            ),
+            child: AndroidReleaseUpdateGate(child: child ?? const SizedBox.shrink()),
           ),
         );
       },
