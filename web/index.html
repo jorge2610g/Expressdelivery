@@ -52,7 +52,37 @@
           clearTimeout(expressAlertStopTimer);
           expressAlertStopTimer = null;
         }
+        if (expressAlertSource) {
+          try { expressAlertSource.stop(); } catch (_) {}
+          expressAlertSource = null;
+        }
       }
+
+      let expressOfferBuffer = null;
+      let expressAlertSource = null;
+      let expressOfferLoading = false;
+      function expressLoadOfferSound() {
+        if (expressOfferBuffer || expressOfferLoading) return;
+        expressOfferLoading = true;
+        try {
+          fetch('sounds/express_oferta.wav')
+            .then((r) => r.arrayBuffer())
+            .then((data) => expressAlertAudioContext.decodeAudioData(data))
+            .then((buffer) => { expressOfferBuffer = buffer; })
+            .catch(() => {})
+            .finally(() => { expressOfferLoading = false; });
+        } catch (_) { expressOfferLoading = false; }
+      }
+      window.addEventListener('pointerdown', function once() {
+        window.removeEventListener('pointerdown', once);
+        try {
+          const Ctor = window.AudioContext || window.webkitAudioContext;
+          if (Ctor) {
+            expressAlertAudioContext ||= new Ctor();
+            expressLoadOfferSound();
+          }
+        } catch (_) {}
+      }, { once: true });
 
       window.expressStopAlertTone = function () {
         stopExpressAlertToneInternal();
@@ -76,6 +106,29 @@
             1,
             Math.min(Number(durationSeconds) || 15, 15),
           );
+
+          // Sonido propio de Express (web/sounds/express_oferta.wav) en bucle.
+          if (expressOfferBuffer) {
+            try {
+              const source = expressAlertAudioContext.createBufferSource();
+              const gainNode = expressAlertAudioContext.createGain();
+              source.buffer = expressOfferBuffer;
+              source.loop = true;
+              gainNode.gain.value = 0.9;
+              source.connect(gainNode);
+              gainNode.connect(expressAlertAudioContext.destination);
+              source.start();
+              expressAlertSource = source;
+              expressAlertStopTimer = setTimeout(
+                stopExpressAlertToneInternal,
+                maxSeconds * 1000,
+              );
+              return true;
+            } catch (_) {
+              expressAlertSource = null;
+            }
+          }
+          expressLoadOfferSound();
 
           const pulse = function () {
             try {
