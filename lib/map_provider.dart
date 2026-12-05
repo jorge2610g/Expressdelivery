@@ -1743,23 +1743,34 @@ class _ExpressBaseTileLayerState extends State<ExpressBaseTileLayer> {
                 : const Color(0xFF14161A),
           ),
         ),
+        // Tres niveles de contexto, cada uno solo dentro de su rango de zoom:
+        // así ninguno se estira más de unas 11 veces y el texto nunca se ve
+        // gigante y borroso (antes un nivel lejano se estiraba hasta 256 veces).
         // Dos niveles de contexto: uno amplio y uno medio que solo trabaja de
         // cerca, para que al alejar o mover nunca se vea gris ni demasiado
         // borroso mientras llegan las teselas nítidas. Se montan según el zoom
         // real de la cámara: `minZoom` de flutter_map no las apaga, y con el
         // mapa muy alejado pedían miles de teselas diminutas (el mapa quedaba
         // a medias).
-        if (zoom >= 10)
+        if (zoom >= 10 && zoom < 14.5)
           _underlayLayer(
             context,
             active,
             nativeZoom: active.mapbox ? 11 : 12,
           ),
-        if (zoom >= 13)
+        if (zoom >= 13 && zoom < 17.5)
           _underlayLayer(
             context,
             active,
             nativeZoom: active.mapbox ? 14 : 15,
+          ),
+        // Muy cerca: el siguiente nivel (calles) para que, mientras llegan las
+        // teselas nítidas, el texto no se vea gigante y borroso.
+        if (zoom >= 16)
+          _underlayLayer(
+            context,
+            active,
+            nativeZoom: active.mapbox ? 17 : 18,
           ),
         if (outgoing != null) _tileLayer(context, outgoing),
         _tileLayer(context, active),

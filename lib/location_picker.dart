@@ -819,6 +819,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
               options: MapOptions(
                 initialCenter: initialCenter,
                 initialZoom: selected == null ? 12 : 16,
+                maxZoom: 19.5,
                 interactionOptions: const InteractionOptions(
                   flags: InteractiveFlag.all,
                 ),
@@ -1590,6 +1591,8 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
               options: MapOptions(
                 initialCenter: point,
                 initialZoom: 17,
+                // Más allá no hay más detalle en el mapa: solo se vería borroso.
+                maxZoom: 19.5,
                 onPositionChanged: (camera, hasGesture) =>
                     _onPickupMapPositionChanged(camera, hasGesture),
               ),
@@ -1726,6 +1729,9 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
               ),
             ),
           ),
+          // La dirección ya aparece en la tarjeta de abajo: la burbuja solo se
+          // muestra mientras se ajusta el punto.
+          if (pickupMapMoving || resolvingPickup)
           Align(
             // Más arriba del pin: antes el texto tapaba la punta del marcador.
             alignment: const Alignment(0, -.24),
