@@ -181,6 +181,16 @@ class ExpressMapProvider {
       return const [];
     }
     if (mapboxConfigured) {
+      // Search Box tiene los lugares reales (universidades, hospitales, plazas)
+      // de ciudades como Trinidad; el geocodificador clásico solo devolvía el
+      // nombre de la ciudad o lugares que no existen. Se busca en unos 40 km
+      // alrededor del local, sin pegarle la ciudad al texto.
+      final boxResults = await _searchBoxAddress(
+        query: cleanQuery,
+        countryCode: countryCode,
+        proximity: proximity,
+      );
+      if (boxResults.isNotEmpty) return boxResults;
       final mapboxQuery = [
         cleanQuery,
         city.trim(),
@@ -248,6 +258,71 @@ class ExpressMapProvider {
       countryCode: countryCode,
       proximity: proximity,
     );
+  }
+
+  static Future<List<({String label, double latitude, double longitude})>>
+  _searchBoxAddress({
+    required String query,
+    required String countryCode,
+    required LatLng proximity,
+  }) async {
+    const area = 0.4;
+    final uri = Uri.https('api.mapbox.com', '/search/searchbox/v1/forward', {
+      'q': query,
+      'access_token': _mapboxToken.trim(),
+      'country': countryCode.toLowerCase(),
+      'language': 'es',
+      'limit': '5',
+      'proximity': '${proximity.longitude},${proximity.latitude}',
+      'bbox': [
+        proximity.longitude - area,
+        proximity.latitude - area,
+        proximity.longitude + area,
+        proximity.latitude + area,
+      ].join(','),
+      'types': 'poi,address,place,locality,neighborhood',
+    });
+    try {
+      final response =
+          await routeHttpClient.get(uri).timeout(const Duration(seconds: 6));
+      if (response.statusCode != 200) return const [];
+      return parseSearchBoxResults(jsonDecode(response.body));
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// Convierte la respuesta de Mapbox Search Box en etiquetas legibles:
+  /// «Nombre, dirección, ciudad».
+  static List<({String label, double latitude, double longitude})>
+  parseSearchBoxResults(Object? decoded) {
+    final features = decoded is Map ? decoded['features'] : null;
+    if (features is! List) return const [];
+    final out = <({String label, double latitude, double longitude})>[];
+    final seen = <String>{};
+    for (final feature in features.whereType<Map>()) {
+      final properties = feature['properties'];
+      final geometry = feature['geometry'];
+      final coordinates = geometry is Map ? geometry['coordinates'] : null;
+      if (properties is! Map || coordinates is! List || coordinates.length < 2) {
+        continue;
+      }
+      final longitude = double.tryParse(coordinates[0].toString());
+      final latitude = double.tryParse(coordinates[1].toString());
+      final name = properties['name']?.toString().trim() ?? '';
+      final rest = (properties['full_address'] ??
+                  properties['place_formatted'])
+              ?.toString()
+              .trim() ??
+          '';
+      if (latitude == null || longitude == null) continue;
+      final label = name.isEmpty
+          ? rest
+          : (rest.isEmpty || rest.startsWith(name) ? (rest.isEmpty ? name : rest) : '$name, $rest');
+      if (label.isEmpty || !seen.add(label)) continue;
+      out.add((label: label, latitude: latitude, longitude: longitude));
+    }
+    return out;
   }
 
   static Future<List<({String label, double latitude, double longitude})>>
