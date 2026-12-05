@@ -141,6 +141,10 @@ class ExpressMapProvider {
   static bool get mapboxConfigured =>
       mapboxEnabled && _mapboxToken.trim().startsWith('pk.');
 
+  /// Token público (pk.) para el mapa vectorial web; vacío si no hay.
+  static String get publicTokenForVectorMap =>
+      mapboxConfigured ? _mapboxToken.trim() : '';
+
   /// Resolves the same map point once per app session so picker, driver queue,
   /// floating offer and trip history all display the same human-readable name.
   static Future<String?> reverseGeocodeLocationLabelCached({
