@@ -1633,12 +1633,19 @@ class _ExpressBaseTileLayerState extends State<ExpressBaseTileLayer> {
       whenError: (error, _) => error is http.ClientException,
       delay: (retryCount) => Duration(milliseconds: 400 * (retryCount + 1)),
     );
-    return ExpressHandoverTileProvider(
+    final provider = ExpressHandoverTileProvider(
       httpClient: ownedClient,
       ownedClient: ownedClient,
       cachingProvider: ExpressMapProvider.offlineTileCache,
       onRealTile: () => _onRealTile(generation),
     );
+    // Las capas de apoyo usan su propio proveedor sin dueño del cliente: así
+    // desmontarlas al cambiar de zoom no cierra la red de la capa principal.
+    provider.underlay = ExpressHandoverTileProvider(
+      httpClient: ownedClient,
+      cachingProvider: ExpressMapProvider.offlineTileCache,
+    );
+    return provider;
   }
 
   void _onRealTile(int generation) {
@@ -1686,7 +1693,7 @@ class _ExpressBaseTileLayerState extends State<ExpressBaseTileLayer> {
       keepBuffer: 2,
       panBuffer: 0,
       tileDisplay: const TileDisplay.instantaneous(),
-      tileProvider: spec.provider,
+      tileProvider: spec.provider.underlay ?? spec.provider,
       tileBuilder: widget.tileBuilder,
       userAgentPackageName: 'com.express.usuario1',
       errorTileCallback: (_, __, ___) {},

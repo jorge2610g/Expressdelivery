@@ -7,6 +7,15 @@ import 'package:http/http.dart' as http;
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+class _CloseTrackingClient extends http.BaseClient {
+  bool closed = false;
+  @override
+  Future<http.StreamedResponse> send(http.BaseRequest request) =>
+      throw UnimplementedError();
+  @override
+  void close() => closed = true;
+}
+
 class _FixedImageProvider extends ImageProvider<Object> {
   const _FixedImageProvider(this.image);
   final ui.Image image;
@@ -185,5 +194,27 @@ void main() {
     expect(controller.attributionIsMapbox, isFalse);
     expect(controller.activeIsMapbox, isFalse);
     expect(gen, 2);
+  });
+
+  test('liberar la capa de apoyo no cierra la red de la capa principal', () async {
+    final client = _CloseTrackingClient();
+    final main = ExpressHandoverTileProvider(
+      httpClient: client,
+      ownedClient: client,
+      cachingProvider: const DisabledMapCachingProvider(),
+    );
+    final underlay = ExpressHandoverTileProvider(
+      httpClient: client,
+      cachingProvider: const DisabledMapCachingProvider(),
+    );
+    main.underlay = underlay;
+
+    // Cruzar un nivel de zoom desmonta la capa de apoyo.
+    await underlay.dispose();
+    expect(client.closed, isFalse);
+
+    // Solo liberar la capa principal cierra su cliente.
+    await main.dispose();
+    expect(client.closed, isTrue);
   });
 }

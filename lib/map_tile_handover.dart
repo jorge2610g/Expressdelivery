@@ -30,6 +30,13 @@ class ExpressHandoverTileProvider extends NetworkTileProvider {
   /// Cliente creado solo para esta capa: se cierra al liberarla.
   final http.BaseClient? ownedClient;
 
+  /// Proveedor para las capas de apoyo (contexto de zoom). Comparte el cliente
+  /// de red pero NO lo cierra al liberarse: flutter_map llama a
+  /// `tileProvider.dispose()` cuando una capa se desmonta, y si la capa de
+  /// apoyo compartiera el proveedor principal, al cruzar un nivel de zoom se
+  /// cerraba el cliente de la capa real y el mapa dejaba de cargar teselas.
+  ExpressHandoverTileProvider? underlay;
+
   @override
   Future<void> dispose() {
     ownedClient?.close();
