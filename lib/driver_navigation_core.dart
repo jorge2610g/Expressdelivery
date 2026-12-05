@@ -188,7 +188,8 @@ NavProgress? navProgress(NavRoute route, LatLng position, {int fromStep = 0}) {
     metersRemaining: remaining,
     secondsRemaining: seconds,
     offRouteMeters: bestMeters,
-    arrived: remaining <= 30,
+    // Llegar exige estar sobre la ruta: estar cerca del final pero fuera de ella no cuenta.
+    arrived: remaining <= 30 && bestMeters < 40,
   );
 }
 

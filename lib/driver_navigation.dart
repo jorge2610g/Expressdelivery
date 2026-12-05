@@ -2,17 +2,239 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_tts/flutter_tts.dart';
-import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'driver_navigation_core.dart';
 import 'map_provider.dart';
-import 'map_vehicle_heading.dart';
 
 const _expressBlue = Color(0xFF0B57D0);
+
+/// Segundos en la vista de toda la ruta antes de volver solo al seguimiento.
+const driverNavOverviewAutoReturn = Duration(seconds: 15);
+
+/// Si el giro está a menos de esto, la vista de toda la ruta vuelve al seguimiento.
+const driverNavOverviewTurnMeters = 100.0;
+
+typedef NavRoutesFetcher = Future<List<Map<String, dynamic>>?> Function(
+    LatLng from, LatLng to);
+
+/// Estado de la navegación giro a giro del conductor. Vive dentro del mapa del
+/// conductor: no abre otra pantalla ni crea otro mapa.
+class DriverNavController extends ChangeNotifier {
+  DriverNavController({
+    NavRoutesFetcher? fetch,
+    Future<void> Function(String text)? speak,
+    Future<void> Function()? stopSpeaking,
+    DateTime Function()? now,
+    bool keepAwake = true,
+  })  : _fetch = fetch ?? _defaultFetch,
+        _speak = speak ?? _defaultSpeak,
+        _stopSpeaking = stopSpeaking ?? _defaultStop,
+        _now = now ?? DateTime.now,
+        _keepAwake = keepAwake;
+
+  static Future<List<Map<String, dynamic>>?> _defaultFetch(
+          LatLng from, LatLng to) =>
+      ExpressMapProvider.navigationRoutesJson(from: from, to: to);
+
+  static FlutterTts? _tts;
+  static Future<void> _defaultSpeak(String text) async {
+    try {
+      final tts = _tts ??= FlutterTts();
+      await tts.setLanguage('es');
+      await tts.setSpeechRate(0.5);
+      await tts.speak(text);
+    } catch (_) {}
+  }
+
+  static Future<void> _defaultStop() async {
+    try {
+      await _tts?.stop();
+    } catch (_) {}
+  }
+
+  final NavRoutesFetcher _fetch;
+  final Future<void> Function(String text) _speak;
+  final Future<void> Function() _stopSpeaking;
+  final DateTime Function() _now;
+  final bool _keepAwake;
+
+  bool active = false;
+  bool loading = false;
+  bool rerouting = false;
+  bool muted = false;
+  bool overview = false;
+  bool arrived = false;
+  NavRoute? route;
+  List<LatLng> altRoute = const <LatLng>[];
+  NavProgress? progress;
+  LatLng? destination;
+
+  /// Identifica el viaje y el destino al que se navega (para reiniciar al
+  /// cambiar de tramo: recoger → llevar).
+  String? targetKey;
+
+  final Set<String> _spoken = <String>{};
+  Timer? _overviewTimer;
+  DateTime? _overviewAt;
+  DateTime _lastReroute = DateTime.fromMillisecondsSinceEpoch(0);
+  int _offRouteHits = 0;
+  int _stepFloor = 0;
+  int _generation = 0;
+
+  String? get summary {
+    final p = progress;
+    if (p == null) return null;
+    final minutes = (p.secondsRemaining / 60).ceil().clamp(1, 999);
+    return '$minutes min (${navFormatDistance(p.metersRemaining)})';
+  }
+
+  /// Pide la ruta y activa la navegación. Devuelve false si Mapbox no la dio.
+  Future<bool> start(LatLng from, LatLng to, {String? key}) async {
+    final generation = ++_generation;
+    loading = true;
+    notifyListeners();
+    final ok = await _load(from, to);
+    if (generation != _generation) return false;
+    loading = false;
+    if (!ok) {
+      active = false;
+      notifyListeners();
+      return false;
+    }
+    active = true;
+    arrived = false;
+    overview = false;
+    destination = to;
+    targetKey = key;
+    if (_keepAwake) unawaited(WakelockPlus.enable().catchError((_) {}));
+    notifyListeners();
+    onPosition(from);
+    return true;
+  }
+
+  Future<bool> _load(LatLng from, LatLng to) async {
+    final routes = await _fetch(from, to);
+    if (routes == null || routes.isEmpty) return false;
+    final main = NavRoute.fromMapbox(routes.first);
+    if (main == null) return false;
+    route = main;
+    altRoute = routes.length > 1
+        ? (NavRoute.fromMapbox(routes[1])?.points ?? const <LatLng>[])
+        : const <LatLng>[];
+    progress = null;
+    _spoken.clear();
+    _stepFloor = 0;
+    _offRouteHits = 0;
+    return true;
+  }
+
+  void stop() {
+    _generation++;
+    _overviewTimer?.cancel();
+    if (!active && route == null) return;
+    active = false;
+    loading = false;
+    rerouting = false;
+    overview = false;
+    arrived = false;
+    route = null;
+    altRoute = const <LatLng>[];
+    progress = null;
+    destination = null;
+    targetKey = null;
+    unawaited(_stopSpeaking());
+    if (_keepAwake) unawaited(WakelockPlus.disable().catchError((_) {}));
+    notifyListeners();
+  }
+
+  /// Llega cada posición nueva del conductor.
+  void onPosition(LatLng point) {
+    final r = route;
+    if (!active || r == null) return;
+    final p = navProgress(r, point, fromStep: _stepFloor);
+    if (p == null) return;
+    if (p.offRouteMeters < 40) _stepFloor = p.stepIndex;
+    progress = p;
+
+    final off = p.offRouteMeters >= 40;
+    if (!muted && !off) {
+      final text = nextVoice(r, p, _spoken);
+      if (text != null) unawaited(_speak(text));
+    }
+    _offRouteHits = off ? _offRouteHits + 1 : 0;
+
+    if (p.arrived && !arrived) {
+      arrived = true;
+      if (!muted) unawaited(_speak('Llegaste a tu destino'));
+    }
+
+    if (overview) {
+      final since = _overviewAt == null ? Duration.zero : _now().difference(_overviewAt!);
+      if (since >= driverNavOverviewAutoReturn ||
+          (since > const Duration(seconds: 3) &&
+              p.metersToManeuver < driverNavOverviewTurnMeters)) {
+        setOverview(false);
+        return;
+      }
+    }
+
+    if (_offRouteHits >= 3 &&
+        !rerouting &&
+        !arrived &&
+        destination != null &&
+        _now().difference(_lastReroute) > const Duration(seconds: 10)) {
+      _lastReroute = _now();
+      _offRouteHits = 0;
+      unawaited(_reroute(point));
+    }
+    notifyListeners();
+  }
+
+  Future<void> _reroute(LatLng from) async {
+    final to = destination;
+    if (to == null) return;
+    final generation = _generation;
+    rerouting = true;
+    notifyListeners();
+    if (!muted) unawaited(_speak('Recalculando ruta'));
+    final ok = await _load(from, to);
+    if (generation != _generation) return;
+    rerouting = false;
+    if (ok) onPosition(from);
+    notifyListeners();
+  }
+
+  void toggleOverview() => setOverview(!overview);
+
+  void setOverview(bool value) {
+    if (overview == value) return;
+    overview = value;
+    _overviewTimer?.cancel();
+    if (value) {
+      _overviewAt = _now();
+      _overviewTimer = Timer(driverNavOverviewAutoReturn, () => setOverview(false));
+    } else {
+      _overviewAt = null;
+    }
+    notifyListeners();
+  }
+
+  void toggleMute() {
+    muted = !muted;
+    if (muted) unawaited(_stopSpeaking());
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _overviewTimer?.cancel();
+    if (active && _keepAwake) unawaited(WakelockPlus.disable().catchError((_) {}));
+    super.dispose();
+  }
+}
 
 IconData navManeuverIcon(String type, String modifier) {
   if (type == 'arrive') return Icons.flag_rounded;
@@ -39,493 +261,127 @@ IconData navManeuverIcon(String type, String modifier) {
   }
 }
 
-/// Navegación giro a giro del conductor, dentro de la app. Se abre con el botón
-/// «Navegar» del viaje cuando el interruptor del panel está encendido.
-class DriverNavigationPage extends StatefulWidget {
-  final LatLng destination;
-  final String title;
-  final String? subtitle;
-
-  /// Para cerrar sola al llegar. Si es null, solo muestra «Llegaste».
-  const DriverNavigationPage({
-    super.key,
-    required this.destination,
-    required this.title,
-    this.subtitle,
-  });
-
-  @override
-  State<DriverNavigationPage> createState() => _DriverNavigationPageState();
-}
-
-class _DriverNavigationPageState extends State<DriverNavigationPage> {
-  final MapController _map = MapController();
-  final MapVehicleHeading _heading = MapVehicleHeading();
-  final FlutterTts _tts = FlutterTts();
-  final Set<String> _spoken = <String>{};
-
-  StreamSubscription<Position>? _sub;
-  NavRoute? _route;
-  NavProgress? _progress;
-  LatLng? _me;
-  double _headingDegrees = 0;
-  bool _loading = true;
-  bool _rerouting = false;
-  bool _muted = false;
-  bool _follow = true;
-  bool _arrived = false;
-  String? _error;
-  int _offRouteHits = 0;
-  DateTime _lastReroute = DateTime.fromMillisecondsSinceEpoch(0);
-  int _stepFloor = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(WakelockPlus.enable().catchError((_) {}));
-    unawaited(_start());
-  }
-
-  @override
-  void dispose() {
-    _sub?.cancel();
-    unawaited(_tts.stop());
-    unawaited(WakelockPlus.disable().catchError((_) {}));
-    super.dispose();
-  }
-
-  Future<void> _start() async {
-    try {
-      try {
-        await _tts.setLanguage('es');
-        await _tts.setSpeechRate(0.5);
-      } catch (_) {}
-      final permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        await Geolocator.requestPermission();
-      }
-      final first = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(accuracy: LocationAccuracy.high),
-      ).timeout(const Duration(seconds: 12));
-      _me = LatLng(first.latitude, first.longitude);
-      final ok = await _loadRoute(_me!);
-      if (!ok) return;
-      _sub = Geolocator.getPositionStream(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          distanceFilter: 5,
-        ),
-      ).listen(_onPosition, onError: (_) {});
-      _onPosition(first);
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _error = 'No pudimos obtener tu ubicación. Activa el GPS e inténtalo de nuevo.';
-      });
-    }
-  }
-
-  Future<bool> _loadRoute(LatLng from) async {
-    final json = await ExpressMapProvider.navigationRouteJson(
-      from: from,
-      to: widget.destination,
-    );
-    final route = json == null ? null : NavRoute.fromMapbox(json);
-    if (!mounted) return false;
-    if (route == null) {
-      setState(() {
-        _loading = false;
-        _rerouting = false;
-        _error = 'La navegación no está disponible ahora. Usa Waze o inténtalo en un momento.';
-      });
-      return false;
-    }
-    _spoken.clear();
-    _stepFloor = 0;
-    setState(() {
-      _route = route;
-      _loading = false;
-      _rerouting = false;
-      _error = null;
-    });
-    return true;
-  }
-
-  void _onPosition(Position p) {
-    final route = _route;
-    if (route == null || !mounted) return;
-    final point = LatLng(p.latitude, p.longitude);
-    _headingDegrees = _heading.update(
-      point,
-      reportedDegrees: kIsWeb ? null : p.heading,
-      speedMps: kIsWeb ? null : p.speed,
-    );
-    final progress = navProgress(route, point, fromStep: _stepFloor);
-    if (progress == null) return;
-    // Un paso ya superado no se vuelve a usar (evita saltos atrás en cruces).
-    if (progress.offRouteMeters < 40) _stepFloor = progress.stepIndex;
-
-    final voice = _muted || progress.offRouteMeters >= 40
-        ? null
-        : nextVoice(route, progress, _spoken);
-    if (voice != null) unawaited(_tts.speak(voice).catchError((_) {}));
-
-    if (progress.offRouteMeters >= 40) {
-      _offRouteHits++;
-    } else {
-      _offRouteHits = 0;
-    }
-    final arrived = progress.arrived;
-    setState(() {
-      _me = point;
-      _progress = progress;
-      if (arrived && !_arrived) {
-        _arrived = true;
-        if (!_muted) unawaited(_tts.speak('Llegaste a tu destino').catchError((_) {}));
-      }
-    });
-    if (_follow) {
-      _map.move(point, 17.2);
-    }
-    if (_offRouteHits >= 3 &&
-        !_rerouting &&
-        !_arrived &&
-        DateTime.now().difference(_lastReroute) > const Duration(seconds: 10)) {
-      _lastReroute = DateTime.now();
-      _offRouteHits = 0;
-      setState(() => _rerouting = true);
-      if (!_muted) unawaited(_tts.speak('Recalculando ruta').catchError((_) {}));
-      unawaited(_loadRoute(point));
-    }
-  }
-
-  void _toggleMute() {
-    setState(() => _muted = !_muted);
-    if (_muted) unawaited(_tts.stop());
-  }
-
-  void _recenter() {
-    setState(() => _follow = true);
-    final me = _me;
-    if (me != null) _map.move(me, 17.2);
-  }
+/// Franja de giro, aviso de recálculo y error, encima del mapa del conductor.
+class DriverNavOverlay extends StatelessWidget {
+  final DriverNavController controller;
+  const DriverNavOverlay({super.key, required this.controller});
 
   @override
   Widget build(BuildContext context) {
-    final route = _route;
-    final progress = _progress;
-    final me = _me;
-    final topInset = MediaQuery.paddingOf(context).top;
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
-    return Scaffold(
-      body: Stack(
-        children: [
-          FlutterMap(
-            mapController: _map,
-            options: MapOptions(
-              initialCenter: me ?? widget.destination,
-              initialZoom: 17.2,
-              onPositionChanged: (camera, hasGesture) {
-                if (hasGesture && _follow && mounted) {
-                  setState(() => _follow = false);
-                }
-              },
-            ),
-            children: [
-              const ExpressBaseTileLayer(),
-              const ExpressMapAttribution(),
-              if (route != null)
-                PolylineLayer(
-                  polylines: [
-                    Polyline(
-                      points: route.points,
-                      strokeWidth: 12,
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final route = controller.route;
+        final progress = controller.progress;
+        if (!controller.active || route == null || progress == null) {
+          return const SizedBox.shrink();
+        }
+        final arrived = controller.arrived;
+        final maneuver = navBannerManeuver(route, progress.stepIndex);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Material(
+              color: arrived ? const Color(0xFF12805C) : Colors.black,
+              elevation: 6,
+              borderRadius: BorderRadius.circular(14),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                child: Row(
+                  children: [
+                    Icon(
+                      arrived
+                          ? Icons.flag_rounded
+                          : navManeuverIcon(maneuver.type, maneuver.modifier),
                       color: Colors.white,
+                      size: 44,
                     ),
-                    Polyline(
-                      points: route.points,
-                      strokeWidth: 8,
-                      color: _expressBlue,
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            arrived ? 'Llegaste' : navBannerTitle(route, progress.stepIndex),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 22,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            arrived
+                                ? 'Estás en el destino'
+                                : navFormatDistance(progress.metersToManeuver),
+                            style: const TextStyle(color: Colors.white, fontSize: 16),
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
-              MarkerLayer(
-                markers: [
-                  Marker(
-                    point: widget.destination,
-                    width: 44,
-                    height: 44,
-                    child: const _DestinationPin(),
+              ),
+            ),
+            if (controller.rerouting) ...[
+              const SizedBox(height: 8),
+              Material(
+                color: const Color(0xFFB45309),
+                borderRadius: BorderRadius.circular(10),
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  child: Text(
+                    'Recalculando ruta…',
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                   ),
-                  if (me != null)
-                    Marker(
-                      point: me,
-                      width: 56,
-                      height: 56,
-                      child: _NavArrow(degrees: _headingDegrees),
-                    ),
-                ],
+                ),
               ),
             ],
-          ),
-          if (_loading)
-            const Center(child: CircularProgressIndicator(color: _expressBlue)),
-          if (_error != null) _ErrorCard(message: _error!, top: topInset + 16),
-          if (route != null && progress != null)
-            Positioned(
-              left: 10,
-              right: 10,
-              top: topInset + 8,
-              child: _arrived
-                  ? const _Banner(
-                      icon: Icons.flag_rounded,
-                      title: 'Llegaste',
-                      detail: 'Estás en el destino',
-                      color: Color(0xFF12805C),
-                    )
-                  : _Banner(
-                      icon: () {
-                        final m = navBannerManeuver(route, progress.stepIndex);
-                        return navManeuverIcon(m.type, m.modifier);
-                      }(),
-                      title: navBannerTitle(route, progress.stepIndex),
-                      detail: navFormatDistance(progress.metersToManeuver),
-                      color: Colors.black,
-                    ),
-            ),
-          if (_rerouting)
-            Positioned(
-              left: 24,
-              right: 24,
-              top: topInset + 96,
-              child: const _Toast('Recalculando ruta…'),
-            ),
-          Positioned(
-            right: 12,
-            bottom: 112 + bottomInset,
-            child: Column(
+          ],
+        );
+      },
+    );
+  }
+}
+
+/// «Navegar» flotante, translúcido, sobre la tarjeta del viaje.
+class DriverNavFloatingButton extends StatelessWidget {
+  final VoidCallback onTap;
+  final bool busy;
+  const DriverNavFloatingButton({super.key, required this.onTap, this.busy = false});
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: _expressBlue.withValues(alpha: .84),
+        elevation: 4,
+        shape: const StadiumBorder(side: BorderSide(color: Colors.white70, width: 1.5)),
+        child: InkWell(
+          customBorder: const StadiumBorder(),
+          onTap: busy ? null : onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                _RoundButton(
-                  icon: _muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
-                  onTap: _toggleMute,
-                  tooltip: _muted ? 'Activar voz' : 'Silenciar voz',
+                if (busy)
+                  const SizedBox(
+                    width: 16,
+                    height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                  )
+                else
+                  const Icon(Icons.near_me_rounded, color: Colors.white, size: 18),
+                const SizedBox(width: 8),
+                const Text(
+                  'Navegar',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                  ),
                 ),
-                const SizedBox(height: 10),
-                if (!_follow)
-                  _RoundButton(
-                    icon: Icons.my_location_rounded,
-                    onTap: _recenter,
-                    tooltip: 'Centrar',
-                  ),
               ],
-            ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: Container(
-              padding: EdgeInsets.fromLTRB(16, 12, 16, 12 + bottomInset),
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.surface,
-                borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-                boxShadow: const [BoxShadow(blurRadius: 14, color: Colors.black26)],
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          widget.title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          progress == null
-                              ? (widget.subtitle ?? 'Calculando…')
-                              : '${(progress.secondsRemaining / 60).ceil().clamp(1, 999)} min '
-                                  '(${navFormatDistance(progress.metersRemaining)})',
-                          style: const TextStyle(fontSize: 13),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFD62839),
-                      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
-                    ),
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    child: const Text('Salir', style: TextStyle(fontWeight: FontWeight.w800)),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Banner extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String detail;
-  final Color color;
-
-  const _Banner({
-    required this.icon,
-    required this.title,
-    required this.detail,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: color,
-      elevation: 6,
-      borderRadius: BorderRadius.circular(14),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        child: Row(
-          children: [
-            Icon(icon, color: Colors.white, size: 44),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  Text(
-                    detail,
-                    style: const TextStyle(color: Colors.white, fontSize: 16),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Toast extends StatelessWidget {
-  final String text;
-  const _Toast(this.text);
-
-  @override
-  Widget build(BuildContext context) => Material(
-        color: const Color(0xFFB45309),
-        borderRadius: BorderRadius.circular(10),
-        child: Padding(
-          padding: const EdgeInsets.all(10),
-          child: Text(
-            text,
-            textAlign: TextAlign.center,
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
-          ),
-        ),
-      );
-}
-
-class _ErrorCard extends StatelessWidget {
-  final String message;
-  final double top;
-  const _ErrorCard({required this.message, required this.top});
-
-  @override
-  Widget build(BuildContext context) => Positioned(
-        left: 16,
-        right: 16,
-        top: top,
-        child: Material(
-          color: Colors.black,
-          borderRadius: BorderRadius.circular(14),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Text(
-              message,
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ),
-      );
-}
-
-class _RoundButton extends StatelessWidget {
-  final IconData icon;
-  final VoidCallback onTap;
-  final String tooltip;
-  const _RoundButton({required this.icon, required this.onTap, required this.tooltip});
-
-  @override
-  Widget build(BuildContext context) => Material(
-        color: Theme.of(context).colorScheme.surface,
-        elevation: 4,
-        shape: const CircleBorder(),
-        child: IconButton(
-          tooltip: tooltip,
-          icon: Icon(icon, color: _expressBlue),
-          onPressed: onTap,
-        ),
-      );
-}
-
-class _DestinationPin extends StatelessWidget {
-  const _DestinationPin();
-
-  @override
-  Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(
-          color: _expressBlue,
-          borderRadius: BorderRadius.circular(13),
-          border: Border.all(color: Colors.white, width: 3),
-          boxShadow: const [BoxShadow(blurRadius: 6, color: Colors.black38)],
-        ),
-        child: const Icon(Icons.flag_rounded, color: Colors.white, size: 24),
-      );
-}
-
-class _NavArrow extends StatelessWidget {
-  final double degrees;
-  const _NavArrow({required this.degrees});
-
-  @override
-  Widget build(BuildContext context) => IgnorePointer(
-        child: Center(
-          child: AnimatedRotation(
-            turns: degrees / 360,
-            duration: const Duration(milliseconds: 250),
-            child: Container(
-              width: 40,
-              height: 40,
-              decoration: BoxDecoration(
-                color: _expressBlue,
-                shape: BoxShape.circle,
-                border: Border.all(color: Colors.white, width: 3),
-                boxShadow: const [BoxShadow(blurRadius: 6, color: Colors.black45)],
-              ),
-              child: const Icon(Icons.navigation_rounded, color: Colors.white, size: 24),
             ),
           ),
         ),
