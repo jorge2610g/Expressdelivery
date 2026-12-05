@@ -3691,6 +3691,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     final confirmFraction = _routeConfirmationSheetFraction(context);
     _movePassengerSheet(confirmFraction);
     await _fitRoute();
+    await _continueToRidePrices();
   }
 
   Future<void> _pickDestination() async {
@@ -3729,6 +3730,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     final confirmFraction = _routeConfirmationSheetFraction(context);
     _movePassengerSheet(confirmFraction);
     await _fitRoute();
+    await _continueToRidePrices();
   }
 
   Future<void> _fitRoute() async {
@@ -3808,6 +3810,16 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   }
 
   bool _confirmRouteInFlight = false;
+
+  /// Elegir destino (o origen) lleva directo a «Elige tu viaje»: el paso
+  /// «Confirma tu ruta» repetía los mismos puntos y la misma ruta. Si algo
+  /// impide continuar (fuera de cobertura, zona de precaución rechazada), la
+  /// hoja de confirmación queda como respaldo con su botón.
+  Future<void> _continueToRidePrices() async {
+    if (!mounted || serviceType == 'delivery') return;
+    if (pickup == null || destination == null || routeConfirmed) return;
+    await _confirmRoute();
+  }
 
   Future<void> _confirmRoute() async {
     // Un doble toque en "Confirmar" no debe iniciar dos flujos: `routing` solo
@@ -3989,7 +4001,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     });
     final confirmFraction = _routeConfirmationSheetFraction(context);
     _movePassengerSheet(confirmFraction);
-    _fitRoute();
+    unawaited(_fitRoute().then((_) => _continueToRidePrices()));
   }
 
   /// «Ver todos»: lista de direcciones guardadas para elegir una.
@@ -6531,6 +6543,12 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                       _confirmRoute();
                     },
                     onReviewRoute: () {
+                      // Atrás desde «Elige tu viaje»: vuelve a elegir destino
+                      // (si cancela, se queda donde estaba).
+                      if (serviceType != 'delivery' && routeConfirmed) {
+                        unawaited(_pickDestination());
+                        return;
+                      }
                       setState(() {
                         routeConfirmed = false;
                         fareQuote = const <String, dynamic>{};
