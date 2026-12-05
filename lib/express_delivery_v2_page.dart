@@ -4954,7 +4954,7 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
   }
 }
 
-class _DeliveryOrderLiveMap extends StatelessWidget {
+class _DeliveryOrderLiveMap extends StatefulWidget {
   final Map<String, dynamic> merchant;
   final Map<String, dynamic> order;
   final Map<String, dynamic> driver;
@@ -4968,6 +4968,41 @@ class _DeliveryOrderLiveMap extends StatelessWidget {
   });
 
   @override
+  State<_DeliveryOrderLiveMap> createState() => _DeliveryOrderLiveMapState();
+}
+
+class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
+  // El mapa se crea una sola vez: antes se recreaba con cada posición nueva del
+  // conductor y las teselas volvían a cargarse desde cero (parpadeo en negro).
+  final MapController _mapController = MapController();
+  bool _userMoved = false;
+  LatLng? _lastCenter;
+  double? _lastZoom;
+
+  @override
+  void dispose() {
+    _mapController.dispose();
+    super.dispose();
+  }
+
+  void _followCamera(LatLng center, double zoom) {
+    final changed = _lastCenter == null ||
+        _lastZoom != zoom ||
+        (_lastCenter!.latitude - center.latitude).abs() > 0.00002 ||
+        (_lastCenter!.longitude - center.longitude).abs() > 0.00002;
+    final first = _lastCenter == null;
+    _lastCenter = center;
+    _lastZoom = zoom;
+    if (first || !changed || _userMoved) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _userMoved) return;
+      try {
+        _mapController.move(center, zoom);
+      } catch (_) {}
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
     LatLng? point(Object? latRaw, Object? lngRaw) {
       final lat = _dNumber(latRaw);
@@ -4976,10 +5011,10 @@ class _DeliveryOrderLiveMap extends StatelessWidget {
       return LatLng(lat, lng);
     }
 
-    final store = point(merchant['latitude'], merchant['longitude']);
+    final store = point(widget.merchant['latitude'], widget.merchant['longitude']);
     final customer =
-        point(order['dropoff_latitude'], order['dropoff_longitude']);
-    final driverPoint = point(driver['latitude'], driver['longitude']);
+        point(widget.order['dropoff_latitude'], widget.order['dropoff_longitude']);
+    final driverPoint = point(widget.driver['latitude'], widget.driver['longitude']);
     final available = <LatLng>[
       if (store != null) store,
       if (customer != null) customer,
@@ -5033,11 +5068,13 @@ class _DeliveryOrderLiveMap extends StatelessWidget {
                     ? 12.5
                     : 13.5;
 
+    _followCamera(center, zoom);
+
     final route = <LatLng>[];
     if (driverPoint != null) {
-      if (status == 'driver_assigned' && store != null) {
+      if (widget.status == 'driver_assigned' && store != null) {
         route.addAll([driverPoint, store]);
-      } else if ((status == 'picked_up' || status == 'delivering') &&
+      } else if ((widget.status == 'picked_up' || widget.status == 'delivering') &&
           customer != null) {
         route.addAll([driverPoint, customer]);
       }
@@ -5050,17 +5087,13 @@ class _DeliveryOrderLiveMap extends StatelessWidget {
       child: SizedBox(
         height: 235,
         child: FlutterMap(
-          key: ValueKey(
-            'order-map-' +
-                status +
-                '-' +
-                (driver['latitude']?.toString() ?? '') +
-                '-' +
-                (driver['longitude']?.toString() ?? ''),
-          ),
+          mapController: _mapController,
           options: MapOptions(
             initialCenter: center,
             initialZoom: zoom,
+            onPositionChanged: (camera, hasGesture) {
+              if (hasGesture) _userMoved = true;
+            },
           ),
           children: [
             const ExpressBaseTileLayer(),
