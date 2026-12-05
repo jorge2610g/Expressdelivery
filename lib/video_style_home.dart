@@ -6,6 +6,7 @@ import 'passenger_ads.dart';
 import 'passenger_content_sheet.dart';
 import 'trip_photo_viewer.dart';
 import 'driver_backup_policy.dart';
+import 'driver_navigation.dart';
 import 'driver_floating_offers.dart';
 import 'driver_floating_offer_focus.dart';
 import 'driver_floating_offer_data.dart';
@@ -9902,6 +9903,47 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
   }
 
+  bool driverInAppNavigationEnabled = false;
+
+  Future<void> _loadDriverNavigationSwitch() async {
+    try {
+      final config = await widget.service.runtimeConfig();
+      final settings = config['settings'];
+      final on = settings is Map &&
+          settings['driver_in_app_navigation_enabled'] == true;
+      if (mounted && on != driverInAppNavigationEnabled) {
+        setState(() => driverInAppNavigationEnabled = on);
+      }
+    } catch (_) {}
+  }
+
+  /// Navegación dentro de la app (interruptor del panel
+  /// app_settings.driver_in_app_navigation_enabled). Waze sigue disponible.
+  Future<void> _openTripNavigation(Map<String, dynamic> trip) async {
+    final target = _driverTripTarget(trip);
+    if (target == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Este viaje todavía no tiene coordenadas de navegación.'),
+        ),
+      );
+      return;
+    }
+    final status = trip['status']?.toString() ?? 'driver_assigned';
+    final beforePickup = status == 'driver_assigned' ||
+        status == 'driver_arriving' ||
+        status == 'driver_waiting';
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => DriverNavigationPage(
+          destination: target,
+          title: beforePickup ? 'Punto de recogida' : 'Destino del viaje',
+        ),
+      ),
+    );
+  }
+
   Future<void> _openTripInWaze(Map<String, dynamic> trip) async {
     final target = _driverTripTarget(trip);
     if (target == null) {
@@ -10194,6 +10236,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(_checkIntegrityStatus());
+      unawaited(_loadDriverNavigationSwitch());
       ExpressCallPresence.start(widget.service);
       unawaited(syncDriverPushOverlayState(widget.service));
       unawaited(syncOverlayCallPreference(widget.service).then((granted) {
@@ -14002,6 +14045,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
                             onRequests: () => _showDriverRequests(_listableRides(data.rides), data.deliveries),
                             onDelivery: _claimDelivery,
                             onTripTracking: _openTripInWaze,
+                            onTripNavigate:
+                                driverInAppNavigationEnabled
+                                    ? _openTripNavigation
+                                    : null,
                             onDeliveryTracking: _openDeliveryTracking,
                             onAdvanceTrip: _advanceTrip,
                             onAdvanceDelivery: _advanceDelivery,
@@ -14866,6 +14913,7 @@ class _DriverBottomPanel extends StatelessWidget {
   final VoidCallback onRequests;
   final ValueChanged<Map<String, dynamic>> onDelivery;
   final ValueChanged<Map<String, dynamic>> onTripTracking;
+  final ValueChanged<Map<String, dynamic>>? onTripNavigate;
   final ValueChanged<Map<String, dynamic>> onDeliveryTracking;
   final ValueChanged<Map<String, dynamic>> onAdvanceTrip;
   final ValueChanged<Map<String, dynamic>> onAdvanceDelivery;
@@ -14882,6 +14930,7 @@ class _DriverBottomPanel extends StatelessWidget {
     required this.onRequests,
     required this.onDelivery,
     required this.onTripTracking,
+    this.onTripNavigate,
     required this.onDeliveryTracking,
     required this.onAdvanceTrip,
     required this.onAdvanceDelivery,
@@ -14934,6 +14983,9 @@ class _DriverBottomPanel extends StatelessWidget {
             trip: data.activeTrip!,
             passenger: data.counterpart,
             onMap: () => onTripTracking(data.activeTrip!),
+            onNavigate: onTripNavigate == null
+                ? null
+                : () => onTripNavigate!(data.activeTrip!),
             onChat: () => Navigator.push(
               context,
               MaterialPageRoute(
@@ -21358,6 +21410,7 @@ class _DriverActiveTripCard extends StatefulWidget {
   final Map<String, dynamic> trip;
   final Map<String, dynamic>? passenger;
   final VoidCallback onMap;
+  final VoidCallback? onNavigate;
   final VoidCallback onChat;
   final VoidCallback onCall;
   final VoidCallback? onEmergency;
@@ -21369,6 +21422,7 @@ class _DriverActiveTripCard extends StatefulWidget {
     required this.trip,
     required this.passenger,
     required this.onMap,
+    this.onNavigate,
     required this.onChat,
     required this.onCall,
     this.onEmergency,
@@ -21630,6 +21684,17 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
             const SizedBox(height: 10),
             Row(
               children: [
+                if (widget.onNavigate != null) ...[
+                  Expanded(
+                    child: _TripQuickAction(
+                      icon: Icons.near_me_rounded,
+                      label: 'Navegar',
+                      accent: const Color(0xFF0B57D0),
+                      onTap: widget.onNavigate!,
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                ],
                 Expanded(
                   child: _TripQuickAction(
                     icon: Icons.navigation_rounded,

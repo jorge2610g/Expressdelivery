@@ -33,6 +33,8 @@ dependencies:
   sign_in_with_apple: ^8.2.0
   crypto: ^3.0.8
   share_plus: ^12.0.2
+  flutter_tts: ^4.2.5
+  wakelock_plus: ^1.3.3
 
 dev_dependencies:
   flutter_test:
