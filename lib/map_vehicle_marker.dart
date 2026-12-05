@@ -510,3 +510,37 @@ class _ConePainter extends CustomPainter {
   @override
   bool shouldRepaint(_ConePainter old) => false;
 }
+
+/// Ícono de un punto de interés grande (destino o recogida): cuadro con borde
+/// y palito. Blanco en modo oscuro y negro en claro, igual que A y B.
+class SquarePointPin extends StatelessWidget {
+  const SquarePointPin({super.key, required this.icon, required this.dark});
+
+  final IconData icon;
+  final bool dark;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = dark ? Colors.white : Colors.black;
+    final fill = dark ? const Color(0xFF111111) : Colors.white;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 44,
+          height: 44,
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: BorderRadius.circular(13),
+            border: Border.all(color: line, width: 3),
+            boxShadow: const [
+              BoxShadow(color: Color(0x44000000), blurRadius: 8, offset: Offset(0, 4)),
+            ],
+          ),
+          child: Icon(icon, size: 26, color: line),
+        ),
+        Container(width: 3, height: 22, color: line),
+      ],
+    );
+  }
+}
