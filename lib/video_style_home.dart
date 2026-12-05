@@ -2534,11 +2534,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       }
 
       // Si el estado ya contiene ofertas pero la capa visual continúa en cero,
-      // recreamos únicamente el home de pasajero. Esto equivale al efecto que
-      // hoy obtiene el usuario al cerrar/abrir, pero ocurre automáticamente.
+      // solo se vuelve a dibujar la pantalla. Antes se recreaba todo el home
+      // del pasajero: el mapa se vaciaba y las calles tardaban en volver.
       if (ExpressDiagnosticsHub.passengerUi.value.uiOfferCount == 0) {
-        ExpressDiagnosticsHub.note('OFFER_UI_HARD_REFRESH');
-        widget.onHardReset();
+        ExpressDiagnosticsHub.note('OFFER_UI_SOFT_REFRESH');
+        setState(() {
+          panelRevision++;
+          homeFuture = Future.value(current);
+        });
       }
     });
   }
