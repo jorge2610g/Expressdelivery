@@ -10,6 +10,8 @@ import 'package:latlong2/latlong.dart';
 
 import 'location_service.dart';
 import 'map_provider.dart';
+import 'map_vehicle_marker.dart' show SquarePointPin;
+import 'street_corners.dart';
 import 'location_permission_disclosure.dart';
 
 const Color _expressBlue = Color(0xFF0B57D0);
@@ -791,17 +793,11 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                         child: AnimatedScale(
                           scale: mapMoving ? 1.07 : 1,
                           duration: const Duration(milliseconds: 150),
-                          child: const Icon(
-                            Icons.location_on_rounded,
-                            size: 66,
-                            color: Color(0xFF0B63E5),
-                            shadows: [
-                              Shadow(
-                                color: Color(0x44000000),
-                                blurRadius: 8,
-                                offset: Offset(0, 4),
-                              ),
-                            ],
+                          child: SquarePointPin(
+                            icon: destinationMode
+                                ? Icons.flag_rounded
+                                : Icons.location_on_rounded,
+                            dark: darkMap,
                           ),
                         ),
                       ),
@@ -1349,8 +1345,34 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
         );
         pickupMapMoving = false;
       });
-      _resolvePickupAddress(point: target, force: true);
+      unawaited(_snapPickupToCorner(target));
     });
+  }
+
+  // El vehículo no puede entrar a media cuadra: al soltar, el punto se pega a
+  // la esquina más cercana (hasta 70 m). Sin datos de calles queda donde está.
+  Future<void> _snapPickupToCorner(LatLng target) async {
+    final serial = pickupReverseSerial;
+    final corners = await StreetCorners.around(target);
+    if (!mounted || serial != pickupReverseSerial || pickupMapMoving) return;
+    final corner = StreetCorners.nearest(target, corners);
+    if (corner == null) {
+      _resolvePickupAddress(point: target, force: true);
+      return;
+    }
+    var zoom = 17.0;
+    try {
+      zoom = mapController.camera.zoom;
+    } catch (_) {}
+    mapController.move(corner, zoom);
+    setState(() {
+      pickup = PickedLocation(
+        label: 'Punto seleccionado',
+        latitude: corner.latitude,
+        longitude: corner.longitude,
+      );
+    });
+    _resolvePickupAddress(point: corner, force: true);
   }
 
   @override
@@ -1484,30 +1506,9 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                       child: AnimatedScale(
                         scale: pickupMapMoving ? 1.06 : 1,
                         duration: const Duration(milliseconds: 150),
-                        child: const Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            Icon(
-                              Icons.location_on_rounded,
-                              size: 68,
-                              color: _expressBlue,
-                              shadows: [
-                                Shadow(
-                                  color: Color(0x44000000),
-                                  blurRadius: 8,
-                                  offset: Offset(0, 4),
-                                ),
-                              ],
-                            ),
-                            Positioned(
-                              top: 18,
-                              child: Icon(
-                                Icons.person_rounded,
-                                size: 16,
-                                color: Colors.white,
-                              ),
-                            ),
-                          ],
+                        child: SquarePointPin(
+                          icon: Icons.person_rounded,
+                          dark: dark,
                         ),
                       ),
                     ),
