@@ -9675,6 +9675,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
   Map<String, dynamic>? queuedOfferRide;
   String? _queuedOfferDismissedId;
   Timer? _queuedOfferTimer;
+  Timer? _driverNavSwitchTimer;
   bool _queuedOfferChecking = false;
   // The shell hides navigation for *every* foreground driver task, not just
   // the 30-second offer acceptance wait.
@@ -9907,7 +9908,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
 
   Future<void> _loadDriverNavigationSwitch() async {
     try {
-      final config = await widget.service.runtimeConfig();
+      final config = await widget.service.runtimeConfig(forceRefresh: true);
       final settings = config['settings'];
       final on = settings is Map &&
           settings['driver_in_app_navigation_enabled'] == true;
@@ -10247,6 +10248,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
     WidgetsBinding.instance.addObserver(this);
     _queuedOfferTimer =
         Timer.periodic(const Duration(seconds: 3), (_) => _checkQueuedOffer());
+    // El interruptor del panel se vuelve a leer cada 30 s sin usar la copia guardada.
+    _driverNavSwitchTimer = Timer.periodic(
+      const Duration(seconds: 30),
+      (_) => unawaited(_loadDriverNavigationSwitch()),
+    );
     // Never replay an action received while this driver screen was unmounted.
     driverFloatingOfferFocus.value = null;
     driverFloatingOfferFocus.addListener(_onFloatingOfferFocus);
@@ -13451,6 +13457,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     _driverFloatingBarValidityTimer?.cancel();
     _driverEmergencyRefreshTimer?.cancel();
     _queuedOfferTimer?.cancel();
+    _driverNavSwitchTimer?.cancel();
     driverRequestPopupTimer?.cancel();
     driverDeliveryPopupTimer?.cancel();
     driverOfferPendingTimer?.cancel();
