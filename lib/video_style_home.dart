@@ -13035,7 +13035,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     )?.toUtc();
     final visualDeadline = sequentialDispatch && serverDeadline != null
         ? serverDeadline
-        : DateTime.now().toUtc().add(const Duration(seconds: _driverOfferPopupSeconds));
+        : DateTime.now().toUtc().add(const Duration(seconds: _driverBiddingPopupSeconds));
     if (serverDeadline == null ||
         !serverDeadline.isAfter(DateTime.now().toUtc())) {
       _dropUnavailableRide(id);
@@ -13059,7 +13059,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                           999) ~/
                       1000,
                 )
-              : _driverOfferPopupSeconds)
+              : _driverBiddingPopupSeconds)
           : 0;
       driverPopupRoadRoute = const [];
     });
@@ -13355,7 +13355,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
       }
     });
     if (!automatic) return;
-    startExpressAlertSound(durationSeconds: 30);
+    startExpressAlertSound(durationSeconds: _driverOfferPopupSeconds);
     driverDeliveryPopupTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted || driverDeliveryPopupId != id) {
         timer.cancel();
@@ -15011,6 +15011,9 @@ class _DriverRequestPopup extends StatelessWidget {
 /// Segundos que la ventana de una oferta (viaje, envío o pedido) permanece a la
 /// vista del conductor. El precio fijo usa el turno que fija el servidor (15 s).
 const int _driverOfferPopupSeconds = 15;
+/// Viajes ofertados (el conductor ve la oferta del pasajero): la ventana y el
+/// sonido duran 30 s. El precio fijo sigue siendo el turno del servidor.
+const int _driverBiddingPopupSeconds = 30;
 /// Solicitudes que se listan en «Solicitudes»: las de precio fijo (asignación uno
 /// a uno) solo llegan como ventana emergente al conductor al que le toca su
 /// turno; nunca se listan para volver a abrirlas.
