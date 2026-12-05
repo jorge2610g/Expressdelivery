@@ -3038,46 +3038,96 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
     final name = TextEditingController(
       text: user?['full_name']?.toString() ?? '',
     );
-    final dial = await expressUserDialCode(
-        Supabase.instance.client, user, const <Map<String, dynamic>>[]);
+    // Países disponibles: catálogo del servidor y, si no responde, Chile y Bolivia.
+    var catalog = <Map<String, dynamic>>[
+      {'country_code': 'CL', 'name': 'Chile', 'calling_code': '+56'},
+      {'country_code': 'BO', 'name': 'Bolivia', 'calling_code': '+591'},
+    ];
+    try {
+      final value = await Supabase.instance.client.rpc('phone_country_catalog');
+      if (value is List) {
+        final rows = value
+            .whereType<Map>()
+            .map((row) => Map<String, dynamic>.from(row))
+            .where((row) =>
+                row['country_code']?.toString().isNotEmpty == true &&
+                row['calling_code']?.toString().isNotEmpty == true)
+            .toList();
+        if (rows.isNotEmpty) catalog = rows;
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    var dial = await expressUserDialCode(
+        Supabase.instance.client, user, catalog);
     final savedPhone = user?['phone']?.toString().trim() ?? '';
     final phone = TextEditingController(
       text: savedPhone.startsWith(dial)
           ? savedPhone.substring(dial.length)
           : savedPhone,
     );
+    if (!mounted) return;
     final save = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Editar perfil'),
-        content: Column(mainAxisSize:MainAxisSize.min,children:[
-          TextField(
-            controller: name,
-            textCapitalization:TextCapitalization.words,
-            decoration: const InputDecoration(labelText: 'Nombre completo'),
-          ),
-          const SizedBox(height:12),
-          TextField(
-            controller:phone,
-            keyboardType:TextInputType.phone,
-            decoration:InputDecoration(
-              labelText:'Número de teléfono',
-              prefixText:'$dial ',
-              helperText:'Solo para tu cuenta. No se muestra a otros usuarios.',
-              helperMaxLines: 3,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (dialogContext, setDialogState) {
+          final dials = catalog
+              .map((row) => row['calling_code'].toString())
+              .toSet();
+          if (!dials.contains(dial)) dial = catalog.first['calling_code'].toString();
+          return AlertDialog(
+            title: const Text('Editar perfil'),
+            content: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                TextField(
+                  controller: name,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(labelText: 'Nombre completo'),
+                ),
+                const SizedBox(height: 12),
+                DropdownButtonFormField<String>(
+                  key: const ValueKey('edit-phone-country'),
+                  initialValue: dial,
+                  isExpanded: true,
+                  decoration: const InputDecoration(labelText: 'País del teléfono'),
+                  items: catalog
+                      .map((row) => DropdownMenuItem<String>(
+                            value: row['calling_code'].toString(),
+                            child: Text(
+                              '${row['name'] ?? row['country_code']} '
+                              '(${row['calling_code']})',
+                            ),
+                          ))
+                      .toList(),
+                  onChanged: (value) {
+                    if (value != null) setDialogState(() => dial = value);
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: phone,
+                  keyboardType: TextInputType.phone,
+                  decoration: InputDecoration(
+                    labelText: 'Número de teléfono',
+                    prefixText: '$dial ',
+                    helperText:
+                        'Solo para tu cuenta. No se muestra a otros usuarios.',
+                    helperMaxLines: 3,
+                  ),
+                ),
+              ]),
             ),
-          ),
-        ]),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Guardar'),
-          ),
-        ],
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext, false),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: const Text('Guardar'),
+              ),
+            ],
+          );
+        },
       ),
     );
     final nextName = name.text.trim();
