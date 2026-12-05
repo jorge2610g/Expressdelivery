@@ -7182,7 +7182,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     ),
                     onPositionChanged: (camera, hasGesture) {
                       if (hasGesture) passengerMapUserMovedAt = DateTime.now();
-                      if ((camera.zoom - passengerMapZoom).abs() < .04) return;
+                      if ((camera.zoom - passengerMapZoom).abs() < .15) return;
                       setState(() => passengerMapZoom = camera.zoom);
                     },
                   ),
@@ -14080,7 +14080,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     initialZoom: current == null ? 13 : 15,
                     onPositionChanged: (camera, hasGesture) {
                       if (hasGesture) driverMapUserMovedAt = DateTime.now();
-                      if ((camera.zoom - driverMapZoom).abs() < .04) return;
+                      if ((camera.zoom - driverMapZoom).abs() < .15) return;
                       setState(() => driverMapZoom = camera.zoom);
                     },
                   ),
