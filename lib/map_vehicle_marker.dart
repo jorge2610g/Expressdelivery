@@ -202,7 +202,7 @@ class _ExpressMapVehicleMarkerState extends State<ExpressMapVehicleMarker> {
               Transform.rotate(angle: angle * math.pi / 180, child: child),
           child: widget.navigating
               ? const CustomPaint(
-                  size: Size(52, 52),
+                  size: Size(30, 30),
                   painter: _NavigationArrow(),
                 )
               : type == 'unknown'
@@ -211,13 +211,9 @@ class _ExpressMapVehicleMarkerState extends State<ExpressMapVehicleMarker> {
                   size: 34,
                   color: Color(0xFF0B57D0),
                 )
-              : Image.asset(
-                  'assets/map_markers/$type.png',
-                  width: 48,
-                  height: 56,
-                  fit: BoxFit.contain,
-                  cacheWidth: 144,
-                  filterQuality: FilterQuality.high,
+              : TopDownVehicle(
+                  kind: mapVehicleKind(vehicleType: type),
+                  width: 18,
                 ),
         ),
       ),
@@ -316,12 +312,21 @@ class TopDownVehicle extends StatelessWidget {
         MapVehicleKind.motocar => 'assets/map_markers/motocar_map.png',
       };
 
+  /// Alto visible del dibujo dentro de su imagen (0 a 1). Se usa para que
+  /// auto, moto y motocar se vean del mismo largo con el mismo `width`.
+  static double visibleHeightRatio(MapVehicleKind kind) => switch (kind) {
+        MapVehicleKind.car || MapVehicleKind.comfort => 0.917,
+        MapVehicleKind.moto || MapVehicleKind.motoPlus => 0.972,
+        MapVehicleKind.motocar => 0.948,
+      };
+
   @override
   Widget build(BuildContext context) {
+    final fit = 0.95 / visibleHeightRatio(kind);
     return Image.asset(
       assetFor(kind),
-      width: width,
-      height: width * 1.5,
+      width: width * fit,
+      height: width * fit * 1.5,
       fit: BoxFit.contain,
       cacheWidth: 192,
       filterQuality: FilterQuality.high,

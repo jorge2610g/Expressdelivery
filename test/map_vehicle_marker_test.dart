@@ -3,6 +3,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:expressdelivery/map_vehicle_marker.dart';
 
 void main() {
+  const compactAssets = {
+    'car': 'assets/map_markers/car_standard.png',
+    'motorcycle': 'assets/map_markers/moto_map.png',
+    'motocar': 'assets/map_markers/motocar_map.png',
+  };
   for (final type in ['car', 'motorcycle', 'motocar']) {
     testWidgets(
       '$type artwork loads for waiting passenger and driver markers',
@@ -16,7 +21,7 @@ void main() {
         final image = tester.widget<Image>(find.byType(Image));
         expect(
           ((image.image as ResizeImage).imageProvider as AssetImage).assetName,
-          'assets/map_markers/$type.png',
+          compactAssets[type],
         );
         expect(tester.takeException(), isNull);
       },
