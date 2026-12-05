@@ -1268,6 +1268,12 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
   final locationService = const ExpressLocationService();
   late PickedLocation pickup;
   late LatLng pickupAnchor;
+  // El punto de abordaje solo puede estar a 200 m de tu ubicación.
+  static const double _pickupLimitMeters = 200;
+  late LatLng limitCenter;
+  List<LatLng> cornerDots = const [];
+  String? limitMessage;
+  Timer? limitMessageTimer;
   Timer? pickupSettleDebounce;
   bool resolvingPickup = false;
   bool pickupMapMoving = false;
@@ -1279,6 +1285,8 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
     super.initState();
     pickup = widget.initial;
     pickupAnchor = LatLng(pickup.latitude, pickup.longitude);
+    limitCenter = pickupAnchor;
+    unawaited(_loadCornerDots());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _resolvePickupAddress();
     });
@@ -1372,14 +1380,48 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
     });
   }
 
+  Future<void> _loadCornerDots() async {
+    final center = limitCenter;
+    final all = await StreetCorners.around(center);
+    if (!mounted || center != limitCenter) return;
+    const distance = Distance();
+    setState(() {
+      cornerDots = all
+          .where((c) => distance(center, c) <= _pickupLimitMeters)
+          .toList();
+    });
+  }
+
+  void _showLimitMessage() {
+    limitMessageTimer?.cancel();
+    setState(() {
+      limitMessage =
+          'Tu punto de abordaje no puede estar a más de 200 metros de tu ubicación.';
+    });
+    limitMessageTimer = Timer(const Duration(seconds: 3), () {
+      if (mounted) setState(() => limitMessage = null);
+    });
+  }
+
   // El vehículo no puede entrar a media cuadra: al soltar, el punto se pega a
   // la esquina más cercana (hasta 70 m). Sin datos de calles queda donde está.
+  // Además nunca queda a más de 200 m de tu ubicación.
   Future<void> _snapPickupToCorner(LatLng target) async {
     final serial = pickupReverseSerial;
-    final corners = await StreetCorners.around(target);
+    const distance = Distance();
+    var point = target;
+    var clamped = false;
+    if (distance(limitCenter, point) > _pickupLimitMeters) {
+      final bearing = distance.bearing(limitCenter, point);
+      point = distance.offset(limitCenter, _pickupLimitMeters - 5, bearing);
+      clamped = true;
+      _showLimitMessage();
+    }
+    if (cornerDots.isEmpty) await _loadCornerDots();
     if (!mounted || serial != pickupReverseSerial || pickupMapMoving) return;
-    final corner = StreetCorners.nearest(target, corners);
-    if (corner == null) {
+    final corner = StreetCorners.nearest(point, cornerDots);
+    final dest = corner ?? (clamped ? point : null);
+    if (dest == null) {
       _resolvePickupAddress(point: target, force: true);
       return;
     }
@@ -1387,20 +1429,21 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
     try {
       zoom = mapController.camera.zoom;
     } catch (_) {}
-    mapController.move(corner, zoom);
+    mapController.move(dest, zoom);
     setState(() {
       pickup = PickedLocation(
         label: 'Punto seleccionado',
-        latitude: corner.latitude,
-        longitude: corner.longitude,
+        latitude: dest.latitude,
+        longitude: dest.longitude,
       );
     });
-    _resolvePickupAddress(point: corner, force: true);
+    _resolvePickupAddress(point: dest, force: true);
   }
 
   @override
   void dispose() {
     pickupSettleDebounce?.cancel();
+    limitMessageTimer?.cancel();
     mapController.dispose();
     super.dispose();
   }
@@ -1418,6 +1461,11 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
       ),
     );
     if (result == null || !mounted) return;
+    if (const Distance()(limitCenter, LatLng(result.latitude, result.longitude)) >
+        _pickupLimitMeters) {
+      _showLimitMessage();
+      return;
+    }
     setState(() {
       pickup = result;
       pickupAnchor = LatLng(result.latitude, result.longitude);
@@ -1442,9 +1490,12 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
           longitude: position.longitude,
         );
         pickupAnchor = point;
+        limitCenter = point;
+        cornerDots = const [];
         pickupMapMoving = false;
         resolvingPickup = false;
       });
+      unawaited(_loadCornerDots());
 
       mapController.move(point, 17);
       await _resolvePickupAddress(point: point, force: true);
@@ -1495,10 +1546,75 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                   ),
                   tileBuilder: dark ? darkModeTileBuilder : null,
                 ),
+                CircleLayer(
+                  circles: [
+                    CircleMarker(
+                      point: limitCenter,
+                      radius: _pickupLimitMeters,
+                      useRadiusInMeter: true,
+                      color: _expressBlue.withValues(alpha: .06),
+                      borderColor: _expressBlue.withValues(alpha: .55),
+                      borderStrokeWidth: 2,
+                    ),
+                  ],
+                ),
+                MarkerLayer(
+                  markers: [
+                    for (final c in cornerDots)
+                      Marker(
+                        point: c,
+                        width: 16,
+                        height: 16,
+                        child: Container(
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: const Color(0xFFD5D8E0),
+                            border: Border.all(
+                              color: const Color(0xFF8B91A0),
+                              width: 2,
+                            ),
+                          ),
+                          child: Center(
+                            child: Container(
+                              width: 5,
+                              height: 5,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Color(0xFF111111),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
                 const ExpressMapAttribution(),
               ],
             ),
           ),
+          if (limitMessage != null)
+            Positioned(
+              left: 18,
+              right: 18,
+              top: 84,
+              child: SafeArea(
+                bottom: false,
+                child: Material(
+                  color: const Color(0xFF111111),
+                  borderRadius: BorderRadius.circular(14),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Text(
+                      limitMessage!,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           Positioned.fill(
             child: IgnorePointer(
               child: Stack(
