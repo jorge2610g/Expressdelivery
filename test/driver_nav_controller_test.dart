@@ -106,7 +106,7 @@ void main() {
     c.stop();
   });
 
-  test('vista de toda la ruta vuelve sola a los 15 s', () async {
+  test('vista de toda la ruta se queda hasta que se vuelve a tocar', () async {
     var t = DateTime(2026, 12, 5, 12);
     final c = DriverNavController(
       fetch: (_, __) async => [_route()],
@@ -117,32 +117,13 @@ void main() {
     );
     await c.start(_from, _to);
     c.setOverview(true);
-    expect(c.overview, isTrue);
-    t = t.add(const Duration(seconds: 5));
+    t = t.add(const Duration(seconds: 40));
     c.onPosition(_from);
     expect(c.overview, isTrue);
-    t = t.add(const Duration(seconds: 11));
-    c.onPosition(_from);
-    expect(c.overview, isFalse);
-    c.stop();
-  });
-
-  test('vista de toda la ruta vuelve con un giro a menos de 100 m', () async {
-    var t = DateTime(2026, 12, 5, 12);
-    final c = DriverNavController(
-      fetch: (_, __) async => [_route()],
-      speak: (_) async {},
-      stopSpeaking: () async {},
-      now: () => t,
-      keepAwake: false,
-    );
-    await c.start(_from, _to);
-    c.setOverview(true);
-    t = t.add(const Duration(seconds: 5));
-    c.onPosition(const LatLng(-13.9989, -64.0)); // ~120 m del giro
-    expect(c.overview, isTrue);
-    c.onPosition(const LatLng(-13.9984, -64.0)); // ~180 m... ya cerca del giro
+    c.onPosition(const LatLng(-13.9984, -64.0)); // ya cerca del giro
     expect(c.progress!.metersToManeuver, lessThan(100));
+    expect(c.overview, isTrue);
+    c.toggleOverview();
     expect(c.overview, isFalse);
     c.stop();
   });

@@ -9926,6 +9926,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
     } catch (_) {}
   }
 
+  /// Destino de la navegación: A antes de recoger, B en viaje. En espera del
+  /// pasajero (driver_waiting) no hay ruta que navegar.
+  LatLng? _driverNavTarget(Map<String, dynamic>? trip) {
+    final status = trip?['status']?.toString() ?? '';
+    const navigable = {'driver_assigned', 'driver_arriving', 'in_progress', 'emergency'};
+    if (!navigable.contains(status)) return null;
+    return _driverTripTarget(trip);
+  }
+
   /// Navegación dentro de la app (interruptor del panel
   /// app_settings.driver_in_app_navigation_enabled). Waze sigue disponible.
   String? _driverNavKey(Map<String, dynamic>? trip, LatLng? target) {
@@ -9941,7 +9950,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
 
   Future<void> _startDriverNavigation(Map<String, dynamic> trip) async {
     if (driverNavStarting) return;
-    final target = _driverTripTarget(trip);
+    final target = _driverNavTarget(trip);
     final from = driverPosition.value ?? current;
     if (target == null) {
       _driverNavSnack('Este viaje todavía no tiene coordenadas de navegación.');
@@ -9967,15 +9976,60 @@ class _DriverMapHomeState extends State<DriverMapHome>
     if (p != null) driverNav.onPosition(p);
   }
 
+  // Puntos que quedan por delante en una ruta: desde el vértice más cercano
+  // al conductor. La vista ampliada se achica a medida que se avanza.
+  List<LatLng> _routeAhead(List<LatLng> pts, LatLng me) {
+    if (pts.length < 2) return pts;
+    var best = 0;
+    var bestD = double.infinity;
+    for (var i = 0; i < pts.length; i++) {
+      final dx = pts[i].latitude - me.latitude;
+      final dy = pts[i].longitude - me.longitude;
+      final d = dx * dx + dy * dy;
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return pts.sublist(best);
+  }
+
+  DateTime? driverNavLastFitAt;
+  LatLng? driverNavLastFitPoint;
+
+  /// Sin Navegar: el mapa muestra solo mi ubicación y el punto A o B, centrado.
+  void _fitDriverTripPoints() {
+    final p = driverPosition.value;
+    final target = _driverTripTarget(cachedData?.activeTrip);
+    if (!mounted || p == null || target == null) return;
+    try {
+      mapController.fitCamera(
+        CameraFit.bounds(
+          bounds: LatLngBounds.fromPoints([p, target]),
+          padding: const EdgeInsets.fromLTRB(46, 118, 46, 330),
+          maxZoom: 16.5,
+        ),
+      );
+    } catch (_) {}
+  }
+
   void _onDriverNavChanged() {
     if (!mounted) return;
     final active = driverNav.active;
     if (active != driverNavLastActive) {
       driverNavLastActive = active;
       setState(() {});
+      if (!active) {
+        // Salir de Navegar: vuelve a centrarse en los dos puntos, sin ruta azul.
+        driverMapUserMovedAt = null;
+        driverLastCameraPoint = null;
+        driverLastCameraAt = null;
+        WidgetsBinding.instance.addPostFrameCallback((_) => _fitDriverTripPoints());
+      }
     }
     if (!active) {
       driverNavLastOverview = false;
+      driverNavLastFitAt = null;
       return;
     }
     final overview = driverNav.overview;
@@ -9983,19 +10037,32 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final point = driverPosition.value;
     try {
       if (overview && route != null) {
-        if (!driverNavLastOverview) {
-          // La vista general debe notarse distinta del seguimiento (zoom 17,2):
-          // incluye la ruta gris y al conductor, y suma un margen mínimo de
-          // ~450 m para que una ruta corta tampoco quede igual de cerca.
+        // Vista ampliada: se queda hasta que el conductor la vuelva a tocar.
+        // Muestra mi ubicación, el destino, lo que falta de la ruta azul y de
+        // la gris; y se va acercando sola a medida que la ruta se achica.
+        final now = DateTime.now();
+        final lastAt = driverNavLastFitAt;
+        final lastPoint = driverNavLastFitPoint;
+        final movedM = (point == null || lastPoint == null)
+            ? double.infinity
+            : const Distance().as(LengthUnit.Meter, lastPoint, point);
+        if (!driverNavLastOverview ||
+            lastAt == null ||
+            now.difference(lastAt) > const Duration(seconds: 3) &&
+                movedM > 12) {
+          driverNavLastFitAt = now;
+          driverNavLastFitPoint = point;
+          final me = point ?? route.points.first;
           final pts = <LatLng>[
-            ...route.points,
-            ...driverNav.altRoute,
-            if (point != null) point,
+            me,
+            ..._routeAhead(route.points, me),
+            ..._routeAhead(driverNav.altRoute, me),
           ];
           final raw = LatLngBounds.fromPoints(pts);
           final c = raw.center;
-          final halfLat = math.max((raw.north - raw.south) / 2, 0.004);
-          final halfLng = math.max((raw.east - raw.west) / 2, 0.004);
+          // Margen mínimo ~90 m: una ruta muy corta no se pega al borde.
+          final halfLat = math.max((raw.north - raw.south) / 2, 0.0008);
+          final halfLng = math.max((raw.east - raw.west) / 2, 0.0008);
           mapController.fitCamera(
             CameraFit.bounds(
               bounds: LatLngBounds(
@@ -10003,7 +10070,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 LatLng(c.latitude + halfLat, c.longitude + halfLng),
               ),
               padding: const EdgeInsets.fromLTRB(40, 190, 40, 330),
-              maxZoom: 16,
+              maxZoom: 17,
             ),
           );
         }
@@ -13744,12 +13811,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
             );
 
             if (current != null) {
-              _refreshDriverActiveRoadRoute(
-                trip['id'].toString(),
-                activeTripStatus,
-                current!,
-                activeTripTarget,
-              );
+              // La ruta azul solo se dibuja con Navegar (driverNav): sin Navegar el
+              // mapa muestra únicamente mi ubicación y el punto A o B.
               final stageKey =
                   trip['id'].toString() + ':' + activeTripStatus.toString();
               if (driverMapTripStageKey != stageKey) {
@@ -13780,14 +13843,13 @@ class _DriverMapHomeState extends State<DriverMapHome>
         final hasPendingDriverRating = data?.pendingRating != null;
         if (driverNav.active && !driverNavStarting) {
           final navTrip = data?.activeTrip;
-          final navKey = _driverNavKey(navTrip, _driverTripTarget(navTrip));
-          if (navKey == null) {
+          final navKey = _driverNavKey(navTrip, _driverNavTarget(navTrip));
+          // Llegué al punto A (o cambió el destino a B): la navegación se cierra y
+          // el mapa vuelve a mostrar solo mi ubicación y el punto, sin ruta azul.
+          // La ruta azul solo vuelve cuando el conductor toca Navegar otra vez.
+          if (navKey == null || navKey != driverNav.targetKey) {
             WidgetsBinding.instance.addPostFrameCallback((_) {
               if (mounted) driverNav.stop();
-            });
-          } else if (navKey != driverNav.targetKey) {
-            WidgetsBinding.instance.addPostFrameCallback((_) {
-              if (mounted) unawaited(_startDriverNavigation(navTrip!));
             });
           }
         }
@@ -13827,27 +13889,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
                               color: expressBlue,
                             )
                         ],
-                      ),
-                    if (driverPopupJob == null &&
-                        activeTripTarget != null &&
-                        !driverNav.active)
-                      ValueListenableBuilder<LatLng?>(
-                        valueListenable: driverPosition,
-                        builder: (context, point, _) {
-                          if (point == null) return const SizedBox.shrink();
-                          if (driverActiveRoadRoute.length < 2) {
-                            return const SizedBox.shrink();
-                          }
-                          return PolylineLayer(
-                            polylines: [
-                              Polyline(
-                                points: driverActiveRoadRoute,
-                                strokeWidth: 5,
-                                color: expressBlue,
-                              ),
-                            ],
-                          );
-                        },
                       ),
                     ListenableBuilder(
                       listenable: driverNav,
@@ -14139,7 +14180,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                             final showNavigate = driverInAppNavigationEnabled &&
                                 !driverNav.active &&
                                 navTrip != null &&
-                                _driverTripTarget(navTrip) != null;
+                                _driverNavTarget(navTrip) != null;
                             return Row(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [

@@ -12,12 +12,6 @@ import 'map_provider.dart';
 
 const _expressBlue = Color(0xFF0B57D0);
 
-/// Segundos en la vista de toda la ruta antes de volver solo al seguimiento.
-const driverNavOverviewAutoReturn = Duration(seconds: 15);
-
-/// Si el giro está a menos de esto, la vista de toda la ruta vuelve al seguimiento.
-const driverNavOverviewTurnMeters = 100.0;
-
 typedef NavRoutesFetcher = Future<List<Map<String, dynamic>>?> Function(
     LatLng from, LatLng to);
 
@@ -78,8 +72,6 @@ class DriverNavController extends ChangeNotifier {
   String? targetKey;
 
   final Set<String> _spoken = <String>{};
-  Timer? _overviewTimer;
-  DateTime? _overviewAt;
   DateTime _lastReroute = DateTime.fromMillisecondsSinceEpoch(0);
   int _offRouteHits = 0;
   int _stepFloor = 0;
@@ -134,7 +126,6 @@ class DriverNavController extends ChangeNotifier {
 
   void stop() {
     _generation++;
-    _overviewTimer?.cancel();
     if (!active && route == null) return;
     active = false;
     loading = false;
@@ -172,16 +163,6 @@ class DriverNavController extends ChangeNotifier {
       if (!muted) unawaited(_speak('Llegaste a tu destino'));
     }
 
-    if (overview) {
-      final since = _overviewAt == null ? Duration.zero : _now().difference(_overviewAt!);
-      if (since >= driverNavOverviewAutoReturn ||
-          (since > const Duration(seconds: 3) &&
-              p.metersToManeuver < driverNavOverviewTurnMeters)) {
-        setOverview(false);
-        return;
-      }
-    }
-
     if (_offRouteHits >= 3 &&
         !rerouting &&
         !arrived &&
@@ -212,14 +193,8 @@ class DriverNavController extends ChangeNotifier {
 
   void setOverview(bool value) {
     if (overview == value) return;
+    // La vista de toda la ruta se queda hasta que el conductor la vuelva a tocar.
     overview = value;
-    _overviewTimer?.cancel();
-    if (value) {
-      _overviewAt = _now();
-      _overviewTimer = Timer(driverNavOverviewAutoReturn, () => setOverview(false));
-    } else {
-      _overviewAt = null;
-    }
     notifyListeners();
   }
 
@@ -231,7 +206,6 @@ class DriverNavController extends ChangeNotifier {
 
   @override
   void dispose() {
-    _overviewTimer?.cancel();
     if (active && _keepAwake) unawaited(WakelockPlus.disable().catchError((_) {}));
     super.dispose();
   }

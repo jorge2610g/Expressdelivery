@@ -1638,10 +1638,16 @@ class _ExpressBaseTileLayerState extends State<ExpressBaseTileLayer> {
   // debajo de la capa real. Al alejar el mapa, la zona recién descubierta
   // muestra calles borrosas en vez de gris mientras llegan las teselas
   // nítidas. Nunca tapa nada: las teselas reales van encima.
-  Widget _underlayLayer(BuildContext context, _TileLayerSpec spec) {
+  Widget _underlayLayer(
+    BuildContext context,
+    _TileLayerSpec spec, {
+    required int nativeZoom,
+    double? minZoom,
+  }) {
     final mapbox = spec.mapbox;
     return TileLayer(
-      key: ValueKey<String>('underlay-${spec.generation}'),
+      key: ValueKey<String>('underlay-$nativeZoom-${spec.generation}'),
+      minZoom: minZoom ?? 0,
       urlTemplate: mapbox
           ? ExpressMapProvider.primaryTileUrl
           : ExpressMapProvider.osmTileUrl,
@@ -1649,8 +1655,8 @@ class _ExpressBaseTileLayerState extends State<ExpressBaseTileLayer> {
       tileDimension: mapbox ? 512 : 256,
       zoomOffset: mapbox ? -1 : 0,
       retinaMode: false,
-      minNativeZoom: mapbox ? 11 : 12,
-      maxNativeZoom: mapbox ? 11 : 12,
+      minNativeZoom: nativeZoom,
+      maxNativeZoom: nativeZoom,
       keepBuffer: 2,
       panBuffer: 0,
       tileDisplay: const TileDisplay.instantaneous(),
@@ -1680,7 +1686,7 @@ class _ExpressBaseTileLayerState extends State<ExpressBaseTileLayer> {
       retinaMode: mapbox && MediaQuery.devicePixelRatioOf(context) >= 1.5,
       maxNativeZoom: mapbox ? 22 : 19,
       keepBuffer: 5,
-      panBuffer: 1,
+      panBuffer: 2,
       // Fade replacement tiles in while the previous zoom remains underneath.
       tileDisplay: const TileDisplay.fadeIn(
         duration: Duration(milliseconds: 90),
@@ -1710,7 +1716,16 @@ class _ExpressBaseTileLayerState extends State<ExpressBaseTileLayer> {
                 : const Color(0xFF14161A),
           ),
         ),
-        _underlayLayer(context, active),
+        // Dos niveles de contexto: uno amplio (todo el mapa) y uno medio que
+        // solo trabaja de cerca, para que al alejar o mover nunca se vea gris
+        // ni demasiado borroso mientras llegan las teselas nítidas.
+        _underlayLayer(context, active, nativeZoom: active.mapbox ? 11 : 12),
+        _underlayLayer(
+          context,
+          active,
+          nativeZoom: active.mapbox ? 14 : 15,
+          minZoom: 13,
+        ),
         if (outgoing != null) _tileLayer(context, outgoing),
         _tileLayer(context, active),
       ],
