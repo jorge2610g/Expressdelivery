@@ -1732,6 +1732,7 @@ class _ExpressBaseTileLayerState extends State<ExpressBaseTileLayer> {
     _built = true;
     final outgoing = _outgoing;
     final active = _active!;
+    final zoom = MapCamera.maybeOf(context)?.zoom ?? 15;
     return Stack(
       children: <Widget>[
         // Color de calle en lugar del gris por defecto de flutter_map.
@@ -1742,16 +1743,24 @@ class _ExpressBaseTileLayerState extends State<ExpressBaseTileLayer> {
                 : const Color(0xFF14161A),
           ),
         ),
-        // Dos niveles de contexto: uno amplio (todo el mapa) y uno medio que
-        // solo trabaja de cerca, para que al alejar o mover nunca se vea gris
-        // ni demasiado borroso mientras llegan las teselas nítidas.
-        _underlayLayer(context, active, nativeZoom: active.mapbox ? 11 : 12),
-        _underlayLayer(
-          context,
-          active,
-          nativeZoom: active.mapbox ? 14 : 15,
-          minZoom: 13,
-        ),
+        // Dos niveles de contexto: uno amplio y uno medio que solo trabaja de
+        // cerca, para que al alejar o mover nunca se vea gris ni demasiado
+        // borroso mientras llegan las teselas nítidas. Se montan según el zoom
+        // real de la cámara: `minZoom` de flutter_map no las apaga, y con el
+        // mapa muy alejado pedían miles de teselas diminutas (el mapa quedaba
+        // a medias).
+        if (zoom >= 10)
+          _underlayLayer(
+            context,
+            active,
+            nativeZoom: active.mapbox ? 11 : 12,
+          ),
+        if (zoom >= 13)
+          _underlayLayer(
+            context,
+            active,
+            nativeZoom: active.mapbox ? 14 : 15,
+          ),
         if (outgoing != null) _tileLayer(context, outgoing),
         _tileLayer(context, active),
       ],
