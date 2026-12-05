@@ -17624,14 +17624,14 @@ class _RideListCardState extends State<_RideListCard>
     return name.isNotEmpty ? name : service['service_key'].toString();
   }
 
-  /// Aviso fijo de las motos: Moto Plus siempre lleva sombrilla; Moto Express es
-  /// mixto (puede llegar con o sin sombrilla).
+  /// Aviso fijo de las motos: Moto Plus siempre lleva sombrilla; Moto Express
+  /// tiene ofertas con o sin sombrilla (el pasajero elige).
   String _motoUmbrellaTag(Map<String, dynamic> service) {
     switch (service['service_key']?.toString()) {
       case 'motorcycle_comfort':
         return 'Servicio con sombrilla';
       case 'motorcycle':
-        return 'Servicio mixto: con o sin sombrilla';
+        return 'Tú eliges: con o sin sombrilla';
     }
     return '';
   }
