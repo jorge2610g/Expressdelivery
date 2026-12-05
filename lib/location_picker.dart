@@ -822,7 +822,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                 minZoom: 9,
                 maxZoom: 19.5,
                 interactionOptions: const InteractionOptions(
-                  flags: InteractiveFlag.all,
+                  flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
                 ),
                 onTap: (_, point) => _selectMapPoint(point),
                 onPositionChanged: (camera, hasGesture) =>
