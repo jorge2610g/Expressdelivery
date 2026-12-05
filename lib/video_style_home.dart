@@ -9187,7 +9187,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
 
   /// Centra al conductor en el área del mapa visible sobre su panel inferior compacto.
   void _centerDriverMap(LatLng point, double zoom) {
-    if (!mounted) return;
+    if (!mounted || driverNav.active) return;
     final size = MediaQuery.sizeOf(context);
     final offset = visibleAreaCenterOffset(
       viewportHeight: size.height,
@@ -9664,6 +9664,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
   _DriverStateData? cachedData;
   late Future<_DriverStateData> driverFuture;
   final ValueNotifier<LatLng?> driverPosition = ValueNotifier<LatLng?>(null);
+  // Navegación giro a giro dentro del mismo mapa (interruptor del panel).
+  final DriverNavController driverNav = DriverNavController();
+  bool driverNavStarting = false;
+  bool driverNavLastOverview = false;
+  bool driverNavLastActive = false;
   final driverMapHeading = MapVehicleHeading();
   final ValueNotifier<double?> driverCompass = ValueNotifier<double?>(null);
   StreamSubscription<double>? driverCompassSubscription;
@@ -9842,6 +9847,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
   }
 
   void _followActiveDriverTrip(LatLng point) {
+    if (driverNav.active) return;
     final trip = cachedData?.activeTrip;
     final target = _driverTripTarget(trip);
     if (target == null) return;
@@ -9915,34 +9921,93 @@ class _DriverMapHomeState extends State<DriverMapHome>
       if (mounted && on != driverInAppNavigationEnabled) {
         setState(() => driverInAppNavigationEnabled = on);
       }
+      // Si el panel apaga el interruptor, la navegación en curso se cierra.
+      if (mounted && !on && driverNav.active) driverNav.stop();
     } catch (_) {}
   }
 
   /// Navegación dentro de la app (interruptor del panel
   /// app_settings.driver_in_app_navigation_enabled). Waze sigue disponible.
-  Future<void> _openTripNavigation(Map<String, dynamic> trip) async {
+  String? _driverNavKey(Map<String, dynamic>? trip, LatLng? target) {
+    if (trip == null || target == null) return null;
+    return '${trip['id']}:${target.latitude.toStringAsFixed(5)},'
+        '${target.longitude.toStringAsFixed(5)}';
+  }
+
+  void _driverNavSnack(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _startDriverNavigation(Map<String, dynamic> trip) async {
+    if (driverNavStarting) return;
     final target = _driverTripTarget(trip);
+    final from = driverPosition.value ?? current;
     if (target == null) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Este viaje todavía no tiene coordenadas de navegación.'),
-        ),
-      );
+      _driverNavSnack('Este viaje todavía no tiene coordenadas de navegación.');
       return;
     }
-    final status = trip['status']?.toString() ?? 'driver_assigned';
-    final beforePickup = status == 'driver_assigned' ||
-        status == 'driver_arriving' ||
-        status == 'driver_waiting';
-    await Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        builder: (_) => DriverNavigationPage(
-          destination: target,
-          title: beforePickup ? 'Punto de recogida' : 'Destino del viaje',
-        ),
-      ),
-    );
+    if (from == null) {
+      _driverNavSnack('Aún no tenemos tu ubicación. Espera un momento.');
+      return;
+    }
+    setState(() => driverNavStarting = true);
+    final ok = await driverNav.start(from, target, key: _driverNavKey(trip, target));
+    if (!mounted) return;
+    setState(() => driverNavStarting = false);
+    if (!ok) {
+      _driverNavSnack(
+        'La navegación no está disponible ahora. Usa Waze o inténtalo en un momento.',
+      );
+    }
+  }
+
+  void _onDriverPositionForNav() {
+    final p = driverPosition.value;
+    if (p != null) driverNav.onPosition(p);
+  }
+
+  void _onDriverNavChanged() {
+    if (!mounted) return;
+    final active = driverNav.active;
+    if (active != driverNavLastActive) {
+      driverNavLastActive = active;
+      setState(() {});
+    }
+    if (!active) {
+      driverNavLastOverview = false;
+      return;
+    }
+    final overview = driverNav.overview;
+    final route = driverNav.route;
+    final point = driverPosition.value;
+    try {
+      if (overview && route != null) {
+        if (!driverNavLastOverview) {
+          mapController.fitCamera(
+            CameraFit.bounds(
+              bounds: LatLngBounds.fromPoints(route.points),
+              padding: const EdgeInsets.fromLTRB(40, 190, 40, 330),
+              maxZoom: 17,
+            ),
+          );
+        }
+      } else if (point != null) {
+        final movedAt = driverMapUserMovedAt;
+        final userPaused =
+            movedAt != null && DateTime.now().difference(movedAt) < _mapUserPause;
+        if (driverNavLastOverview || !userPaused) {
+          final size = MediaQuery.sizeOf(context);
+          final offset = visibleAreaCenterOffset(
+            viewportHeight: size.height,
+            topInset: MediaQuery.paddingOf(context).top + 150,
+            bottomOccludedHeight: .30 * size.height,
+          );
+          mapController.move(point, 17.2, offset: offset);
+        }
+      }
+    } catch (_) {}
+    driverNavLastOverview = overview;
   }
 
   Future<void> _openTripInWaze(Map<String, dynamic> trip) async {
@@ -10230,6 +10295,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
         () => _expressConnectivityProbe(widget.service);
     ExpressConnectivityMonitor.instance.addListener(_onConnectivityChanged);
     super.initState();
+    driverPosition.addListener(_onDriverPositionForNav);
+    driverNav.addListener(_onDriverNavChanged);
     driverCompassSubscription = deviceCompassHeading().listen(
       (degrees) => driverCompass.value = degrees,
       onError: (_) {},
@@ -13479,6 +13546,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
     driverFloatingOfferFocus.value = null;
     unawaited(_floatingOffers.close());
     _floatingOffers.bridge.dispose();
+    driverPosition.removeListener(_onDriverPositionForNav);
+    driverNav.removeListener(_onDriverNavChanged);
+    driverNav.dispose();
     driverPosition.dispose();
     mapController.dispose();
     super.dispose();
@@ -13693,6 +13763,19 @@ class _DriverMapHomeState extends State<DriverMapHome>
         final hasActiveDriverService =
             data?.activeTrip != null || data?.activeDelivery != null;
         final hasPendingDriverRating = data?.pendingRating != null;
+        if (driverNav.active && !driverNavStarting) {
+          final navTrip = data?.activeTrip;
+          final navKey = _driverNavKey(navTrip, _driverTripTarget(navTrip));
+          if (navKey == null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) driverNav.stop();
+            });
+          } else if (navKey != driverNav.targetKey) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) unawaited(_startDriverNavigation(navTrip!));
+            });
+          }
+        }
 
         return Scaffold(
           body: Stack(
@@ -13731,7 +13814,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                         ],
                       ),
                     if (driverPopupJob == null &&
-                        activeTripTarget != null)
+                        activeTripTarget != null &&
+                        !driverNav.active)
                       ValueListenableBuilder<LatLng?>(
                         valueListenable: driverPosition,
                         builder: (context, point, _) {
@@ -13750,6 +13834,35 @@ class _DriverMapHomeState extends State<DriverMapHome>
                           );
                         },
                       ),
+                    ListenableBuilder(
+                      listenable: driverNav,
+                      builder: (context, _) {
+                        final navRoute = driverNav.route;
+                        if (!driverNav.active || navRoute == null) {
+                          return const SizedBox.shrink();
+                        }
+                        return PolylineLayer(
+                          polylines: [
+                            if (driverNav.overview && driverNav.altRoute.length > 1)
+                              Polyline(
+                                points: driverNav.altRoute,
+                                strokeWidth: 7,
+                                color: const Color(0xFF8E98AA),
+                              ),
+                            Polyline(
+                              points: navRoute.points,
+                              strokeWidth: 12,
+                              color: Colors.white,
+                            ),
+                            Polyline(
+                              points: navRoute.points,
+                              strokeWidth: 8,
+                              color: expressBlue,
+                            ),
+                          ],
+                        );
+                      },
+                    ),
                     ValueListenableBuilder<LatLng?>(
                       valueListenable: driverPosition,
                       builder: (context, point, _) => ValueListenableBuilder<double?>(
@@ -13798,7 +13911,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                       // se ocultan para que la cabecera de la solicitud quede arriba.
                       // Also while an offer waits for the passenger (oferta enviada).
                       if (driverRequestPopupId != null ||
-                          driverOfferPendingRideId != null) {
+                          driverOfferPendingRideId != null ||
+                          driverNav.active) {
                         return const SizedBox.shrink();
                       }
                       final showMotoMode = _motoModeVisible &&
@@ -13918,6 +14032,13 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   ),
                 ),
               ),
+              if (driverNav.active)
+                Positioned(
+                  top: MediaQuery.paddingOf(context).top + 8,
+                  left: 10,
+                  right: 10,
+                  child: DriverNavOverlay(controller: driverNav),
+                ),
               if (driverPopupRide != null)
                 Positioned.fill(
                   child: _DriverRequestPopup(
@@ -13988,17 +14109,62 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Align(
-                        alignment: Alignment.centerRight,
-                        child: Padding(
-                          padding: const EdgeInsets.only(right: 14, bottom: 8),
-                          child: _CircleButton(
-                            icon: Icons.my_location_rounded,
-                            onPressed: () async {
-                              driverFollowLocation = true;
-                              await _locate(recenter: true);
-                            },
-                          ),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 14, right: 14, bottom: 8),
+                        child: ListenableBuilder(
+                          listenable: driverNav,
+                          builder: (context, _) {
+                            final navTrip = data?.activeTrip;
+                            final showNavigate = driverInAppNavigationEnabled &&
+                                !driverNav.active &&
+                                navTrip != null &&
+                                _driverTripTarget(navTrip) != null;
+                            return Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                if (showNavigate)
+                                  DriverNavFloatingButton(
+                                    busy: driverNavStarting,
+                                    onTap: () => unawaited(_startDriverNavigation(navTrip)),
+                                  )
+                                else if (driverNav.active)
+                                  _CircleButton(
+                                    icon: driverNav.muted
+                                        ? Icons.volume_off_rounded
+                                        : Icons.volume_up_rounded,
+                                    onPressed: driverNav.toggleMute,
+                                  ),
+                                const Spacer(),
+                                Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    if (driverNav.active) ...[
+                                      _CircleButton(
+                                        icon: driverNav.overview
+                                            ? Icons.navigation_rounded
+                                            : Icons.alt_route_rounded,
+                                        onPressed: driverNav.toggleOverview,
+                                      ),
+                                      const SizedBox(height: 10),
+                                    ],
+                                    _CircleButton(
+                                      icon: Icons.my_location_rounded,
+                                      onPressed: () async {
+                                        driverFollowLocation = true;
+                                        if (driverNav.active) {
+                                          driverNav.setOverview(false);
+                                          driverMapUserMovedAt = null;
+                                          _onDriverNavChanged();
+                                          return;
+                                        }
+                                        await _locate(recenter: true);
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            );
+                          },
                         ),
                       ),
                       AnimatedSize(
@@ -14052,10 +14218,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
                             onRequests: () => _showDriverRequests(_listableRides(data.rides), data.deliveries),
                             onDelivery: _claimDelivery,
                             onTripTracking: _openTripInWaze,
-                            onTripNavigate:
-                                driverInAppNavigationEnabled
-                                    ? _openTripNavigation
-                                    : null,
+                            navigating: driverNav.active,
+                            navSummary: driverNav.summary,
+                            onExitNavigation: driverNav.stop,
                             onDeliveryTracking: _openDeliveryTracking,
                             onAdvanceTrip: _advanceTrip,
                             onAdvanceDelivery: _advanceDelivery,
@@ -14920,7 +15085,9 @@ class _DriverBottomPanel extends StatelessWidget {
   final VoidCallback onRequests;
   final ValueChanged<Map<String, dynamic>> onDelivery;
   final ValueChanged<Map<String, dynamic>> onTripTracking;
-  final ValueChanged<Map<String, dynamic>>? onTripNavigate;
+  final bool navigating;
+  final String? navSummary;
+  final VoidCallback? onExitNavigation;
   final ValueChanged<Map<String, dynamic>> onDeliveryTracking;
   final ValueChanged<Map<String, dynamic>> onAdvanceTrip;
   final ValueChanged<Map<String, dynamic>> onAdvanceDelivery;
@@ -14937,7 +15104,9 @@ class _DriverBottomPanel extends StatelessWidget {
     required this.onRequests,
     required this.onDelivery,
     required this.onTripTracking,
-    this.onTripNavigate,
+    this.navigating = false,
+    this.navSummary,
+    this.onExitNavigation,
     required this.onDeliveryTracking,
     required this.onAdvanceTrip,
     required this.onAdvanceDelivery,
@@ -14990,9 +15159,9 @@ class _DriverBottomPanel extends StatelessWidget {
             trip: data.activeTrip!,
             passenger: data.counterpart,
             onMap: () => onTripTracking(data.activeTrip!),
-            onNavigate: onTripNavigate == null
-                ? null
-                : () => onTripNavigate!(data.activeTrip!),
+            navigating: navigating,
+            navSummary: navSummary,
+            onExitNavigation: onExitNavigation,
             onChat: () => Navigator.push(
               context,
               MaterialPageRoute(
@@ -21417,7 +21586,9 @@ class _DriverActiveTripCard extends StatefulWidget {
   final Map<String, dynamic> trip;
   final Map<String, dynamic>? passenger;
   final VoidCallback onMap;
-  final VoidCallback? onNavigate;
+  final bool navigating;
+  final String? navSummary;
+  final VoidCallback? onExitNavigation;
   final VoidCallback onChat;
   final VoidCallback onCall;
   final VoidCallback? onEmergency;
@@ -21429,7 +21600,9 @@ class _DriverActiveTripCard extends StatefulWidget {
     required this.trip,
     required this.passenger,
     required this.onMap,
-    this.onNavigate,
+    this.navigating = false,
+    this.navSummary,
+    this.onExitNavigation,
     required this.onChat,
     required this.onCall,
     this.onEmergency,
@@ -21689,19 +21862,9 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
               _SosPausedNotice(parcel: isParcel),
             ],
             const SizedBox(height: 10),
+            if (!widget.navigating)
             Row(
               children: [
-                if (widget.onNavigate != null) ...[
-                  Expanded(
-                    child: _TripQuickAction(
-                      icon: Icons.near_me_rounded,
-                      label: 'Navegar',
-                      accent: const Color(0xFF0B57D0),
-                      onTap: widget.onNavigate!,
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                ],
                 Expanded(
                   child: _TripQuickAction(
                     icon: Icons.navigation_rounded,
@@ -21736,6 +21899,61 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                 ],
               ],
             ),
+            if (widget.navigating) ...[
+              if (widget.navSummary != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 2),
+                  child: Text(
+                    widget.navSummary!,
+                    style: TextStyle(color: _riderMuted(context), fontSize: 13),
+                  ),
+                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: SizedBox(
+                      height: 46,
+                      child: OutlinedButton(
+                        onPressed: widget.onExitNavigation,
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: const Color(0xFFD62839),
+                          side: const BorderSide(color: Color(0xFFD62839), width: 2),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        child: const Text(
+                          'Salir',
+                          style: TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (primaryLabel != null) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: SizedBox(
+                        height: 46,
+                        child: FilledButton(
+                          onPressed: widget.onPrimary,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: expressBlue,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                          child: Text(
+                            primaryLabel,
+                            style: const TextStyle(fontWeight: FontWeight.w800),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ],
             if (status == 'driver_waiting') ...[
               const SizedBox(height: 10),
               if (!isParcel)
@@ -21751,7 +21969,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                 style: TextStyle(color: _riderMuted(context), fontSize: 11),
               ),
             ],
-            if (primaryLabel != null) ...[
+            if (primaryLabel != null && !widget.navigating) ...[
               const SizedBox(height: 10),
               SizedBox(
                 width: double.infinity,

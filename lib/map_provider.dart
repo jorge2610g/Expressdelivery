@@ -1026,10 +1026,10 @@ class ExpressMapProvider {
     return route;
   }
 
-  /// Ruta con pasos, textos de giro y voz en español para la navegación del
-  /// conductor. Devuelve la primera ruta tal como la entrega Mapbox, o null si
-  /// Mapbox no está disponible (sin cuota, sin conexión o apagado).
-  static Future<Map<String, dynamic>?> navigationRouteJson({
+  /// Rutas con pasos, textos de giro y voz en español para la navegación del
+  /// conductor (la principal primero y, si existe, una alternativa). Devuelve
+  /// null si Mapbox no está disponible (sin cuota, sin conexión o apagado).
+  static Future<List<Map<String, dynamic>>?> navigationRoutesJson({
     required LatLng from,
     required LatLng to,
   }) async {
@@ -1046,6 +1046,7 @@ class ExpressMapProvider {
           'overview': 'full',
           'geometries': 'geojson',
           'steps': 'true',
+          'alternatives': 'true',
           'banner_instructions': 'true',
           'voice_instructions': 'true',
           'language': 'es',
@@ -1069,9 +1070,11 @@ class ExpressMapProvider {
       if (response.statusCode != 200) return null;
       final decoded = jsonDecode(response.body);
       if (decoded is! Map || decoded['routes'] is! List) return null;
-      final routes = decoded['routes'] as List;
-      if (routes.isEmpty || routes.first is! Map) return null;
-      return Map<String, dynamic>.from(routes.first as Map);
+      final routes = (decoded['routes'] as List)
+          .whereType<Map>()
+          .map((r) => Map<String, dynamic>.from(r))
+          .toList();
+      return routes.isEmpty ? null : routes;
     } on TimeoutException {
       return null;
     } catch (_) {
