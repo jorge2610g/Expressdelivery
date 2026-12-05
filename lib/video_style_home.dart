@@ -10674,7 +10674,19 @@ class _DriverMapHomeState extends State<DriverMapHome>
               'trip_cancelled',
               'ride_cancelled',
               'ride_assigned',
+              'driver_subscription_expired',
             };
+            // El servidor desconectó al conductor porque venció su plan.
+            if (payload.newRecord['type']?.toString() ==
+                'driver_subscription_expired') {
+              cachedData?.profile['online_status'] = 'offline';
+              unawaited(positionSubscription?.cancel());
+              positionSubscription = null;
+              if (!_driverSubscriptionNoticeShown) {
+                _driverSubscriptionNoticeShown = true;
+                unawaited(_showSubscriptionExpiredDialog());
+              }
+            }
             if (refreshTypes.contains(payload.newRecord['type']?.toString())) {
               // Precio fijo: la ventana del conductor de turno es corta, así
               // que el popup se abre con solo la lista de solicitudes y la
@@ -10783,6 +10795,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
     } catch (_) {}
     if (!mounted) return;
     widget.onChanged();
+    await _showSubscriptionExpiredDialog();
+  }
+
+  Future<void> _showSubscriptionExpiredDialog() async {
+    if (!mounted) return;
     final buy = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
