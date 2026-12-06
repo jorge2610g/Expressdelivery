@@ -1,0 +1,213 @@
+import 'dart:io';
+
+import 'package:expressdelivery/driver_document_cards.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+Widget _wrap(Widget child) => MaterialApp(
+      home: Scaffold(body: SingleChildScrollView(child: child)),
+    );
+
+Map<String, dynamic> _req(String id, String label, String description) =>
+    {'id': id, 'label': label, 'description': description};
+
+DriverDocumentFormSlot _slot(String slot, String label,
+        {String? path,
+        String status = 'Falta cargar',
+        String? reason,
+        VoidCallback? onAction,
+        String? action}) =>
+    DriverDocumentFormSlot(
+      slot: slot,
+      label: label,
+      icon: Icons.credit_card_rounded,
+      path: path,
+      statusLabel: status,
+      statusColor: Colors.grey,
+      reason: reason,
+      actionLabel: action ?? (path == null ? 'Subir foto' : 'Reemplazar'),
+      primaryAction: path == null,
+      onAction: onAction,
+      onView: path == null ? null : () {},
+    );
+
+Widget _identityForm(List<DriverDocumentFormSlot> slots) => DriverDocumentForm(
+      title: 'Carné de identidad',
+      description: '',
+      required: true,
+      statusLabel: 'Falta enviar',
+      statusColor: Colors.orange,
+      icon: Icons.badge_outlined,
+      slots: slots,
+      numberController: TextEditingController(),
+      showExpiry: true,
+    );
+
+void main() {
+  testWidgets('la lista muestra una tarjeta con el nombre de cada documento de la zona',
+      (tester) async {
+    final opened = <String>[];
+    await tester.pumpWidget(_wrap(DriverZoneDocumentCards(
+      requirements: [
+        _req('a', 'Licencia de conducir', 'Licencia vigente.'),
+        _req('b', 'SOA (seguro obligatorio)', 'Seguro vigente del vehículo.'),
+        _req('c', 'Certificado de antecedentes', 'Certificado vigente.'),
+      ],
+      documentsByRequirement: {
+        'c': {'status': 'pending'},
+        'a': {'status': 'rejected'},
+      },
+      onOpen: (r) => opened.add(r['id'] as String),
+    )));
+    expect(find.text('Licencia de conducir'), findsOneWidget);
+    expect(find.text('SOA (seguro obligatorio)'), findsOneWidget);
+    expect(find.text('Certificado de antecedentes'), findsOneWidget);
+    expect(find.text('Falta enviar'), findsOneWidget);
+    expect(find.text('En revisión'), findsOneWidget);
+    expect(find.text('Rechazado'), findsOneWidget);
+    expect(find.text('Subir'), findsOneWidget);
+    expect(find.text('Ver'), findsOneWidget);
+    expect(find.text('Subir de nuevo'), findsOneWidget);
+    expect(find.textContaining('adicionales'), findsNothing);
+    await tester.tap(find.text('Subir'));
+    expect(opened, ['b']);
+  });
+
+  testWidgets('una zona que solo pide licencia no muestra SOA ni antecedentes',
+      (tester) async {
+    await tester.pumpWidget(_wrap(DriverZoneDocumentCards(
+      requirements: [_req('a', 'Licencia de conducir', 'Licencia vigente.')],
+      documentsByRequirement: {
+        'a': {'status': 'verified'},
+      },
+      onOpen: (_) {},
+    )));
+    expect(find.text('Licencia de conducir'), findsOneWidget);
+    expect(find.text('Aprobado'), findsOneWidget);
+    expect(find.textContaining('SOA'), findsNothing);
+    expect(find.textContaining('antecedentes'), findsNothing);
+    expect(find.textContaining('adicionales'), findsNothing);
+  });
+
+  testWidgets('el documento de identidad tiene exactamente tres filas', (tester) async {
+    await tester.pumpWidget(_wrap(_identityForm([
+      _slot('front', 'Frente'),
+      _slot('back', 'Reverso'),
+      _slot('selfie', 'Foto de perfil'),
+    ])));
+    expect(find.text('Número del documento'), findsOneWidget);
+    expect(find.text('Seleccionar vencimiento'), findsOneWidget);
+    expect(find.text('Frente'), findsOneWidget);
+    expect(find.text('Reverso'), findsOneWidget);
+    expect(find.text('Foto de perfil'), findsOneWidget);
+    expect(find.text('Fotografía facial'), findsNothing);
+    expect(find.text('Subir foto'), findsNWidgets(3));
+    expect(find.text('Falta cargar'), findsNWidgets(3));
+    expect(find.byType(DriverDocumentForm), findsOneWidget);
+  });
+
+  testWidgets('foto de perfil rechazada: Subir de nuevo y el motivo debajo; lo aprobado queda apagado',
+      (tester) async {
+    var retaken = 0;
+    await tester.pumpWidget(_wrap(_identityForm([
+      _slot('front', 'Frente', path: 'u/f.jpg', status: 'Aprobado'),
+      _slot('back', 'Reverso', path: 'u/b.jpg', status: 'Aprobado'),
+      _slot('selfie', 'Foto de perfil',
+          path: 'u/s.jpg',
+          status: 'Rechazado',
+          reason: 'La foto salió borrosa.',
+          action: 'Subir de nuevo',
+          onAction: () => retaken++),
+    ])));
+    expect(find.text('Subir de nuevo'), findsOneWidget);
+    expect(find.text('Motivo: La foto salió borrosa.'), findsOneWidget);
+    // Frente y reverso: Reemplazar apagado.
+    final replace = tester
+        .widgetList<OutlinedButton>(find.byType(OutlinedButton))
+        .where((b) => b.child is Text && (b.child as Text).data == 'Reemplazar')
+        .toList();
+    expect(replace.length, 2);
+    expect(replace.every((b) => b.onPressed == null), isTrue);
+    await tester.tap(find.text('Subir de nuevo'));
+    expect(retaken, 1);
+  });
+
+  group('estado único de la foto de perfil', () {
+    test('rechazada si cualquiera de las dos lo está', () {
+      expect(
+          driverFaceReviewState(
+              selfieStatus: 'approved',
+              profilePart: {'path': 'p', 'status': 'rejected'},
+              currentProfilePath: 'p'),
+          DriverDocState.rejected);
+      expect(
+          driverFaceReviewState(selfieStatus: 'rejected'),
+          DriverDocState.rejected);
+    });
+    test('aprobada solo si ambas lo están; si falta la parte de perfil sigue a la facial', () {
+      expect(
+          driverFaceReviewState(
+              selfieStatus: 'approved',
+              profilePart: {'path': 'p', 'status': 'approved'},
+              currentProfilePath: 'p'),
+          DriverDocState.approved);
+      expect(driverFaceReviewState(selfieStatus: 'approved'),
+          DriverDocState.approved);
+      expect(
+          driverFaceReviewState(
+              selfieStatus: 'approved',
+              profilePart: {'path': 'p', 'status': 'pending'},
+              currentProfilePath: 'p'),
+          DriverDocState.pending);
+    });
+    test('una parte de perfil de una foto anterior se ignora', () {
+      expect(
+          driverFaceReviewState(
+              selfieStatus: 'pending',
+              profilePart: {'path': 'vieja', 'status': 'rejected'},
+              currentProfilePath: 'nueva'),
+          DriverDocState.pending);
+    });
+    test('sin foto está faltando y el motivo viene de la parte rechazada', () {
+      expect(driverFaceReviewState(selfieStatus: 'missing'),
+          DriverDocState.missing);
+      expect(
+          driverFaceRejectionReason(
+              selfieStatus: 'approved',
+              profilePart: {
+                'path': 'p',
+                'status': 'rejected',
+                'reason': 'Foto borrosa'
+              },
+              currentProfilePath: 'p'),
+          'Foto borrosa');
+    });
+  });
+
+  test('acción y estado de cada tarjeta', () {
+    expect(driverDocActionLabel(driverRequirementState(null)), 'Subir');
+    expect(
+        driverDocActionLabel(driverRequirementState({'status': 'pending'})),
+        'Ver');
+    expect(
+        driverDocActionLabel(driverRequirementState({'status': 'rejected'})),
+        'Subir de nuevo');
+    expect(driverDocStateLabel(driverRequirementState({'status': 'verified'})),
+        'Aprobado');
+  });
+
+  test('el código de la app no contiene «Documentos adicionales» ni el selector de carnet', () {
+    for (final path in [
+      'lib/driver_setup.dart',
+      'lib/driver_document_cards.dart',
+      'lib/driver_document_preview.dart',
+      'lib/driver_manual_identity_capture.dart',
+      'lib/connected_experience.dart',
+    ]) {
+      final source = File(path).readAsStringSync().toLowerCase();
+      expect(source.contains('documentos adicionales'), isFalse, reason: path);
+      expect(source.contains('carnet nuevo'), isFalse, reason: path);
+      expect(source.contains('carnet antiguo'), isFalse, reason: path);
+    }
+  });
+}

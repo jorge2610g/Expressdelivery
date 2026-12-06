@@ -45,7 +45,6 @@ void main() {
       'lib/video_style_home.dart',
       'lib/express_account_pages.dart',
       'lib/driver_setup.dart',
-      'lib/driver_kyc_correction_page.dart',
       'lib/driver_manual_identity_capture.dart',
       'lib/driver_subscription_page.dart',
       'lib/driver_work_permissions_page.dart',

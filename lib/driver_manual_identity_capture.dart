@@ -1,8 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'document_review_service.dart';
-import 'identity_card_examples.dart';
-
 /// Guided manual identity intake. Captures are NOT automatically verified.
 /// The caller uploads directly to the existing private driver-onboarding bucket.
 class DriverManualIdentityCaptureResult {
@@ -27,7 +24,6 @@ class DriverManualIdentityCapturePage extends StatefulWidget {
     this.initialBackPath,
     this.initialSelfiePath,
     required this.countryName,
-    this.chooseCardType = false,
   });
 
   final Future<String?> Function(String slot) uploadCameraPhoto;
@@ -36,8 +32,6 @@ class DriverManualIdentityCapturePage extends StatefulWidget {
   final String? initialBackPath;
   final String? initialSelfiePath;
   final String countryName;
-  // Solo Bolivia con la revisión de documentos encendida: pregunta si el carnet es nuevo o antiguo.
-  final bool chooseCardType;
 
   @override
   State<DriverManualIdentityCapturePage> createState() =>
@@ -50,7 +44,6 @@ class _DriverManualIdentityCapturePageState
   int _step = 0;
   bool _busy = false;
   String? _front, _back, _selfie;
-  String? _cardType; // 'new' | 'old'
 
   @override
   void initState() {
@@ -100,7 +93,6 @@ class _DriverManualIdentityCapturePageState
     required String slot,
     required IconData icon,
     required String? savedPath,
-    bool optional = false,
   }) {
     final scheme = Theme.of(context).colorScheme;
     return Column(
@@ -147,13 +139,6 @@ class _DriverManualIdentityCapturePageState
               : savedPath?.isNotEmpty == true
                   ? 'Repetir fotografía' : 'Abrir cámara'),
         ),
-        if (optional && savedPath?.isNotEmpty != true) ...[
-          const SizedBox(height: 8),
-          TextButton(
-              key: const Key('identity-card-skip-back'),
-              onPressed: _busy ? null : () => setState(() => _step = 2),
-              child: const Text('Omitir')),
-        ],
         if (savedPath?.isNotEmpty == true) ...[
           const SizedBox(height: 8),
           TextButton(onPressed: _busy ? null : () =>
@@ -164,52 +149,7 @@ class _DriverManualIdentityCapturePageState
     );
   }
 
-  void _pickType(String type) {
-    setState(() => _cardType = type);
-    saveIdentityCardType(type);
-  }
-
-  Widget _typeCard(String type, String title, List<IdentityCardArt> arts) {
-    final scheme = Theme.of(context).colorScheme;
-    return InkWell(
-      key: Key('identity-card-type-$type'),
-      borderRadius: BorderRadius.circular(16),
-      onTap: () => _pickType(type),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          border: Border.all(color: scheme.primary, width: 1.5),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: Column(children: [
-          Wrap(
-            alignment: WrapAlignment.center,
-            spacing: 8,
-            runSpacing: 8,
-            children: [for (final a in arts) IdentityCardExample(a, width: 138)],
-          ),
-          const SizedBox(height: 10),
-          Text(title,
-              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
-        ]),
-      ),
-    );
-  }
-
-  Widget _typeChooser() => Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _typeCard('new', 'Carnet nuevo', const [IdentityCardArt.newFront]),
-          const SizedBox(height: 14),
-          _typeCard('old', 'Carnet antiguo',
-              const [IdentityCardArt.oldFront, IdentityCardArt.oldBack]),
-        ],
-      );
-
-  bool get _needsChoice => widget.chooseCardType && _cardType == null;
-
   Widget _page() {
-    if (_needsChoice) return _typeChooser();
     switch (_step) {
       case 0:
         return _captureInstructions(
@@ -220,8 +160,7 @@ class _DriverManualIdentityCapturePageState
         return _captureInstructions(
           title: 'Carga el reverso de tu carné',
           hint: 'Toma una foto clara del reverso.',
-          slot: 'back', icon: Icons.flip_rounded, savedPath: _back,
-          optional: _cardType == 'new');
+          slot: 'back', icon: Icons.flip_rounded, savedPath: _back);
       case 2:
         return _captureInstructions(
           title: 'Carga tu fotografía facial',
@@ -258,7 +197,7 @@ class _DriverManualIdentityCapturePageState
           const SizedBox(height: 20),
           FilledButton(
             onPressed: _busy ? null : () {
-              final backOk = _back != null || _cardType == 'new';
+              final backOk = _back != null;
               if (_number.text.trim().isEmpty ||
                   _front == null || !backOk || _selfie == null) {
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
@@ -269,8 +208,7 @@ class _DriverManualIdentityCapturePageState
               Navigator.pop(context, DriverManualIdentityCaptureResult(
                 documentNumber: _number.text.trim(),
                 frontPath: _front!,
-                // Carnet nuevo sin reverso: el servidor exige una ruta, se repite la del frente (el lector la ignora).
-                backPath: _back ?? _front!,
+                backPath: _back!,
                 selfiePath: _selfie!,
               ));
             },

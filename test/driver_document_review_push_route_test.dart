@@ -9,7 +9,9 @@ void main() {
       source.indexOf('String? targetMode = event.mode;'),
     );
     expect(handler, contains("event.type == 'driver_document_review'"));
-    expect(handler, contains("focusSection: 'documents'"));
+    expect(handler, contains('DriverVehicleDocumentsPage(service: service)'));
+    expect(handler, contains("event.type == 'driver_identity_review'"));
+    expect(handler, contains("focusSection: 'identity'"));
     expect(handler, contains('editExisting: true'));
     expect(handler, contains("if (!mounted) return;"));
     expect(handler, contains('DriverSetupPage('));

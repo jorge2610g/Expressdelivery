@@ -21,7 +21,6 @@ import 'driver_floating_offers.dart';
 import 'driver_setup.dart';
 import 'document_review_banner.dart';
 import 'driver_photo_reupload_banner.dart';
-import 'driver_kyc_correction_page.dart';
 import 'driver_subscription_page.dart';
 import 'express_account_pages.dart';
 import 'express_branding.dart';
@@ -497,12 +496,14 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
       // A correction push must never switch the account into unapproved
       // driver mode. Always open the latest server-authoritative state.
       if(!mounted) return;
-      final targetSlot=event.deepLink?.split('/').last;
-      final focusSlot=const {'front','back','selfie','profile'}
-        .contains(targetSlot) ? targetSlot:null;
       await Navigator.of(context).push(
-        MaterialPageRoute<void>(builder:(_)=>
-          DriverKycCorrectionPage(focusSlot:focusSlot)),
+        MaterialPageRoute<void>(
+          builder: (_) => DriverSetupPage(
+            service: service,
+            editExisting: true,
+            focusSection: 'identity',
+          ),
+        ),
       );
       return;
     }
@@ -514,11 +515,7 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
       if (!mounted) return;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) => DriverSetupPage(
-            service: service,
-            editExisting: true,
-            focusSection: 'documents',
-          ),
+          builder: (_) => DriverVehicleDocumentsPage(service: service),
         ),
       );
       return;

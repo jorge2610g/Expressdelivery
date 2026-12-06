@@ -2,7 +2,6 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:expressdelivery/driver_document_preview.dart';
-import 'package:expressdelivery/driver_kyc_correction_page.dart';
 
 void main() {
   test('solo las imágenes se previsualizan', () {
@@ -109,20 +108,6 @@ void main() {
         isNull);
     await tester.tap(find.text('Ver'));
     expect(views, 1);
-  });
-
-  test('cada tarjeta muestra solo sus casillas, en orden fijo', () {
-    expect(DriverKycCorrectionPage.slotsFor('identity', null),
-        ['front', 'back', 'selfie']);
-    expect(DriverKycCorrectionPage.slotsFor('profile', null), ['profile']);
-    expect(DriverKycCorrectionPage.slotsFor(null, 'profile'), ['profile']);
-    expect(DriverKycCorrectionPage.slotsFor(null, 'selfie'),
-        ['front', 'back', 'selfie']);
-    expect(DriverKycCorrectionPage.slotsFor(null, null),
-        ['front', 'back', 'selfie', 'profile']);
-    // el foco ya no cambia el orden
-    expect(DriverKycCorrectionPage.slotsFor('identity', 'selfie'),
-        ['front', 'back', 'selfie']);
   });
 
   testWidgets('la miniatura muestra un marcador neutro mientras carga',

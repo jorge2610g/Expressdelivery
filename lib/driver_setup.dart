@@ -7,7 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'document_review_service.dart';
 import 'driver_document_preview.dart';
 import 'driver_manual_identity_capture.dart';
-import 'driver_kyc_correction_page.dart';
+import 'driver_document_cards.dart';
 import 'driver_registration_status_watcher.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
@@ -21,6 +21,8 @@ class DriverSetupPage extends StatefulWidget {
   final bool webRegistrationMode;
   final int initialStep;
   final String? focusSection;
+  /// Con focusSection 'documents': el documento de la zona que se abre.
+  final String? focusRequirementId;
 
   const DriverSetupPage({
     super.key,
@@ -29,6 +31,7 @@ class DriverSetupPage extends StatefulWidget {
     this.webRegistrationMode = false,
     this.initialStep = 0,
     this.focusSection,
+    this.focusRequirementId,
   });
 
   @override
@@ -526,6 +529,9 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     required String folder,
     required String slot,
     required ImageSource source,
+    String? mirrorFolder,
+    String? mirrorSlot,
+    void Function(String path)? onMirror,
   }) async {
     final image = await _picker.pickImage(
       source: source,
@@ -574,6 +580,28 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
             cacheControl: '3600',
           ),
         );
+    if (mirrorFolder != null && mirrorSlot != null) {
+      // La misma imagen también queda como foto de perfil.
+      final mirrorPath = widget.service.userId +
+          '/' +
+          mirrorFolder +
+          '/' +
+          mirrorSlot +
+          '-' +
+          DateTime.now().millisecondsSinceEpoch.toString() +
+          '.' +
+          ext;
+      await supabase.storage.from('driver-onboarding').uploadBinary(
+            mirrorPath,
+            bytes,
+            fileOptions: FileOptions(
+              upsert: true,
+              contentType: contentType,
+              cacheControl: '3600',
+            ),
+          );
+      onMirror?.call(mirrorPath);
+    }
     return path;
   }
 
@@ -658,19 +686,27 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     final source = await _sourceSheet(_text(requirement['label'], 'Documento'));
     if (source == null) return;
 
+    final faceSlot = slot == 'selfie' && _identityRequirement(requirement);
+    final draft = _documents.putIfAbsent(id, () => _DocumentDraft(id));
     setState(() => saving = true);
     try {
+      String? mirror;
       final path = await _pickAndUpload(
         folder: 'documents/' + id,
         slot: slot,
         source: source,
+        mirrorFolder: faceSlot ? 'profile' : null,
+        mirrorSlot: faceSlot ? 'profile' : null,
+        onMirror: faceSlot ? (value) => mirror = value : null,
       );
       if (path == null) return;
-      final draft = _documents.putIfAbsent(id, () => _DocumentDraft(id));
       setState(() {
         if (slot == 'front') draft.frontPath = path;
         if (slot == 'back') draft.backPath = path;
-        if (slot == 'selfie') draft.selfiePath = path;
+        if (slot == 'selfie') {
+          draft.selfiePath = path;
+          draft.profileMirrorPath = mirror;
+        }
         draft.dirty = true;
       });
     } catch (e) {
@@ -1111,7 +1147,6 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         .push<DriverManualIdentityCaptureResult>(MaterialPageRoute(
       builder: (_) => DriverManualIdentityCapturePage(
         countryName: countryCode == null ? 'No seleccionado' : _countryName(countryCode!),
-        chooseCardType: documentReviewEnabled && countryCode == 'BO',
         initialDocumentNumber: draft.number.text,
         initialFrontPath: draft.frontPath,
         initialBackPath: draft.backPath,
@@ -1184,7 +1219,11 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
           text: '${_countryName(countryCode!)} · ${_zoneName(zoneId!)}'),
     ],
   );
-  Widget _focusedIdentityStep() => _profileStep();
+  Widget _focusedIdentityStep() {
+    final targets = _focusedTargets();
+    if (targets.isEmpty) return _profileStep();
+    return _documentsStep(only: targets, focused: true);
+  }
 
   // Profile photographs have their own upload and save flow. They must not
   // reopen the three-step identity/carnet capture.
@@ -1271,19 +1310,15 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   }
 
   Widget _focusedDocumentsStep() {
-    final extra = requirements.where((row) => !_identityRequirement(row)).toList();
-    if (extra.isEmpty) {
+    final targets = _focusedTargets();
+    if (targets.isEmpty) {
       return const _HintCard(
         icon: Icons.description_outlined,
-        title: 'Sin documentos adicionales',
-        text: 'Tu zona no tiene documentos adicionales configurados.',
+        title: 'Documento no disponible',
+        text: 'Tu zona no pide este documento.',
       );
     }
-    final original = requirements;
-    requirements = extra;
-    final widget = _documentsStep();
-    requirements = original;
-    return widget;
+    return _documentsStep(only: targets, focused: true);
   }
 
   Widget _vehicleStep() {
@@ -1471,54 +1506,117 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     };
   }
 
-  bool _slotReplaceBlocked(
-    _DocumentDraft draft,
-    String slot,
-    bool locked,
-  ) =>
+  bool _slotReplaceBlocked(_DocumentDraft draft, String status) =>
       saving ||
-      locked ||
-      (draft.slotStatus(slot) == 'approved' && !draft.renewalRequested);
+      ((status == 'pending' || status == 'approved') &&
+          !draft.renewalRequested);
+
+  /// En «Documento de identidad» siempre se piden número, frente, reverso y
+  /// foto de perfil, igual en todos los países.
+  Map<String, dynamic> _effectiveRequirement(Map<String, dynamic> requirement) {
+    if (!_identityRequirement(requirement)) return requirement;
+    return <String, dynamic>{
+      ...requirement,
+      'require_number': true,
+      'require_front': true,
+      'require_back': true,
+      'require_selfie': true,
+    };
+  }
+
+  /// Filas de fotos del documento, en orden fijo: frente, reverso y
+  /// selfie / foto de perfil.
+  List<(String slot, String label, IconData icon)> _slotSpecs(
+      Map<String, dynamic> requirement) {
+    final identity = _identityRequirement(requirement);
+    final hasBack = requirement['require_back'] == true;
+    return [
+      if (requirement['require_front'] == true)
+        (
+          'front',
+          hasBack ? 'Frente' : 'Documento',
+          Icons.credit_card_rounded,
+        ),
+      if (hasBack)
+        ('back', 'Reverso', Icons.flip_to_back_rounded),
+      if (requirement['require_selfie'] == true)
+        (
+          'selfie',
+          identity ? 'Foto de perfil' : 'Selfie',
+          Icons.face_retouching_natural_rounded,
+        ),
+    ];
+  }
+
+  /// Estado de una foto. La foto de perfil del carné unifica la fotografía
+  /// facial y la foto de perfil.
+  String _slotState(
+      Map<String, dynamic> requirement, _DocumentDraft draft, String slot) {
+    final base = draft.slotStatus(slot);
+    if (slot != 'selfie' || !_identityRequirement(requirement)) return base;
+    if (base == 'missing' || base == 'ready') return base;
+    return switch (driverFaceReviewState(
+      selfieStatus: base,
+      profilePart: draft.reviewParts['profile'],
+      currentProfilePath: profilePhotoPath,
+    )) {
+      DriverDocState.missing => 'missing',
+      DriverDocState.pending => 'pending',
+      DriverDocState.approved => 'approved',
+      DriverDocState.rejected => 'rejected',
+    };
+  }
+
+  String _slotReason(
+      Map<String, dynamic> requirement, _DocumentDraft draft, String slot) {
+    if (draft.slotStatus(slot) != 'rejected' &&
+        _slotState(requirement, draft, slot) != 'rejected') {
+      return '';
+    }
+    final part = draft.reviewParts[slot];
+    final own = part is Map ? _text(part['reason']) : '';
+    if (slot == 'selfie' && _identityRequirement(requirement)) {
+      return driverFaceRejectionReason(
+        selfieStatus: draft.slotStatus('selfie'),
+        selfieReason: own,
+        profilePart: draft.reviewParts['profile'],
+        currentProfilePath: profilePhotoPath,
+      );
+    }
+    return own;
+  }
 
   /// Archivos ya cargados, en el orden de la lista, para el visor.
   List<(Map<String, dynamic>, String, DriverDocumentPreviewItem)>
-      _documentPreviewEntries() {
+      _documentPreviewEntries(List<Map<String, dynamic>> source) {
     final out =
         <(Map<String, dynamic>, String, DriverDocumentPreviewItem)>[];
-    for (final requirement in requirements) {
+    for (final requirement in source) {
       final id = requirement['id']?.toString() ?? '';
       final draft = _documents[id];
       if (draft == null) continue;
-      final locked = draft.approved && !draft.renewalRequested;
-      for (final entry in const [
-        ('front', 'Frente', 'require_front'),
-        ('back', 'Reverso', 'require_back'),
-        ('selfie', 'Selfie', 'require_selfie'),
-      ]) {
-        if (requirement[entry.$3] != true) continue;
-        final path = _slotPath(draft, entry.$1);
+      final specs = _slotSpecs(requirement);
+      for (final spec in specs) {
+        final path = _slotPath(draft, spec.$1);
         if (path == null || path.isEmpty) continue;
-        final look = _slotLook(draft.slotStatus(entry.$1));
-        final multi = [
-          requirement['require_front'],
-          requirement['require_back'],
-          requirement['require_selfie'],
-        ].where((v) => v == true).length > 1;
+        final state = _slotState(requirement, draft, spec.$1);
+        final look = _slotLook(state);
         final label = _text(requirement['label'], 'Documento');
+        final reason = _slotReason(requirement, draft, spec.$1);
         out.add((
           requirement,
-          entry.$1,
+          spec.$1,
           DriverDocumentPreviewItem(
-            title: multi ? '$label · ${entry.$2}' : label,
+            title: specs.length > 1 ? '$label · ${spec.$2}' : label,
             path: path,
             statusLabel: look.$1,
             statusColor: look.$2,
-            rejectionReason: draft.slotStatus(entry.$1) == 'rejected'
-                ? draft.rejectionReason
+            rejectionReason: state == 'rejected'
+                ? (reason.isEmpty ? draft.rejectionReason : reason)
                 : null,
-            onReplace: _slotReplaceBlocked(draft, entry.$1, locked)
+            onReplace: _slotReplaceBlocked(draft, state)
                 ? null
-                : () => _pickDocument(requirement, entry.$1),
+                : () => _pickDocument(requirement, spec.$1),
           ),
         ));
       }
@@ -1526,8 +1624,9 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     return out;
   }
 
-  void _openDocumentPreview(String requirementId, String slot) {
-    final entries = _documentPreviewEntries();
+  void _openDocumentPreview(
+      List<Map<String, dynamic>> source, String requirementId, String slot) {
+    final entries = _documentPreviewEntries(source);
     final index = entries.indexWhere(
       (e) => e.$1['id']?.toString() == requirementId && e.$2 == slot,
     );
@@ -1539,64 +1638,196 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     );
   }
 
-  Widget _documentSlotRow(
+  /// Los documentos que abre la pantalla enfocada (ya con las reglas del
+  /// documento de identidad aplicadas).
+  List<Map<String, dynamic>> _focusedTargets() {
+    switch (widget.focusSection) {
+      case 'identity':
+        return requirements
+            .where(_identityRequirement)
+            .take(1)
+            .map(_effectiveRequirement)
+            .toList();
+      case 'documents':
+        final wanted = widget.focusRequirementId;
+        return requirements
+            .where((row) =>
+                !_identityRequirement(row) &&
+                (wanted == null || row['id']?.toString() == wanted))
+            .toList();
+      default:
+        return const <Map<String, dynamic>>[];
+    }
+  }
+
+  bool _requirementComplete(
+      Map<String, dynamic> requirement, _DocumentDraft draft) {
+    if (requirement['require_number'] == true &&
+        draft.number.text.trim().isEmpty) {
+      return false;
+    }
+    if (requirement['require_front'] == true &&
+        draft.frontPath?.isNotEmpty != true) {
+      return false;
+    }
+    if (requirement['require_back'] == true &&
+        draft.backPath?.isNotEmpty != true) {
+      return false;
+    }
+    if (requirement['require_selfie'] == true &&
+        draft.selfiePath?.isNotEmpty != true) {
+      return false;
+    }
+    if (_needsExpiry(requirement) && draft.expiryDate == null) return false;
+    return true;
+  }
+
+  Widget _documentForm(
     Map<String, dynamic> requirement,
-    _DocumentDraft draft,
-    String slot,
-    String label,
-    IconData icon,
-    bool locked,
+    List<Map<String, dynamic>> source,
   ) {
     final id = requirement['id']?.toString() ?? '';
-    final path = _slotPath(draft, slot);
-    final has = path != null && path.isNotEmpty;
-    final status = draft.slotStatus(slot);
-    final look = _slotLook(status);
-    final blocked = _slotReplaceBlocked(draft, slot, locked);
-    final rejected = status == 'rejected';
-    final actionLabel = !has
-        ? 'Subir foto'
-        : rejected
-            ? 'Subir de nuevo'
-            : 'Reemplazar';
-    return DriverDocumentSlotRow(
-      label: label,
-      path: path,
-      emptyIcon: icon,
-      statusLabel: look.$1,
-      statusColor: look.$2,
-      actionLabel: actionLabel,
-      primaryAction: rejected || !has,
-      onAction: blocked ? null : () => _pickDocument(requirement, slot),
-      onView: has ? () => _openDocumentPreview(id, slot) : null,
+    final draft = _documents.putIfAbsent(id, () => _DocumentDraft(id));
+    final scheme = Theme.of(context).colorScheme;
+    final locked = draft.approved && !draft.renewalRequested;
+    final identity = _identityRequirement(requirement);
+    final specs = _slotSpecs(requirement);
+    final states = {
+      for (final spec in specs) spec.$1: _slotState(requirement, draft, spec.$1)
+    };
+    final reasons = {
+      for (final spec in specs) spec.$1: _slotReason(requirement, draft, spec.$1)
+    };
+    final anyRejected = states.values.contains('rejected');
+    final anyPending = states.values.contains('pending');
+    // Un documento sin partes revisadas por separado se rechaza completo.
+    final overall = draft.approved && !anyRejected
+        ? DriverDocState.approved
+        : (draft.rejected || anyRejected)
+            ? DriverDocState.rejected
+            : (draft.pending || anyPending)
+                ? DriverDocState.pending
+                : DriverDocState.missing;
+    final tone = driverDocStateColor(overall, scheme.onSurfaceVariant);
+    final showExpiry = _needsExpiry(requirement) ||
+        draft.expiryDate != null ||
+        identity;
+    final perSlotReason = reasons.values.any((r) => r.isNotEmpty);
+    final slots = <DriverDocumentFormSlot>[
+      for (final spec in specs)
+        () {
+          final path = _slotPath(draft, spec.$1);
+          final has = path != null && path.isNotEmpty;
+          final state = states[spec.$1] ?? 'missing';
+          final look = _slotLook(state);
+          final rejected = state == 'rejected';
+          return DriverDocumentFormSlot(
+            slot: spec.$1,
+            label: spec.$2,
+            icon: spec.$3,
+            path: path,
+            statusLabel: look.$1,
+            statusColor: look.$2,
+            reason: rejected ? reasons[spec.$1] : null,
+            actionLabel: !has
+                ? 'Subir foto'
+                : rejected
+                    ? 'Subir de nuevo'
+                    : 'Reemplazar',
+            primaryAction: !has || rejected,
+            onAction: !has
+                ? (saving ? null : () => _pickDocument(requirement, spec.$1))
+                : _slotReplaceBlocked(draft, state)
+                    ? null
+                    : () => _pickDocument(requirement, spec.$1),
+            onView: has
+                ? () => _openDocumentPreview(source, id, spec.$1)
+                : null,
+          );
+        }(),
+    ];
+    final code = _text(requirement['code']).toLowerCase();
+    final policy = code.contains('soat') ||
+        code.contains('soa') ||
+        code.contains('insurance') ||
+        code.contains('seguro');
+    return DriverDocumentForm(
+      key: ValueKey('document-form-$id'),
+      title: _text(requirement['label'], 'Documento'),
+      description: _text(requirement['description']),
+      required: requirement['required'] == true,
+      statusLabel: driverDocStateLabel(overall),
+      statusColor: tone,
+      icon: locked
+          ? Icons.verified_rounded
+          : overall == DriverDocState.rejected
+              ? Icons.error_outline_rounded
+              : Icons.badge_outlined,
+      slots: slots,
+      numberController:
+          requirement['require_number'] == true ? draft.number : null,
+      numberLabel: policy ? 'Número de póliza' : 'Número del documento',
+      numberReadOnly: locked,
+      onNumberChanged: (_) => setState(() => draft.dirty = true),
+      showExpiry: showExpiry,
+      expiry: draft.expiryDate,
+      onPickExpiry:
+          saving || locked ? null : () => _chooseDocumentExpiry(draft),
+      docReason: draft.rejected && !perSlotReason ? draft.rejectionReason : null,
+      lockedNote: locked
+          ? 'Este documento ya fue aprobado. No necesitas volver a cargarlo.'
+          : null,
+      borderColor: overall == DriverDocState.rejected
+          ? scheme.error.withValues(alpha: .55)
+          : locked
+              ? scheme.primary.withValues(alpha: .5)
+              : null,
+      fillColor: locked
+          ? scheme.primaryContainer.withValues(alpha: .28)
+          : overall == DriverDocState.rejected
+              ? scheme.errorContainer.withValues(alpha: .25)
+              : null,
+      extra: [
+        if (draft.approved &&
+            _mayRenew(draft, requirement) &&
+            !draft.renewalRequested) ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            icon: const Icon(Icons.refresh_rounded),
+            label: const Text('Renovar documento'),
+            onPressed: saving
+                ? null
+                : () => setState(() {
+                      draft.renewalRequested = true;
+                      draft.dirty = true;
+                    }),
+          ),
+        ],
+        if (draft.renewalRequested) ...[
+          const SizedBox(height: 6),
+          const Text(
+            'Para renovar, elige la nueva fecha y reemplaza al '
+            'menos una fotografía. La renovación quedará en revisión.',
+          ),
+        ],
+      ],
     );
   }
 
-  Widget _documentsStep() {
-    if (requirements.isEmpty) {
+  Widget _documentsStep({
+    List<Map<String, dynamic>>? only,
+    bool focused = false,
+  }) {
+    final source = only ?? requirements;
+    if (source.isEmpty) {
       return const _HintCard(
         icon: Icons.description_outlined,
         title: 'Sin documentos configurados',
-        text: 'Por ahora no necesitas adjuntar documentos adicionales.',
+        text: 'Por ahora no necesitas adjuntar documentos.',
       );
     }
 
-    String reviewLabel(_DocumentDraft draft) {
-      if (draft.approved) return 'Aprobado';
-      if (draft.rejected) return 'Rechazado';
-      if (draft.pending) return 'En revisión';
-      return 'Falta enviar';
-    }
-
-    Color reviewColor(_DocumentDraft draft) {
-      final scheme = Theme.of(context).colorScheme;
-      if (draft.approved) return scheme.primary;
-      if (draft.rejected) return scheme.error;
-      if (draft.pending) return scheme.tertiary;
-      return scheme.onSurfaceVariant;
-    }
-
-    final approvedCount = requirements
+    final approvedCount = source
         .where((r) => (_documents[r['id']?.toString() ?? '']?.approved) == true)
         .length;
 
@@ -1615,226 +1846,17 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
               ],
             ),
           ),
-        DriverDocumentsSummaryBar(
-          approved: approvedCount,
-          total: requirements.length,
-        ),
-        ...requirements.map((requirement) {
-          final id = requirement['id']?.toString() ?? '';
-          final draft = _documents.putIfAbsent(id, () => _DocumentDraft(id));
-          final required = requirement['required'] == true;
-          final locked = draft.approved && !draft.renewalRequested;
-          final tone = reviewColor(draft);
-
-          return Padding(
+        if (!focused)
+          DriverDocumentsSummaryBar(
+            approved: approvedCount,
+            total: source.length,
+          ),
+        ...source.map(
+          (requirement) => Padding(
             padding: const EdgeInsets.only(bottom: 12),
-            child: Container(
-              padding: const EdgeInsets.all(15),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: draft.rejected
-                      ? Theme.of(context).colorScheme.error.withValues(alpha: .55)
-                      : locked
-                          ? Theme.of(context).colorScheme.primary.withValues(alpha: .5)
-                          : Theme.of(context).dividerColor.withValues(alpha: .55),
-                ),
-                color: locked
-                    ? Theme.of(context).colorScheme.primaryContainer
-                        .withValues(alpha: .28)
-                    : draft.rejected
-                        ? Theme.of(context).colorScheme.errorContainer
-                            .withValues(alpha: .25)
-                        : Theme.of(context).colorScheme.surface,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      CircleAvatar(
-                        backgroundColor: tone.withValues(alpha: .12),
-                        child: Icon(
-                          locked
-                              ? Icons.verified_rounded
-                              : draft.rejected
-                                  ? Icons.error_outline_rounded
-                                  : Icons.badge_outlined,
-                          color: tone,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              _text(requirement['label'], 'Documento'),
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                            if (_text(requirement['description']).isNotEmpty)
-                              Text(
-                                _text(requirement['description']),
-                                style: TextStyle(
-                                  color: Theme.of(context)
-                                      .colorScheme
-                                      .onSurfaceVariant,
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                      if (required)
-                        const Chip(label: Text('Obligatorio')),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Icon(Icons.circle, size: 8, color: tone),
-                      const SizedBox(width: 6),
-                      Text(
-                        reviewLabel(draft),
-                        style: TextStyle(
-                          color: tone,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ],
-                  ),
-                  if (draft.rejected && draft.rejectionReason.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(10),
-                      decoration: BoxDecoration(
-                        color: Theme.of(context).colorScheme.errorContainer,
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(
-                        'Motivo: ' + draft.rejectionReason,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.onErrorContainer,
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (locked) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      'Este documento ya fue aprobado. No necesitas volver a cargarlo.',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurface,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                  if (requirement['require_number'] == true) ...[
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: draft.number,
-                      readOnly: locked,
-                      onChanged: locked
-                          ? null
-                          : (_) {
-                              draft.dirty = true;
-                            },
-                      decoration: InputDecoration(
-                        labelText: 'Número del documento',
-                        helperText: locked ? 'Aprobado · solo lectura' : null,
-                      ),
-                    ),
-                  ],
-                  if (draft.approved && _mayRenew(draft, requirement) &&
-                      !draft.renewalRequested) ...[
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('Renovar documento'),
-                      onPressed: saving ? null : () => setState(() {
-                        draft.renewalRequested = true;
-                        draft.dirty = true;
-                      }),
-                    ),
-                  ],
-                  if (draft.renewalRequested) ...[
-                    const SizedBox(height: 6),
-                    const Text(
-                      'Para renovar, elige la nueva fecha y reemplaza al '
-                      'menos una fotografía. La renovación quedará en revisión.',
-                    ),
-                  ],
-                  if (_needsExpiry(requirement) ||
-                      draft.expiryDate != null) ...[
-                    const SizedBox(height: 12),
-                    Builder(builder: (context) {
-                      final expiry = draft.expiryDate;
-                      final now = DateTime.now();
-                      final days = expiry == null ? null
-                          : DateTime(expiry.year,expiry.month,expiry.day)
-                          .difference(DateTime(now.year,now.month,now.day))
-                          .inDays;
-                      final warning = days == null
-                          ? Theme.of(context).colorScheme.primary
-                          : days < 0 ? const Color(0xFFB42318)
-                          : days <= 30 ? const Color(0xFFB54708)
-                          : const Color(0xFF067647);
-                      return OutlinedButton.icon(
-                        onPressed: saving || locked ? null
-                            : () => _chooseDocumentExpiry(draft),
-                        icon: Icon(days != null && days < 0
-                            ? Icons.error_rounded
-                            : Icons.event_available_outlined),
-                        label: Text(expiry == null
-                            ? 'Seleccionar vencimiento'
-                            : days! < 0
-                              ? 'Vencido: ${expiry.day}/${expiry.month}/${expiry.year}'
-                              : days <= 30
-                                ? 'Vence en $days días · ${expiry.day}/${expiry.month}/${expiry.year}'
-                                : 'Vence: ${expiry.day}/${expiry.month}/${expiry.year}'),
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: warning,
-                        ),
-                      );
-                    }),
-                  ],
-                  const SizedBox(height: 10),
-                  Column(
-                    children: [
-                      if (requirement['require_front'] == true)
-                        _documentSlotRow(requirement, draft, 'front', 'Frente',
-                            Icons.credit_card_rounded, locked),
-                      if (requirement['require_back'] == true)
-                        _documentSlotRow(requirement, draft, 'back', 'Reverso',
-                            Icons.flip_to_back_rounded, locked),
-                      if (requirement['require_selfie'] == true)
-                        _documentSlotRow(
-                            requirement,
-                            draft,
-                            'selfie',
-                            'Selfie',
-                            Icons.face_retouching_natural_rounded,
-                            locked),
-                    ],
-                  ),
-                  if (requirement['require_selfie'] == true) ...[
-                    const SizedBox(height: 10),
-                    const _InfoLine(
-                      icon: Icons.security_rounded,
-                      text: 'La selfie queda preparada para comparar el rostro con el documento.',
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          );
-        }),
+            child: _documentForm(requirement, source),
+          ),
+        ),
       ],
     );
   }
@@ -2144,9 +2166,9 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   }
 
   Future<void> _saveFocusedDocuments() async {
-    final extra =
-        requirements.where((row) => !_identityRequirement(row)).toList();
+    final extra = _focusedTargets();
     final docs = <Map<String, dynamic>>[];
+    String? profileMirror;
 
     for (final requirement in extra) {
       final id = requirement['id']?.toString();
@@ -2155,7 +2177,6 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       final label = _text(requirement['label'], 'Documento');
 
       // Approved documents are immutable from the driver's correction flow.
-      // They remain valid while another document is being corrected.
       if (draft.approved && !draft.renewalRequested) continue;
 
       if (draft.rejected && !draft.dirty) {
@@ -2174,39 +2195,14 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         _snack('Renueva al menos una fotografía de $label para enviar.');
         return;
       }
-      if (requirement['required'] == true) {
-        if (requirement['require_number'] == true &&
-            draft.number.text.trim().isEmpty) {
-          _snack('Completa el número de ' + label + '.');
-          return;
-        }
-        if (requirement['require_front'] == true &&
-            draft.frontPath?.isNotEmpty != true) {
-          _snack('Sube el frente de ' + label + '.');
-          return;
-        }
-        if (requirement['require_back'] == true &&
-            draft.backPath?.isNotEmpty != true) {
-          _snack('Sube el reverso de ' + label + '.');
-          return;
-        }
-        if (requirement['require_selfie'] == true &&
-            draft.selfiePath?.isNotEmpty != true) {
-          _snack('Toma la selfie solicitada para ' + label + '.');
-          return;
-        }
-        if (_needsExpiry(requirement) &&
-            draft.expiryDate == null) {
-          _snack('Indica la fecha de vencimiento de ' + label + '.');
-          return;
-        }
+      if (!_requirementComplete(requirement, draft)) {
+        _snack('Completa todos los datos y fotos de ' + label + '.');
+        return;
       }
-
-      final hasAnyValue = draft.number.text.trim().isNotEmpty ||
-          draft.frontPath?.isNotEmpty == true ||
-          draft.backPath?.isNotEmpty == true ||
-          draft.selfiePath?.isNotEmpty == true;
-      if (!hasAnyValue && requirement['required'] != true) continue;
+      if (_identityRequirement(requirement) &&
+          draft.profileMirrorPath?.isNotEmpty == true) {
+        profileMirror = draft.profileMirrorPath;
+      }
 
       docs.add({
         'requirement_id': id,
@@ -2229,6 +2225,14 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
 
     setState(() => saving = true);
     try {
+      if (profileMirror != null) {
+        // La foto de perfil es la misma imagen del carné: se guarda primero en
+        // su lugar para que el expediente no la deje como foto de perfil.
+        await supabase.rpc(
+          'update_my_driver_profile_photo_for_review',
+          params: {'p_profile_photo_path': profileMirror},
+        );
+      }
       final result = await supabase.rpc(
         'update_my_driver_documents_for_review',
         params: {'p_documents': docs},
@@ -2260,7 +2264,10 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       case 'vehicle':
         return 'Datos del vehículo';
       case 'documents':
-        return 'Documentos adicionales';
+        final targets = _focusedTargets();
+        return targets.length == 1
+            ? _text(targets.first['label'], 'Documento')
+            : 'Vehículo y documentos';
       default:
         return 'Vehículo y documentos';
     }
@@ -2286,13 +2293,39 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   Widget? _focusedFooter() {
     VoidCallback? action;
     String label = 'Guardar';
+    var enabled = true;
     switch (widget.focusSection) {
       case 'location':
         action = _saveFocusedLocation;
         label = 'Guardar y enviar a revisión';
         break;
       case 'identity':
-        return null;
+      case 'documents':
+        final targets = _focusedTargets();
+        if (targets.isEmpty) return null;
+        var editable = false;
+        var complete = true;
+        var changed = false;
+        for (final requirement in targets) {
+          final id = requirement['id']?.toString() ?? '';
+          final draft = _documents[id] ?? _DocumentDraft(id);
+          if (draft.approved && !draft.renewalRequested) continue;
+          editable = true;
+          if (!_requirementComplete(requirement, draft)) complete = false;
+          if (draft.dirty) changed = true;
+        }
+        final pendingOnly = targets.every((requirement) {
+          final draft = _documents[requirement['id']?.toString() ?? ''];
+          return draft != null &&
+              (draft.approved || draft.pending) &&
+              !draft.dirty &&
+              !draft.renewalRequested;
+        });
+        if (!editable || pendingOnly) return null;
+        action = _saveFocusedDocuments;
+        label = 'Guardar documentos';
+        enabled = complete && changed;
+        break;
       case 'profile':
         action = _saveFocusedProfilePhoto;
         label = 'Guardar foto de perfil';
@@ -2300,10 +2333,6 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       case 'vehicle':
         action = _saveFocusedVehicle;
         label = 'Guardar vehículo';
-        break;
-      case 'documents':
-        action = _saveFocusedDocuments;
-        label = 'Guardar documentos';
         break;
       default:
         return null;
@@ -2322,7 +2351,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
           ),
         ),
         child: FilledButton.icon(
-          onPressed: saving ? null : action,
+          onPressed: saving || !enabled ? null : action,
           icon: saving
               ? const SizedBox.square(
                   dimension: 18,
@@ -2637,7 +2666,11 @@ class _DriverVehicleDocumentsPageState
     }
   }
 
-  Future<void> _openSection(String section, {int step = 0}) async {
+  Future<void> _openSection(
+    String section, {
+    int step = 0,
+    String? requirementId,
+  }) async {
     await Navigator.push(
       context,
       MaterialPageRoute(
@@ -2647,17 +2680,8 @@ class _DriverVehicleDocumentsPageState
           webRegistrationMode: widget.webReviewMode,
           initialStep: step,
           focusSection: section,
+          focusRequirementId: requirementId,
         ),
-      ),
-    );
-    if (mounted) _reload();
-  }
-
-  Future<void> _openCorrection([String? slot, String? section]) async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => DriverKycCorrectionPage(focusSlot: slot, section: section),
       ),
     );
     if (mounted) _reload();
@@ -2679,121 +2703,6 @@ class _DriverVehicleDocumentsPageState
     ];
     return identityTokens.any(
       (token) => code.contains(token) || label.contains(token) || type.contains(token),
-    );
-  }
-
-  bool _documentComplete(
-    Map<String, dynamic> requirement,
-    Map<String, dynamic>? document,
-  ) {
-    if (document == null) return false;
-    final status = _value(document['status']).toLowerCase();
-    if (status != 'verified' && status != 'approved') return false;
-    if (requirement['require_number'] == true &&
-        _value(document['document_number']).isEmpty) {
-      return false;
-    }
-    if (requirement['require_front'] == true &&
-        _value(document['front_object_path']).isEmpty) {
-      return false;
-    }
-    if (requirement['require_back'] == true &&
-        _value(document['back_object_path']).isEmpty) {
-      return false;
-    }
-    if (requirement['require_selfie'] == true &&
-        _value(document['selfie_object_path']).isEmpty) {
-      return false;
-    }
-    return true;
-  }
-
-  Color _statusColor(BuildContext context, String status) {
-    final normalized = status.toLowerCase();
-    if (normalized.contains('verificado') ||
-        normalized.contains('completo') ||
-        normalized.contains('registrado') ||
-        normalized.contains('registrada')) {
-      return const Color(0xFF067647);
-    }
-    if (normalized.contains('rechaz')) return const Color(0xFFB42318);
-    if (normalized.contains('revisión') ||
-        normalized.contains('procesando') ||
-        normalized.contains('pendiente')) {
-      return const Color(0xFFB54708);
-    }
-    return Theme.of(context).colorScheme.primary;
-  }
-
-  Widget _summaryCard({
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required String status,
-    required String actionLabel,
-    required VoidCallback onTap,
-  }) {
-    final color = _statusColor(context, status);
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 14, 10, 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            CircleAvatar(
-              backgroundColor: color.withValues(alpha: .12),
-              foregroundColor: color,
-              child: Icon(icon),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      height: 1.3,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(Icons.circle, size: 8, color: color),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          status,
-                          style: TextStyle(
-                            color: color,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            TextButton(
-              onPressed: onTap,
-              child: Text(actionLabel),
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -2871,46 +2780,43 @@ class _DriverVehicleDocumentsPageState
           String partStatus(String slot) =>
               _value(_asMap(reviewParts[slot])['status']).toLowerCase();
 
-          final identitySlots = <String>['front', 'back', 'selfie'];
-          final identityRejected = identitySlots
-              .where((slot) => partStatus(slot) == 'rejected')
-              .toList();
-          final identityPending = identitySlots
-              .where((slot) {
-                final status = partStatus(slot);
-                return status.isNotEmpty && status != 'approved' && status != 'rejected';
-              })
-              .toList();
+          // La foto de perfil y la fotografía facial son la misma foto: un
+          // solo estado.
+          final faceState = manualDocument.isEmpty
+              ? DriverDocState.missing
+              : driverFaceReviewState(
+                  selfieStatus: partStatus('selfie').isEmpty
+                      ? 'pending'
+                      : partStatus('selfie'),
+                  profilePart: reviewParts['profile'],
+                  currentProfilePath: profilePhotoPath,
+                );
+          final frontState = partStatus('front');
+          final backState = partStatus('back');
+          final identityRejected = <String>[
+            if (frontState == 'rejected') 'frente',
+            if (backState == 'rejected') 'reverso',
+            if (faceState == DriverDocState.rejected) 'foto de perfil',
+          ];
           final identityVerified = manualStatus == 'verified' &&
               (reviewParts.isEmpty ||
-                  identitySlots.every((slot) => partStatus(slot) == 'approved'));
-
-          String slotLabel(String slot) => switch (slot) {
-                'front' => 'frente del carné',
-                'back' => 'reverso del carné',
-                'selfie' => 'fotografía facial',
-                _ => slot,
-              };
-
-          final identityStatus = manualDocument.isEmpty
-              ? 'Falta enviar documentos'
+                  (frontState == 'approved' &&
+                      backState == 'approved' &&
+                      faceState == DriverDocState.approved));
+          final identityState = manualDocument.isEmpty
+              ? DriverDocState.missing
               : identityRejected.isNotEmpty
-                  ? 'Rechazado: ' +
-                      identityRejected.map(slotLabel).join(', ')
-                  : identityPending.isNotEmpty || !identityVerified
-                      ? 'Documentos pendientes de revisión'
-                      : 'Identidad aprobada';
-
-          final profilePart = _asMap(reviewParts['profile']);
-          final profileReviewStatus = _value(profilePart['status']).toLowerCase();
-          final profileReason = _value(profilePart['reason']);
-          final profileStatus = profilePhotoPath.isEmpty
-              ? 'Falta completar'
-              : profileReviewStatus == 'approved'
-                  ? 'Foto de perfil aprobada'
-                  : profileReviewStatus == 'rejected'
-                      ? 'Foto de perfil rechazada'
-                      : 'Foto de perfil en revisión';
+                  ? DriverDocState.rejected
+                  : identityVerified
+                      ? DriverDocState.approved
+                      : DriverDocState.pending;
+          final identityStatus = identityState == DriverDocState.missing
+              ? 'Falta enviar documentos'
+              : identityState == DriverDocState.rejected
+                  ? 'Rechazado: ${identityRejected.join(', ')}'
+                  : identityState == DriverDocState.approved
+                      ? 'Identidad aprobada'
+                      : 'En revisión';
 
           final vehicleBrand = _value(vehicle['brand']);
           final vehicleModel = _value(vehicle['model']);
@@ -2934,7 +2840,7 @@ class _DriverVehicleDocumentsPageState
                 ].where((e) => e.isNotEmpty).join(' · ')
               : 'No tenemos datos de tu vehículo. Rellénalo ahora.';
 
-          final extraRequirements = requirements
+          final zoneRequirements = requirements
               .where((row) => !_isIdentityRequirement(row))
               .toList();
           final documentsByRequirement = <String, Map<String, dynamic>>{
@@ -2942,17 +2848,6 @@ class _DriverVehicleDocumentsPageState
               if (_value(row['requirement_id']).isNotEmpty)
                 _value(row['requirement_id']): row,
           };
-          final requiredExtra = extraRequirements
-              .where((row) => row['required'] == true)
-              .toList();
-          final completedExtra = requiredExtra
-              .where(
-                (row) => _documentComplete(
-                  row,
-                  documentsByRequirement[_value(row['id'])],
-                ),
-              )
-              .length;
 
           final zoneLabel = [
             _value(profile['city']),
@@ -3006,7 +2901,7 @@ class _DriverVehicleDocumentsPageState
                   ),
                   const SizedBox(height: 12),
                 ],
-                _summaryCard(
+                DriverSummaryCard(
                   icon: Icons.public_rounded,
                   title: 'País y zona',
                   subtitle: zoneLabel.isEmpty
@@ -3016,80 +2911,21 @@ class _DriverVehicleDocumentsPageState
                       _value(profile['approval_status']).toLowerCase() == 'pending'
                           ? 'Los cambios de zona requieren revisión'
                           : 'Zona registrada',
+                  statusColor: Theme.of(context).colorScheme.primary,
                   actionLabel: 'Cambiar',
                   onTap: () => _openSection('location', step: 0),
                 ),
-                _summaryCard(
+                DriverSummaryCard(
+                  key: const ValueKey('identity-card'),
                   icon: Icons.badge_outlined,
                   title: 'Documento de identidad',
-                  subtitle: identityRejected.isNotEmpty
-                      ? 'Corrige únicamente ' +
-                          identityRejected.map(slotLabel).join(' y ') +
-                          '. Lo aprobado permanece válido.'
-                      : identityVerified
-                          ? 'Frente, reverso y fotografía facial están aprobados.'
-                          : manualDocument.isEmpty
-                              ? 'Todavía no se guardó tu carné. Abre Verificar para enviar frente, reverso y fotografía facial a revisión.'
-                              : 'Tu carné está en revisión. No vuelvas a cargar partes que ya estén aprobadas.',
+                  subtitle: 'Frente, reverso y foto de perfil.',
                   status: identityStatus,
-                  actionLabel: manualDocument.isEmpty
-                      ? 'Verificar'
-                      : identityRejected.isNotEmpty
-                          ? 'Corregir'
-                          : 'Revisar',
-                  onTap: manualDocument.isEmpty
-                      ? () => _openSection('identity', step: 1)
-                      : () => _openCorrection(
-                            identityRejected.isEmpty
-                                ? null
-                                : identityRejected.first,
-                            'identity',
-                          ),
+                  statusColor: driverDocStateColor(identityState),
+                  actionLabel: driverDocActionLabel(identityState),
+                  onTap: () => _openSection('identity', step: 1),
                 ),
-                _summaryCard(
-                  icon: Icons.account_circle_outlined,
-                  title: 'Foto de perfil',
-                  subtitle: profileReviewStatus == 'rejected'
-                      ? (profileReason.isEmpty
-                          ? 'Tu foto de perfil necesita una nueva revisión. Sube otra fotografía.'
-                          : 'Motivo: ' + profileReason)
-                      : profileReviewStatus == 'approved'
-                          ? 'Tu foto de perfil fue aprobada. No necesitas volver a cargarla.'
-                          : profilePhotoPath.isEmpty
-                              ? 'Todavía falta cargar tu foto de perfil.'
-                              : 'Tu foto de perfil está esperando revisión.',
-                  status: profileStatus,
-                  actionLabel: profilePhotoPath.isEmpty
-                      ? 'Completar'
-                      : profileReviewStatus == 'rejected'
-                          ? 'Corregir'
-                          : 'Revisar',
-                  onTap: profilePhotoPath.isEmpty ||
-                          (manualDocument.isEmpty &&
-                              profileReviewStatus == 'rejected')
-                      ? () => _openSection('profile', step: 1)
-                      : manualDocument.isEmpty
-                          ? () => showDialog<void>(
-                                context: context,
-                                builder: (_) => AlertDialog(
-                                  title: const Text('Foto de perfil'),
-                                  content: Text(profileReviewStatus == 'approved'
-                                      ? 'Tu fotografía está aprobada y guardada. '
-                                        'No tienes que volver a subirla.'
-                                      : 'Tu fotografía ya está guardada y '
-                                        'esperando revisión. No necesitas repetir '
-                                        'la carga de tu documento.'),
-                                  actions: [
-                                    TextButton(
-                                      onPressed: () => Navigator.pop(context),
-                                      child: const Text('Entendido'),
-                                    ),
-                                  ],
-                                ),
-                              )
-                          : () => _openCorrection('profile', 'profile'),
-                ),
-                _summaryCard(
+                DriverSummaryCard(
                   icon: Icons.directions_car_outlined,
                   title: 'Datos del vehículo',
                   subtitle: vehicleDescription,
@@ -3098,50 +2934,21 @@ class _DriverVehicleDocumentsPageState
                       : hasVehicle
                           ? 'Faltan datos del vehículo'
                           : 'Sin vehículo registrado',
+                  statusColor: vehicleComplete
+                      ? const Color(0xFF067647)
+                      : Theme.of(context).colorScheme.primary,
                   actionLabel: hasVehicle ? 'Editar' : 'Rellenar ahora',
                   onTap: () => _openSection('vehicle', step: 2),
                 ),
-                if (extraRequirements.isNotEmpty)
-                  Builder(
-                    builder: (context) {
-                      final rejectedNames = requiredExtra.where((row) {
-                        final doc = documentsByRequirement[_value(row['id'])];
-                        return _value(doc?['status']).toLowerCase() == 'rejected';
-                      }).map((row) => _value(row['label'])).where((e) => e.isNotEmpty).toList();
-                      final pendingNames = requiredExtra.where((row) {
-                        final doc = documentsByRequirement[_value(row['id'])];
-                        final status = _value(doc?['status']).toLowerCase();
-                        return status == 'pending';
-                      }).map((row) => _value(row['label'])).where((e) => e.isNotEmpty).toList();
-
-                      final allApproved = requiredExtra.isEmpty ||
-                          completedExtra == requiredExtra.length;
-                      final detail = rejectedNames.isNotEmpty
-                          ? 'Rechazado: ' + rejectedNames.join(', ') +
-                              '. Corrige solo ese documento.'
-                          : pendingNames.isNotEmpty
-                              ? 'En revisión: ' + pendingNames.join(', ') + '.'
-                              : requiredExtra.isEmpty
-                                  ? 'Tu ciudad tiene documentos opcionales que puedes revisar.'
-                                  : completedExtra.toString() +
-                                      ' de ' +
-                                      requiredExtra.length.toString() +
-                                      ' requisito(s) obligatorio(s) aprobados.';
-
-                      return _summaryCard(
-                        icon: Icons.description_outlined,
-                        title: 'Documentos adicionales',
-                        subtitle: detail,
-                        status: rejectedNames.isNotEmpty
-                            ? 'Hay documentos rechazados'
-                            : allApproved
-                                ? 'Documentos aprobados'
-                                : 'Faltan o están en revisión',
-                        actionLabel: rejectedNames.isNotEmpty ? 'Corregir' : 'Revisar',
-                        onTap: () => _openSection('documents', step: 3),
-                      );
-                    },
+                DriverZoneDocumentCards(
+                  requirements: zoneRequirements,
+                  documentsByRequirement: documentsByRequirement,
+                  onOpen: (requirement) => _openSection(
+                    'documents',
+                    step: 3,
+                    requirementId: _value(requirement['id']),
                   ),
+                ),
               ],
             ),
           );
@@ -3165,6 +2972,8 @@ class _DocumentDraft {
   String? originalFrontPath;
   String? originalBackPath;
   String? originalSelfiePath;
+  // Misma imagen de la foto de perfil, subida a la carpeta de perfil.
+  String? profileMirrorPath;
   DateTime? expiryDate;
 
   // Una foto cargada no equivale a una foto aprobada.
