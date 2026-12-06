@@ -11,6 +11,7 @@ import 'driver_background_location.dart';
 import 'friendly_app_error.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
+import 'document_read_card.dart';
 import 'face_pilot_card.dart';
 import 'services/express_service.dart';
 
@@ -238,7 +239,7 @@ class _DriverPermissionsPageState extends State<DriverPermissionsPage>
                   enabled: _facePilotEnabled,
                   previewMode: ExpressRuntimeChannel.previewMode,
                 ))
-                  const FacePilotCard(),
+                  ...const [FacePilotCard(), DocumentReadCard()],
               ],
             ),
     );
