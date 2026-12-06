@@ -164,7 +164,7 @@ void main() {
 
   group('función de borde', () {
     test('copias idénticas del código compartido con el piloto', () {
-      for (final f in ['document_logic.mjs', 'image_prep.ts']) {
+      for (final f in ['document_logic.mjs', 'image_prep.ts', 'face_geometry.mjs']) {
         expect(File('supabase/functions/document-review-run/$f').readAsStringSync(),
             File('supabase/functions/document-read-pilot/$f').readAsStringSync(), reason: f);
       }
