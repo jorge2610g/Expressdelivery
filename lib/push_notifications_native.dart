@@ -9,6 +9,7 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:video_player/video_player.dart';
 
 import 'core/account_device_cache.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -900,22 +901,49 @@ Future<void> disablePushNotifications(String accessToken) async {
   } catch (_) {}
 }
 
+VideoPlayerController? _alertPlayer;
+int _alertGeneration = 0;
+
+/// Sonido de marca de Express con la app abierta. `SystemSound.click` depende
+/// del ajuste «sonidos al tocar» y suele quedar mudo; por eso se reproduce el
+/// audio propio (bucle para la oferta del conductor, una vez para el aviso corto).
+Future<void> _playExpressAlertAudio(int generation, bool shortNotice) async {
+  final controller = VideoPlayerController.asset(
+    shortNotice
+        ? 'assets/sounds/express_aviso.wav'
+        : 'assets/sounds/express_oferta.wav',
+  );
+  try {
+    await controller.initialize();
+    if (generation != _alertGeneration) {
+      await controller.dispose();
+      return;
+    }
+    _alertPlayer = controller;
+    await controller.setLooping(!shortNotice);
+    await controller.setVolume(1.0);
+    await controller.play();
+  } catch (_) {
+    if (identical(_alertPlayer, controller)) _alertPlayer = null;
+    try {
+      await controller.dispose();
+    } catch (_) {}
+    if (generation == _alertGeneration) {
+      unawaited(SystemSound.play(SystemSoundType.click));
+    }
+  }
+}
+
 void startExpressAlertSound({int durationSeconds = 15}) {
   stopExpressAlertSound();
-  final seconds = durationSeconds.clamp(1, 15);
+  final seconds = durationSeconds.clamp(1, 30);
+  final generation = _alertGeneration;
 
-  void pulse() {
-    // SystemSoundType.alert puede quedar mudo en varios dispositivos Android.
-    // El click sí está soportado por el canal de sonidos del sistema; sumamos
-    // vibración corta para que el conductor note la solicitud con la app abierta.
-    unawaited(SystemSound.play(SystemSoundType.click));
-    unawaited(HapticFeedback.mediumImpact());
-  }
-
-  pulse();
+  unawaited(HapticFeedback.mediumImpact());
+  unawaited(_playExpressAlertAudio(generation, seconds <= 3));
   _alertTimer = Timer.periodic(
     const Duration(milliseconds: 900),
-    (_) => pulse(),
+    (_) => unawaited(HapticFeedback.mediumImpact()),
   );
   _alertStopTimer = Timer(
     Duration(seconds: seconds),
@@ -924,10 +952,21 @@ void startExpressAlertSound({int durationSeconds = 15}) {
 }
 
 void stopExpressAlertSound() {
+  _alertGeneration++;
   _alertTimer?.cancel();
   _alertTimer = null;
   _alertStopTimer?.cancel();
   _alertStopTimer = null;
+  final player = _alertPlayer;
+  _alertPlayer = null;
+  if (player != null) {
+    unawaited(() async {
+      try {
+        await player.pause();
+        await player.dispose();
+      } catch (_) {}
+    }());
+  }
 }
 
 Stream<String> expressForegroundPushEvents() {
