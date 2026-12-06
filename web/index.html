@@ -31,6 +31,12 @@
   <script>
     window.expressVectorMap = (function () {
       var GL = 'https://api.mapbox.com/mapbox-gl-js/v3.9.4/';
+      // El logo y los créditos de Mapbox los dibuja la app (ExpressMapAttribution)
+      // dentro del mapa, debajo de las tarjetas; los del lienzo GL quedaban
+      // por encima de ellas.
+      var hide = document.createElement('style');
+      hide.textContent = '.mapboxgl-ctrl-logo,.mapboxgl-ctrl-bottom-left,.mapboxgl-ctrl-bottom-right{display:none!important}';
+      document.head.appendChild(hide);
       var loading = null;
       var maps = new WeakMap();
       function load() {
@@ -58,10 +64,18 @@
             mapboxgl.accessToken = token;
             var map = new mapboxgl.Map({
               container: el, style: style(dark), center: [entry.cam[0], entry.cam[1]],
-              zoom: entry.cam[2], interactive: false, attributionControl: true,
+              zoom: entry.cam[2], interactive: false, attributionControl: false,
               fadeDuration: 0, trackResize: true
             });
             entry.map = map;
+            // Mapbox GL solo escucha el tamaño de la ventana, no el del
+            // contenedor: sin esto el mapa queda recortado al tamaño inicial.
+            if (window.ResizeObserver) {
+              entry.ro = new ResizeObserver(function () {
+                try { map.resize(); } catch (e) {}
+              });
+              entry.ro.observe(el);
+            }
             var done = false;
             map.on('idle', function () {
               if (done) return; done = true;
@@ -82,6 +96,7 @@
         },
         destroy: function (el) {
           var entry = maps.get(el); maps.delete(el);
+          if (entry && entry.ro) { try { entry.ro.disconnect(); } catch (e) {} }
           if (entry && entry.map) { try { entry.map.remove(); } catch (e) {} }
         }
       };
