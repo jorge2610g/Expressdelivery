@@ -18,12 +18,16 @@ typedef FacePilotPicker = Future<Uint8List?> Function({required bool selfie});
 /// Resultado simple para mostrar al equipo.
 class FacePilotOutcome {
   const FacePilotOutcome({
+    this.noFace = false,
+    this.stored = false,
     this.isLive,
     this.similarityPercent,
     this.decision,
     this.error,
   });
 
+  final bool noFace;
+  final bool stored;
   final bool? isLive;
   final double? similarityPercent;
   final String? decision;
@@ -42,6 +46,19 @@ class FacePilotOutcome {
   }
 }
 
+/// Prueba con las fotos ya guardadas (carnet guardado y foto de perfil).
+FacePilotOutcome facePilotStoredOutcome(Map<String, dynamic> data) {
+  if (data['ok'] != true) {
+    return FacePilotOutcome(error: facePilotErrorMessage(data), stored: true);
+  }
+  final sim = data['similarity_percent'];
+  return FacePilotOutcome(
+    stored: true,
+    noFace: data['no_face_detected'] == true,
+    similarityPercent: sim is num ? sim.toDouble() : null,
+  );
+}
+
 String facePilotErrorMessage(Map<String, dynamic> data) {
   switch (data['error']?.toString()) {
     case 'monthly_cap':
@@ -54,6 +71,12 @@ String facePilotErrorMessage(Map<String, dynamic> data) {
       return 'Las fotos deben ser JPG o PNG.';
     case 'image_too_large':
       return 'Cada foto debe pesar menos de 4 MB.';
+    case 'missing_photos':
+      return 'No tienes guardados el carnet y la foto de perfil.';
+    case 'same_image':
+      return 'El carnet guardado y la foto de perfil son el mismo archivo.';
+    case 'unsupported_format':
+      return 'Una de las fotos guardadas no es JPG o PNG.';
     case 'not_configured':
       return 'La prueba todavía no está lista.';
     case 'disabled':
@@ -76,9 +99,15 @@ String facePilotDecisionLabel(String? decision) {
 
 /// Tarjeta mínima del piloto: selfie con la cámara + foto del carnet.
 class FacePilotCard extends StatefulWidget {
-  const FacePilotCard({super.key, this.invoker, this.picker});
+  const FacePilotCard({
+    super.key,
+    this.invoker,
+    this.picker,
+    this.storedInvoker,
+  });
 
   final FacePilotInvoker? invoker;
+  final FacePilotInvoker? storedInvoker;
   final FacePilotPicker? picker;
 
   @override
@@ -119,6 +148,48 @@ class _FacePilotCardState extends State<FacePilotCard> {
       if (e.status == 503) return {'ok': false, 'error': 'not_configured'};
       return <String, dynamic>{};
     }
+  }
+
+  Future<void> _compareStored() async {
+    if (_busy) return;
+    setState(() {
+      _busy = true;
+      _outcome = null;
+    });
+    FacePilotOutcome outcome;
+    try {
+      final custom = widget.storedInvoker;
+      Map<String, dynamic> data;
+      if (custom != null) {
+        data = await custom(const {});
+      } else {
+        try {
+          final response = await supabase.functions.invoke(
+            'luxand-stored-photos-check',
+            body: const <String, dynamic>{},
+          );
+          data = response.data is Map
+              ? Map<String, dynamic>.from(response.data as Map)
+              : <String, dynamic>{};
+        } on FunctionException catch (e) {
+          data = e.details is Map
+              ? Map<String, dynamic>.from(e.details as Map)
+              : (e.status == 503
+                    ? {'ok': false, 'error': 'not_configured'}
+                    : <String, dynamic>{});
+        }
+      }
+      outcome = facePilotStoredOutcome(data);
+    } catch (_) {
+      outcome = const FacePilotOutcome(
+        error: 'No se pudo completar la prueba. Inténtalo otra vez.',
+      );
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _outcome = outcome;
+    });
   }
 
   Future<void> _take(bool selfie) async {
@@ -246,10 +317,27 @@ class _FacePilotCardState extends State<FacePilotCard> {
                     )
                   : const Text('Enviar'),
             ),
+            const SizedBox(height: 8),
+            OutlinedButton.icon(
+              key: const ValueKey('face-pilot-stored'),
+              onPressed: _busy ? null : _compareStored,
+              icon: const Icon(Icons.compare_rounded),
+              label: const Text('Comparar mis fotos guardadas'),
+            ),
             if (o != null) ...[
               const SizedBox(height: 12),
               if (o.error != null)
                 Text(o.error!, key: const ValueKey('face-pilot-error'))
+              else if (o.noFace)
+                const Text(
+                  'No se detectó cara en una de las fotos guardadas (probablemente el carnet).',
+                  key: ValueKey('face-pilot-noface'),
+                )
+              else if (o.stored)
+                Text(
+                  'Carnet guardado vs foto de perfil: ${o.similarityPercent == null ? 'sin dato' : '${o.similarityPercent!.toStringAsFixed(o.similarityPercent! % 1 == 0 ? 0 : 1)} %'}',
+                  key: const ValueKey('face-pilot-stored-result'),
+                )
               else ...[
                 Text(
                   'Es una persona real: ${o.isLive == null ? 'sin dato' : (o.isLive! ? 'sí' : 'no')}',
