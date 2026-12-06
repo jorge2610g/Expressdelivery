@@ -1,0 +1,85 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:expressdelivery/driver_document_preview.dart';
+
+void main() {
+  test('solo las imágenes se previsualizan', () {
+    expect(isDriverDocumentImagePath('u/documents/a/front-1.jpg'), isTrue);
+    expect(isDriverDocumentImagePath('u/x/front-1.PNG'), isTrue);
+    expect(isDriverDocumentImagePath('u/x/front-1.webp'), isTrue);
+    expect(isDriverDocumentImagePath('u/x/licencia.pdf'), isFalse);
+    expect(isDriverDocumentImagePath(null), isFalse);
+  });
+
+  testWidgets('barra de resumen muestra aprobados y total', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(body: DriverDocumentsSummaryBar(approved: 1, total: 7)),
+    ));
+    expect(find.text('1 de 7 documentos aprobados'), findsOneWidget);
+    final bar = tester.widget<LinearProgressIndicator>(
+        find.byType(LinearProgressIndicator));
+    expect(bar.value, closeTo(1 / 7, 0.001));
+  });
+
+  testWidgets('miniatura de PDF muestra ícono de archivo', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: DriverDocumentThumbnail(
+          path: 'u/x/licencia.pdf',
+          emptyIcon: Icons.badge_outlined,
+        ),
+      ),
+    ));
+    expect(find.byIcon(Icons.insert_drive_file_outlined), findsOneWidget);
+  });
+
+  testWidgets('visor: tira de miniaturas, zoom y reemplazar', (tester) async {
+    var replaced = 0;
+    String? last;
+    final items = [
+      DriverDocumentPreviewItem(
+        title: 'Cédula de identidad · Frente',
+        path: 'u/a/front-1.jpg',
+        statusLabel: 'Aprobado',
+        statusColor: Colors.green,
+      ),
+      DriverDocumentPreviewItem(
+        title: 'Foto de perfil',
+        path: 'u/b/selfie-1.jpg',
+        statusLabel: 'Rechazado',
+        statusColor: Colors.red,
+        rejectionReason: 'la foto salió borrosa',
+        onReplace: () => replaced++,
+      ),
+    ];
+    await tester.pumpWidget(MaterialApp(
+      home: DriverDocumentPreviewPage(
+        items: items,
+        resolver: (p) async {
+          last = p;
+          return 'https://example.invalid/$p';
+        },
+      ),
+    ));
+    await tester.pump();
+    expect(find.text('Cédula de identidad · Frente'), findsOneWidget);
+    expect(find.text('100%'), findsOneWidget);
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    // Reemplazar está desactivado en el primero.
+    expect(
+      tester.widget<OutlinedButton>(find.widgetWithText(OutlinedButton, 'Reemplazar foto')).onPressed,
+      isNull,
+    );
+    await tester.tap(find.bySemanticsLabel('Foto de perfil'));
+    await tester.pump();
+    await tester.pump();
+    expect(last, 'u/b/selfie-1.jpg');
+    expect(find.text('Motivo: la foto salió borrosa'), findsOneWidget);
+    await tester.tap(find.byTooltip('Acercar'));
+    await tester.pump();
+    expect(find.text('150%'), findsOneWidget);
+    await tester.tap(find.text('Reemplazar foto'));
+    await tester.pumpAndSettle();
+    expect(replaced, 1);
+  });
+}

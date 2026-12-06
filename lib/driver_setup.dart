@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'driver_document_preview.dart';
 import 'driver_manual_identity_capture.dart';
 import 'driver_kyc_correction_page.dart';
 import 'driver_registration_status_watcher.dart';
@@ -1444,6 +1445,167 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     });
   }
 
+  String? _slotPath(_DocumentDraft draft, String slot) => switch (slot) {
+        'front' => draft.frontPath,
+        'back' => draft.backPath,
+        'selfie' => draft.selfiePath,
+        _ => null,
+      };
+
+  (String, Color) _slotLook(String status) {
+    return switch (status) {
+      'approved' => ('Aprobado', const Color(0xFF067647)),
+      'rejected' => ('Rechazado', const Color(0xFFB42318)),
+      'pending' => ('En revisión', const Color(0xFFB54708)),
+      'ready' => ('Por guardar', const Color(0xFFB54708)),
+      _ => ('Falta cargar', Theme.of(context).colorScheme.onSurfaceVariant),
+    };
+  }
+
+  bool _slotReplaceBlocked(
+    _DocumentDraft draft,
+    String slot,
+    bool locked,
+  ) =>
+      saving ||
+      locked ||
+      (draft.slotStatus(slot) == 'approved' && !draft.renewalRequested);
+
+  /// Archivos ya cargados, en el orden de la lista, para el visor.
+  List<(Map<String, dynamic>, String, DriverDocumentPreviewItem)>
+      _documentPreviewEntries() {
+    final out =
+        <(Map<String, dynamic>, String, DriverDocumentPreviewItem)>[];
+    for (final requirement in requirements) {
+      final id = requirement['id']?.toString() ?? '';
+      final draft = _documents[id];
+      if (draft == null) continue;
+      final locked = draft.approved && !draft.renewalRequested;
+      for (final entry in const [
+        ('front', 'Frente', 'require_front'),
+        ('back', 'Reverso', 'require_back'),
+        ('selfie', 'Selfie', 'require_selfie'),
+      ]) {
+        if (requirement[entry.$3] != true) continue;
+        final path = _slotPath(draft, entry.$1);
+        if (path == null || path.isEmpty) continue;
+        final look = _slotLook(draft.slotStatus(entry.$1));
+        final multi = [
+          requirement['require_front'],
+          requirement['require_back'],
+          requirement['require_selfie'],
+        ].where((v) => v == true).length > 1;
+        final label = _text(requirement['label'], 'Documento');
+        out.add((
+          requirement,
+          entry.$1,
+          DriverDocumentPreviewItem(
+            title: multi ? '$label · ${entry.$2}' : label,
+            path: path,
+            statusLabel: look.$1,
+            statusColor: look.$2,
+            rejectionReason: draft.slotStatus(entry.$1) == 'rejected'
+                ? draft.rejectionReason
+                : null,
+            onReplace: _slotReplaceBlocked(draft, entry.$1, locked)
+                ? null
+                : () => _pickDocument(requirement, entry.$1),
+          ),
+        ));
+      }
+    }
+    return out;
+  }
+
+  void _openDocumentPreview(String requirementId, String slot) {
+    final entries = _documentPreviewEntries();
+    final index = entries.indexWhere(
+      (e) => e.$1['id']?.toString() == requirementId && e.$2 == slot,
+    );
+    if (index < 0) return;
+    showDriverDocumentPreview(
+      context,
+      items: entries.map((e) => e.$3).toList(),
+      initialIndex: index,
+    );
+  }
+
+  Widget _documentSlotRow(
+    Map<String, dynamic> requirement,
+    _DocumentDraft draft,
+    String slot,
+    String label,
+    IconData icon,
+    bool locked,
+  ) {
+    final id = requirement['id']?.toString() ?? '';
+    final path = _slotPath(draft, slot);
+    final has = path != null && path.isNotEmpty;
+    final status = draft.slotStatus(slot);
+    final look = _slotLook(status);
+    final blocked = _slotReplaceBlocked(draft, slot, locked);
+    final rejected = status == 'rejected';
+    final actionLabel = !has
+        ? 'Subir foto'
+        : rejected
+            ? 'Subir de nuevo'
+            : 'Reemplazar';
+    final action = rejected || !has
+        ? FilledButton(
+            onPressed: blocked ? null : () => _pickDocument(requirement, slot),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              shape: const StadiumBorder(),
+            ),
+            child: Text(actionLabel),
+          )
+        : OutlinedButton(
+            onPressed: blocked ? null : () => _pickDocument(requirement, slot),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 44),
+              shape: const StadiumBorder(),
+            ),
+            child: Text(actionLabel),
+          );
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: has ? () => _openDocumentPreview(id, slot) : null,
+            child: DriverDocumentThumbnail(path: path, emptyIcon: icon),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(
+                  look.$1,
+                  style: TextStyle(
+                    color: look.$2,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (has)
+            TextButton(
+              onPressed: () => _openDocumentPreview(id, slot),
+              style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
+              child: const Text('Ver'),
+            ),
+          action,
+        ],
+      ),
+    );
+  }
+
   Widget _documentsStep() {
     if (requirements.isEmpty) {
       return const _HintCard(
@@ -1468,8 +1630,16 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       return scheme.onSurfaceVariant;
     }
 
+    final approvedCount = requirements
+        .where((r) => (_documents[r['id']?.toString() ?? '']?.approved) == true)
+        .length;
+
     return Column(
       children: [
+        DriverDocumentsSummaryBar(
+          approved: approvedCount,
+          total: requirements.length,
+        ),
         ...requirements.map((requirement) {
           final id = requirement['id']?.toString() ?? '';
           final draft = _documents.putIfAbsent(id, () => _DocumentDraft(id));
@@ -1656,37 +1826,22 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
                     }),
                   ],
                   const SizedBox(height: 10),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
+                  Column(
                     children: [
                       if (requirement['require_front'] == true)
-                        _DocButton(
-                          label: 'Frente',
-                          status: draft.slotStatus('front'),
-                          icon: Icons.credit_card_rounded,
-                          onPressed: saving || locked || (draft.slotStatus('front') == 'approved' && !draft.renewalRequested)
-                              ? null
-                              : () => _pickDocument(requirement, 'front'),
-                        ),
+                        _documentSlotRow(requirement, draft, 'front', 'Frente',
+                            Icons.credit_card_rounded, locked),
                       if (requirement['require_back'] == true)
-                        _DocButton(
-                          label: 'Reverso',
-                          status: draft.slotStatus('back'),
-                          icon: Icons.flip_to_back_rounded,
-                          onPressed: saving || locked || (draft.slotStatus('back') == 'approved' && !draft.renewalRequested)
-                              ? null
-                              : () => _pickDocument(requirement, 'back'),
-                        ),
+                        _documentSlotRow(requirement, draft, 'back', 'Reverso',
+                            Icons.flip_to_back_rounded, locked),
                       if (requirement['require_selfie'] == true)
-                        _DocButton(
-                          label: 'Selfie',
-                          status: draft.slotStatus('selfie'),
-                          icon: Icons.face_retouching_natural_rounded,
-                          onPressed: saving || locked || (draft.slotStatus('selfie') == 'approved' && !draft.renewalRequested)
-                              ? null
-                              : () => _pickDocument(requirement, 'selfie'),
-                        ),
+                        _documentSlotRow(
+                            requirement,
+                            draft,
+                            'selfie',
+                            'Selfie',
+                            Icons.face_retouching_natural_rounded,
+                            locked),
                     ],
                   ),
                   if (requirement['require_selfie'] == true) ...[
@@ -3192,56 +3347,6 @@ class _UploadTile extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _DocButton extends StatelessWidget {
-  final String label;
-  final String status;
-  final IconData icon;
-  final VoidCallback? onPressed;
-
-  const _DocButton({
-    required this.label,
-    required this.status,
-    required this.icon,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final approved = status == 'approved';
-    final rejected = status == 'rejected';
-    final waiting = status == 'pending' || status == 'ready';
-    final tone = approved
-        ? const Color(0xFF067647)
-        : rejected
-            ? const Color(0xFFB42318)
-            : waiting
-                ? const Color(0xFFB54708)
-                : Theme.of(context).colorScheme.primary;
-    final mark = approved
-        ? Icons.check_circle_rounded
-        : rejected
-            ? Icons.cancel_rounded
-            : waiting
-                ? Icons.schedule_rounded
-                : icon;
-    final suffix = approved
-        ? ' ✓'
-        : rejected
-            ? ' ✕ Rechazado'
-            : status == 'pending'
-                ? ' · En revisión'
-                : status == 'ready'
-                    ? ' · Por guardar'
-                    : ' · Falta cargar';
-    return OutlinedButton.icon(
-      onPressed: onPressed,
-      icon: Icon(mark, color: tone),
-      label: Text(label + suffix),
-      style: OutlinedButton.styleFrom(foregroundColor: tone),
     );
   }
 }
