@@ -49,6 +49,7 @@ flutter:
     - assets/branding/express_app_icon.png
     - assets/map_markers/
     - assets/social/
+    - assets/sounds/
 
 flutter_launcher_icons:
   android: true
