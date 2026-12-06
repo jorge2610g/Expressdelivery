@@ -19,6 +19,7 @@ import 'core/supabase_client.dart';
 import 'sales_advisor.dart';
 import 'driver_floating_offers.dart';
 import 'driver_setup.dart';
+import 'document_review_banner.dart';
 import 'driver_photo_reupload_banner.dart';
 import 'driver_kyc_correction_page.dart';
 import 'driver_subscription_page.dart';
@@ -2757,6 +2758,7 @@ class _ProfilePageState extends State<_ProfilePage> {
               const SizedBox(height: 14),
               if (widget.driver)
                 DriverPhotoReuploadBanner(service: widget.service),
+              if (widget.driver) const DocumentReviewBanner(),
               if (!kIsWeb || ExpressRuntimeChannel.webDriverModeAllowed)
               ListTile(
                 leading: const Icon(Icons.swap_horiz_rounded),

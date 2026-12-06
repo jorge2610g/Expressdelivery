@@ -1,3 +1,4 @@
+import 'document_review_service.dart';
 import 'whatsapp_verification_gate.dart';
 import 'express_offline_banner.dart';
 import 'extra_moto_trips.dart';
@@ -11911,6 +11912,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
           label: 'Abrir ajustes',
           onPressed: () => Geolocator.openAppSettings(),
         );
+      } else if (isDocumentReviewPendingError(e)) {
+        displayMessage = documentReviewOnlineBlockedText;
       } else if (normalized.contains('suspendido por irregularidad')) {
         displayMessage = rawMessage;
       } else if (normalized.contains('suscripci')) {
