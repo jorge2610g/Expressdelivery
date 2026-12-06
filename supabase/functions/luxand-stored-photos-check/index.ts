@@ -184,19 +184,24 @@ Deno.serve(async (request) => {
   let docCropped = false;
   let frontBytes: Uint8Array = front;
   let frontMime: 'image/jpeg' | 'image/png' = frontType;
-  const prepared = await prepareForDetection(front);
-  if (prepared) {
-    const cascade = await loadCascade();
+  try {
+    const prepared = await prepareForDetection(front);
+    if (prepared) {
+      const cascade = await loadCascade();
       const found = cascade ? findDocumentFace(prepared, cascade) : null;
-    docFaceFound = found !== null;
-    detectRaw = { found: docFaceFound, image: { w: prepared.width, h: prepared.height } };
-    if (found) {
-      const c = await cropToFace(prepared, found);
-      frontBytes = c.jpeg;
-      frontMime = 'image/jpeg';
-      docCropped = c.cropped;
-      cropRaw = { cropped: c.cropped, rot: c.rot, box: c.box, out: c.out };
+      docFaceFound = found !== null;
+      detectRaw = { found: docFaceFound, image: { w: prepared.width, h: prepared.height } };
+      if (found) {
+        const c = await cropToFace(prepared, found);
+        frontBytes = c.jpeg;
+        frontMime = 'image/jpeg';
+        docCropped = c.cropped;
+        cropRaw = { cropped: c.cropped, rot: c.rot, box: c.box, out: c.out };
+      }
     }
+  } catch {
+    // Si el recorte falla se compara el carnet entero (como antes).
+    detectRaw = { error: 'crop_failed' };
   }
 
   // 6) UNA llamada de similitud (cara1 = perfil, cara2 = carnet recortado, o entero si no se halló cara).

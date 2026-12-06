@@ -252,19 +252,24 @@ Deno.serve(async (request) => {
 
   // 6) Cara del carnet: detector local (gratis), recorte con margen y, si hace falta, se endereza.
   if (!errorText) {
-    const prepared = await prepareForDetection(document);
-    if (prepared) {
-      const cascade = await loadCascade();
-      const found = cascade ? findDocumentFace(prepared, cascade) : null;
-      docFaceFound = found !== null;
-      raws.local_detect = { found: docFaceFound, image: { w: prepared.width, h: prepared.height } };
-      if (found) {
-        const c = await cropToFace(prepared, found);
-        docBytes = c.jpeg;
-        docType = 'image/jpeg';
-        docCropped = c.cropped;
-        raws.crop = { cropped: c.cropped, rot: c.rot, box: c.box, out: c.out };
+    try {
+      const prepared = await prepareForDetection(document);
+      if (prepared) {
+        const cascade = await loadCascade();
+        const found = cascade ? findDocumentFace(prepared, cascade) : null;
+        docFaceFound = found !== null;
+        raws.local_detect = { found: docFaceFound, image: { w: prepared.width, h: prepared.height } };
+        if (found) {
+          const c = await cropToFace(prepared, found);
+          docBytes = c.jpeg;
+          docType = 'image/jpeg';
+          docCropped = c.cropped;
+          raws.crop = { cropped: c.cropped, rot: c.rot, box: c.box, out: c.out };
+        }
       }
+    } catch {
+      // Si el recorte falla se compara el carnet entero (como antes).
+      raws.local_detect = { error: 'crop_failed' };
     }
   }
 
