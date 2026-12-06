@@ -82,4 +82,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(replaced, 1);
   });
+
+  testWidgets('fila de documento: aprobado deshabilita Reemplazar', (tester) async {
+    var views = 0;
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: DriverDocumentSlotRow(
+          label: 'Frente del carné',
+          path: 'u/x/front.pdf',
+          emptyIcon: Icons.credit_card_rounded,
+          statusLabel: 'Aprobado',
+          statusColor: Colors.green,
+          actionLabel: 'Reemplazar',
+          primaryAction: false,
+          onAction: null,
+          onView: () => views++,
+        ),
+      ),
+    ));
+    expect(find.text('Frente del carné'), findsOneWidget);
+    expect(find.text('Aprobado'), findsOneWidget);
+    expect(
+        tester.widget<OutlinedButton>(find.byType(OutlinedButton)).onPressed,
+        isNull);
+    await tester.tap(find.text('Ver'));
+    expect(views, 1);
+  });
 }

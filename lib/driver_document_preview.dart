@@ -172,6 +172,94 @@ class _DriverDocumentThumbnailState extends State<DriverDocumentThumbnail> {
   }
 }
 
+/// Fila de un archivo del conductor: miniatura, estado, «Ver» y la acción de
+/// cargar/reemplazar. La usan «Documentos adicionales» y «Corregir documentos».
+class DriverDocumentSlotRow extends StatelessWidget {
+  final String label;
+  final String? path;
+  final IconData emptyIcon;
+  final String statusLabel;
+  final Color statusColor;
+  final String? reason;
+  final String actionLabel;
+  final bool primaryAction;
+  final VoidCallback? onAction;
+  final VoidCallback? onView;
+
+  const DriverDocumentSlotRow({
+    super.key,
+    required this.label,
+    required this.path,
+    required this.emptyIcon,
+    required this.statusLabel,
+    required this.statusColor,
+    required this.actionLabel,
+    required this.primaryAction,
+    this.reason,
+    this.onAction,
+    this.onView,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final has = path != null && path!.isNotEmpty;
+    final shape = const StadiumBorder();
+    final action = primaryAction
+        ? FilledButton(
+            onPressed: onAction,
+            style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 44), shape: shape),
+            child: Text(actionLabel),
+          )
+        : OutlinedButton(
+            onPressed: onAction,
+            style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 44), shape: shape),
+            child: Text(actionLabel),
+          );
+    return Padding(
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: has ? onView : null,
+            child: DriverDocumentThumbnail(path: path, emptyIcon: emptyIcon),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label,
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                Text(
+                  statusLabel,
+                  style: TextStyle(
+                    color: statusColor,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+                if (reason != null && reason!.isNotEmpty)
+                  Text('Motivo: $reason',
+                      style: const TextStyle(fontSize: 12)),
+              ],
+            ),
+          ),
+          if (has)
+            TextButton(
+              onPressed: onView,
+              style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
+              child: const Text('Ver'),
+            ),
+          action,
+        ],
+      ),
+    );
+  }
+}
+
 /// Abre el visor de pantalla completa con zoom y tira de miniaturas.
 Future<void> showDriverDocumentPreview(
   BuildContext context, {
