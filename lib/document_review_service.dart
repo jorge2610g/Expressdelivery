@@ -75,12 +75,3 @@ bool isDocumentReviewPendingError(Object error) {
   return text.contains('document_review_pending') ||
       text.toLowerCase().contains('revisando tus documentos');
 }
-
-/// Guarda el tipo de carnet elegido ('new' o 'old'). Nunca lanza: si falla, la lectura sigue con el frente.
-Future<void> saveIdentityCardType(String type) async {
-  try {
-    if (Supabase.instance.client.auth.currentSession == null) return;
-    await Supabase.instance.client
-        .rpc('set_my_identity_card_type_v1', params: {'p_type': type});
-  } catch (_) {}
-}

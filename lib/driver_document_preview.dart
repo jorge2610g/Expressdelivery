@@ -184,7 +184,7 @@ class _DriverDocumentThumbnailState extends State<DriverDocumentThumbnail> {
 }
 
 /// Fila de un archivo del conductor: miniatura, estado, «Ver» y la acción de
-/// cargar/reemplazar. La usan «Documentos adicionales» y «Corregir documentos».
+/// cargar/reemplazar. La usan los formularios de cada documento.
 class DriverDocumentSlotRow extends StatelessWidget {
   final String label;
   final String? path;
