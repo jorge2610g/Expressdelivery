@@ -8,8 +8,31 @@ import 'driver_registration_status_watcher.dart';
 /// Replaces only rejected identity images in every country.
 /// Previously approved evidence remains untouched.
 class DriverKycCorrectionPage extends StatefulWidget {
-  const DriverKycCorrectionPage({super.key,this.focusSlot});
+  const DriverKycCorrectionPage({super.key,this.focusSlot,this.section});
   final String? focusSlot;
+  /// 'identity' (frente, reverso, facial) o 'profile'. Si es null se deduce
+  /// de [focusSlot]; sin ninguno se muestran todos.
+  final String? section;
+
+  static const identitySlots=<String>['front','back','selfie'];
+  static const profileSlots=<String>['profile'];
+
+  /// Sección efectiva: 'identity', 'profile' o null (todas).
+  static String? sectionFor(String? section,String? focusSlot){
+    if(section=='identity'||section=='profile') return section;
+    if(focusSlot=='profile') return 'profile';
+    if(focusSlot!=null&&identitySlots.contains(focusSlot)) return 'identity';
+    return null;
+  }
+
+  /// Casillas visibles, siempre en el mismo orden.
+  static List<String> slotsFor(String? section,String? focusSlot){
+    return switch(sectionFor(section,focusSlot)) {
+      'identity'=>identitySlots,
+      'profile'=>profileSlots,
+      _=>[...identitySlots,...profileSlots],
+    };
+  }
 
   @override
   State<DriverKycCorrectionPage> createState()=>_DriverKycCorrectionPageState();
@@ -171,8 +194,10 @@ class _DriverKycCorrectionPageState extends State<DriverKycCorrectionPage> {
       final part=_map(parts[slot]);
       return _text(part['path']).isNotEmpty||_text(part['status']).isNotEmpty;
     }).toList();
-    final number=_text(state['document_number']);
-    final expiry=_expiry(state['expires_at']);
+    final showIdentity=DriverKycCorrectionPage.sectionFor(
+      widget.section,widget.focusSlot)!='profile';
+    final number=showIdentity?_text(state['document_number']):'';
+    final expiry=showIdentity?_expiry(state['expires_at']):null;
     final items=<DriverDocumentPreviewItem>[];
     final indexOf=<String,int>{};
     for(final slot in visible){
@@ -213,7 +238,7 @@ class _DriverKycCorrectionPageState extends State<DriverKycCorrectionPage> {
                 style:const TextStyle(fontWeight:FontWeight.w700)),
             ],
             for(final slot in visible)
-              Builder(builder:(context){
+              Builder(key:ValueKey('slot-$slot'),builder:(context){
                 final part=_map(parts[slot]);
                 final status=_text(part['status']);
                 final path=_text(part['path']);
@@ -222,6 +247,7 @@ class _DriverKycCorrectionPageState extends State<DriverKycCorrectionPage> {
                 final look=_look(status);
                 final idx=indexOf[slot];
                 return DriverDocumentSlotRow(
+                  key:ValueKey('row-$slot'),
                   label:_label(slot),
                   path:path,
                   emptyIcon:_icon(slot),
@@ -245,7 +271,9 @@ class _DriverKycCorrectionPageState extends State<DriverKycCorrectionPage> {
   @override
   Widget build(BuildContext context){
     return Scaffold(
-      appBar:AppBar(title:const Text('Corregir documentos')),
+      appBar:AppBar(title:Text(
+        DriverKycCorrectionPage.sectionFor(widget.section,widget.focusSlot)
+          =='profile'?'Foto de perfil':'Corregir documentos')),
       body:FutureBuilder<Map<String,dynamic>>(
         future:_future,builder:(context,snapshot){
           if(!snapshot.hasData){
@@ -263,8 +291,8 @@ class _DriverKycCorrectionPageState extends State<DriverKycCorrectionPage> {
           if(docId.isEmpty) return const Center(
             child:Text('No hay una revisión manual de identidad disponible. Vuelve a Documentos para completar solo lo pendiente.'));
           final parts=_map(state['review_parts']);
-          final slots=<String>['front','back','selfie','profile'];
-          slots.sort((a,b)=>a==widget.focusSlot?-1:b==widget.focusSlot?1:0);
+          final slots=DriverKycCorrectionPage.slotsFor(
+            widget.section,widget.focusSlot);
           final rejected=slots.where((slot)=>
             _text(_map(parts[slot])['status'])=='rejected').length;
           return RefreshIndicator(

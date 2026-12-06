@@ -6,8 +6,20 @@ import 'core/supabase_client.dart';
 /// Resuelve un enlace temporal para un archivo del bucket driver-onboarding.
 typedef DriverDocumentUrlResolver = Future<String> Function(String path);
 
-Future<String> _signedDocumentUrl(String path) {
-  return supabase.storage.from('driver-onboarding').createSignedUrl(path, 600);
+final Map<String, ({String url, DateTime at})> _signedUrlCache = {};
+
+/// Reutiliza el enlace firmado unos minutos para que las miniaturas no
+/// parpadeen ni queden vacías al recargar la pantalla.
+Future<String> _signedDocumentUrl(String path) async {
+  final hit = _signedUrlCache[path];
+  if (hit != null &&
+      DateTime.now().difference(hit.at) < const Duration(minutes: 8)) {
+    return hit.url;
+  }
+  final url =
+      await supabase.storage.from('driver-onboarding').createSignedUrl(path, 600);
+  _signedUrlCache[path] = (url: url, at: DateTime.now());
+  return url;
 }
 
 /// Solo las imágenes se previsualizan; lo demás (PDF) se abre con el visor.
@@ -140,17 +152,16 @@ class _DriverDocumentThumbnailState extends State<DriverDocumentThumbnail> {
                 color: scheme.onSurfaceVariant);
           }
           if (!snap.hasData) {
-            return const SizedBox(
-              width: 18,
-              height: 18,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            );
+            return Icon(widget.emptyIcon, color: scheme.onSurfaceVariant);
           }
           return Image.network(
             snap.data!,
             width: widget.size,
             height: widget.size,
             fit: BoxFit.cover,
+            frameBuilder: (_, child, frame, sync) => sync || frame != null
+                ? child
+                : Icon(widget.emptyIcon, color: scheme.onSurfaceVariant),
             errorBuilder: (_, __, ___) => Icon(
               Icons.broken_image_outlined,
               color: scheme.onSurfaceVariant,
