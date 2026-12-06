@@ -13,6 +13,7 @@ import 'package:package_info_plus/package_info_plus.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'phone_country_location.dart';
+import 'edit_profile_dialog.dart';
 import 'whatsapp_verification_gate.dart';
 
 import 'connected_center.dart';
@@ -3048,106 +3049,20 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
   }
 
   Future<void> _edit(Map<String, dynamic>? user) async {
-    final name = TextEditingController(
-      text: user?['full_name']?.toString() ?? '',
-    );
-    // Países disponibles: catálogo del servidor y, si no responde, Chile y Bolivia.
-    var catalog = <Map<String, dynamic>>[
-      {'country_code': 'CL', 'name': 'Chile', 'calling_code': '+56'},
-      {'country_code': 'BO', 'name': 'Bolivia', 'calling_code': '+591'},
-    ];
-    try {
-      final value = await Supabase.instance.client.rpc('phone_country_catalog');
-      if (value is List) {
-        final rows = value
-            .whereType<Map>()
-            .map((row) => Map<String, dynamic>.from(row))
-            .where((row) =>
-                row['country_code']?.toString().isNotEmpty == true &&
-                row['calling_code']?.toString().isNotEmpty == true)
-            .toList();
-        if (rows.isNotEmpty) catalog = rows;
-      }
-    } catch (_) {}
+    final dial0 = await expressProfileInitialDial(
+        Supabase.instance.client, user);
     if (!mounted) return;
-    var dial = await expressUserDialCode(
-        Supabase.instance.client, user, catalog);
-    final savedPhone = user?['phone']?.toString().trim() ?? '';
-    final phone = TextEditingController(
-      text: savedPhone.startsWith(dial)
-          ? savedPhone.substring(dial.length)
-          : savedPhone,
+    final result = await showExpressEditProfileDialog(
+      context,
+      initialName: user?['full_name']?.toString() ?? '',
+      initialPhone: expressProfileLocalPhone(
+          user?['phone']?.toString(), dial0),
+      initialDial: dial0,
     );
-    if (!mounted) return;
-    final save = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) {
-          final dials = catalog
-              .map((row) => row['calling_code'].toString())
-              .toSet();
-          if (!dials.contains(dial)) dial = catalog.first['calling_code'].toString();
-          return AlertDialog(
-            title: const Text('Editar perfil'),
-            content: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                TextField(
-                  controller: name,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(labelText: 'Nombre completo'),
-                ),
-                const SizedBox(height: 12),
-                DropdownButtonFormField<String>(
-                  key: const ValueKey('edit-phone-country'),
-                  initialValue: dial,
-                  isExpanded: true,
-                  decoration: const InputDecoration(labelText: 'País del teléfono'),
-                  items: catalog
-                      .map((row) => DropdownMenuItem<String>(
-                            value: row['calling_code'].toString(),
-                            child: Text(
-                              '${row['name'] ?? row['country_code']} '
-                              '(${row['calling_code']})',
-                            ),
-                          ))
-                      .toList(),
-                  onChanged: (value) {
-                    if (value != null) setDialogState(() => dial = value);
-                  },
-                ),
-                const SizedBox(height: 12),
-                TextField(
-                  controller: phone,
-                  keyboardType: TextInputType.phone,
-                  decoration: InputDecoration(
-                    labelText: 'Número de teléfono',
-                    prefixText: '$dial ',
-                    helperText:
-                        'Solo para tu cuenta. No se muestra a otros usuarios.',
-                    helperMaxLines: 3,
-                  ),
-                ),
-              ]),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancelar'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Guardar'),
-              ),
-            ],
-          );
-        },
-      ),
-    );
-    final nextName = name.text.trim();
-    final nextPhone = phone.text.trim();
-    name.dispose();
-    phone.dispose();
-    if (save != true || !mounted) return;
+    if (result == null || !mounted) return;
+    final dial = result.dial;
+    final nextName = result.name.trim();
+    final nextPhone = result.phone.trim();
     final normalized = expressNormalizeWithDial(dial, nextPhone);
     final valid = RegExp(r'^\+?[0-9]{7,15}$').hasMatch(normalized);
     if(nextName.isEmpty || !valid){
