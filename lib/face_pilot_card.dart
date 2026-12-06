@@ -345,7 +345,7 @@ class _FacePilotCardState extends State<FacePilotCard> {
                   'No se encontró cara en el carnet o en la foto de perfil guardados.',
                   key: ValueKey('face-pilot-noface'),
                 )
-              else if (o.stored)
+              else if (o.stored) ...[
                 Text(
                   'Carnet guardado vs foto de perfil: ${o.similarityPercent == null ? 'sin dato' : '${o.similarityPercent!.toStringAsFixed(o.similarityPercent! % 1 == 0 ? 0 : 1)} %'}',
                   key: const ValueKey('face-pilot-stored-result'),
@@ -355,7 +355,7 @@ class _FacePilotCardState extends State<FacePilotCard> {
                     'Carnet recortado automáticamente.',
                     key: ValueKey('face-pilot-cropped'),
                   ),
-              else ...[
+              ] else ...[
                 Text(
                   'Es una persona real: ${o.isLive == null ? 'sin dato' : (o.isLive! ? 'sí' : 'no')}',
                   key: const ValueKey('face-pilot-live'),
