@@ -1,5 +1,5 @@
 {
   "version_name": "1.6.9",
-  "build_number": 188,
-  "changelog": "Express 1.6.9 build 188 para Prueba interna. Incluye los cambios de la 187. Sonido de oferta con la app abierta en Android (audio de Express, conductor y pasajero). Guía de Navegar corregida: aparece solo al tocar Navegar en un viaje en curso por primera vez, sin capa sobre el mapa, y ya no hay «Ver guía otra vez» en el menú. Solo Prueba interna; QA manual de dispositivo pendiente."
+  "build_number": 189,
+  "changelog": "Express 1.6.9 build 189 para Prueba interna. Incluye los cambios de la 188. Verificación de WhatsApp en la app: al pedir un viaje sin número verificado se pide el código por WhatsApp y el viaje continúa; el conductor verifica su WhatsApp para ponerse en línea; el cambio de número desde Editar perfil envía el código al número nuevo; límites de intentos y envíos para cuidar el costo. Solo Prueba interna; QA manual de dispositivo pendiente."
 }
