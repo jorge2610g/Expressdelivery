@@ -1,5 +1,5 @@
 {
   "version_name": "1.6.9",
-  "build_number": 187,
-  "changelog": "Express 1.6.9 build 187 para Prueba interna. Incluye los cambios de la 186. Conductor: guía interactiva de Navegar (6 pasos, primera vez y desde el menú), Mis servicios autorizados con estados nuevos y «No disponible por ciudad», documentos con miniaturas, resumen y vista previa con zoom. Pasajero: Editar perfil nuevo, recibo en PDF y Repetir viaje corregido. Equipo: conductores simulados que se mueven por el mapa (solo cuentas de simulación) y SMS Bolivia para cuentas nuevas (apagado por defecto). Solo Prueba interna; QA manual de dispositivo pendiente."
+  "build_number": 188,
+  "changelog": "Express 1.6.9 build 188 para Prueba interna. Incluye los cambios de la 187. Sonido de oferta con la app abierta en Android (audio de Express, conductor y pasajero). Guía de Navegar corregida: aparece solo al tocar Navegar en un viaje en curso por primera vez, sin capa sobre el mapa, y ya no hay «Ver guía otra vez» en el menú. Solo Prueba interna; QA manual de dispositivo pendiente."
 }
