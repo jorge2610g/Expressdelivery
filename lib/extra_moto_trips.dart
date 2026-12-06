@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'whatsapp_verification_gate.dart';
+
 import 'cancellation_fee_confirmation.dart';
 import 'driver_wallet_gateway_dialog.dart';
 import 'location_picker.dart';
@@ -757,7 +759,7 @@ class _ExtraMotoTripsPageState extends State<ExtraMotoTripsPage> {
           final route = (storedKm != null && storedKm > 0)
               ? (km: storedKm, minutes: (storedMin ?? 1).round().clamp(1, 1440))
               : await _route(from, to);
-          await widget.service.createRideRequest(
+          await runWithWhatsAppVerification<Map<String, dynamic>>(context, () => widget.service.createRideRequest(
             category: category,
             pickupAddress: from.label,
             destinationAddress: to.label,
@@ -769,7 +771,7 @@ class _ExtraMotoTripsPageState extends State<ExtraMotoTripsPage> {
             destinationLongitude: to.longitude,
             routeDistanceKm: route.km,
             routeDurationMinutes: route.minutes,
-          );
+          ));
           if (!mounted) return;
           _snack('Tu taxista extra ya está en búsqueda.');
           await _reload();

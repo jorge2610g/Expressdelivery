@@ -5,6 +5,16 @@
 - **Nunca crear un interruptor por iniciativa propia.** Solo cuando el propietario lo pide. Si la IA duda de si una función es grande, lo dice y pregunta antes de publicar.
 - Los interruptores pequeños que ya existen en el panel no se borran sin orden del propietario.
 
+## Regla de negocio (2026-12-06): WhatsApp verificado para pedir viaje, ponerse en línea y cambiar de número
+
+- Interruptor único, ya existente: `app_settings.whatsapp_verification_enabled` (y el crítico `whatsapp_verification_critical_enabled` para el aviso global). Apagado = no se exige ni se bloquea nada. No se crean interruptores nuevos; los límites de costo son parámetros `whatsapp_verify_max_*` en `app_settings` (por número 3/24 h, por usuario 10/24 h, global 500/24 h, fallos de confirmación 15/hora).
+- **Pasajero:** al pedir viaje debe tener verificado su teléfono ACTUAL. El resto de la app no se bloquea. Sin teléfono guardado, el cliente pide primero guardarlo.
+- **Conductor:** debe tener verificado su teléfono actual para pasar de fuera de línea a en línea. No corta a quien ya está en línea ni bloquea ocupado -> en línea al terminar un viaje.
+- **Servidor:** parte A `20261206140000_whatsapp_verification_server_support` (límites, tabla `whatsapp_verification_events`, `whatsapp_verification_account_v1()`, candado del teléfono `users_a_lock_phone_change`). Parte B `20261206141000_whatsapp_verification_server_enforcement` (disparadores `a1_whatsapp_verification_guard` en `ride_requests` y `zz_whatsapp_verification_online_guard` en `driver_profiles`; código estable `whatsapp_verification_required` / `whatsapp_phone_required` en `hint` y `detail`). Exentos: service role, cron, panel admin, pedidos de restaurantes (`merchant_courier`) y conductores simulados (`sim-%@example.invalid`). Si se alcanza el tope global diario de envíos, no se exige a nadie ese día.
+- **La parte B NO está aplicada** (ver abajo): la app Android publicada (1.6.9+186, y el 188 en Prueba interna) no tiene pantalla de verificación; aplicarla antes de un APK nuevo dejaría sin viajes y sin conectarse a usuarios de Android. Se aplica solo con orden del propietario, después de que el APK nuevo (que lo incluya) llegue a los usuarios.
+- **Cambio de número:** la Edge `whatsapp-verify` (`send_change` / `confirm_change`) envía el código al número NUEVO y, al confirmarlo, guarda `users.phone` y la verificación juntos. Un cliente autenticado ya no puede cambiar `users.phone` directo si ya hay uno (el primer teléfono sí se puede guardar). El conductor aprobado sigue con solicitud a la administración.
+- Sin validar en teléfonos reales.
+
 ## Regla permanente del propietario (2026-12-03): unir y publicar sin volver a preguntar
 
 Cuando el propietario pida un cambio, la IA lo termina, abre el PR, espera a que todas las pruebas estén en verde y **lo une y publica sin pedir otro «únelo»**. Después comprueba `version.json` e informa. Límites que siguen vigentes:
@@ -59,6 +69,7 @@ Cuando el propietario pida un cambio, la IA lo termina, abre el PR, espera a que
 - Aplicada el 2026-11-12: `20261015000500_generic_driver_document_photo_review_v2` (con la corrección del `CASE` dentro de `IF` del PR #430). El panel de Adminexpress ya la puede llamar. QA de RLS, disparadores y canal pendiente.
 - Aplicada el 2026-12-06: `work_permission_city_availability` (registrada como versión `20261206040254`; el archivo del repositorio es `20261206120000`: desajuste solo de registro, no se renombra).
 - `20261127120000` (SMS Bolivia, PR #533): su contenido ya existe en la base pero no figura registrada con ese nombre; desajuste de registro, no se renombra.
+- Sin aplicar: `20261206141000_whatsapp_verification_server_enforcement` (ver regla WhatsApp arriba; aplicar solo con orden del propietario y APK nuevo).
 - Sin aplicar: `20261023120000_driver_web_registration_approval_email`. Necesita el secreto de Vault `driver_approval_service_role_key`; aplicarla sin él bloquea todas las aprobaciones de conductores.
 
 ## Pendientes conocidos
@@ -66,9 +77,9 @@ Cuando el propietario pida un cambio, la IA lo termina, abre el PR, espera a que
 - QA en teléfono real del 1.6.9+188: sonidos de oferta con la app abierta (conductor y pasajero), guía de Navegar solo al tocar Navegar en viaje en curso por primera vez (sin capa sobre el mapa; sin «Ver guía otra vez» en el menú), servicios autorizados, documentos con cámara, Editar perfil, recibo descargar/compartir en Android, Repetir viaje, mapa del conductor no vacío, conductores simulados y que no aparezca SMS. Confirmar también en Play Console Prueba interna.
 - Promoción de 1.6.9+188 (o cualquier build anterior) a Producción: no autorizada. Se hará después de la prueba interna y con orden del propietario.
 - GPS real sin validar en teléfonos.
-- SMS Bolivia (#533): apagado. La edge function `phone-otp` y los secretos `UNIMTX_*` no están desplegados ni confirmados.
+- SMS Bolivia (#533): apagado. La edge function `phone-otp` SÍ está desplegada (v20); no se confirmó que existan los secretos `UNIMTX_*`.
 - WhatsApp taxi para pasajeros: solo planificado; Fase 1 sin iniciar (el plan está en la conversación, no en el repositorio). Existe `whatsapp-verify` para códigos; faltan webhook, App Secret y verify token, y comprobar en Meta que el número sea real, el token permanente y el negocio verificado.
-- `whatsapp-check` está desplegada en Supabase y ausente del repositorio: limpiar.
+- `whatsapp-check` está desplegada como stub que responde 410 (v18) y ausente del repositorio; no se borró.
 - Advisors de seguridad de Supabase sin cerrar (39 funciones ejecutables por `anon` según la revisión del 2026-11-12, 22 revisadas; la cifra actual no se reverificó).
 - Migración `20261023120000_driver_web_registration_approval_email` sin aplicar (necesita el secreto de Vault `driver_approval_service_role_key`).
 - El servidor todavía no bloquea acciones de conductor para cuentas de Producción desde la web. Requiere migración aparte con autorización.

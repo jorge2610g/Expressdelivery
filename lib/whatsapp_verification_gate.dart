@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show AuthChangeEvent;
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show AuthChangeEvent, FunctionException, PostgrestException;
 
 import 'core/supabase_client.dart';
 
@@ -50,6 +51,20 @@ String whatsAppVerificationErrorText(String? code) {
       return 'No pudimos enviar el WhatsApp. Revisa que el número sea correcto e inténtalo de nuevo.';
     case 'bad_code':
       return 'Escribe los 6 dígitos del código.';
+    case 'phone_daily_limit':
+      return 'Ya pediste varios códigos para este número hoy. Inténtalo mañana.';
+    case 'user_daily_limit':
+      return 'Hiciste muchos intentos hoy. Inténtalo mañana.';
+    case 'global_daily_limit':
+      return 'Hay muchas solicitudes en este momento. Inténtalo más tarde.';
+    case 'phone_in_use':
+      return 'Ese número ya está registrado en otra cuenta.';
+    case 'invalid_phone':
+      return 'Escribe un número válido con código de país.';
+    case 'same_phone':
+      return 'Ese ya es tu número actual.';
+    case 'driver_change_requires_review':
+      return 'Tu cambio de número lo revisa la administración. Envía la solicitud desde Editar perfil.';
     default:
       return 'No se pudo completar. Inténtalo de nuevo.';
   }
@@ -140,7 +155,7 @@ class _WhatsAppVerificationGateState extends State<WhatsAppVerificationGate> {
         widget.child,
         if (blocked)
           Positioned.fill(
-            child: _WhatsAppVerificationPage(
+            child: WhatsAppVerificationPage(
               phone: status.phone ?? '',
               onVerified: _check,
               onSignOut: widget.onSignOut,
@@ -161,26 +176,41 @@ class _WhatsAppVerificationGateState extends State<WhatsAppVerificationGate> {
   }
 }
 
-class _WhatsAppVerificationPage extends StatefulWidget {
-  const _WhatsAppVerificationPage({
+/// Pantalla de verificación. Si [newPhone] no es nulo, verifica ese número
+/// NUEVO (cambio de número): el servidor lo guarda solo al confirmar el código.
+/// [onClose] muestra el botón «Cerrar» (verificación al pedir viaje, al
+/// ponerse en línea o al cambiar de número).
+class WhatsAppVerificationPage extends StatefulWidget {
+  const WhatsAppVerificationPage({
+    super.key,
     required this.phone,
     required this.onVerified,
     required this.onNotConfigured,
     this.onSignOut,
+    this.onClose,
+    this.newPhone,
+    this.invoker,
   });
 
   final String phone;
+  final String? newPhone;
   final Future<void> Function() onVerified;
   final VoidCallback onNotConfigured;
   final Future<void> Function()? onSignOut;
+  final VoidCallback? onClose;
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
+  invoker;
 
   @override
-  State<_WhatsAppVerificationPage> createState() =>
+  State<WhatsAppVerificationPage> createState() =>
       _WhatsAppVerificationPageState();
 }
 
-class _WhatsAppVerificationPageState extends State<_WhatsAppVerificationPage>
+class _WhatsAppVerificationPageState extends State<WhatsAppVerificationPage>
     with WidgetsBindingObserver {
+  bool get _isChange => widget.newPhone != null;
+  String get _target => widget.newPhone ?? widget.phone;
+
   final _code = TextEditingController();
   String? _lastPasted;
   bool _sent = false;
@@ -235,13 +265,22 @@ class _WhatsAppVerificationPageState extends State<_WhatsAppVerificationPage>
   }
 
   Future<Map<String, dynamic>> _call(Map<String, dynamic> body) async {
-    final response = await supabase.functions.invoke(
-      'whatsapp-verify',
-      body: body,
-    );
-    return response.data is Map
-        ? Map<String, dynamic>.from(response.data as Map)
-        : <String, dynamic>{};
+    final invoker = widget.invoker;
+    if (invoker != null) return invoker(body);
+    try {
+      final response = await supabase.functions.invoke(
+        'whatsapp-verify',
+        body: body,
+      );
+      return response.data is Map
+          ? Map<String, dynamic>.from(response.data as Map)
+          : <String, dynamic>{};
+    } on FunctionException catch (e) {
+      // Las respuestas 4xx/5xx traen el código estable en el cuerpo.
+      if (e.details is Map) return Map<String, dynamic>.from(e.details as Map);
+      if (e.status == 503) return <String, dynamic>{'error': 'not_configured'};
+      return <String, dynamic>{};
+    }
   }
 
   Future<void> _send() async {
@@ -251,8 +290,17 @@ class _WhatsAppVerificationPageState extends State<_WhatsAppVerificationPage>
       _error = null;
     });
     try {
-      final data = await _call({'action': 'send'});
+      final data = await _call(
+        _isChange
+            ? {'action': 'send_change', 'phone': widget.newPhone}
+            : {'action': 'send'},
+      );
       if (!mounted) return;
+      if (data['error']?.toString() == 'not_configured') {
+        // El envío por WhatsApp aún no está conectado: no se deja a nadie fuera.
+        widget.onNotConfigured();
+        return;
+      }
       if (data['ok'] == true) {
         setState(() => _sent = true);
         _startCooldown((data['resend_in'] as num?)?.toInt() ?? 45);
@@ -283,7 +331,15 @@ class _WhatsAppVerificationPageState extends State<_WhatsAppVerificationPage>
       _error = null;
     });
     try {
-      final data = await _call({'action': 'confirm', 'code': _code.text});
+      final data = await _call(
+        _isChange
+            ? {
+                'action': 'confirm_change',
+                'phone': widget.newPhone,
+                'code': _code.text,
+              }
+            : {'action': 'confirm', 'code': _code.text},
+      );
       if (!mounted) return;
       if (data['ok'] == true) {
         await widget.onVerified();
@@ -324,7 +380,9 @@ class _WhatsAppVerificationPageState extends State<_WhatsAppVerificationPage>
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Verifica tu WhatsApp',
+                    _isChange
+                        ? 'Verifica tu nuevo número'
+                        : 'Verifica tu WhatsApp',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w900,
@@ -333,8 +391,10 @@ class _WhatsAppVerificationPageState extends State<_WhatsAppVerificationPage>
                   const SizedBox(height: 10),
                   Text(
                     _sent
-                        ? 'Te enviamos un código de 6 dígitos por WhatsApp al ${widget.phone}.'
-                        : 'Para tu seguridad y la de tus viajes, confirma que ${widget.phone} es tu número de WhatsApp. Te enviaremos un código.',
+                        ? 'Te enviamos un código de 6 dígitos por WhatsApp al $_target.'
+                        : _isChange
+                        ? 'Para cambiar tu número, confirma que $_target es tu WhatsApp. Te enviaremos un código.'
+                        : 'Para tu seguridad y la de tus viajes, confirma que $_target es tu número de WhatsApp. Te enviaremos un código.',
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 20),
@@ -401,6 +461,14 @@ class _WhatsAppVerificationPageState extends State<_WhatsAppVerificationPage>
                       style: TextStyle(color: scheme.error),
                     ),
                   ],
+                  if (widget.onClose != null) ...[
+                    const SizedBox(height: 8),
+                    TextButton(
+                      key: const ValueKey('whatsapp-verify-close'),
+                      onPressed: _busy ? null : widget.onClose,
+                      child: const Text('Cerrar'),
+                    ),
+                  ],
                   if (widget.onSignOut != null) ...[
                     const SizedBox(height: 16),
                     TextButton(
@@ -455,7 +523,7 @@ class _WhatsAppStatusChipState extends State<WhatsAppStatusChip> {
     if (phone.isEmpty) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (routeContext) => _WhatsAppVerificationPage(
+        builder: (routeContext) => WhatsAppVerificationPage(
           phone: phone,
           onVerified: () async {
             await _load();
@@ -498,4 +566,219 @@ class _WhatsAppStatusChipState extends State<WhatsAppStatusChip> {
       ),
     );
   }
+}
+
+// ---------------------------------------------------------------------------
+// Verificación al pedir viaje, al ponerse en línea y al cambiar de número.
+// El servidor la exige (código estable `whatsapp_verification_required`); aquí
+// el cliente muestra el mismo flujo y, al terminar, repite la acción.
+// ---------------------------------------------------------------------------
+
+/// Estado de la cuenta con su teléfono actual (`whatsapp_verification_account_v1`).
+class WhatsAppAccountState {
+  const WhatsAppAccountState({
+    required this.enabled,
+    required this.verified,
+    this.phone,
+    this.requirement,
+  });
+
+  final bool enabled;
+  final bool verified;
+  final String? phone;
+
+  /// null = no se exige nada; `no_phone` o `unverified`.
+  final String? requirement;
+
+  factory WhatsAppAccountState.fromJson(dynamic raw) {
+    final map = raw is Map ? Map<String, dynamic>.from(raw) : const {};
+    return WhatsAppAccountState(
+      enabled: map['enabled'] == true,
+      verified: map['verified'] == true,
+      phone: map['phone']?.toString(),
+      requirement: map['requirement']?.toString(),
+    );
+  }
+}
+
+/// Código de la respuesta del servidor cuando falta verificar, o null.
+String? whatsAppRequiredCode(Object error) {
+  String text = '';
+  if (error is PostgrestException) {
+    text = '${error.hint} ${error.details} ${error.message}';
+  } else {
+    text = error.toString();
+  }
+  if (text.contains('whatsapp_verification_required')) {
+    return 'whatsapp_verification_required';
+  }
+  if (text.contains('whatsapp_phone_required')) {
+    return 'whatsapp_phone_required';
+  }
+  return null;
+}
+
+Future<WhatsAppAccountState?> _loadWhatsAppAccount() async {
+  try {
+    if (supabase.auth.currentSession == null) return null;
+    return WhatsAppAccountState.fromJson(
+      await supabase.rpc('whatsapp_verification_account_v1'),
+    );
+  } catch (_) {
+    // Sin conexión o sin la función en el servidor: no se bloquea a nadie.
+    return null;
+  }
+}
+
+/// Abre la verificación de [phone] (o del número nuevo [newPhone]).
+/// Devuelve true si quedó verificado.
+Future<bool> showWhatsAppVerification(
+  BuildContext context, {
+  required String phone,
+  String? newPhone,
+  Future<Map<String, dynamic>> Function(Map<String, dynamic> body)? invoker,
+}) async {
+  final result = await Navigator.of(context).push<bool>(
+    MaterialPageRoute<bool>(
+      fullscreenDialog: true,
+      builder: (routeContext) => WhatsAppVerificationPage(
+        phone: phone,
+        newPhone: newPhone,
+        invoker: invoker,
+        onVerified: () async {
+          if (routeContext.mounted) Navigator.of(routeContext).pop(true);
+        },
+        // El envío por WhatsApp aún no está conectado: no se deja a nadie fuera.
+        onNotConfigured: () {
+          // En un cambio de número no se guardó nada: no cuenta como hecho.
+          if (routeContext.mounted) {
+            Navigator.of(routeContext).pop(newPhone == null);
+          }
+        },
+        onClose: () {
+          if (routeContext.mounted) Navigator.of(routeContext).pop(false);
+        },
+      ),
+    ),
+  );
+  return result == true;
+}
+
+/// Pide el primer número de teléfono (sin él no se puede verificar) y lo guarda.
+Future<String?> askAndSaveFirstPhone(BuildContext context) async {
+  final controller = TextEditingController();
+  String? error;
+  final value = await showDialog<String>(
+    context: context,
+    builder: (dialogContext) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        title: const Text('Tu número de WhatsApp'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              key: const ValueKey('whatsapp-first-phone'),
+              controller: controller,
+              keyboardType: TextInputType.phone,
+              autofocus: true,
+              decoration: InputDecoration(
+                hintText: '+56 9 1234 5678',
+                errorText: error,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Cerrar'),
+          ),
+          FilledButton(
+            onPressed: () {
+              final digits = controller.text.replaceAll(RegExp(r'[^0-9]'), '');
+              if (!controller.text.trim().startsWith('+') ||
+                  !RegExp(r'^[1-9][0-9]{7,14}$').hasMatch(digits)) {
+                setState(
+                  () => error = 'Escribe tu número con código de país, +56…',
+                );
+                return;
+              }
+              Navigator.pop(dialogContext, '+$digits');
+            },
+            child: const Text('Continuar'),
+          ),
+        ],
+      ),
+    ),
+  );
+  controller.dispose();
+  if (value == null) return null;
+  try {
+    final id = supabase.auth.currentUser?.id;
+    if (id == null) return null;
+    await supabase.from('users').update({'phone': value}).eq('id', id);
+    return value;
+  } catch (_) {
+    return null;
+  }
+}
+
+/// Antes de una acción que el servidor condiciona (pedir viaje, ponerse en
+/// línea): si falta verificar el WhatsApp, abre el flujo. Devuelve true si se
+/// puede continuar. Si no se puede consultar, no bloquea (el servidor decide).
+Future<bool> ensureWhatsAppForAction(
+  BuildContext context, {
+  Future<WhatsAppAccountState?> Function()? accountLoader,
+  Future<bool> Function(BuildContext context, String phone)? verifier,
+  Future<String?> Function(BuildContext context)? phoneAsker,
+}) async {
+  final account = await (accountLoader ?? _loadWhatsAppAccount)();
+  if (account == null || !account.enabled || account.requirement == null) {
+    return true;
+  }
+  if (!context.mounted) return false;
+  var phone = account.phone ?? '';
+  if (account.requirement == 'no_phone' || phone.isEmpty) {
+    final saved = await (phoneAsker ?? askAndSaveFirstPhone)(context);
+    if (saved == null || !context.mounted) return false;
+    phone = saved;
+  }
+  return (verifier ?? (c, p) => showWhatsAppVerification(c, phone: p))(
+    context,
+    phone,
+  );
+}
+
+/// Ejecuta [action] y, si el servidor responde que falta verificar el WhatsApp,
+/// muestra el flujo y repite la acción una vez. Si la persona cierra sin
+/// verificar, se vuelve a lanzar el error original.
+Future<T> runWithWhatsAppVerification<T>(
+  BuildContext context,
+  Future<T> Function() action, {
+  Future<bool> Function(BuildContext context)? ensure,
+}) async {
+  try {
+    return await action();
+  } catch (error) {
+    if (whatsAppRequiredCode(error) == null || !context.mounted) rethrow;
+    final done = await (ensure ?? ensureWhatsAppForAction)(context);
+    if (!done || !context.mounted) rethrow;
+    return action();
+  }
+}
+
+/// Cambio de número: verifica el NUEVO número por WhatsApp y el servidor lo
+/// guarda al confirmar el código. Devuelve true si el número quedó cambiado.
+Future<bool> changePhoneWithWhatsApp(
+  BuildContext context,
+  String newPhone, {
+  String currentPhone = '',
+  Future<Map<String, dynamic>> Function(Map<String, dynamic> body)? invoker,
+}) {
+  return showWhatsAppVerification(
+    context,
+    phone: currentPhone,
+    newPhone: newPhone,
+    invoker: invoker,
+  );
 }

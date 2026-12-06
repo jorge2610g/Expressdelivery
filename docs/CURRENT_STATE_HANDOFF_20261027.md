@@ -16,6 +16,17 @@
 
 This is the current operational snapshot for the next engineer or AI. Owner-approved architecture and security rules in `AGENTS.md` remain in force. Sections dated before 2026-12-06 are **historical** and do not describe the current state.
 
+## WhatsApp verificado en el servidor — 2026-12-06
+
+Orden del propietario. Verificado con consultas a Supabase el 2026-12-06; sin validar en teléfonos reales.
+
+- **Regla:** pasajero verifica su teléfono actual al pedir viaje; conductor lo verifica para pasar a en línea; cambio de número solo tras verificar el NUEVO por WhatsApp. Todo respeta `app_settings.whatsapp_verification_enabled` (hoy encendido en la base); apagado = nada se exige.
+- **Aplicado en Supabase:** parte A `20261206140000_whatsapp_verification_server_support` (parámetros `whatsapp_verify_max_*`, tabla `whatsapp_verification_events`, `whatsapp_requirement_v1` interna, `whatsapp_verification_account_v1()`, disparadores `users_a_lock_phone_change` y `users_a_clear_client_whatsapp_verified`) y Edge `whatsapp-verify` con `send_change` / `confirm_change` y límites.
+- **NO aplicada:** parte B `20261206141000_whatsapp_verification_server_enforcement` (`a1_whatsapp_verification_guard` en `ride_requests`, `zz_whatsapp_verification_online_guard` en `driver_profiles`). Motivo: la app publicada como actualización obligatoria es la 1.6.9+186 (12-03), anterior a la pantalla de verificación (#709, 12-05); el 188 tampoco tiene el flujo al pedir viaje / ponerse en línea ni el cambio de número. Impacto medido en Producción al 2026-12-06: 60 conductores (11 en línea, todos con teléfono; 0 verificados; 49 fuera de línea, 45 con teléfono) y 543 cuentas, 29 sin teléfono, 0 verificadas. Aplicar B solo con orden del propietario y un APK que incluya el flujo (no generado; esperar «genera APK»).
+- **Web:** `expressviajes.online` ya muestra la verificación al pedir viaje / ponerse en línea / cambiar de número y la pantalla completa del aviso global (el servidor aún no obliga por la parte B).
+- Pruebas en base con ROLLBACK: pasajero sin verificar, sin teléfono, verificado, pedido de restaurante y simulado; conductor sin verificar fuera de línea -> en línea (bloqueado), verificado (permitido), ocupado -> en línea (permitido); cambio directo de `users.phone` (bloqueado) y primer teléfono (permitido).
+- Pendiente: el conductor aprobado conserva la solicitud de cambio de número a la administración (la verificación del número nuevo ocurre al volver a conectarse).
+
 ## Estado vigente — 2026-12-06
 
 Verificado el 2026-12-06 con consultas a GitHub y Supabase. Lo de Google Play no se confirmó desde el repositorio.
@@ -23,7 +34,7 @@ Verificado el 2026-12-06 con consultas a GitHub y Supabase. Lo de Google Play no
 - **Candidata en curso: 1.6.9+188.** Commit `ad542cd05b9c9d76b9c9d9cc7ec0138a1dac915e` (PR #746; incluye #744 sonido de oferta Android con `assets/sounds/*.wav` y #745 guía de Navegar corregida). `build_jobs` `ca60e600-5e2c-44e6-8ca2-8e4c75d8fffd` en `ready`, firma de producción, subida a Google Play Prueba interna (run 47620941124). APK sha256 `d794dc5a1d8d78922b130e821841658da456d8996dfff7a0a412a443a002abd1`; AAB sha256 `20d3595fccb5a1e079b7497ab14fba5df2357c6169a27a15d4578ace83f420c1`; identity manifest sha256 `0676938d59e45ea447cd2b69f32cf3b99583b75536655fc0d59a1d4e1e7072dd`. QA manual en dispositivo pendiente: sonidos con la app abierta como conductor y pasajero; guía de Navegar solo al tocar Navegar en viaje en curso por primera vez, sin capa sobre el mapa y sin «Ver guía otra vez» en el menú (para verla de nuevo, borrar datos de la app). Solo Prueba interna; no publicado como actualización. Promoción a Producción no autorizada.
 - **Builds anteriores: 1.6.9+187** (`ready`, `60eb3733-be7a-42e4-8747-35257af7e9b9`) y **1.6.9+186** (`ready`, publicado en `app_releases` como actualización obligatoria el 2026-12-03). Gate: `production_store_build_number` = 186, `next_production_build_number` = 189.
 - **Google Play Producción:** no confirmada desde el repositorio; confirmar en Play Console. Los valores 1.6.4+156 y 1.6.8+160 de secciones anteriores son históricos.
-- **Unidos el 2026-12-06:** #628 (conductores simulados que se mueven, commit `a93bedd8`; `simulated_drivers_move_enabled` = true en la base) y #533 (SMS Bolivia, commit `468835e3`; apagado; la edge function `phone-otp` y los secretos `UNIMTX_*` no están desplegados ni confirmados; la migración `20261127120000` no figura registrada con ese nombre aunque su contenido ya existe: desajuste de registro, no se renombra).
+- **Unidos el 2026-12-06:** #628 (conductores simulados que se mueven, commit `a93bedd8`; `simulated_drivers_move_enabled` = true en la base) y #533 (SMS Bolivia, commit `468835e3`; apagado; la edge function `phone-otp` SÍ está desplegada (v20) y no se confirmó que existan los secretos `UNIMTX_*`; la migración `20261127120000` no figura registrada con ese nombre aunque su contenido ya existe: desajuste de registro, no se renombra).
 - **Web publicada el 2026-12-06:** `expressviajes.online` en `9e9bba85` y `admin.expressviajes.online` en `e022bb49`. Incluye guía interactiva de Navegar (#739), Mis servicios autorizados con estados nuevos y «No disponible por ciudad» (#740; Adminexpress #296), documentos del conductor con miniaturas y visor (#741; Adminexpress #297), Editar perfil nuevo (#738), recibo PDF (#737), Repetir viaje y mapa (#735, #736) y mapa vectorial solo web (#732 a #734; interruptor `driver_vector_map_test_enabled` encendido; en Android no existe el mapa vectorial).
 - **Base:** migración `work_permission_city_availability` aplicada como versión `20261206040254` (archivo del repositorio `20261206120000`: desajuste solo de registro).
 - **Pendientes:**
@@ -33,7 +44,7 @@ Verificado el 2026-12-06 con consultas a GitHub y Supabase. Lo de Google Play no
   - Advisors de seguridad de Supabase sin cerrar.
   - Migración `20261023120000_driver_web_registration_approval_email` sin aplicar.
   - El servidor aún no bloquea acciones de conductor para cuentas de Producción desde la web.
-  - `whatsapp-check` desplegada en Supabase y ausente del repositorio (limpiar).
+  - `whatsapp-check` desplegada como stub que responde 410 (v18) y ausente del repositorio; no se borró.
 - **Reglas vigentes del propietario:** interruptor solo en funciones grandes; unir y publicar sin volver a preguntar; no generar APK sin la frase literal «genera APK».
 
 ## Estado anterior (histórico) — 2026-11-12

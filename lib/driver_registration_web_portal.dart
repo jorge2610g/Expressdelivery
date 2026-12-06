@@ -6,6 +6,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'driver_setup.dart';
 import 'phone_country_location.dart';
+import 'whatsapp_verification_gate.dart';
 import 'services/express_service.dart';
 
 /// Código telefónico por país de la zona. Null si el país no está soportado.
@@ -176,17 +177,39 @@ class _ExpressDriverRegistrationWebPortalState
     if (userId == null) return;
     setState(() => _savingPhone = true);
     try {
-      final row = await _supabase
+      // Si ya hay un número guardado y es otro, se verifica por WhatsApp antes
+      // de cambiarlo (el servidor no permite el cambio directo).
+      final saved = await _supabase
           .from('users')
-          .update({
-            'phone': '$_dialCode$digits',
-            'updated_at': DateTime.now().toUtc().toIso8601String(),
-          })
+          .select('phone')
           .eq('id', userId)
-          .select('id')
           .maybeSingle();
-      if (row == null) {
-        throw StateError('No se pudo guardar el teléfono de la cuenta.');
+      final savedDigits =
+          (saved?['phone']?.toString() ?? '').replaceAll(RegExp(r'\D'), '');
+      final nextDigits = '$_dialCode$digits'.replaceAll(RegExp(r'\D'), '');
+      if (savedDigits.isNotEmpty && savedDigits != nextDigits) {
+        if (!mounted) return;
+        final changed = await changePhoneWithWhatsApp(
+          context,
+          '$_dialCode$digits',
+          currentPhone: saved?['phone']?.toString() ?? '',
+        );
+        if (!changed) return;
+      }
+      // El mismo número (o el que ya guardó la verificación) no se vuelve a escribir.
+      if (savedDigits.isEmpty) {
+        final row = await _supabase
+            .from('users')
+            .update({
+              'phone': '$_dialCode$digits',
+              'updated_at': DateTime.now().toUtc().toIso8601String(),
+            })
+            .eq('id', userId)
+            .select('id')
+            .maybeSingle();
+        if (row == null) {
+          throw StateError('No se pudo guardar el teléfono de la cuenta.');
+        }
       }
       await _openDriverSetup();
     } catch (error) {

@@ -986,6 +986,9 @@ class ExpressService {
     return true;
   }
 
+  /// ¿La cuenta es de un conductor aprobado? (cambia el perfil con revisión).
+  Future<bool> isApprovedDriverAccount() => _isApprovedDriver();
+
   Future<bool> _isApprovedDriver() async {
     final row = await supabase
         .from('driver_profiles')
