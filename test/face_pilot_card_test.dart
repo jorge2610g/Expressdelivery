@@ -114,6 +114,33 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('face-pilot-stored')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('face-pilot-noface')), findsOneWidget);
-    expect(find.textContaining('No se detectó cara'), findsOneWidget);
+    expect(find.textContaining('No se encontró cara'), findsOneWidget);
+  });
+
+  testWidgets('avisa cuando el carnet se recortó automáticamente', (tester) async {
+    await tester.pumpWidget(
+      storedApp(
+        (_) async => {
+          'ok': true,
+          'no_face_detected': false,
+          'auto_cropped': true,
+          'similarity_percent': 91.2,
+        },
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('face-pilot-stored')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('face-pilot-cropped')), findsOneWidget);
+    expect(find.text('Carnet recortado automáticamente.'), findsOneWidget);
+  });
+
+  test('sin cara en el carnet subido se informa aparte', () {
+    final o = FacePilotOutcome.fromResponse({
+      'ok': true,
+      'no_face_in_document': true,
+      'auto_cropped': false,
+    });
+    expect(o.docNoFace, isTrue);
+    expect(o.autoCropped, isFalse);
   });
 }

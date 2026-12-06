@@ -1,7 +1,8 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { cropToFace, findDocumentFace, loadCascade, prepareForDetection } from './face_crop.ts';
 
 // PILOTO Luxand, prueba «carnet guardado vs foto de perfil». El conductor NO sube nada:
-// el servidor baja las dos fotos ya guardadas, hace UNA llamada a /photo/similarity y
+// el servidor baja las dos fotos ya guardadas, busca y recorta la cara del carnet con un detector local (sin llamadas extra) y hace UNA llamada a /photo/similarity y
 // descarta las fotos. Solo cuentas de Prueba y solo con el interruptor del piloto
 // encendido (app_settings.luxand_face_pilot_enabled). No cambia ninguna decisión real.
 // Quién puede llamar: un administrador central con acceso a Prueba (indica driver_id) o
@@ -171,48 +172,74 @@ Deno.serve(async (request) => {
     return fail('unsupported_format', 415);
   }
 
-  // 5) UNA llamada: similitud (cara1 = perfil, cara2 = carnet guardado).
+  // 5) Cara del carnet: detector local (gratis), recorte con margen y, si hace falta, se endereza.
   let sim: number | null = null;
   let simMatch: boolean | null = null;
   let errorText: string | null = null;
   let raw: unknown = null;
+  let detectRaw: unknown = null;
+  let cropRaw: unknown = null;
   let calls = 0;
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
-  try {
-    const f = new FormData();
-    f.append('face1', new Blob([profile], { type: profileType }), profileType === 'image/png' ? 'profile.png' : 'profile.jpg');
-    f.append('face2', new Blob([front], { type: frontType }), frontType === 'image/png' ? 'document.png' : 'document.jpg');
-    f.append('threshold', String(num(reserved.similarity_pass) ?? 0.85));
-    calls = 1;
-    const res = await fetch(`${LUXAND}/photo/similarity`, { method: 'POST', headers: { token }, body: f, signal: ctrl.signal });
-    let body: unknown = null;
-    try { body = await res.json(); } catch { body = null; }
-    raw = { status: res.status, body: scrub(body), document_id: reserved.document_id ?? null };
-    if (res.status === 200) {
-      if (isNoFace(body)) errorText = 'no_face_detected';
-      else {
-        const p = parseSimilarity(body);
-        sim = p.score; simMatch = p.match;
-        if (sim === null) errorText = 'no_score';
-      }
-    } else {
-      errorText = `similarity_http_${res.status}`;
+  let docFaceFound: boolean | null = null;
+  let docCropped = false;
+  let frontBytes: Uint8Array = front;
+  let frontMime: 'image/jpeg' | 'image/png' = frontType;
+  const prepared = await prepareForDetection(front);
+  if (prepared) {
+    const cascade = await loadCascade();
+      const found = cascade ? findDocumentFace(prepared, cascade) : null;
+    docFaceFound = found !== null;
+    detectRaw = { found: docFaceFound, image: { w: prepared.width, h: prepared.height } };
+    if (found) {
+      const c = await cropToFace(prepared, found);
+      frontBytes = c.jpeg;
+      frontMime = 'image/jpeg';
+      docCropped = c.cropped;
+      cropRaw = { cropped: c.cropped, rot: c.rot, box: c.box, out: c.out };
     }
-  } catch (e) {
-    errorText = (e as Error)?.name === 'AbortError' ? 'similarity_timeout' : 'similarity_failed';
-  } finally {
-    clearTimeout(timer);
   }
 
-  // 6) Se guarda solo el número y el aviso; sin decisión (no afecta a nadie).
+  // 6) UNA llamada de similitud (cara1 = perfil, cara2 = carnet recortado, o entero si no se halló cara).
+  if (!errorText) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+    try {
+      const f = new FormData();
+      f.append('face1', new Blob([profile], { type: profileType }), profileType === 'image/png' ? 'profile.png' : 'profile.jpg');
+      f.append('face2', new Blob([frontBytes], { type: frontMime }), frontMime === 'image/png' ? 'document.png' : 'document.jpg');
+      f.append('threshold', String(num(reserved.similarity_pass) ?? 0.85));
+      calls++;
+      const res = await fetch(`${LUXAND}/photo/similarity`, { method: 'POST', headers: { token }, body: f, signal: ctrl.signal });
+      let body: unknown = null;
+      try { body = await res.json(); } catch { body = null; }
+      raw = { status: res.status, body: scrub(body) };
+      if (res.status === 200) {
+        if (isNoFace(body)) errorText = 'no_face_detected';
+        else {
+          const p = parseSimilarity(body);
+          sim = p.score; simMatch = p.match;
+          if (sim === null) errorText = 'no_score';
+        }
+      } else {
+        errorText = `similarity_http_${res.status}`;
+      }
+    } catch (e) {
+      errorText = (e as Error)?.name === 'AbortError' ? 'similarity_timeout' : 'similarity_failed';
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // 7) Se guarda solo el número y el aviso; sin decisión (no afecta a nadie).
   const harmless = errorText === 'no_face_detected';
   await finish({
     status: errorText && !harmless ? 'error' : 'done',
     similarity_score: sim,
     similarity_match: simMatch,
     decision: null,
-    luxand_raw: { similarity: raw },
+    luxand_raw: { detect: detectRaw, crop: cropRaw, similarity: raw, document_id: reserved.document_id ?? null },
+    document_face_found: docFaceFound,
+    document_auto_cropped: docCropped,
     calls_spent: calls,
     error: errorText,
   });
@@ -220,6 +247,7 @@ Deno.serve(async (request) => {
   return json({
     ok: true,
     no_face_detected: harmless,
+    auto_cropped: docCropped,
     similarity_percent: sim === null ? null : Math.round(sim * 1000) / 10,
     similar: simMatch,
     had_error: errorText !== null && !harmless,

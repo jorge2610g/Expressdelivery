@@ -1,4 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { cropToFace, findDocumentFace, loadCascade, prepareForDetection } from './face_crop.ts';
 
 // PILOTO de verificación facial (Luxand.cloud). Solo cuentas de Prueba y solo con el
 // interruptor del panel encendido (app_settings.luxand_face_pilot_enabled, apagado por
@@ -10,7 +11,8 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 // Entrada (JSON): { selfie_base64, document_base64 } (jpeg o png, máximo 4 MB cada una),
 // o multipart con los campos `selfie` y `document`. Las fotos NO se guardan: se envían
 // a Luxand desde el servidor y se descartan.
-// Llamadas a Luxand por intento: 2 (vida de la selfie + similitud selfie/carnet).
+// Llamadas a Luxand por intento: 2 (vida de la selfie + similitud selfie/carnet). La cara del
+// carnet se busca y se recorta aquí mismo con un detector local (sin llamadas extra).
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
@@ -114,6 +116,11 @@ export function decide(
   if (live && sim >= t.similarity_pass) return 'pass';
   if (!live && sim < t.similarity_review) return 'fail';
   return 'manual_review';
+}
+
+// Luxand responde 200 con {status:'failure', message:'No face detected...'} si falta cara.
+export function isNoFace(raw: any): boolean {
+  return raw?.status === 'failure' && /no face/i.test(String(raw?.message ?? ''));
 }
 
 // Quita textos largos o con aspecto de imagen antes de guardar la respuesta cruda.
@@ -221,6 +228,10 @@ Deno.serve(async (request) => {
   let liveText: string | null = null;
   let sim: number | null = null;
   let simMatch: boolean | null = null;
+  let docFaceFound: boolean | null = null;
+  let docCropped = false;
+  let docBytes: Uint8Array = document;
+  let docType: 'image/jpeg' | 'image/png' = documentType;
 
   // 5) Vida de la selfie.
   try {
@@ -239,12 +250,30 @@ Deno.serve(async (request) => {
     errorText = (e as Error)?.name === 'AbortError' ? 'liveness_timeout' : 'liveness_failed';
   }
 
-  // 6) Similitud selfie vs carnet (solo si la primera llamada respondió).
+  // 6) Cara del carnet: detector local (gratis), recorte con margen y, si hace falta, se endereza.
+  if (!errorText) {
+    const prepared = await prepareForDetection(document);
+    if (prepared) {
+      const cascade = await loadCascade();
+      const found = cascade ? findDocumentFace(prepared, cascade) : null;
+      docFaceFound = found !== null;
+      raws.local_detect = { found: docFaceFound, image: { w: prepared.width, h: prepared.height } };
+      if (found) {
+        const c = await cropToFace(prepared, found);
+        docBytes = c.jpeg;
+        docType = 'image/jpeg';
+        docCropped = c.cropped;
+        raws.crop = { cropped: c.cropped, rot: c.rot, box: c.box, out: c.out };
+      }
+    }
+  }
+
+  // 7) Similitud selfie vs carnet (recortado si hubo recorte).
   if (!errorText) {
     try {
       const f = new FormData();
       f.append('face1', blobOf(selfie, selfieType), `selfie.${ext(selfieType)}`);
-      f.append('face2', blobOf(document, documentType), `document.${ext(documentType)}`);
+      f.append('face2', blobOf(docBytes, docType), `document.${ext(docType)}`);
       f.append('threshold', String(th.similarity_pass));
       calls++;
       const r = await callLuxand(token, '/photo/similarity', f);
@@ -252,6 +281,7 @@ Deno.serve(async (request) => {
       if (r.status === 200) {
         const p = parseSimilarity(r.body);
         sim = p.score; simMatch = p.match;
+        if (sim === null && isNoFace(r.body)) errorText = docFaceFound === false ? 'no_face_in_document' : 'no_face_detected';
       } else {
         errorText = `similarity_http_${r.status}`;
       }
@@ -260,12 +290,15 @@ Deno.serve(async (request) => {
     }
   }
 
-  // 7) Resultado: ante error o duda, revisión manual (nunca rechazo automático por error).
+  // 8) Resultado: ante error o duda, revisión manual (nunca rechazo automático por error).
+  const harmless = errorText === 'no_face_in_document' || errorText === 'no_face_detected';
   const decision = errorText ? 'manual_review' : decide(live, sim, th);
   await admin
     .from('face_pilot_results')
     .update({
-      status: errorText ? 'error' : 'done',
+      status: errorText && !harmless ? 'error' : 'done',
+      document_face_found: docFaceFound,
+      document_auto_cropped: docCropped,
       finished_at: new Date().toISOString(),
       liveness_live: live,
       liveness_score: liveScore,
@@ -284,6 +317,8 @@ Deno.serve(async (request) => {
     is_live: live,
     similarity_percent: sim === null ? null : Math.round(sim * 1000) / 10,
     decision,
-    had_error: errorText !== null,
+    had_error: errorText !== null && !harmless,
+    no_face_in_document: harmless,
+    auto_cropped: docCropped,
   });
 });
