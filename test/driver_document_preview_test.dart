@@ -125,4 +125,43 @@ void main() {
     expect(find.byIcon(Icons.credit_card_rounded), findsOneWidget);
     expect(find.byType(CircularProgressIndicator), findsNothing);
   });
+
+  testWidgets('miniatura y visor decodifican con límite de memoria',
+      (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Scaffold(
+        body: DriverDocumentThumbnail(
+          path: 'u/x/front-1.jpg',
+          emptyIcon: Icons.credit_card_rounded,
+          resolver: (p) async => 'https://example.invalid/$p',
+        ),
+      ),
+    ));
+    await tester.pump();
+    await tester.pump();
+    final thumb = tester.widget<Image>(find.byType(Image));
+    final resize = thumb.image as ResizeImage;
+    expect(resize.width, 112);
+    expect(resize.height, 112);
+    // «fit» conserva la proporción de la foto (no la deforma).
+    expect(resize.policy, ResizeImagePolicy.fit);
+
+    await tester.pumpWidget(MaterialApp(
+      home: DriverDocumentPreviewPage(
+        items: [
+          DriverDocumentPreviewItem(
+            title: 'Frente',
+            path: 'u/a/front-1.jpg',
+            statusLabel: 'Aprobado',
+            statusColor: Colors.green,
+          ),
+        ],
+        resolver: (p) async => 'https://example.invalid/$p',
+      ),
+    ));
+    await tester.pump();
+    await tester.pump();
+    final big = tester.widget<Image>(find.byType(Image));
+    expect((big.image as ResizeImage).width, 1800);
+  });
 }
