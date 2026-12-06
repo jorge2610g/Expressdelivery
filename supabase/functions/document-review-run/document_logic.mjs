@@ -224,6 +224,23 @@ export async function numberFingerprint(core, country, pepper) {
   return hex(await crypto.subtle.sign('HMAC', key, enc.encode(`${country}|${core}`)));
 }
 
+// Palabras del nombre leído (sin tildes, mayúsculas, de 3 letras o más, sin repetir, ordenadas).
+// Sirven solo para comparar el carné con la licencia: nunca se guarda el nombre legible.
+export function nameTokens(surnames, given) {
+  const t = fold(`${surnames ?? ''} ${given ?? ''}`).split(/\s+/).filter((x) => x.length >= 3);
+  return [...new Set(t)].sort();
+}
+
+// Una huella HMAC-SHA256 por palabra, con el secreto del servidor. [] si falta el secreto.
+export async function nameFingerprints(tokens, pepper) {
+  if (!pepper || !Array.isArray(tokens) || tokens.length === 0) return [];
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(pepper), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const out = [];
+  for (const t of tokens) out.push(hex(await crypto.subtle.sign('HMAC', key, enc.encode(`name|${t}`))));
+  return out;
+}
+
 // Sin límites de largo ni de rango en el esquema (se recortan al leer la respuesta): menos riesgo de rechazo.
 export const RESPONSE_SCHEMA = {
   type: 'OBJECT',
