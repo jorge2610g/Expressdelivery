@@ -26,7 +26,23 @@ const BUCKET = 'driver-onboarding';
 const TIMEOUT_MS = 30_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-async function callGemini(key: string, mime: string, b64: string, withThinking: boolean) {
+// Texto extra solo para el carnet de identidad de Bolivia (el texto base es el del piloto y no cambia).
+const CARD_PROMPT_OLD = [
+  'FORMATO ANTIGUO DE BOLIVIA: recibes DOS imágenes del mismo carnet, primero el frente y después el reverso.',
+  'En el frente están la foto, el número y la fecha de vencimiento (Válida hasta). En el reverso están los nombres y apellidos, la fecha de nacimiento, el lugar y el estado civil.',
+  'Une los datos de las dos caras en una sola respuesta. Este formato puede NO tener fecha de emisión: en ese caso issue_date es null y eso es normal. No inventes ningún dato.',
+].join('\n');
+const CARD_PROMPT_NEW = [
+  'FORMATO NUEVO DE BOLIVIA: todos los datos están en el frente. Si recibes una segunda imagen (reverso), úsala solo como apoyo y no inventes datos.',
+].join('\n');
+
+function promptFor(cardType: string | null, images: number): string {
+  if (cardType === 'old') return `${PROMPT}\n${CARD_PROMPT_OLD}`;
+  if (cardType === 'new') return `${PROMPT}\n${CARD_PROMPT_NEW}`;
+  return images > 1 ? `${PROMPT}\nRecibes frente y reverso del mismo documento; une los datos de ambas caras.` : PROMPT;
+}
+
+async function callGemini(key: string, images: { mime: string; b64: string }[], cardType: string | null, withThinking: boolean) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
   try {
@@ -41,7 +57,7 @@ async function callGemini(key: string, mime: string, b64: string, withThinking: 
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       body: JSON.stringify({
-        contents: [{ role: 'user', parts: [{ text: PROMPT }, { inlineData: { mimeType: mime, data: b64 } }] }],
+        contents: [{ role: 'user', parts: [{ text: promptFor(cardType, images.length) }, ...images.map((i) => ({ inlineData: { mimeType: i.mime, data: i.b64 } }))] }],
         generationConfig,
       }),
       signal: ctrl.signal,
@@ -70,11 +86,26 @@ async function processJob(admin: any, job: any, geminiKey: string, pepper: strin
     const mime = sniffImage(bytes);
     if (!mime) return await fail('invalid_image');
     const prepared = await prepareForReader(bytes, mime);
-    const b64 = toBase64(prepared.bytes);
+    const images = [{ mime: prepared.mime, b64: toBase64(prepared.bytes) }];
+    // Reverso (solo carnet): obligatorio en el antiguo, opcional en el nuevo. Si no se puede leer, sigue con el frente.
+    if (job.kind === 'identity_card' && job.back_path && job.back_path !== job.front_path) {
+      try {
+        const bd = await admin.storage.from(BUCKET).download(String(job.back_path));
+        if (!bd.error && bd.data) {
+          const bb = new Uint8Array(await bd.data.arrayBuffer());
+          const bm = bb.length <= MAX_BYTES * 2 ? sniffImage(bb) : null;
+          if (bm) {
+            const bp = await prepareForReader(bb, bm);
+            images.push({ mime: bp.mime, b64: toBase64(bp.bytes) });
+          }
+        }
+      } catch { /* sigue solo con el frente */ }
+    }
+    const cardType = job.kind === 'identity_card' && (job.card_type === 'old' || job.card_type === 'new') ? job.card_type : null;
 
     const started = Date.now();
-    let g = await callGemini(geminiKey, prepared.mime, b64, true);
-    if (g.status === 400) g = await callGemini(geminiKey, prepared.mime, b64, false);
+    let g = await callGemini(geminiKey, images, cardType, true);
+    if (g.status === 400) g = await callGemini(geminiKey, images, cardType, false);
     const latency = Date.now() - started;
     const spent = g.status === 200 || g.timedOut ? 1 : 0;
     if (g.status !== 200) return await fail(g.timedOut ? 'reader_timeout' : `reader_http_${g.status}`, spent);

@@ -1111,6 +1111,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         .push<DriverManualIdentityCaptureResult>(MaterialPageRoute(
       builder: (_) => DriverManualIdentityCapturePage(
         countryName: countryCode == null ? 'No seleccionado' : _countryName(countryCode!),
+        chooseCardType: documentReviewEnabled && countryCode == 'BO',
         initialDocumentNumber: draft.number.text,
         initialFrontPath: draft.frontPath,
         initialBackPath: draft.backPath,
