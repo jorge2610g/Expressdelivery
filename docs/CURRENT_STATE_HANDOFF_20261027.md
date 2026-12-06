@@ -1,4 +1,4 @@
-# Current operational handoff — Express (updated 2026-11-02)
+# Current operational handoff — Express (updated 2026-12-06)
 
 ## Trabajo en curso — Beneficios Express (2026-11-24)
 
@@ -14,9 +14,29 @@
 - Adminexpress consume la lista/resumen de clientes aislada por canal y zona mediante la migración aplicada `admin_customer_list_dashboard`.
 - **Estado de esta revisión:** PR #515 y #216; checks corriendo; publicación web pendiente. Sin QA visual en navegador ni build APK. Se conserva una sola app oficial; no crear otro paquete.
 
-This is the current operational snapshot for the next engineer or AI. Owner-approved architecture and security rules in `AGENTS.md` remain in force. Sections dated before 2026-11-02 are **historical** and do not describe the current state.
+This is the current operational snapshot for the next engineer or AI. Owner-approved architecture and security rules in `AGENTS.md` remain in force. Sections dated before 2026-12-06 are **historical** and do not describe the current state.
 
-## Estado vigente — 2026-11-12
+## Estado vigente — 2026-12-06
+
+Verificado el 2026-12-06 con consultas a GitHub y Supabase. Lo de Google Play no se confirmó desde el repositorio.
+
+- **Candidata en curso: 1.6.9+187.** Commit `5672998f1ee6ed4d8ceea233073565edd0ce4357` (PR #742). `build_jobs` `60eb3733-be7a-42e4-8747-35257af7e9b9` en `ready`, firma de producción, subida a Google Play Prueba interna (run 47613579910). APK sha256 `da821185adcebd11ad18ee1f37b8d02c30f16aa2d153f98ed1897899371f58b4`; AAB sha256 `ffb79da16d32265cc91cc1f56208fb72e797c954b263d852ec4e5b15b60ce562`; identity manifest sha256 `7c733d5dc51091be4bb71539b7b3c024d1cb01f1b844950cefdc549e114639c2`. QA manual en dispositivo pendiente. Solo Prueba interna; no publicado como actualización. Promoción a Producción no autorizada.
+- **Build anterior: 1.6.9+186** (`ready`, publicado en `app_releases` como actualización obligatoria el 2026-12-03). Gate: `production_store_build_number` = 186, `next_production_build_number` = 188.
+- **Google Play Producción:** no confirmada desde el repositorio; confirmar en Play Console. Los valores 1.6.4+156 y 1.6.8+160 de secciones anteriores son históricos.
+- **Unidos el 2026-12-06:** #628 (conductores simulados que se mueven, commit `a93bedd8`; `simulated_drivers_move_enabled` = true en la base) y #533 (SMS Bolivia, commit `468835e3`; apagado; la edge function `phone-otp` y los secretos `UNIMTX_*` no están desplegados ni confirmados; la migración `20261127120000` no figura registrada con ese nombre aunque su contenido ya existe: desajuste de registro, no se renombra).
+- **Web publicada el 2026-12-06:** `expressviajes.online` en `9e9bba85` y `admin.expressviajes.online` en `e022bb49`. Incluye guía interactiva de Navegar (#739), Mis servicios autorizados con estados nuevos y «No disponible por ciudad» (#740; Adminexpress #296), documentos del conductor con miniaturas y visor (#741; Adminexpress #297), Editar perfil nuevo (#738), recibo PDF (#737), Repetir viaje y mapa (#735, #736) y mapa vectorial solo web (#732 a #734; interruptor `driver_vector_map_test_enabled` encendido; en Android no existe el mapa vectorial).
+- **Base:** migración `work_permission_city_availability` aplicada como versión `20261206040254` (archivo del repositorio `20261206120000`: desajuste solo de registro).
+- **Pendientes:**
+  - QA en teléfono real del 187: guía de Navegar, servicios autorizados, documentos con cámara, Editar perfil, recibo descargar/compartir en Android, Repetir viaje, mapa del conductor no vacío, simulados y que no aparezca SMS.
+  - GPS real sin validar.
+  - WhatsApp taxi para pasajeros: solo planificado, Fase 1 sin iniciar (existe `whatsapp-verify` para códigos; faltan webhook, App Secret, verify token y comprobar en Meta número real, token permanente y negocio verificado; el plan está en la conversación, no en el repositorio).
+  - Advisors de seguridad de Supabase sin cerrar.
+  - Migración `20261023120000_driver_web_registration_approval_email` sin aplicar.
+  - El servidor aún no bloquea acciones de conductor para cuentas de Producción desde la web.
+  - `whatsapp-check` desplegada en Supabase y ausente del repositorio (limpiar).
+- **Reglas vigentes del propietario:** interruptor solo en funciones grandes; unir y publicar sin volver a preguntar; no generar APK sin la frase literal «genera APK».
+
+## Estado anterior (histórico) — 2026-11-12
 
 Verificado en GitHub, Supabase y el propio sitio. Lo de Google Play no se confirmó desde aquí.
 
@@ -30,7 +50,7 @@ Verificado en GitHub, Supabase y el propio sitio. Lo de Google Play no se confir
 - **Migraciones del repositorio sin nombre idéntico en el registro:** 19. De ellas, 15 tienen sus funciones presentes en la base. Faltan verificar 5: `20261012053100`, `20261012062700`, `20261012120500`, `20261012153500` y `20261022211500`.
 - **Pendiente del propietario:** confirmar el borrado de `review-express-62e0@cabgo.app` en Supabase, QA de builds 166 y 167 en Prueba interna, y decidir sobre la rama `claude/cool-faraday-yhh09s`.
 
-## Estado vigente — 2026-11-02
+## Estado anterior (histórico) — 2026-11-02
 
 | Tema | Estado |
 |---|---|
