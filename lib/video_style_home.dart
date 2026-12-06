@@ -9731,7 +9731,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
   final DriverNavController driverNav = DriverNavController();
   bool driverNavStarting = false;
   // Guía de Navegar: se abre sola la primera vez (por dispositivo) o desde el menú.
-  final GlobalKey driverNavButtonKey = GlobalKey();
   bool driverNavTourOpen = false;
   bool driverNavTourChecked = false;
   bool driverNavLastOverview = false;
@@ -10035,6 +10034,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
     driverNavTourChecked = true;
     unawaited(() async {
       if (await driverNavigationTourSeen() || !mounted) return;
+      // Se marca al abrir: aunque algo falle, no vuelve a salir sola.
+      unawaited(markDriverNavigationTourSeen());
       setState(() => driverNavTourOpen = true);
     }());
   }
@@ -10042,12 +10043,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
   void _closeDriverNavTour() {
     setState(() => driverNavTourOpen = false);
     unawaited(markDriverNavigationTourSeen());
-  }
-
-  Rect? _driverNavButtonRect() {
-    final box = driverNavButtonKey.currentContext?.findRenderObject();
-    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
-    return box.localToGlobal(Offset.zero) & box.size;
   }
 
   Future<void> _startDriverNavigation(Map<String, dynamic> trip) async {
@@ -10070,7 +10065,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
       _driverNavSnack(
         'La navegación no está disponible ahora. Usa Waze o inténtalo en un momento.',
       );
+      return;
     }
+    _maybeOpenDriverNavTour();
   }
 
   void _onDriverPositionForNav() {
@@ -12889,16 +12886,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   unawaited(_showFloatingOfferSettings());
                 },
               ),
-              if (driverInAppNavigationEnabled)
-                ListTile(
-                  leading: const Icon(Icons.near_me_outlined),
-                  title: const Text('Ver guía otra vez'),
-                  subtitle: const Text('Cómo usar Navegar'),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    setState(() => driverNavTourOpen = true);
-                  },
-                ),
               ListTile(
                 leading: const Icon(Icons.swap_horiz_rounded),
                 title: const Text('Cambiar a modo Pasajero'),
@@ -14438,16 +14425,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   top: MediaQuery.paddingOf(context).top + 8,
                   left: 10,
                   right: 10,
-                  child: DriverNavOverlay(controller: driverNav),
-                ),
-              // Nunca tapa una solicitud: con una abierta, la guía se oculta y vuelve después.
-              if (driverNavTourOpen &&
-                  driverPopupRide == null &&
-                  driverPopupDelivery == null)
-                Positioned.fill(
-                  child: DriverNavigationTour(
-                    navButtonRect: _driverNavButtonRect,
-                    onFinish: _closeDriverNavTour,
+                  child: KeyedSubtree(
+                    key: DriverTourKeys.banner,
+                    child: DriverNavOverlay(controller: driverNav),
                   ),
                 ),
               if (driverPopupRide != null)
@@ -14517,7 +14497,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   child: _MeasureSize(
                     enabled: true,
                     onChange: (size) => _onDriverPanelResized(size.height),
-                    child: Column(
+                    child: KeyedSubtree(
+                      key: DriverTourKeys.panel,
+                      child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Padding(
@@ -14530,44 +14512,43 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                 !driverNav.active &&
                                 navTrip != null &&
                                 _driverNavTarget(navTrip) != null;
-                            if (showNavigate) {
-                              WidgetsBinding.instance
-                                  .addPostFrameCallback((_) {
-                                if (mounted) _maybeOpenDriverNavTour();
-                              });
-                            }
                             return Row(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 if (showNavigate)
-                                  KeyedSubtree(
-                                    key: driverNavButtonKey,
-                                    child: DriverNavFloatingButton(
-                                      busy: driverNavStarting,
-                                      onTap: () => unawaited(_startDriverNavigation(navTrip)),
-                                    ),
+                                  DriverNavFloatingButton(
+                                    busy: driverNavStarting,
+                                    onTap: () => unawaited(_startDriverNavigation(navTrip)),
                                   )
                                 else if (driverNav.active)
-                                  _CircleButton(
-                                    icon: driverNav.muted
-                                        ? Icons.volume_off_rounded
-                                        : Icons.volume_up_rounded,
-                                    onPressed: driverNav.toggleMute,
+                                  KeyedSubtree(
+                                    key: DriverTourKeys.voice,
+                                    child: _CircleButton(
+                                      icon: driverNav.muted
+                                          ? Icons.volume_off_rounded
+                                          : Icons.volume_up_rounded,
+                                      onPressed: driverNav.toggleMute,
+                                    ),
                                   ),
                                 const Spacer(),
                                 Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
                                     if (driverNav.active) ...[
-                                      _CircleButton(
-                                        icon: driverNav.overview
-                                            ? Icons.navigation_rounded
-                                            : Icons.alt_route_rounded,
-                                        onPressed: driverNav.toggleOverview,
+                                      KeyedSubtree(
+                                        key: DriverTourKeys.route,
+                                        child: _CircleButton(
+                                          icon: driverNav.overview
+                                              ? Icons.navigation_rounded
+                                              : Icons.alt_route_rounded,
+                                          onPressed: driverNav.toggleOverview,
+                                        ),
                                       ),
                                       const SizedBox(height: 10),
                                     ],
-                                    _CircleButton(
+                                    KeyedSubtree(
+                                      key: DriverTourKeys.locate,
+                                      child: _CircleButton(
                                       icon: Icons.my_location_rounded,
                                       onPressed: () async {
                                         driverFollowLocation = true;
@@ -14579,6 +14560,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                         }
                                         await _locate(recenter: true);
                                       },
+                                    ),
                                     ),
                                   ],
                                 ),
@@ -14655,6 +14637,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     ],
                   ),
                   ),
+                  ),
                 ),
               if (driverOfferPendingRideId != null &&
                   data?.activeTrip == null)
@@ -14664,6 +14647,22 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   ),
                 ),
             
+              // Encima de todo, sin capa que bloquee: solo un aro y una tarjeta
+              // pequeña medidos sobre los elementos reales. Se oculta con una
+              // solicitud abierta o una oferta en espera.
+              if (driverNavTourOpen &&
+                  driverPopupRide == null &&
+                  driverPopupDelivery == null &&
+                  driverOfferPendingRideId == null)
+                Positioned.fill(
+                  child: ListenableBuilder(
+                    listenable: driverNav,
+                    builder: (context, _) => DriverNavigationTour(
+                      navActive: driverNav.active,
+                      onFinish: _closeDriverNavTour,
+                    ),
+                  ),
+                ),
               const ExpressOfflineBanner(),
             ],
           ),
@@ -22378,6 +22377,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                     child: SizedBox(
                       height: 46,
                       child: OutlinedButton(
+                        key: DriverTourKeys.exit,
                         onPressed: widget.onExitNavigation,
                         style: OutlinedButton.styleFrom(
                           foregroundColor: const Color(0xFFD62839),
