@@ -19,6 +19,8 @@ typedef FacePilotPicker = Future<Uint8List?> Function({required bool selfie});
 class FacePilotOutcome {
   const FacePilotOutcome({
     this.noFace = false,
+    this.docNoFace = false,
+    this.autoCropped = false,
     this.stored = false,
     this.isLive,
     this.similarityPercent,
@@ -27,6 +29,8 @@ class FacePilotOutcome {
   });
 
   final bool noFace;
+  final bool docNoFace;
+  final bool autoCropped;
   final bool stored;
   final bool? isLive;
   final double? similarityPercent;
@@ -39,6 +43,8 @@ class FacePilotOutcome {
     }
     final sim = data['similarity_percent'];
     return FacePilotOutcome(
+      docNoFace: data['no_face_in_document'] == true,
+      autoCropped: data['auto_cropped'] == true,
       isLive: data['is_live'] is bool ? data['is_live'] as bool : null,
       similarityPercent: sim is num ? sim.toDouble() : null,
       decision: data['decision']?.toString(),
@@ -55,6 +61,7 @@ FacePilotOutcome facePilotStoredOutcome(Map<String, dynamic> data) {
   return FacePilotOutcome(
     stored: true,
     noFace: data['no_face_detected'] == true,
+    autoCropped: data['auto_cropped'] == true,
     similarityPercent: sim is num ? sim.toDouble() : null,
   );
 }
@@ -328,16 +335,26 @@ class _FacePilotCardState extends State<FacePilotCard> {
               const SizedBox(height: 12),
               if (o.error != null)
                 Text(o.error!, key: const ValueKey('face-pilot-error'))
+              else if (o.docNoFace)
+                const Text(
+                  'No se encontró ninguna cara en la foto del carnet. Prueba con una foto más nítida.',
+                  key: ValueKey('face-pilot-doc-noface'),
+                )
               else if (o.noFace)
                 const Text(
-                  'No se detectó cara en una de las fotos guardadas (probablemente el carnet).',
+                  'No se encontró cara en el carnet o en la foto de perfil guardados.',
                   key: ValueKey('face-pilot-noface'),
                 )
               else if (o.stored)
                 Text(
                   'Carnet guardado vs foto de perfil: ${o.similarityPercent == null ? 'sin dato' : '${o.similarityPercent!.toStringAsFixed(o.similarityPercent! % 1 == 0 ? 0 : 1)} %'}',
                   key: const ValueKey('face-pilot-stored-result'),
-                )
+                ),
+                if (o.autoCropped)
+                  const Text(
+                    'Carnet recortado automáticamente.',
+                    key: ValueKey('face-pilot-cropped'),
+                  ),
               else ...[
                 Text(
                   'Es una persona real: ${o.isLive == null ? 'sin dato' : (o.isLive! ? 'sí' : 'no')}',
@@ -347,6 +364,11 @@ class _FacePilotCardState extends State<FacePilotCard> {
                   'Coincide con el carnet: ${o.similarityPercent == null ? 'sin dato' : '${o.similarityPercent!.toStringAsFixed(o.similarityPercent! % 1 == 0 ? 0 : 1)} %'}',
                   key: const ValueKey('face-pilot-similarity'),
                 ),
+                if (o.autoCropped)
+                  const Text(
+                    'Carnet recortado automáticamente.',
+                    key: ValueKey('face-pilot-cropped'),
+                  ),
                 Text(
                   'Decisión sugerida: ${facePilotDecisionLabel(o.decision)}',
                   key: const ValueKey('face-pilot-decision'),

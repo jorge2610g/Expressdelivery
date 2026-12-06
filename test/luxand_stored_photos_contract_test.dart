@@ -17,7 +17,8 @@ void main() {
     expect(edge, isNot(contains('console.log')));
     expect(edge, isNot(contains('console.error')));
     expect(edge, isNot(contains('.upload(')));
-    expect(edge, contains('calls = 1'));
+    expect(edge, contains('calls++'));
+    expect(edge, contains('findDocumentFace'));
     expect(edge, contains('no_face_detected'));
     expect(edge, contains('face_pilot_stored_admin_ok_v1'));
   });
