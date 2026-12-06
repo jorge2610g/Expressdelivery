@@ -23,7 +23,7 @@ Cuando el propietario pida un cambio, la IA lo termina, abre el PR, espera a que
 - Migraciones de beneficios y `admin_customer_list_dashboard` aplicadas a Supabase como registros `20261124234037`–`20261124234041`; ningún programa fue activado. Los cambios web siguen pendientes de CI y publicación.
 - No corresponde a un build Android; esperar literalmente «genera APK» antes de generar uno.
 
-> **Actualizado 2026-11-12.** Candidata en curso: **1.6.9+167** (commit `7c3f586f`, solicitud en `main` y build `ready` con firma de producción en la tabla de builds). Build anterior: **1.6.9+166** (`ready`, QA del propietario pendiente). El gate de Supabase registra `production_store_build_number` 164 y `next_production_build_number` 168; la versión de Producción en Play no se confirmó desde el repositorio (ver Pendientes). Estado operativo completo en [CURRENT_STATE_HANDOFF_20261027.md](docs/CURRENT_STATE_HANDOFF_20261027.md), sección «Estado vigente — 2026-11-12».
+> **Actualizado 2026-12-06.** Candidata en curso: **1.6.9+187** (commit `5672998f1ee6ed4d8ceea233073565edd0ce4357`, PR #742; `build_jobs` `60eb3733-be7a-42e4-8747-35257af7e9b9` en `ready`, firma de producción, subida a Google Play Prueba interna; run 47613579910). Build anterior: **1.6.9+186** (`ready`; publicado en `app_releases` como actualización obligatoria el 2026-12-03). El gate de Supabase registra `production_store_build_number` 186 y `next_production_build_number` 188. QA manual del 187 en teléfono real pendiente. Estado operativo completo en [CURRENT_STATE_HANDOFF_20261027.md](docs/CURRENT_STATE_HANDOFF_20261027.md), sección «Estado vigente — 2026-12-06».
 
 ## Fuente de estado y reglas
 
@@ -35,19 +35,21 @@ Cuando el propietario pida un cambio, la IA lo termina, abre el PR, espera a que
 ## Android
 
 - Paquete oficial: `com.express.usuario1`; entrypoint: `lib/mobile_main.dart`.
-- Producción de Play: **1.6.4+156**. Prueba interna: **1.6.8+160** (QA aprobado el 02-11). Sin promoción a Producción autorizada.
-- Candidata en curso: **1.6.9+167** (commit `7c3f586f`, `build_jobs` en `ready`, firma de producción). Versión (`pubspec.yaml`) y build (`.github/build-requests/android-internal.json`) suben juntos. Solo para Prueba interna. Anteriores: 1.6.9+166 (`ready`, QA pendiente), 165 y 164.
-- Los builds 153, 154, 155, 157 y 158 son históricos. No los uses como referencia de estado.
+- Producción de Play: no confirmada desde el repositorio; confirmar en Play Console (el último valor documentado fue 1.6.4+156, sin verificar). Sin promoción a Producción autorizada.
+- Candidata en curso: **1.6.9+187** (commit `5672998f1ee6ed4d8ceea233073565edd0ce4357`, PR #742, `build_jobs` `60eb3733-be7a-42e4-8747-35257af7e9b9` en `ready`, firma de producción, subida a Google Play Prueba interna). Versión (`pubspec.yaml`) y build (`.github/build-requests/android-internal.json`) suben juntos. Solo Prueba interna; no publicada como actualización.
+- Hashes del 187: APK `da821185adcebd11ad18ee1f37b8d02c30f16aa2d153f98ed1897899371f58b4`; AAB `ffb79da16d32265cc91cc1f56208fb72e797c954b263d852ec4e5b15b60ce562`; identity manifest `7c733d5dc51091be4bb71539b7b3c024d1cb01f1b844950cefdc549e114639c2`.
+- Build anterior: 1.6.9+186 (`ready`, publicado en `app_releases` como actualización obligatoria el 2026-12-03). Los builds 153 a 167 son históricos; no los uses como referencia de estado.
+- El mapa vectorial del conductor existe solo en la web; en Android no existe.
 - La demo web Express Moto no forma parte de la app Android.
 - El GPS no está validado en teléfonos reales. No declares resuelto el GPS hasta probar movimiento real en ambos teléfonos.
 - No reutilices UUID de build ni cambies la fuente de una candidata ya compilada. La secuencia oficial verifica SHA, firma, identidad, Google Play Internal y artefactos antes de marcar el build listo.
 
 ## Web
 
-- Web oficial de pasajeros y conductores en Prueba: `https://expressviajes.online/`, commit `ef41a085` o posterior.
-- Incluye: cobro con QR dentro de la tarjeta del pasajero (sin popup), carga del QR solo si la imagen existe, tarjeta que se entera del cobro en segundos, y modo conductor en la web solo para cuentas de Prueba (`ExpressRuntimeChannel.webDriverModeAllowed`).
-- Las pruebas manuales de web quedaron cerradas por el propietario el 02-11.
-- Las cuentas de Producción en la web son solo pasajero. El servidor todavía no bloquea acciones de conductor para esas cuentas; ver Pendientes.
+- Web oficial de pasajeros y conductores en Prueba: `https://expressviajes.online/`, publicada el 2026-12-06 con el commit `9e9bba85` (Adminexpress en `admin.expressviajes.online`: `e022bb49`). Confirma siempre con `version.json`.
+- Publicado el 2026-12-06: guía interactiva de Navegar (#739), Mis servicios autorizados con estados nuevos y «No disponible por ciudad» (#740; Adminexpress #296), documentos del conductor con miniaturas y visor (#741; Adminexpress #297), Editar perfil nuevo (#738), recibo PDF (#737), Repetir viaje y mapa (#735, #736) y mapa vectorial solo web (#732 a #734; interruptor `driver_vector_map_test_enabled` encendido).
+- Unidos el 2026-12-06: #628 (conductores simulados que se mueven; `simulated_drivers_move_enabled` está en true en la base) y #533 (SMS Bolivia, apagado; ver Pendientes).
+- Modo conductor en la web solo para cuentas de Prueba (`ExpressRuntimeChannel.webDriverModeAllowed`). Las cuentas de Producción en la web son solo pasajero. El servidor todavía no bloquea acciones de conductor para esas cuentas; ver Pendientes.
 
 ## Base de datos (Supabase `zgpijrznvaskgcmauwxx`)
 
@@ -55,21 +57,27 @@ Cuando el propietario pida un cambio, la IA lo termina, abre el PR, espera a que
 - Migraciones aplicadas no se editan. Las nuevas se crean como archivos nuevos.
 - Aplicadas el 2026-11-12: `20261112120000_driver_request_passenger_summary`, `20261112130000_phone_country_for_point` y `20261112140000_revoke_publish_verified_play_build_public_execute` (quita la ejecución de `anon` y `authenticated` a `publish_verified_play_build`).
 - Aplicada el 2026-11-12: `20261015000500_generic_driver_document_photo_review_v2` (con la corrección del `CASE` dentro de `IF` del PR #430). El panel de Adminexpress ya la puede llamar. QA de RLS, disparadores y canal pendiente.
+- Aplicada el 2026-12-06: `work_permission_city_availability` (registrada como versión `20261206040254`; el archivo del repositorio es `20261206120000`: desajuste solo de registro, no se renombra).
+- `20261127120000` (SMS Bolivia, PR #533): su contenido ya existe en la base pero no figura registrada con ese nombre; desajuste de registro, no se renombra.
 - Sin aplicar: `20261023120000_driver_web_registration_approval_email`. Necesita el secreto de Vault `driver_approval_service_role_key`; aplicarla sin él bloquea todas las aprobaciones de conductores.
 
 ## Pendientes conocidos
 
-- Promoción de 1.6.8+160, 1.6.9+161, 1.6.9+163, 1.6.9+164, 1.6.9+166 o 1.6.9+167 a Producción: no autorizada. Se hará después de la prueba interna y con orden del propietario.
+- QA en teléfono real del 1.6.9+187: guía de Navegar, servicios autorizados, documentos con cámara, Editar perfil, recibo descargar/compartir en Android, Repetir viaje, mapa del conductor no vacío, conductores simulados y que no aparezca SMS. Confirmar también en Play Console Prueba interna.
+- Promoción de 1.6.9+187 (o cualquier build anterior) a Producción: no autorizada. Se hará después de la prueba interna y con orden del propietario.
+- GPS real sin validar en teléfonos.
+- SMS Bolivia (#533): apagado. La edge function `phone-otp` y los secretos `UNIMTX_*` no están desplegados ni confirmados.
+- WhatsApp taxi para pasajeros: solo planificado; Fase 1 sin iniciar (el plan está en la conversación, no en el repositorio). Existe `whatsapp-verify` para códigos; faltan webhook, App Secret y verify token, y comprobar en Meta que el número sea real, el token permanente y el negocio verificado.
+- `whatsapp-check` está desplegada en Supabase y ausente del repositorio: limpiar.
+- Advisors de seguridad de Supabase sin cerrar (39 funciones ejecutables por `anon` según la revisión del 2026-11-12, 22 revisadas; la cifra actual no se reverificó).
+- Migración `20261023120000_driver_web_registration_approval_email` sin aplicar (necesita el secreto de Vault `driver_approval_service_role_key`).
 - El servidor todavía no bloquea acciones de conductor para cuentas de Producción desde la web. Requiere migración aparte con autorización.
 - La configuración de prioridad de conductores copia producción en preview. Decidir si es intencional.
 - PR #373 (propuesta de rediseño de inicio): abierto, sin decisión del propietario.
-- Migración `busy_driver_offer_guard`: el nombre coincide en Supabase. La versión registrada es `20261102190817` y el archivo del repositorio es `20261102200000`. Desajuste solo de registro; no se renombra.
+- Migración `busy_driver_offer_guard`: versión registrada `20261102190817`, archivo `20261102200000`. Desajuste solo de registro; no se renombra.
 - Ofertas pendientes al desconectarse: no comprobado en el código. Las ofertas expiran por tiempo.
 - GPS, pruebas de cupones, redes sociales, grupos de suscripción, avisos programados y billetera: cerradas por el propietario el 07-11 (confirmación del propietario, sin verificación técnica adicional).
 - `Express_Repartidor`: borrado manual en GitHub por el propietario (confirmar que quedó hecho).
-- Promoción de la candidata 1.6.9+167 a Producción: no autorizada.
-- Build 166 y 167: confirmar en Play Console Prueba interna y el QA del propietario antes de promover.
-- `claude/cool-faraday-yhh09s`: obsoleta. Su fix de notificación del pasajero ya está en `main` (`driverBackgroundTracking`); no borrada.
+- `claude/cool-faraday-yhh09s`: obsoleta. Su fix ya está en `main`; no borrada.
 - Cuenta `review-express-62e0@cabgo.app`: borrado pendiente de confirmación en Supabase.
-- Advisors de seguridad: 39 funciones ejecutables por `anon` (revisadas 22, la mayoría valida usuario); faltan 17 por revisar.
 - Mantén este archivo y el handoff sincronizados con el estado verificado. Separa lo comprobado en CI de lo comprobado en teléfonos.
