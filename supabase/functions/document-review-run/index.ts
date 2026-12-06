@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { MAX_BYTES, prepareForReader, sniffImage, toBase64 } from './image_prep.ts';
 import {
-  compareName, compareNumber, estimateCostUsd, normalizeReadNumber, numberFingerprint,
+  compareName, compareNumber, estimateCostUsd, nameFingerprints, nameTokens, normalizeReadNumber, numberFingerprint,
   parseGeminiResponse, PROMPT, RESPONSE_SCHEMA,
 } from './document_logic.mjs';
 
@@ -124,6 +124,14 @@ async function processJob(admin: any, job: any, geminiKey: string, pepper: strin
     const nameMatches = d.is_identity_document ? compareName(d.surnames, d.given_names, job.full_name ?? null) : null;
     const hmac = num ? await numberFingerprint(num.core, d.country, pepper) : null;
 
+    // Huellas por palabra del nombre (para comparar carné y licencia sin guardar el nombre). Si falla, sigue sin ellas.
+    if (d.is_identity_document) {
+      try {
+        const hashes = await nameFingerprints(nameTokens(d.surnames, d.given_names), pepper);
+        if (hashes.length > 0) await admin.rpc('document_review_set_names_v1', { p_job: job.job_id, p_hashes: hashes });
+      } catch { /* la decisión automática pedirá revisión manual */ }
+    }
+
     const { data: fin, error } = await admin.rpc('document_review_finish_v1', {
       p_job: job.job_id,
       p_result: {
@@ -150,6 +158,24 @@ async function processJob(admin: any, job: any, geminiKey: string, pepper: strin
   } catch {
     return await fail('unexpected_error');
   }
+}
+
+// Pide la decisión automática (solo servidor a servidor, con la llave de servicio). No espera ni falla:
+// si la función no responde, el panel («Leer pendientes ahora») la vuelve a pedir.
+function kickAutoApproval(url: string, service: string, drivers: string[], batch: boolean) {
+  const targets = [...new Set(drivers.filter((d) => UUID.test(d)))].slice(0, 5);
+  if (targets.length === 0 && !batch) return;
+  const call = (payload: Record<string, unknown>) =>
+    fetch(`${url}/functions/v1/driver-auto-approval-run`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${service}` },
+      body: JSON.stringify(payload),
+    }).then((r) => r.body?.cancel()).catch(() => {});
+  const work = (async () => {
+    for (const d of targets) await call({ driver_id: d });
+    if (batch) await call({ batch: true });
+  })();
+  try { (globalThis as any).EdgeRuntime?.waitUntil(work); } catch { /* sin waitUntil: sigue en segundo plano */ }
 }
 
 Deno.serve(async (request) => {
@@ -186,19 +212,27 @@ Deno.serve(async (request) => {
   }
 
   const geminiKey = Deno.env.get('GEMINI_API_KEY');
-  if (!geminiKey) return json({ ok: true, processed: 0, note: 'not_configured' });
+  if (!geminiKey) {
+    kickAutoApproval(url, service, claimDriver ? [claimDriver] : [], wantsAdmin);
+    return json({ ok: true, processed: 0, note: 'not_configured' });
+  }
   const pepper = Deno.env.get('DOCUMENT_HASH_PEPPER') ?? '';
 
   const admin = createClient(url, service);
   const { data: claimed, error } = await admin.rpc('document_review_claim_v1', {
     p_driver: claimDriver, p_limit: limit,
   });
-  if (error || !claimed) return json({ ok: true, processed: 0 });
+  if (error || !claimed) {
+    kickAutoApproval(url, service, claimDriver ? [claimDriver] : [], wantsAdmin);
+    return json({ ok: true, processed: 0 });
+  }
   const jobs: any[] = Array.isArray(claimed.jobs) ? claimed.jobs : [];
   let done = 0;
   for (const job of jobs) {
     if (await processJob(admin, job, geminiKey, pepper)) done++;
   }
+  // Decisión automática (apagada por defecto): conductores tocados, el propio y, si es el panel, los pendientes.
+  kickAutoApproval(url, service, [...jobs.map((j) => String(j.driver_id ?? '')), ...(claimDriver ? [claimDriver] : [])], wantsAdmin);
   // Solo conteos: nunca datos del documento.
   return json({ ok: true, processed: jobs.length, read: done, capped: claimed.capped === true });
 });
