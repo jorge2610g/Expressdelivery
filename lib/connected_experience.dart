@@ -1376,6 +1376,7 @@ class _CustomerShellState extends State<_CustomerShell> {
           ? passengerLandingLabel
           : replayTrip['pickup_address']?.toString(),
       initialPickupIsManual: replayTrip != null || passengerLandingIsManual,
+      initialFromTripReplay: replayTrip != null,
       initialDestinationLatitude: replayTrip == null
           ? null
           : _asDouble(replayTrip['destination_latitude']),

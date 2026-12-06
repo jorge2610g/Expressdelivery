@@ -18,7 +18,7 @@ import 'dart:math' as math;
 import 'dart:ui' as dui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart' show Geolocator, Position;
 import 'package:image_picker/image_picker.dart';
@@ -1145,6 +1145,17 @@ EdgeInsets expressRouteFitPadding({
   return EdgeInsets.fromLTRB(side, top, side, bottom);
 }
 
+/// Al volver atrás en la solicitud, un origen elegido a mano se conserva,
+/// pero el que se precargó con «Repetir viaje» se descarta para que el
+/// inicio quede limpio y centrado en la ubicación actual.
+@visibleForTesting
+bool shouldKeepPickupOnBack({
+  required bool pickupFromGps,
+  required Object? pickup,
+  required Object? replayPickup,
+}) =>
+    !pickupFromGps && pickup != null && !identical(pickup, replayPickup);
+
 class PassengerMapHome extends StatefulWidget {
   final ExpressService service;
   final Map<String, dynamic>? initialState;
@@ -1156,6 +1167,8 @@ class PassengerMapHome extends StatefulWidget {
   final double? initialDestinationLongitude;
   final String? initialDestinationLabel;
   final bool initialPickupIsManual;
+  /// El origen/destino vienen de «Repetir viaje» o «Ruta de regreso».
+  final bool initialFromTripReplay;
   final String initialServiceType;
   final bool openDestinationPickerOnStart;
   // Se llama una sola vez al abrir el selector de entrada rápida. Sin esto, el
@@ -1187,6 +1200,7 @@ class PassengerMapHome extends StatefulWidget {
     this.initialDestinationLongitude,
     this.initialDestinationLabel,
     this.initialPickupIsManual = false,
+    this.initialFromTripReplay = false,
     this.initialServiceType = 'ride',
     this.openDestinationPickerOnStart = false,
     this.onDestinationPickerOpened,
@@ -1252,6 +1266,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   // True while the origin is the automatic GPS point ("Mi ubicación actual").
   // That point must follow the fresh fix; a manually chosen origin never does.
   bool _pickupFromGps = false;
+  /// Origen precargado desde el historial; al volver atrás no se conserva.
+  PickedLocation? _replayPickup;
   // Calle y número del punto GPS (solo para mostrar; el origen sigue siendo
   // «Mi ubicación actual» con sus coordenadas).
   String? _pickupGpsAddress;
@@ -1546,6 +1562,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         longitude: initialLng,
       );
       _pickupFromGps = false;
+      if (widget.initialFromTripReplay) _replayPickup = pickup;
     }
     final destinationLat = widget.initialDestinationLatitude;
     final destinationLng = widget.initialDestinationLongitude;
@@ -3387,7 +3404,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   }
 
   void _backFromPassengerSetup() {
-    if (!_pickupFromGps && pickup != null) {
+    final keepManualPickup = shouldKeepPickupOnBack(
+      pickupFromGps: _pickupFromGps,
+      pickup: pickup,
+      replayPickup: _replayPickup,
+    );
+    _replayPickup = null;
+    if (keepManualPickup) {
       final point = LatLng(pickup!.latitude, pickup!.longitude);
       setState(() {
         passengerFlowMinimized = _composingExtraTrip;
