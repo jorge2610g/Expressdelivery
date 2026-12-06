@@ -2653,11 +2653,11 @@ class _DriverVehicleDocumentsPageState
     if (mounted) _reload();
   }
 
-  Future<void> _openCorrection([String? slot]) async {
+  Future<void> _openCorrection([String? slot, String? section]) async {
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => DriverKycCorrectionPage(focusSlot: slot),
+        builder: (_) => DriverKycCorrectionPage(focusSlot: slot, section: section),
       ),
     );
     if (mounted) _reload();
@@ -3043,6 +3043,7 @@ class _DriverVehicleDocumentsPageState
                             identityRejected.isEmpty
                                 ? null
                                 : identityRejected.first,
+                            'identity',
                           ),
                 ),
                 _summaryCard(
@@ -3086,7 +3087,7 @@ class _DriverVehicleDocumentsPageState
                                   ],
                                 ),
                               )
-                          : () => _openCorrection('profile'),
+                          : () => _openCorrection('profile', 'profile'),
                 ),
                 _summaryCard(
                   icon: Icons.directions_car_outlined,
