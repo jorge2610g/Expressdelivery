@@ -77,4 +77,43 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('face-pilot-error')), findsOneWidget);
   });
+
+  Widget storedApp(FacePilotInvoker stored) => MaterialApp(
+    home: Scaffold(
+      body: SingleChildScrollView(
+        child: FacePilotCard(
+          invoker: (_) async => {},
+          storedInvoker: stored,
+        ),
+      ),
+    ),
+  );
+
+  testWidgets('compara las fotos guardadas sin subir nada', (tester) async {
+    await tester.pumpWidget(
+      storedApp(
+        (_) async => {
+          'ok': true,
+          'no_face_detected': false,
+          'similarity_percent': 97.5,
+        },
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('face-pilot-stored')));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Carnet guardado vs foto de perfil: 97.5 %'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('avisa con claridad si no se detecta cara', (tester) async {
+    await tester.pumpWidget(
+      storedApp((_) async => {'ok': true, 'no_face_detected': true}),
+    );
+    await tester.tap(find.byKey(const ValueKey('face-pilot-stored')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('face-pilot-noface')), findsOneWidget);
+    expect(find.textContaining('No se detectó cara'), findsOneWidget);
+  });
 }
