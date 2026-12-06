@@ -1,5 +1,5 @@
 {
   "version_name": "1.6.9",
-  "build_number": 186,
-  "changelog": "Express 1.6.9 build 186 para Prueba interna. Incluye los cambios de la 185. Pasajero: banner de anuncios arriba del mapa con el mapa encuadrado entre el banner y la barra de viaje gratis, botones de menú y GPS sobre el mapa, título de inicio centrado, tarjeta de tarifa sin parpadeo con cupón, el mapa se reajusta al subir o bajar las tarjetas (con interruptor), cupones disponibles y barra de fidelidad, con cupón el viaje va como precio fijo a un conductor a la vez y sin cupón sigue ofertado, botón «Confirmar · pagas $X» y búsqueda «Buscando conductor». Todo con interruptor en el panel. Solo Prueba interna; QA manual de dispositivo pendiente."
+  "build_number": 187,
+  "changelog": "Express 1.6.9 build 187 para Prueba interna. Incluye los cambios de la 186. Conductor: guía interactiva de Navegar (6 pasos, primera vez y desde el menú), Mis servicios autorizados con estados nuevos y «No disponible por ciudad», documentos con miniaturas, resumen y vista previa con zoom. Pasajero: Editar perfil nuevo, recibo en PDF y Repetir viaje corregido. Equipo: conductores simulados que se mueven por el mapa (solo cuentas de simulación) y SMS Bolivia para cuentas nuevas (apagado por defecto). Solo Prueba interna; QA manual de dispositivo pendiente."
 }
