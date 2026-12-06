@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'core/supabase_client.dart';
+import 'driver_photo_upload.dart';
 
 /// Resuelve un enlace temporal para un archivo del bucket driver-onboarding.
 typedef DriverDocumentUrlResolver = Future<String> Function(String path);
@@ -154,8 +155,16 @@ class _DriverDocumentThumbnailState extends State<DriverDocumentThumbnail> {
           if (!snap.hasData) {
             return Icon(widget.emptyIcon, color: scheme.onSurfaceVariant);
           }
-          return Image.network(
-            snap.data!,
+          final extent = driverThumbnailCacheExtent(widget.size);
+          return Image(
+            // Se decodifica al doble del tamaño visible (conservando la
+            // proporción), no la foto completa.
+            image: ResizeImage(
+              NetworkImage(snap.data!),
+              width: extent,
+              height: extent,
+              policy: ResizeImagePolicy.fit,
+            ),
             width: widget.size,
             height: widget.size,
             fit: BoxFit.cover,
@@ -426,6 +435,7 @@ class _DriverDocumentPreviewPageState extends State<DriverDocumentPreviewPage> {
                                   child: Image.network(
                                     snap.data!,
                                     fit: BoxFit.contain,
+                                    cacheWidth: kDriverViewerCacheWidth,
                                     errorBuilder: (_, __, ___) => _message(
                                       Icons.broken_image_outlined,
                                       'No se pudo cargar la imagen.',

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'friendly_app_error.dart';
 import 'package:geolocator/geolocator.dart';
@@ -8,6 +11,7 @@ import 'document_review_service.dart';
 import 'driver_document_preview.dart';
 import 'driver_manual_identity_capture.dart';
 import 'driver_document_cards.dart';
+import 'driver_photo_upload.dart';
 import 'driver_registration_status_watcher.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
@@ -47,6 +51,10 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   final year = TextEditingController();
 
   final ImagePicker _picker = ImagePicker();
+  // Las fotos se suben una a la vez, nunca en paralelo.
+  final DriverUploadQueue _uploads = DriverUploadQueue();
+  Timer? _draftTimer;
+  bool _draftCleared = false;
   final Map<String, _DocumentDraft> _documents = <String, _DocumentDraft>{};
 
   int step = 0;
@@ -99,6 +107,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     loadDocumentReviewStatus().then((status) {
       if (mounted) setState(() => documentReviewEnabled = status.enabled);
     });
@@ -264,6 +273,9 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         );
         draft.dirty = false;
       }
+
+      await _recoverLostPick();
+      await _restoreDraft();
 
       // Cuando el flujo de cambio de modo abre esta pantalla y el backend ya
       // reconoce al conductor como aprobado, no debemos volver a mostrarle el
@@ -533,76 +545,218 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     String? mirrorSlot,
     void Function(String path)? onMirror,
   }) async {
-    final image = await _picker.pickImage(
-      source: source,
-      imageQuality: 86,
-      maxWidth: 2200,
-      // La selfie se toma con la cámara frontal; el documento, con la trasera.
-      preferredCameraDevice:
-          slot == 'selfie' ? CameraDevice.front : CameraDevice.rear,
+    final userId = widget.service.userId;
+    XFile? image;
+    // Mientras la cámara está abierta el sistema puede cerrar la app: se deja
+    // anotado qué foto se estaba tomando para recuperarla al volver.
+    await DriverFormDraftStore.markPendingPick(
+      userId,
+      folder: folder,
+      slot: slot,
+      mirrorFolder: mirrorFolder,
+      mirrorSlot: mirrorSlot,
     );
+    _flushDraft();
+    try {
+      // La selfie se toma con la cámara frontal; el documento, con la trasera.
+      image = await pickDriverPhoto(
+        _picker,
+        source: source,
+        frontCamera: slot == 'selfie',
+      );
+    } finally {
+      await DriverFormDraftStore.clearPendingPick(userId);
+    }
     if (image == null) return null;
+    return _uploadPicked(
+      image,
+      folder: folder,
+      slot: slot,
+      mirrorFolder: mirrorFolder,
+      mirrorSlot: mirrorSlot,
+      onMirror: onMirror,
+    );
+  }
 
-    final bytes = await image.readAsBytes();
-    if (bytes.length > 15 * 1024 * 1024) {
-      _snack('La imagen supera 15 MB.');
-      return null;
+  /// Sube la foto ya reducida. Los bytes viven solo durante la subida, y la
+  /// copia como foto de perfil se hace en el servidor (sin subirla otra vez).
+  Future<String?> _uploadPicked(
+    XFile image, {
+    required String folder,
+    required String slot,
+    String? mirrorFolder,
+    String? mirrorSlot,
+    void Function(String path)? onMirror,
+  }) {
+    return _uploads.run<String?>(() async {
+      final format = driverPhotoFormat(image.name);
+      final stamp = DateTime.now().millisecondsSinceEpoch.toString();
+      final path = '${widget.service.userId}/$folder/$slot-$stamp.${format.ext}';
+      final storage = supabase.storage.from('driver-onboarding');
+      final options = FileOptions(
+        upsert: true,
+        contentType: format.contentType,
+        cacheControl: '3600',
+      );
+
+      // Los bytes (ya reducidos) viven solo dentro de este bloque.
+      {
+        final bytes = await image.readAsBytes();
+        if (driverPhotoTooLarge(bytes.length)) {
+          _snack('La imagen es demasiado grande.');
+          return null;
+        }
+        await storage.uploadBinary(path, bytes, fileOptions: options);
+      }
+
+      if (mirrorFolder != null && mirrorSlot != null) {
+        final mirrorPath =
+            '${widget.service.userId}/$mirrorFolder/$mirrorSlot-$stamp.${format.ext}';
+        try {
+          await storage.copy(path, mirrorPath);
+        } catch (_) {
+          // Si el servidor no puede copiarla, se sube de nuevo una sola vez.
+          final again = await image.readAsBytes();
+          await storage.uploadBinary(mirrorPath, again, fileOptions: options);
+        }
+        onMirror?.call(mirrorPath);
+      }
+      return path;
+    });
+  }
+
+  /// Datos de lo que el conductor ya escribió y subió (solo rutas y texto).
+  Map<String, dynamic> _draftSnapshot() {
+    final docs = <String, dynamic>{};
+    _documents.forEach((id, draft) {
+      if (draft.approved && !draft.renewalRequested) return;
+      if (draft.pending && !draft.dirty) return;
+      if (!draft.dirty) return;
+      final d = draft.expiryDate;
+      docs[id] = <String, dynamic>{
+        'number': draft.number.text.trim(),
+        'front': draft.frontPath,
+        'back': draft.backPath,
+        'selfie': draft.selfiePath,
+        'mirror': draft.profileMirrorPath,
+        'expiry': d == null
+            ? null
+            : '${d.year.toString().padLeft(4, '0')}-'
+                '${d.month.toString().padLeft(2, '0')}-'
+                '${d.day.toString().padLeft(2, '0')}',
+      };
+    });
+    return <String, dynamic>{
+      'saved_at': DateTime.now().millisecondsSinceEpoch,
+      'profile_photo_path': profilePhotoPath,
+      'docs': docs,
+    };
+  }
+
+  void _persistDraftSoon() {
+    _draftTimer?.cancel();
+    _draftTimer = Timer(const Duration(milliseconds: 500), _flushDraft);
+  }
+
+  void _flushDraft() {
+    _draftTimer?.cancel();
+    _draftTimer = null;
+    if (loading || _draftCleared) return;
+    unawaited(
+      DriverFormDraftStore.save(widget.service.userId, _draftSnapshot()),
+    );
+  }
+
+  Future<void> _clearDraft() async {
+    _draftCleared = true;
+    _draftTimer?.cancel();
+    _draftTimer = null;
+    await DriverFormDraftStore.clear(widget.service.userId);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden) {
+      _flushDraft();
     }
+  }
 
-    final lower = image.name.toLowerCase();
-    final ext = lower.endsWith('.png')
-        ? 'png'
-        : lower.endsWith('.webp')
-            ? 'webp'
-            : 'jpg';
-    final contentType = ext == 'png'
-        ? 'image/png'
-        : ext == 'webp'
-            ? 'image/webp'
-            : 'image/jpeg';
+  /// Vuelve a poner lo guardado antes de que la página se recargara.
+  Future<void> _restoreDraft() async {
+    final saved = await DriverFormDraftStore.load(widget.service.userId);
+    if (saved == null) return;
+    final docs = saved['docs'];
+    if (docs is Map) {
+      docs.forEach((id, raw) {
+        final draft = _documents[id.toString()];
+        if (draft == null || raw is! Map) return;
+        // Lo aprobado o ya en revisión no se vuelve a tocar.
+        if (draft.approved || draft.pending) return;
+        final number = raw['number']?.toString() ?? '';
+        if (number.isNotEmpty) draft.number.text = number;
+        draft.frontPath = raw['front']?.toString() ?? draft.frontPath;
+        draft.backPath = raw['back']?.toString() ?? draft.backPath;
+        draft.selfiePath = raw['selfie']?.toString() ?? draft.selfiePath;
+        draft.profileMirrorPath =
+            raw['mirror']?.toString() ?? draft.profileMirrorPath;
+        final expiry = DateTime.tryParse(raw['expiry']?.toString() ?? '');
+        if (expiry != null) draft.expiryDate = expiry;
+        draft.dirty = true;
+      });
+    }
+    final profile = saved['profile_photo_path']?.toString();
+    if ((profilePhotoPath ?? '').isEmpty && profile != null && profile.isNotEmpty) {
+      profilePhotoPath = profile;
+    }
+  }
 
-    final path = widget.service.userId +
-        '/' +
-        folder +
-        '/' +
-        slot +
-        '-' +
-        DateTime.now().millisecondsSinceEpoch.toString() +
-        '.' +
-        ext;
-
-    await supabase.storage.from('driver-onboarding').uploadBinary(
-          path,
-          bytes,
-          fileOptions: FileOptions(
-            upsert: true,
-            contentType: contentType,
-            cacheControl: '3600',
-          ),
+  /// En Android, si el sistema cerró la app mientras la cámara estaba abierta,
+  /// la foto tomada se recupera y se sube al volver a esta pantalla.
+  Future<void> _recoverLostPick() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    final userId = widget.service.userId;
+    final pending = await DriverFormDraftStore.takePendingPick(userId);
+    if (pending == null) return;
+    try {
+      final lost = await _picker.retrieveLostData();
+      final file = lost.file;
+      if (lost.isEmpty || file == null) return;
+      final folder = pending['folder']?.toString() ?? '';
+      final slot = pending['slot']?.toString() ?? '';
+      if (folder.isEmpty || slot.isEmpty) return;
+      String? mirror;
+      final path = await _uploadPicked(
+        file,
+        folder: folder,
+        slot: slot,
+        mirrorFolder: pending['mirror_folder']?.toString(),
+        mirrorSlot: pending['mirror_slot']?.toString(),
+        onMirror: (value) => mirror = value,
+      );
+      if (path == null) return;
+      if (folder == 'profile') {
+        profilePhotoPath = path;
+      } else if (folder == 'vehicle') {
+        if (vehiclePhotoPaths.length < 4) vehiclePhotoPaths.add(path);
+      } else if (folder.startsWith('documents/')) {
+        final draft = _documents.putIfAbsent(
+          folder.substring('documents/'.length),
+          () => _DocumentDraft(folder.substring('documents/'.length)),
         );
-    if (mirrorFolder != null && mirrorSlot != null) {
-      // La misma imagen también queda como foto de perfil.
-      final mirrorPath = widget.service.userId +
-          '/' +
-          mirrorFolder +
-          '/' +
-          mirrorSlot +
-          '-' +
-          DateTime.now().millisecondsSinceEpoch.toString() +
-          '.' +
-          ext;
-      await supabase.storage.from('driver-onboarding').uploadBinary(
-            mirrorPath,
-            bytes,
-            fileOptions: FileOptions(
-              upsert: true,
-              contentType: contentType,
-              cacheControl: '3600',
-            ),
-          );
-      onMirror?.call(mirrorPath);
+        if (draft.approved || draft.pending) return;
+        if (slot == 'front') draft.frontPath = path;
+        if (slot == 'back') draft.backPath = path;
+        if (slot == 'selfie') {
+          draft.selfiePath = path;
+          draft.profileMirrorPath = mirror;
+        }
+        draft.dirty = true;
+      }
+    } catch (_) {
+      // Si no se pudo recuperar, el conductor vuelve a tomar la foto.
     }
-    return path;
   }
 
   Future<ImageSource?> _sourceSheet(String title) {
@@ -642,7 +796,10 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     setState(() => saving = true);
     try {
       final path = await _pickAndUpload(folder: 'profile', slot: 'profile', source: source);
-      if (path != null && mounted) setState(() => profilePhotoPath = path);
+      if (path != null && mounted) {
+        setState(() => profilePhotoPath = path);
+        _flushDraft();
+      }
     } catch (e) {
       _snack(
         ExpressRuntimeChannel.userSafeError(
@@ -709,6 +866,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         }
         draft.dirty = true;
       });
+      _flushDraft();
     } catch (e) {
       _snack(
         ExpressRuntimeChannel.userSafeError(
@@ -903,6 +1061,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         },
       );
       kickDocumentReview();
+      await _clearDraft();
       if (!mounted) return;
       setState(() => approval = 'pending');
       await showDialog<void>(
@@ -1167,6 +1326,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       draft.dirty = true;
       profilePhotoPath = result.selfiePath;
     });
+    _flushDraft();
 
     // An isolated identity edit must persist immediately. The regular signup
     // wizard still submits all data together in _submit().
@@ -1188,6 +1348,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         // The existing database trigger mirrors the selfie into the driver's
         // profile and starts independent review; no duplicate upload needed.
         kickDocumentReview();
+        await _clearDraft();
         if (!mounted) return;
         Navigator.of(context).pop(true);
       } catch (e) {
@@ -1487,6 +1648,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       draft.expiryDate = selected;
       draft.dirty = true;
     });
+    _flushDraft();
   }
 
   String? _slotPath(_DocumentDraft draft, String slot) => switch (slot) {
@@ -1768,7 +1930,10 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
           requirement['require_number'] == true ? draft.number : null,
       numberLabel: policy ? 'Número de póliza' : 'Número del documento',
       numberReadOnly: locked,
-      onNumberChanged: (_) => setState(() => draft.dirty = true),
+      onNumberChanged: (_) {
+        setState(() => draft.dirty = true);
+        _persistDraftSoon();
+      },
       showExpiry: showExpiry,
       expiry: draft.expiryDate,
       onPickExpiry:
@@ -2238,6 +2403,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         params: {'p_documents': docs},
       );
       kickDocumentReview();
+      await _clearDraft();
       if (!mounted) return;
       setState(() => approval = 'pending');
       Navigator.pop(context, result);
@@ -2373,6 +2539,9 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _flushDraft();
+    _draftTimer?.cancel();
     brand.dispose();
     model.dispose();
     color.dispose();
