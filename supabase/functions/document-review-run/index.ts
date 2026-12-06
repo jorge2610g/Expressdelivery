@@ -1,0 +1,173 @@
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
+import { MAX_BYTES, prepareForReader, sniffImage, toBase64 } from './image_prep.ts';
+import {
+  compareName, compareNumber, estimateCostUsd, normalizeReadNumber, numberFingerprint,
+  parseGeminiResponse, PROMPT, RESPONSE_SCHEMA,
+} from './document_logic.mjs';
+
+// REVISIÓN de carnets y licencias de conductores (Fase 2). Procesa la cola document_review_jobs:
+// lee la foto guardada con Gemini y deja en la base SOLO banderas (nunca nombres, números ni fotos).
+// Quién puede llamar: un conductor (procesa solo sus propios trabajos pendientes) o un administrador
+// central con acceso a Prueba (procesa trabajos de cualquier conductor, de a pocos).
+// Falla hacia «abierto»: si el lector falla, el trabajo se reintenta con espera y el conductor nunca se
+// bloquea. Solo cuentas habilitadas por doc_review_access_v1 (Prueba; Producción apagada).
+// Secretos: GEMINI_API_KEY y DOCUMENT_HASH_PEPPER (opcional). Nada se escribe en logs.
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+const GEMINI = 'https://generativelanguage.googleapis.com/v1beta/models';
+const MODEL = Deno.env.get('GEMINI_DOCUMENT_MODEL') || 'gemini-3.1-flash-lite';
+const BUCKET = 'driver-onboarding';
+const TIMEOUT_MS = 30_000;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function callGemini(key: string, mime: string, b64: string, withThinking: boolean) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  try {
+    const generationConfig: Record<string, unknown> = {
+      temperature: 0,
+      responseMimeType: 'application/json',
+      responseSchema: RESPONSE_SCHEMA,
+      maxOutputTokens: 1500,
+    };
+    if (withThinking) generationConfig.thinkingConfig = { thinkingLevel: 'low' };
+    const res = await fetch(`${GEMINI}/${MODEL}:generateContent`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({
+        contents: [{ role: 'user', parts: [{ text: PROMPT }, { inlineData: { mimeType: mime, data: b64 } }] }],
+        generationConfig,
+      }),
+      signal: ctrl.signal,
+    });
+    let body: any = null;
+    try { body = await res.json(); } catch { body = null; }
+    return { status: res.status, body, timedOut: false };
+  } catch (e) {
+    return { status: 0, body: null, timedOut: (e as Error)?.name === 'AbortError' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+// Procesa UN trabajo. Nunca lanza: cualquier fallo reintenta o cierra como «no se pudo leer».
+async function processJob(admin: any, job: any, geminiKey: string, pepper: string): Promise<boolean> {
+  const fail = async (error: string, spent = 0) => {
+    await admin.rpc('document_review_fail_v1', { p_job: job.job_id, p_error: error, p_calls_spent: spent });
+    return false;
+  };
+  try {
+    const dl = await admin.storage.from(BUCKET).download(String(job.front_path));
+    if (dl.error || !dl.data) return await fail('download_failed');
+    const bytes = new Uint8Array(await dl.data.arrayBuffer());
+    if (bytes.length > MAX_BYTES * 2) return await fail('image_too_large');
+    const mime = sniffImage(bytes);
+    if (!mime) return await fail('invalid_image');
+    const prepared = await prepareForReader(bytes, mime);
+    const b64 = toBase64(prepared.bytes);
+
+    const started = Date.now();
+    let g = await callGemini(geminiKey, prepared.mime, b64, true);
+    if (g.status === 400) g = await callGemini(geminiKey, prepared.mime, b64, false);
+    const latency = Date.now() - started;
+    const spent = g.status === 200 || g.timedOut ? 1 : 0;
+    if (g.status !== 200) return await fail(g.timedOut ? 'reader_timeout' : `reader_http_${g.status}`, spent);
+    const parsed = parseGeminiResponse(g.body);
+    const usage = g.body?.usageMetadata ?? {};
+    const cost = estimateCostUsd(usage, MODEL);
+    const inTok = Number(usage.promptTokenCount) || 0;
+    const outTok = (Number(usage.candidatesTokenCount) || 0) + (Number(usage.thoughtsTokenCount) || 0);
+    if (!parsed.ok) return await fail(parsed.error, 1);
+    const d = parsed.data;
+
+    const num = d.is_identity_document && d.number ? normalizeReadNumber(d.number, d.complement, d.country) : null;
+    const typedNumber = job.typed_number ?? null;
+    const matchesTyped = !d.is_identity_document ? null
+      : num ? compareNumber(num, typedNumber, d.country) : (typedNumber ? 'no_coincide' : 'sin_tecleado');
+    const nameMatches = d.is_identity_document ? compareName(d.surnames, d.given_names, job.full_name ?? null) : null;
+    const hmac = num ? await numberFingerprint(num.core, d.country, pepper) : null;
+
+    const { data: fin, error } = await admin.rpc('document_review_finish_v1', {
+      p_job: job.job_id,
+      p_result: {
+        is_identity_document: d.is_identity_document,
+        country: d.country,
+        document_type: d.document_type,
+        core: num ? num.core : null,
+        number_hmac: hmac,
+        rut_valid: num?.rutValid ?? null,
+        matches_typed: matchesTyped,
+        name_matches: nameMatches,
+        expiry: d.is_identity_document ? d.expiry_date : null,
+        confidence: d.confidence,
+        model: MODEL,
+        estimated_cost_usd: cost,
+        latency_ms: latency,
+        input_tokens: inTok,
+        output_tokens: outTok,
+        calls_spent: 1,
+      },
+    });
+    if (error || !fin || fin.ok !== true) return await fail('finish_failed', 1);
+    return true;
+  } catch {
+    return await fail('unexpected_error');
+  }
+}
+
+Deno.serve(async (request) => {
+  if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (request.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
+
+  const url = Deno.env.get('SUPABASE_URL');
+  const anon = Deno.env.get('SUPABASE_ANON_KEY');
+  const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+  if (!url || !anon || !service) return json({ ok: false, error: 'not_configured' }, 503);
+
+  const userClient = createClient(url, anon, {
+    global: { headers: { Authorization: request.headers.get('authorization') ?? '' } },
+  });
+  const { data: auth } = await userClient.auth.getUser();
+  const userId = auth?.user?.id;
+  if (!userId) return json({ ok: false, error: 'unauthorized' }, 401);
+
+  let body: any = null;
+  try { body = await request.json(); } catch { body = null; }
+  const wantsAdmin = body?.drain === true || (body?.driver_id && body.driver_id !== userId);
+
+  let claimDriver: string | null = userId;
+  let limit = 2;
+  if (wantsAdmin) {
+    const { data: ok } = await userClient.rpc('document_review_admin_ok_v1', { p_write: true });
+    if (ok !== true) return json({ ok: false, error: 'not_allowed' }, 403);
+    const requested = body?.driver_id ?? null;
+    if (requested !== null && (typeof requested !== 'string' || !UUID.test(requested))) {
+      return json({ ok: false, error: 'bad_request' }, 400);
+    }
+    claimDriver = requested ? String(requested).toLowerCase() : null;
+    limit = 1; // de a uno por llamada: el panel repite y controla el gasto
+  }
+
+  const geminiKey = Deno.env.get('GEMINI_API_KEY');
+  if (!geminiKey) return json({ ok: true, processed: 0, note: 'not_configured' });
+  const pepper = Deno.env.get('DOCUMENT_HASH_PEPPER') ?? '';
+
+  const admin = createClient(url, service);
+  const { data: claimed, error } = await admin.rpc('document_review_claim_v1', {
+    p_driver: claimDriver, p_limit: limit,
+  });
+  if (error || !claimed) return json({ ok: true, processed: 0 });
+  const jobs: any[] = Array.isArray(claimed.jobs) ? claimed.jobs : [];
+  let done = 0;
+  for (const job of jobs) {
+    if (await processJob(admin, job, geminiKey, pepper)) done++;
+  }
+  // Solo conteos: nunca datos del documento.
+  return json({ ok: true, processed: jobs.length, read: done, capped: claimed.capped === true });
+});

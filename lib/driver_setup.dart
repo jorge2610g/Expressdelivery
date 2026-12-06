@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'document_review_service.dart';
 import 'driver_document_preview.dart';
 import 'driver_manual_identity_capture.dart';
 import 'driver_kyc_correction_page.dart';
@@ -89,10 +90,15 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   List<Map<String, dynamic>> zones = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> services = <Map<String, dynamic>>[];
   List<Map<String, dynamic>> requirements = <Map<String, dynamic>>[];
+  // Revisión de documentos encendida para esta cuenta (solo Prueba): muestra el aviso de lectura.
+  bool documentReviewEnabled = false;
 
   @override
   void initState() {
     super.initState();
+    loadDocumentReviewStatus().then((status) {
+      if (mounted) setState(() => documentReviewEnabled = status.enabled);
+    });
     step = widget.initialStep.clamp(0, 4).toInt();
     _approvalWatcher = DriverRegistrationStatusWatcher(
       userId: widget.service.userId,
@@ -860,6 +866,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
             'p_lng': manualLocationSelected ? null : detectedLongitude,
         },
       );
+      kickDocumentReview();
       if (!mounted) return;
       setState(() => approval = 'pending');
       await showDialog<void>(
@@ -1144,6 +1151,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         });
         // The existing database trigger mirrors the selfie into the driver's
         // profile and starts independent review; no duplicate upload needed.
+        kickDocumentReview();
         if (!mounted) return;
         Navigator.of(context).pop(true);
       } catch (e) {
@@ -1636,6 +1644,19 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
 
     return Column(
       children: [
+        if (documentReviewEnabled)
+          const Padding(
+            key: Key('document-review-consent'),
+            padding: EdgeInsets.only(bottom: 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(Icons.info_outline, size: 18),
+                SizedBox(width: 8),
+                Expanded(child: Text(documentReviewConsentText)),
+              ],
+            ),
+          ),
         DriverDocumentsSummaryBar(
           approved: approvedCount,
           total: requirements.length,
@@ -2254,6 +2275,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         'update_my_driver_documents_for_review',
         params: {'p_documents': docs},
       );
+      kickDocumentReview();
       if (!mounted) return;
       setState(() => approval = 'pending');
       Navigator.pop(context, result);
