@@ -9,7 +9,9 @@ import 'call_overlay_sync.dart';
 import 'driver_floating_offers.dart';
 import 'driver_background_location.dart';
 import 'friendly_app_error.dart';
+import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
+import 'face_pilot_card.dart';
 import 'services/express_service.dart';
 
 /// Un servicio que el conductor puede tener activo o pendiente. La pantalla solo
@@ -74,19 +76,24 @@ class _DriverPermissionsPageState extends State<DriverPermissionsPage>
 
   // Interruptor del panel: app_settings.driver_phone_test_enabled.
   bool _phoneTestEnabled = false;
+  // Piloto de verificación facial: app_settings.luxand_face_pilot_enabled.
+  bool _facePilotEnabled = false;
 
   Future<void> _load() async {
     final seq = ++_loadSeq;
     final statuses = await _readStatuses();
     var testEnabled = false;
+    var facePilot = false;
     try {
       final settings = await widget.service.appSettings(forceRefresh: true);
       testEnabled = settings['driver_phone_test_enabled'] == true;
+      facePilot = settings['luxand_face_pilot_enabled'] == true;
     } catch (_) {}
     if (!mounted || seq != _loadSeq) return;
     setState(() {
       items = statuses;
       _phoneTestEnabled = testEnabled;
+      _facePilotEnabled = facePilot;
     });
   }
 
@@ -227,6 +234,11 @@ class _DriverPermissionsPageState extends State<DriverPermissionsPage>
                     onActivate: () => _activate(item),
                   ),
                 if (_phoneTestEnabled) const _PhoneTestCard(),
+                if (facePilotVisible(
+                  enabled: _facePilotEnabled,
+                  previewMode: ExpressRuntimeChannel.previewMode,
+                ))
+                  const FacePilotCard(),
               ],
             ),
     );
