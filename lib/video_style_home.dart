@@ -7,6 +7,7 @@ import 'passenger_content_sheet.dart';
 import 'trip_photo_viewer.dart';
 import 'driver_backup_policy.dart';
 import 'driver_navigation.dart';
+import 'driver_navigation_tour.dart';
 import 'driver_floating_offers.dart';
 import 'driver_floating_offer_focus.dart';
 import 'driver_floating_offer_data.dart';
@@ -9729,6 +9730,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
   // Navegación giro a giro dentro del mismo mapa (interruptor del panel).
   final DriverNavController driverNav = DriverNavController();
   bool driverNavStarting = false;
+  // Guía de Navegar: se abre sola la primera vez (por dispositivo) o desde el menú.
+  final GlobalKey driverNavButtonKey = GlobalKey();
+  bool driverNavTourOpen = false;
+  bool driverNavTourChecked = false;
   bool driverNavLastOverview = false;
   bool driverNavLastActive = false;
   final driverMapHeading = MapVehicleHeading();
@@ -10023,6 +10028,26 @@ class _DriverMapHomeState extends State<DriverMapHome>
   void _driverNavSnack(String message) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  void _maybeOpenDriverNavTour() {
+    if (driverNavTourChecked) return;
+    driverNavTourChecked = true;
+    unawaited(() async {
+      if (await driverNavigationTourSeen() || !mounted) return;
+      setState(() => driverNavTourOpen = true);
+    }());
+  }
+
+  void _closeDriverNavTour() {
+    setState(() => driverNavTourOpen = false);
+    unawaited(markDriverNavigationTourSeen());
+  }
+
+  Rect? _driverNavButtonRect() {
+    final box = driverNavButtonKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+    return box.localToGlobal(Offset.zero) & box.size;
   }
 
   Future<void> _startDriverNavigation(Map<String, dynamic> trip) async {
@@ -12864,6 +12889,16 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   unawaited(_showFloatingOfferSettings());
                 },
               ),
+              if (driverInAppNavigationEnabled)
+                ListTile(
+                  leading: const Icon(Icons.near_me_outlined),
+                  title: const Text('Ver guía otra vez'),
+                  subtitle: const Text('Cómo usar Navegar'),
+                  onTap: () {
+                    Navigator.pop(sheetContext);
+                    setState(() => driverNavTourOpen = true);
+                  },
+                ),
               ListTile(
                 leading: const Icon(Icons.swap_horiz_rounded),
                 title: const Text('Cambiar a modo Pasajero'),
@@ -14405,6 +14440,16 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   right: 10,
                   child: DriverNavOverlay(controller: driverNav),
                 ),
+              // Nunca tapa una solicitud: con una abierta, la guía se oculta y vuelve después.
+              if (driverNavTourOpen &&
+                  driverPopupRide == null &&
+                  driverPopupDelivery == null)
+                Positioned.fill(
+                  child: DriverNavigationTour(
+                    navButtonRect: _driverNavButtonRect,
+                    onFinish: _closeDriverNavTour,
+                  ),
+                ),
               if (driverPopupRide != null)
                 Positioned.fill(
                   child: _DriverRequestPopup(
@@ -14485,13 +14530,22 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                 !driverNav.active &&
                                 navTrip != null &&
                                 _driverNavTarget(navTrip) != null;
+                            if (showNavigate) {
+                              WidgetsBinding.instance
+                                  .addPostFrameCallback((_) {
+                                if (mounted) _maybeOpenDriverNavTour();
+                              });
+                            }
                             return Row(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 if (showNavigate)
-                                  DriverNavFloatingButton(
-                                    busy: driverNavStarting,
-                                    onTap: () => unawaited(_startDriverNavigation(navTrip)),
+                                  KeyedSubtree(
+                                    key: driverNavButtonKey,
+                                    child: DriverNavFloatingButton(
+                                      busy: driverNavStarting,
+                                      onTap: () => unawaited(_startDriverNavigation(navTrip)),
+                                    ),
                                   )
                                 else if (driverNav.active)
                                   _CircleButton(
