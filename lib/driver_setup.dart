@@ -1550,59 +1550,16 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         : rejected
             ? 'Subir de nuevo'
             : 'Reemplazar';
-    final action = rejected || !has
-        ? FilledButton(
-            onPressed: blocked ? null : () => _pickDocument(requirement, slot),
-            style: FilledButton.styleFrom(
-              minimumSize: const Size(0, 44),
-              shape: const StadiumBorder(),
-            ),
-            child: Text(actionLabel),
-          )
-        : OutlinedButton(
-            onPressed: blocked ? null : () => _pickDocument(requirement, slot),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 44),
-              shape: const StadiumBorder(),
-            ),
-            child: Text(actionLabel),
-          );
-    return Padding(
-      padding: const EdgeInsets.only(top: 8),
-      child: Row(
-        children: [
-          InkWell(
-            borderRadius: BorderRadius.circular(12),
-            onTap: has ? () => _openDocumentPreview(id, slot) : null,
-            child: DriverDocumentThumbnail(path: path, emptyIcon: icon),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(label,
-                    style: const TextStyle(fontWeight: FontWeight.w800)),
-                Text(
-                  look.$1,
-                  style: TextStyle(
-                    color: look.$2,
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (has)
-            TextButton(
-              onPressed: () => _openDocumentPreview(id, slot),
-              style: TextButton.styleFrom(minimumSize: const Size(48, 44)),
-              child: const Text('Ver'),
-            ),
-          action,
-        ],
-      ),
+    return DriverDocumentSlotRow(
+      label: label,
+      path: path,
+      emptyIcon: icon,
+      statusLabel: look.$1,
+      statusColor: look.$2,
+      actionLabel: actionLabel,
+      primaryAction: rejected || !has,
+      onAction: blocked ? null : () => _pickDocument(requirement, slot),
+      onView: has ? () => _openDocumentPreview(id, slot) : null,
     );
   }
 

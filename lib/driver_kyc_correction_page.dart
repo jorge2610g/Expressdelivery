@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'driver_document_preview.dart';
 import 'driver_registration_status_watcher.dart';
 
 /// Replaces only rejected identity images in every country.
@@ -48,23 +49,39 @@ class _DriverKycCorrectionPageState extends State<DriverKycCorrectionPage> {
   Future<Map<String,dynamic>> _load() async {
     final raw=await Supabase.instance.client.rpc(
       'driver_kyc_bolivia_review_state');
-    final review=_map(raw);
-    if(_text(review['document_id']).isNotEmpty) return review;
-    final state=_map(await Supabase.instance.client.rpc(
-      'my_driver_onboarding_state'));
+    var review=_map(raw);
+    Map<String,dynamic> state=<String,dynamic>{};
+    try {
+      state=_map(await Supabase.instance.client.rpc(
+        'my_driver_onboarding_state'));
+    } catch (_) {}
     final docs=state['documents'] is List ? state['documents'] as List : [];
+    Map<String,dynamic>? found;
     for(final item in docs) {
       final doc=_map(item);
+      if(_text(review['document_id']).isNotEmpty) {
+        if(_text(doc['id'])==_text(review['document_id'])) {found=doc;break;}
+        continue;
+      }
       final type=_text(doc['document_type']).toLowerCase();
       final manual=_text(doc['verification_method']).toLowerCase()=='manual';
       if(manual && <String>['identity','carnet','cedula','cédula','id_card']
           .any((token)=>type.contains(token))) {
-        return {
+        found=doc;
+        review={
           ...review,
           'document_id':doc['id'],
           'review_parts':doc['review_parts'],
         };
+        break;
       }
+    }
+    if(found!=null) {
+      review={
+        ...review,
+        'document_number':found['document_number'],
+        'expires_at':found['expires_at'],
+      };
     }
     return review;
   }
@@ -125,6 +142,106 @@ class _DriverKycCorrectionPageState extends State<DriverKycCorrectionPage> {
     }
   }
 
+  DateTime? _expiry(dynamic v){
+    final d=DateTime.tryParse(_text(v));
+    // La fecha final se guarda como límite exclusivo.
+    return d?.toLocal().subtract(const Duration(seconds:1));
+  }
+
+  (String,Color) _look(String status)=>switch(status) {
+    'approved'=>('Aprobado',const Color(0xFF067647)),
+    'rejected'=>('Rechazado',const Color(0xFFB42318)),
+    _=>('En revisión',const Color(0xFFB54708)),
+  };
+
+  IconData _icon(String slot)=>switch(slot) {
+    'front'=>Icons.credit_card_rounded,
+    'back'=>Icons.flip_to_back_rounded,
+    'selfie'=>Icons.face_retouching_natural_rounded,
+    _=>Icons.account_circle_outlined,
+  };
+
+  Widget _documentHeader(
+    Map<String,dynamic> state,
+    Map<String,dynamic> parts,
+    List<String> slots,
+    String docId,
+  ){
+    final visible=slots.where((slot){
+      final part=_map(parts[slot]);
+      return _text(part['path']).isNotEmpty||_text(part['status']).isNotEmpty;
+    }).toList();
+    final number=_text(state['document_number']);
+    final expiry=_expiry(state['expires_at']);
+    final items=<DriverDocumentPreviewItem>[];
+    final indexOf=<String,int>{};
+    for(final slot in visible){
+      final part=_map(parts[slot]);
+      final path=_text(part['path']);
+      if(path.isEmpty) continue;
+      final status=_text(part['status']);
+      final look=_look(status);
+      final version=int.tryParse(_text(part['version']))??0;
+      indexOf[slot]=items.length;
+      items.add(DriverDocumentPreviewItem(
+        title:_label(slot),
+        path:path,
+        statusLabel:look.$1,
+        statusColor:look.$2,
+        rejectionReason:status=='rejected'?_text(part['reason']):null,
+        onReplace:status=='rejected'&&_busySlot==null
+            ?()=>_retake(slot,docId,version):null,
+      ));
+    }
+    return Card(
+      child:Padding(
+        padding:const EdgeInsets.all(14),
+        child:Column(
+          crossAxisAlignment:CrossAxisAlignment.stretch,
+          children:[
+            if(number.isNotEmpty)
+              TextFormField(
+                key:ValueKey('number-$number'),
+                initialValue:number,
+                readOnly:true,
+                decoration:const InputDecoration(
+                  labelText:'Número del documento'),
+              ),
+            if(expiry!=null) ...[
+              const SizedBox(height:10),
+              Text('Vence: ${expiry.day}/${expiry.month}/${expiry.year}',
+                style:const TextStyle(fontWeight:FontWeight.w700)),
+            ],
+            for(final slot in visible)
+              Builder(builder:(context){
+                final part=_map(parts[slot]);
+                final status=_text(part['status']);
+                final path=_text(part['path']);
+                final version=int.tryParse(_text(part['version']))??0;
+                final canReplace=status=='rejected'&&_busySlot==null;
+                final look=_look(status);
+                final idx=indexOf[slot];
+                return DriverDocumentSlotRow(
+                  label:_label(slot),
+                  path:path,
+                  emptyIcon:_icon(slot),
+                  statusLabel:look.$1,
+                  statusColor:look.$2,
+                  reason:status=='rejected'?_text(part['reason']):null,
+                  actionLabel:_busySlot==slot?'Guardando…'
+                      :status=='rejected'?'Subir de nuevo':'Reemplazar',
+                  primaryAction:status=='rejected',
+                  onAction:canReplace?()=>_retake(slot,docId,version):null,
+                  onView:idx==null?null:()=>showDriverDocumentPreview(
+                    context,items:items,initialIndex:idx),
+                );
+              }),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context){
     return Scaffold(
@@ -160,54 +277,10 @@ class _DriverKycCorrectionPageState extends State<DriverKycCorrectionPage> {
                   style:Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height:8),
                 Text(rejected>0
-                    ?'Carga solamente las fotografías rechazadas. Las aprobadas permanecen activas y no necesitas volver a subirlas.'
+                    ?'Sube de nuevo solo las fotografías rechazadas.'
                     :'Tus fotografías están guardadas y en revisión.'),
                 const SizedBox(height:12),
-                for(final slot in slots)
-                  Builder(builder:(context){
-                    final part=_map(parts[slot]);
-                    final status=_text(part['status']);
-                    final path=_text(part['path']);
-                    final version=int.tryParse(_text(part['version']))??0;
-                    final canReplace=status=='rejected';
-                    if(path.isEmpty && status.isEmpty) {
-                      return const SizedBox.shrink();
-                    }
-                    return Card(
-                      child:Padding(
-                        padding:const EdgeInsets.all(14),
-                        child:Column(
-                          crossAxisAlignment:CrossAxisAlignment.stretch,
-                          children:[
-                            Text(_label(slot),
-                              style:const TextStyle(
-                                fontWeight:FontWeight.w800,fontSize:16)),
-                            const SizedBox(height:7),
-                            Text(switch(status){
-                              'approved'=>'✅ Aprobado',
-                              'rejected'=>'❌ Rechazado',
-                              _=>'🟡 En revisión',
-                            }),
-                            if(status=='rejected' &&
-                                _text(part['reason']).isNotEmpty)
-                              Text('Motivo: ${_text(part['reason'])}'),
-                            const SizedBox(height:10),
-                            if(canReplace)
-                              FilledButton.icon(
-                                onPressed:_busySlot!=null?null:
-                                    ()=>_retake(slot,docId,version),
-                                icon:const Icon(Icons.photo_camera_outlined),
-                                label:Text(_busySlot==slot
-                                    ?'Guardando…':'Cargar ${_label(slot).toLowerCase()}'),
-                              )
-                            else Text(status=='approved'
-                                ?'Aprobado · no necesitas volver a cargarlo.'
-                                :'En revisión · no necesitas volver a cargarlo todavía.'),
-                          ],
-                        ),
-                      ),
-                    );
-                  }),
+                _documentHeader(state,parts,slots,docId),
                 const SizedBox(height:12),
                 const Text('Tu información está en revisión. Te avisaremos cuando el proceso termine.',
                   textAlign:TextAlign.center),
