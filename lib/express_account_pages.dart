@@ -27,6 +27,7 @@ import 'driver_subscription_page.dart';
 import 'driver_wallet_gateway_dialog.dart';
 import 'driver_portrait.dart';
 import 'money_format.dart';
+import 'trip_receipt.dart';
 import 'map_provider.dart';
 import 'services/express_service.dart';
 
@@ -934,47 +935,37 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
   Future<void> _showReceipt({
     required String code,
     required String date,
+    required String serviceLabel,
     required String origin,
     required String destination,
+    required double? distanceKm,
+    required Object? durationMinutes,
     required String fare,
     required String paymentMethod,
   }) async {
-    final receipt = [
-      'Express · Recibo de viaje',
-      'Código: $code',
-      'Fecha: $date',
-      'Origen: $origin',
-      'Destino: $destination',
-      'Pago: $paymentMethod',
-      'Total: $fare',
-    ].join('\n');
-    await showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 8, 22, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Recibo del viaje', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 12),
-              SelectableText(receipt, style: const TextStyle(height: 1.6)),
-              const SizedBox(height: 14),
-              FilledButton.icon(
-                onPressed: () async {
-                  await Clipboard.setData(ClipboardData(text: receipt));
-                  if (sheetContext.mounted) Navigator.pop(sheetContext);
-                  if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Recibo copiado.')));
-                },
-                icon: const Icon(Icons.copy_rounded),
-                label: const Text('Copiar recibo'),
-              ),
-            ],
-          ),
-        ),
-      ),
+    String? passengerName;
+    try {
+      passengerName = (await widget.service.myUser())?['full_name']?.toString();
+    } catch (_) {}
+    if (!mounted) return;
+    final data = buildTripReceiptData(
+      code: code,
+      passengerName: passengerName,
+      dateText: date,
+      serviceLabel: serviceLabel,
+      driverName: counterpart?['full_name']?.toString(),
+      origin: origin,
+      destination: destination,
+      distanceKm: distanceKm,
+      durationMinutes: durationMinutes,
+      fareText: fare,
+      paymentMethod: paymentMethod,
+      totalText: fare,
+      accountEmail: Supabase.instance.client.auth.currentUser?.email,
+    );
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => TripReceiptPage(data: data)),
     );
   }
 
@@ -1262,6 +1253,9 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
               onReceipt: () => _showReceipt(
                 code: code,
                 date: _hubDate(entry.data['completed_at'] ?? entry.data['created_at']),
+                serviceLabel: _hubServiceLabel(route['category']),
+                distanceKm: distance,
+                durationMinutes: duration,
                 origin: _hubRouteAddress(route, addressKey: 'pickup_address', fallback: 'Origen'),
                 destination: _hubRouteAddress(route, addressKey: 'destination_address', fallback: 'Destino'),
                 fare: _hubMoney(fare, currency: currency),
