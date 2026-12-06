@@ -23,7 +23,7 @@ Cuando el propietario pida un cambio, la IA lo termina, abre el PR, espera a que
 - Migraciones de beneficios y `admin_customer_list_dashboard` aplicadas a Supabase como registros `20261124234037`–`20261124234041`; ningún programa fue activado. Los cambios web siguen pendientes de CI y publicación.
 - No corresponde a un build Android; esperar literalmente «genera APK» antes de generar uno.
 
-> **Actualizado 2026-12-06.** Candidata en curso: **1.6.9+187** (commit `5672998f1ee6ed4d8ceea233073565edd0ce4357`, PR #742; `build_jobs` `60eb3733-be7a-42e4-8747-35257af7e9b9` en `ready`, firma de producción, subida a Google Play Prueba interna; run 47613579910). Build anterior: **1.6.9+186** (`ready`; publicado en `app_releases` como actualización obligatoria el 2026-12-03). El gate de Supabase registra `production_store_build_number` 186 y `next_production_build_number` 188. QA manual del 187 en teléfono real pendiente. Estado operativo completo en [CURRENT_STATE_HANDOFF_20261027.md](docs/CURRENT_STATE_HANDOFF_20261027.md), sección «Estado vigente — 2026-12-06».
+> **Actualizado 2026-12-06.** Candidata en curso: **1.6.9+188** (commit `ad542cd05b9c9d76b9c9d9cc7ec0138a1dac915e`, PR #746; `build_jobs` `ca60e600-5e2c-44e6-8ca2-8e4c75d8fffd` en `ready`, firma de producción, subida a Google Play Prueba interna; run 47620941124). Incluye #744 (sonido de oferta Android) y #745 (guía de Navegar corregida). Build anterior: **1.6.9+187** (`ready`, `60eb3733-be7a-42e4-8747-35257af7e9b9`). El gate de Supabase registra `production_store_build_number` 186 y `next_production_build_number` 189. QA manual del 188 en teléfono real pendiente. Estado operativo completo en [CURRENT_STATE_HANDOFF_20261027.md](docs/CURRENT_STATE_HANDOFF_20261027.md), sección «Estado vigente — 2026-12-06».
 
 ## Fuente de estado y reglas
 
@@ -36,9 +36,9 @@ Cuando el propietario pida un cambio, la IA lo termina, abre el PR, espera a que
 
 - Paquete oficial: `com.express.usuario1`; entrypoint: `lib/mobile_main.dart`.
 - Producción de Play: no confirmada desde el repositorio; confirmar en Play Console (el último valor documentado fue 1.6.4+156, sin verificar). Sin promoción a Producción autorizada.
-- Candidata en curso: **1.6.9+187** (commit `5672998f1ee6ed4d8ceea233073565edd0ce4357`, PR #742, `build_jobs` `60eb3733-be7a-42e4-8747-35257af7e9b9` en `ready`, firma de producción, subida a Google Play Prueba interna). Versión (`pubspec.yaml`) y build (`.github/build-requests/android-internal.json`) suben juntos. Solo Prueba interna; no publicada como actualización.
-- Hashes del 187: APK `da821185adcebd11ad18ee1f37b8d02c30f16aa2d153f98ed1897899371f58b4`; AAB `ffb79da16d32265cc91cc1f56208fb72e797c954b263d852ec4e5b15b60ce562`; identity manifest `7c733d5dc51091be4bb71539b7b3c024d1cb01f1b844950cefdc549e114639c2`.
-- Build anterior: 1.6.9+186 (`ready`, publicado en `app_releases` como actualización obligatoria el 2026-12-03). Los builds 153 a 167 son históricos; no los uses como referencia de estado.
+- Candidata en curso: **1.6.9+188** (commit `ad542cd05b9c9d76b9c9d9cc7ec0138a1dac915e`, PR #746, `build_jobs` `ca60e600-5e2c-44e6-8ca2-8e4c75d8fffd` en `ready`, firma de producción, subida a Google Play Prueba interna; incluye #744 y #745). Versión (`pubspec.yaml`) y build (`.github/build-requests/android-internal.json`) suben juntos. Solo Prueba interna; no publicada como actualización.
+- Hashes del 188: APK `d794dc5a1d8d78922b130e821841658da456d8996dfff7a0a412a443a002abd1`; AAB `20d3595fccb5a1e079b7497ab14fba5df2357c6169a27a15d4578ace83f420c1`; identity manifest `0676938d59e45ea447cd2b69f32cf3b99583b75536655fc0d59a1d4e1e7072dd`.
+- Build anterior: 1.6.9+187 (`ready`) y 1.6.9+186 (`ready`, publicado en `app_releases` como actualización obligatoria el 2026-12-03). Los builds 153 a 167 son históricos; no los uses como referencia de estado.
 - El mapa vectorial del conductor existe solo en la web; en Android no existe.
 - La demo web Express Moto no forma parte de la app Android.
 - El GPS no está validado en teléfonos reales. No declares resuelto el GPS hasta probar movimiento real en ambos teléfonos.
@@ -63,8 +63,8 @@ Cuando el propietario pida un cambio, la IA lo termina, abre el PR, espera a que
 
 ## Pendientes conocidos
 
-- QA en teléfono real del 1.6.9+187: guía de Navegar, servicios autorizados, documentos con cámara, Editar perfil, recibo descargar/compartir en Android, Repetir viaje, mapa del conductor no vacío, conductores simulados y que no aparezca SMS. Confirmar también en Play Console Prueba interna.
-- Promoción de 1.6.9+187 (o cualquier build anterior) a Producción: no autorizada. Se hará después de la prueba interna y con orden del propietario.
+- QA en teléfono real del 1.6.9+188: sonidos de oferta con la app abierta (conductor y pasajero), guía de Navegar solo al tocar Navegar en viaje en curso por primera vez (sin capa sobre el mapa; sin «Ver guía otra vez» en el menú), servicios autorizados, documentos con cámara, Editar perfil, recibo descargar/compartir en Android, Repetir viaje, mapa del conductor no vacío, conductores simulados y que no aparezca SMS. Confirmar también en Play Console Prueba interna.
+- Promoción de 1.6.9+188 (o cualquier build anterior) a Producción: no autorizada. Se hará después de la prueba interna y con orden del propietario.
 - GPS real sin validar en teléfonos.
 - SMS Bolivia (#533): apagado. La edge function `phone-otp` y los secretos `UNIMTX_*` no están desplegados ni confirmados.
 - WhatsApp taxi para pasajeros: solo planificado; Fase 1 sin iniciar (el plan está en la conversación, no en el repositorio). Existe `whatsapp-verify` para códigos; faltan webhook, App Secret y verify token, y comprobar en Meta que el número sea real, el token permanente y el negocio verificado.
