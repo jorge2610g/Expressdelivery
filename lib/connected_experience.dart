@@ -1635,6 +1635,16 @@ class _CustomerShellState extends State<_CustomerShell> {
     );
   }
 
+  void _startTripFromHistory(Map<String, dynamic> route, bool reverse) {
+    final replay = tripRouteForReplay(route, reverse: reverse);
+    setState(() {
+      repeatTripRoute = replay;
+      passengerHomeEpoch++;
+      selectedHomeModule = 'ride';
+      index = 0;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final pages = [
@@ -1644,26 +1654,7 @@ class _CustomerShellState extends State<_CustomerShell> {
         service: widget.service,
         driver: false,
         initialFilter: historyInitialFilter,
-        onStartTripFromHistory: (route, reverse) {
-          final replay = Map<String, dynamic>.from(route);
-          if (reverse) {
-            final pickupLat = replay['pickup_latitude'];
-            final pickupLng = replay['pickup_longitude'];
-            final pickupAddress = replay['pickup_address'];
-            replay['pickup_latitude'] = replay['destination_latitude'];
-            replay['pickup_longitude'] = replay['destination_longitude'];
-            replay['pickup_address'] = replay['destination_address'];
-            replay['destination_latitude'] = pickupLat;
-            replay['destination_longitude'] = pickupLng;
-            replay['destination_address'] = pickupAddress;
-          }
-          setState(() {
-            repeatTripRoute = replay;
-            passengerHomeEpoch++;
-            selectedHomeModule = 'ride';
-            index = 0;
-          });
-        },
+        onStartTripFromHistory: _startTripFromHistory,
       ),
       ExpressWalletPage(
         service: widget.service,
@@ -1686,6 +1677,7 @@ class _CustomerShellState extends State<_CustomerShell> {
             builder: (_) => _SafetyPage(service: widget.service),
           ),
         ),
+        onStartTripFromHistory: _startTripFromHistory,
       ),
     ];
 
