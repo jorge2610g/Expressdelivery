@@ -27,6 +27,15 @@ Orden del propietario. Verificado con consultas a Supabase el 2026-12-06; sin va
 - Pruebas en base con ROLLBACK: pasajero sin verificar, sin teléfono, verificado, pedido de restaurante y simulado; conductor sin verificar fuera de línea -> en línea (bloqueado), verificado (permitido), ocupado -> en línea (permitido); cambio directo de `users.phone` (bloqueado) y primer teléfono (permitido).
 - Pendiente: el conductor aprobado conserva la solicitud de cambio de número a la administración (la verificación del número nuevo ocurre al volver a conectarse).
 
+## Piloto de verificación facial Luxand (2026-12-06)
+
+- Función grande pedida por el propietario. Interruptor `app_settings.luxand_face_pilot_enabled` (panel: «Piloto de verificación facial (Luxand)»), **apagado por defecto**. Solo cuentas de Prueba (`account_runtime_bindings.environment = 'preview'`).
+- Migración `20261206150000_luxand_face_pilot`: tabla `face_pilot_results` (RLS, solo service role), `face_pilot_access_v1`, `face_pilot_reserve_v1` (solo service role; tope mensual, diario y separación entre intentos), RPC de panel `admin_face_pilot_results_v1`, parámetros `luxand_pilot_*` en `app_settings` (tope mensual 90 llamadas; vida mínima 0,5; similitud provisional 0,85 aprueba / 0,6 revisión).
+- Edge `luxand-face-check` (verify_jwt=true). **El secreto `LUXAND_API_TOKEN` está pendiente**: el propietario debe regenerar el token y guardarlo en Supabase > Edge Functions > Secrets. Sin él responde 503 `not_configured`. Ningún token se usó ni se guardó.
+- Cada prueba gasta 2 llamadas (`/photo/liveness/v2` y `/photo/similarity`). No se guardan fotos. La «decisión sugerida» no la lee ningún otro proceso; no reemplaza a Didit (apagado y sin saldo) ni a la revisión manual.
+- Las respuestas de Luxand no tienen ejemplos en su documentación pública: la lectura es defensiva y se guarda la respuesta cruda para ajustar.
+- Sin APK: la tarjeta «Probar verificación facial» está en «Permisos y servicios» y llegará a Android con el próximo APK. En la web ya existe. No validado en teléfonos. La migración B de WhatsApp sigue sin aplicar.
+
 ## Estado vigente — 2026-12-06
 
 Verificado el 2026-12-06 con consultas a GitHub y Supabase. Lo de Google Play no se confirmó desde el repositorio.
