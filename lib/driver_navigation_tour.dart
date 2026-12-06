@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -31,10 +34,6 @@ class DriverNavigationTourStep {
 
 const driverNavigationTourSteps = <DriverNavigationTourStep>[
   DriverNavigationTourStep(
-    'Toca Navegar',
-    'Te guía paso a paso hasta el punto de recogida o de destino.',
-  ),
-  DriverNavigationTourStep(
     'Sigue la flecha de arriba',
     'Ahí ves hacia dónde girar y a cuántos metros.',
   ),
@@ -56,15 +55,34 @@ const driverNavigationTourSteps = <DriverNavigationTourStep>[
   ),
 ];
 
-/// Guía interactiva de seis pasos sobre el mapa del conductor.
-/// [navButtonRect] devuelve la posición global del botón real «Navegar»
-/// (null si no está a la vista; entonces se dibuja una referencia).
+/// Elementos reales de la pantalla del conductor que la guía señala. Cada uno
+/// se mide con su GlobalKey; si no está en pantalla, ese paso se omite.
+class DriverTourKeys {
+  DriverTourKeys._();
+  static final banner = GlobalKey(debugLabel: 'driverTourBanner');
+  static final voice = GlobalKey(debugLabel: 'driverTourVoice');
+  static final route = GlobalKey(debugLabel: 'driverTourRoute');
+  static final locate = GlobalKey(debugLabel: 'driverTourLocate');
+  static final exit = GlobalKey(debugLabel: 'driverTourExit');
+  static final panel = GlobalKey(debugLabel: 'driverTourPanel');
+}
+
+Rect? _globalRect(GlobalKey key) {
+  final box = key.currentContext?.findRenderObject();
+  if (box is! RenderBox || !box.attached || !box.hasSize) return null;
+  return box.localToGlobal(Offset.zero) & box.size;
+}
+
+/// Guía de la navegación. Se abre solo la primera vez que el conductor toca
+/// Navegar. No bloquea nada: sin capa sobre el mapa, solo un aro sobre el
+/// elemento real y una tarjeta pequeña que nunca queda detrás del panel
+/// inferior.
 class DriverNavigationTour extends StatefulWidget {
-  final Rect? Function() navButtonRect;
+  final bool navActive;
   final VoidCallback onFinish;
   const DriverNavigationTour({
     super.key,
-    required this.navButtonRect,
+    required this.navActive,
     required this.onFinish,
   });
 
@@ -74,29 +92,66 @@ class DriverNavigationTour extends StatefulWidget {
 
 class _DriverNavigationTourState extends State<DriverNavigationTour> {
   int _step = 0;
-  Rect? _navRect;
+  Timer? _timer;
+  final GlobalKey _cardKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
+    // Los elementos aparecen y se mueven (panel, banner): se vuelve a medir.
+    _timer = Timer.periodic(const Duration(milliseconds: 250), (_) {
+      if (mounted) setState(() {});
+    });
   }
 
-  void _measure() {
-    if (!mounted) return;
-    final box = context.findRenderObject();
-    final global = widget.navButtonRect();
-    if (box is RenderBox && box.hasSize && global != null) {
-      final topLeft = box.globalToLocal(global.topLeft);
-      setState(() => _navRect = topLeft & global.size);
+  @override
+  void didUpdateWidget(DriverNavigationTour old) {
+    super.didUpdateWidget(old);
+    if (old.navActive && !widget.navActive) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onFinish();
+      });
     }
   }
 
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  Rect? _target(int step) {
+    switch (step) {
+      case 0:
+      case 4:
+        return _globalRect(DriverTourKeys.banner);
+      case 1:
+        return _globalRect(DriverTourKeys.voice);
+      case 2:
+        final a = _globalRect(DriverTourKeys.route);
+        final b = _globalRect(DriverTourKeys.locate);
+        if (a == null) return b;
+        if (b == null) return a;
+        return a.expandToInclude(b);
+      default:
+        return _globalRect(DriverTourKeys.exit);
+    }
+  }
+
+  /// Primer paso desde [from] cuyo elemento está en pantalla.
+  int? _available(int from) {
+    for (var i = from; i < driverNavigationTourSteps.length; i++) {
+      if (_target(i) != null) return i;
+    }
+    return null;
+  }
+
   void _next() {
-    if (_step >= driverNavigationTourSteps.length - 1) {
+    final n = _available(_step + 1);
+    if (n == null) {
       widget.onFinish();
     } else {
-      setState(() => _step++);
+      setState(() => _step = n);
     }
   }
 
@@ -104,316 +159,190 @@ class _DriverNavigationTourState extends State<DriverNavigationTour> {
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
     final size = media.size;
-    final top = media.padding.top + 8;
-    final bottom = media.padding.bottom;
-    final nav = _navRect ??
-        Rect.fromLTWH(14, size.height * .55, 134, 44);
-    final voice = Rect.fromLTWH(14, nav.top - 2, 48, 48);
-    final right = Rect.fromLTWH(size.width - 62, nav.top - 60, 48, 106);
-    final banner = Rect.fromLTWH(10, top, size.width - 20, 84);
-    final exit = Rect.fromLTWH(16, size.height - bottom - 74, (size.width - 42) / 2, 54);
+    final step = _available(_step) ?? -1;
+    final spot = step < 0 ? null : _target(step);
+    if (spot == null) return const SizedBox.shrink();
+    final info = driverNavigationTourSteps[step];
+    final more = _available(step + 1) != null;
+    final panel = _globalRect(DriverTourKeys.panel);
+    final safeTop = media.padding.top + 8;
+    final limitBottom = math.min(
+      size.height - media.padding.bottom - 8,
+      (panel?.top ?? size.height) - 8,
+    );
 
-    final Rect spot;
-    switch (_step) {
-      case 0:
-        spot = nav.inflate(2);
-        break;
-      case 1:
-      case 5:
-        spot = banner.inflate(2);
-        break;
-      case 2:
-        spot = voice.inflate(4);
-        break;
-      case 3:
-        spot = right.inflate(4);
-        break;
-      default:
-        spot = exit.inflate(2);
-    }
-    final last = _step == driverNavigationTourSteps.length - 1;
-    final arrived = _step == 5;
-    final info = driverNavigationTourSteps[_step];
-    // Debajo si cabe; si no, arriba (la burbuja mide unos 230 px).
-    final bubbleAbove = spot.bottom + 14 + 240 > size.height;
-    const bubbleWidth = 330.0;
-    final bubbleW = bubbleWidth.clamp(0, size.width - 24).toDouble();
-    final bubbleLeft = (size.width - bubbleW) / 2;
-    final arrowCenter =
-        (spot.center.dx - bubbleLeft).clamp(28.0, bubbleW - 28).toDouble();
-
-    return Stack(
-      children: [
-        // Referencias dibujadas para los pasos 2 a 6.
-        if (_step >= 1) ...[
-          Positioned.fromRect(
-            rect: banner,
-            child: Container(
-              decoration: BoxDecoration(
-                color: arrived ? const Color(0xFF12805C) : Colors.black,
-                borderRadius: BorderRadius.circular(14),
-              ),
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: Row(
-                children: [
-                  Icon(
-                    arrived ? Icons.flag_rounded : Icons.turn_right_rounded,
-                    color: Colors.white,
-                    size: 44,
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          arrived ? 'Llegaste' : 'Gira a la derecha',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                        Text(
-                          arrived ? 'Estás en el destino' : '120 m',
-                          style: const TextStyle(color: Colors.white, fontSize: 16),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) widget.onFinish();
+      },
+      child: Stack(
+        children: [
+          // Tocar fuera de la tarjeta cierra la guía; el toque sigue su camino
+          // (translúcido), así el mapa y los botones siempre responden.
+          Positioned.fill(
+            child: Listener(
+              behavior: HitTestBehavior.translucent,
+              onPointerDown: (e) {
+                final card = _globalRect(_cardKey);
+                if (card == null || !card.contains(e.position)) {
+                  widget.onFinish();
+                }
+              },
+              child: const SizedBox.expand(),
             ),
-          ),
-          if (_step == 4)
-            Positioned(
-              left: 10,
-              top: banner.bottom + 8,
-              child: Material(
-                color: const Color(0xFFB45309),
-                borderRadius: BorderRadius.circular(10),
-                child: const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                  child: Text(
-                    'Recalculando ruta…',
-                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ),
-            ),
-          Positioned.fromRect(rect: voice, child: _circle(Icons.volume_up_rounded)),
-          Positioned(
-            left: right.left,
-            top: right.top,
-            child: _circle(Icons.alt_route_rounded),
-          ),
-          Positioned(
-            left: right.left,
-            top: right.top + 58,
-            child: _circle(Icons.my_location_rounded),
           ),
           Positioned.fromRect(
-            rect: exit,
-            child: Container(
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: const Color(0xFFD62839), width: 2),
-              ),
-              alignment: Alignment.center,
-              child: const Text(
-                'Salir',
-                style: TextStyle(
-                  color: Color(0xFFD62839),
-                  fontWeight: FontWeight.w800,
-                  fontSize: 15,
+            rect: spot.inflate(4),
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: _blue, width: 3),
                 ),
               ),
             ),
           ),
-          Positioned(
-            left: exit.right + 10,
-            top: exit.top,
-            width: exit.width,
-            height: exit.height,
-            child: Container(
-              decoration: BoxDecoration(
-                color: _blue,
-                borderRadius: BorderRadius.circular(16),
+          Positioned.fill(
+            child: CustomSingleChildLayout(
+              delegate: _CardLayout(
+                spot: spot.inflate(4),
+                safeTop: safeTop,
+                limitBottom: limitBottom,
+                width: size.width,
               ),
-              alignment: Alignment.center,
-              child: const Text(
-                'Llegué',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 15,
-                ),
-              ),
+              child: _card(info, step, more),
             ),
           ),
         ],
-        if (_step == 0 && _navRect == null)
-          Positioned.fromRect(
-            rect: nav,
-            child: Container(
-              decoration: BoxDecoration(
-                color: _blue,
-                borderRadius: BorderRadius.circular(22),
-              ),
-              alignment: Alignment.center,
-              child: const Text(
-                'Navegar',
-                style: TextStyle(
-                  color: Colors.white,
+      ),
+    );
+  }
+
+  Widget _card(DriverNavigationTourStep info, int step, bool more) {
+    final last = !more;
+    return Semantics(
+      container: true,
+      label: 'Guía de navegación, paso ${step + 1} de 5',
+      child: Material(
+        key: _cardKey,
+        color: Colors.white,
+        elevation: 8,
+        borderRadius: BorderRadius.circular(20),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 4),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                info.title,
+                style: const TextStyle(
+                  fontSize: 18,
                   fontWeight: FontWeight.w800,
-                  fontSize: 14,
+                  color: Color(0xFF101828),
                 ),
               ),
-            ),
-          ),
-        // Fondo oscuro con el hueco que resalta el elemento del paso.
-        Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () {},
-            child: CustomPaint(painter: _SpotlightPainter(spot)),
-          ),
-        ),
-        Positioned(
-          left: bubbleLeft,
-          width: bubbleW,
-          top: bubbleAbove ? null : spot.bottom + 14,
-          bottom: bubbleAbove ? size.height - spot.top + 14 : null,
-          child: Semantics(
-            container: true,
-            label: 'Guía de navegación, paso ${_step + 1} de 6',
-            child: Material(
-              color: Colors.white,
-              elevation: 8,
-              borderRadius: BorderRadius.circular(20),
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 6),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              const SizedBox(height: 4),
+              Text(
+                info.text,
+                style: const TextStyle(
+                  fontSize: 14,
+                  height: 1.4,
+                  color: Color(0xFF475467),
+                ),
+              ),
+              ...[
+                const SizedBox(height: 8),
+                Row(
                   children: [
-                    Text(
-                      info.title,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF101828),
+                    for (var i = 0; i < driverNavigationTourSteps.length; i++)
+                      Container(
+                        margin: const EdgeInsets.only(right: 6),
+                        width: i == step ? 20 : 8,
+                        height: 8,
+                        decoration: BoxDecoration(
+                          color: i == step ? _blue : const Color(0xFFD0D5DD),
+                          borderRadius: BorderRadius.circular(4),
+                        ),
                       ),
-                    ),
-                    const SizedBox(height: 4),
+                    const Spacer(),
                     Text(
-                      info.text,
-                      style: const TextStyle(
-                        fontSize: 14,
-                        height: 1.4,
-                        color: Color(0xFF475467),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        for (var i = 0; i < driverNavigationTourSteps.length; i++)
-                          Container(
-                            margin: const EdgeInsets.only(right: 6),
-                            width: i == _step ? 20 : 8,
-                            height: 8,
-                            decoration: BoxDecoration(
-                              color: i == _step ? _blue : const Color(0xFFD0D5DD),
-                              borderRadius: BorderRadius.circular(4),
-                            ),
-                          ),
-                        const Spacer(),
-                        Text(
-                          '${_step + 1} de 6',
-                          style: const TextStyle(fontSize: 12, color: Color(0xFF667085)),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        TextButton(
-                          onPressed: widget.onFinish,
-                          style: TextButton.styleFrom(
-                            minimumSize: const Size(72, 48),
-                            foregroundColor: const Color(0xFF475467),
-                          ),
-                          child: const Text('Omitir'),
-                        ),
-                        FilledButton(
-                          onPressed: _next,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: _blue,
-                            minimumSize: const Size(48, 48),
-                            padding: const EdgeInsets.symmetric(horizontal: 28),
-                          ),
-                          child: Text(last ? 'Entendido' : 'Siguiente'),
-                        ),
-                      ],
+                      '${step + 1} de 5',
+                      style: const TextStyle(fontSize: 12, color: Color(0xFF667085)),
                     ),
                   ],
                 ),
+              ],
+              const SizedBox(height: 4),
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  TextButton(
+                    onPressed: widget.onFinish,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(72, 48),
+                      foregroundColor: const Color(0xFF475467),
+                    ),
+                    child: const Text('Omitir'),
+                  ),
+                  FilledButton(
+                      onPressed: _next,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: _blue,
+                        minimumSize: const Size(48, 48),
+                        padding: const EdgeInsets.symmetric(horizontal: 28),
+                      ),
+                      child: Text(last ? 'Entendido' : 'Siguiente'),
+                    ),
+                ],
               ),
-            ),
+            ],
           ),
         ),
-        // Punta de la burbuja hacia el elemento resaltado.
-        Positioned(
-          left: bubbleLeft + arrowCenter - 8,
-          top: bubbleAbove ? null : spot.bottom + 6,
-          bottom: bubbleAbove ? size.height - spot.top + 6 : null,
-          child: Transform.rotate(
-            angle: 0.785398,
-            child: Container(width: 16, height: 16, color: Colors.white),
-          ),
-        ),
-      ],
+      ),
     );
   }
-
-  Widget _circle(IconData icon) => Material(
-        color: Colors.white,
-        elevation: 4,
-        shape: const CircleBorder(),
-        child: SizedBox(
-          width: 48,
-          height: 48,
-          child: Icon(icon, color: _blue, size: 24),
-        ),
-      );
 }
 
-class _SpotlightPainter extends CustomPainter {
+/// Coloca la tarjeta debajo del elemento si cabe sobre el panel inferior; si
+/// no, arriba; si tampoco, en el hueco libre más cercano. Siempre dentro del
+/// rectángulo visible.
+class _CardLayout extends SingleChildLayoutDelegate {
   final Rect spot;
-  const _SpotlightPainter(this.spot);
+  final double safeTop;
+  final double limitBottom;
+  final double width;
+  const _CardLayout({
+    required this.spot,
+    required this.safeTop,
+    required this.limitBottom,
+    required this.width,
+  });
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final hole = RRect.fromRectAndRadius(spot, const Radius.circular(22));
-    final path = Path()
-      ..fillType = PathFillType.evenOdd
-      ..addRect(Offset.zero & size)
-      ..addRRect(hole);
-    canvas.drawPath(path, Paint()..color = const Color(0xA8101828));
-    canvas.drawRRect(
-      hole,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3
-        ..color = _blue,
-    );
+  BoxConstraints getConstraintsForChild(BoxConstraints c) => BoxConstraints(
+        maxWidth: math.max(0.0, math.min(330.0, c.maxWidth - 24)),
+        maxHeight: math.max(0.0, limitBottom - safeTop),
+      );
+
+  @override
+  Offset getPositionForChild(Size size, Size child) {
+    var left = (size.width - child.width) / 2;
+    left = left.clamp(12.0, math.max(12.0, size.width - child.width - 12));
+    var top = spot.bottom + 12;
+    if (top + child.height > limitBottom) {
+      top = spot.top - 12 - child.height;
+    }
+    top = top.clamp(safeTop, math.max(safeTop, limitBottom - child.height));
+    return Offset(left, top);
   }
 
   @override
-  bool shouldRepaint(_SpotlightPainter old) => old.spot != spot;
+  bool shouldRelayout(_CardLayout o) =>
+      o.spot != spot ||
+      o.safeTop != safeTop ||
+      o.limitBottom != limitBottom ||
+      o.width != width;
 }
