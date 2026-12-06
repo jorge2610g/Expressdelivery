@@ -1,3 +1,4 @@
+import 'whatsapp_verification_gate.dart';
 import 'express_offline_banner.dart';
 import 'extra_moto_trips.dart';
 import 'friendly_app_error.dart';
@@ -5590,7 +5591,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         currency: fareQuote['currency']?.toString() ?? '',
         () => runExpressPublishing<Map<String, dynamic>>(
           context,
-          () => widget.service.createRideRequest(
+          () => runWithWhatsAppVerification<Map<String, dynamic>>(context, () => widget.service.createRideRequest(
           category: category,
           serviceMode: serviceType == 'delivery' ? 'parcel' : 'taxi',
           parcelKind: serviceType == 'delivery' ? parcelKind : null,
@@ -5625,7 +5626,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           demandRequests: (fareQuote['demand_requests'] as num?)?.toInt(),
           demandDrivers: (fareQuote['demand_drivers'] as num?)?.toInt(),
           demandSectorKey: fareQuote['demand_sector_key']?.toString(),
-        ),
+        )),
         ),
       );
 
@@ -11839,7 +11840,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 ? position.heading
                 : null,
           ),
-          setOnline: () => widget.service.setDriverOnline(true),
+          setOnline: () => runWithWhatsAppVerification<void>(
+            context,
+            () => widget.service.setDriverOnline(true),
+          ),
         );
         current = point;
         driverMapHeading.update(point, reportedDegrees: kIsWeb ? null : position.heading,

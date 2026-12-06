@@ -14,6 +14,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'phone_country_location.dart';
 import 'edit_profile_dialog.dart';
+import 'profile_phone_save.dart';
 import 'whatsapp_verification_gate.dart';
 
 import 'connected_center.dart';
@@ -3071,10 +3072,15 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
       return;
     }
     try {
-      final applied = await widget.service.updateProfile(
+      final applied = await saveProfileWithPhoneVerification(
+        context,
+        widget.service,
         fullName:nextName,
         phone:normalized,
+        currentName:user?['full_name']?.toString(),
+        currentPhone:user?['phone']?.toString(),
       );
+      if (applied == null) return;
       _refreshProfile();
       if (!applied && mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(

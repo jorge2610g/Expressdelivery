@@ -18,6 +18,7 @@ import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'express_motion.dart';
 import 'push_notifications.dart';
+import 'whatsapp_verification_gate.dart';
 import 'public_trip_share_page.dart';
 import 'startup_permission_gate.dart';
 import 'express_splash.dart';
@@ -302,7 +303,11 @@ class _ExpressWebAppState extends State<ExpressWebApp> {
       ),
       themeMode: ThemeMode.system,
       builder: (context, child) {
-        return Stack(
+        return WhatsAppVerificationGate(
+          onSignOut: () async {
+            await supabase.auth.signOut();
+          },
+          child: Stack(
           children: [
             Positioned.fill(child: child ?? const SizedBox.shrink()),
             if (!expressIsDriverRegistrationUri(Uri.base))
@@ -317,6 +322,7 @@ class _ExpressWebAppState extends State<ExpressWebApp> {
                 ),
               ),
           ],
+        ),
         );
       },
       home: ExpressLaunchGate(

@@ -1,3 +1,5 @@
+import 'profile_phone_save.dart';
+import 'whatsapp_verification_gate.dart';
 import 'dart:async';
 import 'friendly_app_error.dart';
 import 'app_update_push.dart';
@@ -2694,11 +2696,15 @@ class _ProfilePageState extends State<_ProfilePage> {
     }
 
     try {
-      final applied = await widget.service.updateProfile(
+      final applied = await saveProfileWithPhoneVerification(
+        context,
+        widget.service,
         fullName: name,
-        phone:phone,
+        phone: phone,
+        currentName: user?['full_name']?.toString(),
+        currentPhone: user?['phone']?.toString(),
       );
-      if (!mounted) return;
+      if (applied == null || !mounted) return;
       setState(() => refresh++);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(applied
@@ -3776,7 +3782,10 @@ class _DriverHomeState extends State<_DriverHome> {
               ? position.heading
               : null,
         );
-        await widget.service.setDriverOnline(true);
+        await runWithWhatsAppVerification<void>(
+          context,
+          () => widget.service.setDriverOnline(true),
+        );
         _startLocationTracking();
       }
       if (mounted) setState(() => refresh++);

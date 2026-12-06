@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'passenger_verification.dart';
+import 'whatsapp_verification_gate.dart';
 
 /// Pide al pasajero los pasos pendientes antes de pedir un viaje.
 /// Devuelve true cuando ya no falta ninguno.
@@ -207,6 +208,9 @@ class _PassengerVerificationPageState extends State<PassengerVerificationPage> {
 Future<bool> ensurePassengerVerified(BuildContext context) async {
   final client = Supabase.instance.client;
   if (client.auth.currentUser == null) return true;
+  // WhatsApp: si el panel lo exige, se verifica antes de pedir el viaje.
+  if (!await ensureWhatsAppForAction(context)) return false;
+  if (!context.mounted) return false;
 
   final service = PassengerVerificationService(client);
   final PassengerVerificationState state;
