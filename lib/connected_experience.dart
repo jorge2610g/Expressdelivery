@@ -37,6 +37,7 @@ import 'content_sized_collections.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'phone_utils.dart';
 import 'phone_country_location.dart';
+import 'edit_profile_dialog.dart';
 import 'private_voice_call.dart';
 import 'push_notifications.dart';
 import 'push_permission_prompt.dart';
@@ -2671,64 +2672,19 @@ class _ProfilePageState extends State<_ProfilePage> {
   int refresh = 0;
 
   Future<void> _editProfile(Map<String, dynamic>? user) async {
-    final dial = await expressUserDialCode(
-        Supabase.instance.client, user, const <Map<String, dynamic>>[]);
-    final savedPhone = user?['phone']?.toString().trim() ?? '';
-    final phoneController = TextEditingController(
-      text: savedPhone.startsWith(dial)
-          ? savedPhone.substring(dial.length)
-          : savedPhone,
+    final dial = await expressProfileInitialDial(
+        Supabase.instance.client, user);
+    if (!mounted) return;
+    final result = await showExpressEditProfileDialog(
+      context,
+      initialName: user?['full_name']?.toString() ?? '',
+      initialPhone:
+          expressProfileLocalPhone(user?['phone']?.toString(), dial),
+      initialDial: dial,
     );
-    final nameController = TextEditingController(
-      text: user?['full_name']?.toString() ?? '',
-    );
-
-
-    final save = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Editar perfil'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: nameController,
-              decoration: const InputDecoration(
-                labelText: 'Nombre completo',
-                prefixIcon: Icon(Icons.person_outline_rounded),
-              ),
-            ),
-            const SizedBox(height:12),
-            TextField(controller:phoneController,
-              keyboardType:TextInputType.phone,
-              decoration:InputDecoration(labelText:'Número de teléfono',
-                prefixText:'$dial ',
-                helperText:'No se muestra a otros usuarios.')),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Guardar'),
-          ),
-        ],
-      ),
-    );
-
-    if (save != true || !mounted) {
-      nameController.dispose();
-      phoneController.dispose();
-      return;
-    }
-
-    final name = nameController.text.trim();
-    final phone = expressNormalizeWithDial(dial, phoneController.text);
-    nameController.dispose();
-    phoneController.dispose();
+    if (result == null || !mounted) return;
+    final name = result.name.trim();
+    final phone = expressNormalizeWithDial(result.dial, result.phone);
 
     if (name.isEmpty || !RegExp(r'^\+?[0-9]{7,15}$').hasMatch(phone)) {
       ScaffoldMessenger.of(context).showSnackBar(
