@@ -199,6 +199,23 @@ bool historyFilterMatches(
   return true;
 }
 
+/// Ruta precargada para «Repetir viaje» (igual) o «Ruta de regreso»
+/// (origen y destino invertidos) a partir de un viaje del historial.
+Map<String, dynamic> tripRouteForReplay(
+  Map<String, dynamic> route, {
+  required bool reverse,
+}) {
+  final replay = Map<String, dynamic>.from(route);
+  if (!reverse) return replay;
+  replay['pickup_latitude'] = route['destination_latitude'];
+  replay['pickup_longitude'] = route['destination_longitude'];
+  replay['pickup_address'] = route['destination_address'];
+  replay['destination_latitude'] = route['pickup_latitude'];
+  replay['destination_longitude'] = route['pickup_longitude'];
+  replay['destination_address'] = route['pickup_address'];
+  return replay;
+}
+
 class ExpressHistoryPage extends StatefulWidget {
   final ExpressService service;
   final bool driver;
@@ -2932,6 +2949,7 @@ class ExpressProfileHubPage extends StatefulWidget {
   final VoidCallback onExit;
   final VoidCallback onSavedAddresses;
   final VoidCallback onSafety;
+  final void Function(Map<String, dynamic> route, bool reverse)? onStartTripFromHistory;
 
   const ExpressProfileHubPage({
     super.key,
@@ -2941,6 +2959,7 @@ class ExpressProfileHubPage extends StatefulWidget {
     required this.onExit,
     required this.onSavedAddresses,
     required this.onSafety,
+    this.onStartTripFromHistory,
   });
 
   @override
@@ -3455,9 +3474,19 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => ExpressHistoryPage(
+                        builder: (historyContext) => ExpressHistoryPage(
                           service: widget.service,
                           driver: widget.driver,
+                          onStartTripFromHistory:
+                              widget.onStartTripFromHistory == null
+                                  ? null
+                                  : (route, reverse) {
+                                      widget.onStartTripFromHistory!(route, reverse);
+                                      // Cierra el historial; el detalle se cierra solo.
+                                      if (historyContext.mounted) {
+                                        Navigator.pop(historyContext);
+                                      }
+                                    },
                         ),
                       ),
                     ),
