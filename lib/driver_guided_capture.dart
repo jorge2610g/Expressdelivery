@@ -1,10 +1,14 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'driver_capture_analysis.dart';
+import 'driver_face_cascade.dart';
+import 'driver_face_detector.dart';
 import 'driver_guided_camera_stub.dart'
     if (dart.library.html) 'driver_guided_camera_web.dart';
 import 'driver_guided_camera_types.dart';
@@ -86,8 +90,12 @@ Future<XFile?> showDriverGuidedCapture(
 
 enum _Stage { prep, camera, review }
 
-/// Captura guiada: preparación, cámara con marco y revisión de la foto.
-/// La foto se saca con el botón (nunca sola).
+const Color _kOk = Color(0xFF3ECF8E);
+const Color _kWarn = Color(0xFFF5A524);
+
+/// Captura guiada: consejos, cámara con marco que reacciona en vivo y
+/// revisión de la foto. La foto se saca con el botón (nunca sola) y el botón
+/// siempre se puede tocar: la ayuda en vivo es un consejo, no un candado.
 class DriverGuidedCapturePage extends StatefulWidget {
   const DriverGuidedCapturePage({
     super.key,
@@ -98,6 +106,8 @@ class DriverGuidedCapturePage extends StatefulWidget {
     this.showPrep = true,
     this.openCamera,
     this.brightnessOf,
+    this.loadCascade,
+    this.analysisInterval,
   });
 
   final DriverCaptureKind kind;
@@ -121,6 +131,12 @@ class DriverGuidedCapturePage extends StatefulWidget {
   /// Solo para pruebas: reemplaza la lectura de brillo.
   final Future<double?> Function(Uint8List bytes)? brightnessOf;
 
+  /// Solo para pruebas: reemplaza la descarga de los datos del detector de caras.
+  final Future<Float64List?> Function()? loadCascade;
+
+  /// Cada cuánto se mira la cámara. Por defecto 400 ms (documento) o 500 ms (cara).
+  final Duration? analysisInterval;
+
   @override
   State<DriverGuidedCapturePage> createState() =>
       _DriverGuidedCapturePageState();
@@ -138,6 +154,14 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
   Uint8List? _bytes;
   bool _dark = false;
 
+  CaptureAssistant? _assistant;
+  CaptureAssessment _assessment = CaptureAssessment.searching;
+  Timer? _timer;
+  bool _sampling = false;
+  Size _stageSize = Size.zero;
+  Rect _frameRect = Rect.zero;
+  bool _torch = false;
+
   bool get _face => widget.kind == DriverCaptureKind.face;
 
   @override
@@ -151,9 +175,75 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
 
   @override
   void dispose() {
+    _stopAnalysis();
     _session?.dispose();
     _session = null;
     super.dispose();
+  }
+
+  void _stopAnalysis() {
+    _timer?.cancel();
+    _timer = null;
+    _assistant = null;
+  }
+
+  void _startAnalysis(DriverCameraSession session) {
+    _stopAnalysis();
+    final assistant = CaptureAssistant(face: _face);
+    _assistant = assistant;
+    _assessment = CaptureAssessment.searching;
+    if (_face) _loadFaceFinder(assistant);
+    final every =
+        widget.analysisInterval ?? Duration(milliseconds: _face ? 500 : 400);
+    _timer = Timer.periodic(every, (_) => _tick(session, assistant));
+  }
+
+  Future<void> _loadFaceFinder(CaptureAssistant assistant) async {
+    Float64List? cascade;
+    try {
+      cascade = await (widget.loadCascade ?? loadFaceCascade)();
+    } catch (_) {
+      cascade = null;
+    }
+    // Sin datos del detector la ayuda sigue sin reconocer caras y no bloquea nada.
+    if (cascade == null || !mounted || _assistant != assistant) return;
+    final data = cascade;
+    assistant.faceFinder = (rgba, w, h) => detectFaces(
+      rgba,
+      w,
+      h,
+      data,
+      initialScale: kFaceDetectInitialScale,
+      maxWindows: kFaceDetectMaxWindows,
+    );
+  }
+
+  Future<void> _tick(
+    DriverCameraSession session,
+    CaptureAssistant assistant,
+  ) async {
+    if (_sampling ||
+        !mounted ||
+        _session != session ||
+        _assistant != assistant) {
+      return;
+    }
+    if (_stageSize.isEmpty || _frameRect.isEmpty) return;
+    _sampling = true;
+    try {
+      final sample = await session.sample(
+        stage: _stageSize,
+        frame: _frameRect,
+        face: _face,
+      );
+      if (sample == null || !mounted || _session != session) return;
+      final next = assistant.update(sample);
+      if (next != _assessment) setState(() => _assessment = next);
+    } catch (_) {
+      // La ayuda en vivo nunca debe romper ni frenar la captura.
+    } finally {
+      _sampling = false;
+    }
   }
 
   Future<void> _openCamera() async {
@@ -162,7 +252,10 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
       _stage = _Stage.camera;
       _opening = true;
       _noLive = false;
+      _torch = false;
+      _assessment = CaptureAssessment.searching;
     });
+    _stopAnalysis();
     _session?.dispose();
     _session = null;
     DriverCameraSession? session;
@@ -190,6 +283,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
       _session = session;
       _opening = false;
     });
+    _startAnalysis(session);
   }
 
   Future<void> _useSystemPicker(ImageSource source) async {
@@ -226,6 +320,14 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
     await _review(file);
   }
 
+  Future<void> _toggleTorch() async {
+    final session = _session;
+    if (session == null) return;
+    final want = !_torch;
+    final ok = await session.setTorch(want);
+    if (ok && mounted) setState(() => _torch = want);
+  }
+
   Future<void> _review(XFile file) async {
     Uint8List bytes;
     try {
@@ -241,9 +343,11 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
     }
     final luma = await (widget.brightnessOf ?? driverPhotoBrightness)(bytes);
     if (!mounted) return;
+    _stopAnalysis();
     _session?.dispose();
     setState(() {
       _session = null;
+      _torch = false;
       _photo = file;
       _bytes = bytes;
       _dark = luma != null && driverPhotoIsTooDark(luma);
@@ -285,6 +389,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
             (Icons.face_retouching_off_outlined, 'Quítate gafas y gorra'),
             (Icons.sentiment_satisfied_alt_outlined, 'No cubras tu cara'),
           ];
+    final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
@@ -299,50 +404,64 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
             Expanded(
               child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 120,
-                      height: 120,
-                      decoration: BoxDecoration(
-                        color: scheme.primaryContainer,
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        doc
-                            ? Icons.badge_outlined
-                            : Icons.face_retouching_natural_rounded,
-                        size: 60,
-                        color: scheme.onPrimaryContainer,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    Text(
-                      doc ? 'Prepara tu documento' : 'Prepárate para la cámara',
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      sub,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: scheme.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 22),
-                    for (final tip in tips)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 7),
-                        child: Row(
-                          children: [
-                            Icon(tip.$1, color: scheme.primary),
-                            const SizedBox(width: 14),
-                            Expanded(child: Text(tip.$2)),
-                          ],
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 150,
+                          height: 170,
+                          child: CustomPaint(
+                            key: const Key('driver-guided-illustration'),
+                            painter: _PrepIllustrationPainter(
+                              face: !doc,
+                              body: scheme.surfaceContainerHighest,
+                              line: scheme.primary,
+                            ),
+                          ),
                         ),
-                      ),
-                  ],
+                        const SizedBox(height: 14),
+                        Text(
+                          doc
+                              ? 'Prepara tu documento'
+                              : 'Prepárate para la cámara',
+                          textAlign: TextAlign.center,
+                          style: text.headlineSmall?.copyWith(
+                            fontSize: 24,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          sub,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            fontSize: 16.5,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        const SizedBox(height: 24),
+                        for (final tip in tips)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 9),
+                            child: Row(
+                              children: [
+                                Icon(tip.$1, size: 26, color: scheme.primary),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: Text(
+                                    tip.$2,
+                                    style: const TextStyle(fontSize: 17),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -353,8 +472,14 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                 child: FilledButton(
                   onPressed: _openCamera,
                   child: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 6),
-                    child: Text('Continuar'),
+                    padding: EdgeInsets.symmetric(vertical: 8),
+                    child: Text(
+                      'Continuar',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -367,35 +492,50 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
 
   // ---- Cámara ----
 
+  String get _baseMessage => _face
+      ? 'Coloca tu cara dentro del óvalo'
+      : switch (widget.kind) {
+          DriverCaptureKind.documentFront =>
+            'Coloca el frente de tu documento en el marco',
+          DriverCaptureKind.documentBack =>
+            'Coloca el reverso de tu documento en el marco',
+          _ => 'Coloca tu documento en el marco',
+        };
+
   Widget _buildCamera(BuildContext context) {
     final live = _session != null;
+    final level = live ? _assessment.level : CaptureLevel.searching;
+    final accent = switch (level) {
+      CaptureLevel.ready => _kOk,
+      CaptureLevel.warn => _kWarn,
+      CaptureLevel.searching => Colors.white,
+    };
     final message = _opening
         ? 'Abriendo la cámara…'
         : _noLive
         ? 'No pudimos abrir la cámara. Toca el botón para tomar la foto.'
-        : _face
-        ? 'Coloca tu cara dentro del óvalo'
-        : switch (widget.kind) {
-            DriverCaptureKind.documentFront =>
-              'Coloca el frente de tu documento en el marco',
-            DriverCaptureKind.documentBack =>
-              'Coloca el reverso de tu documento en el marco',
-            _ => 'Coloca tu documento en el marco',
-          };
-    const white = Colors.white;
+        : (live ? _assessment.message : null) ?? _baseMessage;
+    final torchShown = live && _session!.torchSupported;
+    final torchHot = _torch || (live && _assessment.dark);
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
     return Scaffold(
       backgroundColor: Colors.black,
       appBar: AppBar(
         backgroundColor: Colors.black,
-        foregroundColor: white,
+        foregroundColor: Colors.white,
         elevation: 0,
         centerTitle: true,
-        title: Text(widget.title),
+        title: Text(
+          widget.title,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+        ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
           tooltip: 'Volver',
           onPressed: () {
             if (_photo != null) {
+              _stopAnalysis();
               _session?.dispose();
               _session = null;
               setState(() => _stage = _Stage.review);
@@ -411,16 +551,32 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
             Expanded(
               child: LayoutBuilder(
                 builder: (context, box) {
-                  final room = (box.maxHeight - 170).clamp(80.0, 4000.0);
+                  final topH = (_face ? 52.0 : 150.0) * scale;
+                  final bottomH = 74.0 * scale;
+                  final area = Rect.fromLTRB(
+                    0,
+                    math.min(topH, box.maxHeight * 0.5),
+                    box.maxWidth,
+                    math.max(box.maxHeight - bottomH, box.maxHeight * 0.5),
+                  );
                   final Size frame;
                   if (_face) {
-                    final h = room.clamp(120.0, 330.0);
+                    final h = (area.height - 8).clamp(120.0, 340.0);
                     frame = Size((h * 0.77).clamp(90.0, box.maxWidth - 48), h);
                   } else {
-                    final w = (box.maxWidth - 48).clamp(120.0, 360.0);
+                    final w = (box.maxWidth - 40).clamp(120.0, 380.0);
                     final h = w / 1.586;
-                    frame = h > room ? Size(room * 1.586, room) : Size(w, h);
+                    frame = h > area.height - 8
+                        ? Size((area.height - 8) * 1.586, area.height - 8)
+                        : Size(w, h);
                   }
+                  final rect = Rect.fromCenter(
+                    center: area.center,
+                    width: frame.width,
+                    height: frame.height,
+                  );
+                  _stageSize = Size(box.maxWidth, box.maxHeight);
+                  _frameRect = rect;
                   return Stack(
                     fit: StackFit.expand,
                     children: [
@@ -429,48 +585,35 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                       else
                         const ColoredBox(color: Color(0xFF15151A)),
                       CustomPaint(
+                        key: const Key('driver-guided-frame'),
                         painter: _FramePainter(
                           oval: _face,
-                          size: frame,
-                          color: white,
+                          rect: rect,
+                          color: accent,
                         ),
                       ),
                       Positioned(
                         top: 8,
                         left: 12,
                         right: 12,
-                        child: Column(
-                          children: [
-                            if (!_face) _chip(widget.subject),
-                            const SizedBox(height: 8),
-                            if (_face)
-                              const _CameraTips([
-                                (Icons.wb_sunny_outlined, 'Buena luz'),
-                                (
-                                  Icons.face_retouching_off_outlined,
-                                  'Sin gafas',
-                                ),
-                              ], row: true)
-                            else
-                              const _CameraTips([
-                                (Icons.wb_sunny_outlined, 'Buena iluminación'),
-                                (
-                                  Icons.visibility_outlined,
-                                  'Detalles legibles',
-                                ),
-                                (
-                                  Icons.do_not_disturb_alt_outlined,
-                                  'Sin capturas de pantalla',
-                                ),
-                              ]),
-                          ],
-                        ),
+                        child: _cameraTop(),
                       ),
                       Positioned(
                         left: 12,
                         right: 12,
-                        bottom: 10,
-                        child: Center(child: _chip(message)),
+                        bottom: 8,
+                        child: Center(
+                          child: _chip(
+                            message,
+                            key: const Key('driver-guided-message'),
+                            color: switch (level) {
+                              CaptureLevel.ready => _kOk,
+                              CaptureLevel.warn => _kWarn,
+                              CaptureLevel.searching => Colors.white,
+                            },
+                            size: 18,
+                          ),
+                        ),
                       ),
                     ],
                   );
@@ -479,17 +622,18 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
             ),
             Container(
               color: Colors.black,
-              padding: const EdgeInsets.fromLTRB(22, 10, 22, 14),
+              padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   SizedBox(
-                    width: 64,
+                    width: 76,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         IconButton.filledTonal(
                           tooltip: 'Elegir de la galería',
+                          iconSize: 26,
                           onPressed: _shooting
                               ? null
                               : () => _useSystemPicker(ImageSource.gallery),
@@ -497,7 +641,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                         ),
                         const Text(
                           'Galería',
-                          style: TextStyle(color: Colors.white70, fontSize: 11),
+                          style: TextStyle(color: Colors.white70, fontSize: 14),
                         ),
                       ],
                     ),
@@ -514,32 +658,85 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                           ? () => _useSystemPicker(ImageSource.camera)
                           : null,
                       child: Opacity(
-                        opacity: (live || _noLive) && !_shooting ? 1 : .45,
+                        opacity: !(live || _noLive) || _shooting
+                            ? .45
+                            : level == CaptureLevel.warn
+                            ? .7
+                            : 1,
                         child: Container(
                           key: const Key('driver-guided-shutter'),
-                          width: 68,
-                          height: 68,
+                          width: 72,
+                          height: 72,
                           decoration: BoxDecoration(
-                            color: white,
+                            color: level == CaptureLevel.ready
+                                ? _kOk
+                                : Colors.white,
                             shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white38, width: 5),
+                            border: Border.all(
+                              color:
+                                  (level == CaptureLevel.ready
+                                          ? _kOk
+                                          : Colors.white)
+                                      .withValues(alpha: .35),
+                              width: 5,
+                            ),
                           ),
                           child: _shooting
                               ? const Padding(
-                                  padding: EdgeInsets.all(20),
+                                  padding: EdgeInsets.all(22),
                                   child: CircularProgressIndicator(
                                     strokeWidth: 3,
                                   ),
                                 )
-                              : const Icon(
+                              : Icon(
                                   Icons.photo_camera_rounded,
-                                  color: Colors.black87,
+                                  size: 30,
+                                  color: level == CaptureLevel.ready
+                                      ? const Color(0xFF05261A)
+                                      : Colors.black87,
                                 ),
                         ),
                       ),
                     ),
                   ),
-                  const SizedBox(width: 64),
+                  SizedBox(
+                    width: 76,
+                    child: torchShown
+                        ? Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton.filled(
+                                key: const Key('driver-guided-torch'),
+                                tooltip: _torch
+                                    ? 'Apagar la linterna'
+                                    : 'Encender la linterna',
+                                iconSize: 26,
+                                style: IconButton.styleFrom(
+                                  backgroundColor: torchHot
+                                      ? _kWarn
+                                      : const Color(0xFF2B2B33),
+                                  foregroundColor: torchHot
+                                      ? const Color(0xFF1A1200)
+                                      : Colors.white,
+                                ),
+                                onPressed: _toggleTorch,
+                                icon: Icon(
+                                  _torch
+                                      ? Icons.flash_on_rounded
+                                      : Icons.flash_off_rounded,
+                                ),
+                              ),
+                              const Text(
+                                'Linterna',
+                                style: TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 14,
+                                ),
+                              ),
+                            ],
+                          )
+                        : null,
+                  ),
                 ],
               ),
             ),
@@ -549,19 +746,75 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
     );
   }
 
-  Widget _chip(String text) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+  Widget _cameraTop() {
+    if (_face) {
+      return _panel(
+        Wrap(
+          spacing: 18,
+          runSpacing: 4,
+          alignment: WrapAlignment.center,
+          children: const [
+            _Tip(Icons.wb_sunny_outlined, 'Buena luz'),
+            _Tip(Icons.face_retouching_off_outlined, 'Sin gafas ni gorra'),
+          ],
+        ),
+      );
+    }
+    return Column(
+      children: [
+        _chip(widget.subject, size: 16),
+        const SizedBox(height: 8),
+        _panel(
+          const Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _Tip(Icons.wb_sunny_outlined, 'Buena iluminación'),
+              SizedBox(height: 4),
+              _Tip(Icons.visibility_outlined, 'Detalles legibles'),
+              SizedBox(height: 4),
+              _Tip(
+                Icons.do_not_disturb_alt_outlined,
+                'Sin capturas de pantalla',
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _panel(Widget child) => Center(
+    child: Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+      decoration: BoxDecoration(
+        color: const Color(0xB314141A),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: child,
+    ),
+  );
+
+  Widget _chip(
+    String text, {
+    Key? key,
+    Color color = Colors.white,
+    double size = 16,
+  }) => Container(
+    key: key,
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
     decoration: BoxDecoration(
       color: const Color(0xCC14141A),
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(14),
     ),
     child: Text(
       text,
       textAlign: TextAlign.center,
-      style: const TextStyle(
-        color: Colors.white,
-        fontWeight: FontWeight.w600,
-        fontSize: 13,
+      style: TextStyle(
+        color: color,
+        fontWeight: FontWeight.w700,
+        fontSize: size,
+        height: 1.25,
       ),
     ),
   );
@@ -572,24 +825,28 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
     final scheme = Theme.of(context).colorScheme;
     final bytes = _bytes;
     final question = _face ? '¿Se ve bien tu cara?' : '¿Se lee todo?';
-    final repeat = OutlinedButton(
-      onPressed: _openCamera,
-      child: const Padding(
-        padding: EdgeInsets.symmetric(vertical: 8),
-        child: Text('Repetir'),
+    Widget label(String t) => Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Text(
+        t,
+        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
       ),
     );
-    final use = FilledButton(
-      onPressed: () => Navigator.of(context).pop(_photo),
-      child: const Padding(
-        padding: EdgeInsets.symmetric(vertical: 8),
-        child: Text('Usar esta foto'),
-      ),
-    );
+    final repeat = _dark
+        ? FilledButton(onPressed: _openCamera, child: label('Repetir'))
+        : OutlinedButton(onPressed: _openCamera, child: label('Repetir'));
+    void accept() => Navigator.of(context).pop(_photo);
+    final use = _dark
+        ? OutlinedButton(onPressed: accept, child: label('Usar esta foto'))
+        : FilledButton(onPressed: accept, child: label('Usar esta foto'));
     return Scaffold(
       appBar: AppBar(
         centerTitle: true,
-        title: Text(widget.title),
+        title: Text(
+          widget.title,
+          textAlign: TextAlign.center,
+          style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+        ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
           tooltip: 'Volver',
@@ -604,9 +861,10 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
               Text(
                 question,
                 textAlign: TextAlign.center,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                style: const TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
               const SizedBox(height: 12),
               if (_dark)
@@ -618,7 +876,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                   decoration: BoxDecoration(
                     color: const Color(0x29F5A524),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: const Color(0xFFF5A524)),
+                    border: Border.all(color: _kWarn),
                   ),
                   child: Row(
                     children: [
@@ -631,6 +889,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                         child: Text(
                           'Muy oscuro. Busca más luz y vuelve a tomarla.',
                           style: TextStyle(
+                            fontSize: 16,
                             color: scheme.onSurface,
                             fontWeight: FontWeight.w600,
                           ),
@@ -678,31 +937,9 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
               const SizedBox(height: 14),
               Row(
                 children: [
-                  Expanded(
-                    flex: 10,
-                    child: _dark
-                        ? FilledButton(
-                            onPressed: _openCamera,
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 8),
-                              child: Text('Repetir'),
-                            ),
-                          )
-                        : repeat,
-                  ),
+                  Expanded(flex: 10, child: repeat),
                   const SizedBox(width: 10),
-                  Expanded(
-                    flex: 14,
-                    child: _dark
-                        ? OutlinedButton(
-                            onPressed: () => Navigator.of(context).pop(_photo),
-                            child: const Padding(
-                              padding: EdgeInsets.symmetric(vertical: 8),
-                              child: Text('Usar esta foto'),
-                            ),
-                          )
-                        : use,
-                  ),
+                  Expanded(flex: 14, child: use),
                 ],
               ),
             ],
@@ -713,92 +950,66 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
   }
 }
 
-class _CameraTips extends StatelessWidget {
-  const _CameraTips(this.tips, {this.row = false});
+class _Tip extends StatelessWidget {
+  const _Tip(this.icon, this.text);
 
-  final List<(IconData, String)> tips;
-  final bool row;
+  final IconData icon;
+  final String text;
 
   @override
-  Widget build(BuildContext context) {
-    final items = [
-      for (final tip in tips)
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(tip.$1, size: 14, color: Colors.white),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(
-                tip.$2,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 12,
-                  shadows: [Shadow(blurRadius: 4, color: Colors.black87)],
-                ),
-              ),
-            ),
-          ],
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 20, color: Colors.white),
+      const SizedBox(width: 8),
+      Flexible(
+        child: Text(
+          text,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 16,
+            height: 1.2,
+          ),
         ),
-    ];
-    if (row) {
-      return Wrap(
-        spacing: 14,
-        runSpacing: 4,
-        alignment: WrapAlignment.center,
-        children: items,
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (final item in items)
-          Padding(padding: const EdgeInsets.only(bottom: 4), child: item),
-      ],
-    );
-  }
+      ),
+    ],
+  );
 }
 
 /// Oscurece todo menos el marco y dibuja las esquinas (documento) o el óvalo.
 class _FramePainter extends CustomPainter {
   const _FramePainter({
     required this.oval,
-    required this.size,
+    required this.rect,
     required this.color,
   });
 
   final bool oval;
-  final Size size;
+  final Rect rect;
   final Color color;
 
   @override
   void paint(Canvas canvas, Size area) {
-    final rect = Rect.fromCenter(
-      center: Offset(area.width / 2, area.height / 2),
-      width: size.width,
-      height: size.height,
-    );
-    final hole = oval
-        ? (Path()..addOval(rect))
-        : (Path()..addRRect(
-            RRect.fromRectAndRadius(rect, const Radius.circular(12)),
-          ));
-    final shade = Path.combine(
-      PathOperation.difference,
-      Path()..addRect(Offset.zero & area),
-      hole,
-    );
+    // Relleno par-impar: el marco queda sin oscurecer.
+    final shade = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(Offset.zero & area);
+    if (oval) {
+      shade.addOval(rect);
+    } else {
+      shade.addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(12)));
+    }
     canvas.drawPath(shade, Paint()..color = const Color(0x8C000000));
     final stroke = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 3.5
+      ..strokeWidth = 4
       ..strokeCap = StrokeCap.round;
     if (oval) {
       canvas.drawOval(rect, stroke);
       return;
     }
-    const arm = 26.0;
+    const arm = 28.0;
     const r = 12.0;
     void corner(Offset c, double dx, double dy) {
       final p = Path()
@@ -817,5 +1028,99 @@ class _FramePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_FramePainter old) =>
-      old.oval != oval || old.size != size || old.color != color;
+      old.oval != oval || old.rect != rect || old.color != color;
+}
+
+/// Teléfono con el documento (o la cara) dentro del marco verde, como en la maqueta.
+class _PrepIllustrationPainter extends CustomPainter {
+  const _PrepIllustrationPainter({
+    required this.face,
+    required this.body,
+    required this.line,
+  });
+
+  final bool face;
+  final Color body;
+  final Color line;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final k = size.width / 150;
+    canvas.scale(k);
+    final fill = Paint()..style = PaintingStyle.fill;
+    final phone = RRect.fromRectAndRadius(
+      const Rect.fromLTWH(30, 4, 90, 162),
+      const Radius.circular(16),
+    );
+    canvas.drawRRect(phone, fill..color = body);
+    canvas.drawRRect(
+      phone,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 3
+        ..color = line,
+    );
+    final green = Paint()
+      ..color = _kOk
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round;
+    if (!face) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTWH(40, 40, 70, 44),
+          const Radius.circular(6),
+        ),
+        fill..color = const Color(0xFFE8E4D8),
+      );
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTWH(45, 47, 20, 26),
+          const Radius.circular(3),
+        ),
+        fill..color = const Color(0xFF9A94A8),
+      );
+      fill.color = const Color(0xFFC9C4B4);
+      canvas.drawRect(const Rect.fromLTWH(70, 50, 34, 4), fill);
+      canvas.drawRect(const Rect.fromLTWH(70, 60, 28, 4), fill);
+      canvas.drawRect(const Rect.fromLTWH(70, 70, 32, 4), fill);
+      void corner(double x, double y, double dx, double dy) {
+        canvas.drawPath(
+          Path()
+            ..moveTo(x, y + dy * 10)
+            ..lineTo(x, y)
+            ..lineTo(x + dx * 10, y),
+          green,
+        );
+      }
+
+      corner(36, 34, 1, 1);
+      corner(114, 34, -1, 1);
+      corner(40, 98, 1, -1);
+      corner(110, 98, -1, -1);
+    } else {
+      const oval = Rect.fromLTWH(49, 42, 52, 68);
+      for (var a = 0.0; a < 6.28; a += 0.62) {
+        canvas.drawArc(oval, a, 0.34, false, green);
+      }
+      canvas.drawCircle(
+        const Offset(75, 66),
+        12,
+        fill..color = const Color(0xFF6B6B86),
+      );
+      canvas.drawPath(
+        Path()
+          ..moveTo(52, 104)
+          ..cubicTo(55, 90, 64, 86, 75, 86)
+          ..cubicTo(86, 86, 95, 90, 98, 104)
+          ..close(),
+        fill..color = const Color(0xFF55556E),
+      );
+    }
+    canvas.drawCircle(const Offset(75, 142), 11, fill..color = line);
+  }
+
+  @override
+  bool shouldRepaint(_PrepIllustrationPainter old) =>
+      old.face != face || old.body != body || old.line != line;
 }

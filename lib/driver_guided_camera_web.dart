@@ -1,12 +1,16 @@
 // ignore_for_file: avoid_web_libraries_in_flutter, deprecated_member_use
 import 'dart:async';
 import 'dart:html' as html;
+import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
+import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui_web' as ui_web;
 
 import 'package:flutter/widgets.dart';
 import 'package:image_picker/image_picker.dart';
 
+import 'driver_capture_analysis.dart';
 import 'driver_guided_camera_types.dart';
 import 'driver_photo_upload.dart';
 
@@ -46,14 +50,14 @@ Future<DriverCameraSession?> openDriverBrowserCamera({
     } catch (_) {
       // Algunos navegadores reproducen solos al tener el flujo.
     }
-    return _BrowserCameraSession(stream, video);
+    return _BrowserCameraSession(stream, video, front);
   } catch (_) {
     return null;
   }
 }
 
-class _BrowserCameraSession implements DriverCameraSession {
-  _BrowserCameraSession(this._stream, this._video)
+class _BrowserCameraSession extends DriverCameraSession {
+  _BrowserCameraSession(this._stream, this._video, this._front)
     : _viewType = 'express-driver-camera-${_viewCounter++}' {
     ui_web.platformViewRegistry.registerViewFactory(
       _viewType,
@@ -63,6 +67,9 @@ class _BrowserCameraSession implements DriverCameraSession {
 
   final html.MediaStream _stream;
   final html.VideoElement _video;
+  final bool _front;
+  html.CanvasElement? _probe;
+  bool? _torchOk;
   final String _viewType;
   bool _closed = false;
 
@@ -109,6 +116,108 @@ class _BrowserCameraSession implements DriverCameraSession {
       return null;
     }
     return XFile.fromData(bytes, name: 'foto.jpg', mimeType: 'image/jpeg');
+  }
+
+  /// Fotograma pequeño de la zona del marco (más un margen) para la ayuda en
+  /// vivo. El marco del documento mide ~180 px de ancho en el fotograma y el de
+  /// la cara ~170 px de alto.
+  @override
+  Future<CaptureSample?> sample({
+    required Size stage,
+    required Rect frame,
+    required bool face,
+  }) async {
+    if (_closed) return null;
+    final vw = _video.videoWidth.toDouble();
+    final vh = _video.videoHeight.toDouble();
+    if (vw == 0 || vh == 0 || stage.isEmpty || frame.isEmpty) return null;
+    // La vista recorta el video para llenar la pantalla (cover).
+    final cover = math.max(stage.width / vw, stage.height / vh);
+    final ox = (stage.width - vw * cover) / 2;
+    final oy = (stage.height - vh * cover) / 2;
+    var left = (frame.left - ox) / cover;
+    var right = (frame.right - ox) / cover;
+    final top = (frame.top - oy) / cover;
+    final bottom = (frame.bottom - oy) / cover;
+    if (_front) {
+      // La vista de la cámara frontal se muestra como espejo.
+      final l = vw - right;
+      right = vw - left;
+      left = l;
+    }
+    final fw = right - left;
+    final fh = bottom - top;
+    final margin = face ? 0.3 : 0.35;
+    final cl = math.max(0.0, left - fw * margin);
+    final ct = math.max(0.0, top - fh * margin);
+    final cr = math.min(vw, right + fw * margin);
+    final cb = math.min(vh, bottom + fh * margin);
+    if (cr - cl < 8 || cb - ct < 8) return null;
+    final k = face ? 170 / fh : 180 / fw;
+    final w = math.max(8, ((cr - cl) * k).round());
+    final h = math.max(8, ((cb - ct) * k).round());
+    var canvas = _probe;
+    if (canvas == null || canvas.width != w || canvas.height != h) {
+      canvas = _probe = html.CanvasElement(width: w, height: h);
+    }
+    final ctx = canvas.context2D;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImageScaledFromSource(_video, cl, ct, cr - cl, cb - ct, 0, 0, w, h);
+    final data = ctx.getImageData(0, 0, w, h).data;
+    final rgba = Uint8List.fromList(
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    );
+    return CaptureSample(
+      rgba: rgba,
+      width: w,
+      height: h,
+      region: Rect.fromLTRB(
+        (left - cl) * k,
+        (top - ct) * k,
+        (right - cl) * k,
+        (bottom - ct) * k,
+      ),
+    );
+  }
+
+  JSObject? get _track {
+    final tracks = _stream.getVideoTracks();
+    return tracks.isEmpty ? null : tracks.first as JSObject;
+  }
+
+  @override
+  bool get torchSupported {
+    final cached = _torchOk;
+    if (cached != null) return cached;
+    var ok = false;
+    try {
+      final track = _track;
+      if (track != null && track.has('getCapabilities')) {
+        final caps = track.callMethod<JSObject?>('getCapabilities'.toJS);
+        ok = caps != null && caps.has('torch');
+      }
+    } catch (_) {
+      ok = false;
+    }
+    return _torchOk = ok;
+  }
+
+  @override
+  Future<bool> setTorch(bool on) async {
+    if (_closed || !torchSupported) return false;
+    try {
+      final track = _track!;
+      final advanced = <JSAny?>[
+        <String, Object>{'torch': on}.jsify(),
+      ].toJS;
+      final constraints = JSObject()..['advanced'] = advanced;
+      await track
+          .callMethod<JSPromise<JSAny?>>('applyConstraints'.toJS, constraints)
+          .toDart;
+      return true;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override
