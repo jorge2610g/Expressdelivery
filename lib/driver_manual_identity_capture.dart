@@ -24,6 +24,7 @@ class DriverManualIdentityCapturePage extends StatefulWidget {
     this.initialBackPath,
     this.initialSelfiePath,
     required this.countryName,
+    this.captureTimeout = const Duration(seconds: 60),
   });
 
   final Future<String?> Function(String slot) uploadCameraPhoto;
@@ -32,6 +33,10 @@ class DriverManualIdentityCapturePage extends StatefulWidget {
   final String? initialBackPath;
   final String? initialSelfiePath;
   final String countryName;
+
+  /// Tiempo máximo de cada captura. Nulo = sin límite (la captura guiada de la
+  /// web puede tardar lo que el conductor necesite).
+  final Duration? captureTimeout;
 
   @override
   State<DriverManualIdentityCapturePage> createState() =>
@@ -65,8 +70,9 @@ class _DriverManualIdentityCapturePageState
     setState(() => _busy = true);
     try {
       // Si la cámara no devuelve la foto, el botón no debe quedar cargando para siempre.
-      final path = await widget.uploadCameraPhoto(slot)
-          .timeout(const Duration(seconds: 60));
+      final pending = widget.uploadCameraPhoto(slot);
+      final limit = widget.captureTimeout;
+      final path = limit == null ? await pending : await pending.timeout(limit);
       if (!mounted || path == null || path.isEmpty) return;
       setState(() {
         if (slot == 'front') _front = path;

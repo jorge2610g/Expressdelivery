@@ -130,6 +130,9 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
   late _Stage _stage;
   DriverCameraSession? _session;
   bool _opening = false;
+  // La cámara en vivo no abrió: el botón usa la cámara del sistema (hace falta
+  // un toque nuevo del conductor para que el navegador la deje abrir).
+  bool _noLive = false;
   bool _shooting = false;
   XFile? _photo;
   Uint8List? _bytes;
@@ -158,6 +161,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
     setState(() {
       _stage = _Stage.camera;
       _opening = true;
+      _noLive = false;
     });
     _session?.dispose();
     _session = null;
@@ -174,10 +178,12 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
       return;
     }
     if (session == null) {
-      // Sin cámara en vivo (permiso negado o no disponible): se usa el
-      // selector del sistema y la foto pasa igual a la revisión.
-      setState(() => _opening = false);
-      await _useSystemPicker(ImageSource.camera, leaveIfCancelled: true);
+      // Sin cámara en vivo (permiso negado o no disponible): el botón abre la
+      // cámara del sistema y la foto pasa igual a la revisión.
+      setState(() {
+        _opening = false;
+        _noLive = true;
+      });
       return;
     }
     setState(() {
@@ -186,26 +192,14 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
     });
   }
 
-  Future<void> _useSystemPicker(
-    ImageSource source, {
-    bool leaveIfCancelled = false,
-  }) async {
+  Future<void> _useSystemPicker(ImageSource source) async {
     XFile? file;
     try {
       file = await widget.pickFallback(source);
     } catch (_) {
       file = null;
     }
-    if (!mounted) return;
-    if (file == null) {
-      if (!leaveIfCancelled) return;
-      if (_photo != null) {
-        setState(() => _stage = _Stage.review);
-      } else {
-        Navigator.of(context).pop();
-      }
-      return;
-    }
+    if (!mounted || file == null) return;
     await _review(file);
   }
 
@@ -377,6 +371,8 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
     final live = _session != null;
     final message = _opening
         ? 'Abriendo la cámara…'
+        : _noLive
+        ? 'No pudimos abrir la cámara. Toca el botón para tomar la foto.'
         : _face
         ? 'Coloca tu cara dentro del óvalo'
         : switch (widget.kind) {
@@ -510,9 +506,15 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                     button: true,
                     label: 'Tomar foto',
                     child: GestureDetector(
-                      onTap: live && !_shooting ? _shoot : null,
+                      onTap: _shooting
+                          ? null
+                          : live
+                          ? _shoot
+                          : _noLive
+                          ? () => _useSystemPicker(ImageSource.camera)
+                          : null,
                       child: Opacity(
-                        opacity: live && !_shooting ? 1 : .45,
+                        opacity: (live || _noLive) && !_shooting ? 1 : .45,
                         child: Container(
                           key: const Key('driver-guided-shutter'),
                           width: 68,

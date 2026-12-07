@@ -792,11 +792,26 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   }
 
   Future<void> _pickProfilePhoto() async {
-    final source = await _sourceSheet('Foto de perfil');
-    if (source == null) return;
+    XFile? guidedPhoto;
+    ImageSource? source;
+    if (kIsWeb) {
+      guidedPhoto = await _guidedCaptureFor(
+        slot: 'profile',
+        label: 'Foto de perfil',
+        identity: true,
+        hasBack: false,
+        hasPhoto: profilePhotoPath?.isNotEmpty == true,
+      );
+      if (guidedPhoto == null) return;
+    } else {
+      source = await _sourceSheet('Foto de perfil');
+      if (source == null) return;
+    }
     setState(() => saving = true);
     try {
-      final path = await _pickAndUpload(folder: 'profile', slot: 'profile', source: source);
+      final path = guidedPhoto != null
+          ? await _uploadPicked(guidedPhoto, folder: 'profile', slot: 'profile')
+          : await _pickAndUpload(folder: 'profile', slot: 'profile', source: source!);
       if (path != null && mounted) {
         setState(() => profilePhotoPath = path);
         _flushDraft();
@@ -845,11 +860,25 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     String slot,
     _DocumentDraft draft,
   ) {
-    final identity = _identityRequirement(requirement);
-    final label = _text(requirement['label'], 'Documento');
-    final hasBack = requirement['require_back'] == true;
+    final path = _slotPath(draft, slot);
+    return _guidedCaptureFor(
+      slot: slot,
+      label: _text(requirement['label'], 'Documento'),
+      identity: _identityRequirement(requirement),
+      hasBack: requirement['require_back'] == true,
+      hasPhoto: path != null && path.isNotEmpty,
+    );
+  }
+
+  Future<XFile?> _guidedCaptureFor({
+    required String slot,
+    required String label,
+    required bool identity,
+    required bool hasBack,
+    required bool hasPhoto,
+  }) {
     final kind = switch (slot) {
-      'selfie' => DriverCaptureKind.face,
+      'selfie' || 'profile' => DriverCaptureKind.face,
       'back' => DriverCaptureKind.documentBack,
       _ => hasBack ? DriverCaptureKind.documentFront : DriverCaptureKind.document,
     };
@@ -859,12 +888,12 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       DriverCaptureKind.documentFront => 'Frente del documento',
       DriverCaptureKind.document => label,
     };
-    final path = _slotPath(draft, slot);
-    final hasPhoto = path != null && path.isNotEmpty;
     final prepKind = kind == DriverCaptureKind.documentBack
         ? DriverCaptureKind.documentFront
         : kind;
     final showPrep = !hasPhoto && _guidePrepSeen.add(prepKind);
+    // Se guarda lo ya escrito antes de abrir la cámara, igual que antes.
+    _flushDraft();
     return showDriverGuidedCapture(
       context,
       kind: kind,
@@ -873,7 +902,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       showPrep: showPrep,
       pickFallback: (source) => _pickFallbackPhoto(
         source: source,
-        frontCamera: slot == 'selfie',
+        frontCamera: slot == 'selfie' || slot == 'profile',
       ),
     );
   }
@@ -1381,11 +1410,31 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         initialFrontPath: draft.frontPath,
         initialBackPath: draft.backPath,
         initialSelfiePath: draft.selfiePath,
-        uploadCameraPhoto: (slot) => _pickAndUpload(
-          folder: 'documents/$id',
-          slot: slot,
-          source: ImageSource.camera,
-        ),
+        // En la web la captura guiada no tiene límite de tiempo.
+        captureTimeout: kIsWeb ? null : const Duration(seconds: 60),
+        uploadCameraPhoto: (slot) async {
+          if (!kIsWeb) {
+            return _pickAndUpload(
+              folder: 'documents/$id',
+              slot: slot,
+              source: ImageSource.camera,
+            );
+          }
+          final path = slot == 'front'
+              ? draft.frontPath
+              : slot == 'back'
+                  ? draft.backPath
+                  : draft.selfiePath;
+          final photo = await _guidedCaptureFor(
+            slot: slot,
+            label: _text(identity.first['label'], 'Documento de identidad'),
+            identity: true,
+            hasBack: true,
+            hasPhoto: path != null && path.isNotEmpty,
+          );
+          if (photo == null) return null;
+          return _uploadPicked(photo, folder: 'documents/$id', slot: slot);
+        },
       ),
     ));
     if (result == null || !mounted) return;

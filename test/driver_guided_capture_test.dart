@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:expressdelivery/driver_guided_capture.dart';
+import 'package:expressdelivery/driver_manual_identity_capture.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
@@ -254,50 +255,64 @@ void main() {
       expect(result, isNotNull);
     });
 
-    testWidgets('sin cámara en vivo cae al selector y pasa a la revisión', (
-      tester,
-    ) async {
-      XFile? result;
-      ImageSource? asked;
-      await _open(
-        tester,
-        kind: DriverCaptureKind.documentFront,
-        showPrep: false,
-        onResult: (r) => result = r,
-        openCamera: ({required bool front}) async => null,
-        pickFallback: (source) async {
-          asked = source;
-          return _jpg(3);
-        },
-      );
-      expect(asked, ImageSource.camera);
-      expect(find.text('¿Se lee todo?'), findsOneWidget);
-      await tester.tap(find.text('Usar esta foto'));
-      await tester.pumpAndSettle();
-      expect((await result!.readAsBytes()).length, _pngLen + 3);
-    });
+    testWidgets(
+      'sin cámara en vivo el botón abre el selector y pasa a la revisión',
+      (tester) async {
+        XFile? result;
+        ImageSource? asked;
+        await _open(
+          tester,
+          kind: DriverCaptureKind.documentFront,
+          showPrep: false,
+          onResult: (r) => result = r,
+          openCamera: ({required bool front}) async => null,
+          pickFallback: (source) async {
+            asked = source;
+            return _jpg(3);
+          },
+        );
+        expect(asked, isNull, reason: 'espera un toque nuevo del conductor');
+        expect(
+          find.textContaining('No pudimos abrir la cámara'),
+          findsOneWidget,
+        );
+        await tester.tap(find.byKey(const Key('driver-guided-shutter')));
+        await tester.pumpAndSettle();
+        expect(asked, ImageSource.camera);
+        expect(find.text('¿Se lee todo?'), findsOneWidget);
+        await tester.tap(find.text('Usar esta foto'));
+        await tester.pumpAndSettle();
+        expect((await result!.readAsBytes()).length, _pngLen + 3);
+      },
+    );
 
-    testWidgets('sin cámara y sin elegir nada, el flujo se cierra sin foto', (
-      tester,
-    ) async {
-      var closed = false;
-      XFile? result = _jpg();
-      await _open(
-        tester,
-        kind: DriverCaptureKind.documentFront,
-        showPrep: false,
-        onResult: (r) {
-          closed = true;
-          result = r;
-        },
-        openCamera: ({required bool front}) async => null,
-        pickFallback: (source) async => null,
-      );
-      expect(closed, isTrue);
-      expect(result, isNull);
-    });
+    testWidgets(
+      'sin cámara y sin elegir nada, el conductor puede volver sin foto',
+      (tester) async {
+        var closed = false;
+        XFile? result = _jpg();
+        await _open(
+          tester,
+          kind: DriverCaptureKind.documentFront,
+          showPrep: false,
+          onResult: (r) {
+            closed = true;
+            result = r;
+          },
+          openCamera: ({required bool front}) async => null,
+          pickFallback: (source) async => null,
+        );
+        await tester.tap(find.byKey(const Key('driver-guided-shutter')));
+        await tester.pumpAndSettle();
+        expect(closed, isFalse);
+        await tester.tap(find.byTooltip('Volver'));
+        await tester.pumpAndSettle();
+        expect(closed, isTrue);
+        expect(result, isNull);
+      },
+    );
 
-    testWidgets('un error al abrir la cámara también cae al selector', (
+    testWidgets('un error al abrir la cámara también deja usar el selector', (
       tester,
     ) async {
       var picked = false;
@@ -313,6 +328,8 @@ void main() {
           return null;
         },
       );
+      await tester.tap(find.byKey(const Key('driver-guided-shutter')));
+      await tester.pumpAndSettle();
       expect(picked, isTrue);
     });
 
@@ -358,6 +375,40 @@ void main() {
       await tester.tap(find.text('Continuar'));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('carné paso a paso', () {
+    Future<void> pumpManual(WidgetTester tester, Duration? limit) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: DriverManualIdentityCapturePage(
+            countryName: 'Bolivia',
+            captureTimeout: limit,
+            uploadCameraPhoto: (slot) async {
+              await Future<void>.delayed(const Duration(seconds: 2));
+              return 'u/front.jpg';
+            },
+          ),
+        ),
+      );
+      await tester.tap(find.text('Abrir cámara'));
+      await tester.pump(const Duration(seconds: 3));
+      await tester.pump();
+    }
+
+    testWidgets('sin límite de tiempo una captura lenta se guarda', (
+      tester,
+    ) async {
+      await pumpManual(tester, null);
+      expect(find.text('Paso 2 de 4 · Verificación manual'), findsOneWidget);
+    });
+
+    testWidgets('con límite corto una captura lenta se descarta', (
+      tester,
+    ) async {
+      await pumpManual(tester, const Duration(seconds: 1));
+      expect(find.text('Paso 1 de 4 · Verificación manual'), findsOneWidget);
     });
   });
 }
