@@ -16,7 +16,10 @@ class RainStatus {
 
   static RainStatus? fromJson(Object? raw) {
     if (raw is! Map || raw['ok'] != true) return null;
-    return RainStatus(rainingNow: raw['raining_now'] == true, rainSoon: raw['rain_soon'] == true);
+    return RainStatus(
+      rainingNow: raw['raining_now'] == true,
+      rainSoon: raw['rain_soon'] == true,
+    );
   }
 }
 
@@ -24,7 +27,8 @@ class RainStatus {
 bool shouldShowRainNotice(RainStatus? status, LatLng? position) {
   if (status == null || position == null) return false;
   if (!status.rainingNow && !status.rainSoon) return false;
-  return const Distance().as(LengthUnit.Meter, position, kTrinidadBeni) <= kRainNoticeRadiusMeters;
+  return const Distance().as(LengthUnit.Meter, position, kTrinidadBeni) <=
+      kRainNoticeRadiusMeters;
 }
 
 String rainNoticeText(RainStatus status, {required bool driver}) {
@@ -47,10 +51,15 @@ class RainNoticeService {
   /// Consulta como máximo cada 10 minutos. Un fallo no muestra nada.
   Future<void> refresh() async {
     final last = _lastFetch;
-    if (_loading || (last != null && DateTime.now().difference(last) < const Duration(minutes: 10))) return;
+    if (_loading ||
+        (last != null &&
+            DateTime.now().difference(last) < const Duration(minutes: 10)))
+      return;
     _loading = true;
     try {
-      final res = await Supabase.instance.client.functions.invoke('weather-rain');
+      final res = await Supabase.instance.client.functions.invoke(
+        'weather-rain',
+      );
       status.value = RainStatus.fromJson(res.data);
       _lastFetch = DateTime.now();
     } catch (_) {
@@ -62,7 +71,12 @@ class RainNoticeService {
 }
 
 class RainNoticeBanner extends StatefulWidget {
-  const RainNoticeBanner({super.key, required this.position, this.driver = false, this.margin = EdgeInsets.zero});
+  const RainNoticeBanner({
+    super.key,
+    required this.position,
+    this.driver = false,
+    this.margin = EdgeInsets.zero,
+  });
   final LatLng? position;
   final bool driver;
   final EdgeInsets margin;
@@ -78,7 +92,10 @@ class _RainNoticeBannerState extends State<RainNoticeBanner> {
   void initState() {
     super.initState();
     unawaited(RainNoticeService.instance.refresh());
-    _timer = Timer.periodic(const Duration(minutes: 10), (_) => unawaited(RainNoticeService.instance.refresh()));
+    _timer = Timer.periodic(
+      const Duration(minutes: 10),
+      (_) => unawaited(RainNoticeService.instance.refresh()),
+    );
   }
 
   @override
@@ -92,7 +109,8 @@ class _RainNoticeBannerState extends State<RainNoticeBanner> {
     return ValueListenableBuilder<RainStatus?>(
       valueListenable: RainNoticeService.instance.status,
       builder: (context, status, _) {
-        if (!shouldShowRainNotice(status, widget.position)) return const SizedBox.shrink();
+        if (!shouldShowRainNotice(status, widget.position))
+          return const SizedBox.shrink();
         return Container(
           key: const Key('rain-notice'),
           margin: widget.margin,
@@ -105,18 +123,154 @@ class _RainNoticeBannerState extends State<RainNoticeBanner> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.water_drop_rounded, size: 18, color: Color(0xFF1769E0)),
+              const Icon(
+                Icons.water_drop_rounded,
+                size: 18,
+                color: Color(0xFF1769E0),
+              ),
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
                   rainNoticeText(status!, driver: widget.driver),
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF12315F)),
+                  style: const TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFF12315F),
+                  ),
                 ),
               ),
             ],
           ),
         );
       },
+    );
+  }
+}
+
+/// Texto de la línea «Adicional por lluvia + Bs X» (sin mostrar el precio por km).
+String rainSurchargeLabel(num amount) =>
+    'Adicional por lluvia + Bs ${amount.toStringAsFixed(2)}';
+
+/// Pide al servidor el adicional por lluvia de un viaje. 0 si no aplica o falla.
+Future<double> fetchRainSurcharge({
+  required double latitude,
+  required double longitude,
+  required double km,
+}) async {
+  try {
+    final res = await Supabase.instance.client.rpc(
+      'rain_surcharge_quote_v1',
+      params: {'p_lat': latitude, 'p_lng': longitude, 'p_km': km},
+    );
+    if (res is Map) {
+      final v = res['amount'];
+      final n = v is num ? v.toDouble() : double.tryParse('$v');
+      return n != null && n > 0 ? n : 0;
+    }
+  } catch (error) {
+    debugPrint('Express rain surcharge quote failed: $error');
+  }
+  return 0;
+}
+
+/// Aviso antes de confirmar el viaje: «Adicional por lluvia + Bs X» y el total. No se ve si no aplica.
+/// El servidor suma el adicional al crear el viaje; aquí solo se muestra.
+class RainSurchargeNotice extends StatefulWidget {
+  const RainSurchargeNotice({
+    super.key,
+    required this.latitude,
+    required this.longitude,
+    required this.km,
+    required this.baseFare,
+    required this.format,
+  });
+  final double? latitude;
+  final double? longitude;
+  final double? km;
+  final num baseFare;
+  final String Function(num) format;
+
+  @override
+  State<RainSurchargeNotice> createState() => _RainSurchargeNoticeState();
+}
+
+class _RainSurchargeNoticeState extends State<RainSurchargeNotice> {
+  double _amount = 0;
+  String _asked = '';
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  @override
+  void didUpdateWidget(covariant RainSurchargeNotice old) {
+    super.didUpdateWidget(old);
+    _load();
+  }
+
+  Future<void> _load() async {
+    final lat = widget.latitude, lng = widget.longitude, km = widget.km;
+    if (lat == null || lng == null || km == null || km <= 0) {
+      if (_amount != 0) setState(() => _amount = 0);
+      return;
+    }
+    final key =
+        '${lat.toStringAsFixed(3)}|${lng.toStringAsFixed(3)}|${km.toStringAsFixed(1)}';
+    if (key == _asked) return;
+    _asked = key;
+    final amount = await fetchRainSurcharge(
+      latitude: lat,
+      longitude: lng,
+      km: km,
+    );
+    if (!mounted || key != _asked) return;
+    setState(() => _amount = amount);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_amount <= 0) return const SizedBox.shrink();
+    return Container(
+      key: const Key('rain-surcharge-notice'),
+      width: double.infinity,
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE8F1FB),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.water_drop, size: 20, color: Color(0xFF1565C0)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'Está lloviendo: se suma un adicional por lluvia para el conductor',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: Color(0xFF0D3C73),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '${rainSurchargeLabel(_amount)} · Total ${widget.format(widget.baseFare + _amount)}',
+                  style: const TextStyle(
+                    fontSize: 13,
+                    color: Color(0xFF0D3C73),
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

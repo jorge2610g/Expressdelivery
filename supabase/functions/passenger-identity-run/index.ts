@@ -110,6 +110,7 @@ async function readCard(admin: any, geminiKey: string, job: any): Promise<Record
   return {
     is_identity_document: d.is_identity_document === true,
     document_type: d.document_type,
+    country: d.country,
     number: d.is_identity_document ? readNumberDisplay(d.number, d.complement, d.country) : null,
     birth_date: d.birth_date, issue_date: d.issue_date, expiry_date: d.expiry_date,
     full_name: d.is_identity_document ? displayName(d.given_names, d.surnames) : null,
