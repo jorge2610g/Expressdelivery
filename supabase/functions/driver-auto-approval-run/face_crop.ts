@@ -11,6 +11,8 @@ const CASCADE_URL = 'https://cdn.jsdelivr.net/npm/tracking@1.1.3/build/data/face
 const MAX_SIDE = 1800; // tamaño máximo de trabajo de la foto (límite de CPU de la función)
 const WORK_SIDE = 720; // la búsqueda de la cara se hace en una copia pequeña
 const ROTATIONS = [1, 6, 8, 3]; // sin girar, 90° horario, 90° antihorario, 180° (códigos EXIF)
+const FINE_SIDE = 900; // segunda pasada: copia más grande para caras pequeñas
+const FINE_ROTATIONS = [1]; // solo derecho: cada pasada fina cuesta unos 450 ms de CPU
 
 export type Prepared = { img: any; width: number; height: number };
 export type Found = { rot: number; face: { left: number; top: number; right: number; bottom: number }; neighbors: number };
@@ -56,25 +58,34 @@ export async function loadCascade(): Promise<Float64Array | null> {
 }
 
 // Busca la cara más probable. Devuelve su rectángulo en la foto ya girada `rot` (tamaño completo).
+// Primera pasada rápida; si no halla nada, una segunda más fina (copia más grande, pasos más cortos y
+// aceptando un solo acierto), para la foto pequeña de un carnet boliviano. Ambas con tope de tiempo
+// (límite de CPU de la función). Un recorte equivocado no aprueba a nadie: la similitud decide después.
 export function findDocumentFace(p: Prepared, cascade: Float64Array, budgetMs = 450): Found | null {
   const started = Date.now();
-  const f = Math.min(1, WORK_SIDE / Math.max(p.width, p.height));
-  const work = f < 1 ? p.img.clone().resize(Math.max(1, Math.round(p.width * f)), Math.max(1, Math.round(p.height * f))) : p.img;
-  for (const rot of ROTATIONS) {
-    if (rot !== 1 && Date.now() - started > budgetMs) break;
-    const r = orientPixels(work.bitmap, work.width, work.height, rot);
-    const faces = detectFaces(r.data, r.w, r.h, cascade, { stepSize: 2, scaleFactor: 1.25 });
-    if (faces.length === 0) continue;
-    faces.sort((a: any, b: any) => b.total * b.width - a.total * a.width);
-    const best = faces[0];
-    const k = 1 / f;
-    return {
-      rot,
-      neighbors: best.total,
-      face: { left: best.x * k, top: best.y * k, right: (best.x + best.width) * k, bottom: (best.y + best.height) * k },
-    };
-  }
-  return null;
+  const scan = (workSide: number, rotations: number[], opts: Record<string, number>, until: number): Found | null => {
+    const f = Math.min(1, workSide / Math.max(p.width, p.height));
+    const work = f < 1 ? p.img.clone().resize(Math.max(1, Math.round(p.width * f)), Math.max(1, Math.round(p.height * f))) : p.img;
+    for (const rot of rotations) {
+      if (Date.now() - started > until) break;
+      const r = orientPixels(work.bitmap, work.width, work.height, rot);
+      const faces = detectFaces(r.data, r.w, r.h, cascade, opts);
+      if (faces.length === 0) continue;
+      faces.sort((a: any, b: any) => b.total * b.width - a.total * a.width);
+      const best = faces[0];
+      const k = 1 / f;
+      return {
+        rot,
+        neighbors: best.total,
+        face: { left: best.x * k, top: best.y * k, right: (best.x + best.width) * k, bottom: (best.y + best.height) * k },
+      };
+    }
+    return null;
+  };
+  const first = scan(WORK_SIDE, ROTATIONS, { stepSize: 2, scaleFactor: 1.25 }, budgetMs);
+  if (first) return first;
+  if (Date.now() - started > budgetMs) return null;
+  return scan(FINE_SIDE, FINE_ROTATIONS, { stepSize: 1.5, scaleFactor: 1.15, minNeighbors: 1, maxWindows: 500_000 }, budgetMs * 2);
 }
 
 export type Cropped = { jpeg: Uint8Array; cropped: boolean; rot: number; box: { x: number; y: number; w: number; h: number }; out: { w: number; h: number } };

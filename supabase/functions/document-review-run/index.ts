@@ -1,5 +1,5 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
-import { MAX_BYTES, prepareForReader, sniffImage, toBase64 } from './image_prep.ts';
+import { MAX_BYTES, sniffImage, toBase64 } from './reader_images.ts';
 import {
   compareName, compareNumber, estimateCostUsd, nameFingerprints, nameTokens, normalizeReadNumber, numberFingerprint,
   parseGeminiResponse, PROMPT, RESPONSE_SCHEMA,
@@ -82,22 +82,18 @@ async function processJob(admin: any, job: any, geminiKey: string, pepper: strin
     const dl = await admin.storage.from(BUCKET).download(String(job.front_path));
     if (dl.error || !dl.data) return await fail('download_failed');
     const bytes = new Uint8Array(await dl.data.arrayBuffer());
-    if (bytes.length > MAX_BYTES * 2) return await fail('image_too_large');
+    if (bytes.length > MAX_BYTES) return await fail('image_too_large');
     const mime = sniffImage(bytes);
     if (!mime) return await fail('invalid_image');
-    const prepared = await prepareForReader(bytes, mime);
-    const images = [{ mime: prepared.mime, b64: toBase64(prepared.bytes) }];
+    const images = [{ mime, b64: toBase64(bytes) }];
     // Reverso (solo carnet): obligatorio en el antiguo, opcional en el nuevo. Si no se puede leer, sigue con el frente.
     if (job.kind === 'identity_card' && job.back_path && job.back_path !== job.front_path) {
       try {
         const bd = await admin.storage.from(BUCKET).download(String(job.back_path));
         if (!bd.error && bd.data) {
           const bb = new Uint8Array(await bd.data.arrayBuffer());
-          const bm = bb.length <= MAX_BYTES * 2 ? sniffImage(bb) : null;
-          if (bm) {
-            const bp = await prepareForReader(bb, bm);
-            images.push({ mime: bp.mime, b64: toBase64(bp.bytes) });
-          }
+          const bm = bb.length <= MAX_BYTES ? sniffImage(bb) : null;
+          if (bm) images.push({ mime: bm, b64: toBase64(bb) });
         }
       } catch { /* sigue solo con el frente */ }
     }

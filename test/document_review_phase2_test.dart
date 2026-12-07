@@ -164,10 +164,23 @@ void main() {
 
   group('función de borde', () {
     test('copias idénticas del código compartido con el piloto', () {
-      for (final f in ['document_logic.mjs', 'image_prep.ts', 'face_geometry.mjs']) {
+      for (final f in ['document_logic.mjs', 'face_geometry.mjs']) {
         expect(File('supabase/functions/document-review-run/$f').readAsStringSync(),
             File('supabase/functions/document-read-pilot/$f').readAsStringSync(), reason: f);
       }
+    });
+
+    test('la lectura de la cola no decodifica las fotos (evita morir por límite de CPU/memoria)', () {
+      final prep = File('supabase/functions/document-review-run/reader_images.ts').readAsStringSync();
+      expect(edge, isNot(contains('imagescript')));
+      expect(edge, isNot(contains('image_prep')));
+      expect(prep, isNot(contains('imagescript')));
+      expect(prep, isNot(contains('Image.decode')));
+      expect(File('supabase/functions/document-review-run/image_prep.ts').existsSync(), isFalse);
+      final recovery = File('supabase/migrations/20261207030000_document_review_claim_faster_recovery.sql').readAsStringSync();
+      expect(recovery, contains("interval '3 minutes'"));
+      expect(recovery, isNot(contains("interval '5 minutes'")));
+      expect(recovery, contains("error = 'abandoned'"));
     });
 
     test('solo toca la cola, no guarda fotos ni datos legibles y no escribe logs', () {

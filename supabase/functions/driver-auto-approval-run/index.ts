@@ -124,11 +124,8 @@ async function faceCheck(admin: any, token: string | undefined, driverId: string
         }
       }
     } catch { /* se compara el carné entero */ }
-    if (docFace === false) {
-      await finish({ status: 'done', calls_spent: calls, liveness_live: live.live, liveness_score: live.score,
-        document_face_found: false, document_auto_cropped: false });
-      return true;
-    }
+    // Si el detector local no halló cara, se prueba igual con la foto entera: Luxand tiene su propio detector.
+    // Si tampoco halla cara, el caso queda en revisión manual (nunca se aprueba ni se rechaza por esto).
 
     // 3) Parecido entre el perfil y la cara del carné.
     const f2 = new FormData();
@@ -148,6 +145,7 @@ async function faceCheck(admin: any, token: string | undefined, driverId: string
       return true;
     }
     const sim = score01(sm.body, ['score', 'similarity', 'probability', 'confidence']);
+    if (sim !== null && docFace === false) docFace = true; // el detector de Luxand sí halló la cara en la foto entera
     const match = typeof (sm.body as any)?.match === 'boolean' ? (sm.body as any).match
       : typeof (sm.body as any)?.similar === 'boolean' ? (sm.body as any).similar : null;
     await finish({
@@ -215,6 +213,30 @@ Deno.serve(async (request) => {
   const results: any[] = [];
 
   if (wantsBatch) {
+    // Recuperación sin intervención: si hay una lectura atascada (la función murió a mitad), el botón
+    // «Evaluar pendientes» también pide una lectura al lector con la sesión del administrador.
+    if (!internal) {
+      try {
+        const stale = new Date(Date.now() - 3 * 60_000).toISOString();
+        const { count } = await admin.from('document_review_jobs').select('id', { count: 'exact', head: true })
+          .eq('status', 'running').lt('started_at', stale);
+        if ((count ?? 0) > 0) {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 40_000);
+          try {
+            const r = await fetch(`${url}/functions/v1/document-review-run`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', Authorization: request.headers.get('authorization') ?? '' },
+              body: JSON.stringify({ drain: true }),
+              signal: ctrl.signal,
+            });
+            await r.body?.cancel();
+          } finally {
+            clearTimeout(timer);
+          }
+        }
+      } catch { /* sigue con la evaluación */ }
+    }
     const { data: ids } = await admin.rpc('driver_auto_approval_candidates_v1', { p_limit: 3 });
     for (const id of (Array.isArray(ids) ? ids : []).slice(0, 3)) results.push(await run(admin, token, String(id)));
   } else {
