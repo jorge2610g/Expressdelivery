@@ -14986,6 +14986,13 @@ class _DriverRequestPopup extends StatelessWidget {
                           onExpired: onExpired,
                         ),
                         const SizedBox(width: 10),
+                        if (passenger?.verified == true &&
+                            passenger?.profilePhotoPath != null) ...[
+                          DriverVerifiedPassengerPhoto(
+                            path: passenger!.profilePhotoPath!,
+                          ),
+                          const SizedBox(width: 10),
+                        ],
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -15005,6 +15012,10 @@ class _DriverRequestPopup extends StatelessWidget {
                                 spacing: 8,
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
+                                  if (passenger?.verified == true)
+                                    const _RequestTag(
+                                      label: DriverRequestPassenger.verifiedLabel,
+                                    ),
                                   if (passenger != null)
                                     Text(
                                       passenger.ratingLabel,
