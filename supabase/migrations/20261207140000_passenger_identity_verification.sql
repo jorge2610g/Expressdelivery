@@ -8,6 +8,18 @@ alter table public.app_settings
   add column if not exists passenger_identity_verification_enabled boolean not null default false,
   add column if not exists passenger_identity_max_selfies_day integer not null default 6;
 
+-- El interruptor aparece en el panel (lista de interruptores permitidos).
+do $$
+declare v_keys text[]; v_sql text;
+begin
+  v_keys := public.app_feature_switch_keys_v1();
+  select array(select distinct k from unnest(v_keys || array['passenger_identity_verification_enabled']) k order by k)
+    into v_keys;
+  v_sql := 'create or replace function public.app_feature_switch_keys_v1() returns text[] '
+        || 'language sql immutable as $f$ select ' || quote_literal(v_keys::text) || '::text[] $f$';
+  execute v_sql;
+end $$;
+
 create table if not exists public.passenger_identity (
   user_id uuid primary key references public.users(id) on delete cascade,
   status text not null default 'none'
