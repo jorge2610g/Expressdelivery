@@ -4090,7 +4090,7 @@ class ExpressHelpPage extends StatelessWidget {
             onTap: () => _showLegal(
               context,
               'Términos y condiciones',
-              'El uso de Express implica respetar las reglas de seguridad, pagos, cancelaciones y conducta de la plataforma. La versión legal publicada por Express es la que prevalece.',
+              'El uso de Express implica respetar las reglas de seguridad, pagos, cancelaciones y conducta de la plataforma. Para verificar tu identidad se te puede pedir tu carnet boliviano y una selfie, y comparar tu rostro con el carnet. Cuando llueve puede sumarse un adicional por lluvia que ves antes de confirmar. La versión legal publicada por Express es la que prevalece.',
             ),
           ),
           ListTile(
@@ -4100,7 +4100,7 @@ class ExpressHelpPage extends StatelessWidget {
             onTap: () => _showLegal(
               context,
               'Privacidad',
-              'Express utiliza datos de cuenta, ubicación y servicio únicamente para operar viajes, seguridad, soporte y funciones de la plataforma según sus políticas aplicables.',
+              'Express utiliza datos de cuenta, ubicación y servicio únicamente para operar viajes, seguridad, soporte y funciones de la plataforma según sus políticas aplicables. Si se activa la verificación de identidad, tratamos la foto de tu carnet y tu selfie (dato biométrico) solo para ese fin. Datos del tiempo: MET Norway (CC BY 4.0).',
             ),
           ),
         ],
