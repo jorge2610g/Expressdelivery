@@ -185,6 +185,14 @@ void main() {
       expect(reads, isNot(contains('updated_at =')));
     });
 
+    test('el vencimiento rellenado termina ese día en el país, como los demás (no un día antes)', () {
+      final fix = File('supabase/migrations/20261207070000_document_review_save_read_expiry_day.sql').readAsStringSync();
+      expect(fix, contains('public.driver_doc_expiration_end('));
+      expect(fix, contains('p.country_code'));
+      expect(fix, isNot(contains("interval '3 hours'")));
+      expect(fix, contains('grant execute on function public.document_review_save_read_v1(uuid, jsonb) to service_role'));
+    });
+
     test('la ficha del panel exige administrador y entorno', () {
       expect(reads, contains('not public.is_admin()'));
       expect(reads, contains('admin_assert_target_environment(p_user_id, p_channel)'));
