@@ -162,6 +162,34 @@ void main() {
     });
   });
 
+  group('segunda oportunidad con la foto de perfil', () {
+    final retry = File('supabase/migrations/20261207080000_auto_approval_photo_retry.sql').readAsStringSync();
+
+    test('solo aplica en modo real, con la prueba facial ya respondida y solo por falta de persona o cara', () {
+      expect(retry, contains("'photo_retry'::text"));
+      expect(retry, contains("v_decision = 'manual_review' and v_mode = 'real' and v_face.id is not null"));
+      expect(retry, contains("v_reasons <@ array['face_unavailable', 'face_not_live']::text[]"));
+      // la baja similitud con cara válida NO recibe segunda oportunidad
+      expect(retry, isNot(contains("'face_low_similarity'] ")));
+      expect(retry, contains("d.decision = 'photo_retry'"));
+      expect(retry, contains('d.evidence_signature <> v_sig'));
+    });
+
+    test('avisa una sola vez por decisión y sin explicar el motivo', () {
+      expect(retry, contains("'driver_photo_retry'"));
+      expect(retry, contains("n.metadata->>'decision_id' = v_dec_id::text"));
+      expect(retry, contains('Vuelve a cargar tu foto de perfil'));
+      expect(retry, contains('Entra a Mis documentos y súbela de nuevo.'));
+      expect(retry, isNot(contains('no se vio')));
+    });
+
+    test('la foto nueva se revisa sin esperar 10 minutos y despierta el trabajo por minuto', () {
+      expect(retry, contains('and q.created_at >= dp.updated_at'));
+      expect(retry, contains("d.decision = 'photo_retry' and d.human_outcome is null"));
+      expect(retry, contains('revoke all on function public.driver_auto_approval_evaluate_v1(uuid, boolean) from public, anon, authenticated'));
+    });
+  });
+
   group('datos leídos para el panel', () {
     final reads = File('supabase/migrations/20261207060000_document_review_read_data.sql').readAsStringSync();
 
