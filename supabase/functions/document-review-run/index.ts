@@ -174,6 +174,15 @@ function kickAutoApproval(url: string, service: string, drivers: string[], batch
   try { (globalThis as any).EdgeRuntime?.waitUntil(work); } catch { /* sin waitUntil: sigue en segundo plano */ }
 }
 
+// Comparación en tiempo constante (no se registra nunca ninguna llave).
+function sameSecret(a: string, b: string): boolean {
+  const x = new TextEncoder().encode(a);
+  const y = new TextEncoder().encode(b);
+  let d = x.length ^ y.length;
+  for (let i = 0; i < Math.max(x.length, y.length); i++) d |= (x[i] ?? 0) ^ (y[i] ?? 0);
+  return d === 0;
+}
+
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (request.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
@@ -183,20 +192,40 @@ Deno.serve(async (request) => {
   const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (!url || !anon || !service) return json({ ok: false, error: 'not_configured' }, 503);
 
-  const userClient = createClient(url, anon, {
-    global: { headers: { Authorization: request.headers.get('authorization') ?? '' } },
-  });
-  const { data: auth } = await userClient.auth.getUser();
-  const userId = auth?.user?.id;
-  if (!userId) return json({ ok: false, error: 'unauthorized' }, 401);
+  // Quién llama: (a) el trabajo programado de la base (secreto propio de Vault, sin JWT); (b) la llave de servicio
+  // (comparación exacta); (c) un conductor o un administrador con sesión. Cualquier otra cosa: 401.
+  const bearer = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
+  const isJwt = bearer.split('.').length === 3;
+  let trusted = false;
+  if (bearer.length > 0 && sameSecret(bearer, service)) {
+    trusted = true;
+  } else if (bearer.length > 0 && !isJwt) {
+    const { data: ok } = await createClient(url, service).rpc('document_review_cron_token_ok_v1', { p_token: bearer });
+    if (ok !== true) return json({ ok: false, error: 'unauthorized' }, 401);
+    trusted = true;
+  }
+
+  let userId: string | null = null;
+  let userClient: any = null;
+  if (!trusted) {
+    userClient = createClient(url, anon, {
+      global: { headers: { Authorization: request.headers.get('authorization') ?? '' } },
+    });
+    const { data: auth } = await userClient.auth.getUser();
+    userId = auth?.user?.id ?? null;
+    if (!userId) return json({ ok: false, error: 'unauthorized' }, 401);
+  }
 
   let body: any = null;
   try { body = await request.json(); } catch { body = null; }
-  const wantsAdmin = body?.drain === true || (body?.driver_id && body.driver_id !== userId);
+  const wantsAdmin = trusted || body?.drain === true || (body?.driver_id && body.driver_id !== userId);
 
   let claimDriver: string | null = userId;
   let limit = 2;
-  if (wantsAdmin) {
+  if (trusted) {
+    claimDriver = null; // el disparo automático toma los trabajos pendientes (los topes los aplica la base)
+    limit = 1; // de a uno por llamada: cada lectura puede tardar ~1 min y la CPU de la función es limitada
+  } else if (wantsAdmin) {
     const { data: ok } = await userClient.rpc('document_review_admin_ok_v1', { p_write: true });
     if (ok !== true) return json({ ok: false, error: 'not_allowed' }, 403);
     const requested = body?.driver_id ?? null;

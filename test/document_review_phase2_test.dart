@@ -183,6 +183,26 @@ void main() {
       expect(recovery, contains("error = 'abandoned'"));
     });
 
+    test('disparo automático: secreto propio en Vault, sin interruptores nuevos y sin apilar llamadas', () {
+      final cron = File('supabase/migrations/20261207040000_document_review_automatic_trigger.sql').readAsStringSync();
+      expect(cron, contains("'document_review_cron_token'"));
+      expect(cron, contains('vault.create_secret'));
+      expect(cron, contains("cron.schedule('document-review-auto-trigger', '* * * * *'"));
+      expect(cron, contains('net.http_post'));
+      expect(cron, contains('doc_review_shadow_enabled'));
+      expect(cron, contains('auto_approval_shadow_enabled'));
+      expect(cron, contains('auto_approval_real_enabled'));
+      expect(cron, contains("return 'in_flight'"));
+      expect(cron, contains("return 'idle'"));
+      expect(cron, isNot(contains('alter table public.app_settings')));
+      expect(cron, isNot(RegExp(r'update\s+public\.app_settings')));
+      expect(cron, isNot(RegExp(r'eyJ[A-Za-z0-9_-]{20,}')));
+      expect(cron, contains('revoke all on function public.document_review_cron_token_ok_v1'));
+      expect(edge, contains('document_review_cron_token_ok_v1'));
+      expect(edge, contains('sameSecret'));
+      expect(edge, isNot(contains('console.')));
+    });
+
     test('solo toca la cola, no guarda fotos ni datos legibles y no escribe logs', () {
       expect(edge, contains('document_review_claim_v1'));
       expect(edge, contains('document_review_finish_v1'));
