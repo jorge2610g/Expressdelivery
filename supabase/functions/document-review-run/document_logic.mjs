@@ -86,6 +86,21 @@ export function normalizeReadNumber(numberRaw, complementRaw, country) {
   return { core: run[1], complement: alnum(complementRaw) || tail, rutValid: null };
 }
 
+// Número leído tal como se muestra en el panel: Chile «cuerpo-DV», Bolivia «núcleo» o «núcleo-complemento».
+// null si no hay un número usable (menos de 5 letras o cifras).
+export function readNumberDisplay(numberRaw, complementRaw, country) {
+  if (!numberRaw) return null;
+  let out;
+  if (country === 'CL') {
+    const rut = splitRut(numberRaw);
+    out = rut ? `${rut.body}-${rut.dv}` : alnum(numberRaw);
+  } else {
+    const n = normalizeReadNumber(numberRaw, complementRaw, country);
+    out = n.complement ? `${n.core}-${n.complement}` : n.core;
+  }
+  return alnum(out).length >= 5 && out.length <= 30 ? out : null;
+}
+
 // Complemento que trae un número tecleado (parte después del núcleo, p. ej. «1A»).
 export function typedComplement(raw, core) {
   const n = alnum(raw);

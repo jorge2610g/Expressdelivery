@@ -2,16 +2,17 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { MAX_BYTES, sniffImage, toBase64 } from './reader_images.ts';
 import {
   compareName, compareNumber, displayName, estimateCostUsd, nameFingerprints, nameTokens, normalizeReadNumber, numberFingerprint,
-  parseGeminiResponse, PROMPT, RESPONSE_SCHEMA,
+  parseGeminiResponse, PROMPT, readNumberDisplay, RESPONSE_SCHEMA,
 } from './document_logic.mjs';
 
 // REVISIÓN de carnets y licencias de conductores (Fase 2). Procesa la cola document_review_jobs:
-// lee la foto guardada con Gemini y deja en la base SOLO banderas (nunca nombres, números ni fotos).
+// lee la foto guardada con Gemini y deja en la base banderas, huellas y, para el panel de administración, el
+// número y las fechas leídas (nacimiento, emisión, vencimiento). Nunca fotos ni nombres legibles.
 // Quién puede llamar: un conductor (procesa solo sus propios trabajos pendientes) o un administrador
 // central con acceso a Prueba (procesa trabajos de cualquier conductor, de a pocos).
 // Falla hacia «abierto»: si el lector falla, el trabajo se reintenta con espera y el conductor nunca se
 // bloquea. Solo cuentas habilitadas por doc_review_access_v1 (Prueba; Producción apagada).
-// Secretos: GEMINI_API_KEY y DOCUMENT_HASH_PEPPER (opcional). Nada se escribe en logs.
+// Secretos: GEMINI_API_KEY y DOCUMENT_HASH_PEPPER (opcional). Ningún dato del documento se escribe en logs.
 const cors = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, apikey, content-type, x-client-info',
@@ -131,6 +132,22 @@ async function processJob(admin: any, job: any, geminiKey: string, pepper: strin
         const shown = displayName(d.given_names, d.surnames);
         if (shown) await admin.rpc('document_review_set_read_name_v1', { p_job: job.job_id, p_name: shown });
       } catch { /* sin nombre no se cambia el de la cuenta */ }
+    }
+
+    // Valores leídos para la ficha del panel (solo servidor; la base los vuelve a validar). Si falla, la revisión sigue igual.
+    if (d.is_identity_document) {
+      try {
+        await admin.rpc('document_review_save_read_v1', {
+          p_job: job.job_id,
+          p_read: {
+            document_type: d.document_type,
+            number: readNumberDisplay(d.number, d.complement, d.country),
+            birth_date: d.birth_date,
+            issue_date: d.issue_date,
+            expiry_date: d.expiry_date,
+          },
+        });
+      } catch { /* sin datos leídos el panel muestra lo tecleado */ }
     }
 
     const { data: fin, error } = await admin.rpc('document_review_finish_v1', {
