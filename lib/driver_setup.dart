@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'document_review_service.dart';
 import 'driver_document_preview.dart';
+import 'driver_guided_capture.dart';
 import 'driver_manual_identity_capture.dart';
 import 'driver_document_cards.dart';
 import 'driver_photo_upload.dart';
@@ -791,11 +792,26 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   }
 
   Future<void> _pickProfilePhoto() async {
-    final source = await _sourceSheet('Foto de perfil');
-    if (source == null) return;
+    XFile? guidedPhoto;
+    ImageSource? source;
+    if (kIsWeb) {
+      guidedPhoto = await _guidedCaptureFor(
+        slot: 'profile',
+        label: 'Foto de perfil',
+        identity: true,
+        hasBack: false,
+        hasPhoto: profilePhotoPath?.isNotEmpty == true,
+      );
+      if (guidedPhoto == null) return;
+    } else {
+      source = await _sourceSheet('Foto de perfil');
+      if (source == null) return;
+    }
     setState(() => saving = true);
     try {
-      final path = await _pickAndUpload(folder: 'profile', slot: 'profile', source: source);
+      final path = guidedPhoto != null
+          ? await _uploadPicked(guidedPhoto, folder: 'profile', slot: 'profile')
+          : await _pickAndUpload(folder: 'profile', slot: 'profile', source: source!);
       if (path != null && mounted) {
         setState(() => profilePhotoPath = path);
         _flushDraft();
@@ -834,28 +850,112 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     }
   }
 
+  /// Consejos de preparación ya mostrados en esta sesión (uno por tipo).
+  final Set<DriverCaptureKind> _guidePrepSeen = <DriverCaptureKind>{};
+
+  /// Captura guiada de una foto del documento (frente, reverso o cara).
+  /// Al subir de nuevo una foto ya cargada abre la cámara directo.
+  Future<XFile?> _guidedCapture(
+    Map<String, dynamic> requirement,
+    String slot,
+    _DocumentDraft draft,
+  ) {
+    final path = _slotPath(draft, slot);
+    return _guidedCaptureFor(
+      slot: slot,
+      label: _text(requirement['label'], 'Documento'),
+      identity: _identityRequirement(requirement),
+      hasBack: requirement['require_back'] == true,
+      hasPhoto: path != null && path.isNotEmpty,
+    );
+  }
+
+  Future<XFile?> _guidedCaptureFor({
+    required String slot,
+    required String label,
+    required bool identity,
+    required bool hasBack,
+    required bool hasPhoto,
+  }) {
+    final kind = switch (slot) {
+      'selfie' || 'profile' => DriverCaptureKind.face,
+      'back' => DriverCaptureKind.documentBack,
+      _ => hasBack ? DriverCaptureKind.documentFront : DriverCaptureKind.document,
+    };
+    final title = switch (kind) {
+      DriverCaptureKind.face => identity ? 'Foto de perfil' : 'Selfie',
+      DriverCaptureKind.documentBack => 'Reverso del documento',
+      DriverCaptureKind.documentFront => 'Frente del documento',
+      DriverCaptureKind.document => label,
+    };
+    final prepKind = kind == DriverCaptureKind.documentBack
+        ? DriverCaptureKind.documentFront
+        : kind;
+    final showPrep = !hasPhoto && _guidePrepSeen.add(prepKind);
+    // Se guarda lo ya escrito antes de abrir la cámara, igual que antes.
+    _flushDraft();
+    return showDriverGuidedCapture(
+      context,
+      kind: kind,
+      title: title,
+      subject: label,
+      showPrep: showPrep,
+      pickFallback: (source) => _pickFallbackPhoto(
+        source: source,
+        frontCamera: slot == 'selfie' || slot == 'profile',
+      ),
+    );
+  }
+
+  /// Selector del sistema para la captura guiada (galería o cámara de reserva),
+  /// con la misma reducción de siempre.
+  Future<XFile?> _pickFallbackPhoto({
+    required ImageSource source,
+    required bool frontCamera,
+  }) =>
+      pickDriverPhoto(_picker, source: source, frontCamera: frontCamera);
+
   Future<void> _pickDocument(
     Map<String, dynamic> requirement,
     String slot,
   ) async {
     final id = requirement['id']?.toString();
     if (id == null) return;
-    final source = await _sourceSheet(_text(requirement['label'], 'Documento'));
-    if (source == null) return;
-
     final faceSlot = slot == 'selfie' && _identityRequirement(requirement);
     final draft = _documents.putIfAbsent(id, () => _DocumentDraft(id));
+
+    // En la web la foto se toma con la captura guiada (cámara con marco y
+    // revisión). La galería sigue disponible dentro del mismo flujo.
+    XFile? guidedPhoto;
+    ImageSource? source;
+    if (kIsWeb) {
+      guidedPhoto = await _guidedCapture(requirement, slot, draft);
+      if (guidedPhoto == null) return;
+    } else {
+      source = await _sourceSheet(_text(requirement['label'], 'Documento'));
+      if (source == null) return;
+    }
+
     setState(() => saving = true);
     try {
       String? mirror;
-      final path = await _pickAndUpload(
-        folder: 'documents/' + id,
-        slot: slot,
-        source: source,
-        mirrorFolder: faceSlot ? 'profile' : null,
-        mirrorSlot: faceSlot ? 'profile' : null,
-        onMirror: faceSlot ? (value) => mirror = value : null,
-      );
+      final path = guidedPhoto != null
+          ? await _uploadPicked(
+              guidedPhoto,
+              folder: 'documents/$id',
+              slot: slot,
+              mirrorFolder: faceSlot ? 'profile' : null,
+              mirrorSlot: faceSlot ? 'profile' : null,
+              onMirror: faceSlot ? (value) => mirror = value : null,
+            )
+          : await _pickAndUpload(
+              folder: 'documents/' + id,
+              slot: slot,
+              source: source!,
+              mirrorFolder: faceSlot ? 'profile' : null,
+              mirrorSlot: faceSlot ? 'profile' : null,
+              onMirror: faceSlot ? (value) => mirror = value : null,
+            );
       if (path == null) return;
       setState(() {
         if (slot == 'front') draft.frontPath = path;
@@ -1310,11 +1410,31 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         initialFrontPath: draft.frontPath,
         initialBackPath: draft.backPath,
         initialSelfiePath: draft.selfiePath,
-        uploadCameraPhoto: (slot) => _pickAndUpload(
-          folder: 'documents/$id',
-          slot: slot,
-          source: ImageSource.camera,
-        ),
+        // En la web la captura guiada no tiene límite de tiempo.
+        captureTimeout: kIsWeb ? null : const Duration(seconds: 60),
+        uploadCameraPhoto: (slot) async {
+          if (!kIsWeb) {
+            return _pickAndUpload(
+              folder: 'documents/$id',
+              slot: slot,
+              source: ImageSource.camera,
+            );
+          }
+          final path = slot == 'front'
+              ? draft.frontPath
+              : slot == 'back'
+                  ? draft.backPath
+                  : draft.selfiePath;
+          final photo = await _guidedCaptureFor(
+            slot: slot,
+            label: _text(identity.first['label'], 'Documento de identidad'),
+            identity: true,
+            hasBack: true,
+            hasPhoto: path != null && path.isNotEmpty,
+          );
+          if (photo == null) return null;
+          return _uploadPicked(photo, folder: 'documents/$id', slot: slot);
+        },
       ),
     ));
     if (result == null || !mounted) return;
