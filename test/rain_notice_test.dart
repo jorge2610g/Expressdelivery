@@ -1,4 +1,5 @@
 import 'package:expressdelivery/rain_notice.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 
@@ -34,5 +35,15 @@ void main() {
   test('línea del adicional sin precio por km', () {
     expect(rainSurchargeLabel(1), 'Adicional por lluvia + Bs 1.00');
     expect(rainSurchargeLabel(5.5), isNot(contains('km')));
+  });
+
+  testWidgets('la línea del adicional se ve con su texto', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: Scaffold(
+        body: RainSurchargeLine(text: 'Adicional por lluvia + Bs 1.18'),
+      ),
+    ));
+    expect(find.text('Adicional por lluvia + Bs 1.18'), findsOneWidget);
+    expect(find.byIcon(Icons.water_drop), findsOneWidget);
   });
 }

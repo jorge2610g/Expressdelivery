@@ -326,3 +326,37 @@ class _RainSurchargeNoticeState extends State<RainSurchargeNotice> {
     );
   }
 }
+
+
+/// Línea azul con la gota que se ve durante todo el viaje cuando hubo adicional por lluvia.
+class RainSurchargeLine extends StatelessWidget {
+  const RainSurchargeLine({super.key, required this.text, this.compact = false});
+  final String text;
+  final bool compact;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: compact ? 6 : 8),
+      decoration: BoxDecoration(
+        color: const Color(0xFFE8F1FB),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(children: [
+        const Icon(Icons.water_drop, size: 18, color: Color(0xFF1565C0)),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            text,
+            style: const TextStyle(
+              color: Color(0xFF0D3C73),
+              fontWeight: FontWeight.w900,
+              fontSize: 13,
+            ),
+          ),
+        ),
+      ]),
+    );
+  }
+}
