@@ -117,20 +117,21 @@ class PassengerIdentityService {
     return path;
   }
 
-  /// Primera vez: carnet (frente y reverso) y selfie. Devuelve false si salió sin terminar.
-  Future<bool> submitIdentity(BuildContext context) async {
+  /// Primera vez: carnet (frente y reverso) y selfie. null = el pasajero salió sin terminar;
+  /// false = falló algo técnico; true = enviado.
+  Future<bool?> submitIdentity(BuildContext context) async {
     final front = await capture(
       context, DriverCaptureKind.documentFront, 'Frente del documento', 'Carnet de identidad', true,
     );
-    if (front == null || !context.mounted) return false;
+    if (front == null || !context.mounted) return null;
     final back = await capture(
       context, DriverCaptureKind.documentBack, 'Reverso del documento', 'Carnet de identidad', false,
     );
-    if (back == null || !context.mounted) return false;
+    if (back == null || !context.mounted) return null;
     final selfie = await capture(
       context, DriverCaptureKind.face, 'Selfie', 'Selfie', true,
     );
-    if (selfie == null) return false;
+    if (selfie == null) return null;
     final frontPath = await _upload(front, 'identity_front');
     final backPath = await _upload(back, 'identity_back');
     final selfiePath = await _upload(selfie, 'face_selfie');
@@ -148,12 +149,12 @@ class PassengerIdentityService {
     return false;
   }
 
-  /// Días siguientes: solo la selfie de hoy.
-  Future<bool> submitSelfie(BuildContext context) async {
+  /// Días siguientes: solo la selfie de hoy. null = el pasajero salió sin terminar.
+  Future<bool?> submitSelfie(BuildContext context) async {
     final selfie = await capture(
       context, DriverCaptureKind.face, 'Selfie', 'Selfie', true,
     );
-    if (selfie == null) return false;
+    if (selfie == null) return null;
     final path = await _upload(selfie, 'face_selfie');
     if (path == null) return false;
     final res = await client.rpc('passenger_identity_selfie_v1', params: {'p_selfie': path});
@@ -176,7 +177,8 @@ class PassengerIdentityService {
 
 /// Pide el carnet y la selfie al pasajero antes de pedir un viaje, con el mismo flujo del conductor.
 /// Devuelve null cuando la función está apagada o no se pudo consultar (se sigue con el flujo de siempre),
-/// y true cuando el pasajero puede continuar. Nunca bloquea: si no completa o falla, también continúa.
+/// y true cuando puede continuar; false si salió sin completar (atrás, «Ahora no»): el viaje no se pide aún.
+/// Un fallo técnico nunca bloquea: continúa y queda para revisión.
 Future<bool?> ensurePassengerIdentity(
   BuildContext context, {
   PassengerIdentityService? service,
@@ -202,9 +204,11 @@ Future<bool?> ensurePassengerIdentity(
         isScrollControlled: true,
         builder: (_) => const _PassengerIdentityConsentSheet(),
       );
-      if (accepted != true || !context.mounted) return true;
+      // Si sale (Ahora no, atrás) no se salta la verificación: el viaje no se pide todavía.
+      if (accepted != true || !context.mounted) return false;
       final sent = await identity.submitIdentity(context);
-      if (!sent || !context.mounted) return true;
+      if (sent == null) return false;
+      if (sent == false || !context.mounted) return true;
       await showModalBottomSheet<void>(
         context: context,
         isDismissible: false,
@@ -213,7 +217,7 @@ Future<bool?> ensurePassengerIdentity(
       );
       return true;
     }
-    await identity.submitSelfie(context);
+    if (await identity.submitSelfie(context) == null) return false;
   } catch (error, stack) {
     debugPrint('Express passenger identity failed: $error\n$stack');
   }
