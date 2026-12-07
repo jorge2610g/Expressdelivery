@@ -9,6 +9,7 @@ import 'package:wakelock_plus/wakelock_plus.dart';
 
 import 'driver_navigation_core.dart';
 import 'map_provider.dart';
+import 'map_vehicle_heading.dart';
 
 const _expressBlue = Color(0xFF0B57D0);
 
@@ -383,37 +384,51 @@ class DriverNavFloatingButton extends StatelessWidget {
       );
 }
 
-/// Flecha azul del conductor mientras navega: gira hacia donde avanza
-/// (brújula; si no hay, el rumbo del GPS).
+/// Flecha azul del conductor mientras navega: gira hacia donde avanza.
+/// Gira siempre por el camino más corto (nunca da la vuelta larga al pasar de 359° a 1°).
 Marker driverNavArrowMarker({required LatLng point, required double degrees}) {
   return Marker(
     point: point,
     width: 56,
     height: 56,
-    child: IgnorePointer(
-      child: Center(
-        child: AnimatedRotation(
-          turns: degrees / 360,
-          duration: const Duration(milliseconds: 250),
-          child: Container(
-            width: 40,
-            height: 40,
-            decoration: BoxDecoration(
-              color: const Color(0xFF2F6BFF),
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 3),
-              boxShadow: const [
-                BoxShadow(blurRadius: 6, color: Colors.black45),
-              ],
-            ),
-            child: const Icon(
-              Icons.navigation_rounded,
-              color: Colors.white,
-              size: 24,
-            ),
-          ),
-        ),
-      ),
-    ),
+    child: IgnorePointer(child: Center(child: DriverNavArrow(degrees: degrees))),
   );
+}
+
+class DriverNavArrow extends StatefulWidget {
+  const DriverNavArrow({super.key, required this.degrees});
+
+  final double degrees;
+
+  @override
+  State<DriverNavArrow> createState() => _DriverNavArrowState();
+}
+
+class _DriverNavArrowState extends State<DriverNavArrow> {
+  late double _unwrapped = widget.degrees;
+
+  @override
+  void didUpdateWidget(DriverNavArrow old) {
+    super.didUpdateWidget(old);
+    _unwrapped = MapVehicleHeading.shortestTurn(_unwrapped, widget.degrees);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedRotation(
+      turns: _unwrapped / 360,
+      duration: const Duration(milliseconds: 250),
+      child: Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+          color: const Color(0xFF2F6BFF),
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white, width: 3),
+          boxShadow: const [BoxShadow(blurRadius: 6, color: Colors.black45)],
+        ),
+        child: const Icon(Icons.navigation_rounded, color: Colors.white, size: 24),
+      ),
+    );
+  }
 }

@@ -8,6 +8,9 @@ class MapVehicleHeading {
   LatLng? _anchor;
   double degrees = 0;
 
+  /// true cuando el rumbo viene del movimiento real (no es el 0 inicial).
+  bool hasCourse = false;
+
   double update(LatLng point, {double? reportedDegrees, double? speedMps}) {
     final valid =
         reportedDegrees != null &&
@@ -17,7 +20,10 @@ class MapVehicleHeading {
     final previous = _anchor;
     if (previous == null) {
       _anchor = point;
-      if (valid) degrees = reportedDegrees;
+      if (valid) {
+        degrees = reportedDegrees;
+        hasCourse = true;
+      }
       return degrees;
     }
     final moved = const Distance().as(LengthUnit.Meter, previous, point);
@@ -34,6 +40,7 @@ class MapVehicleHeading {
       return degrees;
     }
     degrees = valid ? reportedDegrees : bearing(previous, point);
+    hasCourse = true;
     _anchor = point;
     return degrees;
   }
