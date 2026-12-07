@@ -53,6 +53,7 @@ import 'driver_payment_qr.dart';
 import 'passenger_offer_backup_policy.dart';
 import 'passenger_read_fallback.dart';
 import 'passenger_verification_page.dart';
+import 'passenger_identity.dart';
 import 'express_journey_dialog.dart';
 import 'location_picker.dart';
 import 'social_links.dart';
@@ -6584,7 +6585,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     pickupGpsAddress: _pickupGpsAddress,
                     onPickup: _pickPickup,
                     onDestination: _pickDestination,
-                    onConfirmRoute: () {
+                    onConfirmRoute: () async {
+                      // Documento verificado antes de mostrar el precio; si falla, no se avanza.
+                      if (await ensurePassengerIdentity(context) == false) return;
+                      if (!mounted) return;
                       _confirmRoute();
                     },
                     onReviewRoute: () {
