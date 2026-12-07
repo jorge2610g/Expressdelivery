@@ -1,5 +1,5 @@
 -- Segunda oportunidad con la foto de perfil en la aprobación automática.
--- Si el carné y la licencia están bien y lo ÚNICO que falla es que no se vio una persona real o una cara
+-- Si el carné y la licencia están bien y lo ÚNICO que falla es el reconocimiento de una persona real o de una cara
 -- (razones face_unavailable / face_not_live con la prueba facial ya respondida), la primera vez NO se manda a
 -- revisión manual: la decisión queda en «photo_retry», la cuenta sigue pendiente y el conductor recibe un aviso
 -- para volver a cargar su foto de perfil. Si la foto nueva (distinta) vuelve a fallar, va a revisión manual como hoy.
@@ -153,7 +153,7 @@ begin
   v_scores := v_scores || jsonb_build_object('face_check_id', v_face.id);
 
   -- Segunda oportunidad: solo en modo real, con la prueba facial ya respondida (no por un fallo técnico), cuando lo
-  -- único que falla es que no se vio una persona o una cara, y solo si antes no se pidió ya otra foto distinta.
+  -- único que falla es el reconocimiento de una persona o de una cara, y solo si antes no se pidió ya otra foto distinta.
   if v_decision = 'manual_review' and v_mode = 'real' and v_face.id is not null
      and array_length(v_missing, 1) is null
      and v_reasons <@ array['face_unavailable', 'face_not_live']::text[] then
