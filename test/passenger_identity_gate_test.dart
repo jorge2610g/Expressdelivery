@@ -138,10 +138,21 @@ void main() {
     expect(find.byKey(const Key('passenger-identity-retry')), findsNothing);
   });
 
-  testWidgets('revisión manual: queda bloqueado', (tester) async {
-    final fake = _Fake([_s({'status': 'manual_review', 'needs_identity': false})]);
+  testWidgets('no hay revisión de administrador: un caso dudoso es un intento fallido', (tester) async {
+    final fake = _Fake([
+      _s({
+        'status': 'manual_review',
+        'needs_identity': false,
+        'reasons': ['face_mismatch'],
+        'attempts_left': 2,
+        'max_attempts': 3,
+      }),
+    ]);
     await _open(tester, fake, fake.states.first);
-    expect(find.text('Tu documento está en revisión'), findsOneWidget);
+    expect(find.text('Tu documento está en revisión'), findsNothing);
+    expect(find.text('No pudimos verificar tu documento'), findsOneWidget);
+    expect(find.text('Motivo: La cara de tu selfie no coincide con el carnet'), findsOneWidget);
+    expect(find.byKey(const Key('passenger-identity-retry')), findsOneWidget);
   });
 
   testWidgets('primera vez: pide aceptar y al enviar queda verificando', (tester) async {
@@ -165,6 +176,9 @@ void main() {
     expect(sql, contains("hint = 'passenger_identity_required'"));
     expect(sql, contains('create trigger a2_passenger_identity_guard'));
     expect(sql, contains('coalesce(new.merchant_courier, false)'));
+    final noReview = File('supabase/migrations/20261207240000_passenger_identity_no_manual_review.sql').readAsStringSync();
+    expect(noReview, contains("new.status := 'retry'"));
+    expect(noReview, contains('create trigger a0_passenger_identity_no_manual_review'));
     expect(sql, contains('passenger_identity_enabled_for_v1(new.passenger_id)'));
     expect(RegExp(r'add column.*enabled', caseSensitive: false).hasMatch(sql), isFalse);
   });

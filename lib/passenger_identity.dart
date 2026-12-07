@@ -78,6 +78,16 @@ String passengerIdentityReasonText(List<String> reasons) {
         return 'La foto no parece un carnet de identidad';
       case 'expired':
         return 'El carnet está vencido';
+      case 'face_mismatch':
+      case 'selfie_mismatch':
+        return 'La cara de tu selfie no coincide con el carnet';
+      case 'liveness_failed':
+      case 'selfie_liveness_failed':
+        return 'No pudimos confirmar que la selfie sea en vivo';
+      case 'country_unknown':
+        return 'No pudimos confirmar que el carnet sea boliviano';
+      case 'name_unreadable':
+        return 'No se lee bien el nombre del carnet';
     }
   }
   return 'No pudimos leer bien tu documento';
@@ -91,7 +101,7 @@ String passengerIdentityLockText(DateTime until, DateTime now) {
   return 'Podrás volver a probar ${sameDay ? 'hoy' : 'mañana'} a las $hh:$mm.';
 }
 
-enum PassengerIdentitySubmitStatus { sent, cancelled, failed, locked, inReview }
+enum PassengerIdentitySubmitStatus { sent, cancelled, failed, locked }
 
 class PassengerIdentitySubmitResult {
   const PassengerIdentitySubmitResult(this.status);
@@ -215,9 +225,6 @@ class PassengerIdentityService implements PassengerIdentityActions {
     if (res is Map && res['error'] == 'locked') {
       return const PassengerIdentitySubmitResult(PassengerIdentitySubmitStatus.locked);
     }
-    if (res is Map && res['error'] == 'in_review') {
-      return const PassengerIdentitySubmitResult(PassengerIdentitySubmitStatus.inReview);
-    }
     return failed;
   }
 
@@ -278,7 +285,7 @@ Future<bool?> ensurePassengerIdentity(
   return ok == true;
 }
 
-enum _GatePhase { consent, selfie, verifying, slow, success, failed, locked, inReview, sendError }
+enum _GatePhase { consent, selfie, verifying, slow, success, failed, locked, sendError }
 
 /// Pantalla que bloquea el pedido mientras se verifica el documento: verificando, verificado,
 /// no se pudo (con el motivo y los intentos), sin intentos (24 h) y en revisión.
@@ -323,12 +330,14 @@ class _PassengerIdentityGateSheetState extends State<PassengerIdentityGateSheet>
   }
 
   _GatePhase _phaseFor(PassengerIdentityState state) {
-    if (state.lockedAt(_now) && (state.needsIdentity || state.status == 'retry')) return _GatePhase.locked;
-    if (state.status == 'manual_review') return _GatePhase.inReview;
+    if (state.lockedAt(_now) && (state.needsIdentity || state.status == 'retry' || state.status == 'manual_review')) {
+      return _GatePhase.locked;
+    }
     if (state.checkPending || (state.status == 'pending' && !state.needsIdentity)) return _GatePhase.verifying;
     if (state.verified && !state.needsIdentity && !state.needsSelfie) return _GatePhase.success;
     if (state.needsSelfie) return _GatePhase.selfie;
-    if (state.status == 'retry') return _GatePhase.failed;
+    // Sin revisión de administrador: «manual_review» (de un servidor viejo) se trata como un intento fallido.
+    if (state.status == 'retry' || state.status == 'manual_review') return _GatePhase.failed;
     return _GatePhase.consent;
   }
 
@@ -384,7 +393,6 @@ class _PassengerIdentityGateSheetState extends State<PassengerIdentityGateSheet>
         _startPolling();
         return;
       case PassengerIdentitySubmitStatus.locked:
-      case PassengerIdentitySubmitStatus.inReview:
         await _refresh();
         return;
     }
@@ -551,14 +559,6 @@ class _PassengerIdentityGateSheetState extends State<PassengerIdentityGateSheet>
           attempts(),
           body('Intenta de nuevo en 24 horas.'),
           if (until != null) Text(passengerIdentityLockText(until, _now), textAlign: TextAlign.center),
-          button('Entendido', () => _close(false)),
-        ];
-      case _GatePhase.inReview:
-        key = 'passenger-identity-review';
-        children = [
-          icon(Icons.schedule_rounded, const Color(0xFF1565C0)),
-          title('Tu documento está en revisión'),
-          body('Un administrador lo revisa. Cuando lo aprueben podrás pedir viajes.'),
           button('Entendido', () => _close(false)),
         ];
       case _GatePhase.sendError:
