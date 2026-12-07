@@ -10343,6 +10343,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final currency =
         ride['currency']?.toString() ?? trip['currency']?.toString() ?? 'BOB';
     final fareLabel = _rideMoney(fare, currency);
+    final rainExtra = asDouble(ride['rain_surcharge']) ?? 0;
     final payment = ride['payment_method']?.toString() ?? 'cash';
     final isCash = payment == 'cash';
     final isDriverQr = payment == 'driver_qr';
@@ -10426,6 +10427,21 @@ class _DriverMapHomeState extends State<DriverMapHome>
                       ),
                     ),
                   ),
+                  if (rainExtra > 0 && fare > rainExtra) ...[
+                    const SizedBox(height: 8),
+                    Text(
+                      'Viaje ' + _rideMoney(fare - rainExtra, currency),
+                      style: const TextStyle(
+                          fontSize: 13, fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 6),
+                    RainSurchargeLine(
+                      key: const ValueKey('rain-surcharge-finish-line'),
+                      compact: true,
+                      text: 'Adicional por lluvia + ' +
+                          _rideMoney(rainExtra, currency),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   Text(
                     cashDetail ?? (isCash
@@ -20482,6 +20498,16 @@ class _PassengerSearchStatusCardState
                       const AlwaysStoppedAnimation<Color>(expressBlue),
                 ),
               ),
+              if ((asDouble(widget.ride['rain_surcharge']) ?? 0) > 0) ...[
+                const SizedBox(height: 8),
+                RainSurchargeLine(
+                  key: const ValueKey('rain-surcharge-search-line'),
+                  compact: true,
+                  text: 'Tu oferta incluye adicional por lluvia + ' +
+                      _rideMoney(asDouble(widget.ride['rain_surcharge']),
+                          widget.ride['currency']),
+                ),
+              ],
               if (widget.nearbyCount > 0) ...[
                 const SizedBox(height: 7),
                 Text(
@@ -22243,6 +22269,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
     final promotionCredit = asDouble(trip['promotion_credit_amount']) ?? 0;
     final currency =
         ride['currency']?.toString() ?? trip['currency']?.toString() ?? 'BOB';
+    final rainExtra = asDouble(ride['rain_surcharge']) ?? 0;
     final dark = _riderHomeDark(context);
     final primaryLabel = widget.primaryLabel;
     final onCancel = widget.onCancel;
@@ -22414,7 +22441,11 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      _rideMoney(passengerDue ?? fare, currency),
+                      _rideMoney(
+                          rainExtra > 0 && (passengerDue ?? fare) > rainExtra
+                              ? (passengerDue ?? fare) - rainExtra
+                              : (passengerDue ?? fare),
+                          currency),
                       style: const TextStyle(
                         color: expressBlue,
                         fontSize: 15,
@@ -22425,6 +22456,14 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                 ],
               ],
             ),
+            if (rainExtra > 0) ...[
+              const SizedBox(height: 8),
+              RainSurchargeLine(
+                key: const ValueKey('rain-surcharge-driver-trip-line'),
+                compact: true,
+                text: 'Adicional por lluvia + ' + _rideMoney(rainExtra, currency),
+              ),
+            ],
             if (status == 'emergency') ...[
               const SizedBox(height: 10),
               _SosPausedNotice(parcel: isParcel),
@@ -23200,6 +23239,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
     final promotionCredit = asDouble(trip['promotion_credit_amount']) ?? 0;
     final currency = fareRide['currency']?.toString() ??
         trip['currency']?.toString() ?? 'BOB';
+    final rainExtra = asDouble(fareRide['rain_surcharge']) ?? 0;
     final dark = _riderHomeDark(context);
     final beforeBoarding =
         ['driver_assigned', 'driver_arriving', 'driver_waiting']
@@ -23464,6 +23504,15 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
               ],
             ],
           ),
+          if (rainExtra > 0) ...[
+            const SizedBox(height: 8),
+            RainSurchargeLine(
+              key: const ValueKey('rain-surcharge-passenger-trip-line'),
+              compact: true,
+              text: 'Incluye adicional por lluvia + ' +
+                  _rideMoney(rainExtra, currency),
+            ),
+          ],
           const SizedBox(height: 10),
           Row(
             children: [
