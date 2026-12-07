@@ -11,16 +11,28 @@ void main() {
     expect(shouldShowRainNotice(rain, kTrinidadBeni), isTrue);
     expect(shouldShowRainNotice(soon, const LatLng(-14.85, -64.92)), isTrue);
     expect(shouldShowRainNotice(dry, kTrinidadBeni), isFalse);
-    expect(shouldShowRainNotice(rain, const LatLng(-20.2, -70.14)), isFalse); // Iquique
+    expect(
+      shouldShowRainNotice(rain, const LatLng(-20.2, -70.14)),
+      isFalse,
+    ); // Iquique
     expect(shouldShowRainNotice(rain, null), isFalse);
     expect(shouldShowRainNotice(null, kTrinidadBeni), isFalse);
   });
 
   test('lee la respuesta y los textos', () {
     expect(RainStatus.fromJson({'ok': false}), isNull);
-    final s = RainStatus.fromJson({'ok': true, 'raining_now': true, 'rain_soon': false})!;
+    final s = RainStatus.fromJson({
+      'ok': true,
+      'raining_now': true,
+      'rain_soon': false,
+    })!;
     expect(s.rainingNow, isTrue);
     expect(rainNoticeText(s, driver: true), contains('precaución'));
     expect(rainNoticeText(soon, driver: false), contains('pronto'));
+  });
+
+  test('línea del adicional sin precio por km', () {
+    expect(rainSurchargeLabel(1), 'Adicional por lluvia + Bs 1.00');
+    expect(rainSurchargeLabel(5.5), isNot(contains('km')));
   });
 }

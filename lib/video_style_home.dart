@@ -7953,6 +7953,7 @@ class _PassengerBottomPanel extends StatelessWidget {
 
     if (showRideChooser) {
       return _RideServiceChooserPanel(
+        pickup: pickup,
         service: data.service,
         zoneId: zoneId,
         serviceFares: serviceFares,
@@ -14861,6 +14862,7 @@ class _DriverRequestPopup extends StatelessWidget {
       fallback: 'Resolviendo ubicación…',
     );
     final fare = asDouble(ride['proposed_fare']) ?? 0;
+    final rainExtra = asDouble(ride['rain_surcharge']) ?? 0;
     // Cupón con precio fijo: el conductor solo acepta o rechaza, sin ofertas.
     final couponDiscount = asDouble(ride['benefit_discount_amount']) ?? 0;
     final sequentialFixed = ride['dispatch_style'] == 'sequential';
@@ -15076,11 +15078,39 @@ class _DriverRequestPopup extends StatelessWidget {
                                       : ride['service_mode'] == 'parcel'
                                           ? 'TARIFA DEL ENVÍO'
                                           : 'OFRECE',
-                          amount: _rideMoney(fare, ride['currency']),
+                          amount: _rideMoney(
+                              rainExtra > 0 && rainExtra < fare ? fare - rainExtra : fare,
+                              ride['currency']),
                           fixed: fixedCoupon || sequentialFixed,
                         ),
                       ],
                     ),
+                    if (rainExtra > 0) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        key: const ValueKey('rain-surcharge-offer-line'),
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE8F1FB),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(children: [
+                          const Icon(Icons.water_drop,
+                              size: 18, color: Color(0xFF1565C0)),
+                          const SizedBox(width: 8),
+                          Text(
+                            rainSurchargeLabel(rainExtra),
+                            style: const TextStyle(
+                              color: Color(0xFF0D3C73),
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13.5,
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ],
                     if (ride['queued_offer'] == true) ...[
                       const SizedBox(height: 8),
                       Container(
@@ -17069,6 +17099,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
   final double? routeDistanceKm;
   final int? routeDurationMinutes;
   final bool routing;
+  final PickedLocation? pickup;
   final bool quoting;
   final bool creating;
   final VoidCallback onReviewRoute;
@@ -17119,6 +17150,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
     required this.routeDistanceKm,
     required this.routeDurationMinutes,
     required this.routing,
+    this.pickup,
     required this.quoting,
     required this.creating,
     required this.onReviewRoute,
@@ -18530,6 +18562,16 @@ class _RideListCardState extends State<_RideListCard>
                       ),
                     ],
                   ),
+                  if (p.fareReady)
+                    RainSurchargeNotice(
+                      latitude: p.pickup?.latitude,
+                      longitude: p.pickup?.longitude,
+                      km: p.routeDistanceKm,
+                      baseFare: couponOffer
+                          ? p.fare - p.benefitCouponDiscount
+                          : p.fare,
+                      format: (v) => _rideMoney(v, p.currencyCode),
+                    ),
                   SizedBox(
                     width: double.infinity,
                     height: 52,
