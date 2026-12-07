@@ -9,6 +9,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 const LatLng kTrinidadBeni = LatLng(-14.8333, -64.9);
 const double kRainNoticeRadiusMeters = 40000;
 
+/// Iquique (solo pruebas): lluvia simulada para cuentas de Prueba.
+const LatLng kIquique = LatLng(-20.2141, -70.1524);
+
 class RainStatus {
   const RainStatus({required this.rainingNow, required this.rainSoon});
   final bool rainingNow;
@@ -45,6 +48,34 @@ class RainNoticeService {
   static final RainNoticeService instance = RainNoticeService._();
 
   final ValueNotifier<RainStatus?> status = ValueNotifier<RainStatus?>(null);
+
+  /// Lluvia simulada en Iquique (la base solo la confirma a cuentas de Prueba con el interruptor encendido).
+  final ValueNotifier<bool> simulated = ValueNotifier<bool>(false);
+  DateTime? _lastSim;
+
+  Future<void> refreshSimulation(LatLng? position) async {
+    if (position == null) return;
+    if (const Distance().as(LengthUnit.Meter, position, kIquique) >
+        kRainNoticeRadiusMeters) {
+      if (simulated.value) simulated.value = false;
+      return;
+    }
+    final last = _lastSim;
+    if (last != null &&
+        DateTime.now().difference(last) < const Duration(minutes: 2))
+      return;
+    _lastSim = DateTime.now();
+    try {
+      final res = await Supabase.instance.client.rpc(
+        'rain_simulation_iquique_v1',
+        params: {'p_lat': position.latitude, 'p_lng': position.longitude},
+      );
+      simulated.value = res == true;
+    } catch (_) {
+      simulated.value = false;
+    }
+  }
+
   DateTime? _lastFetch;
   bool _loading = false;
 
@@ -92,10 +123,19 @@ class _RainNoticeBannerState extends State<RainNoticeBanner> {
   void initState() {
     super.initState();
     unawaited(RainNoticeService.instance.refresh());
-    _timer = Timer.periodic(
-      const Duration(minutes: 10),
-      (_) => unawaited(RainNoticeService.instance.refresh()),
-    );
+    unawaited(RainNoticeService.instance.refreshSimulation(widget.position));
+    _timer = Timer.periodic(const Duration(minutes: 10), (_) {
+      unawaited(RainNoticeService.instance.refresh());
+      unawaited(RainNoticeService.instance.refreshSimulation(widget.position));
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant RainNoticeBanner old) {
+    super.didUpdateWidget(old);
+    if (old.position != widget.position) {
+      unawaited(RainNoticeService.instance.refreshSimulation(widget.position));
+    }
   }
 
   @override
@@ -106,10 +146,26 @@ class _RainNoticeBannerState extends State<RainNoticeBanner> {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<bool>(
+      valueListenable: RainNoticeService.instance.simulated,
+      builder: (context, simulated, _) => _build(context, simulated),
+    );
+  }
+
+  Widget _build(BuildContext context, bool simulated) {
     return ValueListenableBuilder<RainStatus?>(
       valueListenable: RainNoticeService.instance.status,
-      builder: (context, status, _) {
-        if (!shouldShowRainNotice(status, widget.position))
+      builder: (context, realStatus, _) {
+        final pos = widget.position;
+        final inIquique =
+            simulated &&
+            pos != null &&
+            const Distance().as(LengthUnit.Meter, pos, kIquique) <=
+                kRainNoticeRadiusMeters;
+        final status = inIquique
+            ? const RainStatus(rainingNow: true, rainSoon: true)
+            : realStatus;
+        if (!inIquique && !shouldShowRainNotice(status, widget.position))
           return const SizedBox.shrink();
         return Container(
           key: const Key('rain-notice'),
@@ -131,7 +187,9 @@ class _RainNoticeBannerState extends State<RainNoticeBanner> {
               const SizedBox(width: 8),
               Flexible(
                 child: Text(
-                  rainNoticeText(status!, driver: widget.driver),
+                  inIquique
+                      ? 'Está lloviendo en Iquique (lluvia simulada de prueba).'
+                      : rainNoticeText(status!, driver: widget.driver),
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
