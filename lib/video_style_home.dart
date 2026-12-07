@@ -23504,7 +23504,8 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
               ],
             ],
           ),
-          if (rainExtra > 0) ...[
+          if (rainExtra > 0 &&
+              !(fare != null && fare > 0 && (showPin || promotionCredit > 0))) ...[
             const SizedBox(height: 8),
             RainSurchargeLine(
               key: const ValueKey('rain-surcharge-passenger-trip-line'),
@@ -23642,6 +23643,15 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
                   style: TextStyle(color: _riderMuted(context), fontSize: 11, fontWeight: FontWeight.w700),
                 ),
               ),
+            if (rainExtra > 0) ...[
+              const SizedBox(height: 8),
+              RainSurchargeLine(
+                key: const ValueKey('rain-surcharge-passenger-price-line'),
+                compact: true,
+                text: 'Incluye adicional por lluvia + ' +
+                    _rideMoney(rainExtra, currency),
+              ),
+            ],
           ],
           const SizedBox(height: 13),
           Container(
