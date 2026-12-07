@@ -18326,8 +18326,12 @@ class _RideListCardState extends State<_RideListCard>
                   axisAlignment: -1,
                   child: tierRow(service),
                 ),
-        fixedOfferSwitch(),
-        if (modeUnknown)
+        SizeTransition(
+          sizeFactor: _curve,
+          axisAlignment: -1,
+          child: Column(children: [
+            fixedOfferSwitch(),
+            if (modeUnknown)
           const Padding(
             padding: EdgeInsets.only(top: 4, bottom: 8),
             child: _RideShimmer(height: 50, radius: 14),
@@ -18397,12 +18401,23 @@ class _RideListCardState extends State<_RideListCard>
                   )
                 : _unappliedCouponBanner(context, busy),
           ),
+          ]),
+        ),
       ],
     ];
 
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (p.fareReady)
+          RainSurchargeNotice(
+            latitude: p.pickup?.latitude,
+            longitude: p.pickup?.longitude,
+            km: p.routeDistanceKm,
+            baseFare:
+                couponOffer ? p.fare - p.benefitCouponDiscount : p.fare,
+            format: (v) => _rideMoney(v, p.currencyCode),
+          ),
         Align(
           alignment: Alignment.centerLeft,
           child: Padding(
@@ -18500,6 +18515,10 @@ class _RideListCardState extends State<_RideListCard>
                             'No se pudo calcular la tarifa · Reintentar'),
                       ),
                     ),
+                  SizeTransition(
+                    sizeFactor: _curve,
+                    axisAlignment: -1,
+                    child: Column(children: [
                   const SizedBox(height: 4),
                   Divider(
                     height: 1,
@@ -18564,20 +18583,8 @@ class _RideListCardState extends State<_RideListCard>
                       ),
                     ],
                   ),
-                  if (p.fareReady)
-                    SizeTransition(
-                      sizeFactor: _curve,
-                      axisAlignment: -1,
-                      child: RainSurchargeNotice(
-                      latitude: p.pickup?.latitude,
-                      longitude: p.pickup?.longitude,
-                      km: p.routeDistanceKm,
-                      baseFare: couponOffer
-                          ? p.fare - p.benefitCouponDiscount
-                          : p.fare,
-                      format: (v) => _rideMoney(v, p.currencyCode),
-                    ),
-                    ),
+                    ]),
+                  ),
                   SizedBox(
                     width: double.infinity,
                     height: 52,

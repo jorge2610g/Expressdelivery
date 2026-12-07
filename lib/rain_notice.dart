@@ -290,41 +290,35 @@ class _RainSurchargeNoticeState extends State<RainSurchargeNotice> {
   @override
   Widget build(BuildContext context) {
     if (_amount <= 0) return const SizedBox.shrink();
+    // Sin fondo: va sobre el mapa, junto a los km y minutos del viaje. El borde blanco suave la mantiene legible.
+    const shadow = [
+      Shadow(color: Colors.white, blurRadius: 4),
+      Shadow(color: Colors.white, blurRadius: 4),
+      Shadow(color: Colors.white, blurRadius: 8),
+    ];
     return Container(
       key: const Key('rain-surcharge-notice'),
       width: double.infinity,
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-      decoration: BoxDecoration(
-        color: const Color(0xFFE8F1FB),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Row(
+      padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.water_drop, size: 20, color: Color(0xFF1565C0)),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Está lloviendo: se suma un adicional por lluvia para el conductor',
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: Color(0xFF0D3C73),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                const SizedBox(height: 2),
-                Text(
-                  'Adicional por lluvia + ${widget.format(_amount)} · Total ${widget.format(widget.baseFare + _amount)}',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: Color(0xFF0D3C73),
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ],
+          const Text(
+            '💧 Está lloviendo: se suma un adicional por lluvia para el conductor',
+            style: TextStyle(
+              fontSize: 12.5,
+              color: Color(0xFF0B2A55),
+              fontWeight: FontWeight.w800,
+              shadows: shadow,
+            ),
+          ),
+          Text(
+            'Adicional por lluvia + ${widget.format(_amount)} · Total ${widget.format(widget.baseFare + _amount)}',
+            style: const TextStyle(
+              fontSize: 12.5,
+              color: Color(0xFF0B2A55),
+              fontWeight: FontWeight.w900,
+              shadows: shadow,
             ),
           ),
         ],
