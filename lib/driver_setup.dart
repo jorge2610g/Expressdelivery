@@ -760,36 +760,8 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     }
   }
 
-  Future<ImageSource?> _sourceSheet(String title) {
-    return showModalBottomSheet<ImageSource>(
-      context: context,
-      showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 6, 18, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 14),
-              ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.photo_camera_outlined)),
-                title: const Text('Tomar una foto'),
-                subtitle: const Text('Usar la cámara del teléfono'),
-                onTap: () => Navigator.pop(context, ImageSource.camera),
-              ),
-              ListTile(
-                leading: const CircleAvatar(child: Icon(Icons.photo_library_outlined)),
-                title: const Text('Elegir de la galería'),
-                subtitle: const Text('Seleccionar una imagen existente'),
-                onTap: () => Navigator.pop(context, ImageSource.gallery),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+  // Los documentos y la foto de perfil se toman en el momento con la cámara; no se sube desde la galería.
+  Future<ImageSource?> _sourceSheet(String title) async => ImageSource.camera;
 
   Future<void> _pickProfilePhoto() async {
     XFile? guidedPhoto;

@@ -26,6 +26,12 @@ class PassengerIdentityState {
     required this.needsIdentity,
     required this.needsSelfie,
     required this.verified,
+    this.status = 'none',
+    this.checkPending = false,
+    this.reasons = const <String>[],
+    this.attemptsLeft,
+    this.maxAttempts,
+    this.lockedUntil,
   });
 
   final bool enabled;
@@ -33,14 +39,70 @@ class PassengerIdentityState {
   final bool needsSelfie;
   final bool verified;
 
+  /// none, pending, retry, manual_review o approved.
+  final String status;
+  final bool checkPending;
+  final List<String> reasons;
+
+  /// Intentos que le quedan (null si el servidor aún no los informa).
+  final int? attemptsLeft;
+  final int? maxAttempts;
+  final DateTime? lockedUntil;
+
+  bool lockedAt(DateTime now) => lockedUntil != null && now.isBefore(lockedUntil!);
+
   factory PassengerIdentityState.fromJson(Map<dynamic, dynamic> json) {
+    final rawReasons = json['reasons'];
     return PassengerIdentityState(
       enabled: json['enabled'] == true,
       needsIdentity: json['needs_identity'] == true,
       needsSelfie: json['needs_selfie'] == true,
       verified: json['verified'] == true,
+      status: json['status']?.toString() ?? 'none',
+      checkPending: json['check_pending'] == true,
+      reasons: rawReasons is List ? rawReasons.map((e) => e.toString()).toList() : const <String>[],
+      attemptsLeft: (json['attempts_left'] as num?)?.toInt(),
+      maxAttempts: (json['max_attempts'] as num?)?.toInt(),
+      lockedUntil: DateTime.tryParse(json['locked_until']?.toString() ?? '')?.toLocal(),
     );
   }
+}
+
+/// Motivo del rechazo en palabras simples para el pasajero.
+String passengerIdentityReasonText(List<String> reasons) {
+  for (final reason in reasons) {
+    switch (reason) {
+      case 'not_bolivian':
+        return 'El carnet no es boliviano';
+      case 'not_identity_document':
+        return 'La foto no parece un carnet de identidad';
+      case 'expired':
+        return 'El carnet está vencido';
+    }
+  }
+  return 'No pudimos leer bien tu documento';
+}
+
+/// «Podrás volver a probar hoy a las 18:20» / «mañana a las 18:20».
+String passengerIdentityLockText(DateTime until, DateTime now) {
+  final hh = until.hour.toString().padLeft(2, '0');
+  final mm = until.minute.toString().padLeft(2, '0');
+  final sameDay = until.year == now.year && until.month == now.month && until.day == now.day;
+  return 'Podrás volver a probar ${sameDay ? 'hoy' : 'mañana'} a las $hh:$mm.';
+}
+
+enum PassengerIdentitySubmitStatus { sent, cancelled, failed, locked, inReview }
+
+class PassengerIdentitySubmitResult {
+  const PassengerIdentitySubmitResult(this.status);
+  final PassengerIdentitySubmitStatus status;
+}
+
+/// Lo que necesita la pantalla de verificación (el servicio real o uno de prueba).
+abstract class PassengerIdentityActions {
+  Future<PassengerIdentityState> fetchState();
+  Future<PassengerIdentitySubmitResult> submitIdentity(BuildContext context);
+  Future<bool?> submitSelfie(BuildContext context);
 }
 
 typedef PassengerIdentityCapture = Future<XFile?> Function(
@@ -80,7 +142,7 @@ Future<XFile?> capturePassengerPhoto(
   return pick(ImageSource.camera);
 }
 
-class PassengerIdentityService {
+class PassengerIdentityService implements PassengerIdentityActions {
   PassengerIdentityService(this.client, {PassengerIdentityCapture? capture})
       : capture = capture ?? capturePassengerPhoto;
 
@@ -89,6 +151,7 @@ class PassengerIdentityService {
 
   String get _userId => client.auth.currentUser?.id ?? '';
 
+  @override
   Future<PassengerIdentityState> fetchState() async {
     final raw = await client.rpc('passenger_identity_state_v1');
     if (raw is! Map) {
@@ -118,25 +181,27 @@ class PassengerIdentityService {
     return path;
   }
 
-  /// Primera vez: carnet (frente y reverso) y selfie. null = el pasajero salió sin terminar;
-  /// false = falló algo técnico; true = enviado.
-  Future<bool?> submitIdentity(BuildContext context) async {
+  /// Carnet (frente y reverso) y selfie, la primera vez o al reintentar.
+  @override
+  Future<PassengerIdentitySubmitResult> submitIdentity(BuildContext context) async {
+    const cancelled = PassengerIdentitySubmitResult(PassengerIdentitySubmitStatus.cancelled);
+    const failed = PassengerIdentitySubmitResult(PassengerIdentitySubmitStatus.failed);
     final front = await capture(
       context, DriverCaptureKind.documentFront, 'Frente del documento', 'Carnet de identidad', true,
     );
-    if (front == null || !context.mounted) return null;
+    if (front == null || !context.mounted) return cancelled;
     final back = await capture(
       context, DriverCaptureKind.documentBack, 'Reverso del documento', 'Carnet de identidad', false,
     );
-    if (back == null || !context.mounted) return null;
+    if (back == null || !context.mounted) return cancelled;
     final selfie = await capture(
       context, DriverCaptureKind.face, 'Selfie', 'Selfie', true,
     );
-    if (selfie == null) return null;
+    if (selfie == null) return cancelled;
     final frontPath = await _upload(front, 'identity_front');
     final backPath = await _upload(back, 'identity_back');
     final selfiePath = await _upload(selfie, 'face_selfie');
-    if (frontPath == null || backPath == null || selfiePath == null) return false;
+    if (frontPath == null || backPath == null || selfiePath == null) return failed;
     final res = await client.rpc('passenger_identity_submit_v1', params: {
       'p_front': frontPath,
       'p_back': backPath,
@@ -145,12 +210,19 @@ class PassengerIdentityService {
     });
     if (res is Map && res['ok'] == true) {
       kick('identity');
-      return true;
+      return const PassengerIdentitySubmitResult(PassengerIdentitySubmitStatus.sent);
     }
-    return false;
+    if (res is Map && res['error'] == 'locked') {
+      return const PassengerIdentitySubmitResult(PassengerIdentitySubmitStatus.locked);
+    }
+    if (res is Map && res['error'] == 'in_review') {
+      return const PassengerIdentitySubmitResult(PassengerIdentitySubmitStatus.inReview);
+    }
+    return failed;
   }
 
   /// Días siguientes: solo la selfie de hoy. null = el pasajero salió sin terminar.
+  @override
   Future<bool?> submitSelfie(BuildContext context) async {
     final selfie = await capture(
       context, DriverCaptureKind.face, 'Selfie', 'Selfie', true,
@@ -176,13 +248,12 @@ class PassengerIdentityService {
   }
 }
 
-/// Pide el carnet y la selfie al pasajero antes de pedir un viaje, con el mismo flujo del conductor.
-/// Devuelve null cuando la función está apagada o no se pudo consultar (se sigue con el flujo de siempre),
-/// y true cuando puede continuar; false si salió sin completar (atrás, «Ahora no»): el viaje no se pide aún.
-/// Un fallo técnico nunca bloquea: continúa y queda para revisión.
+/// Verificación del documento al confirmar la ruta (antes del precio). Devuelve null cuando la función
+/// está apagada o no se pudo consultar (se sigue sin bloquear), true si ya puede continuar y false si no
+/// pasó la verificación (atrás, error, bloqueo de 24 h o revisión): el viaje no se pide.
 Future<bool?> ensurePassengerIdentity(
   BuildContext context, {
-  PassengerIdentityService? service,
+  PassengerIdentityActions? service,
 }) async {
   final client = Supabase.instance.client;
   if (client.auth.currentUser == null) return null;
@@ -195,109 +266,54 @@ Future<bool?> ensurePassengerIdentity(
     return null;
   }
   if (!state.enabled) return null;
-  if (!state.needsIdentity && !state.needsSelfie) return true;
-  if (!context.mounted) return true;
-
-  try {
-    if (state.needsIdentity) {
-      final accepted = await showModalBottomSheet<bool>(
-        context: context,
-        isScrollControlled: true,
-        builder: (_) => const _PassengerIdentityConsentSheet(),
-      );
-      // Si sale (Ahora no, atrás) no se salta la verificación: el viaje no se pide todavía.
-      if (accepted != true || !context.mounted) return false;
-      final sent = await identity.submitIdentity(context);
-      if (sent == null) return false;
-      if (sent == false || !context.mounted) return true;
-      await showModalBottomSheet<void>(
-        context: context,
-        isDismissible: false,
-        enableDrag: false,
-        builder: (_) => _PassengerIdentityPendingSheet(service: identity),
-      );
-      return true;
-    }
-    if (await identity.submitSelfie(context) == null) return false;
-  } catch (error, stack) {
-    debugPrint('Express passenger identity failed: $error\n$stack');
-  }
-  return true;
+  if (state.verified && !state.needsIdentity && !state.needsSelfie) return true;
+  if (!context.mounted) return false;
+  final ok = await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    isDismissible: false,
+    enableDrag: false,
+    builder: (_) => PassengerIdentityGateSheet(service: identity, initial: state),
+  );
+  return ok == true;
 }
 
-class _PassengerIdentityConsentSheet extends StatelessWidget {
-  const _PassengerIdentityConsentSheet();
+enum _GatePhase { consent, selfie, verifying, slow, success, failed, locked, inReview, sendError }
+
+/// Pantalla que bloquea el pedido mientras se verifica el documento: verificando, verificado,
+/// no se pudo (con el motivo y los intentos), sin intentos (24 h) y en revisión.
+class PassengerIdentityGateSheet extends StatefulWidget {
+  const PassengerIdentityGateSheet({
+    super.key,
+    required this.service,
+    required this.initial,
+    this.pollInterval = const Duration(seconds: 2),
+    this.now,
+  });
+
+  final PassengerIdentityActions service;
+  final PassengerIdentityState initial;
+  final Duration pollInterval;
+  final DateTime Function()? now;
 
   @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
-        child: Column(
-          key: const Key('passenger-identity-consent'),
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(passengerIdentityTitle, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 10),
-            const Text(documentReviewConsentText),
-            const SizedBox(height: 8),
-            const Text(passengerIdentityExplainText),
-            const SizedBox(height: 8),
-            Text(passengerIdentityTermsText, style: text.bodySmall),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: const Text('Aceptar y continuar'),
-            ),
-            const SizedBox(height: 8),
-            OutlinedButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('Ahora no'),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
+  State<PassengerIdentityGateSheet> createState() => _PassengerIdentityGateSheetState();
 }
 
-/// Mientras el servidor revisa: si la verificación pasa sola se cierra y el viaje sigue; si no,
-/// el pasajero puede seguir con su viaje igual.
-class _PassengerIdentityPendingSheet extends StatefulWidget {
-  const _PassengerIdentityPendingSheet({required this.service});
-
-  final PassengerIdentityService service;
-
-  @override
-  State<_PassengerIdentityPendingSheet> createState() => _PassengerIdentityPendingSheetState();
-}
-
-class _PassengerIdentityPendingSheetState extends State<_PassengerIdentityPendingSheet> {
+class _PassengerIdentityGateSheetState extends State<PassengerIdentityGateSheet> {
+  late _GatePhase _phase;
+  late PassengerIdentityState _state = widget.initial;
   Timer? _timer;
   int _ticks = 0;
+  bool _selfieMode = false;
+
+  DateTime get _now => widget.now?.call() ?? DateTime.now();
 
   @override
   void initState() {
     super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 3), (_) => _poll());
-  }
-
-  Future<void> _poll() async {
-    _ticks++;
-    try {
-      final state = await widget.service.fetchState();
-      if (!mounted) return;
-      if (state.verified) {
-        _timer?.cancel();
-        Navigator.pop(context);
-        return;
-      }
-    } catch (_) {
-      // Sigue esperando; el botón deja continuar.
-    }
-    if (_ticks >= 10) _timer?.cancel();
+    _phase = _phaseFor(_state);
+    if (_phase == _GatePhase.verifying) _startPolling();
   }
 
   @override
@@ -306,26 +322,268 @@ class _PassengerIdentityPendingSheetState extends State<_PassengerIdentityPendin
     super.dispose();
   }
 
+  _GatePhase _phaseFor(PassengerIdentityState state) {
+    if (state.lockedAt(_now) && (state.needsIdentity || state.status == 'retry')) return _GatePhase.locked;
+    if (state.status == 'manual_review') return _GatePhase.inReview;
+    if (state.checkPending || (state.status == 'pending' && !state.needsIdentity)) return _GatePhase.verifying;
+    if (state.verified && !state.needsIdentity && !state.needsSelfie) return _GatePhase.success;
+    if (state.needsSelfie) return _GatePhase.selfie;
+    if (state.status == 'retry') return _GatePhase.failed;
+    return _GatePhase.consent;
+  }
+
+  void _startPolling() {
+    _timer?.cancel();
+    _ticks = 0;
+    _timer = Timer.periodic(widget.pollInterval, (_) => _poll());
+  }
+
+  Future<void> _poll() async {
+    _ticks++;
+    try {
+      final state = await widget.service.fetchState();
+      if (!mounted) return;
+      final next = _phaseFor(state);
+      if (next != _GatePhase.verifying) {
+        _timer?.cancel();
+        _show(state, next);
+        return;
+      }
+      _state = state;
+    } catch (_) {
+      // Sigue esperando.
+    }
+    if (_ticks >= 45 && mounted) {
+      _timer?.cancel();
+      setState(() => _phase = _GatePhase.slow);
+    }
+  }
+
+  void _show(PassengerIdentityState state, _GatePhase next) {
+    if (next == _GatePhase.success && _selfieMode) {
+      Navigator.pop(context, true);
+      return;
+    }
+    setState(() {
+      _state = state;
+      _phase = next;
+    });
+  }
+
+  Future<void> _capture() async {
+    final result = await widget.service.submitIdentity(context);
+    if (!mounted) return;
+    switch (result.status) {
+      case PassengerIdentitySubmitStatus.cancelled:
+        return;
+      case PassengerIdentitySubmitStatus.failed:
+        setState(() => _phase = _GatePhase.sendError);
+        return;
+      case PassengerIdentitySubmitStatus.sent:
+        setState(() => _phase = _GatePhase.verifying);
+        _startPolling();
+        return;
+      case PassengerIdentitySubmitStatus.locked:
+      case PassengerIdentitySubmitStatus.inReview:
+        await _refresh();
+        return;
+    }
+  }
+
+  Future<void> _takeSelfie() async {
+    _selfieMode = true;
+    final done = await widget.service.submitSelfie(context);
+    if (!mounted || done == null) return;
+    if (done == false) {
+      setState(() => _phase = _GatePhase.sendError);
+      return;
+    }
+    setState(() => _phase = _GatePhase.verifying);
+    _startPolling();
+  }
+
+  Future<void> _refresh() async {
+    try {
+      final state = await widget.service.fetchState();
+      if (!mounted) return;
+      _show(state, _phaseFor(state));
+    } catch (_) {
+      if (mounted) setState(() => _phase = _GatePhase.sendError);
+    }
+  }
+
+  void _close(bool ok) => Navigator.pop(context, ok);
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    Widget title(String value) => Text(
+          value,
+          textAlign: TextAlign.center,
+          style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+        );
+    Widget icon(IconData data, Color color) => Container(
+          width: 56,
+          height: 56,
+          margin: const EdgeInsets.only(bottom: 10),
+          decoration: BoxDecoration(color: color.withValues(alpha: .14), shape: BoxShape.circle),
+          child: Icon(data, color: color, size: 30),
+        );
+    Widget body(String value) => Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Text(value, textAlign: TextAlign.center),
+        );
+    Widget button(String label, VoidCallback onTap, {bool primary = true, Key? key}) => Padding(
+          padding: const EdgeInsets.only(top: 14),
+          child: SizedBox(
+            width: double.infinity,
+            child: primary
+                ? FilledButton(key: key, onPressed: onTap, child: Text(label))
+                : OutlinedButton(key: key, onPressed: onTap, child: Text(label)),
+          ),
+        );
+    Widget attempts() {
+      final max = _state.maxAttempts ?? 3;
+      final left = _state.attemptsLeft;
+      if (left == null) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Column(children: [
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            for (var i = 0; i < max; i++)
+              Container(
+                width: 26,
+                height: 8,
+                margin: const EdgeInsets.symmetric(horizontal: 3),
+                decoration: BoxDecoration(
+                  color: i < left ? const Color(0xFF1565C0) : const Color(0xFFD0D5DC),
+                  borderRadius: BorderRadius.circular(9),
+                ),
+              ),
+          ]),
+          const SizedBox(height: 8),
+          Text('Te quedan $left de $max intentos', style: const TextStyle(fontWeight: FontWeight.w800)),
+        ]),
+      );
+    }
+
+    final List<Widget> children;
+    final String key;
+    switch (_phase) {
+      case _GatePhase.consent:
+        key = 'passenger-identity-consent';
+        children = [
+          icon(Icons.badge_outlined, const Color(0xFF1565C0)),
+          title(passengerIdentityTitle),
+          body(documentReviewConsentText),
+          body(passengerIdentityExplainText),
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Text(passengerIdentityTermsText, textAlign: TextAlign.center, style: text.bodySmall),
+          ),
+          button('Aceptar y continuar', _capture),
+          button('Ahora no', () => _close(false), primary: false),
+        ];
+      case _GatePhase.selfie:
+        key = 'passenger-identity-selfie';
+        children = [
+          icon(Icons.face_retouching_natural, const Color(0xFF1565C0)),
+          title('Selfie de hoy'),
+          body('Para tu seguridad, toma una selfie rápida antes de pedir tu viaje.'),
+          button('Tomar selfie', _takeSelfie),
+          button('Ahora no', () => _close(false), primary: false),
+        ];
+      case _GatePhase.verifying:
+        key = 'passenger-identity-verifying';
+        children = [
+          icon(Icons.badge_outlined, const Color(0xFF1565C0)),
+          title('Estamos verificando tu documento'),
+          body('Esto toma unos segundos. No cierres la app.'),
+          const Padding(
+            padding: EdgeInsets.only(top: 14),
+            child: LinearProgressIndicator(minHeight: 6),
+          ),
+        ];
+      case _GatePhase.slow:
+        key = 'passenger-identity-slow';
+        children = [
+          icon(Icons.hourglass_bottom_rounded, const Color(0xFFEF6C00)),
+          title('Está tardando más de lo normal'),
+          body('Seguimos verificando tu documento. Vuelve a pedir tu viaje en unos minutos.'),
+          button('Entendido', () => _close(false)),
+        ];
+      case _GatePhase.success:
+        key = 'passenger-identity-success';
+        children = [
+          icon(Icons.check_circle_rounded, const Color(0xFF17A34A)),
+          title('Documento verificado exitosamente'),
+          body('Ya puedes pedir tu viaje.'),
+          button('Continuar con mi viaje', () => _close(true), key: const Key('passenger-identity-continue')),
+        ];
+      case _GatePhase.failed:
+        key = 'passenger-identity-failed';
+        children = [
+          icon(Icons.warning_amber_rounded, const Color(0xFFD92D20)),
+          title('No pudimos verificar tu documento'),
+          Container(
+            margin: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFDECEA),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(
+              'Motivo: ${passengerIdentityReasonText(_state.reasons)}',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFFB3261E), fontWeight: FontWeight.w800),
+            ),
+          ),
+          attempts(),
+          button('Volver a subir', _capture, key: const Key('passenger-identity-retry')),
+          button('Ahora no', () => _close(false), primary: false),
+        ];
+      case _GatePhase.locked:
+        key = 'passenger-identity-locked';
+        final until = _state.lockedUntil;
+        children = [
+          icon(Icons.hourglass_top_rounded, const Color(0xFFEF6C00)),
+          title('Llegaste al límite de intentos'),
+          attempts(),
+          body('Intenta de nuevo en 24 horas.'),
+          if (until != null) Text(passengerIdentityLockText(until, _now), textAlign: TextAlign.center),
+          button('Entendido', () => _close(false)),
+        ];
+      case _GatePhase.inReview:
+        key = 'passenger-identity-review';
+        children = [
+          icon(Icons.schedule_rounded, const Color(0xFF1565C0)),
+          title('Tu documento está en revisión'),
+          body('Un administrador lo revisa. Cuando lo aprueben podrás pedir viajes.'),
+          button('Entendido', () => _close(false)),
+        ];
+      case _GatePhase.sendError:
+        key = 'passenger-identity-send-error';
+        children = [
+          icon(Icons.cloud_off_rounded, const Color(0xFFD92D20)),
+          title('No se pudo enviar tu documento'),
+          body('Revisa tu conexión e intenta de nuevo.'),
+          button('Intentar de nuevo', () {
+            if (_selfieMode) {
+              _takeSelfie();
+            } else {
+              _capture();
+            }
+          }),
+          button('Ahora no', () => _close(false), primary: false),
+        ];
+    }
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(24, 24, 24, 16),
         child: Column(
-          key: const Key('passenger-identity-pending'),
+          key: Key(key),
           mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(documentReviewPendingTitle, style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-            const SizedBox(height: 10),
-            const Text(documentReviewPendingText),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: () => Navigator.pop(context),
-              child: const Text('Seguir con mi viaje'),
-            ),
-          ],
+          children: children,
         ),
       ),
     );
