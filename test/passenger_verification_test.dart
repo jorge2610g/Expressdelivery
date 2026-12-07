@@ -60,16 +60,12 @@ void main() {
     expect(state.pendingSteps, [PassengerVerificationStep.profilePhoto]);
   });
 
-  test('la foto de perfil se toma con la cámara, no de la galería', () {
+  test('todas las fotos del pasajero se toman con la cámara, sin galería', () {
     final page = File('lib/passenger_verification_page.dart').readAsStringSync();
-    expect(
-      page,
-      contains(
-        'step == PassengerVerificationStep.profilePhoto ||\n'
-        '            step == PassengerVerificationStep.faceSelfie\n'
-        '        ? ImageSource.camera',
-      ),
-    );
+    expect(page, contains('const source = ImageSource.camera;'));
+    expect(page, isNot(contains('ImageSource.gallery')));
+    final identity = File('lib/passenger_identity.dart').readAsStringSync();
+    expect(identity, contains('allowGallery: false'));
   });
 
   test('si la foto de perfil no es obligatoria, no aparece como pendiente', () {
