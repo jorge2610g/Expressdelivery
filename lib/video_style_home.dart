@@ -5385,7 +5385,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
   Future<void> _createServiceBody() async {
     if (_expressOfflineBlocked(context)) return;
-    if (!await ensurePassengerVerified(context)) return;
     if (serviceType == 'delivery' && (!parcelAvailable ||
         parcelSenderName.text.trim().isEmpty ||
         parcelSenderPhone.text.trim().isEmpty ||
@@ -5423,6 +5422,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       ),
     );
     if (confirmedPickup == null || !mounted) return;
+
+    // Último paso antes de buscar conductor: WhatsApp y documento verificados. Si no pasa, el viaje
+    // no se pide y el pasajero se queda en la pantalla del precio para reintentar.
+    if (!await ensurePassengerVerified(context)) return;
+    if (!mounted) return;
 
     final from = confirmedPickup;
     await _loadRideServices(
@@ -6585,12 +6589,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     pickupGpsAddress: _pickupGpsAddress,
                     onPickup: _pickPickup,
                     onDestination: _pickDestination,
-                    onConfirmRoute: () async {
-                      // Documento verificado antes de mostrar el precio; si falla, no se avanza.
-                      if (await ensurePassengerIdentity(context) == false) return;
-                      if (!mounted) return;
-                      _confirmRoute();
-                    },
+                    onConfirmRoute: _confirmRoute,
                     onReviewRoute: () {
                       setState(() {
                         routeConfirmed = false;
