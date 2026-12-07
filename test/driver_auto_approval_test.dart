@@ -70,8 +70,9 @@ void main() {
       expect(edge, contains('LUXAND_API_TOKEN'));
     });
 
-    test('sin cara en el carné no se gasta la segunda llamada y no se guardan fotos', () {
-      expect(edge, contains('if (docFace === false)'));
+    test('sin cara local se prueba con la foto entera y no se guardan fotos', () {
+      expect(edge, isNot(contains('if (docFace === false)')));
+      expect(edge, contains('foto entera'));
       expect(edge, isNot(contains('console.')));
       expect(edge, isNot(contains('.upload(')));
       expect(edge, isNot(contains('createSignedUrl')));

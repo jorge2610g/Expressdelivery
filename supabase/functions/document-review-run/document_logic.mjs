@@ -108,7 +108,7 @@ export function compareNumber(read, typedRaw, country) {
   return 'coincide';
 }
 
-const fold = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/[^A-Z ]/g, ' ');
+const fold = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z ]/g, ' ');
 
 export function compareName(readSurnames, readGiven, typedFullName) {
   const typed = typedFullName ? fold(typedFullName).split(/\s+/).filter((t) => t.length >= 3) : [];
