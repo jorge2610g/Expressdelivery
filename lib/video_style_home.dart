@@ -14282,14 +14282,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   ],
                 ),
               ),
-              Positioned(
-                top: MediaQuery.of(context).padding.top + 72,
-                left: 16,
-                right: 16,
-                child: IgnorePointer(
-                  child: Center(child: RainNoticeBanner(position: current, driver: true)),
-                ),
-              ),
               if (driverVectorMapTest)
                 Positioned(
                   left: 12,
@@ -14570,7 +14562,17 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                       onPressed: driverNav.toggleMute,
                                     ),
                                   ),
-                                const Spacer(),
+                                // Aviso de lluvia: abajo, al lado del botón de centrar el mapa.
+                                Expanded(
+                                  child: Align(
+                                    alignment: Alignment.bottomCenter,
+                                    child: RainNoticeBanner(
+                                      position: current,
+                                      driver: true,
+                                      margin: const EdgeInsets.symmetric(horizontal: 8),
+                                    ),
+                                  ),
+                                ),
                                 Column(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -15101,7 +15103,7 @@ class _DriverRequestPopup extends StatelessWidget {
                               size: 18, color: Color(0xFF1565C0)),
                           const SizedBox(width: 8),
                           Text(
-                            rainSurchargeLabel(rainExtra),
+                            'Adicional por lluvia + ' + _rideMoney(rainExtra, ride['currency']),
                             style: const TextStyle(
                               color: Color(0xFF0D3C73),
                               fontWeight: FontWeight.w900,
@@ -18563,7 +18565,10 @@ class _RideListCardState extends State<_RideListCard>
                     ],
                   ),
                   if (p.fareReady)
-                    RainSurchargeNotice(
+                    SizeTransition(
+                      sizeFactor: _curve,
+                      axisAlignment: -1,
+                      child: RainSurchargeNotice(
                       latitude: p.pickup?.latitude,
                       longitude: p.pickup?.longitude,
                       km: p.routeDistanceKm,
@@ -18571,6 +18576,7 @@ class _RideListCardState extends State<_RideListCard>
                           ? p.fare - p.benefitCouponDiscount
                           : p.fare,
                       format: (v) => _rideMoney(v, p.currencyCode),
+                    ),
                     ),
                   SizedBox(
                     width: double.infinity,
