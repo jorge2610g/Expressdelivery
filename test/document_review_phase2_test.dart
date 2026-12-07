@@ -162,6 +162,42 @@ void main() {
     });
   });
 
+  group('datos leídos para el panel', () {
+    final reads = File('supabase/migrations/20261207060000_document_review_read_data.sql').readAsStringSync();
+
+    test('tabla cerrada: sin permisos para anon ni authenticated y sin fotos ni nombres', () {
+      expect(reads, contains('alter table public.driver_document_reads enable row level security'));
+      expect(reads, contains('revoke all on public.driver_document_reads from public, anon, authenticated'));
+      expect(reads, isNot(contains('grant select on public.driver_document_reads')));
+      expect(reads, isNot(contains('full_name')));
+      expect(reads, isNot(contains('object_path text')));
+    });
+
+    test('guardar lo leído es solo del servidor y no pisa lo que ya hay', () {
+      expect(reads, contains('grant execute on function public.document_review_save_read_v1(uuid, jsonb) to service_role'));
+      expect(reads, contains('revoke all on function public.document_review_save_read_v1(uuid, jsonb) from public, anon, authenticated'));
+      expect(reads, contains('if d.expires_at is null and v_expiry is not null and v_expiry >= current_date'));
+      expect(reads, contains("nullif(trim(coalesce(license_number, '')), '') is null"));
+      expect(reads, contains('kind_mismatch'));
+      // el vencimiento nuevo cambia la firma: el trabajo la toma antes para no volver a leer la misma foto
+      expect(reads.indexOf('update public.document_review_jobs set signature = v_new_sig'),
+          lessThan(reads.indexOf('update public.driver_documents set expires_at')));
+      expect(reads, isNot(contains('updated_at =')));
+    });
+
+    test('la ficha del panel exige administrador y entorno', () {
+      expect(reads, contains('not public.is_admin()'));
+      expect(reads, contains('admin_assert_target_environment(p_user_id, p_channel)'));
+      expect(reads, contains('revoke all on function public.admin_driver_document_reads_v1(uuid, text) from public, anon'));
+    });
+
+    test('la función de borde guarda lo leído antes de cerrar y nunca lo escribe en logs', () {
+      expect(edge.indexOf('document_review_save_read_v1'), lessThan(edge.indexOf("'document_review_finish_v1'")));
+      expect(edge, contains('readNumberDisplay'));
+      expect(edge, isNot(contains('console.')));
+    });
+  });
+
   group('función de borde', () {
     test('copias idénticas del código compartido con el piloto', () {
       for (final f in ['document_logic.mjs', 'face_geometry.mjs']) {

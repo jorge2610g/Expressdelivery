@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import {
   documentKeys, rutCheckDigit, validateRut, normalizeReadNumber, compareNumber, compareName,
   compareDate, parseGeminiResponse, parseDocumentJson, estimateCostUsd, numberFingerprint,
-  typedKindFor, RESPONSE_SCHEMA, PROMPT,
+  typedKindFor, RESPONSE_SCHEMA, PROMPT, readNumberDisplay,
 } from '../supabase/functions/document-read-pilot/document_logic.mjs';
 
 const vectors = JSON.parse(readFileSync(new URL('./fixtures/document_number_vectors.json', import.meta.url)));
@@ -129,4 +129,14 @@ test('tipo tecleado y esquema', () => {
   assert.equal(typedKindFor('cedula_extranjero'), 'identity_card');
   assert.equal(typedKindFor('otro'), null);
   assert.equal(RESPONSE_SCHEMA.properties.country.enum.includes('UNKNOWN'), true);
+});
+
+test('número leído para el panel: Chile con guion, Bolivia con complemento, basura descartada', () => {
+  assert.equal(readNumberDisplay('12.345.678-5', null, 'CL'), '12345678-5');
+  assert.equal(readNumberDisplay('1234567', '1A', 'BO'), '1234567-1A');
+  assert.equal(readNumberDisplay('5432109', null, 'BO'), '5432109');
+  assert.equal(readNumberDisplay(' 5432109 ', '', 'BO'), '5432109');
+  assert.equal(readNumberDisplay('12', null, 'BO'), null);
+  assert.equal(readNumberDisplay(null, null, 'BO'), null);
+  assert.equal(readNumberDisplay('x'.repeat(40), null, 'OTHER'), null);
 });
