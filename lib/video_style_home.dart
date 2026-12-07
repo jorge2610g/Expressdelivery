@@ -91,6 +91,7 @@ import 'search_radar_marker.dart';
 import 'trip_whatsapp.dart';
 import 'queued_trip_ui.dart';
 import 'trip_payment_qr.dart';
+import 'rain_notice.dart';
 
 // Official Flutter panels reused by the public, backend-free presentation.
 part 'express_moto_demo_widgets.dart';
@@ -7394,6 +7395,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                               // Barra de la promoción de fidelidad, arriba de la
                               // tarjeta y sobre el mapa (interruptor del panel:
                               // app_settings.passenger_home_loyalty_bar_enabled).
+                              RainNoticeBanner(
+                                position: current,
+                                margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
+                              ),
                               const Padding(
                                   padding: EdgeInsets.fromLTRB(14, 0, 14, 8),
                                   child: _LoyaltyHomeBar(floating: true),
@@ -14274,6 +14279,14 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     if (markers.isNotEmpty) MarkerLayer(markers: markers),
                     const ExpressMapAttribution(),
                   ],
+                ),
+              ),
+              Positioned(
+                top: MediaQuery.of(context).padding.top + 72,
+                left: 16,
+                right: 16,
+                child: IgnorePointer(
+                  child: Center(child: RainNoticeBanner(position: current, driver: true)),
                 ),
               ),
               if (driverVectorMapTest)
