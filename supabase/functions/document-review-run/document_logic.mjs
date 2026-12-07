@@ -231,6 +231,15 @@ export function nameTokens(surnames, given) {
   return [...new Set(t)].sort();
 }
 
+// Nombre para mostrar tal como lo trae el carné: nombres + apellidos, en mayúscula inicial. null si no es usable.
+export function displayName(given, surnames) {
+  const clean = (v) => String(v ?? '').replace(/[^\p{L}\s'’-]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const words = `${clean(given)} ${clean(surnames)}`.trim().split(' ').filter((w) => w.length > 0);
+  if (words.length < 2) return null;
+  const out = words.map((w) => w.charAt(0).toLocaleUpperCase('es') + w.slice(1).toLocaleLowerCase('es')).join(' ');
+  return out.length >= 5 && out.length <= 120 ? out : null;
+}
+
 // Una huella HMAC-SHA256 por palabra, con el secreto del servidor. [] si falta el secreto.
 export async function nameFingerprints(tokens, pepper) {
   if (!pepper || !Array.isArray(tokens) || tokens.length === 0) return [];

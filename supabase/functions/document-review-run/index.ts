@@ -1,7 +1,7 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { MAX_BYTES, sniffImage, toBase64 } from './reader_images.ts';
 import {
-  compareName, compareNumber, estimateCostUsd, nameFingerprints, nameTokens, normalizeReadNumber, numberFingerprint,
+  compareName, compareNumber, displayName, estimateCostUsd, nameFingerprints, nameTokens, normalizeReadNumber, numberFingerprint,
   parseGeminiResponse, PROMPT, RESPONSE_SCHEMA,
 } from './document_logic.mjs';
 
@@ -126,6 +126,11 @@ async function processJob(admin: any, job: any, geminiKey: string, pepper: strin
         const hashes = await nameFingerprints(nameTokens(d.surnames, d.given_names), pepper);
         if (hashes.length > 0) await admin.rpc('document_review_set_names_v1', { p_job: job.job_id, p_hashes: hashes });
       } catch { /* la decisión automática pedirá revisión manual */ }
+      // Nombre tal como sale en el carné: la aprobación automática lo pone en la cuenta y lo borra de aquí.
+      try {
+        const shown = displayName(d.given_names, d.surnames);
+        if (shown) await admin.rpc('document_review_set_read_name_v1', { p_job: job.job_id, p_name: shown });
+      } catch { /* sin nombre no se cambia el de la cuenta */ }
     }
 
     const { data: fin, error } = await admin.rpc('document_review_finish_v1', {
