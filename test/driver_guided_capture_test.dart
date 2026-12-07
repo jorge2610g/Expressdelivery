@@ -50,6 +50,18 @@ class _FakeSession extends DriverCameraSession {
 
   bool disposed = false;
   int shots = 0;
+  int framed = 0;
+  Rect? lastFrame;
+
+  @override
+  Future<XFile?> captureFramed({
+    required Size stage,
+    required Rect frame,
+  }) {
+    framed++;
+    lastFrame = frame;
+    return capture();
+  }
 
   @override
   Widget buildPreview() => const ColoredBox(color: Colors.grey);
@@ -263,6 +275,8 @@ void main() {
       await tester.tap(find.byKey(const Key('driver-guided-shutter')));
       await tester.pumpAndSettle();
       expect(session.shots, 1);
+      expect(session.framed, 1, reason: 'el documento se recorta al marco');
+      expect(session.lastFrame!.isEmpty, isFalse);
       expect(session.disposed, isTrue, reason: 'la cámara se apaga al revisar');
 
       expect(find.text('¿Se lee todo?'), findsOneWidget);
@@ -314,13 +328,14 @@ void main() {
       tester,
     ) async {
       bool? frontAsked;
+      final session = _FakeSession(_jpg());
       await _open(
         tester,
         kind: DriverCaptureKind.face,
         onResult: (_) {},
         openCamera: ({required bool front}) async {
           frontAsked = front;
-          return _FakeSession(_jpg());
+          return session;
         },
       );
       expect(find.text('Prepárate para la cámara'), findsOneWidget);
@@ -332,6 +347,8 @@ void main() {
       await tester.tap(find.byKey(const Key('driver-guided-shutter')));
       await tester.pumpAndSettle();
       expect(find.text('¿Se ve bien tu cara?'), findsOneWidget);
+      expect(session.framed, 0, reason: 'la selfie no se recorta');
+      expect(session.shots, 1);
     });
 
     testWidgets('foto oscura: avisa y deja repetir o usar igual', (

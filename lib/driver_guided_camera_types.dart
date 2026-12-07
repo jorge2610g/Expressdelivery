@@ -11,6 +11,14 @@ abstract class DriverCameraSession {
   /// Saca la foto ya reducida (lado máximo y calidad acotados).
   Future<XFile?> capture();
 
+  /// Foto de un documento: solo la zona que quedó dentro del [frame] (en
+  /// coordenadas de [stage]) más un margen pequeño. Si no se puede calcular
+  /// con confianza, devuelve el fotograma completo como [capture].
+  Future<XFile?> captureFramed({
+    required Size stage,
+    required Rect frame,
+  }) => capture();
+
   /// Fotograma pequeño de la zona del marco para la ayuda en vivo. [stage] es
   /// el tamaño de la vista y [frame] el marco, ambos en pantalla. Nulo si no se
   /// puede leer. No sale del teléfono.

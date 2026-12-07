@@ -11,6 +11,7 @@ import 'package:flutter/widgets.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'driver_capture_analysis.dart';
+import 'driver_capture_crop.dart';
 import 'driver_guided_camera_types.dart';
 import 'driver_photo_upload.dart';
 
@@ -77,7 +78,24 @@ class _BrowserCameraSession extends DriverCameraSession {
   Widget buildPreview() => HtmlElementView(viewType: _viewType);
 
   @override
-  Future<XFile?> capture() async {
+  Future<XFile?> capture() => _grab(null);
+
+  @override
+  Future<XFile?> captureFramed({
+    required Size stage,
+    required Rect frame,
+  }) async {
+    // El recorte necesita el tamaño real del video: se espera igual que en
+    // capture() y, si no se puede calcular, queda el fotograma completo.
+    return _grab((video) => documentCropRect(
+      video: video,
+      stage: stage,
+      frame: frame,
+      mirrored: _front,
+    ));
+  }
+
+  Future<XFile?> _grab(Rect? Function(Size video)? crop) async {
     if (_closed) return null;
     for (
       var i = 0;
@@ -89,15 +107,30 @@ class _BrowserCameraSession extends DriverCameraSession {
     final width = _video.videoWidth;
     final height = _video.videoHeight;
     if (width == 0 || height == 0) return null;
+    Rect? region;
+    try {
+      region = crop?.call(Size(width.toDouble(), height.toDouble()));
+    } catch (_) {
+      region = null;
+    }
+    // Sin recorte, el fotograma completo.
+    final sx = region?.left ?? 0.0;
+    final sy = region?.top ?? 0.0;
+    final sw = region?.width ?? width.toDouble();
+    final sh = region?.height ?? height.toDouble();
     // Misma reducción que el selector: lado máximo y calidad acotados.
-    final scale = kDriverPhotoMaxSide / (width > height ? width : height);
+    final scale = kDriverPhotoMaxSide / (sw > sh ? sw : sh);
     final factor = scale < 1 ? scale : 1.0;
     final canvas = html.CanvasElement(
-      width: (width * factor).round(),
-      height: (height * factor).round(),
+      width: math.max(1, (sw * factor).round()),
+      height: math.max(1, (sh * factor).round()),
     );
-    canvas.context2D.drawImageScaled(
+    canvas.context2D.drawImageScaledFromSource(
       _video,
+      sx,
+      sy,
+      sw,
+      sh,
       0,
       0,
       canvas.width!,

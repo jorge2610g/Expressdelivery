@@ -303,7 +303,10 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
     setState(() => _shooting = true);
     XFile? file;
     try {
-      file = await session.capture();
+      // Documentos: solo lo que quedó dentro del marco. La selfie queda entera.
+      file = !_face && !_stageSize.isEmpty && !_frameRect.isEmpty
+          ? await session.captureFramed(stage: _stageSize, frame: _frameRect)
+          : await session.capture();
     } catch (_) {
       file = null;
     }
