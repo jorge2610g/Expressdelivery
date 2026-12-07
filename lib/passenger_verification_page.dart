@@ -31,36 +31,9 @@ class _PassengerVerificationPageState extends State<PassengerVerificationPage> {
 
   String get _userId => widget.service.client.auth.currentUser?.id ?? '';
 
-  Future<ImageSource?> _chooseSource() {
-    return showModalBottomSheet<ImageSource>(
-      context: context,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.photo_camera_outlined),
-              title: const Text('Tomar foto'),
-              onTap: () => Navigator.pop(sheetContext, ImageSource.camera),
-            ),
-            ListTile(
-              leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Elegir de la galería'),
-              onTap: () => Navigator.pop(sheetContext, ImageSource.gallery),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Future<void> _capture(PassengerVerificationStep step) async {
-    // Foto de perfil y selfie se toman en el momento, con la cámara.
-    final source = step == PassengerVerificationStep.profilePhoto ||
-            step == PassengerVerificationStep.faceSelfie
-        ? ImageSource.camera
-        : await _chooseSource();
-    if (source == null) return;
+    // Todas las fotos se toman en el momento, con la cámara (sin galería).
+    const source = ImageSource.camera;
 
     final file = await ImagePicker().pickImage(
       source: source,

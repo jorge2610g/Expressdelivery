@@ -73,6 +73,7 @@ Future<XFile?> showDriverGuidedCapture(
   required String subject,
   required Future<XFile?> Function(ImageSource source) pickFallback,
   bool showPrep = true,
+  bool allowGallery = true,
 }) {
   return Navigator.of(context).push<XFile>(
     MaterialPageRoute<XFile>(
@@ -83,6 +84,7 @@ Future<XFile?> showDriverGuidedCapture(
         subject: subject,
         pickFallback: pickFallback,
         showPrep: showPrep,
+        allowGallery: allowGallery,
       ),
     ),
   );
@@ -104,6 +106,7 @@ class DriverGuidedCapturePage extends StatefulWidget {
     required this.subject,
     required this.pickFallback,
     this.showPrep = true,
+    this.allowGallery = true,
     this.openCamera,
     this.brightnessOf,
     this.loadCascade,
@@ -124,6 +127,9 @@ class DriverGuidedCapturePage extends StatefulWidget {
 
   /// Si es falso, abre la cámara directo (por ejemplo al subir de nuevo).
   final bool showPrep;
+
+  /// Si es falso, no se ofrece elegir de la galería (el pasajero solo toma la foto en el momento).
+  final bool allowGallery;
 
   /// Solo para pruebas: reemplaza la cámara del navegador.
   final DriverCameraOpener? openCamera;
@@ -629,6 +635,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
+                  if (widget.allowGallery)
                   SizedBox(
                     width: 76,
                     child: Column(
@@ -648,7 +655,9 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                         ),
                       ],
                     ),
-                  ),
+                  )
+                  else
+                    const SizedBox(width: 76),
                   Semantics(
                     button: true,
                     label: 'Tomar foto',
