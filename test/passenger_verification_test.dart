@@ -138,7 +138,10 @@ void main() {
     expect(
       home,
       contains(
-        'if (_expressOfflineBlocked(context)) return;\n'
+        'if (confirmedPickup == null || !mounted) return;\n'
+        '\n'
+        '    // Último paso antes de buscar conductor: WhatsApp y documento verificados. Si no pasa, el viaje\n'
+        '    // no se pide y el pasajero se queda en la pantalla del precio para reintentar.\n'
         '    if (!await ensurePassengerVerified(context)) return;',
       ),
     );
