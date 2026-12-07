@@ -73,6 +73,7 @@ Future<XFile?> capturePassengerPhoto(
       title: title,
       subject: subject,
       showPrep: showPrep,
+      allowGallery: false,
       pickFallback: pick,
     );
   }
