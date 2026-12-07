@@ -1,3 +1,7 @@
+/// Aviso al conductor: qué viajes cuentan para los retos.
+const String kChallengeFixedPriceNote =
+    'Para los retos solo son válidos los viajes con precio fijo. Los viajes normales no cuentan.';
+
 /// Texto claro para el conductor cuando no puede inscribirse en un reto.
 /// Evita mostrar el error técnico (PostgrestException, código, detalles).
 String friendlyChallengeJoinError(Object error) {

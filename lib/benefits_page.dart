@@ -223,6 +223,12 @@ class _BenefitsPageState extends State<BenefitsPage> {
                       : _joiningChallengeId == item['id']?.toString() ? 'Inscribiendo…' : 'Inscribirme'),
                 ),
               ),
+              if (blockedBy == null) ...[
+                const SizedBox(height: 6),
+                Text(kChallengeFixedPriceNote,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 10, color: scheme.onSurfaceVariant)),
+              ],
               if (blockedBy != null) ...[
                 const SizedBox(height: 6),
                 Text('Estás inscrito en «$blockedBy». Los retos exclusivos no se combinan.',
@@ -501,6 +507,8 @@ class _BenefitsPageState extends State<BenefitsPage> {
                     child: Text(_joiningChallengeId == item['id']?.toString() ? 'Inscribiendo…' : 'Inscribirme'),
                   ),
                 ),
+                const SizedBox(height: 4),
+                Text(kChallengeFixedPriceNote, style: const TextStyle(fontSize: 11, color: Color(0xFF667085))),
               ],
               if (code != null && code.isNotEmpty) ...[
                 const SizedBox(height: 9),
@@ -522,7 +530,10 @@ class _BenefitsPageState extends State<BenefitsPage> {
       await _service.joinDriverChallenge(programId);
       if (!mounted) return;
       _refresh();
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Te inscribiste en el reto.')));
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        duration: Duration(seconds: 7),
+        content: Text('Te inscribiste en el reto. $kChallengeFixedPriceNote'),
+      ));
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyChallengeJoinError(error))));
