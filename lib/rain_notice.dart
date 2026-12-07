@@ -317,7 +317,7 @@ class _RainSurchargeNoticeState extends State<RainSurchargeNotice> {
                 ),
                 const SizedBox(height: 2),
                 Text(
-                  '${rainSurchargeLabel(_amount)} · Total ${widget.format(widget.baseFare + _amount)}',
+                  'Adicional por lluvia + ${widget.format(_amount)} · Total ${widget.format(widget.baseFare + _amount)}',
                   style: const TextStyle(
                     fontSize: 13,
                     color: Color(0xFF0D3C73),
