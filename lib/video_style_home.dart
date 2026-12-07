@@ -14094,8 +14094,13 @@ class _DriverMapHomeState extends State<DriverMapHome>
             );
 
             if (current != null) {
-              // La ruta azul solo se dibuja con Navegar (driverNav): sin Navegar el
-              // mapa muestra únicamente mi ubicación y el punto A o B.
+              // Raya azul del viaje (de mi ubicación al punto A o B), también sin Navegar.
+              _refreshDriverActiveRoadRoute(
+                trip['id'].toString(),
+                activeTripStatus,
+                current!,
+                activeTripTarget,
+              );
               final stageKey =
                   trip['id'].toString() + ':' + activeTripStatus.toString();
               if (driverMapTripStageKey != stageKey) {
@@ -14195,6 +14200,19 @@ class _DriverMapHomeState extends State<DriverMapHome>
                             )
                         ],
                       ),
+                    if (driverPopupJob == null &&
+                        activeTripTarget != null &&
+                        !driverNav.active &&
+                        driverActiveRoadRoute.length >= 2)
+                      PolylineLayer(
+                        polylines: [
+                          Polyline(
+                            points: driverActiveRoadRoute,
+                            strokeWidth: 5,
+                            color: expressBlue,
+                          ),
+                        ],
+                      ),
                     ListenableBuilder(
                       listenable: driverNav,
                       builder: (context, _) {
@@ -14237,15 +14255,16 @@ class _DriverMapHomeState extends State<DriverMapHome>
                             if (driverNav.active)
                               driverNavArrowMarker(
                                 point: point,
-                                degrees: compass ?? driverMapHeading.degrees,
+                                degrees: driverMapHeading.hasCourse
+                                    ? driverMapHeading.degrees
+                                    : (compass ?? 0),
                               )
                             else
                               mapMeDotMarker(
                                 point: point,
-                                headingDegrees: compass ??
-                                    (driverMapHeading.degrees != 0
-                                        ? driverMapHeading.degrees
-                                        : null),
+                                headingDegrees: driverMapHeading.hasCourse
+                                    ? driverMapHeading.degrees
+                                    : compass,
                               ),
                           ],
                         );
