@@ -73,7 +73,7 @@ Future<XFile?> showDriverGuidedCapture(
   required String subject,
   required Future<XFile?> Function(ImageSource source) pickFallback,
   bool showPrep = true,
-  bool allowGallery = true,
+  bool allowGallery = false,
 }) {
   return Navigator.of(context).push<XFile>(
     MaterialPageRoute<XFile>(
@@ -106,7 +106,7 @@ class DriverGuidedCapturePage extends StatefulWidget {
     required this.subject,
     required this.pickFallback,
     this.showPrep = true,
-    this.allowGallery = true,
+    this.allowGallery = false,
     this.openCamera,
     this.brightnessOf,
     this.loadCascade,

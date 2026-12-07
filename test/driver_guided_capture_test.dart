@@ -155,6 +155,7 @@ Future<void> _open(
   Future<double?> Function(Uint8List)? brightnessOf,
   Future<XFile?> Function(ImageSource)? pickFallback,
   bool showPrep = true,
+  bool allowGallery = false,
   Future<Float64List?> Function()? loadCascade,
   Size size = const Size(400, 800),
   double textScale = 1,
@@ -174,6 +175,7 @@ Future<void> _open(
                 final result = await Navigator.of(context).push<XFile>(
                   MaterialPageRoute<XFile>(
                     builder: (_) => DriverGuidedCapturePage(
+                      allowGallery: allowGallery,
                       kind: kind,
                       title: kind == DriverCaptureKind.face
                           ? 'Foto de perfil'
@@ -454,7 +456,23 @@ void main() {
       expect(picked, isTrue);
     });
 
-    testWidgets('la galería sigue disponible dentro de la cámara', (
+    testWidgets('por defecto no hay botón de galería: solo cámara', (
+      tester,
+    ) async {
+      final session = _FakeSession(_jpg());
+      await _open(
+        tester,
+        kind: DriverCaptureKind.documentFront,
+        showPrep: false,
+        onResult: (_) {},
+        openCamera: ({required bool front}) async => session,
+        pickFallback: (source) async => _jpg(4),
+      );
+      expect(find.byTooltip('Elegir de la galería'), findsNothing);
+      expect(find.text('Galería'), findsNothing);
+    });
+
+    testWidgets('la galería solo aparece si se permite expresamente', (
       tester,
     ) async {
       XFile? result;
@@ -464,6 +482,7 @@ void main() {
         tester,
         kind: DriverCaptureKind.documentFront,
         showPrep: false,
+        allowGallery: true,
         onResult: (r) => result = r,
         openCamera: ({required bool front}) async => session,
         pickFallback: (source) async {
