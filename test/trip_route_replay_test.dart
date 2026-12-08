@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:expressdelivery/express_account_pages.dart';
-import 'package:expressdelivery/video_style_home.dart';
 
 void main() {
   final route = <String, dynamic>{
@@ -30,33 +29,5 @@ void main() {
     expect(r['destination_latitude'], -20.2);
     expect(r['destination_longitude'], -70.1);
     expect(route['pickup_address'], 'Origen');
-  });
-
-  test('volver atrás descarta el origen precargado de Repetir viaje', () {
-    final replay = Object();
-    expect(
-      shouldKeepPickupOnBack(
-          pickupFromGps: false, pickup: replay, replayPickup: replay),
-      isFalse,
-    );
-  });
-
-  test('volver atrás conserva un origen elegido a mano', () {
-    final manual = Object();
-    expect(
-      shouldKeepPickupOnBack(
-          pickupFromGps: false, pickup: manual, replayPickup: Object()),
-      isTrue,
-    );
-    expect(
-      shouldKeepPickupOnBack(
-          pickupFromGps: false, pickup: manual, replayPickup: null),
-      isTrue,
-    );
-    expect(
-      shouldKeepPickupOnBack(
-          pickupFromGps: true, pickup: manual, replayPickup: null),
-      isFalse,
-    );
   });
 }

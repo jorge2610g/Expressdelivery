@@ -21,7 +21,7 @@ import 'dart:math' as math;
 import 'dart:ui' as dui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart' show Geolocator, Position;
 import 'package:image_picker/image_picker.dart';
@@ -84,7 +84,6 @@ import 'services/express_service.dart';
 import 'passenger_search_fare_step.dart';
 
 import 'call_preferences_page.dart';
-import 'driver_battery_notice.dart';
 import 'driver_permissions_page.dart';
 import 'call_overlay_sync.dart';
 import 'call_presence.dart';
@@ -1150,17 +1149,6 @@ EdgeInsets expressRouteFitPadding({
   return EdgeInsets.fromLTRB(side, top, side, bottom);
 }
 
-/// Al volver atrás en la solicitud, un origen elegido a mano se conserva,
-/// pero el que se precargó con «Repetir viaje» se descarta para que el
-/// inicio quede limpio y centrado en la ubicación actual.
-@visibleForTesting
-bool shouldKeepPickupOnBack({
-  required bool pickupFromGps,
-  required Object? pickup,
-  required Object? replayPickup,
-}) =>
-    !pickupFromGps && pickup != null && !identical(pickup, replayPickup);
-
 class PassengerMapHome extends StatefulWidget {
   final ExpressService service;
   final Map<String, dynamic>? initialState;
@@ -1271,8 +1259,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   // True while the origin is the automatic GPS point ("Mi ubicación actual").
   // That point must follow the fresh fix; a manually chosen origin never does.
   bool _pickupFromGps = false;
-  /// Origen precargado desde el historial; al volver atrás no se conserva.
-  PickedLocation? _replayPickup;
   // Calle y número del punto GPS (solo para mostrar; el origen sigue siendo
   // «Mi ubicación actual» con sus coordenadas).
   String? _pickupGpsAddress;
@@ -1567,7 +1553,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         longitude: initialLng,
       );
       _pickupFromGps = false;
-      if (widget.initialFromTripReplay) _replayPickup = pickup;
     }
     final destinationLat = widget.initialDestinationLatitude;
     final destinationLng = widget.initialDestinationLongitude;
@@ -3409,33 +3394,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   }
 
   void _backFromPassengerSetup() {
-    final keepManualPickup = shouldKeepPickupOnBack(
-      pickupFromGps: _pickupFromGps,
-      pickup: pickup,
-      replayPickup: _replayPickup,
-    );
-    _replayPickup = null;
-    if (keepManualPickup) {
-      final point = LatLng(pickup!.latitude, pickup!.longitude);
-      setState(() {
-        passengerFlowMinimized = _composingExtraTrip;
-        destination = null;
-        routeConfirmed = false;
-        scheduledFor = null;
-        routeDistanceKm = null;
-        routeDurationMinutes = null;
-        roadRoute = const [];
-        fareManuallyEdited = false;
-        fareQuote = const <String, dynamic>{};
-        ++fareQuoteEpoch;
-        quoting = false;
-      });
-      _movePassengerSheet(.42);
-      passengerMapZoom = 14.6;
-      _centerPassengerMap(point, passengerMapZoom);
-      return;
-    }
-
+    // El inicio muestra solo tu ubicación en tiempo real: al volver atrás se
+    // descarta cualquier origen elegido a mano o precargado (Repetir viaje).
     final point = current;
     setState(() {
       passengerFlowMinimized = _composingExtraTrip;
@@ -6955,7 +6915,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 ),
               ),
             );
-          } else if (pickup != null && !pickupNearMe) {
+          } else if (pickup != null &&
+              !pickupNearMe &&
+              (destination != null ||
+                  data?.openRide != null ||
+                  data?.activeTrip != null ||
+                  data?.activeDelivery != null)) {
+            // En el inicio solo se ve tu ubicación; el punto A aparece cuando
+            // hay ruta, precio o viaje.
             markers.add(
               mapPointMarker(
                 point: LatLng(pickup!.latitude, pickup!.longitude),
@@ -11884,8 +11851,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
       profile['online_status'] = wasOnline ? 'offline' : 'online';
       setState(() => busy = false);
       widget.onChanged();
-      // Primera vez En línea: guía para que Android no congele la ubicación.
-      if (!wasOnline) unawaited(showDriverBatteryNoticeOnce(context));
     } catch (e) {
       if (!mounted) return;
       setState(() => busy = false);

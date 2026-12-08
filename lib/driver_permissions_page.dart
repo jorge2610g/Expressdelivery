@@ -112,14 +112,6 @@ class _DriverPermissionsPageState extends State<DriverPermissionsPage>
     final notifications = await Permission.notification.status;
     final microphone = await Permission.microphone.status;
     final overlay = await isOverlayGranted();
-    // Android: la app está fuera de la lista de ahorro de batería (Sin restricciones).
-    var batteryUnrestricted = false;
-    if (android) {
-      try {
-        batteryUnrestricted =
-            await Permission.ignoreBatteryOptimizations.isGranted;
-      } catch (_) {}
-    }
     final bubbleOn =
         await DriverFloatingOfferSettings(accountId: widget.service.userId).isEnabled();
 
@@ -148,24 +140,6 @@ class _DriverPermissionsPageState extends State<DriverPermissionsPage>
           }
         },
       ),
-      if (android)
-        _ServiceStatus(
-          title: 'Ubicación en segundo plano y batería',
-          // Express no usa el permiso «Permitir siempre» (Google Play lo restringe):
-          // sigue la ubicación con un servicio visible con notificación. Lo que sí
-          // puede congelar el punto en el mapa es que la batería de Express esté
-          // restringida, así que eso es lo que se revisa.
-          active: gpsPermitted && batteryUnrestricted,
-          activeText:
-              'Todo listo. La ubicación sigue activa con la pantalla bloqueada y la batería de Express está «Sin restricciones».',
-          pendingText: !gpsPermitted
-              ? 'Pendiente. Primero permite la ubicación de Express (tarjeta de arriba).'
-              : 'Pendiente. Pon la batería de Express en «Sin restricciones» para que tu punto en el mapa no se congele al bloquear la pantalla.',
-          actionLabel: 'Abrir ajustes de Express',
-          onActivate: () async {
-            await openAppSettings();
-          },
-        ),
       _ServiceStatus(
         title: 'Notificaciones',
         active: notifications.isGranted,
