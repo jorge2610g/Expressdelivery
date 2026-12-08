@@ -1,5 +1,5 @@
 {
   "version_name": "1.6.9",
-  "build_number": 189,
-  "changelog": "Express 1.6.9 build 189 para Prueba interna. Incluye los cambios de la 188. Verificación de WhatsApp en la app: al pedir un viaje sin número verificado se pide el código por WhatsApp y el viaje continúa; el conductor verifica su WhatsApp para ponerse en línea; el cambio de número desde Editar perfil envía el código al número nuevo; límites de intentos y envíos para cuidar el costo. Solo Prueba interna; QA manual de dispositivo pendiente."
+  "build_number": 190,
+  "changelog": "Express 1.6.9 build 190 para Prueba interna. Incluye los cambios de la 189. Mapa vectorial en Android con el mismo interruptor del panel y la misma paleta oscura azul marino de la web; si el interruptor está apagado o falla, se usa el mapa de siempre. Recorte de la cara del carnet en varios tamaños para la verificación de identidad. Solo Prueba interna; QA manual de dispositivo pendiente."
 }
