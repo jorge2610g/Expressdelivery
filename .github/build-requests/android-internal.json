@@ -1,5 +1,5 @@
 {
   "version_name": "1.6.9",
-  "build_number": 193,
-  "changelog": "Express 1.6.9 build 193 para Prueba interna. Incluye los cambios de la 192. Captura guiada con marco para el carnet y la cara en Android (conductor y pasajero), el menú Vehículo y documentos abre la pantalla nueva, el inicio muestra solo tu ubicación y la brújula del teléfono funciona en Android. Solo Prueba interna; QA manual de dispositivo pendiente."
+  "build_number": 194,
+  "changelog": "Express 1.6.9 build 194 para Prueba interna. Incluye los cambios de la 193. La captura guiada de carnet, licencia y selfie recorta la foto al marco, igual que la web. Cada servicio puede mostrarse como «Muy pronto» por zona desde el panel. Solo Prueba interna; QA manual de dispositivo pendiente."
 }
