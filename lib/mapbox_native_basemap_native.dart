@@ -112,7 +112,7 @@ class _ExpressMapboxNativeBasemapState
             await p(id, 'line-color', '#34445a');
           }
         } else if (t == 'symbol') {
-          await p(id, 'text-color', '#a9b6c9');
+          await p(id, 'text-color', '#f2f5fa');
           await p(id, 'text-halo-color', '#1c2434');
         }
       }
