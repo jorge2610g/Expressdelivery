@@ -1825,6 +1825,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       List<Map<String, dynamic>> rows;
       List<Map<String, dynamic>> ridePaymentMethods =
           <Map<String, dynamic>>[];
+      // Servicios de la zona marcados «Muy pronto» desde el panel: se ven
+      // tachados y no se pueden pedir.
+      var soonRows = <Map<String, dynamic>>[];
       Map<String, dynamic>? zone;
       var outsideCoverage = false;
 
@@ -1839,6 +1842,18 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         zone = rawZone is Map
             ? Map<String, dynamic>.from(rawZone)
             : null;
+        final rawSoon = context['coming_soon'];
+        if (rawSoon is List) {
+          soonRows = [
+            for (final row in rawSoon.whereType<Map>())
+              <String, dynamic>{
+                ...Map<String, dynamic>.from(row),
+                'coming_soon': true,
+                'enabled': false,
+                'passenger_visible': true,
+              },
+          ];
+        }
         final rawServices = context['services'];
         rows = rawServices is List
             ? rawServices
@@ -1960,7 +1975,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
       var categoryChanged = false;
       setState(() {
-        rideServices = usableServices;
+        rideServices = [...usableServices, ...soonRows];
         parcelAvailable = canSendParcel;
         if (hasCoordinates && !canSendParcel && serviceType == 'delivery') {
           serviceType = 'ride';
@@ -5405,7 +5420,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
 
     final categoryStillAvailable = rideServices.any(
-      (service) => service['service_key']?.toString() == category,
+      (service) =>
+          service['service_key']?.toString() == category &&
+          service['coming_soon'] != true,
     );
     if (!categoryStillAvailable) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -17957,28 +17974,25 @@ class _RideListCardState extends State<_RideListCard>
 
 
     // ── Carrusel de tipos de servicio (app_settings.passenger_service_carousel_enabled) ──
+    // Los servicios «Muy pronto» (marcados en el panel, por zona) no se pueden
+    // pedir: sus grupos se ven tachados salvo que el grupo tenga otro servicio
+    // activo.
+    final soonServices =
+        listed.where((s) => s['coming_soon'] == true).toList();
+    final pickable = listed.where((s) => s['coming_soon'] != true).toList();
     final groupKeys = <String>[];
-    for (final s in listed) {
+    for (final s in pickable) {
       final g = _rideGroupKey(s);
       if (!groupKeys.contains(g)) groupKeys.add(g);
     }
     final currentGroup = _rideGroupKey(current);
-    final tiers = listed.where((s) => _rideGroupKey(s) == currentGroup).toList();
-    // Motocar «Muy pronto» (interruptor del panel): tarjeta tachada y sin
-    // poder pedirla mientras el servicio no exista en la zona.
-    final autoSoon =
-        p.settings['auto_coming_soon_enabled'] == true && currentGroup != 'auto';
-    final motocarSoon = p.settings['motocar_coming_soon_enabled'] == true &&
-        !groupKeys.contains('motocar') &&
-        currentGroup != 'motocar';
-    final soonGroups = <String>[
-      if (autoSoon) 'auto',
-      if (motocarSoon) 'motocar',
-    ];
-    final shownGroups = [
-      for (final g in groupKeys)
-        if (!(autoSoon && g == 'auto')) g,
-    ];
+    final tiers = pickable.where((s) => _rideGroupKey(s) == currentGroup).toList();
+    final soonGroups = <String>[];
+    for (final s in soonServices) {
+      final g = _rideGroupKey(s);
+      if (!groupKeys.contains(g) && !soonGroups.contains(g)) soonGroups.add(g);
+    }
+    final shownGroups = groupKeys;
 
     Widget carouselTabs() => SizedBox(
           height: 40,
@@ -18001,9 +18015,8 @@ class _RideListCardState extends State<_RideListCard>
                       ..hideCurrentSnackBar()
                       ..showSnackBar(
                         SnackBar(
-                          content: Text(soonGroup == 'auto'
-                              ? 'Auto llega muy pronto.'
-                              : 'Motocar llega muy pronto.'),
+                          content: Text(
+                              '${_rideGroupLabel(soonGroup)} llega muy pronto.'),
                           duration: const Duration(seconds: 2),
                         ),
                       ),
@@ -18986,6 +18999,7 @@ class _RideServiceSlots extends StatelessWidget {
     final visible = services
         .where((service) =>
             service['passenger_visible'] != false &&
+            service['coming_soon'] != true &&
             service['service_key']?.toString().isNotEmpty == true)
         .toList();
 
