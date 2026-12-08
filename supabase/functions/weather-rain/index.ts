@@ -14,7 +14,9 @@ const json = (body: unknown, status = 200) =>
 const LAT = -14.8333;
 const LON = -64.9;
 const CACHE_MS = 15 * 60 * 1000;
-const RAIN_MM = 0.2; // por hora: llovizna o más
+// Por hora. 0.2 mm es una llovizna casi imperceptible que el modelo pronostica casi cada tarde en el trópico
+// y daba «Está lloviendo» sin llover. Desde 1 mm/h ya es lluvia de verdad.
+const RAIN_MM = 1.0;
 
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
