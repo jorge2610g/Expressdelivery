@@ -14,6 +14,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'map_tile_handover.dart';
+import 'mapbox_native_basemap.dart';
 import 'vector_basemap.dart';
 import 'vector_tiles_layer.dart';
 
@@ -1577,6 +1578,11 @@ class ExpressBaseTileLayer extends StatelessWidget {
               ExpressMapProvider.useMapboxTiles.value &&
               ExpressMapProvider.publicTokenForVectorMap.isNotEmpty;
           if (!vector) return raster;
+          // Android: SDK oficial de Mapbox, igual que la web. Otros destinos
+          // nativos siguen con el paquete de teselas vectoriales.
+          if (expressMapboxNativeSupported) {
+            return _ExpressMapboxNativeLayer(dark: dark);
+          }
           return _ExpressNativeVectorScope(dark: dark, fallback: raster);
         },
       );
@@ -1589,6 +1595,43 @@ class ExpressBaseTileLayer extends StatelessWidget {
       builder: (context, vector, _) => vector
           ? const _ExpressVectorLayer()
           : _RasterTileLayer(tileBuilder: tileBuilder),
+    );
+  }
+}
+
+/// Mapa oficial de Mapbox (SDK nativo) detrás de flutter_map, con la cámara
+/// sincronizada. Va como hijo de FlutterMap, así que se redibuja con cada
+/// cambio de cámara, igual que el mapa vectorial de la web.
+class _ExpressMapboxNativeLayer extends StatefulWidget {
+  const _ExpressMapboxNativeLayer({required this.dark});
+
+  final bool dark;
+
+  @override
+  State<_ExpressMapboxNativeLayer> createState() =>
+      _ExpressMapboxNativeLayerState();
+}
+
+class _ExpressMapboxNativeLayerState extends State<_ExpressMapboxNativeLayer> {
+  @override
+  void initState() {
+    super.initState();
+    // Se ve la atribución de Mapbox de la propia app.
+    scheduleMicrotask(() {
+      ExpressMapProvider.attributionUsesMapbox.value = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final camera = MapCamera.of(context);
+    return ExpressMapboxNativeBasemap(
+      token: ExpressMapProvider.publicTokenForVectorMap,
+      dark: widget.dark,
+      latitude: camera.center.latitude,
+      longitude: camera.center.longitude,
+      zoom: camera.zoom,
+      rotation: camera.rotation,
     );
   }
 }

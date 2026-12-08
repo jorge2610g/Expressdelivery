@@ -901,6 +901,8 @@ jobs:
         shell: bash
         env:
           GOOGLE_AUTH_ENABLED: ${{ vars.EXPRESS_GOOGLE_AUTH_ENABLED }}
+          # Llave de descarga del SDK de Mapbox (solo para compilar; no entra a la app).
+          SDK_REGISTRY_TOKEN: ${{ secrets.MAPBOX_DOWNLOADS_TOKEN }}
         run: |
           set -euo pipefail
           FIREBASE_API_KEY="$BUILD_FIREBASE_API_KEY"
@@ -917,6 +919,8 @@ jobs:
         shell: bash
         env:
           GOOGLE_AUTH_ENABLED: ${{ vars.EXPRESS_GOOGLE_AUTH_ENABLED }}
+          # Llave de descarga del SDK de Mapbox (solo para compilar; no entra a la app).
+          SDK_REGISTRY_TOKEN: ${{ secrets.MAPBOX_DOWNLOADS_TOKEN }}
         run: |
           set -euo pipefail
           FIREBASE_API_KEY="$BUILD_FIREBASE_API_KEY"
