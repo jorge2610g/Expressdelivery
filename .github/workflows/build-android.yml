@@ -465,6 +465,7 @@ jobs:
           marker = '<manifest xmlns:android="http://schemas.android.com/apk/res/android">'
           permissions = """<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
               <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.CAMERA" />
               <uses-permission android:name="android.permission.RECORD_AUDIO" />
               <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
               <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
@@ -479,6 +480,7 @@ jobs:
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
               <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+              <uses-feature android:name="android.hardware.camera" android:required="false" />
               <uses-feature android:name="android.hardware.wifi" android:required="false" tools:node="replace" />"""
           if marker in s:
               s = s.replace(marker, permissions, 1)

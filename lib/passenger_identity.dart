@@ -157,18 +157,15 @@ Future<XFile?> capturePassengerPhoto(
     source: source,
     frontCamera: kind == DriverCaptureKind.face,
   );
-  if (kIsWeb) {
-    return showDriverGuidedCapture(
-      context,
-      kind: kind,
-      title: title,
-      subject: subject,
-      showPrep: showPrep,
-      allowGallery: false,
-      pickFallback: pick,
-    );
-  }
-  return pick(ImageSource.camera);
+  return showDriverGuidedCapture(
+    context,
+    kind: kind,
+    title: title,
+    subject: subject,
+    showPrep: showPrep,
+    allowGallery: false,
+    pickFallback: pick,
+  );
 }
 
 class PassengerIdentityService implements PassengerIdentityActions {

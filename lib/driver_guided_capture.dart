@@ -10,7 +10,8 @@ import 'driver_capture_analysis.dart';
 import 'driver_face_cascade.dart';
 import 'driver_face_detector.dart';
 import 'driver_guided_camera_stub.dart'
-    if (dart.library.html) 'driver_guided_camera_web.dart';
+    if (dart.library.html) 'driver_guided_camera_web.dart'
+    if (dart.library.io) 'driver_guided_camera_native.dart';
 import 'driver_guided_camera_types.dart';
 
 export 'driver_guided_camera_types.dart';
