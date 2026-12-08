@@ -764,26 +764,20 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   Future<ImageSource?> _sourceSheet(String title) async => ImageSource.camera;
 
   Future<void> _pickProfilePhoto() async {
-    XFile? guidedPhoto;
-    ImageSource? source;
-    if (kIsWeb) {
-      guidedPhoto = await _guidedCaptureFor(
-        slot: 'profile',
-        label: 'Foto de perfil',
-        identity: true,
-        hasBack: false,
-        hasPhoto: profilePhotoPath?.isNotEmpty == true,
-      );
-      if (guidedPhoto == null) return;
-    } else {
-      source = await _sourceSheet('Foto de perfil');
-      if (source == null) return;
-    }
+    // La foto se toma con la captura guiada (cámara con marco y revisión), en
+    // la web y en la app.
+    final guidedPhoto = await _guidedCaptureFor(
+      slot: 'profile',
+      label: 'Foto de perfil',
+      identity: true,
+      hasBack: false,
+      hasPhoto: profilePhotoPath?.isNotEmpty == true,
+    );
+    if (guidedPhoto == null) return;
     setState(() => saving = true);
     try {
-      final path = guidedPhoto != null
-          ? await _uploadPicked(guidedPhoto, folder: 'profile', slot: 'profile')
-          : await _pickAndUpload(folder: 'profile', slot: 'profile', source: source!);
+      final path =
+          await _uploadPicked(guidedPhoto, folder: 'profile', slot: 'profile');
       if (path != null && mounted) {
         setState(() => profilePhotoPath = path);
         _flushDraft();
@@ -896,38 +890,22 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     final faceSlot = slot == 'selfie' && _identityRequirement(requirement);
     final draft = _documents.putIfAbsent(id, () => _DocumentDraft(id));
 
-    // En la web la foto se toma con la captura guiada (cámara con marco y
-    // revisión). La galería sigue disponible dentro del mismo flujo.
-    XFile? guidedPhoto;
-    ImageSource? source;
-    if (kIsWeb) {
-      guidedPhoto = await _guidedCapture(requirement, slot, draft);
-      if (guidedPhoto == null) return;
-    } else {
-      source = await _sourceSheet(_text(requirement['label'], 'Documento'));
-      if (source == null) return;
-    }
+    // La foto se toma con la captura guiada (cámara con marco y revisión), en
+    // la web y en la app.
+    final guidedPhoto = await _guidedCapture(requirement, slot, draft);
+    if (guidedPhoto == null) return;
 
     setState(() => saving = true);
     try {
       String? mirror;
-      final path = guidedPhoto != null
-          ? await _uploadPicked(
-              guidedPhoto,
-              folder: 'documents/$id',
-              slot: slot,
-              mirrorFolder: faceSlot ? 'profile' : null,
-              mirrorSlot: faceSlot ? 'profile' : null,
-              onMirror: faceSlot ? (value) => mirror = value : null,
-            )
-          : await _pickAndUpload(
-              folder: 'documents/' + id,
-              slot: slot,
-              source: source!,
-              mirrorFolder: faceSlot ? 'profile' : null,
-              mirrorSlot: faceSlot ? 'profile' : null,
-              onMirror: faceSlot ? (value) => mirror = value : null,
-            );
+      final path = await _uploadPicked(
+        guidedPhoto,
+        folder: 'documents/$id',
+        slot: slot,
+        mirrorFolder: faceSlot ? 'profile' : null,
+        mirrorSlot: faceSlot ? 'profile' : null,
+        onMirror: faceSlot ? (value) => mirror = value : null,
+      );
       if (path == null) return;
       setState(() {
         if (slot == 'front') draft.frontPath = path;
@@ -1382,16 +1360,9 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         initialFrontPath: draft.frontPath,
         initialBackPath: draft.backPath,
         initialSelfiePath: draft.selfiePath,
-        // En la web la captura guiada no tiene límite de tiempo.
-        captureTimeout: kIsWeb ? null : const Duration(seconds: 60),
+        // La captura guiada no tiene límite de tiempo.
+        captureTimeout: null,
         uploadCameraPhoto: (slot) async {
-          if (!kIsWeb) {
-            return _pickAndUpload(
-              folder: 'documents/$id',
-              slot: slot,
-              source: ImageSource.camera,
-            );
-          }
           final path = slot == 'front'
               ? draft.frontPath
               : slot == 'back'
