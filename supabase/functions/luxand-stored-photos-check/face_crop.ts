@@ -58,11 +58,25 @@ export async function loadCascade(): Promise<Float64Array | null> {
 }
 
 // Busca la cara más probable. Devuelve su rectángulo en la foto ya girada `rot` (tamaño completo).
-// Primera pasada rápida; si no halla nada, una segunda más fina (copia más grande, pasos más cortos y
-// aceptando un solo acierto), para la foto pequeña de un carnet boliviano. Ambas con tope de tiempo
-// (límite de CPU de la función). Un recorte equivocado no aprueba a nadie: la similitud decide después.
+// Se prueban varios tamaños de trabajo: el detector (Haar) es sensible a la escala y la cara pequeña de un
+// carnet sostenido en la mano se le escapa en un tamaño y aparece en otro. Se corta en cuanto una pasada
+// halla una cara con 2 o más aciertos; si solo hubo hallazgos dudosos (1 acierto) se usa el mejor al final.
+// Todo con tope de tiempo (límite de CPU de la función). Un recorte equivocado no aprueba a nadie: la
+// similitud decide después.
+const FIRST_PASS = { stepSize: 2, scaleFactor: 1.25 };
+const FINE_PASS = { stepSize: 1.5, scaleFactor: 1.15, minNeighbors: 1, maxWindows: 500_000 };
+const SCALE_PASSES: { side: number; opts: Record<string, number> }[] = [
+  { side: 640, opts: FIRST_PASS },
+  { side: 560, opts: FINE_PASS },
+  { side: 480, opts: FINE_PASS },
+  { side: 800, opts: FIRST_PASS },
+  { side: 400, opts: FINE_PASS },
+  { side: FINE_SIDE, opts: FINE_PASS },
+];
+
 export function findDocumentFace(p: Prepared, cascade: Float64Array, budgetMs = 450): Found | null {
   const started = Date.now();
+  let weak: Found | null = null;
   const scan = (workSide: number, rotations: number[], opts: Record<string, number>, until: number): Found | null => {
     const f = Math.min(1, workSide / Math.max(p.width, p.height));
     const work = f < 1 ? p.img.clone().resize(Math.max(1, Math.round(p.width * f)), Math.max(1, Math.round(p.height * f))) : p.img;
@@ -74,18 +88,26 @@ export function findDocumentFace(p: Prepared, cascade: Float64Array, budgetMs = 
       faces.sort((a: any, b: any) => b.total * b.width - a.total * a.width);
       const best = faces[0];
       const k = 1 / f;
-      return {
+      const found: Found = {
         rot,
         neighbors: best.total,
         face: { left: best.x * k, top: best.y * k, right: (best.x + best.width) * k, bottom: (best.y + best.height) * k },
       };
+      if (best.total >= 2) return found;
+      if (!weak || found.neighbors > weak.neighbors) weak = found;
     }
     return null;
   };
-  const first = scan(WORK_SIDE, ROTATIONS, { stepSize: 2, scaleFactor: 1.25 }, budgetMs);
+  // Primera pasada: el carnet derecho y girado (fotos de lado).
+  const first = scan(WORK_SIDE, ROTATIONS, FIRST_PASS, budgetMs);
   if (first) return first;
-  if (Date.now() - started > budgetMs) return null;
-  return scan(FINE_SIDE, FINE_ROTATIONS, { stepSize: 1.5, scaleFactor: 1.15, minNeighbors: 1, maxWindows: 500_000 }, budgetMs * 2);
+  // Siguientes: derecho, en otros tamaños.
+  for (const pass of SCALE_PASSES) {
+    if (Date.now() - started > budgetMs * 2) break;
+    const hit = scan(pass.side, FINE_ROTATIONS, pass.opts, budgetMs * 2);
+    if (hit) return hit;
+  }
+  return weak;
 }
 
 export type Cropped = { jpeg: Uint8Array; cropped: boolean; rot: number; box: { x: number; y: number; w: number; h: number }; out: { w: number; h: number } };
