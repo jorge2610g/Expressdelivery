@@ -102,4 +102,28 @@ void main() {
     ]);
     expect(r.exitCode, 0, reason: '${r.stdout}\n${r.stderr}');
   });
+
+  test('el recorte prueba varios tamaños y las 4 funciones usan la misma copia', () {
+    expect(crop, contains('SCALE_PASSES'));
+    expect(crop, contains('side: 560'));
+    for (final fn in ['passenger-identity-run', 'driver-auto-approval-run']) {
+      for (final f in ['face_crop.ts', 'face_geometry.mjs', 'face_detector.mjs']) {
+        expect(
+          File('supabase/functions/$fn/$f').readAsStringSync(),
+          File('$fnA/$f').readAsStringSync(),
+          reason: '$fn/$f',
+        );
+      }
+    }
+  });
+
+  test('el conductor tiene 3 intentos con las fotos antes de la revisión manual', () {
+    final sql = File(
+      'supabase/migrations/20261208130000_driver_photo_retry_three_attempts.sql',
+    ).readAsStringSync();
+    expect(sql, contains('v_prior_retries < 3'));
+    expect(sql, contains("'face_low_similarity'"));
+    expect(sql, contains("'face_no_face_in_document'"));
+    expect(sql, isNot(contains('create table')));
+  });
 }
