@@ -5418,15 +5418,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     final confirmedPickup = await Navigator.push<PickedLocation>(
       context,
       MaterialPageRoute(
-        builder: (_) => PickupConfirmationPage(initial: originalPickup),
+        builder: (_) => PickupConfirmationPage(
+          initial: originalPickup,
+          beforeConfirm: ensurePassengerVerified,
+        ),
       ),
     );
     if (confirmedPickup == null || !mounted) return;
-
-    // Último paso antes de buscar conductor: WhatsApp y documento verificados. Si no pasa, el viaje
-    // no se pide y el pasajero se queda en la pantalla del precio para reintentar.
-    if (!await ensurePassengerVerified(context)) return;
-    if (!mounted) return;
 
     final from = confirmedPickup;
     await _loadRideServices(

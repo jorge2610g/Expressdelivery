@@ -1309,9 +1309,14 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
 class PickupConfirmationPage extends StatefulWidget {
   final PickedLocation initial;
 
+  /// Último paso antes de buscar conductor (p. ej. verificar el documento). Si devuelve false, el
+  /// pasajero se queda en esta pantalla.
+  final Future<bool> Function(BuildContext context)? beforeConfirm;
+
   const PickupConfirmationPage({
     super.key,
     required this.initial,
+    this.beforeConfirm,
   });
 
   @override
@@ -1907,7 +1912,12 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                         child: FilledButton(
                           onPressed: pickupMapMoving || resolvingPickup
                               ? null
-                              : () => Navigator.pop(context, pickup),
+                              : () async {
+                                  final check = widget.beforeConfirm;
+                                  if (check != null && !await check(context)) return;
+                                  if (!context.mounted) return;
+                                  Navigator.pop(context, pickup);
+                                },
                           style: FilledButton.styleFrom(
                             backgroundColor: _expressBlue,
                             foregroundColor: Colors.white,

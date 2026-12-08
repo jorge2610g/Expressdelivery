@@ -135,16 +135,7 @@ void main() {
 
   test('crear viaje y volver a buscar pasan por la verificación', () {
     final home = File('lib/video_style_home.dart').readAsStringSync();
-    expect(
-      home,
-      contains(
-        'if (confirmedPickup == null || !mounted) return;\n'
-        '\n'
-        '    // Último paso antes de buscar conductor: WhatsApp y documento verificados. Si no pasa, el viaje\n'
-        '    // no se pide y el pasajero se queda en la pantalla del precio para reintentar.\n'
-        '    if (!await ensurePassengerVerified(context)) return;',
-      ),
-    );
+    expect(home, contains('beforeConfirm: ensurePassengerVerified'));
     expect(
       home,
       contains(

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -120,50 +119,6 @@ String passengerIdentityLockText(DateTime until, DateTime now) {
   return 'Podrás volver a probar ${sameDay ? 'hoy' : 'mañana'} a las $hh:$mm.';
 }
 
-/// Fecha de vencimiento escrita como dd/mm/aaaa. null si no es una fecha real.
-DateTime? parsePassengerCardExpiry(String raw) {
-  final m = RegExp(
-    r'^(\d{1,2})[/.\-](\d{1,2})[/.\-](\d{4})$',
-  ).firstMatch(raw.trim());
-  if (m == null) return null;
-  final day = int.parse(m.group(1)!);
-  final month = int.parse(m.group(2)!);
-  final year = int.parse(m.group(3)!);
-  if (year < 2000 || year > 2100 || month < 1 || month > 12 || day < 1)
-    return null;
-  final date = DateTime(year, month, day);
-  if (date.month != month || date.day != day) return null;
-  return date;
-}
-
-/// Número de carnet escrito: entre 5 y 20 letras o cifras.
-bool passengerCardNumberValid(String raw) {
-  final clean = raw.replaceAll(RegExp(r'[^A-Za-z0-9]'), '');
-  return clean.length >= 5 && clean.length <= 20;
-}
-
-/// Pone las barras solas mientras se escribe la fecha (dd/mm/aaaa).
-class _DateSlashFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
-    final cut = digits.length > 8 ? digits.substring(0, 8) : digits;
-    final buffer = StringBuffer();
-    for (var i = 0; i < cut.length; i++) {
-      if (i == 2 || i == 4) buffer.write('/');
-      buffer.write(cut[i]);
-    }
-    final text = buffer.toString();
-    return TextEditingValue(
-      text: text,
-      selection: TextSelection.collapsed(offset: text.length),
-    );
-  }
-}
-
 enum PassengerIdentitySubmitStatus { sent, cancelled, failed, locked }
 
 class PassengerIdentitySubmitResult {
@@ -174,11 +129,7 @@ class PassengerIdentitySubmitResult {
 /// Lo que necesita la pantalla de verificación (el servicio real o uno de prueba).
 abstract class PassengerIdentityActions {
   Future<PassengerIdentityState> fetchState();
-  Future<PassengerIdentitySubmitResult> submitIdentity(
-    BuildContext context, {
-    required String number,
-    required DateTime expiry,
-  });
+  Future<PassengerIdentitySubmitResult> submitIdentity(BuildContext context);
   Future<bool?> submitSelfie(BuildContext context);
 }
 
@@ -264,10 +215,8 @@ class PassengerIdentityService implements PassengerIdentityActions {
   /// Carnet (frente y reverso) y selfie, la primera vez o al reintentar.
   @override
   Future<PassengerIdentitySubmitResult> submitIdentity(
-    BuildContext context, {
-    required String number,
-    required DateTime expiry,
-  }) async {
+    BuildContext context,
+  ) async {
     const cancelled = PassengerIdentitySubmitResult(
       PassengerIdentitySubmitStatus.cancelled,
     );
@@ -310,9 +259,6 @@ class PassengerIdentityService implements PassengerIdentityActions {
         'p_back': backPath,
         'p_selfie': selfiePath,
         'p_consent_version': kPassengerIdentityConsentVersion,
-        'p_document_number': number.trim(),
-        'p_expiry_date':
-            '${expiry.year.toString().padLeft(4, '0')}-${expiry.month.toString().padLeft(2, '0')}-${expiry.day.toString().padLeft(2, '0')}',
       },
     );
     if (res is Map && res['ok'] == true) {
@@ -396,7 +342,6 @@ Future<bool?> ensurePassengerIdentity(
 
 enum _GatePhase {
   consent,
-  data,
   selfie,
   verifying,
   slow,
@@ -434,9 +379,6 @@ class _PassengerIdentityGateSheetState
   Timer? _timer;
   int _ticks = 0;
   bool _selfieMode = false;
-  final TextEditingController _numberController = TextEditingController();
-  final TextEditingController _expiryController = TextEditingController();
-  String? _formError;
 
   DateTime get _now => widget.now?.call() ?? DateTime.now();
 
@@ -450,8 +392,6 @@ class _PassengerIdentityGateSheetState
   @override
   void dispose() {
     _timer?.cancel();
-    _numberController.dispose();
-    _expiryController.dispose();
     super.dispose();
   }
 
@@ -512,43 +452,8 @@ class _PassengerIdentityGateSheetState
     });
   }
 
-  /// Valida lo escrito y recién ahí abre la cámara.
-  Future<void> _submitData() async {
-    final expiry = parsePassengerCardExpiry(_expiryController.text);
-    if (!passengerCardNumberValid(_numberController.text)) {
-      setState(
-        () =>
-            _formError = 'Escribe el número de tu carnet tal como sale en él.',
-      );
-      return;
-    }
-    if (expiry == null) {
-      setState(
-        () => _formError =
-            'Escribe la fecha de vencimiento como día/mes/año, por ejemplo 18/02/2032.',
-      );
-      return;
-    }
-    final today = _now;
-    if (expiry.isBefore(DateTime(today.year, today.month, today.day))) {
-      setState(() => _formError = 'Ese carnet ya está vencido.');
-      return;
-    }
-    setState(() => _formError = null);
-    await _capture();
-  }
-
   Future<void> _capture() async {
-    final expiry = parsePassengerCardExpiry(_expiryController.text);
-    if (expiry == null) {
-      setState(() => _phase = _GatePhase.data);
-      return;
-    }
-    final result = await widget.service.submitIdentity(
-      context,
-      number: _numberController.text.trim(),
-      expiry: expiry,
-    );
+    final result = await widget.service.submitIdentity(context);
     if (!mounted) return;
     switch (result.status) {
       case PassengerIdentitySubmitStatus.cancelled:
@@ -679,70 +584,7 @@ class _PassengerIdentityGateSheetState
               style: text.bodySmall,
             ),
           ),
-          button(
-            'Aceptar y continuar',
-            () => setState(() => _phase = _GatePhase.data),
-            key: const Key('passenger-identity-accept'),
-          ),
-          button('Ahora no', () => _close(false), primary: false),
-        ];
-      case _GatePhase.data:
-        key = 'passenger-identity-data';
-        children = [
-          icon(Icons.edit_note_rounded, const Color(0xFF1565C0)),
-          title('Datos de tu carnet'),
-          body(
-            'Escribe tu número de carnet y la fecha de vencimiento. Los compararemos con la foto.',
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 14),
-            child: TextField(
-              key: const Key('passenger-identity-number'),
-              controller: _numberController,
-              textCapitalization: TextCapitalization.characters,
-              inputFormatters: [
-                FilteringTextInputFormatter.allow(RegExp(r'[A-Za-z0-9 \-]')),
-                LengthLimitingTextInputFormatter(24),
-              ],
-              decoration: const InputDecoration(
-                labelText: 'Número de carnet',
-                hintText: 'Ej. 12345678',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: TextField(
-              key: const Key('passenger-identity-expiry'),
-              controller: _expiryController,
-              keyboardType: TextInputType.number,
-              inputFormatters: [_DateSlashFormatter()],
-              decoration: const InputDecoration(
-                labelText: 'Fecha de vencimiento',
-                hintText: 'dd/mm/aaaa',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ),
-          if (_formError != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 10),
-              child: Text(
-                _formError!,
-                key: const Key('passenger-identity-form-error'),
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: Color(0xFFB3261E),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          button(
-            'Continuar y tomar fotos',
-            _submitData,
-            key: const Key('passenger-identity-data-continue'),
-          ),
+          button('Aceptar y continuar', _capture),
           button('Ahora no', () => _close(false), primary: false),
         ];
       case _GatePhase.selfie:
@@ -813,7 +655,7 @@ class _PassengerIdentityGateSheetState
           attempts(),
           button(
             'Volver a subir',
-            () => setState(() => _phase = _GatePhase.data),
+            _capture,
             key: const Key('passenger-identity-retry'),
           ),
           button('Ahora no', () => _close(false), primary: false),

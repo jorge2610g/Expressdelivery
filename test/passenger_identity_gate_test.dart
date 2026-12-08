@@ -10,8 +10,6 @@ class _Fake implements PassengerIdentityActions {
   final PassengerIdentitySubmitStatus submit;
   int fetched = 0;
   int submitted = 0;
-  String? lastNumber;
-  DateTime? lastExpiry;
 
   @override
   Future<PassengerIdentityState> fetchState() async {
@@ -22,13 +20,9 @@ class _Fake implements PassengerIdentityActions {
 
   @override
   Future<PassengerIdentitySubmitResult> submitIdentity(
-    BuildContext context, {
-    required String number,
-    required DateTime expiry,
-  }) async {
+    BuildContext context,
+  ) async {
     submitted++;
-    lastNumber = number;
-    lastExpiry = expiry;
     return PassengerIdentitySubmitResult(submit);
   }
 
@@ -218,78 +212,9 @@ void main() {
     expect(find.byKey(const Key('passenger-identity-consent')), findsOneWidget);
     await tester.tap(find.text('Aceptar y continuar'));
     await tester.pump();
-    expect(find.byKey(const Key('passenger-identity-data')), findsOneWidget);
-    expect(fake.submitted, 0);
-
-    // Sin datos o con datos malos no abre la cámara.
-    await tester.tap(find.byKey(const Key('passenger-identity-data-continue')));
-    await tester.pump();
-    expect(
-      find.byKey(const Key('passenger-identity-form-error')),
-      findsOneWidget,
-    );
-    await tester.enterText(
-      find.byKey(const Key('passenger-identity-number')),
-      '12345678',
-    );
-    await tester.enterText(
-      find.byKey(const Key('passenger-identity-expiry')),
-      '31022032',
-    );
-    await tester.tap(find.byKey(const Key('passenger-identity-data-continue')));
-    await tester.pump();
-    expect(fake.submitted, 0);
-    await tester.enterText(
-      find.byKey(const Key('passenger-identity-expiry')),
-      '18022032',
-    );
-    await tester.tap(find.byKey(const Key('passenger-identity-data-continue')));
-    await tester.pump();
     expect(fake.submitted, 1);
-    expect(fake.lastNumber, '12345678');
-    expect(fake.lastExpiry, DateTime(2032, 2, 18));
     expect(find.text('Estamos verificando tu documento'), findsOneWidget);
     await tester.pumpWidget(const SizedBox());
-  });
-
-  test('fecha y número escritos', () {
-    expect(parsePassengerCardExpiry('18/02/2032'), DateTime(2032, 2, 18));
-    expect(parsePassengerCardExpiry('1/2/2032'), DateTime(2032, 2, 1));
-    expect(parsePassengerCardExpiry('31/02/2032'), isNull);
-    expect(parsePassengerCardExpiry('18/02/32'), isNull);
-    expect(parsePassengerCardExpiry(''), isNull);
-    expect(passengerCardNumberValid('12345678'), isTrue);
-    expect(passengerCardNumberValid('12345678-1A'), isTrue);
-    expect(passengerCardNumberValid('1234'), isFalse);
-    expect(
-      passengerIdentityReasonText(['number_mismatch']),
-      contains('número'),
-    );
-    expect(
-      passengerIdentityReasonText(['expiry_mismatch']),
-      contains('vencimiento'),
-    );
-    expect(
-      passengerIdentityReasonText(['face_unavailable']),
-      contains('buena luz'),
-    );
-  });
-
-  test('la migración compara número y vencimiento como intento fallido', () {
-    final sql = File(
-      'supabase/migrations/20261207250000_passenger_identity_typed_data.sql',
-    ).readAsStringSync();
-    expect(sql, contains("'number_mismatch'"));
-    expect(sql, contains("'expiry_mismatch'"));
-    expect(
-      sql,
-      contains("v_status := 'retry'; v_reasons := array['number_mismatch']"),
-    );
-    expect(sql, contains('typed_document_number'));
-    expect(
-      RegExp(r'add column.*enabled', caseSensitive: false).hasMatch(sql),
-      isFalse,
-    );
   });
 
   test(
@@ -321,4 +246,11 @@ void main() {
       );
     },
   );
+
+  test('mensaje claro cuando no se ve la cara del carnet', () {
+    expect(
+      passengerIdentityReasonText(['face_unavailable']),
+      contains('buena luz'),
+    );
+  });
 }
