@@ -62,6 +62,59 @@ class _ExpressMapboxNativeBasemapState
         pitch: 0,
       );
 
+  /// Modo oscuro: la misma paleta azul marino/grafito que pinta la web sobre
+  /// dark-v11 (fondo, agua, edificios, calles y letras). Se repite cada vez
+  /// que el estilo termina de cargar.
+  Future<void> _paintDark() async {
+    final map = _map;
+    if (map == null || !widget.dark) return;
+    try {
+      final layers = await map.getStyleLayers();
+      Future<void> p(String id, String key, String value) async {
+        try {
+          await map.setStyleLayerProperty(id, key, value);
+        } catch (_) {}
+      }
+
+      for (final l in layers) {
+        if (l == null) continue;
+        final id = l.id;
+        final t = l.type;
+        if (t == 'background') {
+          await p(id, 'background-color', '#202a36');
+        } else if (t == 'fill') {
+          if (id.contains('water')) {
+            await p(id, 'fill-color', '#1e304e');
+          } else if (id.contains('building')) {
+            await p(id, 'fill-color', '#1a2430');
+          } else {
+            await p(id, 'fill-color', '#202a36');
+          }
+        } else if (t == 'line') {
+          if (RegExp(r'road|bridge|tunnel|ferry').hasMatch(id)) {
+            if (RegExp(r'case|casing').hasMatch(id)) {
+              await p(id, 'line-color', '#182430');
+            } else if (RegExp(r'motorway|trunk|primary|secondary')
+                .hasMatch(id)) {
+              await p(id, 'line-color', '#607284');
+            } else {
+              await p(id, 'line-color', '#46556a');
+            }
+          } else if (id.contains('waterway')) {
+            await p(id, 'line-color', '#1e304e');
+          } else if (id.contains('admin')) {
+            await p(id, 'line-color', '#34445a');
+          }
+        } else if (t == 'symbol') {
+          await p(id, 'text-color', '#a9b8cb');
+          await p(id, 'text-halo-color', '#202a36');
+        }
+      }
+    } catch (_) {
+      // Si la paleta no se puede aplicar, queda el estilo oscuro de Mapbox.
+    }
+  }
+
   Future<void> _onCreated(MapboxMap map) async {
     _map = map;
     // flutter_map es quien atiende los dedos; este mapa solo se deja mover.
@@ -118,6 +171,7 @@ class _ExpressMapboxNativeBasemapState
         // Sin reconocedores: el mapa nativo no se queda con los gestos.
         gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{},
         onMapCreated: _onCreated,
+        onStyleLoadedListener: (_) => _paintDark(),
         onMapLoadedListener: (_) {
           if (_loadedReported) return;
           _loadedReported = true;
