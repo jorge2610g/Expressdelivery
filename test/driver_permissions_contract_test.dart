@@ -123,4 +123,18 @@ void main() {
     expect(androidBuildScript, contains('if permission not in text'));
     expect(androidBuildScript, contains('for permission in (PERMISSION,)'));
   });
+
+  test('la batería se puede confirmar a mano cuando el teléfono no informa el cambio', () {
+    expect(page, contains('driverBatteryManualConfirmKey'));
+    expect(page, contains('batteryUnrestricted || batteryManualConfirm'));
+    expect(page, contains("'Ya la puse en «Sin restricciones»'"));
+    // Solo se ofrece con el GPS permitido y mientras Android no la ve libre.
+    expect(page, contains('gpsPermitted && !batteryUnrestricted'));
+    // Leer el estado nunca guarda la confirmación: solo el toque del botón.
+    final start = page.indexOf('Future<List<_ServiceStatus>> _readStatuses()');
+    final end = page.indexOf('Widget build(', start);
+    final reading = page.substring(start, end);
+    expect(RegExp(r'setBool\(').allMatches(reading).length, 1);
+    expect(reading, contains('onSecondary: () async {'));
+  });
 }

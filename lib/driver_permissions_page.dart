@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'call_overlay_sync.dart';
 import 'driver_floating_offers.dart';
@@ -26,6 +27,8 @@ class _ServiceStatus {
     required this.actionLabel,
     required this.onActivate,
     this.alwaysShowAction = false,
+    this.secondaryLabel,
+    this.onSecondary,
   });
 
   final String title;
@@ -36,7 +39,16 @@ class _ServiceStatus {
   final Future<void> Function() onActivate;
   // Permite desactivar un servicio activo desde su propia fila.
   final bool alwaysShowAction;
+  // Acción extra, solo mientras el servicio está pendiente.
+  final String? secondaryLabel;
+  final Future<void> Function()? onSecondary;
 }
+
+/// Clave donde el conductor confirma a mano que dejó la batería de Express en
+/// «Sin restricciones». Hay teléfonos (Honor, Xiaomi, Oppo...) cuyo ajuste propio
+/// no figura en la lista de Android que la app puede leer.
+String driverBatteryManualConfirmKey(String? accountId) =>
+    'driver_battery_manual_confirm_v1_${accountId ?? 'anon'}';
 
 /// Permisos y servicios del conductor: GPS, notificaciones, llamadas y ventana
 /// flotante. Cada servicio muestra si está activo o pendiente, y el botón lleva a
@@ -120,6 +132,15 @@ class _DriverPermissionsPageState extends State<DriverPermissionsPage>
             await Permission.ignoreBatteryOptimizations.isGranted;
       } catch (_) {}
     }
+    var batteryManualConfirm = false;
+    if (android) {
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        batteryManualConfirm = prefs.getBool(
+                driverBatteryManualConfirmKey(widget.service.userId)) ==
+            true;
+      } catch (_) {}
+    }
     final bubbleOn =
         await DriverFloatingOfferSettings(accountId: widget.service.userId).isEnabled();
 
@@ -155,15 +176,30 @@ class _DriverPermissionsPageState extends State<DriverPermissionsPage>
           // sigue la ubicación con un servicio visible con notificación. Lo que sí
           // puede congelar el punto en el mapa es que la batería de Express esté
           // restringida, así que eso es lo que se revisa.
-          active: gpsPermitted && batteryUnrestricted,
-          activeText:
-              'Todo listo. La ubicación sigue activa con la pantalla bloqueada y la batería de Express está «Sin restricciones».',
+          active: gpsPermitted && (batteryUnrestricted || batteryManualConfirm),
+          activeText: batteryUnrestricted
+              ? 'Todo listo. La ubicación sigue activa con la pantalla bloqueada y la batería de Express está «Sin restricciones».'
+              : 'Todo listo. Confirmaste que la batería de Express está «Sin restricciones». Si tu punto se congela al bloquear la pantalla, revisa ese ajuste.',
           pendingText: !gpsPermitted
               ? 'Pendiente. Primero permite la ubicación de Express (tarjeta de arriba).'
               : 'Pendiente. Pon la batería de Express en «Sin restricciones» para que tu punto en el mapa no se congele al bloquear la pantalla.',
           actionLabel: 'Abrir ajustes de Express',
           onActivate: () async {
             await openAppSettings();
+          },
+          // Si el teléfono no informa el cambio (p. ej. Honor, Xiaomi, Oppo), el
+          // conductor puede confirmarlo él mismo. Solo se ofrece con el GPS listo.
+          secondaryLabel: gpsPermitted && !batteryUnrestricted
+              ? 'Ya la puse en «Sin restricciones»'
+              : null,
+          onSecondary: () async {
+            try {
+              final prefs = await SharedPreferences.getInstance();
+              await prefs.setBool(
+                driverBatteryManualConfirmKey(widget.service.userId),
+                true,
+              );
+            } catch (_) {}
           },
         ),
       _ServiceStatus(
@@ -233,6 +269,12 @@ class _DriverPermissionsPageState extends State<DriverPermissionsPage>
                   _ServiceCard(
                     item: item,
                     onActivate: () => _activate(item),
+                    onSecondary: item.onSecondary == null
+                        ? null
+                        : () async {
+                            await item.onSecondary!();
+                            if (mounted) await _load();
+                          },
                   ),
                 if (_phoneTestEnabled) const _PhoneTestCard(),
                 if (facePilotVisible(
@@ -247,10 +289,15 @@ class _DriverPermissionsPageState extends State<DriverPermissionsPage>
 }
 
 class _ServiceCard extends StatelessWidget {
-  const _ServiceCard({required this.item, required this.onActivate});
+  const _ServiceCard({
+    required this.item,
+    required this.onActivate,
+    this.onSecondary,
+  });
 
   final _ServiceStatus item;
   final VoidCallback onActivate;
+  final VoidCallback? onSecondary;
 
   @override
   Widget build(BuildContext context) {
@@ -294,6 +341,16 @@ class _ServiceCard extends StatelessWidget {
                 child: FilledButton(
                   onPressed: onActivate,
                   child: Text(item.actionLabel),
+                ),
+              ),
+            ],
+            if (!item.active && item.secondaryLabel != null) ...[
+              const SizedBox(height: 4),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: onSecondary,
+                  child: Text(item.secondaryLabel!),
                 ),
               ),
             ],
