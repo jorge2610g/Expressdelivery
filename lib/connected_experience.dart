@@ -2037,26 +2037,61 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
       'market' => 'Restaurantes y tiendas',
       _ => module['subtitle']?.toString() ?? '',
     };
-    return SizedBox(width: width, child: Material(
+    final soon = module['coming_soon'] == true;
+    final card = Material(
       borderRadius: BorderRadius.circular(24), clipBehavior: Clip.antiAlias,
       child: InkWell(onTap: () => widget.onSelect(key), child: Ink(
         decoration: BoxDecoration(gradient: LinearGradient(colors: colors)),
         padding: const EdgeInsets.all(16),
         child: Column(mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(name, style: const TextStyle(color: Colors.white,
-            fontSize: 22, fontWeight: FontWeight.w900)),
+          Text(name, style: TextStyle(color: Colors.white,
+            fontSize: 22, fontWeight: FontWeight.w900,
+            decoration: soon ? TextDecoration.lineThrough : null,
+            decorationThickness: 2)),
           const SizedBox(height: 4),
-          Text(subtitle, style: const TextStyle(color: Colors.white, fontSize: 12)),
+          Text(soon ? 'Muy pronto' : subtitle,
+            style: const TextStyle(color: Colors.white, fontSize: 12,
+              fontWeight: FontWeight.w700)),
           Align(alignment: Alignment.centerRight,
             child: ExpressLandingArtwork(kind: key, size: 110)),
           const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 20),
         ]),
       )),
-    ));
+    );
+    return SizedBox(width: width, child: soon
+        ? Opacity(opacity: 0.55, child: GestureDetector(
+            onTap: () => _comingSoon(name), child: AbsorbPointer(child: card)))
+        : card);
   }
 
+  void _comingSoon(String name) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(
+      content: Text('$name llega muy pronto.'),
+      duration: const Duration(seconds: 2),
+    ));
+
   Widget _quickAction({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required String module,
+    required bool dark,
+  }) {
+    final soon = widget.modules.any(
+        (m) => m['module_key'] == module && m['coming_soon'] == true);
+    final body = _quickActionBody(
+      icon: icon, title: title,
+      subtitle: soon ? 'Muy pronto' : subtitle,
+      module: module, dark: dark);
+    if (!soon) return body;
+    return Opacity(opacity: 0.55, child: GestureDetector(
+      onTap: () => _comingSoon(module == 'ride' ? 'Viajes' : 'Envíos'),
+      child: AbsorbPointer(child: body)));
+  }
+
+  Widget _quickActionBody({
     required IconData icon,
     required String title,
     required String subtitle,
