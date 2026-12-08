@@ -18,8 +18,14 @@ const CACHE_MS = 15 * 60 * 1000;
 // y daba «Está lloviendo» sin llover. Desde 1 mm/h ya es lluvia de verdad.
 const RAIN_MM = 1.0;
 
+// APAGADO por orden del propietario (2026-12-08): el pronóstico de MET Norway no sirve para saber si llueve en el momento.
+// Mientras esté en false no se consulta al proveedor ni se escribe nada: la app no muestra el aviso y el recargo
+// por lluvia no se aplica. Se vuelve a encender cuando haya una fuente que mida la lluvia de verdad.
+const ENABLED = false;
+
 Deno.serve(async (request) => {
   if (request.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (!ENABLED) return json({ ok: false, error: 'disabled' });
   const url = Deno.env.get('SUPABASE_URL');
   const service = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
   if (!url || !service) return json({ ok: false, error: 'not_configured' }, 503);
