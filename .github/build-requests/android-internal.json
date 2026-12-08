@@ -1,5 +1,5 @@
 {
   "version_name": "1.6.9",
-  "build_number": 190,
-  "changelog": "Express 1.6.9 build 190 para Prueba interna. Incluye los cambios de la 189. Mapa vectorial en Android con el mismo interruptor del panel y la misma paleta oscura azul marino de la web; si el interruptor está apagado o falla, se usa el mapa de siempre. Recorte de la cara del carnet en varios tamaños para la verificación de identidad. Solo Prueba interna; QA manual de dispositivo pendiente."
+  "build_number": 191,
+  "changelog": "Express 1.6.9 build 191 para Prueba interna. Incluye los cambios de la 190. El mapa de Android usa ahora el SDK oficial de Mapbox, el mismo estilo que la web; si el interruptor del mapa vectorial está apagado o falla, se usa el mapa de siempre. Solo Prueba interna; QA manual de dispositivo pendiente."
 }
