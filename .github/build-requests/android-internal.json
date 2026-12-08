@@ -1,5 +1,5 @@
 {
   "version_name": "1.6.9",
-  "build_number": 191,
-  "changelog": "Express 1.6.9 build 191 para Prueba interna. Incluye los cambios de la 190. El mapa de Android usa ahora el SDK oficial de Mapbox, el mismo estilo que la web; si el interruptor del mapa vectorial está apagado o falla, se usa el mapa de siempre. Solo Prueba interna; QA manual de dispositivo pendiente."
+  "build_number": 192,
+  "changelog": "Express 1.6.9 build 192 para Prueba interna. Incluye los cambios de la 191. El mapa oscuro de Android usa la paleta C: fondo azul, letras blancas y parques verdes, igual que la web. Solo Prueba interna; QA manual de dispositivo pendiente."
 }
