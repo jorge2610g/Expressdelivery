@@ -52,7 +52,34 @@
         return loading;
       }
       function style(dark) {
-        return dark ? 'mapbox://styles/mapbox/navigation-night-v1' : 'mapbox://styles/mapbox/streets-v12';
+        return dark ? 'mapbox://styles/mapbox/dark-v11' : 'mapbox://styles/mapbox/streets-v12';
+      }
+      // Modo oscuro: paleta azul marino/grafito (fondo, agua, calles y letras)
+      // sobre el estilo dark-v11. Se reaplica cada vez que se carga el estilo.
+      function paintDark(map) {
+        try {
+          var layers = map.getStyle().layers || [];
+          var P = function (id, k, v) { try { map.setPaintProperty(id, k, v); } catch (e) {} };
+          layers.forEach(function (l) {
+            var id = l.id, t = l.type;
+            if (t === 'background') P(id, 'background-color', '#202a36');
+            else if (t === 'fill') {
+              if (/water/.test(id)) P(id, 'fill-color', '#1e304e');
+              else if (/building/.test(id)) P(id, 'fill-color', '#1a2430');
+              else P(id, 'fill-color', '#202a36');
+            } else if (t === 'line') {
+              if (/road|bridge|tunnel|ferry/.test(id)) {
+                if (/case|casing/.test(id)) P(id, 'line-color', '#182430');
+                else if (/motorway|trunk|primary|secondary/.test(id)) P(id, 'line-color', '#607284');
+                else P(id, 'line-color', '#46556a');
+              } else if (/waterway/.test(id)) P(id, 'line-color', '#1e304e');
+              else if (/admin/.test(id)) P(id, 'line-color', '#34445a');
+            } else if (t === 'symbol') {
+              P(id, 'text-color', '#a9b8cb');
+              P(id, 'text-halo-color', '#202a36');
+            }
+          });
+        } catch (e) {}
       }
       return {
         create: function (el, token, dark, lat, lng, zoom, onLoaded) {
@@ -68,6 +95,8 @@
               fadeDuration: 0, trackResize: true
             });
             entry.map = map;
+            entry.dark = dark;
+            map.on('style.load', function () { if (entry.dark) paintDark(map); });
             // Mapbox GL solo escucha el tamaño de la ventana, no el del
             // contenedor: sin esto el mapa queda recortado al tamaño inicial.
             if (window.ResizeObserver) {
@@ -92,7 +121,7 @@
         },
         setDark: function (el, dark) {
           var entry = maps.get(el);
-          if (entry && entry.map) entry.map.setStyle(style(dark));
+          if (entry && entry.map) { entry.dark = dark; entry.map.setStyle(style(dark)); }
         },
         destroy: function (el) {
           var entry = maps.get(el); maps.delete(el);
