@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:io' show File;
 import 'dart:math' as math;
 
 import 'package:camera/camera.dart';
 import 'package:flutter/widgets.dart';
 
 import 'driver_capture_analysis.dart';
+import 'driver_capture_crop.dart';
+import 'driver_guided_camera_crop.dart';
 import 'driver_guided_camera_sampling.dart';
 import 'driver_guided_camera_types.dart';
 
@@ -90,6 +93,41 @@ class _NativeCameraSession extends DriverCameraSession {
       return null;
     } finally {
       if (!_closed) await _startStream();
+    }
+  }
+
+  @override
+  Future<XFile?> captureFramed({
+    required Size stage,
+    required Rect frame,
+  }) async {
+    final photo = await capture();
+    if (photo == null) return null;
+    try {
+      final preview = _controller.value.previewSize;
+      if (preview == null) return photo;
+      // La foto sale con la misma proporción que la vista previa. El cálculo del
+      // recorte usa la vista previa enderezada y se pasa a fracciones de la foto.
+      final previewUpright = Size(preview.height, preview.width);
+      final region = documentCropRect(
+        video: previewUpright,
+        stage: stage,
+        frame: frame,
+        mirrored: _front,
+      );
+      if (region == null) return photo;
+      final normalized = Rect.fromLTRB(
+        region.left / previewUpright.width,
+        region.top / previewUpright.height,
+        region.right / previewUpright.width,
+        region.bottom / previewUpright.height,
+      );
+      final out =
+          '${File(photo.path).parent.path}/doc-${DateTime.now().microsecondsSinceEpoch}.jpg';
+      final ok = await cropJpegToNormalized(photo.path, out, normalized);
+      return ok ? XFile(out) : photo;
+    } catch (_) {
+      return photo;
     }
   }
 
