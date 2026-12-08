@@ -62,21 +62,24 @@
           var P = function (id, k, v) { try { map.setPaintProperty(id, k, v); } catch (e) {} };
           layers.forEach(function (l) {
             var id = l.id, t = l.type;
-            if (t === 'background') P(id, 'background-color', '#202a36');
+            if (t === 'background') P(id, 'background-color', '#1c2434');
             else if (t === 'fill') {
-              if (/water/.test(id)) P(id, 'fill-color', '#1e304e');
-              else if (/building/.test(id)) P(id, 'fill-color', '#1a2430');
-              else P(id, 'fill-color', '#202a36');
+              if (/water/.test(id)) P(id, 'fill-color', '#1a2838');
+              else if (/building/.test(id)) P(id, 'fill-color', '#2c384c');
+              else if (/park|landcover|pitch|golf|grass|wood|scrub|cemetery|green/.test(id)) P(id, 'fill-color', '#1c3427');
+              else P(id, 'fill-color', '#1c2434');
+            } else if (t === 'fill-extrusion') {
+              P(id, 'fill-extrusion-color', '#2c384c');
             } else if (t === 'line') {
               if (/road|bridge|tunnel|ferry/.test(id)) {
-                if (/case|casing/.test(id)) P(id, 'line-color', '#182430');
-                else if (/motorway|trunk|primary|secondary/.test(id)) P(id, 'line-color', '#607284');
-                else P(id, 'line-color', '#46556a');
-              } else if (/waterway/.test(id)) P(id, 'line-color', '#1e304e');
+                if (/case|casing/.test(id)) P(id, 'line-color', '#182030');
+                else if (/motorway|trunk|primary|secondary/.test(id)) P(id, 'line-color', '#506078');
+                else P(id, 'line-color', '#324052');
+              } else if (/waterway/.test(id)) P(id, 'line-color', '#1a2838');
               else if (/admin/.test(id)) P(id, 'line-color', '#34445a');
             } else if (t === 'symbol') {
-              P(id, 'text-color', '#a9b8cb');
-              P(id, 'text-halo-color', '#202a36');
+              P(id, 'text-color', '#a9b6c9');
+              P(id, 'text-halo-color', '#1c2434');
             }
           });
         } catch (e) {}

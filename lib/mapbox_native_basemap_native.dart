@@ -81,33 +81,39 @@ class _ExpressMapboxNativeBasemapState
         final id = l.id;
         final t = l.type;
         if (t == 'background') {
-          await p(id, 'background-color', '#202a36');
+          await p(id, 'background-color', '#1c2434');
         } else if (t == 'fill') {
           if (id.contains('water')) {
-            await p(id, 'fill-color', '#1e304e');
+            await p(id, 'fill-color', '#1a2838');
           } else if (id.contains('building')) {
-            await p(id, 'fill-color', '#1a2430');
+            await p(id, 'fill-color', '#2c384c');
+          } else if (RegExp(
+                  r'park|landcover|pitch|golf|grass|wood|scrub|cemetery|green')
+              .hasMatch(id)) {
+            await p(id, 'fill-color', '#1c3427');
           } else {
-            await p(id, 'fill-color', '#202a36');
+            await p(id, 'fill-color', '#1c2434');
           }
+        } else if (t == 'fill-extrusion') {
+          await p(id, 'fill-extrusion-color', '#2c384c');
         } else if (t == 'line') {
           if (RegExp(r'road|bridge|tunnel|ferry').hasMatch(id)) {
             if (RegExp(r'case|casing').hasMatch(id)) {
-              await p(id, 'line-color', '#182430');
+              await p(id, 'line-color', '#182030');
             } else if (RegExp(r'motorway|trunk|primary|secondary')
                 .hasMatch(id)) {
-              await p(id, 'line-color', '#607284');
+              await p(id, 'line-color', '#506078');
             } else {
-              await p(id, 'line-color', '#46556a');
+              await p(id, 'line-color', '#324052');
             }
           } else if (id.contains('waterway')) {
-            await p(id, 'line-color', '#1e304e');
+            await p(id, 'line-color', '#1a2838');
           } else if (id.contains('admin')) {
             await p(id, 'line-color', '#34445a');
           }
         } else if (t == 'symbol') {
-          await p(id, 'text-color', '#a9b8cb');
-          await p(id, 'text-halo-color', '#202a36');
+          await p(id, 'text-color', '#a9b6c9');
+          await p(id, 'text-halo-color', '#1c2434');
         }
       }
     } catch (_) {
