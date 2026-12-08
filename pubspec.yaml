@@ -1,7 +1,7 @@
 name: expressdelivery
 description: Aplicación Express Delivery multiplataforma creada con Flutter.
 publish_to: "none"
-version: 1.6.9+192
+version: 1.6.9+193
 
 environment:
   sdk: ">=3.11.0 <4.0.0"
@@ -40,6 +40,7 @@ dependencies:
   vector_tile_renderer: 6.1.0
   mapbox_maps_flutter: ^3.36.1
   camera: ^0.12.2
+  flutter_compass: ^0.8.1
 
 dev_dependencies:
   flutter_test:
