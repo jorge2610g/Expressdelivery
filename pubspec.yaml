@@ -41,6 +41,7 @@ dependencies:
   mapbox_maps_flutter: ^3.36.1
   camera: ^0.12.2
   flutter_compass: ^0.8.1
+  image: ^4.13.1
 
 dev_dependencies:
   flutter_test:
