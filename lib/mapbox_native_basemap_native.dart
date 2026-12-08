@@ -70,7 +70,7 @@ class _ExpressMapboxNativeBasemapState
     if (map == null || !widget.dark) return;
     try {
       final layers = await map.getStyleLayers();
-      Future<void> p(String id, String key, String value) async {
+      Future<void> p(String id, String key, Object value) async {
         try {
           await map.setStyleLayerProperty(id, key, value);
         } catch (_) {}
@@ -81,39 +81,56 @@ class _ExpressMapboxNativeBasemapState
         final id = l.id;
         final t = l.type;
         if (t == 'background') {
-          await p(id, 'background-color', '#1c2434');
+          await p(id, 'background-color', '#17233a');
         } else if (t == 'fill') {
           if (id.contains('water')) {
-            await p(id, 'fill-color', '#1a2838');
+            await p(id, 'fill-color', '#0f1c33');
           } else if (id.contains('building')) {
-            await p(id, 'fill-color', '#2c384c');
-          } else if (RegExp(
-                  r'park|landcover|pitch|golf|grass|wood|scrub|cemetery|green')
-              .hasMatch(id)) {
-            await p(id, 'fill-color', '#1c3427');
+            await p(id, 'fill-color', '#26385a');
+          } else if (id == 'landuse') {
+            // Parques, pasto, bosque y canchas en verde; el resto, como la tierra.
+            await p(id, 'fill-color', [
+              'match',
+              ['get', 'class'],
+              [
+                'park',
+                'grass',
+                'wood',
+                'scrub',
+                'pitch',
+                'golf_course',
+                'cemetery',
+                'agriculture'
+              ],
+              '#17402f',
+              '#17233a'
+            ]);
+          } else if (id.contains('national-park')) {
+            await p(id, 'fill-color', '#17402f');
           } else {
-            await p(id, 'fill-color', '#1c2434');
+            await p(id, 'fill-color', '#17233a');
           }
         } else if (t == 'fill-extrusion') {
-          await p(id, 'fill-extrusion-color', '#2c384c');
+          await p(id, 'fill-extrusion-color', '#26385a');
         } else if (t == 'line') {
           if (RegExp(r'road|bridge|tunnel|ferry').hasMatch(id)) {
             if (RegExp(r'case|casing').hasMatch(id)) {
-              await p(id, 'line-color', '#182030');
+              await p(id, 'line-color', '#121c30');
             } else if (RegExp(r'motorway|trunk|primary|secondary')
                 .hasMatch(id)) {
-              await p(id, 'line-color', '#506078');
+              await p(id, 'line-color', '#5b72a0');
             } else {
-              await p(id, 'line-color', '#324052');
+              await p(id, 'line-color', '#34476a');
             }
           } else if (id.contains('waterway')) {
-            await p(id, 'line-color', '#1a2838');
+            await p(id, 'line-color', '#0f1c33');
           } else if (id.contains('admin')) {
             await p(id, 'line-color', '#34445a');
           }
         } else if (t == 'symbol') {
           await p(id, 'text-color', '#ffffff');
-          await p(id, 'text-halo-color', '#1c2434');
+          await p(id, 'text-halo-color', '#17233a');
+          await p(id, 'text-halo-width', 1.4);
         }
       }
     } catch (_) {

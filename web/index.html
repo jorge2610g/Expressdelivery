@@ -62,24 +62,26 @@
           var P = function (id, k, v) { try { map.setPaintProperty(id, k, v); } catch (e) {} };
           layers.forEach(function (l) {
             var id = l.id, t = l.type;
-            if (t === 'background') P(id, 'background-color', '#1c2434');
+            if (t === 'background') P(id, 'background-color', '#17233a');
             else if (t === 'fill') {
-              if (/water/.test(id)) P(id, 'fill-color', '#1a2838');
-              else if (/building/.test(id)) P(id, 'fill-color', '#2c384c');
-              else if (/park|landcover|pitch|golf|grass|wood|scrub|cemetery|green/.test(id)) P(id, 'fill-color', '#1c3427');
-              else P(id, 'fill-color', '#1c2434');
+              if (/water/.test(id)) P(id, 'fill-color', '#0f1c33');
+              else if (/building/.test(id)) P(id, 'fill-color', '#26385a');
+              else if (id === 'landuse') P(id, 'fill-color', ['match', ['get', 'class'], ['park', 'grass', 'wood', 'scrub', 'pitch', 'golf_course', 'cemetery', 'agriculture'], '#17402f', '#17233a']);
+              else if (/national-park/.test(id)) P(id, 'fill-color', '#17402f');
+              else P(id, 'fill-color', '#17233a');
             } else if (t === 'fill-extrusion') {
-              P(id, 'fill-extrusion-color', '#2c384c');
+              P(id, 'fill-extrusion-color', '#26385a');
             } else if (t === 'line') {
               if (/road|bridge|tunnel|ferry/.test(id)) {
-                if (/case|casing/.test(id)) P(id, 'line-color', '#182030');
-                else if (/motorway|trunk|primary|secondary/.test(id)) P(id, 'line-color', '#506078');
-                else P(id, 'line-color', '#324052');
-              } else if (/waterway/.test(id)) P(id, 'line-color', '#1a2838');
+                if (/case|casing/.test(id)) P(id, 'line-color', '#121c30');
+                else if (/motorway|trunk|primary|secondary/.test(id)) P(id, 'line-color', '#5b72a0');
+                else P(id, 'line-color', '#34476a');
+              } else if (/waterway/.test(id)) P(id, 'line-color', '#0f1c33');
               else if (/admin/.test(id)) P(id, 'line-color', '#34445a');
             } else if (t === 'symbol') {
               P(id, 'text-color', '#ffffff');
-              P(id, 'text-halo-color', '#1c2434');
+              P(id, 'text-halo-color', '#17233a');
+              P(id, 'text-halo-width', 1.4);
             }
           });
         } catch (e) {}
