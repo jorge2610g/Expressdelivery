@@ -1,3 +1,10 @@
+## Regla permanente del propietario (2026-12-08): ningún interruptor es global
+
+- Todo interruptor de función se resuelve **por alcance**: entorno (`preview` o `production`) + país + zona. Tabla `feature_switch_scopes`, función `feature_switch_enabled_v1(clave, usuario, zona, entorno)`; la regla más específica gana (zona > país > entorno) y **sin regla = apagado**.
+- Producción queda apagada por defecto para toda función nueva; Prueba, encendida. Se enciende en producción desde el panel (Funciones de la app), por país o zona, sin generar otra build. Las claves de `app_settings` de esas funciones ya no se leen.
+- La app recibe los valores ya resueltos en `app_runtime_config()` (clave `settings`). Un interruptor nuevo debe añadirse a `feature_switch_scoped_keys_v1()` y leerse con `feature_switch_enabled_v1`, nunca de una columna global.
+- Se mantuvo encendido en producción solo lo que ya funcionaba con usuarios reales al 2026-12-08 (decisión del propietario).
+
 ## Regla permanente del propietario (2026-12-04, reemplaza la del 2026-12-02): interruptor solo en funciones grandes
 
 - **Función grande = interruptor en el panel.** Es grande un servicio o modo nuevo, algo que mueva dinero (pagos, billetera, cupones como programa), que cambie cómo se asignan o se pagan los viajes, o una prueba para el equipo (ejemplos: «Probar mi teléfono», «Varios mototaxis a la vez»). Se puede activar y desactivar desde el panel sin pedirle a una IA, y deja en su historial cómo se originó cada caso.
