@@ -36,6 +36,14 @@ Orden del propietario. Verificado con consultas a Supabase el 2026-12-06; sin va
 - Las respuestas de Luxand no tienen ejemplos en su documentación pública: la lectura es defensiva y se guarda la respuesta cruda para ajustar.
 - Sin APK: la tarjeta «Probar verificación facial» está en «Permisos y servicios» y llegará a Android con el próximo APK. En la web ya existe. No validado en teléfonos. La migración B de WhatsApp sigue sin aplicar.
 
+## Estado vigente — 2026-12-08
+
+- **Candidata en curso: 1.6.9+190.** Commit `12c1110d83d23bfe9e589ff673c6b5787cc668f6` (PR #799), run 47980763321 en éxito, `build_jobs` `53adb31b-b56b-467b-b216-35747a6e42e8` en `ready`. Solo Prueba interna de Google Play (no confirmado en Play Console). Incluye mapa vectorial del conductor en Android, paleta azul oscuro y recorte de cara. Sin promoción a Producción, sin actualización crítica, sin avisos.
+- **Interruptores por alcance (regla del propietario, 2026-12-08):** ningún interruptor es global; se resuelven por entorno + país + zona con `feature_switch_scopes` y `feature_switch_enabled_v1`. Producción apagada por defecto; Prueba encendida; se mantiene encendido solo lo que ya funcionaba con usuarios reales. Migraciones `20261208150000`–`20261208190000` aplicadas.
+- **Limitaciones (Expressdelivery #801, Adminexpress #313; migraciones `20261208200000` y `20261208210000` aplicadas):** conductor con hasta 3 reintentos de fotos y 3 de carnet/documentos y luego revisión manual (visible en el panel); pasajero con carnet + foto de perfil, 3 fallos bloquean hasta el día siguiente, y cada día solo una selfie con prueba de vida contra la foto fija (la selfie no se guarda).
+- **Edge Functions subidas el 2026-12-08:** `passenger-identity-run` v4 (borra la selfie diaria tras comparar) y `driver-wallet-gateway` v22 (viaje adicional usa `feature_switch_enabled_v1`). Sin prueba con datos reales.
+- **Pendiente:** QA en teléfono real del 190; encender por zona desde «Funciones de la app» cuando el propietario lo ordene; migración B de WhatsApp (`20261206141000`) sigue sin aplicar.
+
 ## Estado vigente — 2026-12-06
 
 Verificado el 2026-12-06 con consultas a GitHub y Supabase. Lo de Google Play no se confirmó desde el repositorio.
