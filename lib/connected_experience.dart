@@ -2772,10 +2772,8 @@ class _ProfilePageState extends State<_ProfilePage> {
                     await Navigator.push(
                       context,
                       MaterialPageRoute(
-                        builder: (_) => DriverSetupPage(
-                          service: widget.service,
-                          editExisting: true,
-                        ),
+                        builder: (_) =>
+                            DriverVehicleDocumentsPage(service: widget.service),
                       ),
                     );
                     if (mounted) setState(() => refresh++);
