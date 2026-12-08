@@ -15,6 +15,7 @@ import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'map_tile_handover.dart';
 import 'vector_basemap.dart';
+import 'vector_tiles_layer.dart';
 
 class ExpressMapRoute {
   final List<LatLng> points;
@@ -866,14 +867,17 @@ class ExpressMapProvider {
 
   static const String _vectorFlagKey = 'express_vector_map_enabled_v1';
 
-  /// Interruptor del panel para el mapa vectorial (solo web). Se lee del
-  /// valor guardado en el navegador para que el mapa no cambie de estilo a
+  /// Interruptor del panel para el mapa vectorial (web y Android). Se lee del
+  /// valor guardado en el equipo para que el mapa no cambie de estilo a
   /// mitad de carga, y se actualiza con el valor del servidor.
   static final ValueNotifier<bool> vectorMapEnabled =
       ValueNotifier<bool>(false);
 
   static Future<void> refreshVectorMapFlag() async {
-    if (!vectorBasemapSupported || publicTokenForVectorMap.isEmpty) return;
+    if (!(vectorBasemapSupported || expressNativeVectorSupported) ||
+        publicTokenForVectorMap.isEmpty) {
+      return;
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
       if (prefs.getBool(_vectorFlagKey) == true && !vectorMapEnabled.value) {
@@ -1540,9 +1544,11 @@ class _MapboxCountingHttpClient extends http.BaseClient {
   }
 }
 
-/// Capa base de todos los mapas. En web, con el interruptor del panel
-/// «Prueba: mapa vectorial» encendido, dibuja el mapa vectorial (Mapbox GL);
-/// en Android y con el interruptor apagado, usa las teselas de siempre.
+/// Capa base de todos los mapas. Con el interruptor del panel «Prueba: mapa
+/// vectorial» encendido dibuja el mapa vectorial: en web con Mapbox GL y en
+/// Android con teselas vectoriales de Mapbox. Con el interruptor apagado, sin
+/// token, sin cuota de Mapbox o si el vectorial falla, usa las teselas de
+/// siempre.
 class ExpressBaseTileLayer extends StatelessWidget {
   final TileBuilder? tileBuilder;
 
@@ -1553,6 +1559,28 @@ class ExpressBaseTileLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (expressNativeVectorSupported) {
+      // Mismo criterio de oscuro que el mapa de teselas (quien pasa
+      // tileBuilder ya decidió que es oscuro) y que el tema de la app.
+      final dark = tileBuilder != null ||
+          Theme.of(context).brightness == Brightness.dark;
+      return ListenableBuilder(
+        listenable: Listenable.merge([
+          ExpressMapProvider.vectorMapEnabled,
+          ExpressMapProvider.useMapboxTiles,
+        ]),
+        builder: (context, _) {
+          final raster = _RasterTileLayer(tileBuilder: tileBuilder);
+          // Si la cuota o el cortacircuitos de Mapbox quitan Mapbox, se
+          // vuelve a las teselas de siempre (que caen a OpenStreetMap).
+          final vector = ExpressMapProvider.vectorMapEnabled.value &&
+              ExpressMapProvider.useMapboxTiles.value &&
+              ExpressMapProvider.publicTokenForVectorMap.isNotEmpty;
+          if (!vector) return raster;
+          return _ExpressNativeVectorScope(dark: dark, fallback: raster);
+        },
+      );
+    }
     if (!vectorBasemapSupported) {
       return _RasterTileLayer(tileBuilder: tileBuilder);
     }
@@ -1561,6 +1589,46 @@ class ExpressBaseTileLayer extends StatelessWidget {
       builder: (context, vector, _) => vector
           ? const _ExpressVectorLayer()
           : _RasterTileLayer(tileBuilder: tileBuilder),
+    );
+  }
+}
+
+/// Mapa vectorial de Android dentro de flutter_map. Cuenta cada tesela en la
+/// cuota de Mapbox y avisa al cortacircuitos si Mapbox falla.
+class _ExpressNativeVectorScope extends StatefulWidget {
+  const _ExpressNativeVectorScope({
+    required this.dark,
+    required this.fallback,
+  });
+
+  final bool dark;
+  final Widget fallback;
+
+  @override
+  State<_ExpressNativeVectorScope> createState() =>
+      _ExpressNativeVectorScopeState();
+}
+
+class _ExpressNativeVectorScopeState extends State<_ExpressNativeVectorScope> {
+  @override
+  void initState() {
+    super.initState();
+    // La capa de teselas normales fija este aviso; con el vectorial hay que
+    // hacerlo aquí para que se vea la atribución de Mapbox.
+    scheduleMicrotask(() {
+      ExpressMapProvider.attributionUsesMapbox.value = true;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ExpressNativeVectorTileLayer(
+      token: ExpressMapProvider.publicTokenForVectorMap,
+      dark: widget.dark,
+      fallback: widget.fallback,
+      onTileRequest: ExpressMapProvider.noteMapboxStaticTileRequest,
+      onTileSuccess: ExpressMapProvider.noteMapboxTileSuccess,
+      onTileFailure: ExpressMapProvider.noteMapboxTileFailure,
     );
   }
 }
