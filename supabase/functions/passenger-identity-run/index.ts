@@ -118,7 +118,7 @@ async function readCard(admin: any, geminiKey: string, job: any): Promise<Record
   };
 }
 
-// Compara la selfie con la foto de referencia (la cara del carnet o la última selfie aprobada).
+// Compara la selfie con la foto de referencia (la cara del carnet o la selfie fija aprobada al verificar el carnet).
 async function faceCheck(admin: any, token: string | undefined, job: any, kind: string, livenessMin: number, similarityMin: number) {
   if (!token || job.face_allowed !== true) return { status: 'unavailable', calls_spent: 0 };
   let calls = 0;
@@ -200,6 +200,10 @@ async function process(admin: any, userId: string, kind: string) {
       p_user: userId, p_check: job.check_id, p_kind: kind, p_result: result,
     });
     if (applied?.decision === 'approved' && kind === 'identity') await setProfilePhoto(admin, userId, String(job.selfie_path));
+    // La selfie de cada día solo se usa para comparar: no se guarda (la referencia fija es la del primer carnet).
+    if (kind === 'selfie' && job.selfie_path && job.selfie_path !== job.reference_path) {
+      await admin.storage.from(BUCKET).remove([String(job.selfie_path)]);
+    }
   } catch { /* la base ya dejó el caso pendiente: el panel lo puede revisar */ }
 }
 
