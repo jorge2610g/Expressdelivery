@@ -103,8 +103,8 @@ export function findDocumentFace(p: Prepared, cascade: Float64Array, budgetMs = 
   if (first) return first;
   // Siguientes: derecho, en otros tamaños.
   for (const pass of SCALE_PASSES) {
-    if (Date.now() - started > budgetMs * 3) break;
-    const hit = scan(pass.side, FINE_ROTATIONS, pass.opts, budgetMs * 3);
+    if (Date.now() - started > budgetMs * 2) break;
+    const hit = scan(pass.side, FINE_ROTATIONS, pass.opts, budgetMs * 2);
     if (hit) return hit;
   }
   return weak;
