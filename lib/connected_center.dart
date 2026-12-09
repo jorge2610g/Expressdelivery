@@ -195,9 +195,13 @@ class _ChatsTabState extends State<_ChatsTab> {
                 );
               }
 
-              // Anclado abajo: el mensaje más nuevo queda siempre al final y a la vista.
-              return ListView.builder(
+              // Como WhatsApp: los mensajes empiezan arriba y van bajando; al llenarse la
+              // pantalla la lista sigue al último mensaje (reverse + shrinkWrap arriba).
+              return Align(
+                alignment: Alignment.topCenter,
+                child: ListView.builder(
                 reverse: true,
+                shrinkWrap: true,
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 itemCount: rows.length,
                 itemBuilder: (context, index) {
@@ -246,6 +250,7 @@ class _ChatsTabState extends State<_ChatsTab> {
                     ),
                   );
                 },
+                ),
               );
             },
           ),
@@ -360,9 +365,13 @@ class _ServiceChatPageState extends State<ServiceChatPage> {
                 }
                 final rows = snapshot.data ?? [];
                 if (rows.isEmpty) return const Center(child: Text('Todavía no hay mensajes.'));
-                // Anclado abajo: el mensaje más nuevo queda siempre al final y a la vista.
-                return ListView.builder(
+                // Como WhatsApp: los mensajes empiezan arriba y van bajando; al llenarse la
+                // pantalla la lista sigue al último mensaje (reverse + shrinkWrap arriba).
+                return Align(
+                  alignment: Alignment.topCenter,
+                  child: ListView.builder(
                   reverse: true,
+                  shrinkWrap: true,
                   padding: const EdgeInsets.all(16),
                   itemCount: rows.length,
                   itemBuilder: (context, index) {
@@ -384,6 +393,7 @@ class _ServiceChatPageState extends State<ServiceChatPage> {
                       ),
                     );
                   },
+                  ),
                 );
               },
             ),
