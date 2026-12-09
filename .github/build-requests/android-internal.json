@@ -1,5 +1,5 @@
 {
   "version_name": "1.6.9",
-  "build_number": 196,
-  "changelog": "Express 1.6.9 build 196 para Prueba interna. Incluye la 195. Al tocar Llamar la app pide los interruptores de la cuenta en sesión (la llamada gratis por internet aparece en cuentas de Prueba). Aviso de llamada entrante sin «%0»; con la app cerrada la notificación nombra a quien llama. Con la app abierta la llamada entra directo a la pantalla azul, sin barra superior; en segundo plano sigue la notificación del sistema. Solo Prueba interna; QA manual de dispositivo pendiente."
+  "build_number": 197,
+  "changelog": "Express 1.6.9 build 197 para Prueba interna. Incluye la 196. La llamada entrante en segundo plano llega como notificación de Android y ya no exige «mostrar sobre otras apps»: al tocarla o contestar se abre la app. El pasajero ya no recibe el aviso de sobreposición (solo el permiso de notificaciones) y la entrada Llamadas del perfil se muestra siempre. Solo Prueba interna; QA manual de dispositivo pendiente."
 }
