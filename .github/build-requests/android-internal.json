@@ -1,5 +1,5 @@
 {
   "version_name": "1.6.9",
-  "build_number": 198,
-  "changelog": "Express 1.6.9 build 198 para Prueba interna. Incluye la 197 (que no llegó a compilar por el compileSdk de Zego; ya corregido). La llamada entrante en segundo plano llega como notificación de Android y ya no exige «mostrar sobre otras apps»: al tocarla o contestar se abre la app. El pasajero ya no recibe el aviso de sobreposición (solo el permiso de notificaciones) y la entrada Llamadas del perfil se muestra siempre. Solo Prueba interna; QA manual de dispositivo pendiente."
+  "build_number": 197,
+  "changelog": "Express 1.6.9 build 197 para Prueba interna. Incluye la 196. La llamada entrante en segundo plano llega como notificación de Android y ya no exige «mostrar sobre otras apps»: al tocarla o contestar se abre la app. El pasajero ya no recibe el aviso de sobreposición (solo el permiso de notificaciones) y la entrada Llamadas del perfil se muestra siempre. Solo Prueba interna; QA manual de dispositivo pendiente."
 }
