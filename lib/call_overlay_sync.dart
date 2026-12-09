@@ -143,16 +143,14 @@ Future<bool> claimTripOverlayPrompt(String tripId, {bool driver = false}) async 
   return true;
 }
 
-/// Llamadas por internet (ZEGO) encendidas en el admin (app_settings.calls_enabled).
-/// Si no se puede leer, se asume apagado: no se pide sobreposición de pantalla.
+/// Llamadas por internet (ZEGO) encendidas para esta cuenta: interruptor por alcance
+/// (entorno + país + zona) «zego_calls_enabled». Si no se puede leer, se asume apagado:
+/// no se pide sobreposición de pantalla.
 Future<bool> expressZegoCallsEnabled() async {
   try {
-    final row = await supabase
-        .from('app_settings')
-        .select('calls_enabled')
-        .eq('id', true)
-        .maybeSingle();
-    return row?['calls_enabled'] == true;
+    final on = await supabase
+        .rpc('feature_switch_enabled_v1', params: {'p_key': 'zego_calls_enabled'});
+    return on == true;
   } catch (_) {
     return false;
   }
