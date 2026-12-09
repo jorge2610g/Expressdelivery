@@ -395,6 +395,9 @@ Deno.serve(async (req: Request) => {
         callID: zCallId,
         userID: zegoUserId(user.id),
         userName: safeDisplayName(freshMe.full_name),
+        callerLabel: String(freshMe.full_name ?? '').trim()
+          ? safeDisplayName(freshMe.full_name)
+          : (callerIsPassenger ? 'Pasajero' : 'Conductor'),
         peerUserID: zegoUserId(peerId),
         peerUserName: String(peer.full_name ?? '').trim()
           ? safeDisplayName(peer.full_name)

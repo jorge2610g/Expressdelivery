@@ -995,6 +995,7 @@ class ExpressPrivateVoiceCall {
           peerUserName: peerUserName,
           timeoutSeconds: timeoutSeconds,
           resourceID: resourceID ?? '',
+          callerLabel: result['callerLabel']?.toString() ?? '',
         ).timeout(_tripCallStepTimeout);
         if (!_isTripCallAttemptActive(attempt)) return;
         if (!sent) throw StateError('Web voice invitation rejected');

@@ -76,6 +76,16 @@ test('Taxi and Envíos open only a phone-style audio room', async () => {
   assert.equal(panel.removed, true);
   assert.equal(timerOn, false);
 
+  // When the other side hangs up, this side closes too (and ignores its own leave).
+  const events = [];
+  window.expressWebVoiceEvent = (name) => events.push(name);
+  room.onJoinRoom();
+  room.onUserLeave([{userID: 'me'}]);
+  assert.deepEqual(events, []);
+  room.onUserLeave([{userID: 'peer'}]);
+  assert.deepEqual(events, ['ended']);
+  window.expressWebVoiceEvent = undefined;
+
   // Caller uses the same room configuration and keeps invitation signaling.
   assert.equal(await window.expressWebVoiceSend('call-out','peer','Conductor',30), true);
   assert.equal(options.callType, ZegoUIKitPrebuilt.InvitationTypeVoiceCall);

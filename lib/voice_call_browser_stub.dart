@@ -12,6 +12,7 @@ Future<bool> sendExpressBrowserVoice({
   required String peerUserName,
   required int timeoutSeconds,
   required String resourceID,
+  String callerLabel = '',
 }) async => false;
 
 void releaseExpressBrowserVoice() {}
