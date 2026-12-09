@@ -462,3 +462,63 @@ test('Ring tones: ring while incoming, ring-back while calling, silence otherwis
   config.onOutgoingCallDeclined();
   assert.ok(cleared > clearedBefore);
 });
+
+test('Send: keeps retrying after re-login while the ZIM login is slow', async () => {
+  const nodes = [];
+  const makeNode = (tag) => {
+    const slots = new Map();
+    return {
+      tagName: tag, id: '', className: '', innerHTML: '', textContent: '',
+      attributes: {}, removed: false, listeners: {},
+      setAttribute(key, val) { this.attributes[key] = val; },
+      getAttribute(key) { return this.attributes[key]; },
+      addEventListener(type, fn) { this.listeners[type] = fn; },
+      querySelector(selector) {
+        if (!slots.has(selector)) slots.set(selector, {textContent: ''});
+        return slots.get(selector);
+      },
+      remove() { this.removed = true; }, click() {}, contains() { return false; },
+    };
+  };
+  const document = {
+    head: {appendChild(el) { nodes.push(el); }},
+    body: {appendChild(el) { nodes.push(el); }},
+    createElement: makeNode,
+    getElementById(id) { return nodes.find((el) => el.id === id && !el.removed); },
+    querySelectorAll() { return []; },
+  };
+  let attempts = 0;
+  let failUntil = 6; // 4 first-round attempts + 2 after the re-login fail
+  const window = {
+    ZIM: {},
+    ZegoUIKitPrebuilt: {
+      InvitationTypeVoiceCall: 1,
+      generateKitTokenForProduction: () => 'kit',
+      create: () => ({
+        addPlugins() {}, setCallInvitationConfig() {},
+        async sendCallInvitation() {
+          attempts += 1;
+          if (attempts <= failUntil) {
+            throw {code: 6000121, message: 'User is not logged in'};
+          }
+          return {errorInvitees: []};
+        },
+        destroy() {},
+      }),
+    },
+  };
+  const script = fs.readFileSync('web/express_voice_call.js', 'utf8');
+  vm.runInNewContext(script, {window, document, Date, setInterval: () => 1,
+      clearInterval() {}, clearTimeout() {}, setTimeout: (fn) => { fn(); return 2; }},
+      {filename: 'web/express_voice_call.js'});
+  assert.equal(await window.expressWebVoiceInit(1, 'tok', 'me', 'Ana'), true);
+  const callID = 'c_' + 'd'.repeat(32);
+  // Slow login: succeeds on the third attempt after the re-login.
+  assert.equal(await window.expressWebVoiceSend(callID, 'peer', 'Luis', 30), true);
+  assert.equal(attempts, 7);
+
+  // Never logs in: still fails with the same error in the end.
+  attempts = 0; failUntil = 1000;
+  await assert.rejects(() => window.expressWebVoiceSend(callID, 'peer', 'Luis', 30),
+      /voice_zim_not_connected/);
+});
