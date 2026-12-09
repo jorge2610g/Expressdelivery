@@ -53,7 +53,7 @@
     hideRingBanner();
     const el = document.createElement('div');
     el.setAttribute('role', 'status');
-    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);' +
+    if (el.style) el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);' +
         'bottom:calc(env(safe-area-inset-bottom,0px) + 120px);max-width:88vw;' +
         'z-index:2147483647;pointer-events:none;text-align:center;' +
         'padding:12px 18px;border-radius:14px;background:#0b1f3a;color:#fff;' +
