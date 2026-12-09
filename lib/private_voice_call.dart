@@ -1,4 +1,5 @@
 import 'call_caller_label.dart';
+import 'express_call_page.dart';
 import 'friendly_app_error.dart';
 import 'call_overlay_sync.dart' show expressZegoCallsEnabled;
 import 'dart:async';
@@ -322,7 +323,17 @@ class ExpressPrivateVoiceCall {
         ZegoCallMenuBarButtonName.hangUpButton,
       ],
     );
-    config.duration = ZegoCallDurationConfig(isVisible: true);
+    // Misma pantalla que la web: Express dibuja el cronómetro y los botones.
+    config.bottomMenuBar = ZegoCallBottomMenuBarConfig(
+      isVisible: false,
+      buttons: const <ZegoCallMenuBarButtonName>[],
+    );
+    config.duration = ZegoCallDurationConfig(isVisible: false);
+    final inviter = invitationData.inviter;
+    final other = (inviter != null && inviter.id != _zegoUserID)
+        ? inviter
+        : (invitationData.invitees.isEmpty ? null : invitationData.invitees.first);
+    config.foreground = ExpressActiveCallOverlay(peerName: other?.name ?? '');
     return config;
   }
 
@@ -483,6 +494,7 @@ class ExpressPrivateVoiceCall {
             permissions: const <ZegoCallInvitationPermission>[],
           ),
           requireConfig: _voiceCallConfig,
+          uiConfig: expressInvitationUIConfig(),
           innerText: _spanishInvitationText(),
           invitationEvents: _invitationEvents,
         );
@@ -1047,6 +1059,7 @@ class ExpressPrivateVoiceCall {
             ],
           ),
           requireConfig: _voiceCallConfig,
+          uiConfig: expressInvitationUIConfig(),
           innerText: _spanishInvitationText(),
           invitationEvents: _invitationEvents,
         );
