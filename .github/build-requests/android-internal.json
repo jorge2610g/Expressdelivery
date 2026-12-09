@@ -1,5 +1,5 @@
 {
   "version_name": "1.6.9",
-  "build_number": 194,
-  "changelog": "Express 1.6.9 build 194 para Prueba interna. Incluye los cambios de la 193. La captura guiada de carnet, licencia y selfie recorta la foto al marco, igual que la web. Cada servicio puede mostrarse como «Muy pronto» por zona desde el panel. Solo Prueba interna; QA manual de dispositivo pendiente."
+  "build_number": 195,
+  "changelog": "Express 1.6.9 build 195 para Prueba interna. Incluye los cambios de la 194. Botón Llamar con ventana de tres opciones (llamada gratis por internet, llamada normal y mensaje por WhatsApp) en taxi y Envíos, cada una con su interruptor. Pantalla de llamada nueva igual a la de la web (llamando, entrante y en llamada) con timbre, tono de espera y «Reconectando…». Solo Prueba interna; QA manual de dispositivo pendiente."
 }
