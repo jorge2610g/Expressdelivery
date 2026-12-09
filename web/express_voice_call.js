@@ -699,6 +699,15 @@
           showLeavingView: false,
           onJoinRoom: () => displayPhoneView(),
           onUserJoin: () => updatePhoneStatus(true),
+          // The other side hung up: close this side too, otherwise it keeps
+          // showing "En llamada" until the user presses Colgar.
+          onUserLeave: (users) => {
+            const others = (Array.isArray(users) ? users : []).filter(
+                (u) => u && u.userID && u.userID !== currentID);
+            if (others.length === 0 && Array.isArray(users) && users.length) return;
+            emitCallEvent('ended', 'peer_left');
+            endCall();
+          },
           onLeaveRoom: () => removePhoneView(),
         }),
         onIncomingCallReceived: (callID, caller, callType, callees, data) => {
@@ -730,7 +739,8 @@
     finally { pendingInit = null; }
   }
 
-  async function send(callID, peerUserID, peerUserName, timeout, resourceID) {
+  async function send(callID, peerUserID, peerUserName, timeout, resourceID,
+      callerLabel) {
     if (pendingInit) await pendingInit;
     if (!kit) throw new Error('voice_web_not_ready');
     if (!callID || !peerUserID || peerUserID === currentID) {
@@ -746,7 +756,7 @@
       // Explicit room ID supplied by our authorized Zego Edge Function.
       roomID: callID,
       data: JSON.stringify({app: 'express', type: 'private_trip_voice',
-          callerName: usableName(currentName)}),
+          callerName: usableName(callerLabel) || usableName(currentName)}),
     };
     if (resourceID) {
       options.notificationConfig = {

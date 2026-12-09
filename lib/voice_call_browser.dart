@@ -9,7 +9,7 @@ external JSPromise<JSBoolean> _initializeVoice(
 @JS('expressWebVoiceSend')
 external JSPromise<JSBoolean> _sendVoice(JSString callID,
     JSString peerUserID, JSString peerUserName,
-    JSNumber timeout, JSString resourceID);
+    JSNumber timeout, JSString resourceID, JSString callerLabel);
 
 @JS('expressWebVoiceRelease')
 external JSBoolean _releaseVoice();
@@ -34,9 +34,11 @@ Future<bool> sendExpressBrowserVoice({
   required String peerUserName,
   required int timeoutSeconds,
   required String resourceID,
+  String callerLabel = '',
 }) async {
   final value = await _sendVoice(callID.toJS, peerUserID.toJS,
-      peerUserName.toJS, timeoutSeconds.toJS, resourceID.toJS).toDart;
+      peerUserName.toJS, timeoutSeconds.toJS, resourceID.toJS,
+      callerLabel.toJS).toDart;
   return value.toDart;
 }
 
