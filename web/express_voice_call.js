@@ -40,6 +40,30 @@
     callStartedAt = 0;
   }
 
+  // Spanish notice over the kit's own (English) ringing screen. It never
+  // intercepts taps, so Accept / Decline / Cancel keep working.
+  let ringBanner = null;
+  let ringTimer = null;
+  function hideRingBanner() {
+    if (ringTimer !== null) { clearTimeout(ringTimer); ringTimer = null; }
+    if (ringBanner) ringBanner.remove();
+    ringBanner = null;
+  }
+  function showRingBanner(text) {
+    hideRingBanner();
+    const el = document.createElement('div');
+    el.setAttribute('role', 'status');
+    el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);' +
+        'bottom:calc(env(safe-area-inset-bottom,0px) + 120px);max-width:88vw;' +
+        'z-index:2147483647;pointer-events:none;text-align:center;' +
+        'padding:12px 18px;border-radius:14px;background:#0b1f3a;color:#fff;' +
+        'font:600 16px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)';
+    el.textContent = text;
+    document.body.appendChild(el);
+    ringBanner = el;
+    ringTimer = setTimeout(hideRingBanner, 70000);
+  }
+
   function updatePhoneStatus(connected) {
     if (!phoneView) return;
     const status = phoneView.querySelector('.express-phone-status');
@@ -48,6 +72,7 @@
   }
 
   function displayPhoneView() {
+    hideRingBanner();
     removePhoneView();
     if (!document.getElementById('express-phone-call-style')) {
       const style = document.createElement('style');
@@ -227,8 +252,15 @@
         onIncomingCallReceived: (callID, caller) => {
           peerName = caller && caller.userName
               ? caller.userName : 'Contacto de Express';
+          showRingBanner(peerName + ' te está llamando');
         },
-        onCallInvitationEnded: () => removePhoneView(),
+        onIncomingCallCanceled: () => hideRingBanner(),
+        onIncomingCallTimeout: () => hideRingBanner(),
+        onOutgoingCallAccepted: () => hideRingBanner(),
+        onOutgoingCallDeclined: () => hideRingBanner(),
+        onOutgoingCallRejectedCauseBusy: () => hideRingBanner(),
+        onOutgoingCallTimeout: () => hideRingBanner(),
+        onCallInvitationEnded: () => { hideRingBanner(); removePhoneView(); },
       });
       kit = instance;
       currentID = userID;
@@ -274,9 +306,11 @@
           detail.includes('User is not logged in');
     }
     async function sendOnce() {
+      showRingBanner('Llamando… esperando que conteste ' + peerName);
       const result = await kit.sendCallInvitation(options);
       if (result && Array.isArray(result.errorInvitees) &&
           result.errorInvitees.length > 0) {
+        hideRingBanner();
         throw new Error('voice_peer_unavailable');
       }
     }
