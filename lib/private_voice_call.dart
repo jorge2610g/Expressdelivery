@@ -495,6 +495,10 @@ class ExpressPrivateVoiceCall {
           ),
           requireConfig: _voiceCallConfig,
           uiConfig: expressInvitationUIConfig(),
+          ringtoneConfig: ZegoCallRingtoneConfig(
+            incomingCallPath: 'assets/sounds/express_llamada_entrante.wav',
+            outgoingCallPath: 'assets/sounds/express_llamada_saliente.wav',
+          ),
           innerText: _spanishInvitationText(),
           invitationEvents: _invitationEvents,
         );
@@ -1060,6 +1064,10 @@ class ExpressPrivateVoiceCall {
           ),
           requireConfig: _voiceCallConfig,
           uiConfig: expressInvitationUIConfig(),
+          ringtoneConfig: ZegoCallRingtoneConfig(
+            incomingCallPath: 'assets/sounds/express_llamada_entrante.wav',
+            outgoingCallPath: 'assets/sounds/express_llamada_saliente.wav',
+          ),
           innerText: _spanishInvitationText(),
           invitationEvents: _invitationEvents,
         );

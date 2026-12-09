@@ -67,4 +67,11 @@ void main() {
     )));
     expect(find.text('Reconectando…'), findsOneWidget);
   });
+
+  test('estado según la sala de ZEGO', () {
+    expect(expressCallStatusFor('Reconnecting'), 'Reconectando…');
+    expect(expressCallStatusFor('ReconnectFailed'), 'Reconectando…');
+    expect(expressCallStatusFor('Logining'), 'Conectando audio…');
+    expect(expressCallStatusFor('Logined'), 'En llamada');
+  });
 }

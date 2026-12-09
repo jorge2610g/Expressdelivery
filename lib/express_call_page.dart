@@ -3,6 +3,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:zego_uikit_prebuilt_call/zego_uikit_prebuilt_call.dart';
 
+// ignore: depend_on_referenced_packages
+import 'package:zego_uikit/zego_uikit.dart';
+
 import 'call_caller_label.dart';
 
 /// Fases de la pantalla de llamada de voz (las mismas que la web).
@@ -236,6 +239,16 @@ class ExpressCallPage extends StatelessWidget {
   }
 }
 
+/// Texto de estado según el estado de la sala de ZEGO (igual que la web).
+String expressCallStatusFor(String roomReason) {
+  final reason = roomReason.toLowerCase();
+  if (reason == 'reconnecting' || reason == 'reconnectfailed') {
+    return 'Reconectando…';
+  }
+  if (reason == 'logining') return 'Conectando audio…';
+  return 'En llamada';
+}
+
 String _fmt(Duration d) {
   final m = d.inMinutes.toString().padLeft(2, '0');
   final s = (d.inSeconds % 60).toString().padLeft(2, '0');
@@ -277,11 +290,14 @@ class _ExpressActiveCallOverlayState extends State<ExpressActiveCallOverlay> {
   Widget build(BuildContext context) {
     final controller = ZegoUIKitPrebuiltCallController();
     final micNotifier = controller.audioVideo.microphone.localStateNotifier;
-    return ValueListenableBuilder<bool>(
+    return ValueListenableBuilder<ZegoUIKitRoomState>(
+      valueListenable: ZegoUIKit().getRoomStateStream(),
+      builder: (context, roomState, _) => ValueListenableBuilder<bool>(
       valueListenable: micNotifier,
       builder: (context, micOn, _) => Positioned.fill(
         child: ExpressCallPage(
           phase: ExpressCallPagePhase.active,
+          status: expressCallStatusFor(roomState.reason.name),
           name: callerDisplayName(widget.peerName, fallback: 'Express'),
           elapsed: _fmt(DateTime.now().difference(_started)),
           muted: !micOn,
@@ -293,6 +309,7 @@ class _ExpressActiveCallOverlayState extends State<ExpressActiveCallOverlay> {
           },
           onHangUp: () => controller.hangUp(context),
         ),
+      ),
       ),
     );
   }
