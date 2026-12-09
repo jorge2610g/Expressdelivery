@@ -67,3 +67,6 @@ flutter_launcher_icons:
 # `archive` 4.5 o superior. `pdf` solo usa `ZLibEncoder` de `archive` en la web.
 dependency_overrides:
   archive: ^4.7.1
+  # Parche Express: notificación de llamada sin permiso de sobreposición.
+  zego_uikit_prebuilt_call:
+    path: third_party/zego_uikit_prebuilt_call

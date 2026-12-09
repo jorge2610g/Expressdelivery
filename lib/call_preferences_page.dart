@@ -25,6 +25,7 @@ class _CallPreferencesPageState extends State<CallPreferencesPage>
     with WidgetsBindingObserver {
   bool loading = true;
   bool overlayGranted = false;
+  bool notificationsGranted = false;
   bool zegoOn = false;
 
   @override
@@ -48,10 +49,12 @@ class _CallPreferencesPageState extends State<CallPreferencesPage>
 
   Future<void> _load() async {
     final granted = await isOverlayGranted();
+    final notif = await callNotificationsGranted();
     final zego = await expressZegoCallsEnabled();
     if (!mounted) return;
     setState(() {
       overlayGranted = granted;
+      notificationsGranted = notif;
       zegoOn = zego;
       loading = false;
     });
@@ -60,8 +63,12 @@ class _CallPreferencesPageState extends State<CallPreferencesPage>
 
   Future<void> _refreshOverlay() async {
     final granted = await isOverlayGranted();
-    if (!mounted || granted == overlayGranted) return;
-    setState(() => overlayGranted = granted);
+    final notif = await callNotificationsGranted();
+    if (!mounted || (granted == overlayGranted && notif == notificationsGranted)) return;
+    setState(() {
+      overlayGranted = granted;
+      notificationsGranted = notif;
+    });
     await syncOverlayCallPreference(widget.service);
   }
 
@@ -109,9 +116,9 @@ class _CallPreferencesPageState extends State<CallPreferencesPage>
                   child: SwitchListTile(
                     title: const Text('Llamadas por internet'),
                     subtitle: const Text(
-                      'Se activa automáticamente cuando la sobreposición de pantalla está activa.',
+                      'Recibes la llamada como notificación aunque la app esté en segundo plano. Solo necesita el permiso de notificaciones; no hace falta sobreposición de pantalla.',
                     ),
-                    value: overlayGranted,
+                    value: notificationsGranted,
                     onChanged: null,
                   ),
                 ),

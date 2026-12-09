@@ -17,6 +17,8 @@ void main() {
 
   test('sync reads the real native permission and writes only when it changed', () {
     expect(sync, contains("invokeMethod<bool>('hasPermission')"));
+    // Las llamadas en segundo plano siguen al permiso de notificaciones, no a la sobreposición.
+    expect(sync, contains('final granted = await callNotificationsGranted();'));
     expect(sync, contains('if (stored == granted && storedInternet == granted) return granted;'));
     expect(sync, contains('internetCallsEnabled: granted,'));
     expect(sync, contains('sharePhoneForCalls: false,'));
@@ -25,8 +27,9 @@ void main() {
 
   test('overlay prompt is asked at startup and on resume and never mentions calls', () {
     expect(sync, contains('Future<void> promptOverlayIfNeeded('));
-    expect(sync, contains('Es opcional. Si no la activas, tu viaje sigue normal.'));
-    expect(sync, contains("'Sí, activar'"));
+    // Pasajero: sin diálogo de sobreposición; solo el permiso de notificaciones.
+    expect(sync, contains('if (!driver) {'));
+    expect(sync, contains('Permission.notification.request()'));
     expect(sync, contains("'No, ahora no'"));
     // «Sí» solo abre los ajustes del usuario; nunca lo manda directo sin preguntar.
     expect(sync, isNot(contains('openPermissionSettings\');\n  }\n}')));

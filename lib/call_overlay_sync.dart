@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -111,11 +112,24 @@ Future<void> openOverlayPermissionSettings() async {
   } catch (_) {}
 }
 
-/// Guarda en el servidor si la sobreposición está activa y devuelve ese estado.
-/// Las llamadas por internet siguen a ese permiso. Solo escribe si cambió.
+/// Permiso de notificaciones de Android: es lo único que necesita una llamada por
+/// internet en segundo plano. La notificación de llamada abre la app con un toque o
+/// con «Contestar» y NO requiere «mostrar sobre otras apps».
+Future<bool> callNotificationsGranted() async {
+  try {
+    return await Permission.notification.isGranted;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Guarda en el servidor si este teléfono puede recibir la llamada en segundo plano
+/// (permiso de notificaciones, ya no sobreposición) y devuelve ese estado. Las
+/// columnas `overlay_enabled`/`internet_calls_enabled` conservan su nombre por
+/// compatibilidad con la ruta del servidor. Solo escribe si cambió.
 Future<bool> syncOverlayCallPreference(ExpressService service) async {
   try {
-    final granted = await isOverlayGranted();
+    final granted = await callNotificationsGranted();
     final prefs = await service.myCallPreferences();
     final stored = prefs['overlay_enabled'] == true;
     final storedInternet = prefs['internet_calls_enabled'] == true;
@@ -164,19 +178,25 @@ Future<void> promptOverlayIfNeeded(
   ExpressService service, {
   bool driver = false,
 }) async {
-  // Pasajero: la sobreposición solo sirve para llamadas en segundo plano por internet.
-  // Con las llamadas por internet apagadas no se pide. El conductor la usa para su burbuja de ofertas.
-  if (!driver && !await expressZegoCallsEnabled()) return;
+  // Pasajero: ya no se pide sobreposición. La llamada en segundo plano llega como
+  // notificación del teléfono; solo se pide el permiso de notificaciones (cuadro
+  // normal del sistema, una vez por viaje). El conductor conserva su burbuja.
+  if (!driver) {
+    if (!await expressZegoCallsEnabled()) return;
+    if (!await callNotificationsGranted()) {
+      await Permission.notification.request();
+    }
+    if (context.mounted) unawaited(syncOverlayCallPreference(service));
+    return;
+  }
   if (await isOverlayGranted()) return;
   if (!context.mounted) return;
   final activate = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      title: Text(driver ? 'Ventana flotante' : 'Llamadas en segundo plano'),
-      content: Text(
-        driver
-            ? 'Puede mostrar la burbuja sobre otras aplicaciones cuando Express está en segundo plano. Es opcional y depende de los permisos del teléfono.\n\nSi no la activas, la burbuja queda apagada.'
-            : 'Si activas la sobreposición de pantalla, podrás recibir llamadas de tu conductor aunque tengas la app cerrada o en segundo plano.\n\nEs opcional. Si no la activas, tu viaje sigue normal.',
+      title: const Text('Ventana flotante'),
+      content: const Text(
+        'Puede mostrar la burbuja sobre otras aplicaciones cuando Express está en segundo plano. Es opcional y depende de los permisos del teléfono.\n\nSi no la activas, la burbuja queda apagada.',
       ),
       actions: [
         TextButton(
@@ -185,7 +205,7 @@ Future<void> promptOverlayIfNeeded(
         ),
         FilledButton(
           onPressed: () => Navigator.pop(dialogContext, true),
-          child: Text(driver ? 'Acceso a la burbuja flotante' : 'Sí, activar'),
+          child: const Text('Acceso a la burbuja flotante'),
         ),
       ],
     ),
