@@ -22,3 +22,6 @@ void setExpressBrowserVoiceEventHandler(
 
 void setExpressBrowserVoiceNameResolver(
     Future<String> Function(String userID)? resolver) {}
+
+void setExpressBrowserVoiceEndedChecker(
+    Future<bool> Function(String callID)? checker) {}

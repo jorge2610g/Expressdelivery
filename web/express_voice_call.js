@@ -31,7 +31,7 @@
   // Presentation only. The ZEGO room keeps ownership of the microphone,
   // hang-up control, audio transport and call invitation state.
   function removePhoneView(keepScreenState) {
-    if (!keepScreenState) resetOwnScreen();
+    if (!keepScreenState) { resetOwnScreen(); stopEndPoll(); }
     if (callClock !== null) {
       clearInterval(callClock);
       callClock = null;
@@ -105,6 +105,15 @@
   let ownScreenSuppressed = false;
   let micMuted = false;
   let micNote = '';
+  // True from a network cut during an active call until audio is back.
+  let callReconnecting = false;
+  let reconnectTimer = null;
+  // Safety net for hang-ups: the server knows when either side ended the call
+  // (both report it), so an active call asks it every few seconds.
+  let endPollTimer = null;
+  let endPollBusy = false;
+  let endPollStartedAt = 0;
+  let lastCallID = '';
   const peerConnections = [];
 
   function usableName(value) {
@@ -197,6 +206,7 @@
     micMuted = false;
     micNote = '';
     callConnected = false;
+    setReconnecting(false);
   }
 
   function ensureCallScreenStyle() {
@@ -269,7 +279,8 @@
     if (phase === 'calling') status = 'Llamando… esperando que conteste';
     else if (phase === 'incoming') status = 'Te está llamando';
     else if (phase === 'active') {
-      status = micNote || (callConnected ? 'En llamada' : 'Conectando audio…');
+      status = micNote || (callReconnecting ? 'Reconectando…' :
+          (callConnected ? 'En llamada' : 'Conectando audio…'));
     }
     let actions = '';
     if (phase === 'calling') {
@@ -309,6 +320,49 @@
         String(elapsed % 60).padStart(2, '0');
   }
 
+  // The SDK reconnects by itself and may not announce the recovery, so the
+  // notice also clears on its own after a while.
+  function setReconnecting(on) {
+    if (reconnectTimer !== null) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    const changed = callReconnecting !== on;
+    callReconnecting = on;
+    if (on && typeof setTimeout === 'function') {
+      reconnectTimer = setTimeout(() => setReconnecting(false), 20000);
+    }
+    if (changed && callScreen && callPhase === 'active') paintCallScreen();
+  }
+
+  function stopEndPoll() {
+    if (endPollTimer !== null) {
+      try { clearInterval(endPollTimer); } catch (_) {}
+      endPollTimer = null;
+    }
+    endPollBusy = false;
+  }
+
+  async function checkCallEnded() {
+    const id = lastCallID;
+    if (endPollBusy || !id || typeof window.expressWebVoiceCallEnded !== 'function') return;
+    if (Date.now() - endPollStartedAt > 6 * 60 * 1000) { stopEndPoll(); return; }
+    endPollBusy = true;
+    try {
+      const ended = await window.expressWebVoiceCallEnded(id);
+      if (ended === true && endPollTimer !== null && lastCallID === id) {
+        stopEndPoll();
+        endCall(true);
+      }
+    } catch (_) {
+    } finally {
+      endPollBusy = false;
+    }
+  }
+
+  function startEndPoll() {
+    if (endPollTimer !== null || typeof setInterval !== 'function') return;
+    endPollStartedAt = Date.now();
+    endPollTimer = setInterval(checkCallEnded, 3000);
+  }
+
   function paintCallClock(text) {
     if (!callScreen || callPhase !== 'active') return;
     const el = callScreen.querySelector('.ecs-time');
@@ -334,6 +388,7 @@
       }
       callPhase = phase;
       paintCallScreen();
+      if (phase === 'active') startEndPoll();
       if (callScreenTimer !== null) { clearTimeout(callScreenTimer); callScreenTimer = null; }
       // Safety net: a ringing screen never stays forever.
       if (phase !== 'active' && typeof setTimeout === 'function') {
@@ -352,6 +407,7 @@
     if (callScreen) { try { callScreen.remove(); } catch (_) {} }
     callScreen = null;
     callPhase = '';
+    setReconnecting(false);
   }
 
   // Leaves the kit's own screen visible for the rest of this call.
@@ -417,7 +473,7 @@
   // Own hang-up that does not depend on the kit's buttons, which stop
   // responding after a media-server disconnect. Tears the kit down and
   // signs back in so this browser can still receive calls.
-  async function endCall() {
+  async function endCall(peerAlreadyEnded) {
     // Log how this call ended (once) so the server frees the line for a
     // new call: "ended" if it was connected, "cancelled" if it was ringing.
     if (activeCallID) {
@@ -425,8 +481,21 @@
     }
     const recovery = {id: currentID, name: currentName,
         appID: currentAppID, token: currentToken};
+    // Really leave the room first, so Zego tells the other side right away;
+    // only then tear the kit down (the plain destroy stays as the fallback
+    // because the kit's own buttons can be dead after a media disconnect).
+    const leaving = kit;
+    stopEndPoll();
+    lastCallID = '';
     hideRingBanner();
     resetOwnScreen();
+    if (!peerAlreadyEnded && leaving && typeof leaving.hangUp === 'function') {
+      try { leaving.hangUp(); } catch (_) {}
+      if (typeof setTimeout === 'function') {
+        await new Promise((resolve) => setTimeout(resolve, 400));
+      }
+    }
+    hideCallScreen();
     forgetKit();
     if (recovery.id && recovery.token) {
       try {
@@ -459,6 +528,7 @@
       const text = String(message || '');
       if (/error|disconnect|timeout|connect|state/i.test(text)) {
         emitCallEvent('network', text.slice(0, 200));
+        if (callPhase === 'active') setReconnecting(true);
       }
     };
   }
@@ -517,6 +587,7 @@
 
   function updatePhoneStatus(connected) {
     callConnected = connected;
+    if (connected) setReconnecting(false);
     if (connected && micMuted) applyMicMute(true);
     if (callScreen && callPhase === 'active') paintCallScreen();
     if (!phoneView) return;
@@ -528,6 +599,7 @@
   function displayPhoneView() {
     hideRingBanner();
     removePhoneView(true);
+    startEndPoll();
     if (!document.getElementById('express-phone-call-style')) {
       const style = document.createElement('style');
       style.id = 'express-phone-call-style';
@@ -722,6 +794,7 @@
         onIncomingCallReceived: (callID, caller, callType, callees, data) => {
           resetOwnScreen();
           activeCallID = String(callID || '');
+          lastCallID = activeCallID;
           peerName = resolveCallerName(caller, data);
           if (!showCallScreen('incoming')) {
             showRingBanner(peerName + ' te está llamando');
@@ -745,6 +818,7 @@
         onOutgoingCallRejectedCauseBusy: () => { hideRingBanner(); emitCallEvent('declined', 'busy'); },
         onOutgoingCallTimeout: () => { hideRingBanner(); emitCallEvent('missed'); },
         onCallInvitationEnded: () => {
+          stopEndPoll(); lastCallID = '';
           resetOwnScreen(); hideRingBanner(); removePhoneView(); emitCallEvent('ended');
         },
       });
@@ -770,6 +844,7 @@
     peerName = peerUserName || GENERIC_PEER;
     resetOwnScreen();
     activeCallID = String(callID || '');
+    lastCallID = activeCallID;
     const api = window.ZegoUIKitPrebuilt;
     const options = {
       callees: [{userID: peerUserID, userName: peerUserName || 'Express'}],

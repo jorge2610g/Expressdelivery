@@ -80,3 +80,13 @@ void setExpressBrowserVoiceNameResolver(
       : ((JSString userID) =>
           resolver(userID.toDart).then((name) => name.toJS).toJS).toJS;
 }
+
+/// Lets the browser call script ask the server whether the call already
+/// ended on the other side (safety net when Zego does not report the hang-up).
+void setExpressBrowserVoiceEndedChecker(
+    Future<bool> Function(String callID)? checker) {
+  globalContext['expressWebVoiceCallEnded'] = checker == null
+      ? null
+      : ((JSString callID) =>
+          checker(callID.toDart).then((ended) => ended.toJS).toJS).toJS;
+}

@@ -441,6 +441,26 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (action === 'status') {
+      // Read-only: has this call already ended? Lets the side that is still
+      // connected close its screen when the other side hung up.
+      const zegoCallId = String(body?.callID ?? '').trim();
+      if (!/^c_[0-9a-f]{32}$/.test(zegoCallId)) {
+        return json({ok: false, code: 'invalid_call_id'}, 400);
+      }
+      const {data: row, error} = await admin
+        .from('private_voice_calls')
+        .select('caller_id,callee_id,ended_at')
+        .eq('call_id', zegoCallId)
+        .maybeSingle();
+      if (error) throw error;
+      if (!row) return json({ok: true, ended: false});
+      if (row.caller_id !== user.id && row.callee_id !== user.id) {
+        return json({ok: false, code: 'not_call_participant'}, 403);
+      }
+      return json({ok: true, ended: !!row.ended_at});
+    }
+
     if (action === 'event') {
       let callLogId = String(body?.callLogID ?? '').trim();
       const zegoCallId = String(body?.callID ?? '').trim();
