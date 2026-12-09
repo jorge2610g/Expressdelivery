@@ -145,7 +145,10 @@ class ExpressPrivateVoiceCall {
 
     if (target == null || !context.mounted) return;
     if (target == 'sender') {
-      await startTripCall(context: context, service: service, trip: trip);
+      // The sender was already chosen here and the tile says "private call
+      // inside Express", so do not ask again how to call.
+      await startTripCall(
+          context: context, service: service, trip: trip, askMethod: false);
       return;
     }
     if (target == 'recipient') {
@@ -721,6 +724,7 @@ class ExpressPrivateVoiceCall {
     required BuildContext context,
     required ExpressService service,
     required Map<String, dynamic> trip,
+    bool askMethod = true,
   }) async {
     final tripID = trip['id']?.toString() ?? '';
     if (tripID.isEmpty) {
@@ -766,7 +770,7 @@ class ExpressPrivateVoiceCall {
       return;
     }
     final counterpartPhone = counterpart?.phone;
-    if (counterpartPhone != null) {
+    if (askMethod && counterpartPhone != null) {
       final choice = await showModalBottomSheet<String>(
         context: context,
         showDragHandle: true,
