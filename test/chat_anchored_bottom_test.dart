@@ -48,4 +48,10 @@ void main() {
     expect('shrinkWrap: true,'.allMatches(src).length, greaterThanOrEqualTo(2));
     expect('final row = rows[rows.length - 1 - index];'.allMatches(src).length, 2);
   });
+
+  test('chat streams ask for oldest-first (the stream default is newest-first)', () {
+    final src = File('lib/connected_center.dart').readAsStringSync();
+    expect(".order('created_at', ascending: true);".allMatches(src).length, 2);
+    expect(src, isNot(contains(".order('created_at');")));
+  });
 }
