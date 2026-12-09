@@ -340,7 +340,8 @@ class ExpressPrivateVoiceCall {
   ZegoCallInvitationInnerText _spanishInvitationText() =>
       ZegoCallInvitationInnerText(
         incomingVoiceCallDialogTitle: 'Llamada de Express',
-        incomingVoiceCallDialogMessage: '%0 te está llamando',
+        // Zego no reemplaza %0 en este aviso (salía «%0 te está llamando»).
+        incomingVoiceCallDialogMessage: 'Te está llamando por Express',
         incomingVoiceCallPageTitle: '%0',
         incomingVoiceCallPageMessage: 'Llamada de voz de tu viaje',
         incomingCallPageDeclineButton: 'Rechazar',
@@ -1141,7 +1142,9 @@ class ExpressPrivateVoiceCall {
             resourceID == null || resourceID.isEmpty ? null : resourceID,
         timeoutSeconds: timeoutSeconds,
         notificationTitle: 'Llamada de Express',
-        notificationMessage: '$peerUserName tiene una llamada de tu viaje.',
+        // Nombre de quien llama (no del que recibe), como en la web.
+        notificationMessage:
+            '${(result['callerLabel']?.toString() ?? '').trim().isEmpty ? 'Tu viaje' : result['callerLabel'].toString().trim()} te está llamando.',
         customData: jsonEncode({
           'trip_id': tripID,
           'call_log_id': callLogID,
