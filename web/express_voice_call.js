@@ -309,7 +309,13 @@
     }
     async function sendOnce() {
       showRingBanner('Llamando… esperando que conteste ' + peerName);
-      const result = await kit.sendCallInvitation(options);
+      let result;
+      try {
+        result = await kit.sendCallInvitation(options);
+      } catch (error) {
+        if (!wasSignedOut(error)) hideRingBanner();
+        throw error;
+      }
       if (result && Array.isArray(result.errorInvitees) &&
           result.errorInvitees.length > 0) {
         hideRingBanner();
@@ -322,7 +328,7 @@
         await sendOnce();
         return true;
       } catch (error) {
-        if (!wasSignedOut(error)) { hideRingBanner(); throw error; }
+        if (!wasSignedOut(error)) throw error;
       }
     }
     // Recover a truly stale ZIM login only after bounded sign-in retries.
