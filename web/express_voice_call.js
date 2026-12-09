@@ -94,7 +94,10 @@
     end: 'M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08c-.18-.17-.29-.42-.29-.7 0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28-.79-.73-1.68-1.36-2.66-1.85-.33-.16-.56-.51-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z',
     mic: 'M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z',
     micOff: 'M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l5.98 5.99zM4.27 3L3 4.27l6.01 6.01V11c0 1.66 1.33 3 2.99 3 .22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52-2.76 0-5.3-2.1-5.3-5.1H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z',
+    speaker: 'M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.47 4.47 0 0 0 2.5-4zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z',
   };
+  let speakerOn = false;
+  let speakerDeviceId = '';
   let callScreen = null;
   let callPhase = '';
   let callConnected = false;
@@ -155,7 +158,41 @@
     return found > 0;
   }
 
+  // "Altavoz" only exists where the browser lets us pick the audio output
+  // (desktop Chrome/Edge). Phones' browsers cannot, so the button is hidden.
+  async function detectSpeaker() {
+    speakerDeviceId = '';
+    try {
+      if (!window.HTMLMediaElement ||
+          typeof HTMLMediaElement.prototype.setSinkId !== 'function' ||
+          !navigator.mediaDevices ||
+          typeof navigator.mediaDevices.enumerateDevices !== 'function') return;
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const found = devices.find((d) => d.kind === 'audiooutput' &&
+          d.deviceId && d.deviceId !== 'default' &&
+          d.deviceId !== 'communications' &&
+          /speaker|altavoz|bocina|parlante/i.test(d.label || ''));
+      speakerDeviceId = found ? found.deviceId : '';
+    } catch (_) { speakerDeviceId = ''; }
+    if (speakerDeviceId && callScreen) paintCallScreen();
+  }
+
+  async function applySpeaker(on) {
+    const target = on ? speakerDeviceId : 'default';
+    const els = document.querySelectorAll('audio,video');
+    let ok = false;
+    for (const el of els) {
+      try {
+        if (typeof el.setSinkId === 'function') {
+          await el.setSinkId(target); ok = true;
+        }
+      } catch (_) {}
+    }
+    return ok;
+  }
+
   function resetOwnScreen() {
+    speakerOn = false;
     ownScreenSuppressed = false;
     micMuted = false;
     micNote = '';
@@ -243,6 +280,8 @@
     } else {
       actions = actionButton('mute', 'soft', micMuted ? 'micOff' : 'mic',
               micMuted ? 'Activar mic.' : 'Silenciar', micMuted ? ' ecs-on' : '') +
+          (speakerDeviceId ? actionButton('speaker', 'soft', 'speaker',
+              'Altavoz', speakerOn ? ' ecs-on' : '') : '') +
           actionButton('hangup', 'red', 'end', 'Colgar');
     }
     callScreen.className = 'express-call-screen';
@@ -291,6 +330,7 @@
         if (root.addEventListener) root.addEventListener('click', onCallScreenClick);
         document.body.appendChild(root);
         callScreen = root;
+        detectSpeaker();
       }
       callPhase = phase;
       paintCallScreen();
@@ -363,6 +403,12 @@
       if (applyMicMute(next)) { micMuted = next; micNote = ''; }
       else micNote = 'No se pudo cambiar el micrófono';
       paintCallScreen();
+    } else if (act === 'speaker') {
+      const next = !speakerOn;
+      applySpeaker(next).then((ok) => {
+        if (ok) speakerOn = next;
+        paintCallScreen();
+      });
     }
   }
 
