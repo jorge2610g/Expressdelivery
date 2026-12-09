@@ -387,9 +387,23 @@
   // ("disconnect, error=...", "state error", "connect not establish"...).
   // They freeze the call screen and scare the user while the SDK reconnects
   // by itself, so swallow them (kept in the console for diagnosis).
+  // Dart registers window.expressWebVoiceEvent(name, detail) to log call
+  // events (accepted, declined, missed, cancelled, ended, network).
+  function emitCallEvent(name, detail) {
+    try {
+      if (typeof window.expressWebVoiceEvent === 'function') {
+        window.expressWebVoiceEvent(String(name), String(detail || ''));
+      }
+    } catch (_) {}
+  }
+
   if (typeof window.alert === 'function') {
     window.alert = function (message) {
       try { console.warn('[express-voice]', message); } catch (_) {}
+      const text = String(message || '');
+      if (/error|disconnect|timeout|connect|state/i.test(text)) {
+        emitCallEvent('network', text.slice(0, 200));
+      }
     };
   }
 
@@ -648,14 +662,14 @@
             showRingBanner(peerName + ' te está llamando');
           }
         },
-        onIncomingCallCanceled: () => hideRingBanner(),
+        onIncomingCallCanceled: () => { hideRingBanner(); emitCallEvent('cancelled'); },
         onIncomingCallTimeout: () => hideRingBanner(),
-        onOutgoingCallAccepted: () => hideRingBanner(),
-        onOutgoingCallDeclined: () => hideRingBanner(),
-        onOutgoingCallRejectedCauseBusy: () => hideRingBanner(),
-        onOutgoingCallTimeout: () => hideRingBanner(),
+        onOutgoingCallAccepted: () => { hideRingBanner(); emitCallEvent('accepted'); },
+        onOutgoingCallDeclined: () => { hideRingBanner(); emitCallEvent('declined'); },
+        onOutgoingCallRejectedCauseBusy: () => { hideRingBanner(); emitCallEvent('declined', 'busy'); },
+        onOutgoingCallTimeout: () => { hideRingBanner(); emitCallEvent('missed'); },
         onCallInvitationEnded: () => {
-          resetOwnScreen(); hideRingBanner(); removePhoneView();
+          resetOwnScreen(); hideRingBanner(); removePhoneView(); emitCallEvent('ended');
         },
       });
       kit = instance;

@@ -15,3 +15,6 @@ Future<bool> sendExpressBrowserVoice({
 }) async => false;
 
 void releaseExpressBrowserVoice() {}
+
+void setExpressBrowserVoiceEventHandler(
+    void Function(String event, String detail)? handler) {}

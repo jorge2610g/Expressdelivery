@@ -47,6 +47,7 @@ class ExpressPrivateVoiceCall {
   Timer? _connectingCallTimeoutTimer;
   int _tripCallAttempt = 0;
   String? _activeCallLogID;
+  String? _webCallLogID;
 
   static const Duration _tripCallStepTimeout = Duration(seconds: 20);
   static const Duration _connectingCallUiTimeout = Duration(seconds: 20);
@@ -594,6 +595,26 @@ class ExpressPrivateVoiceCall {
     } catch (_) {}
   }
 
+  /// Logs web call events (accepted, declined, missed, cancelled, ended)
+  /// on the private call row, and network cuts as app events.
+  void _onWebCallEvent(String event, String detail) {
+    if (event == 'network') {
+      unawaited(AppErrorReporter.event(
+        'zego_web_network_issue',
+        source: 'private_voice_call',
+        message: detail,
+      ));
+      return;
+    }
+    final callLogID = _webCallLogID;
+    if (callLogID == null || callLogID.isEmpty) return;
+    if (event != 'accepted') _webCallLogID = null;
+    unawaited(
+      _invoke({'action': 'event', 'callLogID': callLogID, 'event': event})
+          .catchError((_) => <String, dynamic>{}),
+    );
+  }
+
   void _cancelTripCallAttempt({
     required BuildContext context,
     required int attempt,
@@ -985,7 +1006,9 @@ class ExpressPrivateVoiceCall {
         ));
         _hideConnectingCallOverlay();
         _startingTripCall = false;
+        _webCallLogID = _activeCallLogID;
         _activeCallLogID = null;
+        browser_voice.setExpressBrowserVoiceEventHandler(_onWebCallEvent);
         if (context.mounted) {
           _message(context, 'Llamada privada enviada.');
         }
