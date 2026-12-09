@@ -6,6 +6,9 @@ import 'package:zego_uikit_prebuilt_call/zego_uikit_prebuilt_call.dart';
 // ignore: depend_on_referenced_packages
 import 'package:zego_uikit/zego_uikit.dart';
 
+// ignore: implementation_imports
+import 'package:zego_uikit_prebuilt_call/src/invitation/internal/internal_instance.dart';
+
 import 'call_caller_label.dart';
 
 /// Fases de la pantalla de llamada de voz (las mismas que la web).
@@ -323,6 +326,26 @@ ZegoCallInvitationUIConfig expressInvitationUIConfig() {
     return callerDisplayName(callee?.name, fallback: 'Express');
   }
 
+  // Con la app abierta Zego muestra primero una barra superior y la pantalla
+  // completa solo al tocarla. Aquí la barra no se dibuja: se hace el mismo
+  // «toque» al instante y entra directo la pantalla de llamada. La barra del
+  // sistema (app en segundo plano o cerrada) no pasa por aquí.
+  String? handledInvitation;
+  Widget skipTopBar(ZegoCallInvitationData data) {
+    final id = data.invitationID;
+    if (handledInvitation != id) {
+      handledInvitation = id;
+      Future<void>.delayed(const Duration(milliseconds: 60), () {
+        try {
+          ZegoCallInvitationInternalInstance()
+              .pageManager
+              ?.onInvitationTopSheetEmptyClicked();
+        } catch (_) {}
+      });
+    }
+    return const SizedBox.shrink();
+  }
+
   return ZegoCallInvitationUIConfig(
     inviter: ZegoCallInvitationInviterUIConfig(
       pageBuilder: (context, info) => ExpressCallPage(
@@ -337,6 +360,13 @@ ZegoCallInvitationUIConfig expressInvitationUIConfig() {
       ),
     ),
     invitee: ZegoCallInvitationInviteeUIConfig(
+      popUp: ZegoCallInvitationNotifyPopUpUIConfig(
+        width: 1,
+        height: 1,
+        padding: EdgeInsets.zero,
+        decoration: const BoxDecoration(),
+        builder: skipTopBar,
+      ),
       pageBuilder: (context, info) => ExpressCallPage(
         phase: ExpressCallPagePhase.incoming,
         name: peer(info, incoming: true),
