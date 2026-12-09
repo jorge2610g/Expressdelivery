@@ -123,6 +123,10 @@ async function readWithDidit(admin: any, job: any, front: Uint8Array, back: Uint
   try {
     const { data: on } = await admin.rpc('feature_switch_enabled_v1', { p_key: 'didit_id_reader_enabled', p_user: job.driver_id });
     if (on !== true) return null;
+    // Tope mensual: al llegar a «didit_monthly_cap_usd» (por defecto US$9) lee Gemini hasta el mes siguiente.
+    // Si no se puede comprobar el gasto, también lee Gemini (nunca se arriesga el tope).
+    const { data: usage, error: usageError } = await admin.rpc('didit_month_usage_v1');
+    if (usageError || usage?.within_budget !== true) return null;
     const form = new FormData();
     form.append('front_image', new Blob([front], { type: front[0] === 0x89 ? 'image/png' : 'image/jpeg' }), 'front.jpg');
     if (back) form.append('back_image', new Blob([back], { type: back[0] === 0x89 ? 'image/png' : 'image/jpeg' }), 'back.jpg');
