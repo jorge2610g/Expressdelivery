@@ -16,6 +16,16 @@ void main() {
     expect(show, contains('EXPRESS:'));
   });
 
+  test('native incoming call screen shows Spanish button labels', () {
+    final defines = File(
+      'third_party/zego_uikit_prebuilt_call/lib/src/invitation/callkit/defines.dart',
+    ).readAsStringSync();
+    expect(defines, contains("return 'Aceptar';"));
+    expect(defines, contains("return 'Rechazar';"));
+    expect(defines, isNot(contains("return 'Accept';")));
+    expect(defines, isNot(contains("return 'Decline';")));
+  });
+
   _compileSdkGuard();
 
   test('passengers are no longer asked for overlay; only notifications', () {
