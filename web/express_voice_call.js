@@ -40,6 +40,74 @@
     callStartedAt = 0;
   }
 
+  // Spanish notice over the kit's own (English) ringing screen. It never
+  // intercepts taps, so Accept / Decline / Cancel keep working.
+  let ringBanner = null;
+  let ringTimer = null;
+  function hideRingBanner() {
+    if (ringTimer !== null) { clearTimeout(ringTimer); ringTimer = null; }
+    if (ringBanner) ringBanner.remove();
+    ringBanner = null;
+  }
+  function showRingBanner(text, buttonLabel) {
+    hideRingBanner();
+    const el = document.createElement('div');
+    el.setAttribute('role', 'status');
+    if (el.style) el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);' +
+        'bottom:calc(env(safe-area-inset-bottom,0px) + 130px);max-width:88vw;' +
+        'z-index:2147483647;pointer-events:none;text-align:center;' +
+        'padding:12px 18px;border-radius:14px;background:#0b1f3a;color:#fff;' +
+        'font:600 16px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)';
+    el.textContent = text;
+    if (buttonLabel && el.appendChild) {
+      const btn = document.createElement('button');
+      btn.textContent = buttonLabel;
+      if (btn.style) btn.style.cssText = 'display:block;margin:12px auto 0;' +
+          'pointer-events:auto;border:0;border-radius:999px;padding:12px 28px;' +
+          'background:#dc2626;color:#fff;font:700 16px system-ui,sans-serif';
+      if (btn.addEventListener) btn.addEventListener('click', () => endCall());
+      el.appendChild(btn);
+    }
+    document.body.appendChild(el);
+    ringBanner = el;
+    if (typeof setTimeout === 'function') {
+      ringTimer = setTimeout(hideRingBanner, 70000);
+    }
+  }
+
+  // Own hang-up that does not depend on the kit's buttons, which stop
+  // responding after a media-server disconnect. Tears the kit down and
+  // signs back in so this browser can still receive calls.
+  async function endCall() {
+    const recovery = {id: currentID, name: currentName,
+        appID: currentAppID, token: currentToken};
+    hideRingBanner();
+    forgetKit();
+    if (recovery.id && recovery.token) {
+      try {
+        await initialize(recovery.appID, recovery.token, recovery.id,
+            recovery.name);
+      } catch (_) {}
+    }
+  }
+
+  // The SDK reports media-server drops with a blocking alert() that freezes
+  // the call screen. Turn it into a notice and end the call cleanly.
+  if (typeof window.alert === 'function') {
+    const nativeAlert = window.alert.bind(window);
+    window.alert = function (message) {
+      if (String(message).indexOf('disconnect, error=') === 0) {
+        try { console.warn('[express-voice]', message); } catch (_) {}
+        const wasInCall = !!phoneView || !!ringBanner;
+        endCall().then(() => {
+          if (wasInCall) showRingBanner('Se perdió la conexión de la llamada. Inténtalo de nuevo.');
+        });
+        return;
+      }
+      return nativeAlert(message);
+    };
+  }
+
   function updatePhoneStatus(connected) {
     if (!phoneView) return;
     const status = phoneView.querySelector('.express-phone-status');
@@ -48,6 +116,7 @@
   }
 
   function displayPhoneView() {
+    hideRingBanner();
     removePhoneView();
     if (!document.getElementById('express-phone-call-style')) {
       const style = document.createElement('style');
@@ -83,6 +152,11 @@
         .express-phone-status {
           font-size: 15px; color: #b9c7de; margin-top: 10px;
         }
+        .express-phone-hangup {
+          pointer-events: auto; margin-top: 22px; border: 0;
+          border-radius: 999px; padding: 12px 34px; background: #dc2626;
+          color: #fff; font: 700 16px system-ui, sans-serif;
+        }
         .express-phone-duration {
           font-size: 20px; letter-spacing: 2px;
           font-variant-numeric: tabular-nums; margin-top: 10px;
@@ -105,7 +179,12 @@
       <div class="express-phone-peer"></div>
       <div class="express-phone-status">Conectando audio…</div>
       <div class="express-phone-duration">00:00</div>
+      <button type="button" class="express-phone-hangup">Colgar</button>
     `;
+    const hangup = view.querySelector('.express-phone-hangup');
+    if (hangup && hangup.addEventListener) {
+      hangup.addEventListener('click', () => endCall());
+    }
     const name = (peerName || 'Contacto de Express').trim();
     view.querySelector('.express-phone-peer').textContent = name;
     view.querySelector('.express-phone-avatar').textContent =
@@ -227,8 +306,15 @@
         onIncomingCallReceived: (callID, caller) => {
           peerName = caller && caller.userName
               ? caller.userName : 'Contacto de Express';
+          showRingBanner(peerName + ' te está llamando', 'Rechazar');
         },
-        onCallInvitationEnded: () => removePhoneView(),
+        onIncomingCallCanceled: () => hideRingBanner(),
+        onIncomingCallTimeout: () => hideRingBanner(),
+        onOutgoingCallAccepted: () => hideRingBanner(),
+        onOutgoingCallDeclined: () => hideRingBanner(),
+        onOutgoingCallRejectedCauseBusy: () => hideRingBanner(),
+        onOutgoingCallTimeout: () => hideRingBanner(),
+        onCallInvitationEnded: () => { hideRingBanner(); removePhoneView(); },
       });
       kit = instance;
       currentID = userID;
@@ -274,9 +360,18 @@
           detail.includes('User is not logged in');
     }
     async function sendOnce() {
-      const result = await kit.sendCallInvitation(options);
+      showRingBanner('Llamando… esperando que conteste ' + peerName,
+          'Cancelar llamada');
+      let result;
+      try {
+        result = await kit.sendCallInvitation(options);
+      } catch (error) {
+        if (!wasSignedOut(error)) hideRingBanner();
+        throw error;
+      }
       if (result && Array.isArray(result.errorInvitees) &&
           result.errorInvitees.length > 0) {
+        hideRingBanner();
         throw new Error('voice_peer_unavailable');
       }
     }
@@ -300,6 +395,7 @@
       await sendOnce();
       return true;
     } catch (error) {
+      hideRingBanner();
       if (wasSignedOut(error)) throw new Error('voice_zim_not_connected');
       throw error;
     }
