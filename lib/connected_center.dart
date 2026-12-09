@@ -109,7 +109,7 @@ class _ChatsTabState extends State<_ChatsTab> {
         .from('support_messages')
         .stream(primaryKey: ['id'])
         .eq('user_id', widget.service.userId)
-        .order('created_at');
+        .order('created_at', ascending: true);
 
     return Column(
       children: [
@@ -350,7 +350,7 @@ class _ServiceChatPageState extends State<ServiceChatPage> {
         .from('service_messages')
         .stream(primaryKey: ['id'])
         .eq(filterColumn, filterValue)
-        .order('created_at');
+        .order('created_at', ascending: true);
 
     return Scaffold(
       appBar: AppBar(title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
