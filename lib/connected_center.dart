@@ -195,11 +195,13 @@ class _ChatsTabState extends State<_ChatsTab> {
                 );
               }
 
+              // Anclado abajo: el mensaje más nuevo queda siempre al final y a la vista.
               return ListView.builder(
+                reverse: true,
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 itemCount: rows.length,
                 itemBuilder: (context, index) {
-                  final row = rows[index];
+                  final row = rows[rows.length - 1 - index];
                   final mine = row['sender_role']?.toString() == 'user';
                   return Align(
                     alignment:
@@ -358,11 +360,13 @@ class _ServiceChatPageState extends State<ServiceChatPage> {
                 }
                 final rows = snapshot.data ?? [];
                 if (rows.isEmpty) return const Center(child: Text('Todavía no hay mensajes.'));
+                // Anclado abajo: el mensaje más nuevo queda siempre al final y a la vista.
                 return ListView.builder(
+                  reverse: true,
                   padding: const EdgeInsets.all(16),
                   itemCount: rows.length,
                   itemBuilder: (context, index) {
-                    final row = rows[index];
+                    final row = rows[rows.length - 1 - index];
                     final mine = row['sender_id'] == widget.service.userId;
                     return Align(
                       alignment: mine ? Alignment.centerRight : Alignment.centerLeft,
