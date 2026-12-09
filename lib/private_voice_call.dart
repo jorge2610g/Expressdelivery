@@ -418,6 +418,7 @@ class ExpressPrivateVoiceCall {
           // zego-call server. Never call the native Flutter ZEGO engine.
           browser_voice.setExpressBrowserVoiceEventHandler(_onWebCallEvent);
         browser_voice.setExpressBrowserVoiceNameResolver(_resolveWebPeerName);
+        browser_voice.setExpressBrowserVoiceEndedChecker(_webCallEnded);
         final ready = await browser_voice.initializeExpressBrowserVoice(
             appID: appID,
             token: token,
@@ -610,6 +611,17 @@ class ExpressPrivateVoiceCall {
       return result['name']?.toString() ?? '';
     } catch (_) {
       return '';
+    }
+  }
+
+  /// True when the server already knows the call ended (the other side hung
+  /// up). The browser script asks this while a call is active.
+  Future<bool> _webCallEnded(String callID) async {
+    try {
+      final result = await _invoke({'action': 'status', 'callID': callID});
+      return result['ended'] == true;
+    } catch (_) {
+      return false;
     }
   }
 
@@ -946,6 +958,7 @@ class ExpressPrivateVoiceCall {
         // The trip-scoped server token may differ from the bootstrap token.
         browser_voice.setExpressBrowserVoiceEventHandler(_onWebCallEvent);
         browser_voice.setExpressBrowserVoiceNameResolver(_resolveWebPeerName);
+        browser_voice.setExpressBrowserVoiceEndedChecker(_webCallEnded);
         final ready = await browser_voice.initializeExpressBrowserVoice(
           appID: appID,
           token: token,

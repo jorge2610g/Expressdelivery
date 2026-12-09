@@ -283,3 +283,90 @@ test('Express call screen: shows "Reconectando…" on a network cut and clears i
   timers.at(-1)();
   assert.equal(status(), 'En llamada');
 });
+
+test('Hang-up: leaves the room for real and closes when the other side ended', async () => {
+  const nodes = [];
+  const makeNode = (tag) => {
+    const slots = new Map();
+    return {
+      tagName: tag, id: '', className: '', innerHTML: '', textContent: '',
+      attributes: {}, removed: false, listeners: {},
+      setAttribute(key, val) { this.attributes[key] = val; },
+      getAttribute(key) { return this.attributes[key]; },
+      addEventListener(type, fn) { this.listeners[type] = fn; },
+      querySelector(selector) {
+        if (!slots.has(selector)) slots.set(selector, {textContent: ''});
+        return slots.get(selector);
+      },
+      remove() { this.removed = true; },
+      click() {},
+      contains() { return false; },
+    };
+  };
+  const kitButtons = [];
+  const document = {
+    head: {appendChild(el) { nodes.push(el); }},
+    body: {appendChild(el) { nodes.push(el); }},
+    createElement: makeNode,
+    getElementById(id) { return nodes.find((el) => el.id === id && !el.removed); },
+    querySelectorAll() { return kitButtons; },
+  };
+  let config;
+  let hangUps = 0;
+  let destroys = 0;
+  const events = [];
+  const window = {
+    ZIM: {},
+    expressWebVoiceEvent: (name, detail, callID) => events.push([name, callID]),
+    ZegoUIKitPrebuilt: {
+      InvitationTypeVoiceCall: 1,
+      generateKitTokenForProduction: () => 'kit',
+      create: () => ({
+        addPlugins() {}, setCallInvitationConfig(value) { config = value; },
+        async sendCallInvitation() { return {errorInvitees: []}; },
+        hangUp() { hangUps += 1; },
+        destroy() { destroys += 1; },
+      }),
+    },
+  };
+  const intervals = [];
+  const script = fs.readFileSync('web/express_voice_call.js', 'utf8');
+  vm.runInNewContext(script, {window, document, Date,
+      setInterval: (fn) => { intervals.push(fn); return intervals.length; },
+      clearInterval() {}, clearTimeout() {},
+      setTimeout: (fn, ms) => { if (ms <= 1000) fn(); return 2; }},
+      {filename: 'web/express_voice_call.js'});
+  assert.equal(await window.expressWebVoiceInit(1, 'tok', 'me', 'Ana'), true);
+  const live = () => nodes.filter((el) => el.id === 'express-call-screen' && !el.removed);
+  const press = (act) => live().at(-1).listeners.click(
+      {target: {getAttribute: (k) => (k === 'data-act' ? act : ''), parentNode: null}});
+  const callID = 'c_' + 'a'.repeat(32);
+  const accept = makeNode('div'); accept.textContent = 'Aceptar'; kitButtons.push(accept);
+
+  // 1) Own hang-up: the kit leaves the room (peer is told) before it is destroyed.
+  config.onIncomingCallReceived(callID, {userName: 'Luis'}, 1, [], '');
+  press('accept');
+  assert.equal(live().length, 1);
+  await press('hangup');
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(hangUps, 1);
+  assert.ok(destroys >= 1);
+  assert.equal(live().length, 0);
+  assert.ok(events.some(([name, id]) => name === 'ended' && id === callID));
+
+  // 2) The other side hung up: the server says "ended", this side closes by itself.
+  const asked = [];
+  window.expressWebVoiceCallEnded = async (id) => { asked.push(id); return asked.length >= 2; };
+  const callID2 = 'c_' + 'b'.repeat(32);
+  config.onIncomingCallReceived(callID2, {userName: 'Luis'}, 1, [], '');
+  press('accept');
+  assert.equal(live().length, 1);
+  const poll = intervals.at(-1);
+  await poll();
+  assert.equal(live().length, 1);
+  await poll();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(asked, [callID2, callID2]);
+  assert.equal(live().length, 0);
+  assert.ok(events.some(([name, id]) => name === 'ended' && id === callID2));
+});
