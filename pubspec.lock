@@ -2112,10 +2112,9 @@ packages:
   zego_uikit_prebuilt_call:
     dependency: "direct main"
     description:
-      name: zego_uikit_prebuilt_call
-      sha256: "0151c8239aba3030264d4813d796b1297cfa9249a74a0d056718433bc4066c4e"
-      url: "https://pub.dev"
-    source: hosted
+      path: "third_party/zego_uikit_prebuilt_call"
+      relative: true
+    source: path
     version: "4.24.4"
   zego_uikit_signaling_plugin:
     dependency: "direct main"

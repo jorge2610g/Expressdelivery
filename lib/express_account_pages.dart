@@ -2,7 +2,6 @@ import 'driver_work_permissions_page.dart';
 import 'friendly_app_error.dart';
 import 'driver_payment_qr.dart';
 import 'call_preferences_page.dart';
-import 'call_overlay_sync.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -2967,21 +2966,12 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
   late Future<_ProfileBundle> _profileFuture;
   late final Future<PackageInfo> _packageInfoFuture;
   late final DriverRegistrationStatusWatcher _driverStatusWatcher;
-  // «Llamadas» con ZEGO encendido solo aparece con la sobreposición activa.
-  bool overlayAllowed = false;
-  bool zegoCallsOn = false;
 
   @override
   void initState() {
     super.initState();
     _packageInfoFuture = PackageInfo.fromPlatform();
     _profileFuture = _load();
-    isOverlayGranted().then((granted) {
-      if (mounted) setState(() => overlayAllowed = granted);
-    });
-    expressZegoCallsEnabled().then((on) {
-      if (mounted) setState(() => zegoCallsOn = on);
-    });
     // The same account can be a passenger while its driver documents are
     // awaiting review. Listen for admin approval/rejection without reopening
     // the app or refreshing the entire navigation shell.
@@ -3406,20 +3396,19 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
                       ),
                     ),
                   ),
-                  if (!zegoCallsOn || overlayAllowed)
-                    _ProfileAction(
-                      icon: Icons.call_outlined,
-                      title: 'Llamadas',
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => CallPreferencesPage(
-                            service: widget.service,
-                            isDriver: widget.driver,
-                          ),
+                  _ProfileAction(
+                    icon: Icons.call_outlined,
+                    title: 'Llamadas',
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => CallPreferencesPage(
+                          service: widget.service,
+                          isDriver: widget.driver,
                         ),
                       ),
                     ),
+                  ),
                   _ProfileAction(
                     icon: Icons.notifications_none_rounded,
                     title: 'Notificaciones',
