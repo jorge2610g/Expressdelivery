@@ -62,7 +62,6 @@ import 'vector_basemap.dart';
 import 'map_provider.dart';
 import 'push_notifications.dart';
 import 'express_diagnostics_hub.dart';
-import 'private_voice_call.dart';
 import 'passenger_ride_currency.dart';
 import 'route_confirmation_sheet_fraction.dart';
 import 'driver_offer_amount_dialog.dart';
@@ -88,7 +87,7 @@ import 'driver_permissions_page.dart';
 import 'call_overlay_sync.dart';
 import 'call_presence.dart';
 import 'search_radar_marker.dart';
-import 'trip_whatsapp.dart';
+import 'trip_contact_options.dart';
 import 'queued_trip_ui.dart';
 import 'trip_payment_qr.dart';
 import 'rain_notice.dart';
@@ -8051,13 +8050,18 @@ class _PassengerBottomPanel extends StatelessWidget {
                 ),
               ),
             ),
-            onCall: () => _expressIsParcelTrip(data.activeTrip!)
-                ? ExpressPrivateVoiceCall.instance.startTripCall(
-                    context: context,
-                    service: data.service,
-                    trip: data.activeTrip!,
-                  )
-                : openTripWhatsApp(context, data.activeTrip!, asDriver: false),
+            contactVisible: tripContactButtonVisible(
+              switches: TripContactSwitches.fromSettings(settings),
+              status: data.activeTrip!['status']?.toString(),
+              isParcel: _expressIsParcelTrip(data.activeTrip!),
+            ),
+            onCall: () => openTripContact(
+              context: context,
+              service: data.service,
+              trip: data.activeTrip!,
+              asDriver: false,
+              switches: TripContactSwitches.fromSettings(settings),
+            ),
             onShare: () => shareExpressTrip(
               context,
               data.service,
@@ -9970,6 +9974,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
   }
 
   bool driverInAppNavigationEnabled = false;
+  TripContactSwitches contactSwitches = TripContactSwitches.beforeLoad;
 
   // Prueba del mapa vectorial (interruptor del panel, solo web).
   bool driverVectorMapTest = false;
@@ -9980,6 +9985,14 @@ class _DriverMapHomeState extends State<DriverMapHome>
     try {
       final config = await widget.service.runtimeConfig(forceRefresh: true);
       final settings = config['settings'];
+      final loadedContact = TripContactSwitches.fromSettings(
+          settings is Map ? settings : null);
+      if (mounted &&
+          (loadedContact.internet != contactSwitches.internet ||
+              loadedContact.phone != contactSwitches.phone ||
+              loadedContact.whatsapp != contactSwitches.whatsapp)) {
+        setState(() => contactSwitches = loadedContact);
+      }
       final on = settings is Map &&
           settings['driver_in_app_navigation_enabled'] == true;
       if (mounted && on != driverInAppNavigationEnabled) {
@@ -14653,6 +14666,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                             );
                           }
                           return _DriverBottomPanel(
+                            contactSwitches: contactSwitches,
                             controller: null,
                             data: data,
                             transitionBusy: busy,
@@ -15580,6 +15594,7 @@ class _RequestActionsState extends State<_RequestActions> {
 }
 
 class _DriverBottomPanel extends StatelessWidget {
+  final TripContactSwitches contactSwitches;
   final ScrollController? controller;
   final _DriverStateData data;
   final bool transitionBusy;
@@ -15599,6 +15614,7 @@ class _DriverBottomPanel extends StatelessWidget {
   final ValueChanged<Map<String, dynamic>> onRatePending;
 
   const _DriverBottomPanel({
+    this.contactSwitches = TripContactSwitches.beforeLoad,
     required this.controller,
     required this.data,
     required this.transitionBusy,
@@ -15676,13 +15692,18 @@ class _DriverBottomPanel extends StatelessWidget {
                 ),
               ),
             ),
-            onCall: () => _expressIsParcelTrip(data.activeTrip!)
-                ? ExpressPrivateVoiceCall.instance.chooseParcelCallTarget(
-                    context: context,
-                    service: data.service,
-                    trip: data.activeTrip!,
-                  )
-                : openTripWhatsApp(context, data.activeTrip!, asDriver: true),
+            contactVisible: tripContactButtonVisible(
+              switches: contactSwitches,
+              status: data.activeTrip!['status']?.toString(),
+              isParcel: _expressIsParcelTrip(data.activeTrip!),
+            ),
+            onCall: () => openTripContact(
+              context: context,
+              service: data.service,
+              trip: data.activeTrip!,
+              asDriver: true,
+              switches: contactSwitches,
+            ),
             onEmergency: () => raiseExpressTripEmergency(
               context,
               data.service,
@@ -22165,6 +22186,7 @@ class _DriverActiveTripCard extends StatefulWidget {
   final VoidCallback? onExitNavigation;
   final VoidCallback onChat;
   final VoidCallback onCall;
+  final bool contactVisible;
   final VoidCallback? onEmergency;
   final String? primaryLabel;
   final VoidCallback? onPrimary;
@@ -22179,6 +22201,7 @@ class _DriverActiveTripCard extends StatefulWidget {
     this.onExitNavigation,
     required this.onChat,
     required this.onCall,
+    this.contactVisible = true,
     this.onEmergency,
     this.primaryLabel,
     this.onPrimary,
@@ -22468,15 +22491,11 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                   ),
                 ),
                 const SizedBox(width: 7),
-                if (isParcel ||
-                    tripWhatsAppAvailable(status: status, isParcel: isParcel))
+                if (widget.contactVisible)
                   Expanded(
                     child: _TripQuickAction(
-                      icon: isParcel
-                          ? Icons.phone_outlined
-                          : Icons.chat_rounded,
-                      label: isParcel ? 'Llamar' : 'WhatsApp',
-                      accent: isParcel ? null : const Color(0xFF1FA855),
+                      icon: Icons.phone_outlined,
+                      label: 'Llamar',
                       onTap: widget.onCall,
                     ),
                   ),
@@ -23004,6 +23023,7 @@ class _PassengerActiveTripCard extends StatefulWidget {
   final VoidCallback onMap;
   final VoidCallback onChat;
   final VoidCallback onCall;
+  final bool contactVisible;
   final VoidCallback onShare;
   final VoidCallback onEmergency;
   final Future<bool> Function() onPassengerOnWay;
@@ -23018,6 +23038,7 @@ class _PassengerActiveTripCard extends StatefulWidget {
     required this.onMap,
     required this.onChat,
     required this.onCall,
+    this.contactVisible = true,
     required this.onShare,
     required this.onEmergency,
     required this.onPassengerOnWay,
@@ -23505,13 +23526,11 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
                 ),
               ),
               const SizedBox(width: 7),
-              if (isParcel ||
-                  tripWhatsAppAvailable(status: status, isParcel: isParcel)) ...[
+              if (widget.contactVisible) ...[
                 Expanded(
                   child: _TripQuickAction(
-                    icon: isParcel ? Icons.phone_outlined : Icons.chat_rounded,
-                    label: isParcel ? 'Llamar' : 'WhatsApp',
-                    accent: isParcel ? null : const Color(0xFF1FA855),
+                    icon: Icons.phone_outlined,
+                    label: 'Llamar',
                     onTap: onCall,
                   ),
                 ),
