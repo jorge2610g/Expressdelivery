@@ -61,7 +61,9 @@
     el.textContent = text;
     document.body.appendChild(el);
     ringBanner = el;
-    ringTimer = setTimeout(hideRingBanner, 70000);
+    if (typeof setTimeout === 'function') {
+      ringTimer = setTimeout(hideRingBanner, 70000);
+    }
   }
 
   function updatePhoneStatus(connected) {
