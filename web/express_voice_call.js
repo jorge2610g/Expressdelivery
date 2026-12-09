@@ -105,6 +105,9 @@
   let ownScreenSuppressed = false;
   let micMuted = false;
   let micNote = '';
+  // True from a network cut during an active call until audio is back.
+  let callReconnecting = false;
+  let reconnectTimer = null;
   const peerConnections = [];
 
   function usableName(value) {
@@ -197,6 +200,7 @@
     micMuted = false;
     micNote = '';
     callConnected = false;
+    setReconnecting(false);
   }
 
   function ensureCallScreenStyle() {
@@ -269,7 +273,8 @@
     if (phase === 'calling') status = 'Llamando… esperando que conteste';
     else if (phase === 'incoming') status = 'Te está llamando';
     else if (phase === 'active') {
-      status = micNote || (callConnected ? 'En llamada' : 'Conectando audio…');
+      status = micNote || (callReconnecting ? 'Reconectando…' :
+          (callConnected ? 'En llamada' : 'Conectando audio…'));
     }
     let actions = '';
     if (phase === 'calling') {
@@ -307,6 +312,18 @@
         ? Math.max(0, Math.floor((Date.now() - callStartedAt) / 1000)) : 0;
     return String(Math.floor(elapsed / 60)).padStart(2, '0') + ':' +
         String(elapsed % 60).padStart(2, '0');
+  }
+
+  // The SDK reconnects by itself and may not announce the recovery, so the
+  // notice also clears on its own after a while.
+  function setReconnecting(on) {
+    if (reconnectTimer !== null) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+    const changed = callReconnecting !== on;
+    callReconnecting = on;
+    if (on && typeof setTimeout === 'function') {
+      reconnectTimer = setTimeout(() => setReconnecting(false), 20000);
+    }
+    if (changed && callScreen && callPhase === 'active') paintCallScreen();
   }
 
   function paintCallClock(text) {
@@ -352,6 +369,7 @@
     if (callScreen) { try { callScreen.remove(); } catch (_) {} }
     callScreen = null;
     callPhase = '';
+    setReconnecting(false);
   }
 
   // Leaves the kit's own screen visible for the rest of this call.
@@ -459,6 +477,7 @@
       const text = String(message || '');
       if (/error|disconnect|timeout|connect|state/i.test(text)) {
         emitCallEvent('network', text.slice(0, 200));
+        if (callPhase === 'active') setReconnecting(true);
       }
     };
   }
@@ -517,6 +536,7 @@
 
   function updatePhoneStatus(connected) {
     callConnected = connected;
+    if (connected) setReconnecting(false);
     if (connected && micMuted) applyMicMute(true);
     if (callScreen && callPhase === 'active') paintCallScreen();
     if (!phoneView) return;
