@@ -198,3 +198,32 @@ The address/pin flow was reported as failing to show reverse-geocoded descriptio
 - The address-by-pin issue remains unverified. Reproduce it on current web and build 153 before claiming it is fixed.
 - Adminexpress PR #137 remains open as a draft. Module-specific operator permissions and delete behavior need review and verification.
 - Treat older PR backlog and any other unverified reports as open until reviewed; this release did not close them.
+
+## Pendientes trasladados desde CLAUDE.md (2026-12-09)
+
+Estos puntos estaban solo en `CLAUDE.md` y se conservan aquí al acortarlo:
+
+- La configuración de prioridad de conductores copia producción en preview. Decidir si es intencional.
+- Ofertas pendientes al desconectarse: no comprobado en el código. Las ofertas expiran por tiempo.
+- `Express_Repartidor`: borrado manual en GitHub por el propietario (confirmar que quedó hecho).
+- Migración `20261015000500_generic_driver_document_photo_review_v2` aplicada el 2026-11-12 (con la corrección del `CASE` dentro de `IF` del PR #430). QA de RLS, disparadores y canal pendiente.
+- GPS, pruebas de cupones, redes sociales, grupos de suscripción, avisos programados y billetera: cerradas por el propietario el 2026-11-07 (confirmación del propietario, sin verificación técnica adicional).
+- Beneficios Express (2026-11-24): migraciones `20261124151000`–`20261124154000` aplicadas como registros `20261124234037`–`20261124234041`; ningún programa fue activado.
+
+## Llamadas por internet (ZEGOCLOUD) — estado al 2026-12-09
+
+**Alcance:** solo web (`https://expressviajes.online/`) y cuentas de Prueba; Android sigue con las pantallas propias de Zego. Interruptor por alcance `zego_calls_enabled`. Sin APK ni promoción.
+
+**Publicado (web, build 194, commit `c8fdafdb`, PR #833) y servidor (`zego-call` v31):**
+- Pantalla propia sobre la de Zego (`web/express_voice_call.js`): fases llamando / entrante / activa.
+- Colgar propaga al otro lado (`onUserLeave` llama a `endCall()`); ambos lados envían eventos `accepted`/`declined`/`ended`/`cancelled` a `private_voice_calls` (acción `event` por `callLogID` o `callID`; no sobrescribe si ya hay `ended_at`).
+- Reintento: el cooldown del servidor solo cuenta llamadas `initiated` de los últimos 10 s.
+- Nombre real: el SDK no entrega el nombre de quien llama al receptor, así que el navegador lo pide al servidor (acción `peer_name`, solo nombre de pila o «Pasajero»/«Conductor»). Si el emisor no tiene nombre se envía el rol.
+- Botón Altavoz con `setSinkId`: solo aparece donde el navegador lista una salida de audio (no en navegadores de teléfono).
+- Cortes de red 1100002/1100003 se registran como `zego_web_network_issue` en `app_error_logs`.
+
+**Pendiente de verificar en teléfonos reales (Prueba):** que colgar corte al otro lado, que se pueda volver a llamar enseguida y que el receptor vea el nombre real y no «Contacto de Express». Cuentas de prueba: conductor `f1c8b3cf-880e-4675-aca8-58ee3ae2fd9f`, pasajero `c787db2e-b81d-473f-af55-c9044cb62d32`. Si falla: pedir video con hora y revisar `private_voice_calls` y `app_error_logs`.
+
+**Límites conocidos:** los cortes de red no se pueden eliminar, solo mostrarse mejor; el Altavoz no existe en navegadores móviles; no hay validación con dos teléfonos reales.
+
+**Ideas pendientes (sin hacer):** estado «Reconectando…» en cortes de red; etiqueta «Envío en curso · Iquique»; pantalla propia en Android; estilos Claro/Marca (hoy solo existe la referencia `lib/express_call_screen.dart`); comprobar en el panel de Zego que ZIM sigue activo; borrar la Edge temporal `didit-id-test` en Supabase.
