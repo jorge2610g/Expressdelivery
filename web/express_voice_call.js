@@ -91,21 +91,66 @@
     }
   }
 
-  // The SDK reports media-server drops with a blocking alert() that freezes
-  // the call screen. Turn it into a notice and end the call cleanly.
+  // The Zego web SDK pops up blocking alert() boxes with raw debug text
+  // ("disconnect, error=...", "state error", "connect not establish"...).
+  // They freeze the call screen and scare the user while the SDK reconnects
+  // by itself, so swallow them (kept in the console for diagnosis).
   if (typeof window.alert === 'function') {
-    const nativeAlert = window.alert.bind(window);
     window.alert = function (message) {
-      if (String(message).indexOf('disconnect, error=') === 0) {
-        try { console.warn('[express-voice]', message); } catch (_) {}
-        const wasInCall = !!phoneView || !!ringBanner;
-        endCall().then(() => {
-          if (wasInCall) showRingBanner('Se perdió la conexión de la llamada. Inténtalo de nuevo.');
-        });
-        return;
-      }
-      return nativeAlert(message);
+      try { console.warn('[express-voice]', message); } catch (_) {}
     };
+  }
+
+  // The kit only ships English (and Chinese) texts: translate them.
+  const TEXTS = {
+    'Calling…': 'Llamando…', 'Calling...': 'Llamando…',
+    'Incoming call...': 'Llamada entrante…',
+    'Decline': 'Rechazar', 'Accept': 'Aceptar', 'End call': 'Colgar',
+    'Microphone ON': 'Micrófono activado', 'Microphone OFF': 'Micrófono apagado',
+    'Speaker ON': 'Altavoz activado', 'Speaker OFF': 'Altavoz apagado',
+    'Settings': 'Ajustes', 'Cancelled invitation': 'Llamada cancelada',
+    'The call has been canceled.': 'La llamada fue cancelada.',
+  };
+  function translateText(value) {
+    const raw = String(value);
+    const text = raw.trim();
+    if (!text) return raw;
+    if (Object.prototype.hasOwnProperty.call(TEXTS, text)) {
+      return raw.replace(text, TEXTS[text]);
+    }
+    if (/^Incoming (\w+ )?(voice |video )?call\.\.\.$/.test(text)) {
+      return raw.replace(text, 'Llamada de voz entrante…');
+    }
+    return raw;
+  }
+  function translateTree(root) {
+    if (!root) return;
+    if (root.nodeType === 3) {
+      const next = translateText(root.nodeValue);
+      if (next !== root.nodeValue) root.nodeValue = next;
+      return;
+    }
+    if (root.nodeType !== 1 || !document.createTreeWalker) return;
+    const walker = document.createTreeWalker(root, 4);
+    let node;
+    while ((node = walker.nextNode())) {
+      const next = translateText(node.nodeValue);
+      if (next !== node.nodeValue) node.nodeValue = next;
+    }
+  }
+  if (typeof MutationObserver === 'function' && document.body !== undefined) {
+    const start = () => {
+      if (!document.body) return;
+      new MutationObserver((records) => {
+        for (const record of records) {
+          if (record.type === 'characterData') translateTree(record.target);
+          for (const added of record.addedNodes) translateTree(added);
+        }
+      }).observe(document.body, {
+        childList: true, subtree: true, characterData: true});
+    };
+    if (document.body) start();
+    else document.addEventListener('DOMContentLoaded', start);
   }
 
   function updatePhoneStatus(connected) {
