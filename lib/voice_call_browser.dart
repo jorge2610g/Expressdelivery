@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:js_interop';
+import 'dart:js_interop_unsafe';
 
 @JS('expressWebVoiceInit')
 external JSPromise<JSBoolean> _initializeVoice(
@@ -20,6 +22,7 @@ Future<bool> initializeExpressBrowserVoice({
   required String userID,
   required String userName,
 }) async {
+  await _ensureVoiceScript();
   final value = await _initializeVoice(
       appID.toJS, token.toJS, userID.toJS, userName.toJS).toDart;
   return value.toDart;
@@ -38,3 +41,20 @@ Future<bool> sendExpressBrowserVoice({
 }
 
 void releaseExpressBrowserVoice() => _releaseVoice();
+
+@JS('document')
+external JSObject get _document;
+
+/// A stale cached page can lack express_voice_call.js. When the bridge is
+/// missing, load a cache-busted copy before calling it.
+Future<void> _ensureVoiceScript() async {
+  if (globalContext.has('expressWebVoiceInit')) return;
+  final script = _document.callMethod<JSObject>('createElement'.toJS, 'script'.toJS);
+  script['src'] =
+      'express_voice_call.js?v=${DateTime.now().millisecondsSinceEpoch}'.toJS;
+  final done = Completer<void>();
+  script['onload'] = (() { if (!done.isCompleted) done.complete(); }).toJS;
+  script['onerror'] = (() { if (!done.isCompleted) done.complete(); }).toJS;
+  (_document['head'] as JSObject).callMethod<JSAny?>('appendChild'.toJS, script);
+  await done.future.timeout(const Duration(seconds: 8), onTimeout: () {});
+}
