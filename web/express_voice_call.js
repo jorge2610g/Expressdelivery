@@ -991,15 +991,19 @@
         appID: currentAppID, token: currentToken};
     forgetKit();
     await initialize(recovery.appID, recovery.token, recovery.id, recovery.name);
-    await sleep(1000);
-    try {
-      await sendOnce();
-      return true;
-    } catch (error) {
-      hideRingBanner();
-      if (wasSignedOut(error)) throw new Error('voice_zim_not_connected');
-      throw error;
+    // The new ZIM login can take several seconds on a slow network: keep
+    // retrying with growing waits before giving up.
+    for (const delay of [1000, 1500, 2500, 3500]) {
+      await sleep(delay);
+      try {
+        await sendOnce();
+        return true;
+      } catch (error) {
+        if (!wasSignedOut(error)) throw error;
+      }
     }
+    hideRingBanner();
+    throw new Error('voice_zim_not_connected');
   }
 
   window.expressWebVoiceInit = initialize;
