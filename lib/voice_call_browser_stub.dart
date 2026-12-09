@@ -19,3 +19,6 @@ void releaseExpressBrowserVoice() {}
 
 void setExpressBrowserVoiceEventHandler(
     void Function(String event, String detail)? handler) {}
+
+void setExpressBrowserVoiceNameResolver(
+    Future<String> Function(String userID)? resolver) {}

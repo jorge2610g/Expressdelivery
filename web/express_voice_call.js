@@ -716,6 +716,17 @@
           if (!showCallScreen('incoming')) {
             showRingBanner(peerName + ' te está llamando');
           }
+          // The kit leaves the caller's name empty on this side: ask Express.
+          if (peerName === GENERIC_PEER && caller && caller.userID &&
+              typeof window.expressWebVoiceResolveName === 'function') {
+            const asked = caller.userID;
+            Promise.resolve(window.expressWebVoiceResolveName(asked)).then((name) => {
+              const clean = usableName(name);
+              if (!clean || peerName !== GENERIC_PEER) return;
+              peerName = clean;
+              if (callScreen && callPhase === 'incoming') paintCallScreen();
+            }).catch(() => {});
+          }
         },
         onIncomingCallCanceled: () => { hideRingBanner(); emitCallEvent('cancelled'); },
         onIncomingCallTimeout: () => hideRingBanner(),

@@ -70,3 +70,13 @@ Future<void> _ensureVoiceScript() async {
   (_document['head'] as JSObject).callMethod<JSAny?>('appendChild'.toJS, script);
   await done.future.timeout(const Duration(seconds: 8), onTimeout: () {});
 }
+
+/// Lets the browser call script ask who is calling: the Zego kit leaves the
+/// caller's name empty on the receiving side, so Express looks it up.
+void setExpressBrowserVoiceNameResolver(
+    Future<String> Function(String userID)? resolver) {
+  globalContext['expressWebVoiceResolveName'] = resolver == null
+      ? null
+      : ((JSString userID) =>
+          resolver(userID.toDart).then((name) => name.toJS).toJS).toJS;
+}

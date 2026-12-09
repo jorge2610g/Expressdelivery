@@ -339,6 +339,34 @@ Deno.serve(async (req: Request) => {
       });
     }
 
+    if (action === 'peer_name') {
+      // Name of the other participant of an active trip, by ZEGO userID
+      // (a UUID without hyphens). Only reveals a first name or a role.
+      const raw = String(body?.peerUserID ?? '').trim().toLowerCase();
+      if (!/^[0-9a-f]{32}$/.test(raw)) {
+        return json({ok: false, code: 'invalid_peer'}, 400);
+      }
+      const peerId = `${raw.slice(0, 8)}-${raw.slice(8, 12)}-${raw.slice(12, 16)}-${raw.slice(16, 20)}-${raw.slice(20)}`;
+      const {data: shared} = await admin
+        .from('trips')
+        .select('id,passenger_id,driver_id')
+        .eq('channel', channel)
+        .in('status', [...activeTripStatuses])
+        .or(`and(passenger_id.eq.${user.id},driver_id.eq.${peerId}),and(passenger_id.eq.${peerId},driver_id.eq.${user.id})`)
+        .limit(1);
+      if (!shared || shared.length === 0) {
+        return json({ok: true, name: ''});
+      }
+      const peer = await userSummary(admin, peerId);
+      const peerIsPassenger = shared[0].passenger_id === peerId;
+      return json({
+        ok: true,
+        name: String(peer.full_name ?? '').trim()
+          ? safeDisplayName(peer.full_name)
+          : (peerIsPassenger ? 'Pasajero' : 'Conductor'),
+      });
+    }
+
     if (action === 'prepare') {
       if (!configured()) {
         return json({

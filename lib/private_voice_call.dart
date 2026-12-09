@@ -416,7 +416,9 @@ class ExpressPrivateVoiceCall {
         if (kIsWeb) {
           // Separate Web SDK, with the same signed Token04 identity from the
           // zego-call server. Never call the native Flutter ZEGO engine.
-          final ready = await browser_voice.initializeExpressBrowserVoice(
+          browser_voice.setExpressBrowserVoiceEventHandler(_onWebCallEvent);
+        browser_voice.setExpressBrowserVoiceNameResolver(_resolveWebPeerName);
+        final ready = await browser_voice.initializeExpressBrowserVoice(
             appID: appID,
             token: token,
             userID: userID,
@@ -597,6 +599,20 @@ class ExpressPrivateVoiceCall {
 
   /// Logs web call events (accepted, declined, missed, cancelled, ended)
   /// on the private call row, and network cuts as app events.
+  /// Name of whoever is calling, found with our own data (the Zego kit leaves
+  /// it empty for the receiving side). Empty means "unknown".
+  Future<String> _resolveWebPeerName(String zegoUserID) async {
+    try {
+      final result = await _invoke({
+        'action': 'peer_name',
+        'peerUserID': zegoUserID,
+      });
+      return result['name']?.toString() ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
   void _onWebCallEvent(String event, String detail) {
     if (event == 'network') {
       unawaited(AppErrorReporter.event(
@@ -924,6 +940,8 @@ class ExpressPrivateVoiceCall {
         // The entire call setup on Chrome MUST stay on the Web SDK path.
         // Never initialize/renew the Flutter Call Kit from a browser.
         // The trip-scoped server token may differ from the bootstrap token.
+        browser_voice.setExpressBrowserVoiceEventHandler(_onWebCallEvent);
+        browser_voice.setExpressBrowserVoiceNameResolver(_resolveWebPeerName);
         final ready = await browser_voice.initializeExpressBrowserVoice(
           appID: appID,
           token: token,
