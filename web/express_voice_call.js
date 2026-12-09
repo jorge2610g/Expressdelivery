@@ -320,7 +320,7 @@
         await sendOnce();
         return true;
       } catch (error) {
-        if (!wasSignedOut(error)) throw error;
+        if (!wasSignedOut(error)) { hideRingBanner(); throw error; }
       }
     }
     // Recover a truly stale ZIM login only after bounded sign-in retries.
@@ -334,6 +334,7 @@
       await sendOnce();
       return true;
     } catch (error) {
+      hideRingBanner();
       if (wasSignedOut(error)) throw new Error('voice_zim_not_connected');
       throw error;
     }
