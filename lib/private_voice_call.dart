@@ -347,6 +347,26 @@ class ExpressPrivateVoiceCall {
         callingToolbarSpeakerOffButtonText: 'Auricular',
       );
 
+  /// En la web, quien recibe la llamada debe estar conectado a ZEGO antes de
+  /// que le llamen. Hasta ahora solo se conectaba quien llamaba, y el otro
+  /// lado nunca sonaba. Se conecta una vez por sesión y no repite si ya está.
+  Future<void> ensureWebReceiver() async {
+    if (!kIsWeb) return;
+    final session = supabase.auth.currentSession;
+    if (session == null) return;
+    if (_initialized && _initializedSupabaseUserId == session.user.id) return;
+    try {
+      await syncForSession();
+    } catch (error, stack) {
+      unawaited(AppErrorReporter.capture(
+        error, stack,
+        source: 'private_voice_call',
+        eventName: 'zego_web_receiver_failed',
+        fatal: false,
+      ));
+    }
+  }
+
   Future<void> syncForSession() {
     final pending = _syncing;
     if (pending != null) return pending;
