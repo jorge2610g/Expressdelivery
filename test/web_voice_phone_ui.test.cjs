@@ -88,3 +88,106 @@ test('Taxi and Envíos open only a phone-style audio room', async () => {
   assert.equal(window.expressWebVoiceRelease(), true);
   assert.equal(destroyed, true);
 });
+
+test('Express call screen: phases, own caller name, mute and Zego fallback', async () => {
+  const nodes = [];
+  const makeNode = (tag) => {
+    const slots = new Map();
+    const node = {
+      tagName: tag, id: '', className: '', innerHTML: '', textContent: '',
+      attributes: {}, removed: false, listeners: {},
+      setAttribute(key, val) { this.attributes[key] = val; },
+      getAttribute(key) { return this.attributes[key]; },
+      addEventListener(type, fn) { this.listeners[type] = fn; },
+      querySelector(selector) {
+        if (!slots.has(selector)) slots.set(selector, {textContent: ''});
+        return slots.get(selector);
+      },
+      remove() { this.removed = true; },
+      click() { this.clicked = true; },
+      contains() { return false; },
+    };
+    return node;
+  };
+  // Kit buttons that exist in the page: the screen presses them by label.
+  const kitButtons = [];
+  const document = {
+    head: {appendChild(el) { nodes.push(el); }},
+    body: {appendChild(el) { nodes.push(el); }},
+    createElement: makeNode,
+    getElementById(id) { return nodes.find((el) => el.id === id && !el.removed); },
+    querySelectorAll() { return kitButtons; },
+  };
+  let config;
+  const sender = {track: {kind: 'audio', enabled: true}};
+  class FakePC {
+    constructor() { this.connectionState = 'connected'; }
+    getSenders() { return [sender]; }
+  }
+  const window = {
+    ZIM: {}, RTCPeerConnection: FakePC,
+    ZegoUIKitPrebuilt: {
+      InvitationTypeVoiceCall: 1,
+      generateKitTokenForProduction: () => 'kit',
+      create: () => ({
+        addPlugins() {},
+        setCallInvitationConfig(value) { config = value; },
+        async sendCallInvitation() { return {errorInvitees: []}; },
+        destroy() {},
+      }),
+    },
+  };
+  const script = fs.readFileSync('web/express_voice_call.js', 'utf8');
+  vm.runInNewContext(script, {window, document, Date, setInterval: () => 1,
+      clearInterval() {}, setTimeout: () => 2, clearTimeout() {}},
+      {filename: 'web/express_voice_call.js'});
+  const screenNode = () => nodes.filter((el) => el.id === 'express-call-screen').at(-1);
+  const press = (root, act) => root.listeners.click(
+      {target: {getAttribute: (k) => (k === 'data-act' ? act : ''), parentNode: null}});
+  assert.equal(await window.expressWebVoiceInit(1, 'tok', 'me', 'Ana Pérez'), true);
+
+  // Incoming: the name comes from our own data inside the invitation.
+  config.onIncomingCallReceived('c1', {userName: 'Un contacto de Express'}, 1, [],
+      JSON.stringify({callerName: 'Luis Rojas'}));
+  let root = screenNode();
+  assert.ok(root && !root.removed);
+  assert.equal(root.attributes['data-phase'], 'incoming');
+  assert.equal(root.querySelector('.ecs-name').textContent, 'Luis Rojas');
+  assert.equal(root.querySelector('.ecs-status').textContent, 'Te está llamando');
+  assert.match(root.innerHTML, /Contestar/);
+  assert.match(root.innerHTML, /Rechazar/);
+
+  // Accept presses the kit's own button, then shows the in-call phase.
+  const accept = makeNode('div'); accept.textContent = 'Aceptar'; kitButtons.push(accept);
+  press(root, 'accept');
+  assert.equal(accept.clicked, true);
+  assert.equal(screenNode().attributes['data-phase'], 'active');
+
+  // Mute switches the outgoing audio track off and back on. The kit creates
+  // its connection through the (now tracked) global constructor.
+  new window.RTCPeerConnection();
+  press(screenNode(), 'mute');
+  assert.equal(sender.track.enabled, false);
+  assert.match(screenNode().innerHTML, /Activar mic\./);
+  press(screenNode(), 'mute');
+  assert.equal(sender.track.enabled, true);
+
+  // The kit's own screen is the fallback when its button cannot be found.
+  kitButtons.length = 0;
+  config.onCallInvitationEnded();
+  assert.equal(screenNode().removed, true);
+  config.onIncomingCallReceived('c2', {userName: 'Marta'}, 1, [], '');
+  assert.equal(screenNode().querySelector('.ecs-name').textContent, 'Marta');
+  press(screenNode(), 'accept');
+  assert.equal(screenNode().removed, true);
+  assert.equal(nodes.filter((el) => el.id === 'express-call-screen' && !el.removed).length, 0);
+
+  // Outgoing: "calling" phase with the peer's label, hidden when it ends.
+  assert.equal(await window.expressWebVoiceSend('c3', 'peer', 'Pasajero Express', 30), true);
+  root = screenNode();
+  assert.equal(root.attributes['data-phase'], 'calling');
+  assert.equal(root.querySelector('.ecs-name').textContent, 'Pasajero Express');
+  assert.match(root.querySelector('.ecs-status').textContent, /esperando que conteste/);
+  config.onOutgoingCallDeclined();
+  assert.equal(root.removed, true);
+});
