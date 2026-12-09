@@ -396,7 +396,9 @@ Deno.serve(async (req: Request) => {
         userID: zegoUserId(user.id),
         userName: safeDisplayName(freshMe.full_name),
         peerUserID: zegoUserId(peerId),
-        peerUserName: callerIsPassenger ? 'Conductor Express' : 'Pasajero Express',
+        peerUserName: String(peer.full_name ?? '').trim()
+          ? safeDisplayName(peer.full_name)
+          : (callerIsPassenger ? 'Conductor Express' : 'Pasajero Express'),
         token,
         tokenExpiresInSeconds: tokenTtlSeconds,
         privacy: {

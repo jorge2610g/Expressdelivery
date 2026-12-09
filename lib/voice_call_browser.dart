@@ -42,6 +42,16 @@ Future<bool> sendExpressBrowserVoice({
 
 void releaseExpressBrowserVoice() => _releaseVoice();
 
+/// Receives call events (accepted, declined, missed, cancelled, ended,
+/// network) from the browser call script.
+void setExpressBrowserVoiceEventHandler(
+    void Function(String event, String detail)? handler) {
+  globalContext['expressWebVoiceEvent'] = handler == null
+      ? null
+      : ((JSString event, JSString detail) =>
+          handler(event.toDart, detail.toDart)).toJS;
+}
+
 @JS('document')
 external JSObject get _document;
 

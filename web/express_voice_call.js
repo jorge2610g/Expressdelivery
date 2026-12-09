@@ -23,14 +23,15 @@
   let currentAppID = 0;
   let sessionStartedAt = 0;
   let pendingInit;
-  let peerName = 'Contacto de Express';
+  let peerName = 'Contacto de Express'; // GENERIC_PEER (declared below)
   let phoneView = null;
   let callClock = null;
   let callStartedAt = 0;
 
   // Presentation only. The ZEGO room keeps ownership of the microphone,
   // hang-up control, audio transport and call invitation state.
-  function removePhoneView() {
+  function removePhoneView(keepScreenState) {
+    if (!keepScreenState) resetOwnScreen();
     if (callClock !== null) {
       clearInterval(callClock);
       callClock = null;
@@ -38,6 +39,7 @@
     if (phoneView) phoneView.remove();
     phoneView = null;
     callStartedAt = 0;
+    hideCallScreen();
   }
 
   // Spanish notice over the kit's own (English) ringing screen. It never
@@ -48,6 +50,7 @@
     if (ringTimer !== null) { clearTimeout(ringTimer); ringTimer = null; }
     if (ringBanner) ringBanner.remove();
     ringBanner = null;
+    hideCallScreen();
   }
   function showRingBanner(text, buttonLabel) {
     hideRingBanner();
@@ -75,6 +78,340 @@
     }
   }
 
+  // ---------------------------------------------------------------------
+  // Express call screen ("Noche" design), drawn OVER the kit's own UI.
+  // The kit keeps the audio, the signalling and the room; this layer only
+  // paints and sends orders. If anything about it fails, it is removed and
+  // the kit's own screen is simply left visible (fallback).
+  // ---------------------------------------------------------------------
+  const GENERIC_PEER = 'Contacto de Express';
+  const GENERIC_NAMES = ['', 'express', 'usuario express',
+    'un contacto de express', 'contacto de express'];
+  const CALL_SCREEN_ID = 'express-call-screen';
+  const CALL_SCREEN_STYLE_ID = 'express-call-screen-style';
+  const ICONS = {
+    call: 'M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z',
+    end: 'M12 9c-1.6 0-3.15.25-4.6.72v3.1c0 .39-.23.74-.56.9-.98.49-1.87 1.12-2.66 1.85-.18.18-.43.28-.7.28-.28 0-.53-.11-.71-.29L.29 13.08c-.18-.17-.29-.42-.29-.7 0-.28.11-.53.29-.71C3.34 8.78 7.46 7 12 7s8.66 1.78 11.71 4.67c.18.18.29.43.29.71 0 .28-.11.53-.29.71l-2.48 2.48c-.18.18-.43.29-.71.29-.27 0-.52-.11-.7-.28-.79-.73-1.68-1.36-2.66-1.85-.33-.16-.56-.51-.56-.9v-3.1C15.15 9.25 13.6 9 12 9z',
+    mic: 'M12 14c1.66 0 2.99-1.34 2.99-3L15 5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.48 6-3.3 6-6.72h-1.7z',
+    micOff: 'M19 11h-1.7c0 .74-.16 1.43-.43 2.05l1.23 1.23c.56-.98.9-2.09.9-3.28zm-4.02.17c0-.06.02-.11.02-.17V5c0-1.66-1.34-3-3-3S9 3.34 9 5v.18l5.98 5.99zM4.27 3L3 4.27l6.01 6.01V11c0 1.66 1.33 3 2.99 3 .22 0 .44-.03.65-.08l1.66 1.66c-.71.33-1.5.52-2.31.52-2.76 0-5.3-2.1-5.3-5.1H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c.91-.13 1.77-.45 2.54-.9L19.73 21 21 19.73 4.27 3z',
+    speaker: 'M3 9v6h4l5 5V4L7 9H3zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.47 4.47 0 0 0 2.5-4zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z',
+  };
+  let speakerOn = false;
+  let speakerDeviceId = '';
+  let callScreen = null;
+  let callPhase = '';
+  let callConnected = false;
+  let callScreenTimer = null;
+  let ownScreenSuppressed = false;
+  let micMuted = false;
+  let micNote = '';
+  const peerConnections = [];
+
+  function usableName(value) {
+    const text = String(value == null ? '' : value).trim();
+    return text && !GENERIC_NAMES.includes(text.toLowerCase()) ? text : '';
+  }
+
+  // The caller's name comes from OUR data (sent inside the invitation) and
+  // only then from what the kit reports.
+  function resolveCallerName(caller, data) {
+    let parsed = null;
+    try { parsed = typeof data === 'string' ? JSON.parse(data) : data; }
+    catch (_) { parsed = null; }
+    return usableName(parsed && parsed.callerName) ||
+        usableName(caller && caller.userName) || GENERIC_PEER;
+  }
+
+  // Remember every RTCPeerConnection so "Silenciar" can switch off the
+  // outgoing audio track without relying on the kit's own (hashed) DOM.
+  function trackPeerConnections() {
+    try {
+      const Native = window.RTCPeerConnection;
+      if (typeof Native !== 'function' || Native.__expressTracked) return;
+      const Tracked = function (...args) {
+        const pc = new Native(...args);
+        peerConnections.push(pc);
+        return pc;
+      };
+      Tracked.prototype = Native.prototype;
+      Object.setPrototypeOf(Tracked, Native);
+      Tracked.__expressTracked = true;
+      window.RTCPeerConnection = Tracked;
+    } catch (_) {}
+  }
+  trackPeerConnections();
+
+  function applyMicMute(muted) {
+    let found = 0;
+    for (let i = peerConnections.length - 1; i >= 0; i--) {
+      const pc = peerConnections[i];
+      if (pc.connectionState === 'closed') { peerConnections.splice(i, 1); continue; }
+      let senders = [];
+      try { senders = pc.getSenders(); } catch (_) {}
+      for (const sender of senders) {
+        if (sender.track && sender.track.kind === 'audio') {
+          sender.track.enabled = !muted;
+          found++;
+        }
+      }
+    }
+    return found > 0;
+  }
+
+  // "Altavoz" only exists where the browser lets us pick the audio output
+  // (desktop Chrome/Edge). Phones' browsers cannot, so the button is hidden.
+  async function detectSpeaker() {
+    speakerDeviceId = '';
+    try {
+      if (!window.HTMLMediaElement ||
+          typeof HTMLMediaElement.prototype.setSinkId !== 'function' ||
+          !navigator.mediaDevices ||
+          typeof navigator.mediaDevices.enumerateDevices !== 'function') return;
+      const devices = await navigator.mediaDevices.enumerateDevices();
+      const found = devices.find((d) => d.kind === 'audiooutput' &&
+          d.deviceId && d.deviceId !== 'default' &&
+          d.deviceId !== 'communications' &&
+          /speaker|altavoz|bocina|parlante/i.test(d.label || ''));
+      speakerDeviceId = found ? found.deviceId : '';
+    } catch (_) { speakerDeviceId = ''; }
+    if (speakerDeviceId && callScreen) paintCallScreen();
+  }
+
+  async function applySpeaker(on) {
+    const target = on ? speakerDeviceId : 'default';
+    const els = document.querySelectorAll('audio,video');
+    let ok = false;
+    for (const el of els) {
+      try {
+        if (typeof el.setSinkId === 'function') {
+          await el.setSinkId(target); ok = true;
+        }
+      } catch (_) {}
+    }
+    return ok;
+  }
+
+  function resetOwnScreen() {
+    speakerOn = false;
+    ownScreenSuppressed = false;
+    micMuted = false;
+    micNote = '';
+    callConnected = false;
+  }
+
+  function ensureCallScreenStyle() {
+    if (document.getElementById(CALL_SCREEN_STYLE_ID)) return;
+    const style = document.createElement('style');
+    style.id = CALL_SCREEN_STYLE_ID;
+    style.textContent = `
+      .express-call-screen {
+        position: fixed; inset: 0; z-index: 2147483647; box-sizing: border-box;
+        display: flex; flex-direction: column; align-items: center;
+        justify-content: space-between; text-align: center; color: #fff;
+        padding: calc(env(safe-area-inset-top,0px) + 28px) 24px
+                 calc(env(safe-area-inset-bottom,0px) + 40px);
+        background: linear-gradient(180deg,#0f1a33,#0a1020);
+        font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+      }
+      .express-call-screen * { box-sizing: border-box; }
+      .ecs-top { font-size: 12px; font-weight: 700; letter-spacing: 2px;
+        text-transform: uppercase; color: #7388b3; }
+      .ecs-mid { display: flex; flex-direction: column; align-items: center;
+        width: 100%; }
+      .ecs-avatar { width: 132px; height: 132px; border-radius: 50%;
+        background: #2358e0; display: grid; place-items: center;
+        font-size: 56px; font-weight: 700;
+        box-shadow: 0 0 0 10px rgba(47,107,255,.16), 0 14px 42px rgba(0,0,0,.4); }
+      .ecs-name { margin-top: 28px; font-size: 26px; font-weight: 700;
+        max-width: min(90vw,420px); overflow: hidden; text-overflow: ellipsis;
+        white-space: nowrap; }
+      .ecs-status { margin-top: 10px; font-size: 17px; color: #9fb3da; }
+      .ecs-time { margin-top: 12px; font-size: 26px; letter-spacing: 2px;
+        font-variant-numeric: tabular-nums; min-height: 32px; }
+      .ecs-actions { display: flex; gap: 40px; align-items: flex-start;
+        justify-content: center; }
+      .ecs-act { display: flex; flex-direction: column; align-items: center;
+        gap: 10px; background: none; border: 0; color: #fff; font: 600 14px
+        system-ui, sans-serif; cursor: pointer; padding: 0; min-width: 72px; }
+      .ecs-circle { width: 72px; height: 72px; border-radius: 50%; display: grid;
+        place-items: center; }
+      .ecs-circle svg { width: 32px; height: 32px; fill: #fff; }
+      .ecs-red .ecs-circle { background: #dc2626; }
+      .ecs-green .ecs-circle { background: #16a34a; }
+      .ecs-soft .ecs-circle { background: rgba(255,255,255,.14); width: 64px;
+        height: 64px; }
+      .ecs-soft.ecs-on .ecs-circle { background: #fff; }
+      .ecs-soft.ecs-on .ecs-circle svg { fill: #0f1a33; }
+      .ecs-act:active .ecs-circle { transform: scale(.94); }
+      .ecs-act:focus-visible { outline: 3px solid #93bafa; outline-offset: 6px;
+        border-radius: 12px; }
+      @media (max-height: 560px) {
+        .ecs-avatar { width: 84px; height: 84px; font-size: 36px; }
+        .ecs-name { margin-top: 14px; font-size: 22px; }
+        .ecs-circle { width: 60px; height: 60px; }
+      }
+    `;
+    document.head.appendChild(style);
+  }
+
+  function actionButton(act, kind, icon, label, extra) {
+    return '<button type="button" class="ecs-act ecs-' + kind +
+        (extra || '') + '" data-act="' + act + '"><span class="ecs-circle">' +
+        '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + ICONS[icon] +
+        '"/></svg></span><span>' + label + '</span></button>';
+  }
+
+  function paintCallScreen() {
+    if (!callScreen) return;
+    const phase = callPhase;
+    const name = (peerName || GENERIC_PEER).trim();
+    let status = 'Llamada de voz por internet';
+    if (phase === 'calling') status = 'Llamando… esperando que conteste';
+    else if (phase === 'incoming') status = 'Te está llamando';
+    else if (phase === 'active') {
+      status = micNote || (callConnected ? 'En llamada' : 'Conectando audio…');
+    }
+    let actions = '';
+    if (phase === 'calling') {
+      actions = actionButton('cancel', 'red', 'end', 'Cancelar llamada');
+    } else if (phase === 'incoming') {
+      actions = actionButton('decline', 'red', 'end', 'Rechazar') +
+          actionButton('accept', 'green', 'call', 'Contestar');
+    } else {
+      actions = actionButton('mute', 'soft', micMuted ? 'micOff' : 'mic',
+              micMuted ? 'Activar mic.' : 'Silenciar', micMuted ? ' ecs-on' : '') +
+          (speakerDeviceId ? actionButton('speaker', 'soft', 'speaker',
+              'Altavoz', speakerOn ? ' ecs-on' : '') : '') +
+          actionButton('hangup', 'red', 'end', 'Colgar');
+    }
+    callScreen.className = 'express-call-screen';
+    callScreen.setAttribute('data-phase', phase);
+    callScreen.innerHTML =
+        '<div class="ecs-top">Express · Llamada de voz</div>' +
+        '<div class="ecs-mid"><div class="ecs-avatar"></div>' +
+        '<div class="ecs-name"></div><div class="ecs-status"></div>' +
+        '<div class="ecs-time"></div></div>' +
+        '<div class="ecs-actions">' + actions + '</div>';
+    const put = (selector, text) => {
+      const el = callScreen.querySelector(selector);
+      if (el) el.textContent = text;
+    };
+    put('.ecs-avatar', name.slice(0, 1).toLocaleUpperCase() || 'E');
+    put('.ecs-name', name);
+    put('.ecs-status', status);
+    put('.ecs-time', phase === 'active' ? currentClockText() : '');
+  }
+
+  function currentClockText() {
+    const elapsed = callStartedAt
+        ? Math.max(0, Math.floor((Date.now() - callStartedAt) / 1000)) : 0;
+    return String(Math.floor(elapsed / 60)).padStart(2, '0') + ':' +
+        String(elapsed % 60).padStart(2, '0');
+  }
+
+  function paintCallClock(text) {
+    if (!callScreen || callPhase !== 'active') return;
+    const el = callScreen.querySelector('.ecs-time');
+    if (el) el.textContent = text;
+  }
+
+  // Returns true when our own screen is showing. false = kit's UI stays.
+  function showCallScreen(phase) {
+    if (ownScreenSuppressed || window.expressCallScreenEnabled === false) {
+      return false;
+    }
+    try {
+      ensureCallScreenStyle();
+      if (!callScreen) {
+        const root = document.createElement('div');
+        root.id = CALL_SCREEN_ID;
+        root.setAttribute('role', 'dialog');
+        root.setAttribute('aria-label', 'Llamada de voz');
+        if (root.addEventListener) root.addEventListener('click', onCallScreenClick);
+        document.body.appendChild(root);
+        callScreen = root;
+        detectSpeaker();
+      }
+      callPhase = phase;
+      paintCallScreen();
+      if (callScreenTimer !== null) { clearTimeout(callScreenTimer); callScreenTimer = null; }
+      // Safety net: a ringing screen never stays forever.
+      if (phase !== 'active' && typeof setTimeout === 'function') {
+        callScreenTimer = setTimeout(hideCallScreen, 70000);
+      }
+      return true;
+    } catch (_) {
+      hideCallScreen();
+      ownScreenSuppressed = true;
+      return false;
+    }
+  }
+
+  function hideCallScreen() {
+    if (callScreenTimer !== null) { clearTimeout(callScreenTimer); callScreenTimer = null; }
+    if (callScreen) { try { callScreen.remove(); } catch (_) {} }
+    callScreen = null;
+    callPhase = '';
+  }
+
+  // Leaves the kit's own screen visible for the rest of this call.
+  function fallBackToKitScreen() {
+    ownScreenSuppressed = true;
+    hideCallScreen();
+  }
+
+  // Presses one of the kit's own buttons by its (English or Spanish) label.
+  function clickKitButton(labels) {
+    if (!document.querySelectorAll) return false;
+    let target = null;
+    const all = document.querySelectorAll('button, [role="button"], div, span, a');
+    for (const el of all) {
+      if (callScreen && callScreen.contains && callScreen.contains(el)) continue;
+      if (el.closest && el.closest('flutter-view, flt-glass-pane, flt-semantics-host')) continue;
+      const text = String(el.textContent || '').trim().toLowerCase();
+      if (text && labels.includes(text)) target = el; // deepest match wins
+    }
+    if (!target) return false;
+    target.click();
+    return true;
+  }
+
+  function onCallScreenClick(event) {
+    let el = event && event.target;
+    while (el && el !== callScreen &&
+        !(el.getAttribute && el.getAttribute('data-act'))) {
+      el = el.parentNode;
+    }
+    const act = el && el.getAttribute ? el.getAttribute('data-act') : '';
+    if (act === 'accept') {
+      if (clickKitButton(['accept', 'aceptar'])) {
+        callConnected = false;
+        showCallScreen('active');
+      } else {
+        fallBackToKitScreen();
+      }
+    } else if (act === 'decline') {
+      if (clickKitButton(['decline', 'rechazar'])) hideRingBanner();
+      else fallBackToKitScreen();
+    } else if (act === 'cancel') {
+      if (clickKitButton(['cancel call', 'cancelar llamada'])) hideRingBanner();
+      else endCall();
+    } else if (act === 'hangup') {
+      endCall();
+    } else if (act === 'mute') {
+      const next = !micMuted;
+      if (applyMicMute(next)) { micMuted = next; micNote = ''; }
+      else micNote = 'No se pudo cambiar el micrófono';
+      paintCallScreen();
+    } else if (act === 'speaker') {
+      const next = !speakerOn;
+      applySpeaker(next).then((ok) => {
+        if (ok) speakerOn = next;
+        paintCallScreen();
+      });
+    }
+  }
+
   // Own hang-up that does not depend on the kit's buttons, which stop
   // responding after a media-server disconnect. Tears the kit down and
   // signs back in so this browser can still receive calls.
@@ -82,6 +419,7 @@
     const recovery = {id: currentID, name: currentName,
         appID: currentAppID, token: currentToken};
     hideRingBanner();
+    resetOwnScreen();
     forgetKit();
     if (recovery.id && recovery.token) {
       try {
@@ -95,9 +433,23 @@
   // ("disconnect, error=...", "state error", "connect not establish"...).
   // They freeze the call screen and scare the user while the SDK reconnects
   // by itself, so swallow them (kept in the console for diagnosis).
+  // Dart registers window.expressWebVoiceEvent(name, detail) to log call
+  // events (accepted, declined, missed, cancelled, ended, network).
+  function emitCallEvent(name, detail) {
+    try {
+      if (typeof window.expressWebVoiceEvent === 'function') {
+        window.expressWebVoiceEvent(String(name), String(detail || ''));
+      }
+    } catch (_) {}
+  }
+
   if (typeof window.alert === 'function') {
     window.alert = function (message) {
       try { console.warn('[express-voice]', message); } catch (_) {}
+      const text = String(message || '');
+      if (/error|disconnect|timeout|connect|state/i.test(text)) {
+        emitCallEvent('network', text.slice(0, 200));
+      }
     };
   }
 
@@ -108,7 +460,7 @@
     'Decline': 'Rechazar', 'Accept': 'Aceptar', 'End call': 'Colgar',
     'Microphone ON': 'Micrófono activado', 'Microphone OFF': 'Micrófono apagado',
     'Speaker ON': 'Altavoz activado', 'Speaker OFF': 'Altavoz apagado',
-    'Settings': 'Ajustes', 'Cancelled invitation': 'Llamada cancelada',
+    'Cancel call': 'Cancelar llamada', 'Settings': 'Ajustes', 'Cancelled invitation': 'Llamada cancelada',
     'The call has been canceled.': 'La llamada fue cancelada.',
   };
   function translateText(value) {
@@ -154,6 +506,9 @@
   }
 
   function updatePhoneStatus(connected) {
+    callConnected = connected;
+    if (connected && micMuted) applyMicMute(true);
+    if (callScreen && callPhase === 'active') paintCallScreen();
     if (!phoneView) return;
     const status = phoneView.querySelector('.express-phone-status');
     if (status) status.textContent = connected
@@ -162,7 +517,7 @@
 
   function displayPhoneView() {
     hideRingBanner();
-    removePhoneView();
+    removePhoneView(true);
     if (!document.getElementById('express-phone-call-style')) {
       const style = document.createElement('style');
       style.id = 'express-phone-call-style';
@@ -240,7 +595,9 @@
       const seconds = String(elapsed % 60).padStart(2, '0');
       const label = phoneView.querySelector('.express-phone-duration');
       if (label) label.textContent = minutes + ':' + seconds;
+      paintCallClock(minutes + ':' + seconds);
     }, 1000);
+    showCallScreen('active');
   }
   // Token04 from the server lasts six hours. Never tear down a healthy
   // signaling session just because prepare() issued a different token.
@@ -344,18 +701,22 @@
           onUserJoin: () => updatePhoneStatus(true),
           onLeaveRoom: () => removePhoneView(),
         }),
-        onIncomingCallReceived: (callID, caller) => {
-          peerName = caller && caller.userName
-              ? caller.userName : 'Contacto de Express';
-          showRingBanner(peerName + ' te está llamando');
+        onIncomingCallReceived: (callID, caller, callType, callees, data) => {
+          resetOwnScreen();
+          peerName = resolveCallerName(caller, data);
+          if (!showCallScreen('incoming')) {
+            showRingBanner(peerName + ' te está llamando');
+          }
         },
-        onIncomingCallCanceled: () => hideRingBanner(),
+        onIncomingCallCanceled: () => { hideRingBanner(); emitCallEvent('cancelled'); },
         onIncomingCallTimeout: () => hideRingBanner(),
-        onOutgoingCallAccepted: () => hideRingBanner(),
-        onOutgoingCallDeclined: () => hideRingBanner(),
-        onOutgoingCallRejectedCauseBusy: () => hideRingBanner(),
-        onOutgoingCallTimeout: () => hideRingBanner(),
-        onCallInvitationEnded: () => { hideRingBanner(); removePhoneView(); },
+        onOutgoingCallAccepted: () => { hideRingBanner(); emitCallEvent('accepted'); },
+        onOutgoingCallDeclined: () => { hideRingBanner(); emitCallEvent('declined'); },
+        onOutgoingCallRejectedCauseBusy: () => { hideRingBanner(); emitCallEvent('declined', 'busy'); },
+        onOutgoingCallTimeout: () => { hideRingBanner(); emitCallEvent('missed'); },
+        onCallInvitationEnded: () => {
+          resetOwnScreen(); hideRingBanner(); removePhoneView(); emitCallEvent('ended');
+        },
       });
       kit = instance;
       currentID = userID;
@@ -375,7 +736,8 @@
     if (!callID || !peerUserID || peerUserID === currentID) {
       throw new Error('voice_invalid_peer');
     }
-    peerName = peerUserName || 'Contacto de Express';
+    peerName = peerUserName || GENERIC_PEER;
+    resetOwnScreen();
     const api = window.ZegoUIKitPrebuilt;
     const options = {
       callees: [{userID: peerUserID, userName: peerUserName || 'Express'}],
@@ -383,7 +745,8 @@
       timeout: Math.min(60, Math.max(1, Number(timeout) || 30)),
       // Explicit room ID supplied by our authorized Zego Edge Function.
       roomID: callID,
-      data: JSON.stringify({app: 'express', type: 'private_trip_voice'}),
+      data: JSON.stringify({app: 'express', type: 'private_trip_voice',
+          callerName: usableName(currentName)}),
     };
     if (resourceID) {
       options.notificationConfig = {
@@ -401,7 +764,9 @@
           detail.includes('User is not logged in');
     }
     async function sendOnce() {
-      showRingBanner('Llamando… esperando que conteste ' + peerName);
+      if (!showCallScreen('calling')) {
+        showRingBanner('Llamando… esperando que conteste ' + peerName);
+      }
       let result;
       try {
         result = await kit.sendCallInvitation(options);
