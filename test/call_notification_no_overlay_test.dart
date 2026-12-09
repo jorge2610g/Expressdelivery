@@ -16,9 +16,18 @@ void main() {
     expect(show, contains('EXPRESS:'));
   });
 
+  _compileSdkGuard();
+
   test('passengers are no longer asked for overlay; only notifications', () {
     final sync = File('lib/call_overlay_sync.dart').readAsStringSync();
     final prompt = sync.substring(sync.indexOf('Future<void> promptOverlayIfNeeded('));
     expect(prompt.indexOf('if (!driver) {'), lessThan(prompt.indexOf('showDialog')));
+  });
+}
+
+void _compileSdkGuard() {
+  test('vendored Zego compiles against SDK 36 like the other plugins', () {
+    final gradle = File('third_party/zego_uikit_prebuilt_call/android/build.gradle').readAsStringSync();
+    expect(gradle, contains('compileSdkVersion 36'));
   });
 }
