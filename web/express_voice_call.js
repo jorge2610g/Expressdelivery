@@ -54,7 +54,7 @@
     const el = document.createElement('div');
     el.setAttribute('role', 'status');
     if (el.style) el.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);' +
-        'bottom:calc(env(safe-area-inset-bottom,0px) + 130px);max-width:88vw;' +
+        'bottom:calc(env(safe-area-inset-bottom,0px) + 150px);max-width:88vw;' +
         'z-index:2147483647;pointer-events:none;text-align:center;' +
         'padding:12px 18px;border-radius:14px;background:#0b1f3a;color:#fff;' +
         'font:600 16px system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4)';
@@ -91,21 +91,66 @@
     }
   }
 
-  // The SDK reports media-server drops with a blocking alert() that freezes
-  // the call screen. Turn it into a notice and end the call cleanly.
+  // The Zego web SDK pops up blocking alert() boxes with raw debug text
+  // ("disconnect, error=...", "state error", "connect not establish"...).
+  // They freeze the call screen and scare the user while the SDK reconnects
+  // by itself, so swallow them (kept in the console for diagnosis).
   if (typeof window.alert === 'function') {
-    const nativeAlert = window.alert.bind(window);
     window.alert = function (message) {
-      if (String(message).indexOf('disconnect, error=') === 0) {
-        try { console.warn('[express-voice]', message); } catch (_) {}
-        const wasInCall = !!phoneView || !!ringBanner;
-        endCall().then(() => {
-          if (wasInCall) showRingBanner('Se perdió la conexión de la llamada. Inténtalo de nuevo.');
-        });
-        return;
-      }
-      return nativeAlert(message);
+      try { console.warn('[express-voice]', message); } catch (_) {}
     };
+  }
+
+  // The kit only ships English (and Chinese) texts: translate them.
+  const TEXTS = {
+    'Calling…': 'Llamando…', 'Calling...': 'Llamando…',
+    'Incoming call...': 'Llamada entrante…',
+    'Decline': 'Rechazar', 'Accept': 'Aceptar', 'End call': 'Colgar',
+    'Microphone ON': 'Micrófono activado', 'Microphone OFF': 'Micrófono apagado',
+    'Speaker ON': 'Altavoz activado', 'Speaker OFF': 'Altavoz apagado',
+    'Settings': 'Ajustes', 'Cancelled invitation': 'Llamada cancelada',
+    'The call has been canceled.': 'La llamada fue cancelada.',
+  };
+  function translateText(value) {
+    const raw = String(value);
+    const text = raw.trim();
+    if (!text) return raw;
+    if (Object.prototype.hasOwnProperty.call(TEXTS, text)) {
+      return raw.replace(text, TEXTS[text]);
+    }
+    if (/^Incoming (\w+ )?(voice |video )?call\.\.\.$/.test(text)) {
+      return raw.replace(text, 'Llamada de voz entrante…');
+    }
+    return raw;
+  }
+  function translateTree(root) {
+    if (!root) return;
+    if (root.nodeType === 3) {
+      const next = translateText(root.nodeValue);
+      if (next !== root.nodeValue) root.nodeValue = next;
+      return;
+    }
+    if (root.nodeType !== 1 || !document.createTreeWalker) return;
+    const walker = document.createTreeWalker(root, 4);
+    let node;
+    while ((node = walker.nextNode())) {
+      const next = translateText(node.nodeValue);
+      if (next !== node.nodeValue) node.nodeValue = next;
+    }
+  }
+  if (typeof MutationObserver === 'function' && document.body !== undefined) {
+    const start = () => {
+      if (!document.body) return;
+      new MutationObserver((records) => {
+        for (const record of records) {
+          if (record.type === 'characterData') translateTree(record.target);
+          for (const added of record.addedNodes) translateTree(added);
+        }
+      }).observe(document.body, {
+        childList: true, subtree: true, characterData: true});
+    };
+    if (document.body) start();
+    else document.addEventListener('DOMContentLoaded', start);
   }
 
   function updatePhoneStatus(connected) {
@@ -179,12 +224,8 @@
       <div class="express-phone-peer"></div>
       <div class="express-phone-status">Conectando audio…</div>
       <div class="express-phone-duration">00:00</div>
-      <button type="button" class="express-phone-hangup">Colgar</button>
     `;
-    const hangup = view.querySelector('.express-phone-hangup');
-    if (hangup && hangup.addEventListener) {
-      hangup.addEventListener('click', () => endCall());
-    }
+
     const name = (peerName || 'Contacto de Express').trim();
     view.querySelector('.express-phone-peer').textContent = name;
     view.querySelector('.express-phone-avatar').textContent =
@@ -306,7 +347,7 @@
         onIncomingCallReceived: (callID, caller) => {
           peerName = caller && caller.userName
               ? caller.userName : 'Contacto de Express';
-          showRingBanner(peerName + ' te está llamando', 'Rechazar');
+          showRingBanner(peerName + ' te está llamando');
         },
         onIncomingCallCanceled: () => hideRingBanner(),
         onIncomingCallTimeout: () => hideRingBanner(),
@@ -360,8 +401,7 @@
           detail.includes('User is not logged in');
     }
     async function sendOnce() {
-      showRingBanner('Llamando… esperando que conteste ' + peerName,
-          'Cancelar llamada');
+      showRingBanner('Llamando… esperando que conteste ' + peerName);
       let result;
       try {
         result = await kit.sendCallInvitation(options);
