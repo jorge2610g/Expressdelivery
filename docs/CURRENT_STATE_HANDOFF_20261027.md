@@ -198,3 +198,14 @@ The address/pin flow was reported as failing to show reverse-geocoded descriptio
 - The address-by-pin issue remains unverified. Reproduce it on current web and build 153 before claiming it is fixed.
 - Adminexpress PR #137 remains open as a draft. Module-specific operator permissions and delete behavior need review and verification.
 - Treat older PR backlog and any other unverified reports as open until reviewed; this release did not close them.
+
+## Pendientes trasladados desde CLAUDE.md (2026-12-09)
+
+Estos puntos estaban solo en `CLAUDE.md` y se conservan aquí al acortarlo:
+
+- La configuración de prioridad de conductores copia producción en preview. Decidir si es intencional.
+- Ofertas pendientes al desconectarse: no comprobado en el código. Las ofertas expiran por tiempo.
+- `Express_Repartidor`: borrado manual en GitHub por el propietario (confirmar que quedó hecho).
+- Migración `20261015000500_generic_driver_document_photo_review_v2` aplicada el 2026-11-12 (con la corrección del `CASE` dentro de `IF` del PR #430). QA de RLS, disparadores y canal pendiente.
+- GPS, pruebas de cupones, redes sociales, grupos de suscripción, avisos programados y billetera: cerradas por el propietario el 2026-11-07 (confirmación del propietario, sin verificación técnica adicional).
+- Beneficios Express (2026-11-24): migraciones `20261124151000`–`20261124154000` aplicadas como registros `20261124234037`–`20261124234041`; ningún programa fue activado.
