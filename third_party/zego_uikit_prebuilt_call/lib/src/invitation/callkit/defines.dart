@@ -69,13 +69,13 @@ extension CallKitInnerVariableExtension on CallKitInnerVariable {
   dynamic get defaultValue {
     switch (this) {
       case CallKitInnerVariable.textAccept:
-        return 'Accept';
+        return 'Aceptar';
       case CallKitInnerVariable.textDecline:
-        return 'Decline';
+        return 'Rechazar';
       case CallKitInnerVariable.textMissedCall:
-        return 'Missed Call';
+        return 'Llamada perdida';
       case CallKitInnerVariable.textCallback:
-        return 'Call back';
+        return 'Devolver llamada';
       case CallKitInnerVariable.backgroundColor:
         return '#0955fa';
       case CallKitInnerVariable.backgroundUrl:
