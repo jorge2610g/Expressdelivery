@@ -35,6 +35,21 @@ class TripContactSwitches {
   }
 }
 
+/// Interruptores de contacto resueltos ahora para la cuenta en sesión.
+Future<TripContactSwitches> freshTripContactSwitches(
+  ExpressService service,
+  TripContactSwitches fallback,
+) async {
+  try {
+    final config = await service.runtimeConfig(forceRefresh: true);
+    final settings = config['settings'];
+    if (settings is Map && settings.isNotEmpty) {
+      return TripContactSwitches.fromSettings(settings);
+    }
+  } catch (_) {}
+  return fallback;
+}
+
 const Set<String> _contactStatuses = parcelContactStatuses;
 
 /// Opciones que se pueden mostrar ahora. WhatsApp de taxi solo mientras el
@@ -178,6 +193,12 @@ Future<void> openTripContact({
     if (wantsRecipient == null || !context.mounted) return;
     toRecipient = wantsRecipient;
   }
+
+  // La configuración guardada en el teléfono no es por cuenta: tras cambiar
+  // de cuenta puede traer los interruptores de la anterior. Al tocar «Llamar»
+  // se pide la resuelta para esta cuenta; si falla, se usa la que ya había.
+  switches = await freshTripContactSwitches(service, switches);
+  if (!context.mounted) return;
 
   final options = tripContactOptions(
     switches: switches,
