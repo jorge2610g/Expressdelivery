@@ -73,6 +73,75 @@ async function callGemini(key: string, images: { mime: string; b64: string }[], 
   }
 }
 
+
+// Lector alternativo de carnets: Didit (ID Verification API, unos $0.20 por carnet). Solo si el interruptor
+// «didit_id_reader_enabled» está encendido para esa cuenta y hay secreto DIDIT_API_KEY. Devuelve los mismos
+// datos que el lector de Gemini, o null si Didit no está disponible o falla (entonces lee Gemini).
+const DIDIT_URL = 'https://verification.didit.me/v3/id-verification/';
+const DIDIT_COST_USD = 0.2;
+const isoDate = (v: unknown): string | null => {
+  if (typeof v !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return null;
+  const ms = Date.parse(`${v}T00:00:00Z`);
+  return Number.isFinite(ms) && new Date(ms).toISOString().slice(0, 10) === v ? v : null;
+};
+const clip = (v: unknown, max: number): string | null => {
+  if (typeof v !== 'string') return null;
+  const t = v.replace(/[\u0000-\u001f]/g, ' ').trim();
+  return t === '' ? null : t.slice(0, max);
+};
+export function mapDiditResult(iv: any) {
+  if (!iv || typeof iv !== 'object') return null;
+  const docType = String(iv.document_type ?? '').toLowerCase();
+  const isId = docType === 'identity card' || docType === 'id card';
+  const state = String(iv.issuing_state ?? '').toUpperCase();
+  const country = state === 'BOL' ? 'BO' : state === 'CHL' ? 'CL' : 'OTHER';
+  const ok = iv.status === 'Approved';
+  const c = ok ? 0.95 : 0.5; // sin aprobación de Didit la decisión automática pide revisión manual
+  const number = clip(iv.document_number, 40);
+  if (isId && !number) return null;
+  return {
+    is_identity_document: isId,
+    country,
+    document_type: isId ? 'cedula_identidad' : 'otro',
+    number,
+    complement: null,
+    surnames: clip(iv.last_name, 80),
+    given_names: clip(iv.first_name, 80),
+    birth_date: isoDate(iv.date_of_birth),
+    issue_date: isoDate(iv.date_of_issue),
+    expiry_date: isoDate(iv.expiration_date),
+    confidence: {
+      number: c, complement: c, surnames: c, given_names: c, birth_date: c, issue_date: c,
+      expiry_date: c, country: c, document_type: c,
+    },
+  };
+}
+
+async function readWithDidit(admin: any, job: any, front: Uint8Array, back: Uint8Array | null) {
+  const key = Deno.env.get('DIDIT_API_KEY');
+  if (!key || job.kind !== 'identity_card') return null;
+  try {
+    const { data: on } = await admin.rpc('feature_switch_enabled_v1', { p_key: 'didit_id_reader_enabled', p_user: job.driver_id });
+    if (on !== true) return null;
+    const form = new FormData();
+    form.append('front_image', new Blob([front], { type: front[0] === 0x89 ? 'image/png' : 'image/jpeg' }), 'front.jpg');
+    if (back) form.append('back_image', new Blob([back], { type: back[0] === 0x89 ? 'image/png' : 'image/jpeg' }), 'back.jpg');
+    form.append('perform_document_liveness', 'false');
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+    try {
+      const res = await fetch(DIDIT_URL, { method: 'POST', headers: { 'x-api-key': key }, body: form, signal: ctrl.signal });
+      if (res.status !== 200) return null;
+      const body = await res.json();
+      return mapDiditResult(body?.id_verification);
+    } finally {
+      clearTimeout(timer);
+    }
+  } catch {
+    return null;
+  }
+}
+
 // Procesa UN trabajo. Nunca lanza: cualquier fallo reintenta o cierra como «no se pudo leer».
 async function processJob(admin: any, job: any, geminiKey: string, pepper: string): Promise<boolean> {
   const fail = async (error: string, spent = 0) => {
@@ -87,6 +156,7 @@ async function processJob(admin: any, job: any, geminiKey: string, pepper: strin
     const mime = sniffImage(bytes);
     if (!mime) return await fail('invalid_image');
     const images = [{ mime, b64: toBase64(bytes) }];
+    let backBytes: Uint8Array | null = null;
     // Reverso (solo carnet): obligatorio en el antiguo, opcional en el nuevo. Si no se puede leer, sigue con el frente.
     if (job.kind === 'identity_card' && job.back_path && job.back_path !== job.front_path) {
       try {
@@ -94,25 +164,33 @@ async function processJob(admin: any, job: any, geminiKey: string, pepper: strin
         if (!bd.error && bd.data) {
           const bb = new Uint8Array(await bd.data.arrayBuffer());
           const bm = bb.length <= MAX_BYTES ? sniffImage(bb) : null;
-          if (bm) images.push({ mime: bm, b64: toBase64(bb) });
+          if (bm) { images.push({ mime: bm, b64: toBase64(bb) }); backBytes = bb; }
         }
       } catch { /* sigue solo con el frente */ }
     }
     const cardType = job.kind === 'identity_card' && (job.card_type === 'old' || job.card_type === 'new') ? job.card_type : null;
 
     const started = Date.now();
-    let g = await callGemini(geminiKey, images, cardType, true);
-    if (g.status === 400) g = await callGemini(geminiKey, images, cardType, false);
+    let d: any = await readWithDidit(admin, job, bytes, backBytes);
+    let readerModel = 'didit-id-verification';
+    let cost = DIDIT_COST_USD;
+    let inTok = 0;
+    let outTok = 0;
+    if (!d) {
+      readerModel = MODEL;
+      let g = await callGemini(geminiKey, images, cardType, true);
+      if (g.status === 400) g = await callGemini(geminiKey, images, cardType, false);
+      const spent = g.status === 200 || g.timedOut ? 1 : 0;
+      if (g.status !== 200) return await fail(g.timedOut ? 'reader_timeout' : `reader_http_${g.status}`, spent);
+      const parsed = parseGeminiResponse(g.body);
+      const usage = g.body?.usageMetadata ?? {};
+      cost = estimateCostUsd(usage, MODEL);
+      inTok = Number(usage.promptTokenCount) || 0;
+      outTok = (Number(usage.candidatesTokenCount) || 0) + (Number(usage.thoughtsTokenCount) || 0);
+      if (!parsed.ok) return await fail(parsed.error, 1);
+      d = parsed.data;
+    }
     const latency = Date.now() - started;
-    const spent = g.status === 200 || g.timedOut ? 1 : 0;
-    if (g.status !== 200) return await fail(g.timedOut ? 'reader_timeout' : `reader_http_${g.status}`, spent);
-    const parsed = parseGeminiResponse(g.body);
-    const usage = g.body?.usageMetadata ?? {};
-    const cost = estimateCostUsd(usage, MODEL);
-    const inTok = Number(usage.promptTokenCount) || 0;
-    const outTok = (Number(usage.candidatesTokenCount) || 0) + (Number(usage.thoughtsTokenCount) || 0);
-    if (!parsed.ok) return await fail(parsed.error, 1);
-    const d = parsed.data;
 
     const num = d.is_identity_document && d.number ? normalizeReadNumber(d.number, d.complement, d.country) : null;
     const typedNumber = job.typed_number ?? null;
@@ -163,7 +241,7 @@ async function processJob(admin: any, job: any, geminiKey: string, pepper: strin
         name_matches: nameMatches,
         expiry: d.is_identity_document ? d.expiry_date : null,
         confidence: d.confidence,
-        model: MODEL,
+        model: readerModel,
         estimated_cost_usd: cost,
         latency_ms: latency,
         input_tokens: inTok,
