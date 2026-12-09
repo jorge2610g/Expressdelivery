@@ -370,3 +370,95 @@ test('Hang-up: leaves the room for real and closes when the other side ended', a
   assert.equal(live().length, 0);
   assert.ok(events.some(([name, id]) => name === 'ended' && id === callID2));
 });
+
+test('Ring tones: ring while incoming, ring-back while calling, silence otherwise', async () => {
+  const nodes = [];
+  const makeNode = (tag) => {
+    const slots = new Map();
+    return {
+      tagName: tag, id: '', className: '', innerHTML: '', textContent: '',
+      attributes: {}, removed: false, listeners: {},
+      setAttribute(key, val) { this.attributes[key] = val; },
+      getAttribute(key) { return this.attributes[key]; },
+      addEventListener(type, fn) { this.listeners[type] = fn; },
+      querySelector(selector) {
+        if (!slots.has(selector)) slots.set(selector, {textContent: ''});
+        return slots.get(selector);
+      },
+      remove() { this.removed = true; },
+      click() {},
+      contains() { return false; },
+    };
+  };
+  const kitButtons = [];
+  const docListeners = {};
+  const document = {
+    head: {appendChild(el) { nodes.push(el); }},
+    body: {appendChild(el) { nodes.push(el); }},
+    createElement: makeNode,
+    addEventListener(type, fn) { docListeners[type] = fn; },
+    getElementById(id) { return nodes.find((el) => el.id === id && !el.removed); },
+    querySelectorAll() { return kitButtons; },
+  };
+  let config;
+  const tones = [];
+  let resumed = 0;
+  class FakeAudioContext {
+    constructor() { this.state = 'suspended'; this.currentTime = 0; this.destination = {}; }
+    resume() { resumed += 1; this.state = 'running'; return Promise.resolve(); }
+    createGain() {
+      return {gain: {setValueAtTime() {}, exponentialRampToValueAtTime() {}},
+          connect() {}};
+    }
+    createOscillator() {
+      const osc = {frequency: {value: 0}, connect() {}, start() { tones.push(osc.frequency.value); }, stop() {}};
+      return osc;
+    }
+  }
+  const vibrations = [];
+  const window = {
+    ZIM: {}, AudioContext: FakeAudioContext,
+    ZegoUIKitPrebuilt: {
+      InvitationTypeVoiceCall: 1,
+      generateKitTokenForProduction: () => 'kit',
+      create: () => ({
+        addPlugins() {}, setCallInvitationConfig(value) { config = value; },
+        async sendCallInvitation() { return {errorInvitees: []}; }, destroy() {},
+      }),
+    },
+  };
+  const loops = [];
+  let cleared = 0;
+  const script = fs.readFileSync('web/express_voice_call.js', 'utf8');
+  vm.runInNewContext(script, {window, document, Date,
+      navigator: {vibrate: (p) => vibrations.push(p)},
+      setInterval: (fn, ms) => { loops.push([fn, ms]); return loops.length; },
+      clearInterval() { cleared += 1; }, clearTimeout() {}, setTimeout: () => 2},
+      {filename: 'web/express_voice_call.js'});
+  assert.equal(typeof docListeners.pointerdown, 'function');
+  assert.equal(await window.expressWebVoiceInit(1, 'tok', 'me', 'Ana'), true);
+  docListeners.pointerdown();
+  assert.equal(resumed >= 1, true);
+
+  // Incoming call: the three-beep ring plays and the phone vibrates.
+  config.onIncomingCallReceived('r1', {userName: 'Luis'}, 1, [], '');
+  assert.deepEqual(tones, [880, 660, 880]);
+  assert.ok(vibrations.some((p) => Array.isArray(p)));
+  assert.equal(loops.at(-1)[1], 3000);
+
+  // Accepting silences it.
+  const accept = makeNode('div'); accept.textContent = 'Aceptar'; kitButtons.push(accept);
+  const before = cleared;
+  const root = nodes.filter((el) => el.id === 'express-call-screen').at(-1);
+  root.listeners.click({target: {getAttribute: (k) => (k === 'data-act' ? 'accept' : ''), parentNode: null}});
+  assert.ok(cleared > before);
+  assert.deepEqual(vibrations.at(-1), 0);
+
+  // Outgoing call: ring-back tone for the caller, silenced when declined.
+  tones.length = 0;
+  assert.equal(await window.expressWebVoiceSend('c_' + 'c'.repeat(32), 'peer', 'Pasajero', 30), true);
+  assert.deepEqual(tones, [425]);
+  const clearedBefore = cleared;
+  config.onOutgoingCallDeclined();
+  assert.ok(cleared > clearedBefore);
+});

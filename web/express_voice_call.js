@@ -332,6 +332,92 @@
     if (changed && callScreen && callPhase === 'active') paintCallScreen();
   }
 
+  // Ring sounds. The Zego kit only plays a ringtone on desktop and only with
+  // a configured file, so on phones nothing rang. Our own screen makes the
+  // tone with WebAudio: ring for the one receiving, ring-back for the caller.
+  let audioCtx = null;
+  let toneTimer = null;
+  let toneKind = '';
+
+  function ensureAudio() {
+    try {
+      if (!audioCtx) {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (typeof Ctx !== 'function') return null;
+        audioCtx = new Ctx();
+      }
+      if (audioCtx.state === 'suspended' && typeof audioCtx.resume === 'function') {
+        const resumed = audioCtx.resume();
+        if (resumed && typeof resumed.catch === 'function') resumed.catch(() => {});
+      }
+      return audioCtx;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  // Browsers only allow sound after a tap: prepare audio on the first one so
+  // a call that arrives later can ring.
+  function installAudioUnlock() {
+    if (typeof document.addEventListener !== 'function') return;
+    const unlock = () => { ensureAudio(); };
+    ['pointerdown', 'touchstart', 'keydown', 'click'].forEach((type) => {
+      try { document.addEventListener(type, unlock, {passive: true}); } catch (_) {}
+    });
+  }
+
+  function beep(ctx, freq, start, length) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(0.0001, start);
+    gain.gain.exponentialRampToValueAtTime(0.28, start + 0.03);
+    gain.gain.setValueAtTime(0.28, start + length - 0.05);
+    gain.gain.exponentialRampToValueAtTime(0.0001, start + length);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + length + 0.02);
+  }
+
+  function playRingCycle() {
+    const ctx = ensureAudio();
+    if (!ctx || !toneKind) return;
+    try {
+      const now = ctx.currentTime + 0.02;
+      if (toneKind === 'incoming') {
+        beep(ctx, 880, now, 0.4);
+        beep(ctx, 660, now + 0.5, 0.4);
+        beep(ctx, 880, now + 1.0, 0.4);
+        if (typeof navigator !== 'undefined' && navigator.vibrate) {
+          navigator.vibrate([400, 150, 400, 150, 400]);
+        }
+      } else {
+        beep(ctx, 425, now, 1.0);
+      }
+    } catch (_) {}
+  }
+
+  function stopRing() {
+    if (toneTimer !== null) { try { clearInterval(toneTimer); } catch (_) {} toneTimer = null; }
+    toneKind = '';
+    try {
+      if (typeof navigator !== 'undefined' && navigator.vibrate) navigator.vibrate(0);
+    } catch (_) {}
+  }
+
+  function updateRing(phase) {
+    const kind = phase === 'incoming' ? 'incoming' : (phase === 'calling' ? 'calling' : '');
+    if (kind === toneKind) return;
+    stopRing();
+    if (!kind || typeof setInterval !== 'function') return;
+    if (!ensureAudio()) return;
+    toneKind = kind;
+    playRingCycle();
+    toneTimer = setInterval(playRingCycle, kind === 'incoming' ? 3000 : 4000);
+  }
+
   function stopEndPoll() {
     if (endPollTimer !== null) {
       try { clearInterval(endPollTimer); } catch (_) {}
@@ -389,6 +475,7 @@
       callPhase = phase;
       paintCallScreen();
       if (phase === 'active') startEndPoll();
+      updateRing(phase);
       if (callScreenTimer !== null) { clearTimeout(callScreenTimer); callScreenTimer = null; }
       // Safety net: a ringing screen never stays forever.
       if (phase !== 'active' && typeof setTimeout === 'function') {
@@ -408,6 +495,7 @@
     callScreen = null;
     callPhase = '';
     setReconnecting(false);
+    stopRing();
   }
 
   // Leaves the kit's own screen visible for the rest of this call.
@@ -584,6 +672,7 @@
     if (document.body) start();
     else document.addEventListener('DOMContentLoaded', start);
   }
+  installAudioUnlock();
 
   function updatePhoneStatus(connected) {
     callConnected = connected;
