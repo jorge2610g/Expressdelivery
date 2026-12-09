@@ -292,16 +292,15 @@ Deno.serve(async (req: Request) => {
     const channel = normalizeChannel(body?.channel);
     const admin = adminClient();
 
-    // Interruptor del admin (app_settings.calls_enabled): con las llamadas por
-    // internet apagadas no se conecta nada con ZEGO ni se crean llamadas.
+    // Interruptor por alcance (entorno + país + zona) «zego_calls_enabled»: con las llamadas por
+    // internet apagadas para esa cuenta no se conecta nada con ZEGO ni se crean llamadas.
     // El resto de acciones (event) sigue funcionando para cerrar llamadas viejas.
     if (action === 'bootstrap' || action === 'prepare') {
-      const {data: callSettings} = await admin
-        .from('app_settings')
-        .select('calls_enabled')
-        .eq('id', true)
-        .maybeSingle();
-      if (callSettings?.calls_enabled === false) {
+      const {data: callsOn} = await admin.rpc('feature_switch_enabled_v1', {
+        p_key: 'zego_calls_enabled',
+        p_user: user.id,
+      });
+      if (callsOn !== true) {
         if (action === 'bootstrap') {
           return json({
             ok: true,
