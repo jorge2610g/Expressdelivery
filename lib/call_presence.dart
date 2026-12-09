@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
+
 import 'call_overlay_sync.dart' show expressZegoCallsEnabled;
+import 'private_voice_call.dart' show ExpressPrivateVoiceCall;
 import 'services/express_service.dart';
 
 /// Informa al servidor si la app está dentro o fuera de primer plano. Las
@@ -26,6 +29,8 @@ class ExpressCallPresence {
         (_) => _report(true),
       );
       _report(true);
+      // Web: conectarse a ZEGO para poder recibir llamadas.
+      if (kIsWeb) unawaited(ExpressPrivateVoiceCall.instance.ensureWebReceiver());
     }));
   }
 
