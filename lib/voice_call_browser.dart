@@ -47,11 +47,11 @@ void releaseExpressBrowserVoice() => _releaseVoice();
 /// Receives call events (accepted, declined, missed, cancelled, ended,
 /// network) from the browser call script.
 void setExpressBrowserVoiceEventHandler(
-    void Function(String event, String detail)? handler) {
+    void Function(String event, String detail, String callID)? handler) {
   globalContext['expressWebVoiceEvent'] = handler == null
       ? null
-      : ((JSString event, JSString detail) =>
-          handler(event.toDart, detail.toDart)).toJS;
+      : ((JSString event, JSString detail, JSString callID) =>
+          handler(event.toDart, detail.toDart, callID.toDart)).toJS;
 }
 
 @JS('document')

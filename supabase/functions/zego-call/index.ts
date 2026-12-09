@@ -260,13 +260,15 @@ async function enforceCallCooldown(
   // before an invitation could ring; keeping them in the 30-second window
   // caused repeated 429s while Web ZEGO was unable to initialize.
   // A cancelled call MAY have rung, so it remains subject to cooldown.
-  const since = new Date(Date.now() - 30 * 1000).toISOString();
+  // Only a call still being set up ('initiated') throttles a retry; calls that
+  // were answered, declined, cancelled or ended must not block calling again.
+  const since = new Date(Date.now() - 10 * 1000).toISOString();
   const {count, error} = await admin
     .from('private_voice_calls')
     .select('id', {count: 'exact', head: true})
     .eq('trip_id', tripId)
     .eq('caller_id', callerId)
-    .neq('status', 'failed')
+    .eq('status', 'initiated')
     .gte('initiated_at', since);
   if (error) throw error;
   if ((count ?? 0) > 0) {
@@ -440,8 +442,18 @@ Deno.serve(async (req: Request) => {
     }
 
     if (action === 'event') {
-      const callLogId = String(body?.callLogID ?? '').trim();
+      let callLogId = String(body?.callLogID ?? '').trim();
+      const zegoCallId = String(body?.callID ?? '').trim();
       const event = String(body?.event ?? '').trim().toLowerCase();
+      if (!callLogId && /^c_[0-9a-f]{32}$/.test(zegoCallId)) {
+        // The receiving side only knows the ZEGO room id.
+        const {data: byRoom} = await admin
+          .from('private_voice_calls')
+          .select('id')
+          .eq('call_id', zegoCallId)
+          .maybeSingle();
+        callLogId = String(byRoom?.id ?? '');
+      }
       if (!/^[0-9a-f-]{36}$/i.test(callLogId)) {
         return json({ok: false, code: 'invalid_call_log_id'}, 400);
       }
@@ -467,6 +479,9 @@ Deno.serve(async (req: Request) => {
       if (row.caller_id !== user.id && row.callee_id !== user.id) {
         return json({ok: false, code: 'not_call_participant'}, 403);
       }
+
+      // Both sides report the end of a call: keep the first closing event.
+      if (row.ended_at) return json({ok: true});
 
       const now = new Date();
       const update: Record<string, unknown> = {

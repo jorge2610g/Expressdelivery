@@ -613,7 +613,7 @@ class ExpressPrivateVoiceCall {
     }
   }
 
-  void _onWebCallEvent(String event, String detail) {
+  void _onWebCallEvent(String event, String detail, String callID) {
     if (event == 'network') {
       unawaited(AppErrorReporter.event(
         'zego_web_network_issue',
@@ -623,11 +623,15 @@ class ExpressPrivateVoiceCall {
       return;
     }
     final callLogID = _webCallLogID;
-    if (callLogID == null || callLogID.isEmpty) return;
+    final hasLog = callLogID != null && callLogID.isNotEmpty;
+    if (!hasLog && callID.isEmpty) return;
     if (event != 'accepted') _webCallLogID = null;
     unawaited(
-      _invoke({'action': 'event', 'callLogID': callLogID, 'event': event})
-          .catchError((_) => <String, dynamic>{}),
+      _invoke({
+        'action': 'event',
+        if (hasLog) 'callLogID': callLogID else 'callID': callID,
+        'event': event,
+      }).catchError((_) => <String, dynamic>{}),
     );
   }
 

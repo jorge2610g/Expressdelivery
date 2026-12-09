@@ -18,7 +18,7 @@ Future<bool> sendExpressBrowserVoice({
 void releaseExpressBrowserVoice() {}
 
 void setExpressBrowserVoiceEventHandler(
-    void Function(String event, String detail)? handler) {}
+    void Function(String event, String detail, String callID)? handler) {}
 
 void setExpressBrowserVoiceNameResolver(
     Future<String> Function(String userID)? resolver) {}
