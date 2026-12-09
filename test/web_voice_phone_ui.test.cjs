@@ -167,6 +167,16 @@ test('Express call screen: phases, own caller name, mute and Zego fallback', asy
   assert.match(root.innerHTML, /Contestar/);
   assert.match(root.innerHTML, /Rechazar/);
 
+  // The kit leaves the caller's name empty: Express looks it up by userID.
+  config.onCallInvitationEnded();
+  window.expressWebVoiceResolveName = async (id) => (id === 'abc' ? 'Rosa' : '');
+  config.onIncomingCallReceived('c1b', {userID: 'abc', userName: ''}, 1, [], '');
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  assert.equal(screenNode().querySelector('.ecs-name').textContent, 'Rosa');
+  window.expressWebVoiceResolveName = undefined;
+  config.onIncomingCallReceived('c1', {userName: 'Un contacto de Express'}, 1, [],
+      JSON.stringify({callerName: 'Luis Rojas'}));
+
   // Accept presses the kit's own button, then shows the in-call phase.
   const accept = makeNode('div'); accept.textContent = 'Aceptar'; kitButtons.push(accept);
   press(root, 'accept');

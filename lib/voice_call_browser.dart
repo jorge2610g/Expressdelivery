@@ -47,11 +47,11 @@ void releaseExpressBrowserVoice() => _releaseVoice();
 /// Receives call events (accepted, declined, missed, cancelled, ended,
 /// network) from the browser call script.
 void setExpressBrowserVoiceEventHandler(
-    void Function(String event, String detail)? handler) {
+    void Function(String event, String detail, String callID)? handler) {
   globalContext['expressWebVoiceEvent'] = handler == null
       ? null
-      : ((JSString event, JSString detail) =>
-          handler(event.toDart, detail.toDart)).toJS;
+      : ((JSString event, JSString detail, JSString callID) =>
+          handler(event.toDart, detail.toDart, callID.toDart)).toJS;
 }
 
 @JS('document')
@@ -69,4 +69,14 @@ Future<void> _ensureVoiceScript() async {
   script['onerror'] = (() { if (!done.isCompleted) done.complete(); }).toJS;
   (_document['head'] as JSObject).callMethod<JSAny?>('appendChild'.toJS, script);
   await done.future.timeout(const Duration(seconds: 8), onTimeout: () {});
+}
+
+/// Lets the browser call script ask who is calling: the Zego kit leaves the
+/// caller's name empty on the receiving side, so Express looks it up.
+void setExpressBrowserVoiceNameResolver(
+    Future<String> Function(String userID)? resolver) {
+  globalContext['expressWebVoiceResolveName'] = resolver == null
+      ? null
+      : ((JSString userID) =>
+          resolver(userID.toDart).then((name) => name.toJS).toJS).toJS;
 }

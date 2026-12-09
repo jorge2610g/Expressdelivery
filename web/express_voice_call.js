@@ -385,14 +385,16 @@
     const act = el && el.getAttribute ? el.getAttribute('data-act') : '';
     if (act === 'accept') {
       if (clickKitButton(['accept', 'aceptar'])) {
+        emitCallEvent('accepted');
         callConnected = false;
         showCallScreen('active');
       } else {
         fallBackToKitScreen();
       }
     } else if (act === 'decline') {
-      if (clickKitButton(['decline', 'rechazar'])) hideRingBanner();
-      else fallBackToKitScreen();
+      if (clickKitButton(['decline', 'rechazar'])) {
+        hideRingBanner(); emitCallEvent('declined');
+      } else fallBackToKitScreen();
     } else if (act === 'cancel') {
       if (clickKitButton(['cancel call', 'cancelar llamada'])) hideRingBanner();
       else endCall();
@@ -416,6 +418,11 @@
   // responding after a media-server disconnect. Tears the kit down and
   // signs back in so this browser can still receive calls.
   async function endCall() {
+    // Log how this call ended (once) so the server frees the line for a
+    // new call: "ended" if it was connected, "cancelled" if it was ringing.
+    if (activeCallID) {
+      emitCallEvent(callPhase === 'active' || callConnected ? 'ended' : 'cancelled');
+    }
     const recovery = {id: currentID, name: currentName,
         appID: currentAppID, token: currentToken};
     hideRingBanner();
@@ -435,10 +442,13 @@
   // by itself, so swallow them (kept in the console for diagnosis).
   // Dart registers window.expressWebVoiceEvent(name, detail) to log call
   // events (accepted, declined, missed, cancelled, ended, network).
+  let activeCallID = '';
   function emitCallEvent(name, detail) {
+    const callID = activeCallID;
+    if (name !== 'network' && name !== 'accepted') activeCallID = '';
     try {
       if (typeof window.expressWebVoiceEvent === 'function') {
-        window.expressWebVoiceEvent(String(name), String(detail || ''));
+        window.expressWebVoiceEvent(String(name), String(detail || ''), callID);
       }
     } catch (_) {}
   }
@@ -705,16 +715,27 @@
             const others = (Array.isArray(users) ? users : []).filter(
                 (u) => u && u.userID && u.userID !== currentID);
             if (others.length === 0 && Array.isArray(users) && users.length) return;
-            emitCallEvent('ended', 'peer_left');
             endCall();
           },
           onLeaveRoom: () => removePhoneView(),
         }),
         onIncomingCallReceived: (callID, caller, callType, callees, data) => {
           resetOwnScreen();
+          activeCallID = String(callID || '');
           peerName = resolveCallerName(caller, data);
           if (!showCallScreen('incoming')) {
             showRingBanner(peerName + ' te está llamando');
+          }
+          // The kit leaves the caller's name empty on this side: ask Express.
+          if (peerName === GENERIC_PEER && caller && caller.userID &&
+              typeof window.expressWebVoiceResolveName === 'function') {
+            const asked = caller.userID;
+            Promise.resolve(window.expressWebVoiceResolveName(asked)).then((name) => {
+              const clean = usableName(name);
+              if (!clean || peerName !== GENERIC_PEER) return;
+              peerName = clean;
+              if (callScreen && callPhase === 'incoming') paintCallScreen();
+            }).catch(() => {});
           }
         },
         onIncomingCallCanceled: () => { hideRingBanner(); emitCallEvent('cancelled'); },
@@ -748,6 +769,7 @@
     }
     peerName = peerUserName || GENERIC_PEER;
     resetOwnScreen();
+    activeCallID = String(callID || '');
     const api = window.ZegoUIKitPrebuilt;
     const options = {
       callees: [{userID: peerUserID, userName: peerUserName || 'Express'}],
