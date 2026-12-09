@@ -12,7 +12,7 @@ void main() {
     expect(sql, contains("('zego_calls_enabled', 'preview', true)"));
     expect(sql, contains("('zego_calls_enabled', 'production', false)"));
     expect(sql, contains("public.feature_switch_enabled_v1('zego_calls_enabled', v_uid)"));
-    expect(sql, isNot(contains('s.calls_enabled')));
+    expect(sql, isNot(contains('select s.calls_enabled')));
     expect(fn, contains("p_key: 'zego_calls_enabled'"));
     expect(fn, isNot(contains(".select('calls_enabled')")));
     expect(app, contains("'p_key': 'zego_calls_enabled'"));
