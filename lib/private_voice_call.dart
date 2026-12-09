@@ -773,11 +773,49 @@ class ExpressPrivateVoiceCall {
     }
   }
 
+  /// Llamada normal (teléfono del dispositivo) a la otra persona del viaje.
+  Future<void> callCounterpartByPhone({
+    required BuildContext context,
+    required Map<String, dynamic> trip,
+  }) async {
+    final tripID = trip['id']?.toString() ?? '';
+    if (tripID.isEmpty) {
+      _message(context, 'No encontramos el viaje para iniciar la llamada.');
+      return;
+    }
+    final counterpart = await _counterpartContact(tripID);
+    if (!context.mounted) return;
+    await _offerPhoneCall(context, counterpart: counterpart);
+  }
+
+  /// Llamada normal a un número externo (destinatario de un envío).
+  Future<void> dialExternalNumber(BuildContext context, String rawPhone) async {
+    final phone = rawPhone.replaceAll(RegExp(r'[^0-9+]'), '');
+    if (RegExp(r'\d').allMatches(phone).length < 7) {
+      _message(context, 'El número del destinatario no es válido.');
+      return;
+    }
+    try {
+      final opened = await launchUrl(
+        Uri(scheme: 'tel', path: phone),
+        mode: kIsWeb ? LaunchMode.platformDefault : LaunchMode.externalApplication,
+      );
+      if (!opened && context.mounted) {
+        _message(context, 'No se pudo abrir la aplicación Teléfono.');
+      }
+    } catch (error) {
+      if (context.mounted) {
+        _message(context, friendlyActionError('No se pudo abrir la llamada', error));
+      }
+    }
+  }
+
   Future<void> startTripCall({
     required BuildContext context,
     required ExpressService service,
     required Map<String, dynamic> trip,
     bool askMethod = true,
+    bool allowPhoneFallback = true,
   }) async {
     final tripID = trip['id']?.toString() ?? '';
     if (tripID.isEmpty) {
@@ -818,7 +856,13 @@ class ExpressPrivateVoiceCall {
     if (!context.mounted) return;
     if (!zegoAvailable) {
       // ZEGO apagado, o la otra persona no está disponible por internet:
-      // se ofrece la llamada normal con su número registrado.
+      // se ofrece la llamada normal con su número registrado, salvo que el
+      // interruptor de la llamada normal esté apagado.
+      if (!allowPhoneFallback) {
+        _message(context,
+            'La llamada por internet no está disponible ahora. Escríbele por el chat.');
+        return;
+      }
       await _offerPhoneCall(context, counterpart: counterpart);
       return;
     }

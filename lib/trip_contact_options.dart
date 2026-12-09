@@ -1,0 +1,218 @@
+import 'package:flutter/material.dart';
+
+import 'private_voice_call.dart';
+import 'services/express_service.dart';
+import 'trip_whatsapp.dart';
+
+/// Las tres formas de contactar a la otra persona de un viaje o envío.
+enum TripContactOption { internet, phone, whatsapp }
+
+/// Interruptores resueltos (entorno + país + zona) que llegan en
+/// `app_runtime_config().settings`. Cada opción se apaga por separado.
+class TripContactSwitches {
+  const TripContactSwitches({
+    required this.internet,
+    required this.phone,
+    required this.whatsapp,
+  });
+
+  final bool internet;
+  final bool phone;
+  final bool whatsapp;
+
+  /// Mientras la configuración no ha llegado se mantiene lo que la app ya
+  /// ofrecía: llamada normal y WhatsApp, sin llamada por internet.
+  static const TripContactSwitches beforeLoad =
+      TripContactSwitches(internet: false, phone: true, whatsapp: true);
+
+  factory TripContactSwitches.fromSettings(Map<dynamic, dynamic>? settings) {
+    if (settings == null || settings.isEmpty) return beforeLoad;
+    return TripContactSwitches(
+      internet: settings['zego_calls_enabled'] == true,
+      phone: settings['call_normal_enabled'] == true,
+      whatsapp: settings['call_whatsapp_enabled'] == true,
+    );
+  }
+}
+
+const Set<String> _contactStatuses = parcelContactStatuses;
+
+/// Opciones que se pueden mostrar ahora. WhatsApp de taxi solo mientras el
+/// conductor llega; en envíos, durante todo el trayecto.
+List<TripContactOption> tripContactOptions({
+  required TripContactSwitches switches,
+  required String? status,
+  required bool isParcel,
+  bool toRecipient = false,
+}) {
+  if (!_contactStatuses.contains(status)) return const [];
+  return [
+    if (switches.internet && !toRecipient) TripContactOption.internet,
+    if (switches.phone) TripContactOption.phone,
+    if (switches.whatsapp &&
+        (isParcel || tripWhatsAppStatuses.contains(status)))
+      TripContactOption.whatsapp,
+  ];
+}
+
+/// El botón «Llamar» solo existe si queda alguna opción encendida.
+bool tripContactButtonVisible({
+  required TripContactSwitches switches,
+  required String? status,
+  required bool isParcel,
+}) =>
+    tripContactOptions(switches: switches, status: status, isParcel: isParcel)
+        .isNotEmpty;
+
+Future<TripContactOption?> _showContactSheet(
+  BuildContext context,
+  List<TripContactOption> options,
+) {
+  return showModalBottomSheet<TripContactOption>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheetContext) => SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('Llamar',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 10),
+            for (final option in options)
+              ListTile(
+                key: ValueKey('trip-contact-${option.name}'),
+                leading: Icon(
+                  switch (option) {
+                    TripContactOption.internet => Icons.wifi_calling_3_rounded,
+                    TripContactOption.phone => Icons.phone_rounded,
+                    TripContactOption.whatsapp => Icons.chat_rounded,
+                  },
+                  color: option == TripContactOption.whatsapp
+                      ? const Color(0xFF1FA855)
+                      : null,
+                ),
+                title: Text(switch (option) {
+                  TripContactOption.internet => 'Llamada gratis por internet',
+                  TripContactOption.phone => 'Llamada normal',
+                  TripContactOption.whatsapp => 'Mensaje por WhatsApp',
+                }),
+                subtitle: Text(switch (option) {
+                  TripContactOption.internet => 'Dentro de Express, sin costo',
+                  TripContactOption.phone => 'Con el teléfono de tu equipo',
+                  TripContactOption.whatsapp => 'Abre WhatsApp con el mensaje listo',
+                }),
+                onTap: () => Navigator.pop(sheetContext, option),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+Future<bool?> _askRecipient(BuildContext context, String senderName,
+    String recipientName) {
+  return showModalBottomSheet<bool>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheetContext) => SafeArea(
+      top: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Text('¿A quién quieres contactar?',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 10),
+            ListTile(
+              leading: const Icon(Icons.person_rounded),
+              title: const Text('Al remitente'),
+              subtitle: senderName.isEmpty ? null : Text(senderName),
+              onTap: () => Navigator.pop(sheetContext, false),
+            ),
+            ListTile(
+              leading: const Icon(Icons.inventory_2_rounded),
+              title: const Text('Al destinatario'),
+              subtitle: recipientName.isEmpty ? null : Text(recipientName),
+              onTap: () => Navigator.pop(sheetContext, true),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Botón «Llamar»: abre la ventana con las opciones encendidas. Con una sola
+/// opción la ejecuta directo, sin ventana.
+Future<void> openTripContact({
+  required BuildContext context,
+  required ExpressService service,
+  required Map<String, dynamic> trip,
+  required bool asDriver,
+  required TripContactSwitches switches,
+}) async {
+  final status = trip['status']?.toString();
+  final isParcel = tripIsParcelForContact(trip);
+  final ride = trip['ride_requests'];
+  final contacts =
+      ride is Map ? Map<String, dynamic>.from(ride) : const <String, dynamic>{};
+  final recipientPhone =
+      contacts['parcel_recipient_phone']?.toString().trim() ?? '';
+
+  var toRecipient = false;
+  if (asDriver && isParcel && recipientPhone.isNotEmpty) {
+    final wantsRecipient = await _askRecipient(
+      context,
+      contacts['parcel_sender_name']?.toString().trim() ?? '',
+      contacts['parcel_recipient_name']?.toString().trim() ?? '',
+    );
+    if (wantsRecipient == null || !context.mounted) return;
+    toRecipient = wantsRecipient;
+  }
+
+  final options = tripContactOptions(
+    switches: switches,
+    status: status,
+    isParcel: isParcel,
+    toRecipient: toRecipient,
+  );
+  if (options.isEmpty) return;
+  final choice =
+      options.length == 1 ? options.first : await _showContactSheet(context, options);
+  if (choice == null || !context.mounted) return;
+
+  final voice = ExpressPrivateVoiceCall.instance;
+  switch (choice) {
+    case TripContactOption.internet:
+      await voice.startTripCall(
+        context: context,
+        service: service,
+        trip: trip,
+        askMethod: false,
+        allowPhoneFallback: switches.phone,
+      );
+    case TripContactOption.phone:
+      if (toRecipient) {
+        await voice.dialExternalNumber(context, recipientPhone);
+      } else {
+        await voice.callCounterpartByPhone(context: context, trip: trip);
+      }
+    case TripContactOption.whatsapp:
+      await openTripWhatsApp(
+        context,
+        trip,
+        asDriver: asDriver,
+        phoneOverride: toRecipient ? recipientPhone : null,
+        toRecipient: toRecipient,
+      );
+  }
+}
