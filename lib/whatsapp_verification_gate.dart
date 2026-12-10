@@ -542,6 +542,8 @@ class _WhatsAppStatusChipState extends State<WhatsAppStatusChip> {
       return const SizedBox.shrink();
     }
     final ok = status.verified;
+    // Verificación apagada (nada se exige): no mostrar «sin verificar».
+    if (!ok && !status.required) return const SizedBox.shrink();
     final color = ok ? const Color(0xFF1B8A4B) : const Color(0xFFB26A00);
     return Center(
       child: Padding(
