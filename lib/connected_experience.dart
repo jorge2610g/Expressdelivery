@@ -958,6 +958,7 @@ class _CustomerShellState extends State<_CustomerShell> {
   int revision = 0;
   int passengerHomeEpoch = 0;
   bool passengerFlowActive = false;
+  int passengerLandingModuleCount = 0;
   bool passengerTripNavigationLocked = false;
   String? selectedHomeModule;
   bool quickDestinationOnEntry = false;
@@ -1352,14 +1353,17 @@ class _CustomerShellState extends State<_CustomerShell> {
           });
         },
         onOpenDriver: widget.onSwitchMode,
-        onOpenServices: () {
-          if (!mounted) return;
-          setState(() {
-            index = 0;
-            selectedHomeModule = null;
-            passengerFlowActive = false;
-          });
-        },
+        // Si Delivery es el único servicio, no hay a dónde volver: sin botón.
+        onOpenServices: passengerLandingModuleCount <= 1
+            ? null
+            : () {
+                if (!mounted) return;
+                setState(() {
+                  index = 0;
+                  selectedHomeModule = null;
+                  passengerFlowActive = false;
+                });
+              },
       );
     }
 
@@ -1579,6 +1583,7 @@ class _CustomerShellState extends State<_CustomerShell> {
           mode: mode,
           availableServiceCount: modules.length,
         );
+        passengerLandingModuleCount = modules.length;
         // Disabled services must never be entered through a stale default.
         if (choice == PassengerLandingDecision.unavailable) {
           passengerFlowActive = false;

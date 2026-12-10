@@ -348,24 +348,22 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
 
         return Scaffold(
           backgroundColor: _dCanvas(context),
-          drawer: _DeliveryQuickDrawer(
-            onRide: widget.onOpenRide,
-            onRestaurant: () {},
-            onDriver: widget.onOpenDriver,
-            onServices: widget.onOpenServices,
-          ),
           appBar: AppBar(
             backgroundColor: _dSurface(context),
             surfaceTintColor: _dSurface(context),
             foregroundColor: _dText(context),
-            titleSpacing: 4,
-            leading: Builder(
-              builder: (drawerContext) => IconButton(
-                tooltip: 'Cambiar servicio',
-                onPressed: () => Scaffold.of(drawerContext).openDrawer(),
-                icon: Icon(Icons.grid_view_rounded, color: _dText(context)),
-              ),
-            ),
+            titleSpacing: widget.onOpenServices == null ? 16 : 4,
+            automaticallyImplyLeading: false,
+            leading: widget.onOpenServices == null
+                ? null
+                : IconButton(
+                    tooltip: 'Volver al inicio',
+                    onPressed: widget.onOpenServices,
+                    icon: Icon(
+                      Icons.arrow_back_rounded,
+                      color: _dText(context),
+                    ),
+                  ),
             title: InkWell(
               borderRadius: BorderRadius.circular(12),
               onTap: loading ? null : () => _pickAddressAndZone(home),
