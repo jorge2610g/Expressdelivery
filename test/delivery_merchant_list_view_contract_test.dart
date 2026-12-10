@@ -51,4 +51,10 @@ void main() {
     expect(page, contains('widget.onOpenServices == null'));
     expect(shell, contains('passengerLandingModuleCount <= 1'));
   });
+
+  test('portal de restaurantes: el entorno lo resuelve la cuenta, no el canal por defecto', () {
+    final src = File('lib/restaurant_portal_web.dart').readAsStringSync();
+    expect(src, contains('resolveExpressRuntimeAccess()'));
+    expect(src, isNot(contains("params: {'p_channel': requested}")));
+  });
 }
