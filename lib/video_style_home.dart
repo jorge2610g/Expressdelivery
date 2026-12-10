@@ -1276,6 +1276,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   bool parcelPhotosUploading = false;
   String category = 'motorcycle';
   String payment = 'cash';
+  // Pago mixto: usar la billetera para una parte del viaje (el servidor fija el monto).
+  bool useWalletMixed = false;
   final TextEditingController benefitCoupon = TextEditingController();
   // Descuento validado por el servidor para la tarifa que se muestra (benefitCouponFare).
   double benefitCouponDiscount = 0;
@@ -5592,6 +5594,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
               ? 'fixed'
               : null,
           paymentMethod: payment,
+          useWallet: useWalletMixed &&
+              serviceType != 'delivery' &&
+              (payment == 'cash' || payment == 'driver_qr'),
           benefitCouponCode: _couponForRequest(serviceType),
           benefitCouponAuto: benefitCouponAuto,
           pickupLatitude: from.latitude,
@@ -6521,6 +6526,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                       payment = value;
                       paymentChosenByUser = true;
                     }),
+                    useWalletMixed: useWalletMixed,
+                    onUseWalletMixed: (value) => setState(() => useWalletMixed = value),
                     benefitCouponCode: benefitCoupon.text.trim(),
                     benefitCouponDiscount: (benefitCouponFare == fare ||
                             (_couponValidations > 0 &&
@@ -7807,6 +7814,8 @@ class _PassengerBottomPanel extends StatelessWidget {
   final ValueChanged<String> onType;
   final ValueChanged<String> onCategory;
   final ValueChanged<String> onPayment;
+  final bool useWalletMixed;
+  final ValueChanged<bool>? onUseWalletMixed;
   final ValueChanged<num> onFare;
   final ValueChanged<DateTime?> onSchedule;
   final bool pickupFromGps;
@@ -7887,6 +7896,8 @@ class _PassengerBottomPanel extends StatelessWidget {
     required this.onType,
     required this.onCategory,
     required this.onPayment,
+    this.useWalletMixed = false,
+    this.onUseWalletMixed,
     required this.onFare,
     required this.onSchedule,
     this.pickupFromGps = false,
@@ -7978,6 +7989,8 @@ class _PassengerBottomPanel extends StatelessWidget {
         onEditFare: () => _editFare(context),
         onSchedule: () => _chooseSchedule(context),
         onPayment: () => _choosePayment(context),
+        useWalletMixed: useWalletMixed,
+        onUseWalletMixed: onUseWalletMixed,
         benefitCouponCode: benefitCouponCode,
         benefitCouponDiscount: benefitCouponDiscount,
         benefitCouponAuto: benefitCouponAuto,
@@ -10349,11 +10362,18 @@ class _DriverMapHomeState extends State<DriverMapHome>
     // tarifa al conductor. No se le pide cobrar la tarifa completa.
     final passengerDue = asDouble(trip['passenger_due_amount']);
     final couponCredit = asDouble(trip['promotion_credit_amount']) ?? 0;
+    final walletPaid = asDouble(trip['wallet_paid_amount']) ?? 0;
     final freeByCoupon = !isParcel &&
         (isCash || isDriverQr) &&
-        couponCredit > 0 &&
+        (couponCredit > 0 || walletPaid > 0) &&
         passengerDue != null &&
         passengerDue <= 0;
+    // Pago mixto: parte con billetera Express, el resto se cobra en mano / QR.
+    final partWallet = !isParcel &&
+        (isCash || isDriverQr) &&
+        walletPaid > 0 &&
+        passengerDue != null &&
+        passengerDue > 0;
     // Envío pedido por un restaurante: el cobro depende de si es «cobrar» o «solo entregar».
     final cash = isParcel ? MerchantCourierCash.fromRide(ride, fee: fare) : null;
     final cashChange = cash?.change;
@@ -10363,7 +10383,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
             ? 'MONTO A COBRAR AL CLIENTE'
             : 'NO COBRAR AL CLIENTE';
     final cashBig = cash == null
-        ? (freeByCoupon ? 'Viaje gratis' : fareLabel)
+        ? (freeByCoupon
+            ? (couponCredit > 0 ? 'Viaje gratis' : 'Ya está pagado')
+            : partWallet ? _rideMoney(passengerDue, currency) : fareLabel)
         : cash.isCollect
             ? _rideMoney(cash.total, currency)
             : 'Ya está pagado';
@@ -10455,9 +10477,17 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   const SizedBox(height: 8),
                   Text(
                     cashDetail ?? (freeByCoupon
-                        ? 'El cupón cubre todo el viaje. Express te acredita '
-                            '${_rideMoney(couponCredit, currency)} en tu billetera. '
-                            'No recibas dinero del pasajero.'
+                        ? (couponCredit > 0
+                            ? 'El cupón cubre todo el viaje. Express te acredita '
+                                '${_rideMoney(couponCredit, currency)} en tu billetera. '
+                                'No recibas dinero del pasajero.'
+                            : 'Pagó todo con su billetera Express: '
+                                '${_rideMoney(walletPaid, currency)} se acreditan en tu billetera. '
+                                'No recibas dinero del pasajero.')
+                        : partWallet
+                        ? 'Tarifa ${_rideMoney(passengerDue + walletPaid + couponCredit, currency)}: '
+                            '${_rideMoney(walletPaid, currency)} ya los pagó con su billetera Express '
+                            'y se acreditan en la tuya. Cobra solo ${_rideMoney(passengerDue, currency)}.'
                         : isCash
                         ? 'Verifica que recibiste el efectivo antes de continuar.'
                         : isDriverQr
@@ -17148,6 +17178,8 @@ class _RideServiceChooserPanel extends StatelessWidget {
   final VoidCallback onEditFare;
   final VoidCallback onSchedule;
   final VoidCallback onPayment;
+  final bool useWalletMixed;
+  final ValueChanged<bool>? onUseWalletMixed;
   final String benefitCouponCode;
   final double benefitCouponDiscount;
   final bool benefitCouponAuto;
@@ -17199,6 +17231,8 @@ class _RideServiceChooserPanel extends StatelessWidget {
     required this.onEditFare,
     required this.onSchedule,
     required this.onPayment,
+    this.useWalletMixed = false,
+    this.onUseWalletMixed,
     required this.benefitCouponCode,
     this.benefitCouponDiscount = 0,
     this.benefitCouponAuto = false,
@@ -17574,6 +17608,18 @@ class _RideServiceChooserPanel extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (service != null &&
+                      onUseWalletMixed != null &&
+                      serviceType != 'delivery' &&
+                      (payment == 'cash' || payment == 'driver_qr'))
+                    _MixedWalletToggle(
+                      key: const ValueKey('mixed-wallet-toggle'),
+                      service: service!,
+                      fare: fare,
+                      currency: currencyCode,
+                      value: useWalletMixed,
+                      onChanged: onUseWalletMixed!,
+                    ),
                   const SizedBox(height: 9),
                   SizedBox(
                     width: double.infinity,
@@ -22287,6 +22333,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
     final fare = asDouble(trip['final_fare']) ?? asDouble(ride['proposed_fare']);
     final passengerDue = asDouble(trip['passenger_due_amount']);
     final promotionCredit = asDouble(trip['promotion_credit_amount']) ?? 0;
+    final walletPaid = asDouble(trip['wallet_paid_amount']) ?? 0;
     final currency =
         ride['currency']?.toString() ?? trip['currency']?.toString() ?? 'BOB';
     final rainExtra = asDouble(ride['rain_surcharge']) ?? 0;
@@ -22666,11 +22713,13 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                         ),
                       ),
                     ),
-                  if (promotionCredit > 0 && passengerDue != null)
+                  if ((promotionCredit > 0 || walletPaid > 0) && passengerDue != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 9),
                       child: Text(
-                        'Tarifa ${_rideMoney(passengerDue + promotionCredit, currency)} · cobras ${_rideMoney(passengerDue, currency)} · ${_rideMoney(promotionCredit, currency)} de cupón acreditados en tu billetera',
+                        'Tarifa ${_rideMoney(passengerDue + promotionCredit + walletPaid, currency)} · cobras ${_rideMoney(passengerDue, currency)}'
+                        '${promotionCredit > 0 ? ' · ${_rideMoney(promotionCredit, currency)} de cupón acreditados en tu billetera' : ''}'
+                        '${walletPaid > 0 ? ' · ${_rideMoney(walletPaid, currency)} ya pagados con su billetera Express (se acreditan en la tuya al terminar)' : ''}',
                         style: TextStyle(
                           color: _riderMuted(context),
                           fontSize: 11,
@@ -23255,6 +23304,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
         asDouble(fareRide['proposed_fare']);
     final passengerDue = asDouble(trip['passenger_due_amount']);
     final promotionCredit = asDouble(trip['promotion_credit_amount']) ?? 0;
+    final walletPaid = asDouble(trip['wallet_paid_amount']) ?? 0;
     final currency = fareRide['currency']?.toString() ??
         trip['currency']?.toString() ?? 'BOB';
     final rainExtra = asDouble(fareRide['rain_surcharge']) ?? 0;
@@ -23523,7 +23573,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
             ],
           ),
           if (rainExtra > 0 &&
-              !(fare != null && fare > 0 && (showPin || promotionCredit > 0))) ...[
+              !(fare != null && fare > 0 && (showPin || promotionCredit > 0 || walletPaid > 0))) ...[
             const SizedBox(height: 8),
             RainSurchargeLine(
               key: const ValueKey('rain-surcharge-passenger-trip-line'),
@@ -23614,7 +23664,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
               ),
             ),
           ],
-          if (fare != null && fare > 0 && (showPin || promotionCredit > 0)) ...[
+          if (fare != null && fare > 0 && (showPin || promotionCredit > 0 || walletPaid > 0)) ...[
             const SizedBox(height: 11),
             Container(
               width: double.infinity,
@@ -23651,11 +23701,15 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
                 ],
               ),
             ),
-            if (promotionCredit > 0)
+            if (promotionCredit > 0 || walletPaid > 0)
               Padding(
                 padding: const EdgeInsets.only(top: 7),
                 child: Text(
-                  'Tarifa ${_rideMoney((passengerDue ?? 0) + promotionCredit, currency)} · cupón −${_rideMoney(promotionCredit, currency)} · pagas ${_rideMoney(passengerDue ?? 0, currency)}. Express cubre el cupón.',
+                  'Tarifa ${_rideMoney((passengerDue ?? 0) + promotionCredit + walletPaid, currency)}'
+                  '${promotionCredit > 0 ? ' · cupón −${_rideMoney(promotionCredit, currency)}' : ''}'
+                  '${walletPaid > 0 ? ' · billetera −${_rideMoney(walletPaid, currency)}' : ''}'
+                  ' · pagas ${_rideMoney(passengerDue ?? 0, currency)} al conductor.'
+                  '${promotionCredit > 0 ? ' Express cubre el cupón.' : ''}',
                   style: TextStyle(color: _riderMuted(context), fontSize: 11, fontWeight: FontWeight.w700),
                 ),
               ),
@@ -25675,4 +25729,96 @@ void shiftMapForPanelChange(MapController controller, double deltaHeight) {
     controller.move(camera.center, camera.zoom,
         offset: Offset(0, -deltaHeight / 2));
   } catch (_) {}
+}
+
+
+/// Pago mixto: «Usar mi billetera». El servidor decide el monto; aquí solo se muestra una
+/// estimación con el saldo disponible. Se oculta si el interruptor está apagado o no hay saldo.
+class _MixedWalletToggle extends StatefulWidget {
+  const _MixedWalletToggle({
+    super.key,
+    required this.service,
+    required this.fare,
+    required this.currency,
+    required this.value,
+    required this.onChanged,
+  });
+
+  final ExpressService service;
+  final num fare;
+  final String currency;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  State<_MixedWalletToggle> createState() => _MixedWalletToggleState();
+}
+
+class _MixedWalletToggleState extends State<_MixedWalletToggle> {
+  double _apply = 0;
+  int _epoch = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  @override
+  void didUpdateWidget(covariant _MixedWalletToggle old) {
+    super.didUpdateWidget(old);
+    if (old.fare != widget.fare) unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    final epoch = ++_epoch;
+    var apply = 0.0;
+    try {
+      final status = await widget.service.passengerMixedWalletStatus(widget.fare);
+      if (status['enabled'] == true) {
+        apply = asDouble(status['apply']) ?? 0;
+      }
+    } catch (_) {}
+    if (!mounted || epoch != _epoch) return;
+    setState(() => _apply = apply);
+    if (apply <= 0 && widget.value) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onChanged(false);
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_apply <= 0) return const SizedBox.shrink();
+    final rest = (widget.fare.toDouble() - _apply).clamp(0, double.infinity);
+    return Padding(
+      padding: const EdgeInsets.only(top: 9),
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFF7A2CF3).withValues(alpha: .07),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: SwitchListTile.adaptive(
+          dense: true,
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+          secondary: const Icon(Icons.account_balance_wallet_rounded,
+              color: Color(0xFF7A2CF3)),
+          title: Text(
+            'Usar mi billetera · ${_rideMoney(_apply, widget.currency)}',
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+          ),
+          subtitle: Text(
+            widget.value
+                ? 'Pagas ${_rideMoney(_apply, widget.currency)} con tu billetera y '
+                    '${_rideMoney(rest, widget.currency)} al conductor.'
+                : 'Paga una parte con tu saldo y el resto al conductor.',
+            style: const TextStyle(fontSize: 12),
+          ),
+          value: widget.value,
+          onChanged: widget.onChanged,
+        ),
+      ),
+    );
+  }
 }

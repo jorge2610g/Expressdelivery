@@ -1341,6 +1341,7 @@ class ExpressService {
     bool benefitCouponAuto = false,
     List<String> parcelPhotos = const [],
     String? pricingMode,
+    bool useWallet = false,
   }) async {
     if (serviceMode == 'parcel' &&
         !const {'moto','auto','carga'}.contains(parcelKind)) {
@@ -1509,6 +1510,8 @@ class ExpressService {
         return (settings['currency'] ?? 'BOB').toString();
       })(),
       'payment_method': paymentMethod,
+      // Pago mixto: solo la marca; el servidor decide si aplica y cuánto.
+      if (useWallet) 'wallet_apply_requested': true,
       if (benefitCouponCode?.trim().isNotEmpty == true)
         'benefit_coupon_code': benefitCouponCode!.trim().toUpperCase(),
       // Informativo para el historial del cupón: lo puso la app sola o lo escribió el cliente.
@@ -2275,6 +2278,13 @@ class ExpressService {
         .whereType<Map>()
         .map((row) => Map<String, dynamic>.from(row))
         .toList();
+  }
+
+  /// Pago mixto: ¿puede el pasajero usar la billetera en este viaje y cuánto?
+  Future<Map<String, dynamic>> passengerMixedWalletStatus(num fare) async {
+    final row = await supabase.rpc('passenger_mixed_wallet_status_v1',
+        params: {'p_fare': fare});
+    return row is Map ? Map<String, dynamic>.from(row) : const <String, dynamic>{};
   }
 
   Future<Map<String, dynamic>> myWallet() async {
