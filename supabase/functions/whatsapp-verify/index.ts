@@ -138,7 +138,23 @@ Deno.serve(async (request) => {
   };
 
   if (action === 'send' || action === 'send_change') {
-    const token = Deno.env.get('WHATSAPP_ACCESS_TOKEN');
+    // Verificación apagada (interruptores por alcance y columnas): no se envía nada a Meta,
+    // así no se paga ningún mensaje. Ante cualquier duda de lectura, tampoco se envía.
+    const [{ data: flags }, normalOn, criticalOn] = await Promise.all([
+      admin.from('app_settings')
+        .select('whatsapp_verification_enabled, whatsapp_verification_critical_enabled')
+        .eq('id', true)
+        .maybeSingle(),
+      admin.rpc('feature_switch_enabled_v1', { p_key: 'whatsapp_verification_enabled', p_user: userId }),
+      admin.rpc('feature_switch_enabled_v1', { p_key: 'whatsapp_verification_critical_enabled', p_user: userId }),
+    ]);
+    const verificationOn = flags?.whatsapp_verification_enabled === true
+      || flags?.whatsapp_verification_critical_enabled === true
+      || normalOn.data === true
+      || criticalOn.data === true;
+    if (!verificationOn) return json({ ok: false, error: 'verification_off' }, 403);
+
+    const token =Deno.env.get('WHATSAPP_ACCESS_TOKEN');
     const phoneId = Deno.env.get('WHATSAPP_PHONE_NUMBER_ID');
     const template = Deno.env.get('WHATSAPP_TEMPLATE_NAME');
     if (!token || !phoneId || !template) return json({ ok: false, error: 'not_configured' }, 503);
