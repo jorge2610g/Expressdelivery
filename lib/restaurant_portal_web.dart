@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/runtime_channel.dart';
+import 'core/runtime_access.dart';
 import 'design/express_tokens.dart';
 import 'restaurant_login_intent.dart';
 import 'restaurant_web_tools.dart';
@@ -305,13 +306,12 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
 
   void _load() {
     accessFuture = () async {
-      final requested = ExpressRuntimeChannel.name;
-      final result = await supabase.rpc(
-        'ensure_current_runtime_access',
-        params: {'p_channel': requested},
-      );
-      if (result is! Map) throw StateError('No se pudo validar el entorno.');
-      final environment = result['bound_environment']?.toString() ?? '';
+      // El entorno lo decide la cuenta (no la URL): primero se resuelve el de
+      // la cuenta que entró y luego se valida el acceso con ese mismo entorno.
+      final result = await resolveExpressRuntimeAccess();
+      final environment = result['bound_environment']?.toString() ??
+          result['resolved_environment']?.toString() ??
+          '';
       if (result['allowed'] != true ||
           (environment != 'preview' && environment != 'production')) {
         throw StateError('Esta cuenta pertenece a otro entorno de Express.');
