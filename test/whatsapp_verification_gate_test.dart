@@ -96,6 +96,27 @@ void main() {
     expect(find.textContaining('WhatsApp sin verificar'), findsOneWidget);
   });
 
+  testWidgets('con la verificación apagada no aparece «sin verificar»', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: WhatsAppStatusChip(
+            statusLoader: () async => const WhatsAppVerificationStatus(
+              required: false,
+              verified: false,
+              phone: '+59157657165',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('WhatsApp sin verificar'), findsNothing);
+    expect(find.byKey(const ValueKey('whatsapp-status-chip')), findsNothing);
+  });
+
   group('al pedir viaje / ponerse en línea', () {
     testWidgets('no pide nada si no se exige o no se puede consultar', (
       tester,
