@@ -1571,9 +1571,9 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: [
-                        Color(0xFF164BB6),
-                        Color(0xFF0B2E77),
-                        Color(0xFF302080),
+                        Color(0xFF4A2CC8),
+                        Color(0xFF2B1B8F),
+                        Color(0xFF01339E),
                       ],
                     ),
                   ),

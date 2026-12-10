@@ -2158,6 +2158,10 @@ class _DeliveryCategoryPageV2State
   Future<void> _pickSort() async {
     final value = await showModalBottomSheet<String>(
       context: context,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+      ),
       builder: (context) => SafeArea(
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -3279,8 +3283,8 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                       ),
                       Text(
                         _dMoney(subtotal, currency),
-                        style: const TextStyle(
-                          color: _dBlue,
+                        style: TextStyle(
+                          color: _dBrand(context),
                           fontWeight: FontWeight.w900,
                         ),
                       ),
@@ -3299,7 +3303,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
                       color: _dSurface(context),
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(20),
                       border: Border.all(color: _dBorderColor(context)),
                     ),
                     child: Row(
@@ -3399,8 +3403,8 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                               const SizedBox(height: 5),
                               Text(
                                 _dMoney(item.total, currency),
-                                style: const TextStyle(
-                                  color: _dBlue,
+                                style: TextStyle(
+                                  color: _dBrand(context),
                                   fontWeight: FontWeight.w900,
                                 ),
                               ),
@@ -3410,7 +3414,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                         Container(
                           decoration: BoxDecoration(
                             color: _dSurfaceAlt(context),
-                            borderRadius: BorderRadius.circular(12),
+                            borderRadius: BorderRadius.circular(999),
                           ),
                           child: Column(
                             mainAxisSize: MainAxisSize.min,
@@ -3551,8 +3555,8 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                       const Spacer(),
                       Text(
                         _dMoney(subtotal, currency),
-                        style: const TextStyle(
-                          color: _dBlue,
+                        style: TextStyle(
+                          color: _dBrand(context),
                           fontWeight: FontWeight.w900,
                         ),
                       ),
