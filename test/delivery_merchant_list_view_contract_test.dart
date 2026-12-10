@@ -43,4 +43,12 @@ void main() {
     expect(delivery, isNot(contains('class _DeliveryMarketsTab')));
     expect(delivery, contains("'Entregar en'"));
   });
+
+  test('Delivery: botón para volver al inicio solo si hay otros servicios', () {
+    final page = File('lib/express_delivery_v2_page.dart').readAsStringSync();
+    final shell = File('lib/connected_experience.dart').readAsStringSync();
+    expect(page, contains("tooltip: 'Volver al inicio'"));
+    expect(page, contains('widget.onOpenServices == null'));
+    expect(shell, contains('passengerLandingModuleCount <= 1'));
+  });
 }
