@@ -18,7 +18,7 @@ void main() {
     expect(src, contains("'OFRECE'"));
     expect(src, contains('PEDIR MÁS POR ESTE VIAJE'));
     expect(src, contains("'CONTRAOFERTAR · '"));
-    expect(src, contains('showCounter: !fixedCoupon && !sequentialFixed'));
+    expect(src, contains('showCounter: !fixedCoupon && !couponFree && !sequentialFixed'));
   });
 
   test('la solicitud programada no muestra una cuenta atrás de horas', () {

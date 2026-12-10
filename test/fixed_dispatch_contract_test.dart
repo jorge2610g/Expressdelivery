@@ -18,7 +18,7 @@ void main() {
     expect(home, contains("ride['dispatch_style'] == 'sequential'"));
     expect(home, contains('acceptFixedDispatch('));
     expect(home, contains('declineFixedDispatch('));
-    expect(home, contains('!fixedCoupon && !sequentialFixed'));
+    expect(home, contains('!fixedCoupon && !couponFree && !sequentialFixed'));
     expect(home, contains('fixed_attempt_expires_at'));
   });
 
