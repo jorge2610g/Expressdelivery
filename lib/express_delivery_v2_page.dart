@@ -20,19 +20,30 @@ import 'content_sized_collections.dart';
 import 'services/express_service.dart';
 
 const _dBlue = Color(0xFF1769E0);
+
+/// Azul de marca Express para botones llenos, portadas y barras.
+Color _dBrand(BuildContext context) =>
+    _dDark(context) ? const Color(0xFF4A7BFF) : const Color(0xFF01339E);
+
+Color _dBrandSoft(BuildContext context) =>
+    _dDark(context) ? const Color(0xFF16224A) : const Color(0xFFE8EEFB);
+
+Color _dAmber(BuildContext context) =>
+    _dDark(context) ? const Color(0xFFE0A93F) : const Color(0xFFB7791F);
+
+Color _dAmberSoft(BuildContext context) =>
+    _dDark(context) ? const Color(0xFF2F2511) : const Color(0xFFFBF3E2);
 const _dInkLight = Color(0xFF101828);
 const _dMutedLight = Color(0xFF667085);
-const _dBgLight = Color(0xFFF6F8FC);
-const _dBorderLight = Color(0xFFE4E7EC);
 
 bool _dDark(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark;
 
 Color _dCanvas(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF0B1018) : _dBgLight;
+    _dDark(context) ? const Color(0xFF0B1020) : const Color(0xFFF5F7FB);
 
 Color _dSurface(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF141B24) : Colors.white;
+    _dDark(context) ? const Color(0xFF131A2D) : Colors.white;
 
 Color _dSurfaceAlt(BuildContext context) =>
     _dDark(context) ? const Color(0xFF1A2430) : const Color(0xFFF2F4F7);
@@ -44,7 +55,7 @@ Color _dMutedText(BuildContext context) =>
     _dDark(context) ? const Color(0xFFA7B0BE) : _dMutedLight;
 
 Color _dBorderColor(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF2A3646) : _dBorderLight;
+    _dDark(context) ? const Color(0xFF242E4A) : const Color(0xFFE3E7EF);
 
 Color _dSoftBlue(BuildContext context) =>
     _dDark(context) ? const Color(0xFF132B4F) : const Color(0xFFEAF2FF);
@@ -363,11 +374,11 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Express Delivery',
+                      'Entregar en',
                       style: TextStyle(
-                        color: _dText(context),
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
+                        color: _dMutedText(context),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     Row(
@@ -375,27 +386,28 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
                       children: [
                         Icon(
                           Icons.location_on_rounded,
-                          size: 14,
-                          color: _dBlue,
+                          size: 16,
+                          color: _dBrand(context),
                         ),
                         const SizedBox(width: 3),
                         Flexible(
                           child: Text(
                             selectedAddress['label']?.toString() ??
+                                selectedAddress['address']?.toString() ??
                                 zone['city']?.toString() ??
                                 'Seleccionar dirección',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: _dMutedText(context),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
+                              color: _dText(context),
+                              fontSize: 15,
+                              fontWeight: FontWeight.w900,
                             ),
                           ),
                         ),
                         Icon(
                           Icons.keyboard_arrow_down_rounded,
-                          size: 16,
+                          size: 18,
                           color: _dMutedText(context),
                         ),
                       ],
@@ -481,12 +493,14 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
           bottomNavigationBar: NavigationBarTheme(
             data: NavigationBarThemeData(
               backgroundColor: _dSurface(context),
-              indicatorColor: _dSoftBlue(context),
-              height: 64,
+              surfaceTintColor: Colors.transparent,
+              indicatorColor: _dBrandSoft(context),
+              indicatorShape: const StadiumBorder(),
+              height: 68,
               iconTheme: WidgetStateProperty.resolveWith<IconThemeData>(
                 (states) => IconThemeData(
                   color: states.contains(WidgetState.selected)
-                      ? _dBlue
+                      ? _dBrand(context)
                       : _dMutedText(context),
                   size: 22,
                 ),
@@ -494,9 +508,9 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
               labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>(
                 (states) => TextStyle(
                   color: states.contains(WidgetState.selected)
-                      ? _dBlue
+                      ? _dBrand(context)
                       : _dMutedText(context),
-                  fontSize: 10.5,
+                  fontSize: 11,
                   fontWeight: states.contains(WidgetState.selected)
                       ? FontWeight.w900
                       : FontWeight.w700,
@@ -506,7 +520,15 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
             child: NavigationBar(
               selectedIndex: tab,
               labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              onDestinationSelected: (value) => setState(() => tab = value),
+              onDestinationSelected: (value) {
+                // «Restaurantes» abre su propia pantalla sin barra inferior,
+                // con flecha para volver al inicio.
+                if (value == 1) {
+                  _openRestaurants();
+                  return;
+                }
+                setState(() => tab = value);
+              },
               destinations: const [
               NavigationDestination(
                 icon: Icon(Icons.home_outlined),
@@ -541,16 +563,27 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
     );
   }
 
-  Widget _bodyForTab(Map<String, dynamic> home) {
-    switch (tab) {
-      case 1:
-        return _DeliveryMarketsTab(
+  Map<String, dynamic> _lastHome = const <String, dynamic>{};
+
+  void _openRestaurants() {
+    final home = _lastHome;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _DeliveryRestaurantsPage(
           service: widget.service,
           home: home,
           zoneId: zoneId ?? home['zone']?['id']?.toString(),
           onMerchant: (merchant) => _openMerchant(merchant, home),
           onProduct: (product) => _openProduct(product, home),
-        );
+        ),
+      ),
+    );
+  }
+
+  Widget _bodyForTab(Map<String, dynamic> home) {
+    _lastHome = home;
+    switch (tab) {
       case 2:
         return _DeliveryPromotionsTab(
           home: home,
@@ -651,17 +684,41 @@ class _DeliveryHomeTab extends StatelessWidget {
             .map((e) => e.toString().toLowerCase())
             .toSet()
         : <String>{};
-    final zone = home['zone'] is Map
-        ? Map<String, dynamic>.from(home['zone'] as Map)
-        : <String, dynamic>{};
-    final address = home['selected_address'] is Map
-        ? Map<String, dynamic>.from(home['selected_address'] as Map)
-        : <String, dynamic>{};
+    Map<String, dynamic>? categoryWhere(bool Function(String) test) {
+      for (final row in categories) {
+        final text = ((row['icon_key'] ?? '').toString() +
+                ' ' +
+                (row['category_key'] ?? '').toString() +
+                ' ' +
+                (row['name'] ?? '').toString())
+            .toLowerCase();
+        if (test(text)) return row;
+      }
+      return null;
+    }
+
+    final restaurantCategory = categoryWhere(
+      (t) => t.contains('restaur') || t.contains('comida'),
+    );
+    final marketCategory = categoryWhere(
+      (t) => t.contains('mercad') || t.contains('basket'),
+    );
+    final otherCategories = categories
+        .where((row) =>
+            !identical(row, restaurantCategory) &&
+            !identical(row, marketCategory))
+        .toList();
+    final plusMerchants =
+        merchants.where((row) => row['plus_enabled'] == true).toList();
+    final fastMerchants = merchants.where((row) {
+      final eta = _dNumber(row['eta_max_minutes']);
+      return eta > 0 && eta <= 25;
+    }).toList();
 
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 30),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
         children: [
           PassengerAdSlot(
             service: service,
@@ -670,84 +727,28 @@ class _DeliveryHomeTab extends StatelessWidget {
             compact: true,
           ),
           const SizedBox(height: 8),
-          InkWell(
-            onTap: onAddress,
-            borderRadius: BorderRadius.circular(18),
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: _dSurface(context),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: _dBorderColor(context)),
-              ),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor: _dSoftBlue(context),
-                    child: Icon(Icons.location_on_rounded, color: _dBlue),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Entregar en',
-                          style: TextStyle(
-                            color: _dMutedText(context),
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          address['address']?.toString() ??
-                              zone['city']?.toString() ??
-                              'Selecciona una dirección',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: _dText(context),
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.chevron_right_rounded, color: _dMutedText(context)),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            settings['hero_title']?.toString() ??
-                'Pide lo que quieras con Express Delivery',
-            style: TextStyle(
-              color: _dText(context),
-              fontSize: 22,
-              fontWeight: FontWeight.w900,
-              height: 1.05,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            settings['hero_subtitle']?.toString() ??
-                'Restaurantes, supermercados, farmacia y más.',
-            style: TextStyle(color: _dMutedText(context), fontSize: 12),
-          ),
-          const SizedBox(height: 14),
           _DeliverySearchBar(
             hint: settings['search_placeholder']?.toString() ??
-                'Busca restaurantes, tiendas o productos',
+                'Locales, platos y productos',
             merchants: merchants,
             products: products,
             onMerchant: onMerchant,
             onProduct: onProduct,
           ),
+          const SizedBox(height: 14),
+          _DHeroBanner(
+            title: settings['hero_title']?.toString() ??
+                'Pide lo que quieras, llega rápido',
+            subtitle: settings['hero_subtitle']?.toString() ??
+                'Restaurantes, mercados, farmacias y más.',
+            onTap: restaurantCategory == null
+                ? null
+                : () => onCategory(restaurantCategory),
+          ),
           if (banners.isNotEmpty) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             SizedBox(
-              height: 132,
+              height: 118,
               child: PageView.builder(
                 controller: PageController(viewportFraction: .94),
                 itemCount: banners.length,
@@ -756,17 +757,11 @@ class _DeliveryHomeTab extends StatelessWidget {
                   return Padding(
                     padding: const EdgeInsets.only(right: 10),
                     child: Container(
-                      padding: const EdgeInsets.all(18),
+                      padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: _dDark(context)
-                            ? const Color(0xFF182A44)
-                            : const Color(0xFFDCEBFF),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: _dDark(context)
-                              ? const Color(0xFF29496F)
-                              : const Color(0xFFC7DCF8),
-                        ),
+                        color: _dBrandSoft(context),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: _dBorderColor(context)),
                       ),
                       child: Row(
                         children: [
@@ -777,26 +772,31 @@ class _DeliveryHomeTab extends StatelessWidget {
                               children: [
                                 Text(
                                   banner['title']?.toString() ?? 'Promo Express',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: _dText(context),
-                                    fontSize: 20,
+                                    fontSize: 18,
                                     fontWeight: FontWeight.w900,
                                   ),
                                 ),
-                                const SizedBox(height: 5),
+                                const SizedBox(height: 4),
                                 Text(
                                   banner['subtitle']?.toString() ?? '',
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(color: _dMutedText(context)),
+                                  style: TextStyle(
+                                    color: _dMutedText(context),
+                                    fontSize: 12.5,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
                           Icon(
                             Icons.delivery_dining_rounded,
-                            color: _dBlue,
-                            size: 48,
+                            color: _dBrand(context),
+                            size: 44,
                           ),
                         ],
                       ),
@@ -806,71 +806,106 @@ class _DeliveryHomeTab extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 20),
-          const _SectionTitle(title: 'Categorías'),
-          const SizedBox(height: 10),
-          ContentSizedHorizontalList(
-              itemCount: categories.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 9),
-              itemBuilder: (context, index) {
-                final category = categories[index];
-                return InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: () => onCategory(category),
-                  child: Container(
-                    width: 104,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-                    decoration: BoxDecoration(
-                      color: _dSurface(context),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: _dBorderColor(context)),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          _deliveryCategoryIcon(
-                            category['icon_key']?.toString(),
-                          ),
-                          color: _dBlue,
-                        ),
-                        const SizedBox(height: 7),
-                        Text(
-                          category['name']?.toString() ?? 'Categoría',
-                          maxLines: 2,
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: _dText(context),
-                            fontSize: 10.5,
-                            height: 1.05,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ],
+          if (restaurantCategory != null || marketCategory != null) ...[
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                if (restaurantCategory != null)
+                  Expanded(
+                    child: _DServiceTile(
+                      icon: Icons.restaurant_rounded,
+                      title: restaurantCategory['name']?.toString() ??
+                          'Restaurantes',
+                      subtitle: merchants.length.toString() + ' locales',
+                      colors: const [Color(0xFF01339E), Color(0xFF3558B8)],
+                      onTap: () => onCategory(restaurantCategory),
                     ),
                   ),
-                );
-              },
+                if (restaurantCategory != null && marketCategory != null)
+                  const SizedBox(width: 12),
+                if (marketCategory != null)
+                  Expanded(
+                    child: _DServiceTile(
+                      icon: Icons.shopping_basket_rounded,
+                      title: marketCategory['name']?.toString() ?? 'Mercados',
+                      subtitle: 'Compras del día',
+                      colors: const [Color(0xFF0B6B3A), Color(0xFF27A561)],
+                      onTap: () => onCategory(marketCategory),
+                    ),
+                  ),
+              ],
             ),
-          if (merchants.isNotEmpty) ...[
+          ],
+          if (otherCategories.isNotEmpty) ...[
             const SizedBox(height: 16),
+            SizedBox(
+              height: 98,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: otherCategories.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (context, index) {
+                  final category = otherCategories[index];
+                  return _DCategoryCircle(
+                    icon: _deliveryCategoryIcon(
+                      category['icon_key']?.toString(),
+                    ),
+                    label: category['name']?.toString() ?? 'Categoría',
+                    onTap: () => onCategory(category),
+                  );
+                },
+              ),
+            ),
+          ],
+          if (plusMerchants.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            _DPlusBanner(
+              merchants: plusMerchants,
+              onMerchant: onMerchant,
+              onMore: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ExpressPlusPage(service: service),
+                ),
+              ),
+            ),
+          ],
+          if (merchants.isNotEmpty) ...[
+            const SizedBox(height: 22),
             const _SectionTitle(
               title: 'Restaurantes y locales destacados',
               subtitle: 'Explora opciones cerca de tu dirección.',
             ),
             const SizedBox(height: 10),
-            ContentSizedHorizontalList(
+            SizedBox(
+              height: 206,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
                 itemCount: merchants.length,
                 separatorBuilder: (_, __) => const SizedBox(width: 12),
-                itemBuilder: (context, index) => SizedBox(
-                  width: 232,
-                  child: _MerchantCard(
-                    merchant: merchants[index],
-                    onTap: () => onMerchant(merchants[index]),
-                  ),
+                itemBuilder: (context, index) => _DMiniMerchantCard(
+                  merchant: merchants[index],
+                  onTap: () => onMerchant(merchants[index]),
                 ),
               ),
+            ),
+          ],
+          if (fastMerchants.isNotEmpty) ...[
+            const SizedBox(height: 22),
+            const _SectionTitle(title: 'Recibes en menos de 25 min'),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 206,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: fastMerchants.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                itemBuilder: (context, index) => _DMiniMerchantCard(
+                  merchant: fastMerchants[index],
+                  onTap: () => onMerchant(fastMerchants[index]),
+                ),
+              ),
+            ),
           ],
           ...sections.map((section) {
             final type = section['section_type']?.toString() ?? 'merchants';
@@ -911,18 +946,19 @@ class _DeliveryHomeTab extends StatelessWidget {
                       subtitle: section['subtitle']?.toString(),
                     ),
                     const SizedBox(height: 10),
-                    ContentSizedHorizontalList(
+                    SizedBox(
+                      height: 206,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
                         itemCount: math.min(rows.length, 10),
                         separatorBuilder: (_, __) =>
                             const SizedBox(width: 12),
-                        itemBuilder: (context, index) => SizedBox(
-                          width: 232,
-                          child: _MerchantCard(
-                            merchant: rows[index],
-                            onTap: () => onMerchant(rows[index]),
-                          ),
+                        itemBuilder: (context, index) => _DMiniMerchantCard(
+                          merchant: rows[index],
+                          onTap: () => onMerchant(rows[index]),
                         ),
                       ),
+                    ),
                   ],
                 ),
               );
@@ -1011,14 +1047,16 @@ class _DeliveryHomeTab extends StatelessWidget {
   }
 }
 
-class _DeliveryMarketsTab extends StatelessWidget {
+/// Pantalla «Restaurantes»: buscador, categorías redondas y lista de locales
+/// con vista de tarjetas o compacta. No muestra la barra inferior.
+class _DeliveryRestaurantsPage extends StatelessWidget {
   final ExpressService service;
   final Map<String, dynamic> home;
   final String? zoneId;
   final ValueChanged<Map<String, dynamic>> onMerchant;
   final ValueChanged<Map<String, dynamic>> onProduct;
 
-  const _DeliveryMarketsTab({
+  const _DeliveryRestaurantsPage({
     required this.service,
     required this.home,
     required this.zoneId,
@@ -1030,54 +1068,75 @@ class _DeliveryMarketsTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final categories = _dRows(home['categories']);
     final merchants = _dRows(home['merchants']);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-      children: [
-        const _SectionTitle(
-          title: 'Restaurantes y categorías',
-          subtitle: 'Entra a una categoría para ver sus locales y productos.',
+    final products = _dRows(home['featured_products']);
+    return Scaffold(
+      backgroundColor: _dCanvas(context),
+      appBar: AppBar(
+        backgroundColor: _dSurface(context),
+        surfaceTintColor: _dSurface(context),
+        foregroundColor: _dText(context),
+        title: const Text(
+          'Restaurantes',
+          style: TextStyle(fontWeight: FontWeight.w900),
         ),
-        const SizedBox(height: 12),
-        ...categories.map(
-          (category) => Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: const Color(0xFFEAF2FF),
-                child: Icon(
-                  _deliveryCategoryIcon(category['icon_key']?.toString()),
-                  color: _dBlue,
-                ),
-              ),
-              title: Text(
-                category['name']?.toString() ?? 'Categoría',
-                style: TextStyle(fontWeight: FontWeight.w900),
-              ),
-              trailing: Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => _DeliveryCategoryPageV2(
-                    service: service,
-                    category: category,
-                    zoneId: zoneId,
-                    onMerchant: onMerchant,
-                    onProduct: onProduct,
-                  ),
-                ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        children: [
+          _DeliverySearchBar(
+            hint: 'Buscar locales y platos',
+            merchants: merchants,
+            products: products,
+            onMerchant: onMerchant,
+            onProduct: onProduct,
+          ),
+          if (categories.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 98,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: categories.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (context, index) {
+                  final category = categories[index];
+                  return _DCategoryCircle(
+                    icon: _deliveryCategoryIcon(
+                      category['icon_key']?.toString(),
+                    ),
+                    label: category['name']?.toString() ?? 'Categoría',
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => _DeliveryCategoryPageV2(
+                          service: service,
+                          category: category,
+                          zoneId: zoneId,
+                          onMerchant: onMerchant,
+                          onProduct: onProduct,
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
-          ),
-        ),
-        if (merchants.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          _MerchantListSection(
-            title: 'Todos los locales',
-            merchants: merchants,
-            onMerchant: onMerchant,
-          ),
+          ],
+          const SizedBox(height: 16),
+          if (merchants.isEmpty)
+            const _DeliveryEmpty(
+              icon: Icons.store_mall_directory_outlined,
+              title: 'Sin locales por ahora',
+              text: 'Prueba con otra dirección o categoría.',
+            )
+          else
+            _MerchantListSection(
+              title: 'Todos los locales',
+              merchants: merchants,
+              onMerchant: onMerchant,
+            ),
         ],
-      ],
+      ),
     );
   }
 }
@@ -5562,6 +5621,425 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
 
 }
 
+/// Portada del inicio: azul de marca con mensaje corto y botón.
+class _DHeroBanner extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+
+  const _DHeroBanner({
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF01339E), Color(0xFF0A56D6)],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -10,
+            bottom: -16,
+            child: Icon(
+              Icons.delivery_dining_rounded,
+              size: 118,
+              color: Colors.white.withValues(alpha: .16),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 24,
+                  height: 1.1,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: .88),
+                  fontSize: 13,
+                ),
+              ),
+              if (onTap != null) ...[
+                const SizedBox(height: 14),
+                FilledButton(
+                  onPressed: onTap,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF01339E),
+                    minimumSize: const Size(0, 40),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    'Ver restaurantes',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tarjeta grande de servicio (Restaurantes, Mercados).
+class _DServiceTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final List<Color> colors;
+  final VoidCallback onTap;
+
+  const _DServiceTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.colors,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: _dSurface(context),
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: _dBorderColor(context)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                height: 84,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: colors,
+                  ),
+                ),
+                child: Icon(icon, color: Colors.white, size: 40),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: _dText(context),
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: _dMutedText(context), fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Categoría redonda del carrusel del inicio.
+class _DCategoryCircle extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _DCategoryCircle({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: onTap,
+      child: SizedBox(
+        width: 78,
+        child: Column(
+          children: [
+            Container(
+              width: 62,
+              height: 62,
+              decoration: BoxDecoration(
+                color: _dBrandSoft(context),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Icon(icon, color: _dBrand(context), size: 28),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: _dText(context),
+                fontSize: 11.5,
+                height: 1.1,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Franja azul de Express Plus con locales de envío gratis.
+class _DPlusBanner extends StatelessWidget {
+  final List<Map<String, dynamic>> merchants;
+  final ValueChanged<Map<String, dynamic>> onMerchant;
+  final VoidCallback onMore;
+
+  const _DPlusBanner({
+    required this.merchants,
+    required this.onMerchant,
+    required this.onMore,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 16, 0, 16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF012A82), Color(0xFF01339E), Color(0xFF1D52C9)],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFD166),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          'Express Plus',
+                          style: TextStyle(
+                            color: Color(0xFF4A3300),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Envío gratis y descuentos solo para ti',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          height: 1.2,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                FilledButton(
+                  onPressed: onMore,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF01339E),
+                    minimumSize: const Size(0, 40),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    'Conocer más',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 190,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(right: 16),
+              itemCount: merchants.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (context, index) => _DMiniMerchantCard(
+                merchant: merchants[index],
+                onTap: () => onMerchant(merchants[index]),
+                height: 190,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tarjeta chica de local para carruseles horizontales.
+class _DMiniMerchantCard extends StatelessWidget {
+  final Map<String, dynamic> merchant;
+  final VoidCallback onTap;
+  final double height;
+
+  const _DMiniMerchantCard({
+    required this.merchant,
+    required this.onTap,
+    this.height = 206,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final currency = merchant['currency_code']?.toString() ?? 'CLP';
+    final fee = _dNumber(merchant['delivery_fee']);
+    return SizedBox(
+      width: 210,
+      height: height,
+      child: Material(
+        color: _dSurface(context),
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(
+                children: [
+                  _NetworkHero(
+                    url: merchant['image_url']?.toString(),
+                    icon: Icons.storefront_rounded,
+                    height: 104,
+                  ),
+                  if (merchant['has_deals'] == true)
+                    Positioned(
+                      left: 8,
+                      top: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: _dAmberSoft(context),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'PROMO',
+                          style: TextStyle(
+                            color: _dAmber(context),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      merchant['name']?.toString() ?? 'Local',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _dText(context),
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '★ ' +
+                          (merchant['rating'] ?? '5.0').toString() +
+                          ' · ' +
+                          (merchant['eta_min_minutes'] ?? 15).toString() +
+                          '-' +
+                          (merchant['eta_max_minutes'] ?? 40).toString() +
+                          ' min',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _dMutedText(context),
+                        fontSize: 12,
+                      ),
+                    ),
+                    Text(
+                      fee <= 0
+                          ? 'Envío según zona'
+                          : 'Envío ' + _dMoney(fee, currency),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _dMutedText(context),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _DeliverySearchBar extends StatefulWidget {
   final String hint;
   final List<Map<String, dynamic>> merchants;
@@ -5623,11 +6101,21 @@ class _DeliverySearchBarState extends State<_DeliverySearchBar> {
           onChanged: (value) => setState(() => query = value),
           decoration: InputDecoration(
             hintText: widget.hint,
-            prefixIcon: Icon(Icons.search_rounded, color: _dBlue),
+            prefixIcon: Icon(Icons.search_rounded, color: _dMutedText(context)),
             filled: true,
             fillColor: _dSurface(context),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: _dBorderColor(context)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: _dBrand(context), width: 1.6),
+            ),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(16),
               borderSide: BorderSide(color: _dBorderColor(context)),
             ),
           ),
