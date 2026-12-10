@@ -102,4 +102,19 @@ void giftCouponClaimContract() {
     expect(src, contains('Viaje gratis con cupón: el pasajero no te paga.'));
     expect(src, contains('fixedMode: fixedCoupon || couponFree || sequentialFixed,'));
   });
+
+  test('la ventana de cupones muestra el puesto, los demás y deja quitar o cambiar', () {
+    final src = File('lib/video_style_home.dart').readAsStringSync();
+    expect(src, contains('class _CouponSheet extends StatefulWidget'));
+    expect(src, contains('showModalBottomSheet<String>('));
+    expect(src, contains("'Puesto en este viaje'"));
+    expect(src, contains("'Otros cupones tuyos'"));
+    expect(src, contains("actionLabel: 'Quitar'"));
+    expect(src, contains("return 'REGALO';"));
+    expect(src, contains("'Tienes \${offered.length} cupones'"));
+    final sql = File('supabase/migrations/20261211010000_available_coupons_source.sql')
+        .readAsStringSync();
+    expect(sql, contains("'source', r.source"));
+    expect(sql, contains("'expires_at', r.expires_at"));
+  });
 }

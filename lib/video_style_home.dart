@@ -5245,24 +5245,34 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       ));
       return;
     }
-    final controller = TextEditingController(text: benefitCoupon.text);
+    final appliedCode = benefitCoupon.text.trim().toUpperCase();
     final offered = _couponsToOffer();
     final dialogCurrency = passengerRideCurrency(
       fareQuote: fareQuote,
       activeZone: activeZone,
       routeConfirmed: routeConfirmed,
     );
-    final result = await showDialog<String>(
+    Map<String, dynamic>? appliedInfo;
+    for (final c in availableCoupons) {
+      if (appliedCode.isNotEmpty &&
+          c['code']?.toString().toUpperCase() == appliedCode) {
+        appliedInfo = c;
+      }
+    }
+    final result = await showModalBottomSheet<String>(
       context: context,
-      builder: (dialogContext) => _couponDialog(
-        dialogContext,
-        controller,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => _CouponSheet(
+        appliedCode: appliedCode,
+        appliedInfo: appliedInfo,
+        appliedDiscount: benefitCouponDiscount,
         available: offered,
         currency: dialogCurrency,
         offerAllowed: _couponInOfferAllowed,
       ),
     );
-    controller.dispose();
     if (result == null || !mounted) return;
     if (result.isEmpty) {
       // Si lo quita a propósito, el cupón automático no se vuelve a poner solo.
@@ -17744,126 +17754,346 @@ String _availableCouponLabel(Map<String, dynamic> c, String currency) {
   return _rideMoney(asDouble(c['discount']) ?? value ?? 0, currency);
 }
 
-Widget _couponDialog(
-    BuildContext dialogContext, TextEditingController controller,
-    {List<Map<String, dynamic>> available = const [],
-    String currency = 'CLP',
-    bool offerAllowed = false}) {
-  return AlertDialog(
-    insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-    contentPadding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-    title: const Text(
-      'Cupón de descuento',
-      style: TextStyle(fontWeight: FontWeight.w900),
-    ),
-    content: SizedBox(
-      width: double.maxFinite,
-      child: SingleChildScrollView(
-       child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Escribe el código de tu cupón tal como te lo dieron.',
-            style: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+/// Origen del cupón para mostrarlo en la ventana de cupones.
+String _couponOriginLabel(Map<String, dynamic> c) {
+  switch (c['source']?.toString()) {
+    case 'gift':
+      return 'REGALO';
+    case 'activation':
+    case 'loyalty':
+      return 'GANADO';
+    default:
+      return 'CÓDIGO';
+  }
+}
+
+String _couponExpiryLabel(Map<String, dynamic> c) {
+  final raw = c['expires_at']?.toString();
+  final date = raw == null ? null : DateTime.tryParse(raw)?.toLocal();
+  if (date == null) return '';
+  const months = [
+    'ene', 'feb', 'mar', 'abr', 'may', 'jun',
+    'jul', 'ago', 'sep', 'oct', 'nov', 'dic',
+  ];
+  return 'vence ${date.day} ${months[date.month - 1]}';
+}
+
+/// Ventana de cupones del pasajero: escribir un código, ver el cupón puesto
+/// (con «Quitar») y volver a poner cualquiera de los que tiene.
+/// Devuelve el código elegido, '' para quitar el puesto, o null si se cierra.
+class _CouponSheet extends StatefulWidget {
+  const _CouponSheet({
+    required this.appliedCode,
+    required this.appliedInfo,
+    required this.appliedDiscount,
+    required this.available,
+    required this.currency,
+    required this.offerAllowed,
+  });
+
+  final String appliedCode;
+  final Map<String, dynamic>? appliedInfo;
+  final double appliedDiscount;
+  final List<Map<String, dynamic>> available;
+  final String currency;
+  final bool offerAllowed;
+
+  @override
+  State<_CouponSheet> createState() => _CouponSheetState();
+}
+
+class _CouponSheetState extends State<_CouponSheet> {
+  final TextEditingController _code = TextEditingController();
+
+  @override
+  void dispose() {
+    _code.dispose();
+    super.dispose();
+  }
+
+  Widget _couponCard(
+    BuildContext context, {
+    required Map<String, dynamic>? info,
+    required String code,
+    required bool applied,
+    required String actionLabel,
+    required VoidCallback onTap,
+  }) {
+    final dark = _riderHomeDark(context);
+    final green = const Color(0xFF16A34A);
+    final accent = applied ? green : expressBlue;
+    final label = info == null
+        ? code
+        : '${_availableCouponLabel(info, widget.currency)} de descuento';
+    final origin = info == null ? null : _couponOriginLabel(info);
+    final expiry = info == null ? '' : _couponExpiryLabel(info);
+    final detail = applied && widget.appliedDiscount > 0
+        ? 'Ahorras ${_rideMoney(widget.appliedDiscount, widget.currency)} en este viaje'
+        : expiry;
+    return Material(
+      color: applied
+          ? green.withValues(alpha: .10)
+          : (dark ? const Color(0xFF1E1E1E) : const Color(0xFFF8FAFC)),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        key: ValueKey('coupon-sheet-card-$code'),
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+                color: applied ? green : _riderBorder(context), width: 1.2),
           ),
-          const SizedBox(height: 14),
-          TextField(
-            controller: controller,
-            autofocus: true,
-            textCapitalization: TextCapitalization.characters,
-            style: const TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1,
-            ),
-            decoration: InputDecoration(
-              labelText: 'Código del cupón',
-              helperText: offerAllowed
-                  ? 'Se aplica al precio base del viaje.'
-                  : 'Se aplica a viajes con precio fijo.',
-              helperMaxLines: 3,
-              contentPadding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
+          child: Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: .15),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Icon(
+                  origin == 'REGALO'
+                      ? Icons.card_giftcard_rounded
+                      : Icons.local_offer_rounded,
+                  size: 18,
+                  color: accent,
+                ),
               ),
-            ),
-          ),
-          if (available.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            const Text(
-              'Tus cupones disponibles',
-              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 8),
-            for (final c in available)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Material(
-                  color: const Color(0xFF16A34A).withValues(alpha: .10),
-                  borderRadius: BorderRadius.circular(12),
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(12),
-                    onTap: () => Navigator.pop(
-                        dialogContext, c['code']?.toString() ?? ''),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 10),
-                      child: Row(
-                        children: [
-                          const Icon(Icons.local_offer_rounded,
-                              size: 16, color: Color(0xFF16A34A)),
-                          const SizedBox(width: 8),
-                          Expanded(
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          label,
+                          style: TextStyle(
+                            color: _riderText(context),
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        if (origin != null)
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: accent.withValues(alpha: .14),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
                             child: Text(
-                              'Tienes un cupón de ' +
-                                  _availableCouponLabel(c, currency),
-                              style: const TextStyle(
-                                color: Color(0xFF16A34A),
-                                fontSize: 14,
+                              origin,
+                              style: TextStyle(
+                                color: accent,
+                                fontSize: 10.5,
                                 fontWeight: FontWeight.w800,
+                                letterSpacing: .4,
                               ),
                             ),
                           ),
-                          const Text(
-                            'Agregar',
-                            style: TextStyle(
-                              color: expressBlue,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
+                      ],
+                    ),
+                    if (detail.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 2),
+                        child: Text(
+                          detail,
+                          style: TextStyle(
+                              color: _riderMuted(context), fontSize: 12),
+                        ),
                       ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                actionLabel,
+                style: TextStyle(
+                  color: applied ? const Color(0xFFDC2626) : expressBlue,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final hasApplied = widget.appliedCode.isNotEmpty;
+    final bottom = MediaQuery.of(context).viewInsets.bottom;
+    return Padding(
+      padding: EdgeInsets.only(bottom: bottom),
+      child: Container(
+        decoration: BoxDecoration(
+          color: _riderSurface(context),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: _riderBorder(context),
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
-              ),
-          ],
-        ],
-      ),
-      ),
-    ),
-    actionsPadding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(dialogContext),
-        child: const Text('Cancelar'),
-      ),
-      TextButton(
-        onPressed: () => Navigator.pop(dialogContext, ''),
-        child: const Text('Quitar'),
-      ),
-      FilledButton(
-        onPressed: () => Navigator.pop(
-          dialogContext,
-          controller.text.trim().toUpperCase(),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Tus cupones',
+                        style: TextStyle(
+                          color: _riderText(context),
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ),
+                    IconButton(
+                      key: const ValueKey('coupon-sheet-close'),
+                      onPressed: () => Navigator.pop(context),
+                      icon: const Icon(Icons.close_rounded),
+                      color: _riderMuted(context),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey('coupon-sheet-input'),
+                        controller: _code,
+                        textCapitalization: TextCapitalization.characters,
+                        onChanged: (_) => setState(() {}),
+                        onSubmitted: (v) {
+                          final code = v.trim().toUpperCase();
+                          if (code.isNotEmpty) Navigator.pop(context, code);
+                        },
+                        style: const TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: 'Escribe un código',
+                          helperText: widget.offerAllowed
+                              ? 'Se aplica al precio base del viaje.'
+                              : 'Se aplica a viajes con precio fijo.',
+                          helperMaxLines: 2,
+                          contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 14),
+                          border: OutlineInputBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      height: 52,
+                      child: FilledButton(
+                        key: const ValueKey('coupon-sheet-add'),
+                        onPressed: _code.text.trim().isEmpty
+                            ? null
+                            : () => Navigator.pop(
+                                context, _code.text.trim().toUpperCase()),
+                        style: FilledButton.styleFrom(
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14)),
+                        ),
+                        child: const Text('Agregar'),
+                      ),
+                    ),
+                  ],
+                ),
+                if (hasApplied) ...[
+                  const SizedBox(height: 14),
+                  _sectionLabel(context, 'Puesto en este viaje'),
+                  const SizedBox(height: 6),
+                  _couponCard(
+                    context,
+                    info: widget.appliedInfo,
+                    code: widget.appliedCode,
+                    applied: true,
+                    actionLabel: 'Quitar',
+                    onTap: () => Navigator.pop(context, ''),
+                  ),
+                ],
+                if (widget.available.isNotEmpty) ...[
+                  const SizedBox(height: 14),
+                  _sectionLabel(
+                      context, hasApplied ? 'Otros cupones tuyos' : 'Tus cupones'),
+                  const SizedBox(height: 6),
+                  for (final c in widget.available)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: _couponCard(
+                        context,
+                        info: c,
+                        code: c['code']?.toString() ?? '',
+                        applied: false,
+                        actionLabel: hasApplied ? 'Cambiar' : 'Poner',
+                        onTap: () => Navigator.pop(
+                            context, c['code']?.toString() ?? ''),
+                      ),
+                    ),
+                ],
+                if (!hasApplied && widget.available.isEmpty) ...[
+                  const SizedBox(height: 14),
+                  Text(
+                    'Todavía no tienes cupones guardados. Si te regalaron uno, escribe su código arriba.',
+                    style:
+                        TextStyle(color: _riderMuted(context), fontSize: 13),
+                  ),
+                ],
+                const SizedBox(height: 6),
+                Text(
+                  'Solo se usa un cupón por viaje. Los de regalo se cargan en una sola cuenta.',
+                  style: TextStyle(color: _riderMuted(context), fontSize: 12),
+                ),
+              ],
+            ),
+          ),
         ),
-        child: const Text('Aplicar'),
       ),
-    ],
-  );
+    );
+  }
+
+  Widget _sectionLabel(BuildContext context, String text) {
+    return Text(
+      text.toUpperCase(),
+      style: TextStyle(
+        color: _riderMuted(context),
+        fontSize: 11.5,
+        fontWeight: FontWeight.w800,
+        letterSpacing: .8,
+      ),
+    );
+  }
 }
 
 /// Tipo de vehículo para el carrusel de la tarjeta (moto, auto, motocar, carga).
@@ -18503,9 +18733,8 @@ class _RideListCardState extends State<_RideListCard>
                                 _rideMoney(
                                     p.benefitCouponDiscount, p.currencyCode),
                             applied: true,
-                            actionLabel:
-                                p.onRemoveCoupon == null ? null : 'Quitar',
-                            onTap: p.onRemoveCoupon,
+                            actionLabel: 'Cambiar',
+                            onTap: p.onCoupon,
                           )
                         : _unappliedCouponBanner(context, busy),
                   ),
@@ -18538,8 +18767,8 @@ class _RideListCardState extends State<_RideListCard>
                         ' · −' +
                         _rideMoney(p.benefitCouponDiscount, p.currencyCode),
                     applied: true,
-                    actionLabel: p.onRemoveCoupon == null ? null : 'Quitar',
-                    onTap: p.onRemoveCoupon,
+                    actionLabel: 'Cambiar',
+                    onTap: p.onCoupon,
                   )
                 : _unappliedCouponBanner(context, busy),
           ),
@@ -18941,6 +19170,15 @@ class _RideListCardState extends State<_RideListCard>
   Widget _unappliedCouponBanner(BuildContext context, bool busy) {
     final p = widget.panel;
     final offered = p.availableCoupons;
+    if (offered.length > 1 && p.onCoupon != null) {
+      return _couponBanner(
+        context,
+        'Tienes ${offered.length} cupones',
+        applied: false,
+        actionLabel: 'Ver',
+        onTap: busy ? null : p.onCoupon,
+      );
+    }
     if (offered.isNotEmpty && p.onAddCoupon != null) {
       final c = offered.first;
       return _couponBanner(
