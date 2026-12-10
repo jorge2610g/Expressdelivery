@@ -92,4 +92,14 @@ void giftCouponClaimContract() {
     expect(src.indexOf('claimGiftCoupon(result)'),
         lessThan(src.indexOf('await _validateBenefitCoupon(result, announce: true);')));
   });
+
+  test('el conductor ve el aviso de viaje gratis antes de aceptar', () {
+    final src = File('lib/video_style_home.dart').readAsStringSync();
+    expect(src, contains('final couponFree = ride[\'pricing_mode\'] == \'fixed\''));
+    expect(src, contains("'EXPRESS TE PAGA'"));
+    expect(src, contains("'VIAJE GRATIS'"));
+    expect(src, contains('free-coupon-offer-line'));
+    expect(src, contains('Viaje gratis con cupón: el pasajero no te paga.'));
+    expect(src, contains('fixedMode: fixedCoupon || couponFree || sequentialFixed,'));
+  });
 }

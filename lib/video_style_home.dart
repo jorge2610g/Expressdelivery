@@ -14952,6 +14952,13 @@ class _DriverRequestPopup extends StatelessWidget {
     final sequentialFixed = ride['dispatch_style'] == 'sequential';
     final fixedCoupon =
         ride['pricing_mode'] == 'fixed' && couponDiscount > 0;
+    // Cupón del 100 %: el servidor deja el descuento en 0 y la tarifa completa;
+    // el pasajero no paga y Express acredita todo al conductor.
+    final couponFree = ride['pricing_mode'] == 'fixed' &&
+        couponDiscount <= 0 &&
+        fare > 0 &&
+        (ride['benefit_user_coupon_id'] != null ||
+            ride['benefit_coupon_program_id'] != null);
     final tripKm = asDouble(ride['route_distance_km']);
     final category = ride['service_mode'] == 'parcel' ? 'Envíos'
         : _rideCategoryLabel(ride['category']?.toString());
@@ -15144,6 +15151,8 @@ class _DriverRequestPopup extends StatelessWidget {
                                       ),
                                     ),
                                   _RequestTag(label: category),
+                                  if (couponFree)
+                                    const _RequestTag(label: 'VIAJE GRATIS'),
                                 ],
                               ),
                             ],
@@ -15153,7 +15162,9 @@ class _DriverRequestPopup extends StatelessWidget {
                         _RequestPriceBox(
                           label: fixedCoupon
                               ? 'PAGA EL PASAJERO'
-                              : sequentialFixed
+                              : couponFree
+                                  ? 'EXPRESS TE PAGA'
+                                  : sequentialFixed
                                   ? 'PRECIO FIJO'
                                   : ride['_express_delivery'] == true
                                       ? ride['marketplace_order_id'] != null
@@ -15165,7 +15176,7 @@ class _DriverRequestPopup extends StatelessWidget {
                           amount: _rideMoney(
                               rainExtra > 0 && rainExtra < fare ? fare - rainExtra : fare,
                               ride['currency']),
-                          fixed: fixedCoupon || sequentialFixed,
+                          fixed: fixedCoupon || couponFree || sequentialFixed,
                         ),
                       ],
                     ),
@@ -15217,6 +15228,36 @@ class _DriverRequestPopup extends StatelessWidget {
                                   fontSize: 12,
                                   fontWeight: FontWeight.w800,
                                   color: Color(0xFF93370D)),
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ],
+                    if (couponFree) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        key: const ValueKey('free-coupon-offer-line'),
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE6F4EA),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Row(children: [
+                          const Icon(Icons.card_giftcard_rounded,
+                              size: 18, color: Color(0xFF1B6B3A)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Viaje gratis con cupón: el pasajero no te paga. Express te acredita ' +
+                                  _rideMoney(fare, ride['currency']) +
+                                  ' en tu billetera.',
+                              style: const TextStyle(
+                                color: Color(0xFF14522C),
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13,
+                              ),
                             ),
                           ),
                         ]),
@@ -15299,10 +15340,10 @@ class _DriverRequestPopup extends StatelessWidget {
                       fare: fare,
                       steps: steps,
                       currency: ride['currency'],
-                      showCounter: !fixedCoupon && !sequentialFixed,
+                      showCounter: !fixedCoupon && !couponFree && !sequentialFixed,
                       counterEnabled: !(ride['_express_delivery'] == true &&
                           ride['marketplace_order_id'] != null),
-                      fixedMode: fixedCoupon || sequentialFixed,
+                      fixedMode: fixedCoupon || couponFree || sequentialFixed,
                       onAccept: onAccept,
                       onQuickOffer: onQuickOffer,
                       onClose: onClose,
