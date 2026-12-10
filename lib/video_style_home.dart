@@ -10345,6 +10345,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final payment = ride['payment_method']?.toString() ?? 'cash';
     final isCash = payment == 'cash';
     final isDriverQr = payment == 'driver_qr';
+    // Cupón que cubre todo el viaje: el pasajero debe 0 y Express acredita la
+    // tarifa al conductor. No se le pide cobrar la tarifa completa.
+    final passengerDue = asDouble(trip['passenger_due_amount']);
+    final couponCredit = asDouble(trip['promotion_credit_amount']) ?? 0;
+    final freeByCoupon = !isParcel &&
+        (isCash || isDriverQr) &&
+        couponCredit > 0 &&
+        passengerDue != null &&
+        passengerDue <= 0;
     // Envío pedido por un restaurante: el cobro depende de si es «cobrar» o «solo entregar».
     final cash = isParcel ? MerchantCourierCash.fromRide(ride, fee: fare) : null;
     final cashChange = cash?.change;
@@ -10354,7 +10363,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
             ? 'MONTO A COBRAR AL CLIENTE'
             : 'NO COBRAR AL CLIENTE';
     final cashBig = cash == null
-        ? fareLabel
+        ? (freeByCoupon ? 'Viaje gratis' : fareLabel)
         : cash.isCollect
             ? _rideMoney(cash.total, currency)
             : 'Ya está pagado';
@@ -10372,7 +10381,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
           context: context,
           barrierDismissible: false,
           builder: (dialogContext) => ExpressJourneyDialog(
-            icon: isCash ? Icons.payments_rounded
+            icon: freeByCoupon ? Icons.task_alt_rounded
+                : isCash ? Icons.payments_rounded
                 : isDriverQr ? Icons.qr_code_rounded
                 : Icons.task_alt_rounded,
             title: cash != null
@@ -10380,7 +10390,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 : isParcel
                 ? (isCash ? 'Confirmar entrega y cobro'
                     : 'Confirmar entrega del paquete')
-                : (isCash ? 'Confirmar cobro del viaje'
+                : (freeByCoupon ? '¿Finalizar este viaje?'
+                    : isCash ? 'Confirmar cobro del viaje'
                     : isDriverQr ? 'Confirmar pago por QR'
                     : '¿Finalizar este viaje?'),
             subtitle: isParcel
@@ -10402,7 +10413,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 children: [
                   Text(
                     cashLabel ??
-                    (isCash ? 'MONTO A COBRAR EN EFECTIVO'
+                    (freeByCoupon ? 'NO COBRAR AL PASAJERO' :
+                    isCash ? 'MONTO A COBRAR EN EFECTIVO'
                         : isDriverQr ? 'MONTO RECIBIDO POR QR'
                         : isParcel ? 'IMPORTE DEL ENVÍO' : 'IMPORTE DEL VIAJE'),
                     textAlign: TextAlign.center,
@@ -10442,7 +10454,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   ],
                   const SizedBox(height: 8),
                   Text(
-                    cashDetail ?? (isCash
+                    cashDetail ?? (freeByCoupon
+                        ? 'El cupón cubre todo el viaje. Express te acredita '
+                            '${_rideMoney(couponCredit, currency)} en tu billetera. '
+                            'No recibas dinero del pasajero.'
+                        : isCash
                         ? 'Verifica que recibiste el efectivo antes de continuar.'
                         : isDriverQr
                             ? 'Comprueba la transferencia en tu cuenta.'
@@ -10465,7 +10481,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                      ? (cash.isCollect ? 'Entregado y cobrado' : 'Entregado')
                      : isParcel
                      ? (isCash ? 'Entregado y cobrado' : 'Marcar entregado')
-                     : (isCash ? 'Ya cobré · Finalizar' : 'Finalizar viaje')),
+                     : (freeByCoupon ? 'Finalizar viaje'
+                         : isCash ? 'Ya cobré · Finalizar' : 'Finalizar viaje')),
                 style: FilledButton.styleFrom(
                   minimumSize: const Size.fromHeight(50),
                   shape: RoundedRectangleBorder(

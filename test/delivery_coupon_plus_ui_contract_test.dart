@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  driverFreeCouponContract();
   test('Delivery customer profile has coupons and no merchant portal', () {
     final source = File('lib/express_delivery_v2_page.dart').readAsStringSync();
     final profile = source.substring(
@@ -54,5 +55,14 @@ void main() {
     expect(page, contains("label: 'Restaurantes'"));
     expect(page, isNot(contains("label: 'Mercados'")));
     expect(marketLegacy, isNot(contains("'Express Market'")));
+  });
+}
+
+void driverFreeCouponContract() {
+  test('el conductor no cobra un viaje cubierto por cupón', () {
+    final src = File('lib/video_style_home.dart').readAsStringSync();
+    expect(src, contains("trip['passenger_due_amount']"));
+    expect(src, contains('NO COBRAR AL PASAJERO'));
+    expect(src, contains('No recibas dinero del pasajero.'));
   });
 }
