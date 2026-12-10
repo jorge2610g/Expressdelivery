@@ -5272,6 +5272,28 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
     // Lo escribió el cliente: ya no cuenta como cupón automático.
     benefitCouponAuto = false;
+    // Un cupón de regalo se carga primero en la cuenta; después se valida como cualquier cupón.
+    try {
+      final gift = await BenefitsService().claimGiftCoupon(result);
+      final status = gift['status']?.toString();
+      if (!mounted) return;
+      if (status == 'taken' ||
+          status == 'expired' ||
+          status == 'disabled' ||
+          status == 'throttled') {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(gift['message']?.toString() ?? 'No se pudo cargar el cupón.'),
+        ));
+        return;
+      }
+      if (status == 'claimed') {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Cupón de regalo guardado en tu cuenta.'),
+        ));
+      }
+    } catch (_) {
+      // Si falla la carga, se intenta validar como cupón normal.
+    }
     await _validateBenefitCoupon(result, announce: true);
   }
 
