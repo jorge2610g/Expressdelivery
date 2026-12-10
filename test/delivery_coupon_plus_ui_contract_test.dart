@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   driverFreeCouponContract();
   mixedWalletContract();
+  giftCouponClaimContract();
   test('Delivery customer profile has coupons and no merchant portal', () {
     final source = File('lib/express_delivery_v2_page.dart').readAsStringSync();
     final profile = source.substring(
@@ -78,5 +79,17 @@ void mixedWalletContract() {
     expect(src, contains("trip['wallet_paid_amount']"));
     expect(src, contains('Cobra solo'));
     expect(src, contains('Usar mi billetera'));
+  });
+}
+
+void giftCouponClaimContract() {
+  test('el cupón de regalo se carga en la cuenta antes de validarse', () {
+    final svc = File('lib/benefits_service.dart').readAsStringSync();
+    final src = File('lib/video_style_home.dart').readAsStringSync();
+    expect(svc, contains("'claim_gift_coupon_v1'"));
+    expect(src, contains('claimGiftCoupon(result)'));
+    expect(src, contains('Cupón de regalo guardado en tu cuenta.'));
+    expect(src.indexOf('claimGiftCoupon(result)'),
+        lessThan(src.indexOf('await _validateBenefitCoupon(result, announce: true);')));
   });
 }

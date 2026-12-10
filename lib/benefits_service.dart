@@ -80,6 +80,18 @@ class BenefitsService {
     return Map<String, dynamic>.from(raw);
   }
 
+  /// Carga un cupón de regalo en la cuenta del pasajero (la primera cuenta que lo escribe se
+  /// lo queda). `status`: claimed, already_yours, taken, expired, disabled, throttled o
+  /// not_gift (el código no es un regalo: se valida como cupón normal).
+  Future<Map<String, dynamic>> claimGiftCoupon(String code) async {
+    final raw = await supabase.rpc('claim_gift_coupon_v1', params: {
+      'p_code': code.trim().toUpperCase(),
+      'p_channel': ExpressRuntimeChannel.name,
+    });
+    if (raw is! Map) throw StateError('No se pudo cargar el cupón.');
+    return Map<String, dynamic>.from(raw);
+  }
+
   /// Cupones que el pasajero puede usar ahora (los de aplicación automática y los suyos),
   /// validados por el servidor. Lista vacía si el interruptor del panel está apagado.
   Future<List<Map<String, dynamic>>> availableCoupons({
