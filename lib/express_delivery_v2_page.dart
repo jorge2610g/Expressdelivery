@@ -3862,7 +3862,10 @@ class _DeliveryCheckoutV2PageState
         child: FilledButton(
           onPressed: placing ? null : _placeOrder,
           style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(50),
+            minimumSize: const Size.fromHeight(54),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
           ),
           child: placing
               ? const SizedBox(
@@ -7945,10 +7948,10 @@ class _CheckoutBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
       decoration: BoxDecoration(
         color: _dSurface(context),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: _dBorderColor(context)),
       ),
       child: Column(
@@ -7956,18 +7959,27 @@ class _CheckoutBlock extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, color: _dBlue, size: 20),
-              const SizedBox(width: 7),
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: _dBrandSoft(context),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: _dBrand(context), size: 18),
+              ),
+              const SizedBox(width: 10),
               Text(
                 title,
                 style: TextStyle(
                   color: _dText(context),
                   fontWeight: FontWeight.w900,
+                  fontSize: 15,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           child,
         ],
       ),
