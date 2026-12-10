@@ -25,6 +25,9 @@ void main() {
       'confirm_fail',
       'whatsapp_verify_max_per_phone_day',
       'whatsapp_verify_max_global_day',
+      // Verificación apagada: no se envía nada a Meta.
+      'verification_off',
+      'feature_switch_enabled_v1',
       r'[1-9][0-9]{7,14}',
     ]) {
       expect(edge, contains(token), reason: token);
