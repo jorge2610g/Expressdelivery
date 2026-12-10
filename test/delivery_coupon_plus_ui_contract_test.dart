@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   driverFreeCouponContract();
+  mixedWalletContract();
   test('Delivery customer profile has coupons and no merchant portal', () {
     final source = File('lib/express_delivery_v2_page.dart').readAsStringSync();
     final profile = source.substring(
@@ -64,5 +65,18 @@ void driverFreeCouponContract() {
     expect(src, contains("trip['passenger_due_amount']"));
     expect(src, contains('NO COBRAR AL PASAJERO'));
     expect(src, contains('No recibas dinero del pasajero.'));
+  });
+}
+
+void mixedWalletContract() {
+  test('pago mixto: la app envía la billetera y el conductor ve lo que cobra', () {
+    final src = File('lib/video_style_home.dart').readAsStringSync();
+    final svc = File('lib/services/express_service.dart').readAsStringSync();
+    expect(svc, contains("'wallet_apply_requested': true"));
+    expect(svc, contains('passenger_mixed_wallet_status_v1'));
+    expect(src, contains('_MixedWalletToggle'));
+    expect(src, contains("trip['wallet_paid_amount']"));
+    expect(src, contains('Cobra solo'));
+    expect(src, contains('Usar mi billetera'));
   });
 }
