@@ -4942,24 +4942,73 @@ class _DeliveryOrderTrackingPageState
                             order['dropoff_address']?.toString() ?? '—',
                           ),
                         )),
-                        if (driver.isNotEmpty && !done) ...[
-                          const Divider(height: 1),
-                          ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: const Icon(
-                              Icons.two_wheeler_rounded,
-                              color: _dBlue,
-                            ),
-                            title: const Text('Repartidor asignado'),
-                            subtitle: Text(
-                              driver['vehicle_summary']?.toString() ??
-                                  'Ubicación actualizada en tiempo real',
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                   ),
+                  if (driver.isNotEmpty && !done) ...[
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: _dSurface(context),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: _dBorderColor(context)),
+                      ),
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: _dBrandSoft(context),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              Icons.two_wheeler_rounded,
+                              color: _dBrand(context),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  (driver['full_name'] ??
+                                          driver['display_name'] ??
+                                          driver['name'] ??
+                                          'Tu repartidor')
+                                      .toString(),
+                                  style: TextStyle(
+                                    color: _dText(context),
+                                    fontWeight: FontWeight.w900,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  driver['vehicle_summary']?.toString() ??
+                                      'Ubicación en tiempo real',
+                                  style: TextStyle(
+                                    color: _dMutedText(context),
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (status == 'driver_assigned' ||
+                              status == 'picked_up' ||
+                              status == 'delivering')
+                            FilledButton.tonalIcon(
+                              onPressed: _showDeliveryCode,
+                              icon: const Icon(Icons.pin_rounded, size: 18),
+                              label: const Text('Código'),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
                   if (items.isNotEmpty) ...[
                     const SizedBox(height: 10),
                     Container(
@@ -5690,29 +5739,57 @@ class _DeliveryNotificationsPageState
               final row = rows[index];
               final unread = row['is_read'] != true;
               return Material(
-                color: unread ? _dSoftBlue(context) : _dSurface(context),
-                borderRadius: BorderRadius.circular(18),
+                color: unread ? _dBrandSoft(context) : _dSurface(context),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(20),
+                  side: BorderSide(color: _dBorderColor(context)),
+                ),
                 child: ListTile(
-                  leading: Icon(
-                    _notificationIcon(row['type']?.toString()),
-                    color: _dBlue,
+                  contentPadding: const EdgeInsets.fromLTRB(14, 6, 14, 6),
+                  leading: Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: _dSurface(context),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      _notificationIcon(row['type']?.toString()),
+                      color: _dBrand(context),
+                      size: 20,
+                    ),
                   ),
                   title: Text(
                     row['title']?.toString() ?? 'Express Delivery',
                     style: TextStyle(
-                      fontWeight:
-                          unread ? FontWeight.w900 : FontWeight.w700,
+                      color: _dText(context),
+                      fontWeight: unread ? FontWeight.w900 : FontWeight.w700,
                     ),
                   ),
-                  subtitle: Text(
-                    row['body']?.toString() ?? '',
-                  ),
-                  trailing: Text(
-                    _dDate(row['created_at']),
-                    style: TextStyle(
-                      color: _dMutedText(context),
-                      fontSize: 9,
-                    ),
+                  subtitle: Text(row['body']?.toString() ?? ''),
+                  trailing: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (unread)
+                        Container(
+                          width: 9,
+                          height: 9,
+                          margin: const EdgeInsets.only(bottom: 4),
+                          decoration: BoxDecoration(
+                            color: _dBrand(context),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      Text(
+                        _dDate(row['created_at']),
+                        style: TextStyle(
+                          color: _dMutedText(context),
+                          fontSize: 9,
+                        ),
+                      ),
+                    ],
                   ),
                   onTap: () async {
                     if (unread) {
