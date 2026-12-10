@@ -9,9 +9,9 @@ void main() {
       source.indexOf('class _DeliveryProfileTab'),
       source.indexOf('Future<void> _editBilling', source.indexOf('class _DeliveryProfileTab')),
     );
-    expect(profile, contains("title: Text('Mis cupones')"));
+    expect(profile, contains("'Mis cupones'"));
     expect(profile, contains('DeliveryCustomerCouponsPage(service: service)'));
-    expect(profile, contains("title: Text('Express Plus')"));
+    expect(profile, contains("'Express Plus'"));
     expect(profile, isNot(contains("title: Text('Panel del comercio')")));
   });
 

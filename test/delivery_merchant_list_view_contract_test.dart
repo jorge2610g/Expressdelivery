@@ -26,4 +26,21 @@ void main() {
     expect(block, contains('passengerFlowActive = true'));
     expect(block, contains('addPostFrameCallback'));
   });
+
+  test('inicio y navegación de Delivery siguen la maqueta aprobada', () {
+    for (final name in const [
+      '_DHeroBanner',
+      '_DServiceTile',
+      '_DCategoryCircle',
+      '_DPlusBanner',
+      '_DMiniMerchantCard',
+      '_DeliveryRestaurantsPage',
+    ]) {
+      expect(delivery, contains('class ' + name));
+    }
+    // «Restaurantes» abre su propia pantalla (sin barra inferior).
+    expect(delivery, contains('_openRestaurants();'));
+    expect(delivery, isNot(contains('class _DeliveryMarketsTab')));
+    expect(delivery, contains("'Entregar en'"));
+  });
 }

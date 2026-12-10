@@ -11,6 +11,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import 'business_hours.dart';
 import 'core/runtime_channel.dart';
+import 'core/supabase_client.dart' show supabase;
 import 'location_picker.dart';
 import 'map_provider.dart';
 import 'marketplace_checkout_page.dart';
@@ -20,19 +21,30 @@ import 'content_sized_collections.dart';
 import 'services/express_service.dart';
 
 const _dBlue = Color(0xFF1769E0);
+
+/// Azul de marca Express para botones llenos, portadas y barras.
+Color _dBrand(BuildContext context) =>
+    _dDark(context) ? const Color(0xFF4A7BFF) : const Color(0xFF01339E);
+
+Color _dBrandSoft(BuildContext context) =>
+    _dDark(context) ? const Color(0xFF16224A) : const Color(0xFFE8EEFB);
+
+Color _dAmber(BuildContext context) =>
+    _dDark(context) ? const Color(0xFFE0A93F) : const Color(0xFFB7791F);
+
+Color _dAmberSoft(BuildContext context) =>
+    _dDark(context) ? const Color(0xFF2F2511) : const Color(0xFFFBF3E2);
 const _dInkLight = Color(0xFF101828);
 const _dMutedLight = Color(0xFF667085);
-const _dBgLight = Color(0xFFF6F8FC);
-const _dBorderLight = Color(0xFFE4E7EC);
 
 bool _dDark(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark;
 
 Color _dCanvas(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF0B1018) : _dBgLight;
+    _dDark(context) ? const Color(0xFF0B1020) : const Color(0xFFF5F7FB);
 
 Color _dSurface(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF141B24) : Colors.white;
+    _dDark(context) ? const Color(0xFF131A2D) : Colors.white;
 
 Color _dSurfaceAlt(BuildContext context) =>
     _dDark(context) ? const Color(0xFF1A2430) : const Color(0xFFF2F4F7);
@@ -44,7 +56,7 @@ Color _dMutedText(BuildContext context) =>
     _dDark(context) ? const Color(0xFFA7B0BE) : _dMutedLight;
 
 Color _dBorderColor(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF2A3646) : _dBorderLight;
+    _dDark(context) ? const Color(0xFF242E4A) : const Color(0xFFE3E7EF);
 
 Color _dSoftBlue(BuildContext context) =>
     _dDark(context) ? const Color(0xFF132B4F) : const Color(0xFFEAF2FF);
@@ -290,7 +302,10 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      _DTheme(child: Builder(builder: _buildThemed));
+
+  Widget _buildThemed(BuildContext context) {
     return FutureBuilder<Map<String, dynamic>>(
       key: ValueKey('delivery-v2-' + revision.toString()),
       future: _home(),
@@ -363,11 +378,11 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Express Delivery',
+                      'Entregar en',
                       style: TextStyle(
-                        color: _dText(context),
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
+                        color: _dMutedText(context),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                     Row(
@@ -375,27 +390,28 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
                       children: [
                         Icon(
                           Icons.location_on_rounded,
-                          size: 14,
-                          color: _dBlue,
+                          size: 16,
+                          color: _dBrand(context),
                         ),
                         const SizedBox(width: 3),
                         Flexible(
                           child: Text(
                             selectedAddress['label']?.toString() ??
+                                selectedAddress['address']?.toString() ??
                                 zone['city']?.toString() ??
                                 'Seleccionar dirección',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: _dMutedText(context),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700,
+                              color: _dText(context),
+                              fontSize: 15,
+                              fontWeight: FontWeight.w900,
                             ),
                           ),
                         ),
                         Icon(
                           Icons.keyboard_arrow_down_rounded,
-                          size: 16,
+                          size: 18,
                           color: _dMutedText(context),
                         ),
                       ],
@@ -481,12 +497,14 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
           bottomNavigationBar: NavigationBarTheme(
             data: NavigationBarThemeData(
               backgroundColor: _dSurface(context),
-              indicatorColor: _dSoftBlue(context),
-              height: 64,
+              surfaceTintColor: Colors.transparent,
+              indicatorColor: _dBrandSoft(context),
+              indicatorShape: const StadiumBorder(),
+              height: 68,
               iconTheme: WidgetStateProperty.resolveWith<IconThemeData>(
                 (states) => IconThemeData(
                   color: states.contains(WidgetState.selected)
-                      ? _dBlue
+                      ? _dBrand(context)
                       : _dMutedText(context),
                   size: 22,
                 ),
@@ -494,9 +512,9 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
               labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>(
                 (states) => TextStyle(
                   color: states.contains(WidgetState.selected)
-                      ? _dBlue
+                      ? _dBrand(context)
                       : _dMutedText(context),
-                  fontSize: 10.5,
+                  fontSize: 11,
                   fontWeight: states.contains(WidgetState.selected)
                       ? FontWeight.w900
                       : FontWeight.w700,
@@ -506,7 +524,15 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
             child: NavigationBar(
               selectedIndex: tab,
               labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              onDestinationSelected: (value) => setState(() => tab = value),
+              onDestinationSelected: (value) {
+                // «Restaurantes» abre su propia pantalla sin barra inferior,
+                // con flecha para volver al inicio.
+                if (value == 1) {
+                  _openRestaurants();
+                  return;
+                }
+                setState(() => tab = value);
+              },
               destinations: const [
               NavigationDestination(
                 icon: Icon(Icons.home_outlined),
@@ -541,18 +567,30 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
     );
   }
 
-  Widget _bodyForTab(Map<String, dynamic> home) {
-    switch (tab) {
-      case 1:
-        return _DeliveryMarketsTab(
+  Map<String, dynamic> _lastHome = const <String, dynamic>{};
+
+  void _openRestaurants() {
+    final home = _lastHome;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => _DeliveryRestaurantsPage(
           service: widget.service,
           home: home,
           zoneId: zoneId ?? home['zone']?['id']?.toString(),
           onMerchant: (merchant) => _openMerchant(merchant, home),
           onProduct: (product) => _openProduct(product, home),
-        );
+        ),
+      ),
+    );
+  }
+
+  Widget _bodyForTab(Map<String, dynamic> home) {
+    _lastHome = home;
+    switch (tab) {
       case 2:
         return _DeliveryPromotionsTab(
+          service: widget.service,
           home: home,
           onMerchant: (merchant) => _openMerchant(merchant, home),
           onProduct: (product) => _openProduct(product, home),
@@ -602,7 +640,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
   ) {
     Navigator.push(
       context,
-      MaterialPageRoute(
+      _ProductSheetRoute(
         builder: (_) => _DeliveryProductPage(
           service: widget.service,
           productId: product['id'].toString(),
@@ -651,17 +689,41 @@ class _DeliveryHomeTab extends StatelessWidget {
             .map((e) => e.toString().toLowerCase())
             .toSet()
         : <String>{};
-    final zone = home['zone'] is Map
-        ? Map<String, dynamic>.from(home['zone'] as Map)
-        : <String, dynamic>{};
-    final address = home['selected_address'] is Map
-        ? Map<String, dynamic>.from(home['selected_address'] as Map)
-        : <String, dynamic>{};
+    Map<String, dynamic>? categoryWhere(bool Function(String) test) {
+      for (final row in categories) {
+        final text = ((row['icon_key'] ?? '').toString() +
+                ' ' +
+                (row['category_key'] ?? '').toString() +
+                ' ' +
+                (row['name'] ?? '').toString())
+            .toLowerCase();
+        if (test(text)) return row;
+      }
+      return null;
+    }
+
+    final restaurantCategory = categoryWhere(
+      (t) => t.contains('restaur') || t.contains('comida'),
+    );
+    final marketCategory = categoryWhere(
+      (t) => t.contains('mercad') || t.contains('basket'),
+    );
+    final otherCategories = categories
+        .where((row) =>
+            !identical(row, restaurantCategory) &&
+            !identical(row, marketCategory))
+        .toList();
+    final plusMerchants =
+        merchants.where((row) => row['plus_enabled'] == true).toList();
+    final fastMerchants = merchants.where((row) {
+      final eta = _dNumber(row['eta_max_minutes']);
+      return eta > 0 && eta <= 25;
+    }).toList();
 
     return RefreshIndicator(
       onRefresh: onRefresh,
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 30),
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 30),
         children: [
           PassengerAdSlot(
             service: service,
@@ -670,84 +732,28 @@ class _DeliveryHomeTab extends StatelessWidget {
             compact: true,
           ),
           const SizedBox(height: 8),
-          InkWell(
-            onTap: onAddress,
-            borderRadius: BorderRadius.circular(18),
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: _dSurface(context),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: _dBorderColor(context)),
-              ),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    backgroundColor: _dSoftBlue(context),
-                    child: Icon(Icons.location_on_rounded, color: _dBlue),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Entregar en',
-                          style: TextStyle(
-                            color: _dMutedText(context),
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        Text(
-                          address['address']?.toString() ??
-                              zone['city']?.toString() ??
-                              'Selecciona una dirección',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: _dText(context),
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Icon(Icons.chevron_right_rounded, color: _dMutedText(context)),
-                ],
-              ),
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            settings['hero_title']?.toString() ??
-                'Pide lo que quieras con Express Delivery',
-            style: TextStyle(
-              color: _dText(context),
-              fontSize: 22,
-              fontWeight: FontWeight.w900,
-              height: 1.05,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            settings['hero_subtitle']?.toString() ??
-                'Restaurantes, supermercados, farmacia y más.',
-            style: TextStyle(color: _dMutedText(context), fontSize: 12),
-          ),
-          const SizedBox(height: 14),
           _DeliverySearchBar(
             hint: settings['search_placeholder']?.toString() ??
-                'Busca restaurantes, tiendas o productos',
+                'Locales, platos y productos',
             merchants: merchants,
             products: products,
             onMerchant: onMerchant,
             onProduct: onProduct,
           ),
+          const SizedBox(height: 14),
+          _DHeroBanner(
+            title: settings['hero_title']?.toString() ??
+                'Pide lo que quieras, llega rápido',
+            subtitle: settings['hero_subtitle']?.toString() ??
+                'Restaurantes, mercados, farmacias y más.',
+            onTap: restaurantCategory == null
+                ? null
+                : () => onCategory(restaurantCategory),
+          ),
           if (banners.isNotEmpty) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             SizedBox(
-              height: 132,
+              height: 118,
               child: PageView.builder(
                 controller: PageController(viewportFraction: .94),
                 itemCount: banners.length,
@@ -756,17 +762,11 @@ class _DeliveryHomeTab extends StatelessWidget {
                   return Padding(
                     padding: const EdgeInsets.only(right: 10),
                     child: Container(
-                      padding: const EdgeInsets.all(18),
+                      padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        color: _dDark(context)
-                            ? const Color(0xFF182A44)
-                            : const Color(0xFFDCEBFF),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: _dDark(context)
-                              ? const Color(0xFF29496F)
-                              : const Color(0xFFC7DCF8),
-                        ),
+                        color: _dBrandSoft(context),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(color: _dBorderColor(context)),
                       ),
                       child: Row(
                         children: [
@@ -777,26 +777,31 @@ class _DeliveryHomeTab extends StatelessWidget {
                               children: [
                                 Text(
                                   banner['title']?.toString() ?? 'Promo Express',
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: _dText(context),
-                                    fontSize: 20,
+                                    fontSize: 18,
                                     fontWeight: FontWeight.w900,
                                   ),
                                 ),
-                                const SizedBox(height: 5),
+                                const SizedBox(height: 4),
                                 Text(
                                   banner['subtitle']?.toString() ?? '',
                                   maxLines: 2,
                                   overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(color: _dMutedText(context)),
+                                  style: TextStyle(
+                                    color: _dMutedText(context),
+                                    fontSize: 12.5,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
                           Icon(
                             Icons.delivery_dining_rounded,
-                            color: _dBlue,
-                            size: 48,
+                            color: _dBrand(context),
+                            size: 44,
                           ),
                         ],
                       ),
@@ -806,71 +811,106 @@ class _DeliveryHomeTab extends StatelessWidget {
               ),
             ),
           ],
-          const SizedBox(height: 20),
-          const _SectionTitle(title: 'Categorías'),
-          const SizedBox(height: 10),
-          ContentSizedHorizontalList(
-              itemCount: categories.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 9),
-              itemBuilder: (context, index) {
-                final category = categories[index];
-                return InkWell(
-                  borderRadius: BorderRadius.circular(18),
-                  onTap: () => onCategory(category),
-                  child: Container(
-                    width: 104,
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
-                    decoration: BoxDecoration(
-                      color: _dSurface(context),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: _dBorderColor(context)),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          _deliveryCategoryIcon(
-                            category['icon_key']?.toString(),
-                          ),
-                          color: _dBlue,
-                        ),
-                        const SizedBox(height: 7),
-                        Text(
-                          category['name']?.toString() ?? 'Categoría',
-                          maxLines: 2,
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: _dText(context),
-                            fontSize: 10.5,
-                            height: 1.05,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ],
+          if (restaurantCategory != null || marketCategory != null) ...[
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                if (restaurantCategory != null)
+                  Expanded(
+                    child: _DServiceTile(
+                      icon: Icons.restaurant_rounded,
+                      title: restaurantCategory['name']?.toString() ??
+                          'Restaurantes',
+                      subtitle: merchants.length.toString() + ' locales',
+                      colors: const [Color(0xFF01339E), Color(0xFF3558B8)],
+                      onTap: () => onCategory(restaurantCategory),
                     ),
                   ),
-                );
-              },
+                if (restaurantCategory != null && marketCategory != null)
+                  const SizedBox(width: 12),
+                if (marketCategory != null)
+                  Expanded(
+                    child: _DServiceTile(
+                      icon: Icons.shopping_basket_rounded,
+                      title: marketCategory['name']?.toString() ?? 'Mercados',
+                      subtitle: 'Compras del día',
+                      colors: const [Color(0xFF0B6B3A), Color(0xFF27A561)],
+                      onTap: () => onCategory(marketCategory),
+                    ),
+                  ),
+              ],
             ),
-          if (merchants.isNotEmpty) ...[
+          ],
+          if (otherCategories.isNotEmpty) ...[
             const SizedBox(height: 16),
+            SizedBox(
+              height: 98,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: otherCategories.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (context, index) {
+                  final category = otherCategories[index];
+                  return _DCategoryCircle(
+                    icon: _deliveryCategoryIcon(
+                      category['icon_key']?.toString(),
+                    ),
+                    label: category['name']?.toString() ?? 'Categoría',
+                    onTap: () => onCategory(category),
+                  );
+                },
+              ),
+            ),
+          ],
+          if (plusMerchants.isNotEmpty) ...[
+            const SizedBox(height: 18),
+            _DPlusBanner(
+              merchants: plusMerchants,
+              onMerchant: onMerchant,
+              onMore: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => ExpressPlusPage(service: service),
+                ),
+              ),
+            ),
+          ],
+          if (merchants.isNotEmpty) ...[
+            const SizedBox(height: 22),
             const _SectionTitle(
               title: 'Restaurantes y locales destacados',
               subtitle: 'Explora opciones cerca de tu dirección.',
             ),
             const SizedBox(height: 10),
-            ContentSizedHorizontalList(
+            SizedBox(
+              height: 206,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
                 itemCount: merchants.length,
                 separatorBuilder: (_, __) => const SizedBox(width: 12),
-                itemBuilder: (context, index) => SizedBox(
-                  width: 232,
-                  child: _MerchantCard(
-                    merchant: merchants[index],
-                    onTap: () => onMerchant(merchants[index]),
-                  ),
+                itemBuilder: (context, index) => _DMiniMerchantCard(
+                  merchant: merchants[index],
+                  onTap: () => onMerchant(merchants[index]),
                 ),
               ),
+            ),
+          ],
+          if (fastMerchants.isNotEmpty) ...[
+            const SizedBox(height: 22),
+            const _SectionTitle(title: 'Recibes en menos de 25 min'),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 206,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: fastMerchants.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                itemBuilder: (context, index) => _DMiniMerchantCard(
+                  merchant: fastMerchants[index],
+                  onTap: () => onMerchant(fastMerchants[index]),
+                ),
+              ),
+            ),
           ],
           ...sections.map((section) {
             final type = section['section_type']?.toString() ?? 'merchants';
@@ -911,18 +951,19 @@ class _DeliveryHomeTab extends StatelessWidget {
                       subtitle: section['subtitle']?.toString(),
                     ),
                     const SizedBox(height: 10),
-                    ContentSizedHorizontalList(
+                    SizedBox(
+                      height: 206,
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
                         itemCount: math.min(rows.length, 10),
                         separatorBuilder: (_, __) =>
                             const SizedBox(width: 12),
-                        itemBuilder: (context, index) => SizedBox(
-                          width: 232,
-                          child: _MerchantCard(
-                            merchant: rows[index],
-                            onTap: () => onMerchant(rows[index]),
-                          ),
+                        itemBuilder: (context, index) => _DMiniMerchantCard(
+                          merchant: rows[index],
+                          onTap: () => onMerchant(rows[index]),
                         ),
                       ),
+                    ),
                   ],
                 ),
               );
@@ -1011,14 +1052,16 @@ class _DeliveryHomeTab extends StatelessWidget {
   }
 }
 
-class _DeliveryMarketsTab extends StatelessWidget {
+/// Pantalla «Restaurantes»: buscador, categorías redondas y lista de locales
+/// con vista de tarjetas o compacta. No muestra la barra inferior.
+class _DeliveryRestaurantsPage extends StatelessWidget {
   final ExpressService service;
   final Map<String, dynamic> home;
   final String? zoneId;
   final ValueChanged<Map<String, dynamic>> onMerchant;
   final ValueChanged<Map<String, dynamic>> onProduct;
 
-  const _DeliveryMarketsTab({
+  const _DeliveryRestaurantsPage({
     required this.service,
     required this.home,
     required this.zoneId,
@@ -1027,67 +1070,93 @@ class _DeliveryMarketsTab extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      _DTheme(child: Builder(builder: _buildThemed));
+
+  Widget _buildThemed(BuildContext context) {
     final categories = _dRows(home['categories']);
     final merchants = _dRows(home['merchants']);
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-      children: [
-        const _SectionTitle(
-          title: 'Restaurantes y categorías',
-          subtitle: 'Entra a una categoría para ver sus locales y productos.',
+    final products = _dRows(home['featured_products']);
+    return Scaffold(
+      backgroundColor: _dCanvas(context),
+      appBar: AppBar(
+        backgroundColor: _dSurface(context),
+        surfaceTintColor: _dSurface(context),
+        foregroundColor: _dText(context),
+        title: const Text(
+          'Restaurantes',
+          style: TextStyle(fontWeight: FontWeight.w900),
         ),
-        const SizedBox(height: 12),
-        ...categories.map(
-          (category) => Card(
-            margin: const EdgeInsets.only(bottom: 10),
-            child: ListTile(
-              leading: CircleAvatar(
-                backgroundColor: const Color(0xFFEAF2FF),
-                child: Icon(
-                  _deliveryCategoryIcon(category['icon_key']?.toString()),
-                  color: _dBlue,
-                ),
-              ),
-              title: Text(
-                category['name']?.toString() ?? 'Categoría',
-                style: TextStyle(fontWeight: FontWeight.w900),
-              ),
-              trailing: Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => _DeliveryCategoryPageV2(
-                    service: service,
-                    category: category,
-                    zoneId: zoneId,
-                    onMerchant: onMerchant,
-                    onProduct: onProduct,
-                  ),
-                ),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        children: [
+          _DeliverySearchBar(
+            hint: 'Buscar locales y platos',
+            merchants: merchants,
+            products: products,
+            onMerchant: onMerchant,
+            onProduct: onProduct,
+          ),
+          if (categories.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 98,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: categories.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                itemBuilder: (context, index) {
+                  final category = categories[index];
+                  return _DCategoryCircle(
+                    icon: _deliveryCategoryIcon(
+                      category['icon_key']?.toString(),
+                    ),
+                    label: category['name']?.toString() ?? 'Categoría',
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => _DeliveryCategoryPageV2(
+                          service: service,
+                          category: category,
+                          zoneId: zoneId,
+                          onMerchant: onMerchant,
+                          onProduct: onProduct,
+                        ),
+                      ),
+                    ),
+                  );
+                },
               ),
             ),
-          ),
-        ),
-        if (merchants.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          _MerchantListSection(
-            title: 'Todos los locales',
-            merchants: merchants,
-            onMerchant: onMerchant,
-          ),
+          ],
+          const SizedBox(height: 16),
+          if (merchants.isEmpty)
+            const _DeliveryEmpty(
+              icon: Icons.store_mall_directory_outlined,
+              title: 'Sin locales por ahora',
+              text: 'Prueba con otra dirección o categoría.',
+            )
+          else
+            _MerchantListSection(
+              title: 'Todos los locales',
+              merchants: merchants,
+              onMerchant: onMerchant,
+            ),
         ],
-      ],
+      ),
     );
   }
 }
 
 class _DeliveryPromotionsTab extends StatelessWidget {
+  final ExpressService service;
   final Map<String, dynamic> home;
   final ValueChanged<Map<String, dynamic>> onMerchant;
   final ValueChanged<Map<String, dynamic>> onProduct;
 
   const _DeliveryPromotionsTab({
+    required this.service,
     required this.home,
     required this.onMerchant,
     required this.onProduct,
@@ -1110,10 +1179,25 @@ class _DeliveryPromotionsTab extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
       children: [
         const _SectionTitle(
-          title: 'Promociones',
+          title: 'Promos',
           subtitle: 'Descuentos, envío gratis y beneficios Express Plus.',
         ),
         const SizedBox(height: 12),
+        if (merchants.any((m) => m['plus_enabled'] == true)) ...[
+          _DPlusBanner(
+            merchants: merchants
+                .where((m) => m['plus_enabled'] == true)
+                .toList(),
+            onMerchant: onMerchant,
+            onMore: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ExpressPlusPage(service: service),
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
+        ],
         if (products.isEmpty && merchants.isEmpty && coupons.isEmpty)
           const _DeliveryEmpty(
             icon: Icons.local_offer_outlined,
@@ -1123,40 +1207,82 @@ class _DeliveryPromotionsTab extends StatelessWidget {
         else ...[
           if (coupons.isNotEmpty) ...[
             Text(
-              'Cupones disponibles',
+              'Mis cupones',
               style: TextStyle(
                 color: _dText(context),
-                fontSize: 16,
+                fontSize: 18,
                 fontWeight: FontWeight.w900,
               ),
             ),
             const SizedBox(height: 10),
             ...coupons.map(
-              (coupon) => Card(
-                margin: const EdgeInsets.only(bottom: 8),
-                child: ListTile(
-                  leading: CircleAvatar(
-                    backgroundColor: _dSoftBlue(context),
-                    child: Icon(Icons.local_offer_rounded, color: _dBlue),
-                  ),
-                  title: Text(
-                    coupon['code']?.toString() ?? 'CUPÓN',
-                    style: TextStyle(fontWeight: FontWeight.w900),
-                  ),
-                  subtitle: Text(
-                    coupon['title']?.toString() ??
-                        coupon['description']?.toString() ??
-                        'Promoción Express Delivery',
-                  ),
-                  trailing: coupon['ends_at'] == null
-                      ? null
-                      : Text(
-                          'Hasta ' + _dDate(coupon['ends_at']),
-                          style: TextStyle(
-                            color: _dMutedText(context),
-                            fontSize: 9,
+              (coupon) => Container(
+                margin: const EdgeInsets.only(bottom: 10),
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: _dSurface(context),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: _dBorderColor(context)),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: _dBrandSoft(context),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Icon(
+                        Icons.local_offer_rounded,
+                        color: _dBrand(context),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            coupon['title']?.toString() ??
+                                coupon['description']?.toString() ??
+                                'Promoción Express Delivery',
+                            style: TextStyle(
+                              color: _dText(context),
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
+                          const SizedBox(height: 4),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _dBrandSoft(context),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              coupon['code']?.toString() ?? 'CUPÓN',
+                              style: TextStyle(
+                                color: _dBrand(context),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (coupon['ends_at'] != null)
+                      Text(
+                        'Hasta ' + _dDate(coupon['ends_at']),
+                        style: TextStyle(
+                          color: _dMutedText(context),
+                          fontSize: 11,
                         ),
+                      ),
+                  ],
                 ),
               ),
             ),
@@ -1395,13 +1521,47 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
             text: 'Tus pedidos de Express Delivery aparecerán aquí.',
           );
         }
+        const finished = {
+          'delivered',
+          'cancelled',
+          'canceled',
+          'rejected',
+          'refunded',
+          'expired',
+        };
+        final inProgress = rows
+            .where((row) => !finished.contains(row['status']?.toString()))
+            .toList();
+        final previous = rows
+            .where((row) => finished.contains(row['status']?.toString()))
+            .toList();
+        final entries = <Object>[
+          if (inProgress.isNotEmpty) 'En curso',
+          ...inProgress,
+          if (previous.isNotEmpty) 'Anteriores',
+          ...previous,
+        ];
         return RefreshIndicator(
           onRefresh: () async => setState(() => revision++),
           child: ListView.builder(
             padding: const EdgeInsets.all(16),
-            itemCount: rows.length,
+            itemCount: entries.length,
             itemBuilder: (context, index) {
-              final order = rows[index];
+              final entry = entries[index];
+              if (entry is String) {
+                return Padding(
+                  padding: const EdgeInsets.only(top: 6, bottom: 10),
+                  child: Text(
+                    entry,
+                    style: TextStyle(
+                      color: _dText(context),
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                );
+              }
+              final order = entry as Map<String, dynamic>;
               final status = order['status']?.toString() ?? 'pending';
               final currency = order['currency_code']?.toString() ?? 'CLP';
               return Card(
@@ -1454,11 +1614,30 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
                         ],
                       ),
                       const SizedBox(height: 10),
-                      Text(
-                        _orderStatusLabel(status),
-                        style: TextStyle(
-                          color: _dText(context),
-                          fontWeight: FontWeight.w800,
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: status == 'delivered'
+                              ? (_dDark(context)
+                                  ? const Color(0xFF112A1C)
+                                  : const Color(0xFFE7F4EC))
+                              : _dBrandSoft(context),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          _orderStatusLabel(status),
+                          style: TextStyle(
+                            color: status == 'delivered'
+                                ? (_dDark(context)
+                                    ? const Color(0xFF4ADE80)
+                                    : const Color(0xFF15803D))
+                                : _dBrand(context),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 3),
@@ -1518,68 +1697,163 @@ class _DeliveryProfileTab extends StatelessWidget {
         : <String, dynamic>{};
     final country = zone['country_code']?.toString() ?? '';
 
+    final user = supabase.auth.currentUser;
+    final displayName = (user?.userMetadata?['full_name'] ??
+            user?.userMetadata?['name'] ??
+            user?.email ??
+            'Mi perfil')
+        .toString();
+    final initials = displayName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((part) => part.isNotEmpty)
+        .take(2)
+        .map((part) => part.characters.first.toUpperCase())
+        .join();
+
+    Widget row(IconData icon, String title, String? subtitle, VoidCallback? onTap) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Material(
+          color: _dSurface(context),
+          borderRadius: BorderRadius.circular(16),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: onTap,
+            child: Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: _dBorderColor(context)),
+              ),
+              child: Row(
+                children: [
+                  Icon(icon, color: _dBrand(context)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: TextStyle(
+                            color: _dText(context),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (subtitle != null && subtitle.isNotEmpty)
+                          Text(
+                            subtitle,
+                            style: TextStyle(
+                              color: _dMutedText(context),
+                              fontSize: 12,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    color: _dMutedText(context),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        const _SectionTitle(
-          title: 'Mi perfil Delivery',
-          subtitle: 'Tus preferencias se mantienen separadas por país.',
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: Column(
+        Container(
+          padding: const EdgeInsets.all(16),
+          margin: const EdgeInsets.only(bottom: 14),
+          decoration: BoxDecoration(
+            color: _dSurface(context),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: _dBorderColor(context)),
+          ),
+          child: Row(
             children: [
-              ListTile(
-                leading: Icon(Icons.location_on_outlined),
-                title: Text('Direcciones guardadas'),
-                subtitle: Text(zone['country']?.toString() ?? ''),
-                trailing: Icon(Icons.chevron_right_rounded),
-                onTap: onAddress,
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: Icon(Icons.receipt_long_outlined),
-                title: Text('Datos de facturación'),
-                subtitle: Text(
-                  country.isEmpty
-                      ? 'Selecciona un país'
-                      : 'Perfil de facturación ' + country,
-                ),
-                trailing: Icon(Icons.chevron_right_rounded),
-                onTap: country.isEmpty
-                    ? null
-                    : () => _editBilling(context, country),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: Icon(Icons.local_offer_outlined),
-                title: Text('Mis cupones'),
-                subtitle: Text('Guarda y usa descuentos en tus pedidos.'),
-                trailing: Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) =>
-                        DeliveryCustomerCouponsPage(service: service),
+              CircleAvatar(
+                radius: 28,
+                backgroundColor: _dBrandSoft(context),
+                child: Text(
+                  initials.isEmpty ? 'E' : initials,
+                  style: TextStyle(
+                    color: _dBrand(context),
+                    fontSize: 18,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
               ),
-              const Divider(height: 1),
-              ListTile(
-                leading: Icon(Icons.bolt_rounded),
-                title: Text('Express Plus'),
-                trailing: Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => ExpressPlusPage(service: service),
-                  ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      displayName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _dText(context),
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Tus preferencias se mantienen separadas por país.',
+                      style: TextStyle(
+                        color: _dMutedText(context),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],
           ),
         ),
-
+        row(
+          Icons.location_on_outlined,
+          'Direcciones guardadas',
+          zone['country']?.toString() ?? '',
+          onAddress,
+        ),
+        row(
+          Icons.receipt_long_outlined,
+          'Datos de facturación',
+          country.isEmpty
+              ? 'Selecciona un país'
+              : 'Perfil de facturación ' + country,
+          country.isEmpty ? null : () => _editBilling(context, country),
+        ),
+        row(
+          Icons.local_offer_outlined,
+          'Mis cupones',
+          'Guarda y usa descuentos en tus pedidos.',
+          () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => DeliveryCustomerCouponsPage(service: service),
+            ),
+          ),
+        ),
+        row(
+          Icons.bolt_rounded,
+          'Express Plus',
+          'Envío gratis y descuentos.',
+          () => Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ExpressPlusPage(service: service),
+            ),
+          ),
+        ),
       ],
     );
   }
@@ -1722,7 +1996,10 @@ class _DeliveryCategoryPageV2State
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      _DTheme(child: Builder(builder: _buildThemed));
+
+  Widget _buildThemed(BuildContext context) {
     return Scaffold(
       backgroundColor: _dCanvas(context),
       appBar: AppBar(
@@ -1962,7 +2239,10 @@ class _DeliveryMerchantPageV2State
   String? sectionId;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      _DTheme(child: Builder(builder: _buildThemed));
+
+  Widget _buildThemed(BuildContext context) {
     return FutureBuilder<Map<String, dynamic>>(
       future: widget.service.marketplaceMerchantDetailV2(
         widget.merchant['id'].toString(),
@@ -1995,70 +2275,66 @@ class _DeliveryMerchantPageV2State
 
         return Scaffold(
           backgroundColor: _dCanvas(context),
-          appBar: AppBar(
-            backgroundColor: _dSurface(context),
-            surfaceTintColor: _dSurface(context),
-            foregroundColor: _dText(context),
-            title: Text(
-              merchant['name']?.toString() ?? 'Local',
-              style: TextStyle(
-                color: _dText(context),
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            actions: [
-              IconButton(
-                tooltip: 'Carrito',
-                onPressed: widget.cartCount() > 0 ? widget.onCart : null,
-                icon: Badge(
-                  isLabelVisible: widget.cartCount() > 0,
-                  label: Text(widget.cartCount().toString()),
-                  child: Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: _dSoftBlue(context),
-                      borderRadius: BorderRadius.circular(11),
-                    ),
-                    child: Icon(
-                      Icons.shopping_bag_rounded,
-                      color: widget.cartCount() > 0
-                          ? _dBlue
-                          : _dMutedText(context),
-                      size: 20,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
           bottomNavigationBar: widget.cartCount() == 0
               ? null
               : SafeArea(
                   minimum: const EdgeInsets.all(14),
                   child: FilledButton.icon(
                     onPressed: widget.onCart,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _dBrand(context),
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size.fromHeight(50),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
                     icon: Icon(Icons.shopping_bag_rounded),
                     label: Text(
                       'Ver carrito · ' + widget.cartCount().toString(),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
                 ),
           body: ListView(
             padding: const EdgeInsets.only(bottom: 100),
             children: [
-              _NetworkHero(
-                url: merchant['image_url']?.toString(),
-                icon: Icons.storefront_rounded,
-                height: 238,
+              Stack(
+                children: [
+                  _NetworkHero(
+                    url: merchant['image_url']?.toString(),
+                    icon: Icons.storefront_rounded,
+                    height: 200,
+                  ),
+                  Positioned(
+                    left: 16,
+                    top: MediaQuery.of(context).padding.top + 8,
+                    child: _DRoundButton(
+                      icon: Icons.arrow_back_rounded,
+                      tooltip: 'Volver',
+                      onTap: () => Navigator.maybePop(context),
+                    ),
+                  ),
+                  Positioned(
+                    right: 16,
+                    top: MediaQuery.of(context).padding.top + 8,
+                    child: _DRoundButton(
+                      icon: Icons.shopping_bag_rounded,
+                      tooltip: 'Carrito',
+                      badge: widget.cartCount(),
+                      onTap: widget.cartCount() > 0 ? widget.onCart : null,
+                    ),
+                  ),
+                ],
               ),
               Container(
-                margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-                transform: Matrix4.translationValues(0, -8, 0),
-                padding: const EdgeInsets.all(14),
+                margin: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                transform: Matrix4.translationValues(0, -26, 0),
+                padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
                   color: _dSurface(context),
-                  borderRadius: BorderRadius.circular(24),
+                  borderRadius: BorderRadius.circular(22),
+                  border: Border.all(color: _dBorderColor(context)),
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x14000000),
@@ -2118,47 +2394,52 @@ class _DeliveryMerchantPageV2State
                   ],
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: SegmentedButton<int>(
-                  style: ButtonStyle(
-                    visualDensity: VisualDensity.compact,
-                    foregroundColor:
-                        WidgetStateProperty.resolveWith<Color>(
-                      (states) => states.contains(WidgetState.selected)
-                          ? _dBlue
-                          : _dText(context),
-                    ),
-                    backgroundColor:
-                        WidgetStateProperty.resolveWith<Color>(
-                      (states) => states.contains(WidgetState.selected)
-                          ? _dSoftBlue(context)
-                          : _dSurface(context),
-                    ),
-                    side: WidgetStatePropertyAll(
-                      BorderSide(color: _dBorderColor(context)),
+              Transform.translate(
+                offset: const Offset(0, -14),
+                child: Container(
+                  margin: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(color: _dBorderColor(context)),
                     ),
                   ),
-                  segments: const [
-                    ButtonSegment(
-                      value: 0,
-                      icon: Icon(Icons.restaurant_menu_rounded),
-                      label: Text('Menú'),
-                    ),
-                    ButtonSegment(
-                      value: 1,
-                      icon: Icon(Icons.rate_review_outlined),
-                      label: Text('Opiniones'),
-                    ),
-                    ButtonSegment(
-                      value: 2,
-                      icon: Icon(Icons.info_outline_rounded),
-                      label: Text('Información'),
-                    ),
-                  ],
-                  selected: {tab},
-                  onSelectionChanged: (value) =>
-                      setState(() => tab = value.first),
+                  child: Row(
+                    children: [
+                      for (final entry in const [
+                        (0, 'Menú'),
+                        (1, 'Opiniones'),
+                        (2, 'Información'),
+                      ])
+                        InkWell(
+                          onTap: () => setState(() => tab = entry.$1),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 12,
+                            ),
+                            decoration: BoxDecoration(
+                              border: Border(
+                                bottom: BorderSide(
+                                  width: 3,
+                                  color: tab == entry.$1
+                                      ? _dBrand(context)
+                                      : Colors.transparent,
+                                ),
+                              ),
+                            ),
+                            child: Text(
+                              entry.$2,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w700,
+                                color: tab == entry.$1
+                                    ? _dBrand(context)
+                                    : _dMutedText(context),
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
               ),
               const SizedBox(height: 14),
@@ -2215,7 +2496,7 @@ class _DeliveryMerchantPageV2State
                               product: product,
                               onTap: () => Navigator.push(
                                 context,
-                                MaterialPageRoute(
+                                _ProductSheetRoute(
                                   builder: (_) => _DeliveryProductPage(
                                     service: widget.service,
                                     productId: product['id'].toString(),
@@ -2320,6 +2601,162 @@ class _DeliveryMerchantPageV2State
   }
 }
 
+/// Ruta que muestra una pantalla como hoja que sube desde abajo.
+class _ProductSheetRoute<T> extends PageRouteBuilder<T> {
+  _ProductSheetRoute({required WidgetBuilder builder})
+      : super(
+          opaque: false,
+          barrierDismissible: true,
+          barrierLabel: 'Cerrar',
+          barrierColor: const Color(0x80060A18),
+          transitionDuration: const Duration(milliseconds: 280),
+          reverseTransitionDuration: const Duration(milliseconds: 220),
+          pageBuilder: (context, _, __) => Align(
+            alignment: Alignment.bottomCenter,
+            child: FractionallySizedBox(
+              heightFactor: .92,
+              widthFactor: 1,
+              child: ClipRRect(
+                borderRadius:
+                    const BorderRadius.vertical(top: Radius.circular(26)),
+                child: builder(context),
+              ),
+            ),
+          ),
+          transitionsBuilder: (context, animation, _, child) => SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 1),
+              end: Offset.zero,
+            ).animate(
+              CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+            ),
+            child: child,
+          ),
+        );
+}
+
+/// Tema común de Express Delivery: botones azules de marca, esquinas
+/// redondeadas, tarjetas con borde y campos de texto suaves.
+class _DTheme extends StatelessWidget {
+  final Widget child;
+
+  const _DTheme({required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final base = Theme.of(context);
+    final brand = _dBrand(context);
+    final radius = BorderRadius.circular(14);
+    OutlineInputBorder border(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: radius,
+          borderSide: BorderSide(color: color, width: width),
+        );
+    return Theme(
+      data: base.copyWith(
+        scaffoldBackgroundColor: _dCanvas(context),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            backgroundColor: brand,
+            foregroundColor: Colors.white,
+            disabledBackgroundColor: _dSurfaceAlt(context),
+            disabledForegroundColor: _dMutedText(context),
+            minimumSize: const Size(0, 48),
+            shape: RoundedRectangleBorder(borderRadius: radius),
+            textStyle: const TextStyle(fontWeight: FontWeight.w800),
+          ),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: _dText(context),
+            minimumSize: const Size(0, 46),
+            side: BorderSide(color: _dBorderColor(context)),
+            shape: RoundedRectangleBorder(borderRadius: radius),
+            textStyle: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+        appBarTheme: base.appBarTheme.copyWith(
+          backgroundColor: _dSurface(context),
+          foregroundColor: _dText(context),
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+        ),
+        cardTheme: CardThemeData(
+          color: _dSurface(context),
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: _dBorderColor(context)),
+          ),
+        ),
+        chipTheme: base.chipTheme.copyWith(
+          backgroundColor: _dSurface(context),
+          selectedColor: _dBrandSoft(context),
+          side: BorderSide(color: _dBorderColor(context)),
+          shape: const StadiumBorder(),
+        ),
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: _dSurface(context),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          enabledBorder: border(_dBorderColor(context)),
+          border: border(_dBorderColor(context)),
+          focusedBorder: border(brand, 1.6),
+        ),
+        dividerTheme: DividerThemeData(color: _dBorderColor(context)),
+      ),
+      child: child,
+    );
+  }
+}
+
+/// Botón redondo sobre la portada (volver, carrito).
+class _DRoundButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onTap;
+  final int badge;
+
+  const _DRoundButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.badge = 0,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: _dSurface(context),
+        borderRadius: BorderRadius.circular(14),
+        elevation: 2,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: SizedBox(
+            width: 42,
+            height: 42,
+            child: Badge(
+              isLabelVisible: badge > 0,
+              label: Text(badge.toString()),
+              child: Icon(
+                icon,
+                color: onTap == null ? _dMutedText(context) : _dText(context),
+                size: 21,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _DeliveryProductPage extends StatefulWidget {
   final ExpressService service;
   final String productId;
@@ -2351,7 +2788,10 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      _DTheme(child: Builder(builder: _buildThemed));
+
+  Widget _buildThemed(BuildContext context) {
     return FutureBuilder<Map<String, dynamic>>(
       future: widget.service.marketplaceProductDetailV2(widget.productId),
       builder: (context, snapshot) {
@@ -2389,59 +2829,85 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
 
         return Scaffold(
           backgroundColor: _dCanvas(context),
-          appBar: AppBar(
-            backgroundColor: _dSurface(context),
-            surfaceTintColor: _dSurface(context),
-            foregroundColor: _dText(context),
-            title: Text(
-              product['merchant_name']?.toString() ?? 'Producto',
-              style: TextStyle(
-                color: _dText(context),
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            actions: [
-              IconButton(
-                tooltip: 'Carrito',
-                onPressed: widget.cartCount() > 0 ? widget.onCart : null,
-                icon: Badge(
-                  isLabelVisible: widget.cartCount() > 0,
-                  label: Text(widget.cartCount().toString()),
-                  child: Container(
-                    width: 34,
-                    height: 34,
-                    decoration: BoxDecoration(
-                      color: _dSoftBlue(context),
-                      borderRadius: BorderRadius.circular(11),
+          bottomNavigationBar: SafeArea(
+            minimum: const EdgeInsets.fromLTRB(16, 10, 16, 14),
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  decoration: BoxDecoration(
+                    color: _dSurface(context),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: _dBorderColor(context)),
+                  ),
+                  child: Row(
+                    children: [
+                      _CartQtyButton(
+                        icon: Icons.remove_rounded,
+                        onTap: quantity > 1
+                            ? () => setState(() => quantity--)
+                            : () {},
+                      ),
+                      SizedBox(
+                        width: 30,
+                        child: Text(
+                          quantity.toString(),
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: _dText(context),
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                      _CartQtyButton(
+                        icon: Icons.add_rounded,
+                        onTap: () => setState(() => quantity++),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: () =>
+                        _add(product, groups, selectedOptions, base + extras),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: _dBrand(context),
+                      foregroundColor: Colors.white,
+                      minimumSize: const Size.fromHeight(50),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
                     ),
-                    child: Icon(
-                      Icons.shopping_bag_rounded,
-                      color: widget.cartCount() > 0
-                          ? _dBlue
-                          : _dMutedText(context),
-                      size: 20,
+                    child: Text(
+                      'Agregar · ' + _dMoney(total, currency),
+                      style: const TextStyle(fontWeight: FontWeight.w800),
                     ),
                   ),
                 ),
-              ),
-            ],
-          ),
-          bottomNavigationBar: SafeArea(
-            minimum: const EdgeInsets.all(14),
-            child: FilledButton(
-              onPressed: () => _add(product, groups, selectedOptions, base + extras),
-              child: Text(
-                'Agregar · ' + _dMoney(total, currency),
-              ),
+              ],
             ),
           ),
           body: ListView(
             padding: const EdgeInsets.only(bottom: 100),
             children: [
-              _NetworkHero(
-                url: product['image_url']?.toString(),
-                icon: Icons.fastfood_rounded,
-                height: 210,
+              Stack(
+                children: [
+                  _NetworkHero(
+                    url: product['image_url']?.toString(),
+                    icon: Icons.fastfood_rounded,
+                    height: 210,
+                  ),
+                  Positioned(
+                    right: 14,
+                    top: 14,
+                    child: _DRoundButton(
+                      icon: Icons.close_rounded,
+                      tooltip: 'Cerrar',
+                      onTap: () => Navigator.maybePop(context),
+                    ),
+                  ),
+                ],
               ),
               Padding(
                 padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
@@ -2493,8 +2959,8 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
                         Text(
                           _dMoney(product['effective_price'], currency),
                           style: TextStyle(
-                            color: _dBlue,
-                            fontSize: 19,
+                            color: _dText(context),
+                            fontSize: 20,
                             fontWeight: FontWeight.w900,
                           ),
                         ),
@@ -2564,52 +3030,6 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
                         prefixIcon: Icon(Icons.notes_rounded, size: 18),
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _dSurface(context),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: _dBorderColor(context)),
-                      ),
-                      child: Row(
-                        children: [
-                          Text(
-                            'Cantidad',
-                            style: TextStyle(
-                              color: _dText(context),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          const Spacer(),
-                          _CartQtyButton(
-                            icon: Icons.remove_rounded,
-                            onTap: quantity > 1
-                                ? () => setState(() => quantity--)
-                                : () {},
-                          ),
-                          Container(
-                            width: 30,
-                            alignment: Alignment.center,
-                            child: Text(
-                              quantity.toString(),
-                              style: TextStyle(
-                                color: _dText(context),
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ),
-                          _CartQtyButton(
-                            icon: Icons.add_rounded,
-                            onTap: () => setState(() => quantity++),
-                          ),
-                        ],
-                      ),
-                    ),
                     if (recommendations.isNotEmpty) ...[
                       const SizedBox(height: 20),
                       const _SectionTitle(
@@ -2626,7 +3046,7 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
                               product: recommendations[index],
                               onTap: () => Navigator.pushReplacement(
                                 context,
-                                MaterialPageRoute(
+                                _ProductSheetRoute(
                                   builder: (_) => _DeliveryProductPage(
                                     service: widget.service,
                                     productId:
@@ -2700,7 +3120,7 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Producto agregado al carrito.')),
     );
-    setState(() {});
+    Navigator.of(context).maybePop();
   }
 }
 
@@ -2740,7 +3160,10 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
       widget.items.fold<double>(0, (sum, item) => sum + item.total);
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      _DTheme(child: Builder(builder: _buildThemed));
+
+  Widget _buildThemed(BuildContext context) {
     final currency = widget.items.isEmpty
         ? 'CLP'
         : widget.items.first.product['currency_code']?.toString() ?? 'CLP';
@@ -3063,7 +3486,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                                 product: recommendations[index],
                                 onTap: () => Navigator.push(
                                   context,
-                                  MaterialPageRoute(
+                                  _ProductSheetRoute(
                                     builder: (_) => _DeliveryProductPage(
                                       service: widget.service,
                                       productId:
@@ -3406,7 +3829,10 @@ class _DeliveryCheckoutV2PageState
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      _DTheme(child: Builder(builder: _buildThemed));
+
+  Widget _buildThemed(BuildContext context) {
     final currency =
         quote?['currency_code']?.toString() ??
             zone['currency_code']?.toString() ??
@@ -3436,7 +3862,10 @@ class _DeliveryCheckoutV2PageState
         child: FilledButton(
           onPressed: placing ? null : _placeOrder,
           style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(50),
+            minimumSize: const Size.fromHeight(54),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
           ),
           child: placing
               ? const SizedBox(
@@ -4232,7 +4661,10 @@ class _DeliveryOrderTrackingPageState
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      _DTheme(child: Builder(builder: _buildThemed));
+
+  Widget _buildThemed(BuildContext context) {
     return PopScope(
       canPop: !widget.closeToRoot,
       onPopInvokedWithResult: (didPop, result) {
@@ -4303,6 +4735,15 @@ class _DeliveryOrderTrackingPageState
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.fromLTRB(14, 10, 14, 22),
                 children: [
+                  if (!done) ...[
+                    _DeliveryOrderLiveMap(
+                      merchant: merchant,
+                      order: order,
+                      driver: driver,
+                      status: status,
+                    ),
+                    const SizedBox(height: 10),
+                  ],
                   Container(
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
@@ -4358,58 +4799,92 @@ class _DeliveryOrderTrackingPageState
                             ),
                           ],
                         ),
-                        const SizedBox(height: 14),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            for (var i = 0; i < stages.length; i++)
-                              Expanded(
-                                child: Column(
-                                  children: [
-                                    AnimatedContainer(
-                                      duration:
-                                          const Duration(milliseconds: 180),
-                                      width: 26,
-                                      height: 26,
-                                      decoration: BoxDecoration(
-                                        color: status == 'cancelled'
-                                            ? _dSurfaceAlt(context)
-                                            : (i <= progress
-                                                ? _dBlue
-                                                : _dSurfaceAlt(context)),
-                                        shape: BoxShape.circle,
+                        const SizedBox(height: 16),
+                        for (var i = 0; i < stages.length; i++)
+                          IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                SizedBox(
+                                  width: 28,
+                                  child: Column(
+                                    children: [
+                                      AnimatedContainer(
+                                        duration:
+                                            const Duration(milliseconds: 180),
+                                        width: 26,
+                                        height: 26,
+                                        decoration: BoxDecoration(
+                                          color: status == 'cancelled'
+                                              ? _dSurfaceAlt(context)
+                                              : (i < progress ||
+                                                      status == 'delivered'
+                                                  ? const Color(0xFF15803D)
+                                                  : (i == progress
+                                                      ? _dBrandSoft(context)
+                                                      : _dSurfaceAlt(context))),
+                                          shape: BoxShape.circle,
+                                          border: i == progress &&
+                                                  status != 'cancelled' &&
+                                                  status != 'delivered'
+                                              ? Border.all(
+                                                  color: _dBrand(context),
+                                                  width: 2,
+                                                )
+                                              : null,
+                                        ),
+                                        child: Icon(
+                                          i < progress || status == 'delivered'
+                                              ? Icons.check_rounded
+                                              : Icons.circle_outlined,
+                                          color: (i < progress ||
+                                                      status == 'delivered') &&
+                                                  status != 'cancelled'
+                                              ? Colors.white
+                                              : (i == progress
+                                                  ? _dBrand(context)
+                                                  : _dMutedText(context)),
+                                          size: 14,
+                                        ),
                                       ),
-                                      child: Icon(
-                                        i < progress || status == 'delivered'
-                                            ? Icons.check_rounded
-                                            : Icons.circle_outlined,
-                                        color: i <= progress &&
-                                                status != 'cancelled'
-                                            ? Colors.white
-                                            : _dMutedText(context),
-                                        size: 14,
-                                      ),
+                                      if (i < stages.length - 1)
+                                        Expanded(
+                                          child: Container(
+                                            width: 2,
+                                            color: i < progress &&
+                                                    status != 'cancelled'
+                                                ? const Color(0xFF15803D)
+                                                : _dBorderColor(context),
+                                          ),
+                                        ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Padding(
+                                    padding: EdgeInsets.only(
+                                      top: 3,
+                                      bottom: i < stages.length - 1 ? 18 : 0,
                                     ),
-                                    const SizedBox(height: 4),
-                                    Text(
+                                    child: Text(
                                       stages[i],
-                                      textAlign: TextAlign.center,
                                       style: TextStyle(
                                         color: i <= progress &&
                                                 status != 'cancelled'
                                             ? _dText(context)
                                             : _dMutedText(context),
-                                        fontSize: 8.5,
+                                        fontSize: 14,
                                         fontWeight: i <= progress
                                             ? FontWeight.w800
                                             : FontWeight.w600,
                                       ),
                                     ),
-                                  ],
+                                  ),
                                 ),
-                              ),
-                          ],
-                        ),
+                              ],
+                            ),
+                          ),
                       ],
                     ),
                   ),
@@ -4419,15 +4894,6 @@ class _DeliveryOrderTrackingPageState
                       service: widget.service,
                       order: order,
                       onChanged: _reload,
-                    ),
-                  ],
-                  if (!done) ...[
-                    const SizedBox(height: 10),
-                    _DeliveryOrderLiveMap(
-                      merchant: merchant,
-                      order: order,
-                      driver: driver,
-                      status: status,
                     ),
                   ],
                   const SizedBox(height: 10),
@@ -5183,7 +5649,10 @@ class _DeliveryNotificationsPageState
   int revision = 0;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      _DTheme(child: Builder(builder: _buildThemed));
+
+  Widget _buildThemed(BuildContext context) {
     return Scaffold(
       backgroundColor: _dCanvas(context),
       appBar: AppBar(
@@ -5562,6 +6031,425 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
 
 }
 
+/// Portada del inicio: azul de marca con mensaje corto y botón.
+class _DHeroBanner extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final VoidCallback? onTap;
+
+  const _DHeroBanner({
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF01339E), Color(0xFF0A56D6)],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            right: -10,
+            bottom: -16,
+            child: Icon(
+              Icons.delivery_dining_rounded,
+              size: 118,
+              color: Colors.white.withValues(alpha: .16),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 24,
+                  height: 1.1,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                subtitle,
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: .88),
+                  fontSize: 13,
+                ),
+              ),
+              if (onTap != null) ...[
+                const SizedBox(height: 14),
+                FilledButton(
+                  onPressed: onTap,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF01339E),
+                    minimumSize: const Size(0, 40),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    'Ver restaurantes',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tarjeta grande de servicio (Restaurantes, Mercados).
+class _DServiceTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final List<Color> colors;
+  final VoidCallback onTap;
+
+  const _DServiceTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.colors,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: _dSurface(context),
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: _dBorderColor(context)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                height: 84,
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(14),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: colors,
+                  ),
+                ),
+                child: Icon(icon, color: Colors.white, size: 40),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: _dText(context),
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              Text(
+                subtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(color: _dMutedText(context), fontSize: 12),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Categoría redonda del carrusel del inicio.
+class _DCategoryCircle extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  const _DCategoryCircle({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(20),
+      onTap: onTap,
+      child: SizedBox(
+        width: 78,
+        child: Column(
+          children: [
+            Container(
+              width: 62,
+              height: 62,
+              decoration: BoxDecoration(
+                color: _dBrandSoft(context),
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Icon(icon, color: _dBrand(context), size: 28),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: _dText(context),
+                fontSize: 11.5,
+                height: 1.1,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Franja azul de Express Plus con locales de envío gratis.
+class _DPlusBanner extends StatelessWidget {
+  final List<Map<String, dynamic>> merchants;
+  final ValueChanged<Map<String, dynamic>> onMerchant;
+  final VoidCallback onMore;
+
+  const _DPlusBanner({
+    required this.merchants,
+    required this.onMerchant,
+    required this.onMore,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(16, 16, 0, 16),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(22),
+        gradient: const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF012A82), Color(0xFF01339E), Color(0xFF1D52C9)],
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFD166),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: const Text(
+                          'Express Plus',
+                          style: TextStyle(
+                            color: Color(0xFF4A3300),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      const Text(
+                        'Envío gratis y descuentos solo para ti',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 18,
+                          height: 1.2,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                FilledButton(
+                  onPressed: onMore,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xFF01339E),
+                    minimumSize: const Size(0, 40),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text(
+                    'Conocer más',
+                    style: TextStyle(fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            height: 190,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.only(right: 16),
+              itemCount: merchants.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (context, index) => _DMiniMerchantCard(
+                merchant: merchants[index],
+                onTap: () => onMerchant(merchants[index]),
+                height: 190,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tarjeta chica de local para carruseles horizontales.
+class _DMiniMerchantCard extends StatelessWidget {
+  final Map<String, dynamic> merchant;
+  final VoidCallback onTap;
+  final double height;
+
+  const _DMiniMerchantCard({
+    required this.merchant,
+    required this.onTap,
+    this.height = 206,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final currency = merchant['currency_code']?.toString() ?? 'CLP';
+    final fee = _dNumber(merchant['delivery_fee']);
+    return SizedBox(
+      width: 210,
+      height: height,
+      child: Material(
+        color: _dSurface(context),
+        borderRadius: BorderRadius.circular(18),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Stack(
+                children: [
+                  _NetworkHero(
+                    url: merchant['image_url']?.toString(),
+                    icon: Icons.storefront_rounded,
+                    height: 104,
+                  ),
+                  if (merchant['has_deals'] == true)
+                    Positioned(
+                      left: 8,
+                      top: 8,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: _dAmberSoft(context),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          'PROMO',
+                          style: TextStyle(
+                            color: _dAmber(context),
+                            fontSize: 11,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      merchant['name']?.toString() ?? 'Local',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _dText(context),
+                        fontSize: 14.5,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '★ ' +
+                          (merchant['rating'] ?? '5.0').toString() +
+                          ' · ' +
+                          (merchant['eta_min_minutes'] ?? 15).toString() +
+                          '-' +
+                          (merchant['eta_max_minutes'] ?? 40).toString() +
+                          ' min',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _dMutedText(context),
+                        fontSize: 12,
+                      ),
+                    ),
+                    Text(
+                      fee <= 0
+                          ? 'Envío según zona'
+                          : 'Envío ' + _dMoney(fee, currency),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _dMutedText(context),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _DeliverySearchBar extends StatefulWidget {
   final String hint;
   final List<Map<String, dynamic>> merchants;
@@ -5623,11 +6511,21 @@ class _DeliverySearchBarState extends State<_DeliverySearchBar> {
           onChanged: (value) => setState(() => query = value),
           decoration: InputDecoration(
             hintText: widget.hint,
-            prefixIcon: Icon(Icons.search_rounded, color: _dBlue),
+            prefixIcon: Icon(Icons.search_rounded, color: _dMutedText(context)),
             filled: true,
             fillColor: _dSurface(context),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: _dBorderColor(context)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(16),
+              borderSide: BorderSide(color: _dBrand(context), width: 1.6),
+            ),
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(18),
+              borderRadius: BorderRadius.circular(16),
               borderSide: BorderSide(color: _dBorderColor(context)),
             ),
           ),
@@ -5736,25 +6634,85 @@ class _ModifierGroup extends StatelessWidget {
             ),
           ],
           const SizedBox(height: 8),
-          ...options.map(
-            (option) => CheckboxListTile(
-              dense: true,
-              contentPadding: EdgeInsets.zero,
-              value: selected.contains(option['id']?.toString()),
-              onChanged: (_) => onToggle(option['id'].toString()),
-              title: Text(option['name']?.toString() ?? 'Opción'),
-              secondary: _dNumber(option['price_delta']) == 0
-                  ? null
-                  : Text(
-                      '+ ' + _dMoney(option['price_delta'], currency),
-                      style: TextStyle(
-                        color: _dBlue,
-                        fontWeight: FontWeight.w800,
+          ...options.map((option) {
+            final on = selected.contains(option['id']?.toString());
+            final single = max == 1;
+            final delta = _dNumber(option['price_delta']);
+            return Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Material(
+                color: on ? _dBrandSoft(context) : _dSurface(context),
+                borderRadius: BorderRadius.circular(14),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => onToggle(option['id'].toString()),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: on
+                            ? _dBrand(context)
+                            : _dBorderColor(context),
                       ),
                     ),
-              controlAffinity: ListTileControlAffinity.leading,
-            ),
-          ),
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 20,
+                          height: 20,
+                          decoration: BoxDecoration(
+                            color: on ? _dBrand(context) : Colors.transparent,
+                            shape: single ? BoxShape.circle : BoxShape.rectangle,
+                            borderRadius:
+                                single ? null : BorderRadius.circular(6),
+                            border: Border.all(
+                              color: on
+                                  ? _dBrand(context)
+                                  : _dMutedText(context),
+                              width: 2,
+                            ),
+                          ),
+                          child: on
+                              ? const Icon(
+                                  Icons.check_rounded,
+                                  size: 14,
+                                  color: Colors.white,
+                                )
+                              : null,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            option['name']?.toString() ?? 'Opción',
+                            style: TextStyle(
+                              color: _dText(context),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                        Text(
+                          delta == 0
+                              ? 'Incluido'
+                              : '+ ' + _dMoney(delta, currency),
+                          style: TextStyle(
+                            color: delta == 0
+                                ? _dMutedText(context)
+                                : _dText(context),
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
         ],
       ),
     );
@@ -6201,51 +7159,50 @@ class _MerchantProductRow extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(18),
-        child: Padding(
-          padding: const EdgeInsets.all(11),
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: _dBorderColor(context)),
+          ),
           child: Row(
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                  width: 78,
-                  height: 78,
-                  child: _NetworkHero(
-                    url: product['image_url']?.toString(),
-                    icon: Icons.fastfood_rounded,
-                    height: 78,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 11),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
                       product['name']?.toString() ?? 'Producto',
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
                         color: _dText(context),
-                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     if ((product['description']?.toString() ?? '').isNotEmpty)
-                      Text(
-                        product['description'].toString(),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: _dMutedText(context),
-                          fontSize: 11,
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: Text(
+                          product['description'].toString(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: _dMutedText(context),
+                            fontSize: 12.5,
+                            height: 1.35,
+                          ),
                         ),
                       ),
-                    const SizedBox(height: 5),
+                    const SizedBox(height: 8),
                     Row(
                       children: [
                         Text(
                           _dMoney(effective, currency),
                           style: TextStyle(
-                            color: _dBlue,
+                            color: _dText(context),
+                            fontSize: 15,
                             fontWeight: FontWeight.w900,
                           ),
                         ),
@@ -6255,8 +7212,31 @@ class _MerchantProductRow extends StatelessWidget {
                             _dMoney(regular, currency),
                             style: TextStyle(
                               color: _dMutedText(context),
-                              fontSize: 10,
+                              fontSize: 12,
                               decoration: TextDecoration.lineThrough,
+                            ),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: _dAmberSoft(context),
+                              borderRadius: BorderRadius.circular(7),
+                            ),
+                            child: Text(
+                              '-' +
+                                  (((regular - effective) / regular) * 100)
+                                      .round()
+                                      .toString() +
+                                  '%',
+                              style: TextStyle(
+                                color: _dAmber(context),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
+                              ),
                             ),
                           ),
                         ],
@@ -6265,22 +7245,44 @@ class _MerchantProductRow extends StatelessWidget {
                   ],
                 ),
               ),
-              Tooltip(
-                message: 'Ver producto',
-                child: Container(
-                  width: 32,
-                  height: 32,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: _dSoftBlue(context),
-                    borderRadius: BorderRadius.circular(10),
+              const SizedBox(width: 12),
+              Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(16),
+                    child: SizedBox(
+                      width: 88,
+                      height: 88,
+                      child: _NetworkHero(
+                        url: product['image_url']?.toString(),
+                        icon: Icons.fastfood_rounded,
+                        height: 88,
+                      ),
+                    ),
                   ),
-                  child: const Icon(
-                    Icons.chevron_right_rounded,
-                    color: _dBlue,
-                    size: 22,
+                  Positioned(
+                    right: -6,
+                    bottom: -6,
+                    child: Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        color: _dBrand(context),
+                        borderRadius: BorderRadius.circular(11),
+                        border: Border.all(
+                          color: _dSurface(context),
+                          width: 2,
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.add_rounded,
+                        color: Colors.white,
+                        size: 20,
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
             ],
           ),
@@ -6946,10 +7948,10 @@ class _CheckoutBlock extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
       decoration: BoxDecoration(
         color: _dSurface(context),
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: _dBorderColor(context)),
       ),
       child: Column(
@@ -6957,18 +7959,27 @@ class _CheckoutBlock extends StatelessWidget {
         children: [
           Row(
             children: [
-              Icon(icon, color: _dBlue, size: 20),
-              const SizedBox(width: 7),
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: _dBrandSoft(context),
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(icon, color: _dBrand(context), size: 18),
+              ),
+              const SizedBox(width: 10),
               Text(
                 title,
                 style: TextStyle(
                   color: _dText(context),
                   fontWeight: FontWeight.w900,
+                  fontSize: 15,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           child,
         ],
       ),
