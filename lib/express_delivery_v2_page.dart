@@ -1071,16 +1071,10 @@ class _DeliveryMarketsTab extends StatelessWidget {
         ),
         if (merchants.isNotEmpty) ...[
           const SizedBox(height: 14),
-          const _SectionTitle(title: 'Todos los locales'),
-          const SizedBox(height: 10),
-          ...merchants.map(
-            (merchant) => Padding(
-              padding: const EdgeInsets.only(bottom: 12),
-              child: _MerchantCard(
-                merchant: merchant,
-                onTap: () => onMerchant(merchant),
-              ),
-            ),
+          _MerchantListSection(
+            title: 'Todos los locales',
+            merchants: merchants,
+            onMerchant: onMerchant,
           ),
         ],
       ],
@@ -1863,26 +1857,19 @@ class _DeliveryCategoryPageV2State
                   ),
               ],
               const SizedBox(height: 20),
-              _SectionTitle(
-                title: 'Locales',
-                subtitle: merchants.length.toString() + ' disponibles',
-              ),
-              const SizedBox(height: 10),
-              if (merchants.isEmpty)
+              if (merchants.isEmpty) ...[
+                const _SectionTitle(title: 'Locales'),
+                const SizedBox(height: 10),
                 const _DeliveryEmpty(
                   icon: Icons.store_mall_directory_outlined,
                   title: 'Sin locales por ahora',
                   text: 'Prueba otro filtro o categoría.',
-                )
-              else
-                ...merchants.map(
-                  (merchant) => Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _MerchantCard(
-                      merchant: merchant,
-                      onTap: () => widget.onMerchant(merchant),
-                    ),
-                  ),
+                ),
+              ] else
+                _MerchantListSection(
+                  title: 'Locales',
+                  merchants: merchants,
+                  onMerchant: widget.onMerchant,
                 ),
             ],
           );
@@ -5875,6 +5862,222 @@ class _MerchantCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Fila compacta de un local: logo y nombre pequeños, para ver más locales
+/// a la vez. Alterna con [_MerchantCard] desde [_MerchantListSection].
+class _MerchantCompactRow extends StatelessWidget {
+  final Map<String, dynamic> merchant;
+  final VoidCallback onTap;
+
+  const _MerchantCompactRow({
+    required this.merchant,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final currency = merchant['currency_code']?.toString() ?? 'CLP';
+    final fee = _dNumber(merchant['delivery_fee']);
+    return Material(
+      color: _dSurface(context),
+      borderRadius: BorderRadius.circular(18),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: _dBorderColor(context)),
+          ),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: SizedBox(
+                  width: 56,
+                  height: 56,
+                  child: _NetworkHero(
+                    url: merchant['image_url']?.toString(),
+                    icon: Icons.storefront_rounded,
+                    height: 56,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            merchant['name']?.toString() ?? 'Local',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: _dText(context),
+                              fontSize: 15,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(Icons.star_rounded,
+                            size: 15, color: _dText(context)),
+                        const SizedBox(width: 2),
+                        Text(
+                          (merchant['rating'] ?? '5.0').toString(),
+                          style: TextStyle(
+                            color: _dText(context),
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      (merchant['eta_min_minutes'] ?? 15).toString() +
+                          '-' +
+                          (merchant['eta_max_minutes'] ?? 40).toString() +
+                          ' min · ' +
+                          (fee <= 0
+                              ? 'Envío según zona'
+                              : 'Envío ' + _dMoney(fee, currency)),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _dMutedText(context),
+                        fontSize: 12,
+                      ),
+                    ),
+                    if (merchant['has_deals'] == true ||
+                        merchant['plus_enabled'] == true) ...[
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: [
+                          if (merchant['has_deals'] == true)
+                            const _TinyTag(label: 'PROMO', highlighted: true),
+                          if (merchant['plus_enabled'] == true)
+                            const _MiniPill(
+                              icon: Icons.bolt_rounded,
+                              label: 'Plus',
+                              highlighted: true,
+                            ),
+                        ],
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lista de locales con selector de vista: tarjetas con foto grande o lista
+/// compacta con logo y nombre pequeños.
+class _MerchantListSection extends StatefulWidget {
+  final String title;
+  final List<Map<String, dynamic>> merchants;
+  final ValueChanged<Map<String, dynamic>> onMerchant;
+
+  const _MerchantListSection({
+    required this.title,
+    required this.merchants,
+    required this.onMerchant,
+  });
+
+  @override
+  State<_MerchantListSection> createState() => _MerchantListSectionState();
+}
+
+class _MerchantListSectionState extends State<_MerchantListSection> {
+  bool compact = false;
+
+  Widget _toggleButton(
+      IconData icon, String tooltip, bool selected, bool value) {
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => setState(() => compact = value),
+        child: Container(
+          width: 44,
+          height: 34,
+          decoration: BoxDecoration(
+            color: selected ? _dText(context) : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          alignment: Alignment.center,
+          child: Icon(
+            icon,
+            size: 19,
+            color: selected ? _dCanvas(context) : _dMutedText(context),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: _SectionTitle(
+                title: widget.title,
+                subtitle: widget.merchants.length.toString() + ' disponibles',
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: _dSurfaceAlt(context),
+                borderRadius: BorderRadius.circular(15),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _toggleButton(Icons.view_agenda_outlined,
+                      'Ver con fotos grandes', !compact, false),
+                  _toggleButton(Icons.view_list_rounded, 'Ver lista compacta',
+                      compact, true),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        ...widget.merchants.map(
+          (merchant) => Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: compact
+                ? _MerchantCompactRow(
+                    merchant: merchant,
+                    onTap: () => widget.onMerchant(merchant),
+                  )
+                : _MerchantCard(
+                    merchant: merchant,
+                    onTap: () => widget.onMerchant(merchant),
+                  ),
+          ),
+        ),
+      ],
     );
   }
 }
