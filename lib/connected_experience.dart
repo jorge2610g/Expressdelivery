@@ -1329,7 +1329,16 @@ class _CustomerShellState extends State<_CustomerShell> {
     // Taxi and Envíos enter the *same* PassengerMapHome.
     // The selected modality only changes the inline fields/labels.
     if (module == 'market') {
+      // Si se entra directo al servicio (sin pasar por el selector), la barra
+      // inferior general ya se dibujó en este mismo cuadro. Se reconstruye
+      // para ocultarla y que no se vean dos barras a la vez.
+      final needsRebuild = !passengerFlowActive;
       passengerFlowActive = true;
+      if (needsRebuild) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) setState(() {});
+        });
+      }
       return ExpressDeliveryV2Page(
         service: widget.service,
         latitude: passengerLandingLatitude,
