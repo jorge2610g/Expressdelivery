@@ -1,4 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import 'friendly_app_error.dart';
 import 'money_format.dart';
@@ -244,6 +247,31 @@ double withdrawalFee(double amount, Map<String, dynamic> s) {
   return raw > cap ? (cap < 0 ? 0 : cap) : raw;
 }
 
+/// Bancos de Bolivia que se ofrecen en el formulario. «Otro banco» deja escribir el nombre.
+const List<String> boliviaBanks = <String>[
+  'Banco Unión',
+  'Banco Nacional de Bolivia (BNB)',
+  'Banco Mercantil Santa Cruz',
+  'Banco BISA',
+  'Banco de Crédito (BCP)',
+  'Banco Económico',
+  'Banco Ganadero',
+  'Banco Fassil',
+  'Banco FIE',
+  'Banco Fortaleza',
+  'Banco Solidario (BancoSol)',
+  'Banco Prodem',
+  'Banco Ecofuturo',
+  'Banco Comunidad',
+];
+const String otherBank = 'Otro banco';
+
+/// Deja solo dígitos (se aceptan espacios y guiones al escribir).
+String? cleanAccountNumber(String raw) {
+  final digits = raw.replaceAll(RegExp(r'[\s-]'), '');
+  return RegExp(r'^[0-9]{5,20}$').hasMatch(digits) ? digits : null;
+}
+
 class _WithdrawalSheet extends StatefulWidget {
   final ExpressService service;
   final Map<String, dynamic> status;
@@ -255,47 +283,123 @@ class _WithdrawalSheet extends StatefulWidget {
 
 class _WithdrawalSheetState extends State<_WithdrawalSheet> {
   final _amount = TextEditingController();
-  final _dest = TextEditingController();
+  final _account = TextEditingController();
+  final _holder = TextEditingController();
+  final _doc = TextEditingController();
+  final _otherBank = TextEditingController();
   String _method = 'bank';
+  String? _bank;
+  String _accountType = 'ahorro';
+  Uint8List? _qrBytes;
+  String _qrExt = 'jpg';
+  String _qrType = 'image/jpeg';
   bool _busy = false;
+
+  bool get _bolivia =>
+      (widget.status['currency']?.toString() ?? '').toUpperCase() == 'BOB';
 
   @override
   void dispose() {
-    _amount.dispose();
-    _dest.dispose();
+    for (final c in [_amount, _account, _holder, _doc, _otherBank]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
   double get _value =>
       double.tryParse(_amount.text.trim().replaceAll(',', '.')) ?? 0;
 
-  Future<void> _submit() async {
+  Future<void> _pickQr() async {
+    final file = await ImagePicker().pickImage(
+      source: ImageSource.gallery,
+      maxWidth: 1600,
+      imageQuality: 90,
+    );
+    if (file == null || !mounted) return;
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    if (bytes.lengthInBytes > 5 * 1024 * 1024) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('La imagen debe pesar menos de 5 MB.')),
+      );
+      return;
+    }
+    final name = file.name.toLowerCase();
+    final ext = name.endsWith('.png')
+        ? 'png'
+        : name.endsWith('.webp')
+            ? 'webp'
+            : 'jpg';
+    setState(() {
+      _qrBytes = bytes;
+      _qrExt = ext;
+      _qrType = ext == 'png'
+          ? 'image/png'
+          : ext == 'webp'
+              ? 'image/webp'
+              : 'image/jpeg';
+    });
+  }
+
+  String? _validate() {
     final s = widget.status;
     final cur = s['currency']?.toString() ?? 'BOB';
     final v = _value;
-    String? err;
-    if (v <= 0) {
-      err = 'Escribe el monto que quieres retirar.';
-    } else if (v < _num(s['min_amount'])) {
-      err = 'El monto mínimo es ${expressMoney(s['min_amount'], cur)}.';
-    } else if (s['max_amount'] != null && v > _num(s['max_amount'])) {
-      err =
-          'El monto máximo por retiro es ${expressMoney(s['max_amount'], cur)}.';
-    } else if (v > _num(s['retirable'])) {
-      err = 'Solo puedes retirar hasta ${expressMoney(s['retirable'], cur)}.';
-    } else if (_method != 'cash' && _dest.text.trim().isEmpty) {
-      err = 'Indica la cuenta o el QR donde recibirás el dinero.';
+    if (v <= 0) return 'Escribe el monto que quieres retirar.';
+    if (v < _num(s['min_amount'])) {
+      return 'El monto mínimo es ${expressMoney(s['min_amount'], cur)}.';
     }
+    if (s['max_amount'] != null && v > _num(s['max_amount'])) {
+      return 'El monto máximo por retiro es ${expressMoney(s['max_amount'], cur)}.';
+    }
+    if (v > _num(s['retirable'])) {
+      return 'Solo puedes retirar hasta ${expressMoney(s['retirable'], cur)}.';
+    }
+    if (_method == 'qr') {
+      if (_qrBytes == null) return 'Sube la imagen de tu QR.';
+      return null;
+    }
+    final bank = _bank == otherBank ? _otherBank.text.trim() : (_bank ?? '');
+    if (bank.length < 2) return 'Elige el banco.';
+    if (cleanAccountNumber(_account.text) == null) {
+      return 'El número de cuenta debe tener solo dígitos (entre 5 y 20).';
+    }
+    if (_holder.text.trim().length < 3) {
+      return 'Escribe el nombre del titular de la cuenta.';
+    }
+    if (_doc.text.trim().length < 5) return 'Escribe el CI del titular.';
+    return null;
+  }
+
+  Future<void> _submit() async {
+    final err = _validate();
     if (err != null) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(err)));
       return;
     }
     setState(() => _busy = true);
     try {
+      final Map<String, dynamic> details;
+      if (_method == 'qr') {
+        final path =
+            await widget.service.uploadWithdrawalQr(_qrBytes!, _qrExt, _qrType);
+        details = {
+          'qr_path': path,
+          if (_holder.text.trim().isNotEmpty) 'holder_name': _holder.text.trim(),
+        };
+      } else {
+        details = {
+          'bank': _bank == otherBank ? _otherBank.text.trim() : _bank,
+          'account_type': _accountType,
+          'account_number': cleanAccountNumber(_account.text),
+          'holder_name': _holder.text.trim(),
+          'document_id': _doc.text.trim(),
+        };
+      }
       await widget.service.requestDriverWithdrawal(
-        amount: v,
+        amount: _value,
         method: _method,
-        destination: _method == 'cash' ? null : _dest.text.trim(),
+        details: details,
       );
       if (!mounted) return;
       Navigator.pop(context, true);
@@ -308,12 +412,89 @@ class _WithdrawalSheetState extends State<_WithdrawalSheet> {
       if (!mounted) return;
       setState(() => _busy = false);
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(friendlyActionError('No se pudo pedir el retiro', e)),
-        ),
+        SnackBar(content: Text(friendlyActionError('No se pudo pedir el retiro', e))),
       );
     }
   }
+
+  InputDecoration _dec(String label, {String? hint}) => InputDecoration(
+        labelText: label,
+        hintText: hint,
+        border: const OutlineInputBorder(),
+      );
+
+  Widget _bankForm() {
+    final banks = _bolivia ? <String>[...boliviaBanks, otherBank] : <String>[otherBank];
+    _bank ??= banks.first == otherBank ? otherBank : null;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      if (_bolivia)
+        DropdownButtonFormField<String>(
+          key: const ValueKey('driver-withdrawal-bank'),
+          initialValue: _bank,
+          isExpanded: true,
+          decoration: _dec('Banco'),
+          items: [
+            for (final b in banks) DropdownMenuItem(value: b, child: Text(b)),
+          ],
+          onChanged: (v) => setState(() => _bank = v),
+        ),
+      if (_bank == otherBank) ...[
+        if (_bolivia) const SizedBox(height: 12),
+        TextField(controller: _otherBank, decoration: _dec('Nombre del banco')),
+      ],
+      const SizedBox(height: 12),
+      SegmentedButton<String>(
+        segments: const [
+          ButtonSegment(value: 'ahorro', label: Text('Caja de ahorro')),
+          ButtonSegment(value: 'corriente', label: Text('Cta. corriente')),
+        ],
+        selected: {_accountType},
+        onSelectionChanged: (v) => setState(() => _accountType = v.first),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        key: const ValueKey('driver-withdrawal-account'),
+        controller: _account,
+        keyboardType: TextInputType.number,
+        decoration: _dec('Número de cuenta', hint: 'Solo números'),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _holder,
+        textCapitalization: TextCapitalization.words,
+        decoration: _dec('Nombre del titular'),
+      ),
+      const SizedBox(height: 12),
+      TextField(
+        controller: _doc,
+        decoration: _dec('CI del titular'),
+      ),
+    ]);
+  }
+
+  Widget _qrForm() => Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        OutlinedButton.icon(
+          key: const ValueKey('driver-withdrawal-qr-pick'),
+          onPressed: _pickQr,
+          icon: const Icon(Icons.qr_code_2_rounded),
+          label: Text(_qrBytes == null ? 'Subir imagen del QR' : 'Cambiar imagen'),
+        ),
+        if (_qrBytes != null) ...[
+          const SizedBox(height: 10),
+          Center(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: Image.memory(_qrBytes!, height: 180, fit: BoxFit.contain),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        TextField(
+          controller: _holder,
+          textCapitalization: TextCapitalization.words,
+          decoration: _dec('Nombre del titular (opcional)'),
+        ),
+      ]);
 
   @override
   Widget build(BuildContext context) {
@@ -322,21 +503,14 @@ class _WithdrawalSheetState extends State<_WithdrawalSheet> {
     final v = _value;
     final fee = v > 0 ? withdrawalFee(v, s) : 0.0;
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        0,
-        16,
-        16 + MediaQuery.of(context).viewInsets.bottom,
-      ),
+      padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.of(context).viewInsets.bottom),
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Retirar saldo',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
-            ),
+            const Text('Retirar saldo',
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
             const SizedBox(height: 4),
             Text(
               'Disponible: ${expressMoney(s['retirable'], cur)} · Mínimo ${expressMoney(s['min_amount'], cur)}',
@@ -346,9 +520,7 @@ class _WithdrawalSheetState extends State<_WithdrawalSheet> {
             TextField(
               key: const ValueKey('driver-withdrawal-amount'),
               controller: _amount,
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
                 labelText: 'Monto a retirar',
@@ -356,9 +528,7 @@ class _WithdrawalSheetState extends State<_WithdrawalSheet> {
                 border: const OutlineInputBorder(),
                 suffix: TextButton(
                   onPressed: () => setState(
-                    () =>
-                        _amount.text = _num(s['retirable']).toStringAsFixed(2),
-                  ),
+                      () => _amount.text = _num(s['retirable']).toStringAsFixed(2)),
                   child: const Text('Todo'),
                 ),
               ),
@@ -368,24 +538,17 @@ class _WithdrawalSheetState extends State<_WithdrawalSheet> {
               segments: const [
                 ButtonSegment(value: 'bank', label: Text('Cuenta')),
                 ButtonSegment(value: 'qr', label: Text('QR')),
-                ButtonSegment(value: 'cash', label: Text('Efectivo')),
+                // Se deja visible pero apagado: el servidor también lo rechaza.
+                ButtonSegment(value: 'cash', label: Text('Efectivo'), enabled: false),
               ],
               selected: {_method},
               onSelectionChanged: (v) => setState(() => _method = v.first),
             ),
-            if (_method != 'cash') ...[
-              const SizedBox(height: 12),
-              TextField(
-                key: const ValueKey('driver-withdrawal-destination'),
-                controller: _dest,
-                decoration: InputDecoration(
-                  labelText: _method == 'bank'
-                      ? 'Banco y número de cuenta'
-                      : 'Enlace o dato de tu QR',
-                  border: const OutlineInputBorder(),
-                ),
-              ),
-            ],
+            const SizedBox(height: 4),
+            const Text('Efectivo: no disponible por ahora.',
+                style: TextStyle(fontSize: 11, color: Color(0xFF5D6B86))),
+            const SizedBox(height: 12),
+            if (_method == 'qr') _qrForm() else _bankForm(),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
@@ -393,18 +556,12 @@ class _WithdrawalSheetState extends State<_WithdrawalSheet> {
                 border: Border.all(color: const Color(0xFFDDE6F4)),
                 borderRadius: BorderRadius.circular(12),
               ),
-              child: Column(
-                children: [
-                  _line('Monto', expressMoney(v, cur)),
-                  _line('Comisión', expressMoney(fee, cur)),
-                  const Divider(height: 14),
-                  _line(
-                    'Recibirás',
-                    expressMoney(v > 0 ? v - fee : 0, cur),
-                    bold: true,
-                  ),
-                ],
-              ),
+              child: Column(children: [
+                _line('Monto', expressMoney(v, cur)),
+                _line('Comisión', expressMoney(fee, cur)),
+                const Divider(height: 14),
+                _line('Recibirás', expressMoney(v > 0 ? v - fee : 0, cur), bold: true),
+              ]),
             ),
             const SizedBox(height: 8),
             const Text(
@@ -427,23 +584,10 @@ class _WithdrawalSheetState extends State<_WithdrawalSheet> {
   }
 
   Widget _line(String a, String b, {bool bold = false}) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 2),
-    child: Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Text(
-          a,
-          style: TextStyle(
-            fontWeight: bold ? FontWeight.w800 : FontWeight.w500,
-          ),
-        ),
-        Text(
-          b,
-          style: TextStyle(
-            fontWeight: bold ? FontWeight.w800 : FontWeight.w600,
-          ),
-        ),
-      ],
-    ),
-  );
+        padding: const EdgeInsets.symmetric(vertical: 2),
+        child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+          Text(a, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w500)),
+          Text(b, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w600)),
+        ]),
+      );
 }

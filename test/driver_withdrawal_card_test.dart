@@ -48,4 +48,18 @@ void main() {
     expect(card, contains("driverWithdrawalStatus()"));
     expect(card, contains("enabled'] != true"));
   });
+
+  test('número de cuenta: solo dígitos, entre 5 y 20, acepta espacios y guiones', () {
+    expect(cleanAccountNumber('1000 123-456'), '1000123456');
+    expect(cleanAccountNumber('12ab'), isNull);
+    expect(cleanAccountNumber('1234'), isNull);
+    expect(cleanAccountNumber('1' * 21), isNull);
+  });
+
+  test('efectivo queda visible pero apagado y se pide QR con imagen', () {
+    final card = File('lib/driver_withdrawal_card.dart').readAsStringSync();
+    expect(card, contains("value: 'cash', label: Text('Efectivo'), enabled: false"));
+    expect(card, contains('uploadWithdrawalQr'));
+    expect(boliviaBanks, contains('Banco Unión'));
+  });
 }

@@ -2933,17 +2933,32 @@ class ExpressService {
   Future<Map<String, dynamic>> requestDriverWithdrawal({
     required double amount,
     required String method,
-    String? destination,
+    required Map<String, dynamic> details,
   }) async {
-    final row = await supabase.rpc('request_wallet_withdrawal_v1', params: {
+    final row = await supabase.rpc('request_driver_withdrawal_v2', params: {
       'p_amount': amount,
       'p_method': method,
-      'p_destination': destination,
+      'p_details': details,
     });
     if (row is! Map) {
       throw StateError('No pudimos registrar el retiro. Inténtalo de nuevo.');
     }
     return Map<String, dynamic>.from(row);
+  }
+
+  /// Sube la imagen del QR de cobro a la carpeta propia del bucket privado.
+  Future<String> uploadWithdrawalQr(
+    Uint8List bytes,
+    String ext,
+    String contentType,
+  ) async {
+    final path = '$userId/${DateTime.now().millisecondsSinceEpoch}.$ext';
+    await supabase.storage.from('withdrawal-qr').uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(contentType: contentType, cacheControl: '0'),
+        );
+    return path;
   }
 
   Future<List<Map<String, dynamic>>> walletTopupRequests() async {
