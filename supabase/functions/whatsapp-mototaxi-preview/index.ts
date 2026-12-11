@@ -40,8 +40,17 @@ Deno.serve(createHandler({
       method: 'POST',
       headers: {'content-type':'application/json',authorization:'Bearer '+token},
       body: JSON.stringify({
-        messaging_product:'whatsapp', to:recipient, type:'text',
-        text:{body:'Pide tu mototaxi en Express desde este enlace de prueba:\n'+url},
+        messaging_product: 'whatsapp',
+        to: recipient,
+        type: 'interactive',
+        interactive: {
+          type: 'cta_url',
+          body: {text: 'Tu mototaxi a precio fijo en Iquique. Piloto de Express.'},
+          action: {
+            name: 'cta_url',
+            parameters: {display_text: 'Pedir mototaxi', url},
+          },
+        },
       }),
       redirect: 'error',
       signal: AbortSignal.timeout(7000),
