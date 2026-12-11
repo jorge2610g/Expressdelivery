@@ -1312,6 +1312,26 @@ class ExpressService {
     _myVehiclesMemoryAt = null;
   }
 
+  Future<Map<String, dynamic>> quoteWhatsAppPreviewFixed({
+    required double distanceKm,
+    required int durationMinutes,
+    required double latitude,
+    required double longitude,
+    required double destinationLatitude,
+    required double destinationLongitude,
+  }) async {
+    final quote = await supabase.rpc('quote_whatsapp_preview_fixed_v1',
+        params: {
+          'p_km': distanceKm,
+          'p_minutes': durationMinutes,
+          'p_lat': latitude,
+          'p_lng': longitude,
+          'p_dest_lat': destinationLatitude,
+          'p_dest_lng': destinationLongitude,
+        });
+    return Map<String, dynamic>.from(quote as Map);
+  }
+
   Future<Map<String, dynamic>?> whatsAppPreviewRide(String id) async {
     final data = await supabase
         .from('ride_requests')
@@ -1362,6 +1382,9 @@ class ExpressService {
         (!validWhatsAppRideRequestId(previewWhatsAppRequestId) ||
             runtimeChannel != 'preview' ||
             category != 'motorcycle' ||
+            pricingMode != 'fixed' ||
+            !proposedFare.isFinite ||
+            proposedFare <= 0 ||
             serviceMode != 'taxi' ||
             paymentMethod != 'cash' ||
             useWallet ||
@@ -1506,7 +1529,10 @@ class ExpressService {
       throw StateError('La sesión cambió. Vuelve a iniciar sesión.');
     }
     final row = await supabase.from('ride_requests').insert({
-      if (previewWhatsAppRequestId != null) 'id': previewWhatsAppRequestId,
+      if (previewWhatsAppRequestId != null) ...{
+        'id': previewWhatsAppRequestId,
+        'whatsapp_preview_confirmed_fare': proposedFare,
+      },
       'passenger_id': previewWhatsAppRequestId != null ? passenger : userId,
       // The existing database trigger rejects a preview row for a non-QA
       // passenger. Never derive the write channel from a mutable UI flag here.
