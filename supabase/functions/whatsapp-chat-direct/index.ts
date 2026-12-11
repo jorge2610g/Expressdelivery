@@ -21,4 +21,17 @@ async function observeDelivered(sender: string,id: string,at: number) {
   });
   if(!r.ok) throw new Error('Unavailable');
 }
-Deno.serve(createDirectWebhook({env,base,observeInbound,observeDelivered}));
+async function replyRpc(name:string,args:Record<string,unknown>) {
+  const service=env('SUPABASE_SERVICE_ROLE_KEY');
+  if(!service)throw new Error('Unavailable');
+  const r=await fetch(base+'/rest/v1/rpc/'+name,{
+    method:'POST',headers:{'Content-Type':'application/json',apikey:service,Authorization:'Bearer '+service},
+    body:JSON.stringify(args),redirect:'error',signal:AbortSignal.timeout(4000),
+  });
+  if(!r.ok)throw new Error('Reply outbox unavailable');
+  return await r.json();
+}
+const takeReply=(sender:string,eventHash:string)=>replyRpc('whatsapp_chat_preview_reply_take_v1',{p_sender:sender,p_event:eventHash});
+const settleReply=(sender:string,eventHash:string,attempt:string,httpStatus:number)=>replyRpc(
+  'whatsapp_chat_preview_reply_settle_v1',{p_sender:sender,p_event:eventHash,p_attempt:attempt,p_http_status:httpStatus});
+Deno.serve(createDirectWebhook({env,base,observeInbound,observeDelivered,takeReply,settleReply}));
