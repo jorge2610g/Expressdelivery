@@ -161,6 +161,14 @@ void walletBalanceCheckContract() {
     expect(sql, contains("'wallet_apply_amount'"));
   });
 
+  test('cupón de regalo: se acepta sin guiones y en minúsculas', () {
+    final sql = File('supabase/migrations/20261211080000_gift_coupon_code_without_dashes.sql')
+        .readAsStringSync();
+    expect(sql, contains("regexp_replace(v_code, '[^A-Z0-9]', '', 'g')"));
+    expect(sql, contains('v_candidate'));
+    expect(sql, contains("'not_gift'"));
+  });
+
   test('billetera con precio fijo y pago mixto si el saldo no alcanza', () {
     final home = File('lib/video_style_home.dart').readAsStringSync();
     final sql = File('supabase/migrations/20261211060000_wallet_fixed_price.sql')
