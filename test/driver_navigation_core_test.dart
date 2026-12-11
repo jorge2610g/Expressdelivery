@@ -105,4 +105,33 @@ void main() {
     expect(navFormatDistance(48), '50 m');
     expect(navFormatDistance(1234), '1,2 km');
   });
+
+  group('routeAhead', () {
+    final pts = [
+      LatLng(-14.0, -64.0),
+      LatLng(-14.002, -64.0),
+      LatLng(-14.004, -64.0),
+      LatLng(-14.006, -64.0),
+    ];
+
+    test('quita la franja ya recorrida y empieza en el conductor', () {
+      final r = routeAhead(pts, LatLng(-14.003, -64.0));
+      expect(r.index, 1);
+      expect(r.points.length, 3);
+      expect(r.points.first.latitude, closeTo(-14.003, 1e-6));
+      expect(r.points.last, pts.last);
+    });
+
+    test('no vuelve a un tramo anterior', () {
+      final r = routeAhead(pts, LatLng(-14.005, -64.0), fromIndex: 2);
+      expect(r.index, 2);
+      expect(r.points.length, 2);
+      expect(r.points.first.latitude, closeTo(-14.005, 1e-6));
+    });
+
+    test('si está lejos de la ruta devuelve la ruta completa', () {
+      final r = routeAhead(pts, LatLng(-14.003, -63.99));
+      expect(r.points, pts);
+    });
+  });
 }

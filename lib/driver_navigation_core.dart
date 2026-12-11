@@ -234,3 +234,36 @@ String navFormatDistance(double meters) {
   }
   return '${(meters / 1000).toStringAsFixed(1).replaceAll('.', ',')} km';
 }
+
+/// Parte de la ruta que falta por recorrer: desde la posición del conductor
+/// (proyectada sobre la ruta) hasta el final, para no dejar pintada la franja
+/// que ya quedó atrás. [fromIndex] evita volver a un tramo ya recorrido.
+/// Si el conductor está lejos de la ruta (más de [maxOffMeters]) devuelve la
+/// ruta completa. [index] es el tramo en el que va, para la siguiente llamada.
+({List<LatLng> points, int index}) routeAhead(
+  List<LatLng> points,
+  LatLng position, {
+  int fromIndex = 0,
+  double maxOffMeters = 80,
+}) {
+  if (points.length < 2) return (points: points, index: 0);
+  var best = double.infinity;
+  var bestIndex = -1;
+  late LatLng bestPoint;
+  final start = fromIndex.clamp(0, points.length - 2);
+  for (var j = start; j < points.length - 1; j++) {
+    final s = _toSegment(position, points[j], points[j + 1]);
+    if (s.meters < best) {
+      best = s.meters;
+      bestIndex = j;
+      bestPoint = s.point;
+    }
+  }
+  if (bestIndex < 0 || best > maxOffMeters) {
+    return (points: points, index: start);
+  }
+  return (
+    points: [bestPoint, ...points.sublist(bestIndex + 1)],
+    index: bestIndex,
+  );
+}
