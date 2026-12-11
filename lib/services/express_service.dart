@@ -2280,6 +2280,13 @@ class ExpressService {
         .toList();
   }
 
+  /// Pago con billetera: saldo libre del pasajero y si alcanza para esta tarifa.
+  Future<Map<String, dynamic>> passengerWalletBalance(num fare) async {
+    final row = await supabase.rpc('passenger_wallet_balance_v1',
+        params: {'p_fare': fare});
+    return row is Map ? Map<String, dynamic>.from(row) : const <String, dynamic>{};
+  }
+
   /// Pago mixto: ¿puede el pasajero usar la billetera en este viaje y cuánto?
   Future<Map<String, dynamic>> passengerMixedWalletStatus(num fare) async {
     final row = await supabase.rpc('passenger_mixed_wallet_status_v1',

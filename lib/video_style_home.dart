@@ -8647,6 +8647,23 @@ class _PassengerBottomPanel extends StatelessWidget {
   }
 
   Future<void> _choosePayment(BuildContext context) async {
+    // Billetera: el servidor revisa el saldo al pedir; aquí se muestra y se apaga la opción
+    // si no alcanza para esta tarifa (sin regla activa no cambia nada).
+    Map<String, dynamic> walletStatus = const <String, dynamic>{};
+    final walletService = data.service;
+    if (settings['allow_wallet'] == true && walletService != null) {
+      try {
+        walletStatus = await walletService
+            .passengerWalletBalance(fare)
+            .timeout(const Duration(seconds: 4));
+      } catch (_) {}
+    }
+    if (!context.mounted) return;
+    final walletChecked = walletStatus['enabled'] == true;
+    final walletEnough = walletStatus['sufficient'] != false;
+    final walletAvailable = asDouble(walletStatus['available']) ?? 0;
+    final walletCurrency =
+        walletStatus['currency']?.toString() ?? currencyCode;
     final selected = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -8797,6 +8814,13 @@ class _PassengerBottomPanel extends StatelessWidget {
                         final value = option['value']! as String;
                         final color = option['color']! as Color;
                         final selectedOption = payment == value;
+                        final walletBlocked =
+                            value == 'wallet' && walletChecked && !walletEnough;
+                        final walletSubtitle = value == 'wallet' && walletChecked
+                            ? (walletEnough
+                                ? 'Saldo ${_rideMoney(walletAvailable, walletCurrency)}'
+                                : 'Saldo insuficiente · tienes ${_rideMoney(walletAvailable, walletCurrency)}')
+                            : null;
                         return Container(
                           margin: const EdgeInsets.symmetric(vertical: 2),
                           decoration: BoxDecoration(
@@ -8821,13 +8845,29 @@ class _PassengerBottomPanel extends StatelessWidget {
                                 size: 20,
                               ),
                             ),
+                            enabled: !walletBlocked,
                             title: Text(
                               option['label']! as String,
                               style: TextStyle(
-                                color: _riderText(sheetContext),
+                                color: walletBlocked
+                                    ? _riderMuted(sheetContext)
+                                    : _riderText(sheetContext),
                                 fontWeight: FontWeight.w800,
                               ),
                             ),
+                            subtitle: walletSubtitle == null
+                                ? null
+                                : Text(
+                                    walletSubtitle,
+                                    key: const ValueKey('wallet-balance-line'),
+                                    style: TextStyle(
+                                      color: walletBlocked
+                                          ? const Color(0xFFD92D20)
+                                          : _riderMuted(sheetContext),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
                             trailing: selectedOption
                                 ? const Icon(
                                     Icons.check_rounded,
