@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  walletBalanceCheckContract();
   driverFreeCouponContract();
   mixedWalletContract();
   giftCouponClaimContract();
@@ -116,5 +117,21 @@ void giftCouponClaimContract() {
         .readAsStringSync();
     expect(sql, contains("'source', r.source"));
     expect(sql, contains("'expires_at', r.expires_at"));
+  });
+}
+
+void walletBalanceCheckContract() {
+  test('billetera: el servidor revisa el saldo y la app lo muestra', () {
+    final home = File('lib/video_style_home.dart').readAsStringSync();
+    final service = File('lib/services/express_service.dart').readAsStringSync();
+    final sql = File('supabase/migrations/20261211020000_wallet_balance_check.sql')
+        .readAsStringSync();
+    expect(service, contains("'passenger_wallet_balance_v1'"));
+    expect(home, contains("passengerWalletBalance(fare)"));
+    expect(home, contains("wallet-balance-line"));
+    expect(home, contains("value == 'wallet' && walletChecked && !walletEnough"));
+    expect(sql, contains("'wallet_balance_check_enabled'"));
+    expect(sql, contains('zzzzzzz_wallet_balance_guard'));
+    expect(sql, contains("'preview', true"));
   });
 }
