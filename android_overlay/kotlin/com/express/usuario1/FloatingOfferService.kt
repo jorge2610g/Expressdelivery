@@ -357,7 +357,7 @@ class FloatingOfferService : Service() {
     }
 
     // Una sola alerta por oferta. No suena en silencio/vibración ni con
-    // "No molestar"; se corta a los 10 s o al cerrar la tarjeta.
+    // "No molestar"; se corta a los 30 s o al cerrar la tarjeta.
     private fun startAlert(id: String, seconds: Int) {
         if (alertOfferId == id) return
         stopAlert()
@@ -370,7 +370,7 @@ class FloatingOfferService : Service() {
         val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return
         alertOfferId = id
         val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
             .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
             .build()
         // Baja la música/Bluetooth del conductor mientras suena y se la
@@ -392,7 +392,7 @@ class FloatingOfferService : Service() {
                 start()
             }
         }.getOrNull()
-        handler.postDelayed(alertStopper, minOf(seconds, 10) * 1000L)
+        handler.postDelayed(alertStopper, minOf(seconds, 30) * 1000L)
     }
 
     private fun stopAlert() {
