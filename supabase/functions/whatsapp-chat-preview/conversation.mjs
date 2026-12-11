@@ -18,8 +18,8 @@ const hello = () => replyButtons('Express Mototaxi · Prueba en Iquique',[
   ['order','Pedir mototaxi'], ['status','Ver mi viaje'],
 ]);
 const origin = () => requestPin('Comparte el punto de recogida. Si no estás allí, mueve el pin antes de enviarlo.');
-const destination = (reason='') => replyText((reason ? reason+'\n\n' : '') +
-  '📍 ¿A dónde vas? Toca 📎 (o +) → Ubicación, mueve el pin hasta tu destino y envía ese punto. No toques «Enviar mi ubicación actual».');
+const destination = (reason='') => requestPin((reason ? reason+'\n\n' : '') +
+  '📍 ¿A dónde vas? Abre el mapa, mueve el pin hasta tu destino y envía ese punto. No elijas «Enviar mi ubicación actual». Si el botón no te deja mover el pin, toca 📎 (o +) → Ubicación.');
 const fareText = amount => '$' + String(amount).replace(/\B(?=(\d{3})+(?!\d))/g,'.') + ' CLP';
 const statusText = {
   searching:'Estamos buscando un conductor de Prueba.',
@@ -128,7 +128,7 @@ export async function advance({draft, lastRide, event, now, api}) {
       return response(destination(),{step:'destination',pickup:event.pin,until:now+draftLife});
     }
     if (s.pickup.lat===event.pin.lat && s.pickup.lng===event.pin.lng) {
-      return response(destination('Ese punto es el mismo que el de recogida. Envía un pin diferente.'));
+      return response(destination('Enviaste el mismo punto de recogida. Tu recogida quedó guardada. Para enviar el destino, sigue estos pasos:'));
     }
     if (!await api.covered(event.pin)) return response(destination('Ese destino está fuera de nuestra zona de servicio. Envía otro pin.'));
     const q=await api.quote(s.pickup,event.pin);
