@@ -192,4 +192,20 @@ void walletBalanceCheckContract() {
     expect(home, contains('driver-scheduled-trip-line'));
     expect(home, contains('scheduleLabel'));
   });
+
+  test('viaje programado con precio fijo: el conductor acepta y queda asignado', () {
+    final home = File('lib/video_style_home.dart').readAsStringSync();
+    final service = File('lib/services/express_service.dart').readAsStringSync();
+    final sql = File('supabase/migrations/20261211090000_scheduled_fixed_price.sql')
+        .readAsStringSync();
+    expect(home, contains('_refreshScheduledFixedPrice'));
+    expect(home, contains('scheduledFor != null && scheduledFixedPrice'));
+    expect(service, contains("'scheduled_fixed_price_enabled_v1'"));
+    expect(sql, contains("'scheduled_fixed_price_enabled'"));
+    expect(sql, contains('zy_scheduled_fixed_price'));
+    expect(sql, contains('scheduled_published_at is null then'));
+    expect(sql, contains('r.scheduled_published_at is not null'));
+    expect(sql, contains('fixed_dispatch_advance_v1(v_id)'));
+    expect(sql, contains("'preview', true"));
+  });
 }
