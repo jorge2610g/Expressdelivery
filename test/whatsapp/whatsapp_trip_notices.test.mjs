@@ -45,3 +45,15 @@ test('el aviso de cierre contiene el botón de consulta, sin PIN',()=>{
   assert.equal(x.interactive.action.buttons[0].reply.id,'status');
   assert.doesNotMatch(x.interactive.body.text,/0123/);
 });
+
+test('el piloto continuo sigue exigiendo una ventana de WhatsApp abierta',async()=>{
+  const settings={EXPRESS_WA_DIRECT_UNTIL:'always-test-only'};
+  const pending=live(settings,{kind:'driver_arriving',deadline:now+30000});
+  assert.equal((await pending.serve(request())).status,204);
+  assert.equal(pending.calls.length,2);
+  assert.equal(pending.calls[1][1].to,target);
+  assert.equal(pending.calls[1][1].interactive.action.buttons[0].reply.id,'status');
+  const stale=live(settings,{kind:'driver_arriving',deadline:now-1});
+  assert.equal((await stale.serve(request())).status,204);
+  assert.equal(stale.calls.length,1);
+});
