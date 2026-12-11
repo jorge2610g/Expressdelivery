@@ -466,10 +466,16 @@ Future<void> _showForegroundSystemNotification(
     await _ensureLocalNotificationsReady();
 
     final notification = message.notification;
-    final title = notification?.title ?? 'Express';
-    final body = notification?.body ??
-        message.data['body']?.toString() ??
-        'Tienes una nueva actualización.';
+    final dataBody = message.data['body']?.toString().trim() ?? '';
+    final dataTitle = message.data['title']?.toString().trim() ?? '';
+    // Mensajes de datos sin texto (p. ej. señalización de llamadas del SDK de
+    // voz o pings internos) no deben mostrarse como un aviso genérico vacío.
+    if ((notification?.body ?? '').trim().isEmpty && dataBody.isEmpty) {
+      return;
+    }
+    final title = notification?.title ??
+        (dataTitle.isNotEmpty ? dataTitle : 'Express');
+    final body = notification?.body ?? dataBody;
 
     final details = NotificationDetails(
       android: AndroidNotificationDetails(
