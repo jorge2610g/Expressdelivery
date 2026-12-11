@@ -30,8 +30,8 @@ test('two pins, fixed quote, explicit confirmation, and status on request',async
   const ask=await h.work({button:'order'});
   assert.equal(ask.reply.interactive.type,'location_request_message');
   const dest=await h.work({pin:from});
-  assert.equal(dest.reply.type,'text');
-  assert.match(dest.reply.text.body,/mueve el pin hasta tu destino/);
+  assert.equal(dest.reply.interactive.type,'location_request_message');
+  assert.match(dest.reply.interactive.body.text,/mueve el pin hasta tu destino/);
   const offer=await h.work({pin:to});
   assert.match(offer.reply.interactive.body.text,/1\.600 CLP/);
   assert.deepEqual(buttonIds(offer.reply),['yes:sample1','edit:sample1','cancel:sample1']);
@@ -60,7 +60,7 @@ test('nonfixed quote and bad coverage stop; cancellation makes no booking',async
   await h.work({button:'order'});
   assert.match((await h.work({pin:{lat:21,lng:-70}})).reply.interactive.body.text,/fuera/);
   await h.work({pin:from});
-  assert.match((await h.work({pin:to})).reply.text.body,/No hay una tarifa fija/);
+  assert.match((await h.work({pin:to})).reply.interactive.body.text,/No hay una tarifa fija/);
   assert.equal((await h.work({text:'cancelar'})).draft,null);
   assert.equal(h.confirmCount,0);
 });
@@ -70,7 +70,7 @@ test('price change requires fresh confirmation',async()=>{
   await quote(h);
   const next=await h.work({button:'yes:sample1'});
   assert.equal(next.draft.step,'destination');
-  assert.match(next.reply.text.body,/no se pidió/);
+  assert.match(next.reply.interactive.body.text,/no se pidió/);
   await h.work({button:'yes:sample1'});
   assert.equal(confirms,1);
 });
@@ -78,12 +78,13 @@ test('price change requires fresh confirmation',async()=>{
 test('repeated or uncovered destination cannot quote; a valid pin can',async()=>{
   const h=harness();
   await h.work({button:'order'});await h.work({pin:from});
-  for(const [pin,reason] of [[{...from,label:'Otro nombre'},/mismo que el de recogida/],[{lat:21,lng:-70},/fuera de nuestra zona/]]){
+  for(const [pin,reason] of [[{...from,label:'Otro nombre'},/Enviaste el mismo punto de recogida/],[{lat:21,lng:-70},/fuera de nuestra zona/]]){
     const result=await h.work({pin});
     assert.equal(result.draft.step,'destination');
     assert.deepEqual(result.draft.pickup,from);
-    assert.equal(result.reply.type,'text');
-    assert.match(result.reply.text.body,reason);
+    assert.equal(result.reply.interactive.type,'location_request_message');
+    assert.match(result.reply.interactive.body.text,reason);
+    assert.match(result.reply.interactive.body.text,/mueve el pin hasta tu destino/);
   }
   assert.equal(h.quoteCount,0);
   assert.equal(h.confirmCount,0);
