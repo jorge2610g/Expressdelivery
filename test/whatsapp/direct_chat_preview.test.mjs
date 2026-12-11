@@ -140,3 +140,19 @@ test('solo se toma el acuse entregado/ leído del destinatario y número autoriz
   assert.equal((await webhook(post(ev))).status,200);
   assert.deepEqual(receipts,[[target,'wamid.delivery',now/1000]]);
 });
+
+
+test('un piloto sin vencimiento explícito sigue limitado a un solo pasajero y puede apagarse',async()=>{
+  const standing={EXPRESS_WA_DIRECT_UNTIL:'always-test-only'};
+  const {webhook,calls}=fixture(standing);
+  assert.equal((await webhook(post(payload([{...text,from:'59199999999'}])))).status,200);
+  assert.equal(calls.length,0);
+  assert.equal((await webhook(post(payload()))).status,200);
+  assert.equal(JSON.parse(calls[1][1].body).to,target);
+  for(const over of [{EXPRESS_WA_DIRECT_ENABLED:'false'},{EXPRESS_WA_CHAT_ENABLED:'false'},{EXPRESS_WA_CHAT_TEST_PHONE:''}]){
+    const off=fixture({...standing,...over});
+    assert.equal((await off.webhook(post(payload()))).status,503);
+    assert.equal(off.calls.length,0);
+  }
+  assert.equal((await fixture({EXPRESS_WA_DIRECT_UNTIL:'always'}).webhook(post(payload()))).status,503);
+});
