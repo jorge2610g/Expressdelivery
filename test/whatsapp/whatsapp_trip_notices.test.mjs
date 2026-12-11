@@ -67,3 +67,15 @@ test('solo el aviso de conductor en camino admite el enlace de seguimiento firma
   assert.doesNotMatch(messageFor({kind:'driver_arriving',share_token:'https://invalid.test'}).interactive.body.text,/https:/);
   assert.doesNotMatch(messageFor({kind:'completed',share_token:token}).text.body,/trip_share/);
 });
+
+test('un conductor reasignado reemplaza los datos anteriores y conserva el mapa sin PIN',()=>{
+  const token='ab'.repeat(32);
+  const item=messageFor({kind:'driver_reassigned',name:'Nuevo conductor',
+    vehicle:{brand:'Honda',model:'Wave',color:'Rojo'},plate:'ABC123',share_token:token,pin:'4321'});
+  assert.match(item.interactive.body.text,/Cambió tu conductor.*Nuevo conductor/);
+  assert.match(item.interactive.body.text,/Honda Wave.*Rojo.*ABC123/);
+  assert.doesNotMatch(item.interactive.body.text,/4321/);
+  assert.ok(item.interactive.body.text.endsWith('https://expressviajes.online/?trip_share='+token));
+  assert.equal(item.interactive.action.buttons[0].reply.id,'status');
+  assert.doesNotMatch(messageFor({kind:'driver_reassigned',share_token:'https://example.invalid'}).interactive.body.text,/https:/);
+});
