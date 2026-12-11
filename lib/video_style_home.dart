@@ -10446,6 +10446,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
         walletPaid > 0 &&
         passengerDue != null &&
         passengerDue > 0;
+    // Pago completo con billetera Express: el pasajero no paga nada en mano.
+    final fullWallet = !isParcel && payment == 'wallet' && !freeByCoupon;
+    final walletAmount = passengerDue != null && passengerDue > 0 ? passengerDue : fare;
     // Envío pedido por un restaurante: el cobro depende de si es «cobrar» o «solo entregar».
     final cash = isParcel ? MerchantCourierCash.fromRide(ride, fee: fare) : null;
     final cashChange = cash?.change;
@@ -10457,6 +10460,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final cashBig = cash == null
         ? (freeByCoupon
             ? (couponCredit > 0 ? 'Viaje gratis' : 'Ya está pagado')
+            : fullWallet ? 'Ya está pagado'
             : partWallet ? _rideMoney(passengerDue, currency) : fareLabel)
         : cash.isCollect
             ? _rideMoney(cash.total, currency)
@@ -10507,7 +10511,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 children: [
                   Text(
                     cashLabel ??
-                    (freeByCoupon ? 'NO COBRAR AL PASAJERO' :
+                    (freeByCoupon || fullWallet ? 'NO COBRAR AL PASAJERO' :
                     isCash ? 'MONTO A COBRAR EN EFECTIVO'
                         : isDriverQr ? 'MONTO RECIBIDO POR QR'
                         : isParcel ? 'IMPORTE DEL ENVÍO' : 'IMPORTE DEL VIAJE'),
@@ -10556,6 +10560,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
                             : 'Pagó todo con su billetera Express: '
                                 '${_rideMoney(walletPaid, currency)} se acreditan en tu billetera. '
                                 'No recibas dinero del pasajero.')
+                        : fullWallet
+                        ? 'Pagó con su billetera Express: ${_rideMoney(walletAmount, currency)} '
+                            'se descuentan de su saldo y se acreditan en tu billetera. '
+                            'No recibas dinero del pasajero.'
                         : partWallet
                         ? 'Tarifa ${_rideMoney(passengerDue + walletPaid + couponCredit, currency)}: '
                             '${_rideMoney(walletPaid, currency)} ya los pagó con su billetera Express '
@@ -23051,6 +23059,21 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                         style: TextStyle(
                           color: _riderMuted(context),
                           fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  if (!isParcel && ride['payment_method'] == 'wallet' &&
+                      promotionCredit <= 0 && walletPaid <= 0)
+                    Padding(
+                      key: const ValueKey('driver-wallet-full-line'),
+                      padding: const EdgeInsets.only(top: 9),
+                      child: Text(
+                        'Pago con billetera Express: no cobres al pasajero. '
+                        '${_rideMoney(passengerDue != null && passengerDue > 0 ? passengerDue : fare ?? 0, currency)} se acreditan en tu billetera al terminar.',
+                        style: TextStyle(
+                          color: _riderMuted(context),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),

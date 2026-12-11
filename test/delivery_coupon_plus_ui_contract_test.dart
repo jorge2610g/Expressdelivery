@@ -3,6 +3,12 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('conductor: pago completo con billetera dice no cobrar al pasajero', () {
+    final home = File('lib/video_style_home.dart').readAsStringSync();
+    expect(home, contains("final fullWallet = !isParcel && payment == 'wallet' && !freeByCoupon;"));
+    expect(home, contains("'Pagó con su billetera Express: "));
+    expect(home, contains('driver-wallet-full-line'));
+  });
   walletBalanceCheckContract();
   driverFreeCouponContract();
   mixedWalletContract();
