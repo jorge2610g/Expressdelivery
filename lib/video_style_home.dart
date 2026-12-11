@@ -8654,7 +8654,7 @@ class _PassengerBottomPanel extends StatelessWidget {
     if (settings['allow_wallet'] == true && walletService != null) {
       try {
         walletStatus = await walletService
-            .passengerWalletBalance(fare)
+            .passengerWalletBalance(fare, zoneId: zoneId)
             .timeout(const Duration(seconds: 4));
       } catch (_) {}
     }
@@ -17736,6 +17736,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
                     _MixedWalletToggle(
                       key: const ValueKey('mixed-wallet-toggle'),
                       service: service!,
+                      zoneId: zoneId,
                       fare: fare,
                       currency: currencyCode,
                       value: useWalletMixed,
@@ -26102,12 +26103,14 @@ class _MixedWalletToggle extends StatefulWidget {
   const _MixedWalletToggle({
     super.key,
     required this.service,
+    this.zoneId,
     required this.fare,
     required this.currency,
     required this.value,
     required this.onChanged,
   });
 
+  final String? zoneId;
   final ExpressService service;
   final num fare;
   final String currency;
@@ -26131,14 +26134,14 @@ class _MixedWalletToggleState extends State<_MixedWalletToggle> {
   @override
   void didUpdateWidget(covariant _MixedWalletToggle old) {
     super.didUpdateWidget(old);
-    if (old.fare != widget.fare) unawaited(_load());
+    if (old.fare != widget.fare || old.zoneId != widget.zoneId) unawaited(_load());
   }
 
   Future<void> _load() async {
     final epoch = ++_epoch;
     var apply = 0.0;
     try {
-      final status = await widget.service.passengerMixedWalletStatus(widget.fare);
+      final status = await widget.service.passengerMixedWalletStatus(widget.fare, zoneId: widget.zoneId);
       if (status['enabled'] == true) {
         apply = asDouble(status['apply']) ?? 0;
       }
