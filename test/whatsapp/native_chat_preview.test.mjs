@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {advance} from '../../supabase/functions/whatsapp-chat-preview/conversation.mjs';
+const from={lat:-20.24,lng:-70.13},to={lat:-20.25,lng:-70.14};
+const start=1000000000;
+function harness(extra={}) {
+  let draft=null,ride=null,now=start,confirmed=0,quoteCount=0,statuses=0;
+  return {delay(n){now+=n}, get confirmCount(){return confirmed},get quoteCount(){return quoteCount},get statusCount(){return statuses},
+    async work(event){
+      const next=await advance({draft,lastRide:ride,event,now,api:{
+        covered:async p=>p.lat<0,
+        quote:async(p,d)=>{quoteCount++;return {id:'sample'+quoteCount,amount:1600,currency:'CLP',mode:'fixed',pickup:p,destination:d}},
+        confirm:async()=>{confirmed++;return {state:'created',id:'ride1'}},
+        status:async()=>{statuses++;return 'driver_arriving'},
+        ...extra,
+      }});
+      draft=next.draft;ride=next.ride;return next;
+    },
+  };
+}
+const buttonIds=(message)=>message.interactive.action.buttons.map(b=>b.reply.id);
+async function quote(h) {
+  await h.work({button:'order'});
+  await h.work({pin:from});
+  return await h.work({pin:to});
+}
+test('two pins, fixed quote, explicit confirmation, and status on request',async()=>{
+  const h=harness();const hi=await h.work({text:'Hola'});
+  assert.deepEqual(buttonIds(hi.reply),['order','status']);
+  const ask=await h.work({button:'order'});
+  assert.equal(ask.reply.interactive.type,'location_request_message');
+  assert.match((await h.work({pin:from})).reply.interactive.body.text,/destino/);
+  const offer=await h.work({pin:to});
+  assert.match(offer.reply.interactive.body.text,/1\.600 CLP/);
+  assert.deepEqual(buttonIds(offer.reply),['yes:sample1','edit:sample1','cancel:sample1']);
+  assert.equal(h.confirmCount,0);
+  assert.equal((await h.work({button:'yes:sample1'})).ride,'ride1');
+  await h.work({button:'yes:sample1'});
+  assert.equal(h.confirmCount,1);
+  assert.equal(h.statusCount,0);
+  assert.match((await h.work({text:'Ver mi viaje'})).reply.text.body,/recogida/);
+  assert.equal(h.statusCount,1);
+});
+test('stale, expired and edited confirmation cannot dispatch',async()=>{
+  const h=harness();await quote(h);
+  h.delay(121000);
+  await h.work({button:'yes:sample1'});
+  assert.equal(h.confirmCount,0);
+  await h.work({pin:to});
+  await h.work({button:'yes:sample1'});
+  assert.equal(h.confirmCount,0);
+  await h.work({button:'edit:sample2'});
+  await h.work({pin:{lat:-20.24,lng:-70.16}});
+  assert.equal((await h.work({button:'yes:sample3'})).ride,'ride1');
+});
+test('nonfixed quote and bad coverage stop; cancellation makes no booking',async()=>{
+  const h=harness({quote:async()=>({id:'bad',mode:'offer',currency:'CLP',amount:1})});
+  await h.work({button:'order'});
+  assert.match((await h.work({pin:{lat:21,lng:-70}})).reply.interactive.body.text,/fuera/);
+  await h.work({pin:from});
+  assert.match((await h.work({pin:to})).reply.interactive.body.text,/No hay una tarifa fija/);
+  assert.equal((await h.work({text:'cancelar'})).draft,null);
+  assert.equal(h.confirmCount,0);
+});
+test('price change requires fresh confirmation',async()=>{
+  let confirms=0;
+  const h=harness({confirm:async()=>{confirms++;return {state:'price_changed'}}});
+  await quote(h);
+  const next=await h.work({button:'yes:sample1'});
+  assert.equal(next.draft.step,'destination');
+  assert.match(next.reply.interactive.body.text,/no se pidió/);
+  await h.work({button:'yes:sample1'});
+  assert.equal(confirms,1);
+});

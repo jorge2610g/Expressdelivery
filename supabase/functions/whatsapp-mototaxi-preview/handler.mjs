@@ -13,7 +13,7 @@ async function verified(raw, signature, secret) {
   return crypto.subtle.verify('HMAC', key, digest, raw);
 }
 
-export function createHandler({env, forward, claim, send, now = Date.now}) {
+export function createHandler({env, forward, claim, send, conversation, now = Date.now}) {
   return async request => {
     if (request.method === 'GET') {
       const query = new URL(request.url).searchParams;
@@ -59,11 +59,31 @@ export function createHandler({env, forward, claim, send, now = Date.now}) {
           const age = now() / 1000 - Number(message?.timestamp);
           const phrase = typeof message?.text?.body === 'string'
             ? message.text.body.trim().toLowerCase() : '';
-          if (message?.from !== recipient || message.type !== 'text' ||
-              !['hola', 'pedir mototaxi'].includes(phrase) ||
+          if (message?.from !== recipient ||
               !Number.isFinite(age) || age < -30 || age > 300 ||
               typeof message.id !== 'string' || !message.id.startsWith('wamid.') ||
               message.id.length > 512) continue;
+          if (env('EXPRESS_WA_RIDE_NATIVE_CHAT') === 'true') {
+            if (!conversation) return new Response(null,{status:503});
+            const item={sender:recipient,id:message.id,receivedAt:message.timestamp};
+            if (message.type==='text' && phrase) item.text=phrase.slice(0,140);
+            else if (message.type==='location' && message.location) {
+              const label=message.location.address ?? message.location.name;
+              item.pin={lat:message.location.latitude,lng:message.location.longitude,
+                label:typeof label==='string'?label.slice(0,120):undefined};
+            } else if (message.type==='interactive' && message.interactive?.type==='button_reply' &&
+                typeof message.interactive?.button_reply?.id==='string') {
+              item.button=message.interactive.button_reply.id.slice(0,90);
+            } else continue;
+            let reply;
+            try {reply=await conversation(item);}
+            catch {return new Response(null,{status:503});}
+            if (!reply) continue;
+            try {await send({token,recipient,reply});}
+            catch {console.error('WA_CHAT_PILOT_REPLY_UNCONFIRMED');}
+            continue;
+          }
+          if (message.type !== 'text' || !['hola','pedir mototaxi'].includes(phrase)) continue;
           const eventHash = Array.from(new Uint8Array(await crypto.subtle.digest(
             'SHA-256', encoder.encode(message.id),
           )), x => x.toString(16).padStart(2, '0')).join('');

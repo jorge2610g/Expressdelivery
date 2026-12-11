@@ -35,13 +35,36 @@ Deno.serve(createHandler({
     if (!Array.isArray(rows)) throw new Error('invalid claim response');
     return rows.length === 1;
   },
-  async send({token,recipient,url}: {token:string;recipient:string;url:string}) {
+  async conversation(event: Record<string,unknown>) {
+    const relay = Deno.env.get('EXPRESS_WA_CHAT_RELAY_SECRET');
+    if (!relay) throw new Error('preview chat relay inactive');
+    const body = JSON.stringify(event);
+    const encoder = new TextEncoder();
+    const key = await crypto.subtle.importKey('raw',encoder.encode(relay),{name:'HMAC',hash:'SHA-256'},false,['sign']);
+    const signature = Array.from(new Uint8Array(await crypto.subtle.sign('HMAC',key,encoder.encode(body))),
+      x=>x.toString(16).padStart(2,'0')).join('');
+    const resp = await fetch('https://zgpijrznvaskgcmauwxx.supabase.co/functions/v1/whatsapp-chat-preview',{
+      method:'POST',headers:{'content-type':'application/json','X-Express-Chat-Signature':signature},
+      body,redirect:'error',signal:AbortSignal.timeout(19000),
+    });
+    if (!resp.ok) throw new Error('preview chat unavailable');
+    const data = await resp.json();
+    return ['interactive','text'].includes(data?.reply?.type) ? data.reply : undefined;
+  },
+  async send({token,recipient,url,reply}: {token:string;recipient:string;url?:string;reply?:Record<string,unknown>}) {
     const response = await fetch('https://graph.facebook.com/v26.0/1582254808296363/messages', {
       method: 'POST',
       headers: {'content-type':'application/json',authorization:'Bearer '+token},
       body: JSON.stringify({
-        messaging_product:'whatsapp', to:recipient, type:'text',
-        text:{body:'Pide tu mototaxi en Express desde este enlace de prueba:\n'+url},
+        ...(reply ?? {
+          type: 'interactive',
+          interactive: {
+            type: 'cta_url',
+            body:{text:'Tu mototaxi a precio fijo en Iquique. Piloto de Express.'},
+            action:{name:'cta_url',parameters:{display_text:'Pedir mototaxi',url}},
+          },
+        }),
+        messaging_product:'whatsapp', to:recipient,
       }),
       redirect: 'error',
       signal: AbortSignal.timeout(7000),
