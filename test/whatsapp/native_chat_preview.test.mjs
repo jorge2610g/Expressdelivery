@@ -93,3 +93,27 @@ test('repeated or uncovered destination cannot quote; a valid pin can',async()=>
   assert.equal(h.quoteCount,1);
   assert.equal(h.confirmCount,0);
 });
+
+
+test('Ver mi viaje reconoce conductor asignado y ofrece cancelar en simulación',async()=>{
+  const h=harness({status:async()=> 'driver_assigned',cancel:async()=>({state:'quote',amount:0})});
+  const offer=await quote(h);
+  await h.work({button:buttonIds(offer.reply)[0]});
+  const info=await h.work({text:'Ver mi viaje'});
+  assert.match(info.reply.interactive.body.text,/aceptó el viaje/);
+  assert.deepEqual(buttonIds(info.reply),['cquote:ride1']);
+});
+test('GPS casi igual se queda en destino, sin cotizar ni despachar',async()=>{
+  const h=harness(); await h.work({button:'order'});await h.work({pin:from});
+  const close=await h.work({pin:{lat:from.lat+0.00005,lng:from.lng+0.00002}});
+  assert.equal(close.draft.step,'destination');assert.match(close.reply.text.body,/uno muy cercano/);
+  assert.equal(h.quoteCount,0);assert.equal(h.confirmCount,0);
+  const distinct=await h.work({pin:{lat:from.lat+0.0002,lng:from.lng}});
+  assert.equal(distinct.draft.step,'confirm');assert.equal(h.quoteCount,1);
+});
+test('si el simulador está desactivado cancelar no devuelve al menú ni cobra',async()=>{
+  const h=harness();const offer=await quote(h);await h.work({button:buttonIds(offer.reply)[0]});
+  const result=await h.work({text:'Cancelar viaje'});
+  assert.match(result.reply.interactive.body.text,/Tu viaje no se canceló/);
+  assert.deepEqual(buttonIds(result.reply),['status']);
+});
