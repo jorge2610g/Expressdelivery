@@ -19036,6 +19036,16 @@ class _RideListCardState extends State<_RideListCard>
                             'No se pudo calcular la tarifa · Reintentar'),
                       ),
                     ),
+                  if (p.service != null &&
+                      p.payment == 'wallet' &&
+                      p.serviceType != 'delivery')
+                    _WalletPaymentSummary(
+                      key: const ValueKey('wallet-payment-summary-v2'),
+                      service: p.service!,
+                      zoneId: p.zoneId,
+                      fare: p.fare,
+                      currency: p.currencyCode,
+                    ),
                   SizeTransition(
                     sizeFactor: _curve,
                     axisAlignment: -1,
@@ -26374,17 +26384,19 @@ class _WalletPaymentSummaryState extends State<_WalletPaymentSummary> {
     if (!_ready) return const SizedBox.shrink();
     final currency = _currency ?? widget.currency;
     final fare = widget.fare.toDouble();
-    final String text;
+    final lines = <(String, String)>[];
     var warning = false;
     if (_available >= fare) {
-      text = 'Se descuentan ${_rideMoney(fare, currency)} de tu billetera. '
-          'No pagas nada al conductor.';
+      lines.add(('Total del viaje', _rideMoney(fare, currency)));
+      lines.add(('Se descuenta de tu billetera', '- ${_rideMoney(fare, currency)}'));
+      lines.add(('Pagas al conductor', _rideMoney(0, currency)));
     } else if (_mixed && _available > 0) {
-      text = 'Se descuentan ${_rideMoney(_available, currency)} de tu billetera. '
-          'Pagas ${_rideMoney(fare - _available, currency)} al conductor.';
+      lines.add(('Total del viaje', _rideMoney(fare, currency)));
+      lines.add(('Se descuenta de tu billetera', '- ${_rideMoney(_available, currency)}'));
+      lines.add(('Pagas al conductor', _rideMoney(fare - _available, currency)));
     } else {
       warning = true;
-      text = 'Saldo insuficiente · tienes ${_rideMoney(_available, currency)}.';
+      lines.add(('Saldo insuficiente', 'tienes ${_rideMoney(_available, currency)}'));
     }
     final color = warning ? const Color(0xFFD92D20) : const Color(0xFF7A2CF3);
     return Padding(
@@ -26397,18 +26409,44 @@ class _WalletPaymentSummaryState extends State<_WalletPaymentSummary> {
           borderRadius: BorderRadius.circular(14),
         ),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(Icons.account_balance_wallet_rounded, color: color, size: 18),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(
-                text,
-                key: const ValueKey('wallet-payment-summary-text'),
-                style: TextStyle(
-                  color: color,
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                ),
+              key: const ValueKey('wallet-payment-summary-text'),
+              child: Column(
+                children: [
+                  for (var i = 0; i < lines.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 1.5),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              lines[i].$1,
+                              style: TextStyle(
+                                color: color,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            lines[i].$2,
+                            style: TextStyle(
+                              color: color,
+                              fontSize: 13,
+                              fontWeight: i == lines.length - 1
+                                  ? FontWeight.w900
+                                  : FontWeight.w700,
+                              fontFeatures: const [FontFeature.tabularFigures()],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
               ),
             ),
           ],

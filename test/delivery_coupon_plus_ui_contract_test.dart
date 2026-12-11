@@ -145,8 +145,10 @@ void walletBalanceCheckContract() {
     final home = File('lib/video_style_home.dart').readAsStringSync();
     expect(home, contains('class _WalletPaymentSummary'));
     expect(home, contains("wallet-payment-summary"));
-    expect(home, contains('No pagas nada al conductor'));
-    expect(home, contains('al conductor.'));
+    expect(home, contains("wallet-payment-summary-v2"));
+    expect(home, contains("Pagas al conductor"));
+    expect(home, contains('Total del viaje'));
+    expect(home, contains('Se descuenta de tu billetera'));
   });
 
   test('conductor: ve la billetera y el cobro antes de aceptar y durante el viaje', () {
