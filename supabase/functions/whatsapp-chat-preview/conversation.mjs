@@ -14,6 +14,14 @@ export function requestPin(text) {
 const validPin = p => typeof p?.lat === 'number' && typeof p?.lng === 'number' &&
   Number.isFinite(p.lat) && Number.isFinite(p.lng) &&
   Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180;
+// GPS jitter can make the current-location pin arrive a few meters away from pickup.
+const samePlace = (a,b) => {
+  if (!validPin(a) || !validPin(b)) return false;
+  const rad=Math.PI/180;
+  const lat=(b.lat-a.lat)*rad, lng=(b.lng-a.lng)*rad;
+  const hav=Math.sin(lat/2)**2+Math.cos(a.lat*rad)*Math.cos(b.lat*rad)*Math.sin(lng/2)**2;
+  return 12_742_000*Math.asin(Math.sqrt(Math.min(1,hav)))<=15;
+};
 const hello = () => replyButtons('Express Mototaxi · Prueba en Iquique',[
   ['order','Pedir mototaxi'], ['status','Ver mi viaje'],
 ]);
@@ -24,6 +32,7 @@ const fareText = amount => '$' + String(amount).replace(/\B(?=(\d{3})+(?!\d))/g,
 const statusText = {
   searching:'Estamos buscando un conductor de Prueba.',
   assigned:'Un conductor de Prueba aceptó el viaje.',
+  driver_assigned:'Un conductor de Prueba aceptó el viaje.',
   driver_arriving:'Tu conductor de Prueba va hacia el punto de recogida.',
   driver_waiting:'Tu conductor de Prueba está esperando en el punto de recogida.',
   in_progress:'El viaje de Prueba está en curso.',
@@ -56,13 +65,16 @@ export async function advance({draft, lastRide, event, now, api}) {
     if (!lastRide) return response(replyText('Todavía no tienes un viaje pedido por este chat.'));
     const status = await api.status(lastRide);
     const label=statusText[status] ?? 'No hay un estado disponible para ese viaje.';
-    if (api.cancel && ['searching','assigned','driver_arriving'].includes(status)) {
+    if (api.cancel && ['searching','assigned','driver_assigned','driver_arriving'].includes(status)) {
       const q=await api.cancel(lastRide,null);
       if(q?.state==='quote')return response(replyButtons(label,[['cquote:'+lastRide,'Cancelar viaje']]));
     }
     return response(replyText(label));
   }
   if (button==='keep') return response(statusButton('Sigues con tu viaje. No se canceló ni se generó ningún cargo.'));
+  if (!api.cancel && (text==='cancelar viaje'||(typeof button==='string'&&/^(cquote|cx0|cx2):/.test(button)))) {
+    return response(statusButton('La cancelación por WhatsApp no está disponible ahora. Tu viaje no se canceló ni se hizo ningún cobro.'));
+  }
   if (api.cancel && ((typeof button==='string'&&/^(cquote|cx0|cx2):/.test(button))||text==='cancelar viaje')) {
     const [operation,id]=text==='cancelar viaje'&&!button?['cquote',lastRide]:button.split(':');
     if (!lastRide || id!==lastRide) return response(statusButton('Ese botón no corresponde a tu viaje actual.'));
@@ -127,8 +139,8 @@ export async function advance({draft, lastRide, event, now, api}) {
       if (!await api.covered(event.pin)) return response(requestPin('Ese origen queda fuera de Iquique. Envía otro pin.'));
       return response(destination(),{step:'destination',pickup:event.pin,until:now+draftLife});
     }
-    if (s.pickup.lat===event.pin.lat && s.pickup.lng===event.pin.lng) {
-      return response(destination('Enviaste el mismo punto de recogida. Tu recogida quedó guardada. Para enviar el destino, sigue estos pasos:'));
+    if (samePlace(s.pickup,event.pin)) {
+      return response(destination('Enviaste el mismo punto de recogida o uno muy cercano. Tu recogida quedó guardada. Para enviar el destino, sigue estos pasos:'));
     }
     if (!await api.covered(event.pin)) return response(destination('Ese destino está fuera de nuestra zona de servicio. Envía otro pin.'));
     const q=await api.quote(s.pickup,event.pin);
