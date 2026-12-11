@@ -8496,6 +8496,16 @@ class _PassengerBottomPanel extends StatelessWidget {
                 ),
               ],
             ),
+            if (data.service != null &&
+                payment == 'wallet' &&
+                serviceType != 'delivery')
+              _WalletPaymentSummary(
+                key: const ValueKey('wallet-payment-summary'),
+                service: data.service!,
+                zoneId: zoneId,
+                fare: fare,
+                currency: currencyCode,
+              ),
             const SizedBox(height: 10),
             SizedBox(
               height: 54,
@@ -14029,7 +14039,16 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                                 if (payment != null)
                                                   metaChip(
                                                     Icons.payments_outlined,
-                                                    _paymentLabel(payment),
+                                                    payment == 'wallet'
+                                                        ? 'Billetera · no cobrar'
+                                                        : (asDouble(ride['wallet_apply_amount']) ?? 0) > 0
+                                                            ? 'Mixto · cobras ' +
+                                                                _rideMoney(
+                                                                  (asDouble(ride['proposed_fare']) ?? 0) -
+                                                                      (asDouble(ride['wallet_apply_amount']) ?? 0),
+                                                                  ride['currency'],
+                                                                )
+                                                            : _paymentLabel(payment),
                                                   ),
                                               ],
                                             ),
@@ -15328,6 +15347,13 @@ class _DriverRequestPopup extends StatelessWidget {
                             ),
                           ),
                         ]),
+                      ),
+                    ],
+                    if (_driverWalletNote(ride, fare) != null) ...[
+                      const SizedBox(height: 8),
+                      _driverWalletBanner(
+                        _driverWalletNote(ride, fare)!,
+                        key: const ValueKey('driver-wallet-offer-line'),
                       ),
                     ],
                     if (couponFree) ...[
@@ -17768,6 +17794,16 @@ class _RideServiceChooserPanel extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (service != null &&
+                      payment == 'wallet' &&
+                      serviceType != 'delivery')
+                    _WalletPaymentSummary(
+                      key: const ValueKey('wallet-payment-summary'),
+                      service: service!,
+                      zoneId: zoneId,
+                      fare: fare,
+                      currency: currencyCode,
+                    ),
                   if (service != null &&
                       onUseWalletMixed != null &&
                       serviceType != 'delivery' &&
@@ -23102,19 +23138,25 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                         ),
                       ),
                     ),
-                  if (!isParcel && ride['payment_method'] == 'wallet' &&
-                      promotionCredit <= 0 && walletPaid <= 0)
+                  if (!isParcel &&
+                      promotionCredit <= 0 &&
+                      _driverWalletNote(
+                              ride,
+                              passengerDue != null && passengerDue > 0
+                                  ? passengerDue + walletPaid
+                                  : fare ?? 0,
+                              walletPaid: walletPaid) !=
+                          null)
                     Padding(
-                      key: const ValueKey('driver-wallet-full-line'),
                       padding: const EdgeInsets.only(top: 9),
-                      child: Text(
-                        'Pago con billetera Express: no cobres al pasajero. '
-                        '${_rideMoney(passengerDue != null && passengerDue > 0 ? passengerDue : fare ?? 0, currency)} se acreditan en tu billetera al terminar.',
-                        style: TextStyle(
-                          color: _riderMuted(context),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
+                      child: _driverWalletBanner(
+                        _driverWalletNote(
+                            ride,
+                            passengerDue != null && passengerDue > 0
+                                ? passengerDue + walletPaid
+                                : fare ?? 0,
+                            walletPaid: walletPaid)!,
+                        key: const ValueKey('driver-wallet-full-line'),
                       ),
                     ),
                   if ((promotionCredit > 0 || walletPaid > 0) && passengerDue != null)
@@ -26227,4 +26269,165 @@ class _MixedWalletToggleState extends State<_MixedWalletToggle> {
       ),
     );
   }
+}
+
+/// Con billetera, debajo del precio: cuánto se descuenta de la billetera y cuánto se paga al conductor.
+class _WalletPaymentSummary extends StatefulWidget {
+  const _WalletPaymentSummary({
+    super.key,
+    required this.service,
+    required this.zoneId,
+    required this.fare,
+    required this.currency,
+  });
+
+  final ExpressService service;
+  final String? zoneId;
+  final num fare;
+  final String currency;
+
+  @override
+  State<_WalletPaymentSummary> createState() => _WalletPaymentSummaryState();
+}
+
+class _WalletPaymentSummaryState extends State<_WalletPaymentSummary> {
+  int _epoch = 0;
+  bool _ready = false;
+  double _available = 0;
+  bool _mixed = false;
+  String? _currency;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  @override
+  void didUpdateWidget(covariant _WalletPaymentSummary old) {
+    super.didUpdateWidget(old);
+    if (old.fare != widget.fare || old.zoneId != widget.zoneId) unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    final epoch = ++_epoch;
+    var ready = false;
+    var available = 0.0;
+    var mixed = false;
+    String? currency;
+    try {
+      final status = await widget.service
+          .passengerWalletBalance(widget.fare, zoneId: widget.zoneId)
+          .timeout(const Duration(seconds: 4));
+      if (status['enabled'] == true) {
+        ready = true;
+        available = asDouble(status['available']) ?? 0;
+        mixed = status['mixed'] == true;
+        currency = status['currency']?.toString();
+      }
+    } catch (_) {}
+    if (!mounted || epoch != _epoch) return;
+    setState(() {
+      _ready = ready;
+      _available = available;
+      _mixed = mixed;
+      _currency = currency;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_ready) return const SizedBox.shrink();
+    final currency = _currency ?? widget.currency;
+    final fare = widget.fare.toDouble();
+    final String text;
+    var warning = false;
+    if (_available >= fare) {
+      text = 'Se descuentan ${_rideMoney(fare, currency)} de tu billetera. '
+          'No pagas nada al conductor.';
+    } else if (_mixed && _available > 0) {
+      text = 'Se descuentan ${_rideMoney(_available, currency)} de tu billetera. '
+          'Pagas ${_rideMoney(fare - _available, currency)} al conductor.';
+    } else {
+      warning = true;
+      text = 'Saldo insuficiente · tienes ${_rideMoney(_available, currency)}.';
+    }
+    final color = warning ? const Color(0xFFD92D20) : const Color(0xFF7A2CF3);
+    return Padding(
+      padding: const EdgeInsets.only(top: 9),
+      child: Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: .08),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            Icon(Icons.account_balance_wallet_rounded, color: color, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                text,
+                key: const ValueKey('wallet-payment-summary-text'),
+                style: TextStyle(
+                  color: color,
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Aviso para el conductor cuando el viaje se paga con la billetera del pasajero (total o mixto).
+/// Devuelve null si no aplica. [fare] es la tarifa del viaje.
+String? _driverWalletNote(Map<String, dynamic> ride, num fare, {num? walletPaid}) {
+  final currency = ride['currency'];
+  final method = ride['payment_method']?.toString();
+  final wallet = walletPaid != null && walletPaid > 0
+      ? walletPaid.toDouble()
+      : (asDouble(ride['wallet_apply_amount']) ?? 0);
+  if (method == 'wallet') {
+    return 'Pago con billetera Express: NO cobras al pasajero. '
+        'Express te acredita ${_rideMoney(fare, currency)} en tu billetera.';
+  }
+  if (wallet > 0 && (method == 'cash' || method == 'driver_qr')) {
+    final rest = (fare.toDouble() - wallet).clamp(0, double.infinity);
+    return 'Pago mixto: el pasajero paga ${_rideMoney(wallet, currency)} con su billetera '
+        '(se acreditan en la tuya). Tú cobras ${_rideMoney(rest, currency)} '
+        '${method == 'driver_qr' ? 'por QR' : 'en efectivo'}.';
+  }
+  return null;
+}
+
+Widget _driverWalletBanner(String text, {Key? key}) {
+  return Container(
+    key: key,
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+    decoration: BoxDecoration(
+      color: const Color(0xFF7A2CF3).withValues(alpha: .12),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(children: [
+      const Icon(Icons.account_balance_wallet_rounded,
+          size: 18, color: Color(0xFF7A2CF3)),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Text(
+          text,
+          style: const TextStyle(
+            color: Color(0xFF5B1DB8),
+            fontWeight: FontWeight.w900,
+            fontSize: 13,
+          ),
+        ),
+      ),
+    ]),
+  );
 }
