@@ -133,7 +133,7 @@ void walletBalanceCheckContract() {
     final sql = File('supabase/migrations/20261211020000_wallet_balance_check.sql')
         .readAsStringSync();
     expect(service, contains("'passenger_wallet_balance_v1'"));
-    expect(home, contains("passengerWalletBalance(fare)"));
+    expect(home, contains("passengerWalletBalance(fare, zoneId: zoneId)"));
     expect(home, contains("wallet-balance-line"));
     expect(home, contains("value == 'wallet' && walletChecked && !walletEnough"));
     expect(sql, contains("'wallet_balance_check_enabled'"));
