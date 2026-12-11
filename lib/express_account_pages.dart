@@ -26,6 +26,7 @@ import 'driver_championship_page.dart';
 import 'driver_championship_visibility.dart';
 import 'driver_subscription_page.dart';
 import 'driver_wallet_gateway_dialog.dart';
+import 'driver_withdrawal_card.dart';
 import 'driver_portrait.dart';
 import 'money_format.dart';
 import 'trip_receipt.dart';
@@ -2210,6 +2211,11 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                     ),
                   ),
                 ],
+                if (widget.driver)
+                  DriverWithdrawalCard(
+                    service: widget.service,
+                    onChanged: () => setState(() => refresh++),
+                  ),
                 if (widget.driver) _subscriptionWalletCard(data),
                 const SizedBox(height: 22),
                 const Text(

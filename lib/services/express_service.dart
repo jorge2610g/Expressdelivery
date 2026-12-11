@@ -2922,6 +2922,30 @@ class ExpressService {
     return result.toString();
   }
 
+  /// Estado del retiro de saldo del conductor (retirable, reglas de la zona e
+  /// historial). `enabled: false` cuando el interruptor está apagado.
+  Future<Map<String, dynamic>> driverWithdrawalStatus() async {
+    final row = await supabase.rpc('driver_withdrawal_status_v1');
+    if (row is! Map) return const <String, dynamic>{'enabled': false};
+    return Map<String, dynamic>.from(row);
+  }
+
+  Future<Map<String, dynamic>> requestDriverWithdrawal({
+    required double amount,
+    required String method,
+    String? destination,
+  }) async {
+    final row = await supabase.rpc('request_wallet_withdrawal_v1', params: {
+      'p_amount': amount,
+      'p_method': method,
+      'p_destination': destination,
+    });
+    if (row is! Map) {
+      throw StateError('No pudimos registrar el retiro. Inténtalo de nuevo.');
+    }
+    return Map<String, dynamic>.from(row);
+  }
+
   Future<List<Map<String, dynamic>>> walletTopupRequests() async {
     final rows = await supabase.rpc(
       'my_country_wallet_topups_v2',
