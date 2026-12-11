@@ -66,12 +66,15 @@ export function createDirectWebhook({env,base,fetcher=fetch,clock=Date.now,obser
     if (!await verify(raw,given,appSecret)) return response(403);
     // Do not acknowledge (and silently discard) signed events if routed before readiness.
     const now=clock();
-    const cutoff=Number(env('EXPRESS_WA_DIRECT_UNTIL'));
+    const configuredWindow=env('EXPRESS_WA_DIRECT_UNTIL');
+    const cutoff=Number(configuredWindow);
+    const windowReady=configuredWindow==='always-test-only'||
+      (Number.isSafeInteger(cutoff)&&now<cutoff&&cutoff-now<=3600000);
     const target=env('EXPRESS_WA_CHAT_TEST_PHONE');
     const relayKey=env('EXPRESS_WA_CHAT_RELAY_SECRET');
     const token=env('EXPRESS_WA_DIRECT_ACCESS_TOKEN');
     if (env('EXPRESS_WA_DIRECT_ENABLED')!=='true'||env('EXPRESS_WA_CHAT_ENABLED')!=='true'||
-        !Number.isSafeInteger(cutoff)||now>=cutoff||cutoff-now>3600000||
+        !windowReady||
         !/^591[0-9]{8}$/.test(target??'')||!relayKey||!token) return response(503);
     let payload;
     try { payload=JSON.parse(new TextDecoder().decode(raw)); } catch { return response(400); }
