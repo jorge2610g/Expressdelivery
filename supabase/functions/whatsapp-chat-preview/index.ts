@@ -73,13 +73,21 @@ Deno.serve(async request=>{
   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(body.id))),
     x=>x.toString(16).padStart(2,'0')).join('');
   const common={p_sender:expectedSender};
+  const useOutbox=body.replyProtocol==='outbox-v1';
+  const protocol=useOutbox?{protocol:'outbox-v1'}:{};
   try {
     const grant=await rpc('whatsapp_chat_preview_claim_v1',{...common,p_event:hash});
     if (grant?.state==='busy') return result({state:'busy'},503);
-    if (grant?.state!=='claimed') return result({});
+    if (grant?.state!=='claimed') return result(protocol);
     const guard={...common,p_lease:grant.lease};
     const covered=async (p:Pin)=>await rpc('whatsapp_chat_preview_coverage_v1',
       {...guard,p_lat:p.lat,p_lng:p.lng})===true;
+    const save=(draft:unknown,ride:unknown,reply:unknown)=>rpc(
+      useOutbox?'whatsapp_chat_preview_save_reply_v1':'whatsapp_chat_preview_save_v1',{
+        ...guard,p_draft:draft??null,p_ride:ride??null,
+        ...(useOutbox?{p_event:hash,p_reply:reply}:{}),
+      },
+    );
     try {
       const sim=env('EXPRESS_WA_CANCEL_SIM_ENABLED')==='true';
       const next=await advance({draft:grant.draft,lastRide:grant.ride,event,now,api:{
@@ -104,14 +112,14 @@ Deno.serve(async request=>{
           debt:(mode:string,id:string)=>rpc('whatsapp_preview_sim_debt_state',{...guard,p_op:mode,p_invoice:id}),
         }:{}),
       }});
-      if (!await rpc('whatsapp_chat_preview_save_v1',{
-        ...guard,p_draft:next.draft??null,p_ride:next.ride??null,
-      })) return result({});
-      return result({reply:next.reply});
+      if (!await save(next.draft,next.ride,next.reply)) return result(protocol);
+      return result(useOutbox?protocol:{reply:next.reply});
     } catch {
       // Never disclose a quote that wasn't saved or guess if creation succeeded.
-      await rpc('whatsapp_chat_preview_save_v1',{...guard,p_draft:grant.draft??null,p_ride:grant.ride??null}).catch(()=>null);
-      return result({reply:{type:'text',text:{body:'No pude verificar este paso. Si ya confirmaste, vuelve a tocar el mismo botón o escribe «Hola». No se creará un duplicado.'}}});
+      const reply={type:'text',text:{body:'No pude verificar este paso. Si ya confirmaste, vuelve a tocar el mismo botón o escribe «Hola». No se creará un duplicado.'}};
+      const saved=await save(grant.draft,grant.ride,reply).catch(()=>false);
+      if(useOutbox) return result(protocol,saved?200:503);
+      return result({reply});
     }
   } catch { return result({},503); }
 });
