@@ -24,11 +24,13 @@ export function createNoticeWorker({env,base,fetcher=fetch,clock=Date.now}) {
   return async(req)=>{
     if(req.method!=='POST')return done(405);
     const target=env('EXPRESS_WA_CHAT_TEST_PHONE'), service=env('SUPABASE_SERVICE_ROLE_KEY');
-    const token=env('EXPRESS_WA_DIRECT_ACCESS_TOKEN'), cutoff=Number(env('EXPRESS_WA_DIRECT_UNTIL'));
+    const token=env('EXPRESS_WA_DIRECT_ACCESS_TOKEN');
+    const windowConfig=env('EXPRESS_WA_DIRECT_UNTIL'), cutoff=Number(windowConfig), initialNow=clock();
+    const standing=windowConfig==='always-test-only';
+    const ready=standing||(Number.isSafeInteger(cutoff)&&cutoff>initialNow&&cutoff-initialNow<=3600000);
     if(env('SUPABASE_URL')?.replace(/\/$/,'')!==base||env('EXPRESS_WA_NOTICE_ENABLED')!=='true'||
       env('EXPRESS_WA_DIRECT_ENABLED')!=='true'||env('EXPRESS_WA_CHAT_ENABLED')!=='true'||
-      !/^[0-9]{11}$/.test(target??'')||!service||!token||
-      !Number.isSafeInteger(cutoff)||cutoff<=clock()||cutoff-clock()>3600000) return done(503);
+      !/^591[0-9]{8}$/.test(target??'')||!service||!token||!ready) return done(503);
     const reader=req.body?.getReader();
     if(!reader)return done(400);
     let count=0,str='';
@@ -53,7 +55,7 @@ export function createNoticeWorker({env,base,fetcher=fetch,clock=Date.now}) {
       const event=await claim.json();
       if(event===null)return done(204);
       const now=clock(), deadline=Number(event?.deadline), message=messageFor(event);
-      if(!message||!Number.isFinite(deadline)||deadline<=now+10000||cutoff<=now+10000)return done(204);
+      if(!message||!Number.isFinite(deadline)||deadline<=now+10000||(!standing&&cutoff<=now+10000))return done(204);
       const sent=await fetcher('https://graph.facebook.com/v27.0/'+phone+'/messages',{
         method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
         body:JSON.stringify({...message,messaging_product:'whatsapp',recipient_type:'individual',to:target}),
