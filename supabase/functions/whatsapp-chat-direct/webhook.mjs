@@ -45,7 +45,7 @@ function asEvent(message, target, now) {
   } else return null;
   return event;
 }
-export function createDirectWebhook({env,base,fetcher=fetch,clock=Date.now,observeInbound,observeDelivered}) {
+export function createDirectWebhook({env,base,fetcher=fetch,clock=Date.now,observeInbound,observeDelivered,takeReply,settleReply}) {
   return async function webhook(req) {
     if (env('SUPABASE_URL')?.replace(/\/$/,'')!==base) return response(403);
     if (req.method==='GET') {
@@ -105,20 +105,30 @@ export function createDirectWebhook({env,base,fetcher=fetch,clock=Date.now,obser
             }
             const event=asEvent(message,target,now);
             if (!event) continue;
-            const json=JSON.stringify(event);
+            const durable=Boolean(takeReply&&settleReply);
+            const json=JSON.stringify(durable?{...event,replyProtocol:'outbox-v1'}:event);
             const signed=hex(await crypto.subtle.sign('HMAC',await key(relayKey,'sign'),enc.encode(json)));
             const operation=await fetcher(base+'/functions/v1/whatsapp-chat-preview',{
               method:'POST',headers:{'Content-Type':'application/json','X-Express-Chat-Signature':signed},
               body:json,redirect:'error',signal:AbortSignal.timeout(18000),
             });
             if (!operation.ok) return response(503);
-            const {reply}=await operation.json();
+            const result=await operation.json();
+            // During a rolling deploy only the negotiated protocol uses the durable outbox.
+            const useOutbox=durable&&result.protocol==='outbox-v1';
+            const eventHash=useOutbox?hex(await crypto.subtle.digest('SHA-256',enc.encode(event.id))):null;
+            const attempt=useOutbox?await takeReply(target,eventHash):null;
+            const reply=useOutbox?attempt?.reply:result.reply;
             if (!reply) continue;
+            const settle=(httpStatus)=>useOutbox?settleReply(target,eventHash,attempt.id,httpStatus):Promise.resolve(false);
             const location=reply.type==='interactive'&&reply.interactive?.type==='location_request_message' &&
               reply.interactive.action?.name==='send_location' && typeof reply.interactive.body?.text==='string';
             const sendBody=reply.type==='text'&&typeof reply.text?.body==='string' ? {type:'text',text:reply.text} :
               reply.type==='interactive'&&(reply.interactive?.type==='button'||location) ? {type:'interactive',interactive:reply.interactive}:null;
-            if (!sendBody) return response(503);
+            if (!sendBody) {
+              if(useOutbox){await settle(0);continue;}
+              return response(503);
+            }
             const send=(message)=>fetcher('https://graph.facebook.com/v27.0/'+PHONE_ID+'/messages',{
               method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
               body:JSON.stringify({...message,messaging_product:'whatsapp',recipient_type:'individual',to:target}),
@@ -139,19 +149,27 @@ export function createDirectWebhook({env,base,fetcher=fetch,clock=Date.now,obser
               } catch { console.warn('wa_preview_qr_upload_not_available'); }
               if(!sendBody.interactive.header) sendBody.interactive.body.text='No pude mostrar el QR de Prueba. No hagas ninguna transferencia. Puedes validar el flujo con «Simular pago».';
             }
-            let sent=await send(sendBody);
-            if(reply.simQr===true && sent.status===400 && sendBody.interactive?.header){
-              const {header,...parts}=sendBody.interactive;
-              sent=await send({type:'interactive',interactive:{...parts,body:{text:'El QR de Prueba no se pudo mostrar. No transfieras dinero. Toca «Simular pago» para continuar la prueba.'}}});
+            let sent;
+            try {
+              sent=await send(sendBody);
+              if(reply.simQr===true && sent.status===400 && sendBody.interactive?.header){
+                const {header,...parts}=sendBody.interactive;
+                sent=await send({type:'interactive',interactive:{...parts,body:{text:'El QR de Prueba no se pudo mostrar. No transfieras dinero. Toca «Simular pago» para continuar la prueba.'}}});
+              }
+              if (location&&sent.status===400) {
+                sent=await send({type:'text',text:{body:reply.interactive.body.text+' Toca 📎 o + y elige Ubicación.'}});
+              }
+            } catch (error) {
+              if(!useOutbox)throw error;
+              // A timed-out request might have been accepted by Meta; never send it again automatically.
+              await settle(0).catch(()=>null);
+              console.warn('wa_direct_send_ambiguous');
+              continue;
             }
-            // An explicit rejection is safe to replace with plain instructions; never retry an ambiguous send.
-            if (location&&sent.status===400) {
-              sent=await send({type:'text',text:{body:reply.interactive.body.text+' Toca 📎 o + y elige Ubicación.'}});
-            }
-            if (!sent.ok) {
-              console.warn('wa_direct_send_failed',sent.status);
-              return response(503);
-            }
+            if (!sent.ok) console.warn('wa_direct_send_failed',sent.status);
+            if (useOutbox) {
+              if(await settle(sent.status))return response(503);
+            } else if (!sent.ok) return response(503);
           }
         }
       }
