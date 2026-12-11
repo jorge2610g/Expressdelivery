@@ -57,3 +57,13 @@ test('el piloto continuo sigue exigiendo una ventana de WhatsApp abierta',async(
   assert.equal((await stale.serve(request())).status,204);
   assert.equal(stale.calls.length,1);
 });
+
+test('solo el aviso de conductor en camino admite el enlace de seguimiento firmado',()=>{
+  const token='a4'.repeat(32);
+  const card=messageFor({kind:'driver_arriving',name:'Conductor',share_token:token});
+  assert.match(card.interactive.body.text,/Sigue tu viaje en el mapa/);
+  assert.ok(card.interactive.body.text.endsWith('https://expressviajes.online/?trip_share='+token));
+  assert.equal(card.interactive.action.buttons[0].reply.id,'status');
+  assert.doesNotMatch(messageFor({kind:'driver_arriving',share_token:'https://invalid.test'}).interactive.body.text,/https:/);
+  assert.doesNotMatch(messageFor({kind:'completed',share_token:token}).text.body,/trip_share/);
+});
