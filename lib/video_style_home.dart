@@ -15218,8 +15218,9 @@ class _DriverRequestPopup extends StatelessWidget {
                                   ride['fixed_attempt_expires_at']?.toString() ?? '')
                               : (automatic && windowDeadline != null)
                                   ? windowDeadline
-                                  : DateTime.tryParse(
-                                      ride['expires_at']?.toString() ?? ''),
+                                  : (_driverScheduledAt(ride) ??
+                                      DateTime.tryParse(
+                                          ride['expires_at']?.toString() ?? '')),
                           fixedTurn: sequentialFixed,
                           shortWindow: !sequentialFixed &&
                               automatic &&
@@ -15267,6 +15268,10 @@ class _DriverRequestPopup extends StatelessWidget {
                                       ),
                                     ),
                                   _RequestTag(label: category),
+                                  if (_driverScheduledAt(ride) != null)
+                                    _RequestTag(
+                                        label:
+                                            'PROGRAMADO · ${_driverScheduleLabel(_driverScheduledAt(ride)!)}'),
                                   if (couponFree)
                                     const _RequestTag(label: 'VIAJE GRATIS'),
                                 ],
@@ -15296,6 +15301,14 @@ class _DriverRequestPopup extends StatelessWidget {
                         ),
                       ],
                     ),
+                    if (_driverScheduledAt(ride) != null) ...[
+                      const SizedBox(height: 8),
+                      _driverScheduleBanner(
+                        'Sale a las ${_driverScheduleLabel(_driverScheduledAt(ride)!)}',
+                        'Viaje programado: el contador llega a la hora del viaje.',
+                        key: const ValueKey('driver-scheduled-offer-line'),
+                      ),
+                    ],
                     if (rainExtra > 0) ...[
                       const SizedBox(height: 8),
                       Container(
@@ -15467,6 +15480,9 @@ class _DriverRequestPopup extends StatelessWidget {
                       counterEnabled: !(ride['_express_delivery'] == true &&
                           ride['marketplace_order_id'] != null),
                       fixedMode: fixedCoupon || couponFree || sequentialFixed,
+                      scheduleLabel: _driverScheduledAt(ride) == null
+                          ? null
+                          : _driverScheduleLabel(_driverScheduledAt(ride)!),
                       onAccept: onAccept,
                       onQuickOffer: onQuickOffer,
                       onClose: onClose,
@@ -15704,6 +15720,7 @@ class _RequestActions extends StatefulWidget {
   final bool showCounter;
   final bool counterEnabled;
   final bool fixedMode;
+  final String? scheduleLabel;
   final VoidCallback onAccept;
   final ValueChanged<num> onQuickOffer;
   final VoidCallback onClose;
@@ -15715,6 +15732,7 @@ class _RequestActions extends StatefulWidget {
     required this.showCounter,
     required this.counterEnabled,
     required this.fixedMode,
+    this.scheduleLabel,
     required this.onAccept,
     required this.onQuickOffer,
     required this.onClose,
@@ -15802,9 +15820,17 @@ class _RequestActionsState extends State<_RequestActions> {
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                   ),
-                  child: Text(
-                    (counter ? 'CONTRAOFERTAR · ' : 'ACEPTAR · ') + _rideMoney(target, widget.currency),
-                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: .3),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      (counter ? 'CONTRAOFERTAR · ' : 'ACEPTAR · ') +
+                          _rideMoney(target, widget.currency) +
+                          (widget.scheduleLabel != null && !counter
+                              ? ' · ${widget.scheduleLabel}'
+                              : ''),
+                      maxLines: 1,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: .3),
+                    ),
                   ),
                 ),
               ),
@@ -22956,6 +22982,14 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                 text: 'Adicional por lluvia + ' + _rideMoney(rainExtra, currency),
               ),
             ],
+            if (_driverScheduledAt(ride) != null) ...[
+              const SizedBox(height: 8),
+              _driverScheduleBanner(
+                'Viaje programado · ${_driverScheduleLabel(_driverScheduledAt(ride)!)}',
+                'Llega al punto de recogida unos minutos antes de esa hora.',
+                key: const ValueKey('driver-scheduled-trip-line'),
+              ),
+            ],
             if (status == 'emergency') ...[
               const SizedBox(height: 10),
               _SosPausedNotice(parcel: isParcel),
@@ -26386,6 +26420,59 @@ class _WalletPaymentSummaryState extends State<_WalletPaymentSummary> {
 
 /// Aviso para el conductor cuando el viaje se paga con la billetera del pasajero (total o mixto).
 /// Devuelve null si no aplica. [fare] es la tarifa del viaje.
+/// Hora de salida de un viaje programado que aún no llega; null si no es programado.
+DateTime? _driverScheduledAt(Map<String, dynamic> ride) {
+  final at =
+      DateTime.tryParse(ride['scheduled_for']?.toString() ?? '')?.toLocal();
+  if (at == null || !at.isAfter(DateTime.now())) return null;
+  return at;
+}
+
+/// «02:45», «mañana 02:45» o «15/12 02:45» según el día de la salida.
+String _driverScheduleLabel(DateTime at) {
+  final now = DateTime.now();
+  final hm = '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+  final today = DateTime(now.year, now.month, now.day);
+  final day = DateTime(at.year, at.month, at.day);
+  final diff = day.difference(today).inDays;
+  if (diff <= 0) return hm;
+  if (diff == 1) return 'mañana $hm';
+  return '${at.day.toString().padLeft(2, '0')}/${at.month.toString().padLeft(2, '0')} $hm';
+}
+
+Widget _driverScheduleBanner(String title, String detail, {Key? key}) {
+  return Container(
+    key: key,
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+    decoration: BoxDecoration(
+      color: const Color(0xFF0B6B5F).withValues(alpha: .12),
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(children: [
+      const Icon(Icons.schedule_rounded, size: 20, color: Color(0xFF0B6B5F)),
+      const SizedBox(width: 8),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title,
+                style: const TextStyle(
+                    color: Color(0xFF0B6B5F),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 15)),
+            Text(detail,
+                style: const TextStyle(
+                    color: Color(0xFF0B6B5F),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5)),
+          ],
+        ),
+      ),
+    ]),
+  );
+}
+
 String? _driverWalletNote(Map<String, dynamic> ride, num fare, {num? walletPaid}) {
   final currency = ride['currency'];
   final method = ride['payment_method']?.toString();
