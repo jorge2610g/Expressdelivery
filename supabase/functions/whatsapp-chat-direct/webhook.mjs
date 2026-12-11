@@ -93,14 +93,21 @@ export function createDirectWebhook({env,base,fetcher=fetch,clock=Date.now}) {
             if (!operation.ok) return response(503);
             const {reply}=await operation.json();
             if (!reply) continue;
+            const location=reply.type==='interactive'&&reply.interactive?.type==='location_request_message' &&
+              reply.interactive.action?.name==='send_location' && typeof reply.interactive.body?.text==='string';
             const sendBody=reply.type==='text'&&typeof reply.text?.body==='string' ? {type:'text',text:reply.text} :
-              reply.type==='interactive'&&reply.interactive?.type==='button' ? {type:'interactive',interactive:reply.interactive}:null;
+              reply.type==='interactive'&&(reply.interactive?.type==='button'||location) ? {type:'interactive',interactive:reply.interactive}:null;
             if (!sendBody) return response(503);
-            const sent=await fetcher('https://graph.facebook.com/v27.0/'+PHONE_ID+'/messages',{
+            const send=(message)=>fetcher('https://graph.facebook.com/v27.0/'+PHONE_ID+'/messages',{
               method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+token},
-              body:JSON.stringify({...sendBody,messaging_product:'whatsapp',recipient_type:'individual',to:target}),
+              body:JSON.stringify({...message,messaging_product:'whatsapp',recipient_type:'individual',to:target}),
               redirect:'error',signal:AbortSignal.timeout(8000),
             });
+            let sent=await send(sendBody);
+            // An explicit rejection is safe to replace with plain instructions; never retry an ambiguous send.
+            if (location&&sent.status===400) {
+              sent=await send({type:'text',text:{body:reply.interactive.body.text+' Toca 📎 o + y elige Ubicación.'}});
+            }
             if (!sent.ok) {
               console.warn('wa_direct_send_failed',sent.status);
               return response(503);

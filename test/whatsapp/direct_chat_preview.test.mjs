@@ -76,3 +76,23 @@ test('pines y confirmación de botón solo se remiten al bot de Express',async()
   assert.deepEqual(JSON.parse(calls[0][1].body).pin,{lat:-20.2,lng:-70.1});
   assert.equal(JSON.parse(calls[1][1].body).button,'confirm:example');
 });
+const locReply={type:'interactive',interactive:{type:'location_request_message',body:{text:'Comparte el punto de recogida.'},action:{name:'send_location'}}};
+test('el botón Pedir mototaxi muestra el selector de ubicación',async()=>{
+  const {webhook,calls}=fixture({},locReply);
+  const click={...text,type:'interactive',interactive:{type:'button_reply',button_reply:{id:'order'}}};
+  assert.equal((await webhook(post(payload([click])))).status,200);
+  assert.equal(calls.length,2);
+  assert.equal(JSON.parse(calls[1][1].body).interactive.action.name,'send_location');
+});
+test('si Meta rechaza el selector con 400 el bot pide el pin por texto',async()=>{
+  const calls=[];
+  const webhook=createDirectWebhook({base,clock:()=>now,env:k=>config[k],fetcher:async (u,o)=>{
+    calls.push(JSON.parse(o.body));
+    if(calls.length===1)return Response.json({reply:locReply});
+    return new Response(null,{status:calls.length===2?400:200});
+  }});
+  assert.equal((await webhook(post(payload()))).status,200);
+  assert.equal(calls.length,3);
+  assert.equal(calls[2].type,'text');
+  assert.match(calls[2].text.body,/Ubicación/);
+});
