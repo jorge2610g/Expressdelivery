@@ -37,6 +37,14 @@ const quoteMessage = s => replyButtons(
 const newDraft = now => ({step:'pickup',until:now+draftLife});
 const current = (s, now) => s && Number.isFinite(s.until) && s.until>now;
 
+const debtCopy = d => 'Tienes Bs '+d.amount+' pendientes de Prueba por la cancelación del viaje del '+d.when
+  +', de '+(d.from||'origen registrado')+' a '+(d.to||'destino registrado')+'. Paga por QR para confirmar el nuevo viaje.';
+const debtOffer = d => replyButtons(debtCopy(d),[['qr:'+d.invoice,'Pagar por QR']]);
+const statusButton = text => replyButtons(text,[['status','Ver mi viaje']]);
+const cancelOffer = (id,r) => replyButtons(r.amount===2
+  ? 'Tu conductor ya va en camino. Si cancelas, quedarán Bs 2 pendientes (simulación de Prueba, sin cobro real).'
+  : 'Puedes cancelar este viaje sin costo. ¿Quieres cancelarlo?',
+  [['cx'+r.amount+':'+id,'Confirmar cancelar'],['keep','Seguir con el viaje']]);
 export async function advance({draft, lastRide, event, now, api}) {
   const s = current(draft,now) ? draft : null;
   const text = typeof event.text === 'string' ? event.text.normalize('NFD')
@@ -46,7 +54,36 @@ export async function advance({draft, lastRide, event, now, api}) {
   if (button==='status' || text==='ver mi viaje') {
     if (!lastRide) return response(replyText('Todavía no tienes un viaje pedido por este chat.'));
     const status = await api.status(lastRide);
-    return response(replyText(statusText[status] ?? 'No hay un estado disponible para ese viaje.'));
+    const label=statusText[status] ?? 'No hay un estado disponible para ese viaje.';
+    if (api.cancel && ['searching','assigned','driver_arriving'].includes(status)) {
+      const q=await api.cancel(lastRide,null);
+      if(q?.state==='quote')return response(replyButtons(label,[['cquote:'+lastRide,'Cancelar viaje']]));
+    }
+    return response(replyText(label));
+  }
+  if (button==='keep') return response(statusButton('Sigues con tu viaje. No se canceló ni se generó ningún cargo.'));
+  if (api.cancel && ((typeof button==='string'&&/^(cquote|cx0|cx2):/.test(button))||text==='cancelar viaje')) {
+    const [operation,id]=text==='cancelar viaje'&&!button?['cquote',lastRide]:button.split(':');
+    if (!lastRide || id!==lastRide) return response(statusButton('Ese botón no corresponde a tu viaje actual.'));
+    const r=await api.cancel(id,operation==='cquote'?null:Number(operation.slice(2)));
+    if(r?.state==='quote')return response(cancelOffer(id,r));
+    if(r?.state==='cancelled')return response(replyText(r.amount===2?'Viaje cancelado. Quedaron Bs 2 pendientes de Prueba.':'Tu viaje fue cancelado sin costo.'),null);
+    return response(statusButton('El viaje ya no se puede cancelar desde este chat en este estado.'));
+  }
+  if (api.debt && typeof button==='string' && /^(qr|paytest):[0-9a-f-]{36}$/.test(button)) {
+    const [act,id]=button.split(':');
+    const r=await api.debt(act==='qr'?'qr':'pay',id);
+    if(act==='qr'&&r?.state==='due'){
+      return response({...replyButtons('QR de Prueba. No hagas ninguna transferencia. Para comprobar el flujo, toca «Simular pago».',[['paytest:'+id,'Simular pago']]),simQr:true});
+    }
+    if(act==='paytest'&&r?.state==='paid'){
+      if(s?.step==='confirm'&&s.quote.until>now)
+        return response(replyButtons('Pago de Prueba confirmado. '+quoteMessage(s).interactive.body.text,
+          [['yes:'+s.quote.id,'Confirmar viaje'],['edit:'+s.quote.id,'Cambiar destino']]));
+      if(s?.step==='confirm')return response(requestPin('Pago de Prueba confirmado. La tarifa venció: envía de nuevo el destino.'),{step:'destination',pickup:s.pickup,until:now+draftLife});
+      return response(hello());
+    }
+    return response(replyText('Ese pago de Prueba no está disponible. Vuelve a confirmar tu solicitud para consultar el saldo.'));
   }
   if (button==='order' || text==='pedir mototaxi') {
     return response(origin(),newDraft(now));
@@ -57,7 +94,7 @@ export async function advance({draft, lastRide, event, now, api}) {
     if (s?.step==='confirm' && s.quote.until>now) return response(quoteMessage(s));
     return response(hello(),null);
   }
-  if (text==='cancelar') return response(replyText('Cancelé este pedido sin enviarlo al conductor.'),null);
+  if (text==='cancelar') return response(lastRide && !s ? statusButton('Para revisar o cancelar un viaje enviado, toca «Ver mi viaje».') : replyText('Cancelé este pedido sin enviarlo al conductor.'),null);
   if (typeof button==='string' && /^(yes|edit|cancel):/.test(button)) {
     const [action,id]=button.split(':');
     if (!s || s.step!=='confirm' || id!==s.quote.id) {
@@ -70,6 +107,7 @@ export async function advance({draft, lastRide, event, now, api}) {
         {step:'destination',pickup:s.pickup,until:now+draftLife});
     }
     const result=await api.confirm(s.quote);
+    if (result?.state==='debt' && result.debt) return response(debtOffer(result.debt));
     if (result?.state==='price_changed') {
       return response(requestPin('El precio cambió y no se pidió ningún viaje. Envía de nuevo el destino para ver el precio actualizado.'),
         {step:'destination',pickup:s.pickup,until:now+draftLife});
@@ -80,7 +118,7 @@ export async function advance({draft, lastRide, event, now, api}) {
     if (result?.state!=='created' || typeof result.id!=='string') {
       return response(replyText('No pude comprobar la confirmación. Vuelve a tocar el mismo botón; no se creará un pedido duplicado.'));
     }
-    return response(replyText('Listo. Envié el pedido a conductores de Prueba. Escribe «Ver mi viaje» cuando quieras revisar si aceptaron.'),null,result.id);
+    return response(statusButton('Listo, envié tu solicitud a los conductores disponibles en tu zona.'),null,result.id);
   }
   if (validPin(event.pin)) {
     if (s?.step!=='pickup' && s?.step!=='destination') return response(hello(),null);

@@ -4,7 +4,12 @@ const msg=(body)=>({type:'text',text:{body}});
 export function messageFor(event) {
   const name=clean(event?.name,70)||'Tu conductor';
   const plate=clean(event?.plate,20);
-  if(event?.kind==='driver_arriving') return msg(name+' va en camino a recogerte.'+(plate?' Placa: '+plate+'.':''));
+  if(event?.kind==='driver_arriving'){
+    const vehicle=[clean(event?.vehicle?.brand,30),clean(event?.vehicle?.model,35)].filter(Boolean).join(' ');
+    const color=clean(event?.vehicle?.color,25);
+    return msg(name+' va en camino a recogerte.'+(vehicle?' Mototaxi: '+vehicle+'.':'')+(color?' Color: '+color+'.':'')+(plate?' Placa: '+plate+'.':''));
+  }
+  if(event?.kind==='in_progress') return msg('Tu viaje ha iniciado. Ya vas rumbo a tu destino.');
   if(event?.kind==='driver_waiting'&&/^[0-9]{4}$/.test(event?.pin??'')) return msg(name+' llegó a tu punto de recogida. Tu código de abordaje es '+event.pin+'. Compártelo solo cuando estés frente al conductor y hayas comprobado el mototaxi'+(plate?' de placa '+plate:'')+'.');
   if(event?.kind==='completed') return msg('Tu viaje finalizó. ¡Gracias por viajar con Express! Aquí estamos si necesitas otro mototaxi.');
   if(event?.kind==='expiry') return {type:'interactive',interactive:{type:'button',
@@ -53,6 +58,20 @@ export function createNoticeWorker({env,base,fetcher=fetch,clock=Date.now}) {
         redirect:'error',signal:AbortSignal.timeout(4500),
       });
       // The ticket is single-use. Do not retry ambiguous sends.
+      if(sent.ok&&event.kind==='driver_arriving'&&env('EXPRESS_WA_CANCEL_SIM_ENABLED')==='true'){
+        try{
+          const mid=(await sent.json())?.messages?.[0]?.id;
+          if(typeof mid==='string'&&/^wamid\.[A-Za-z0-9+/_=-]{1,490}$/.test(mid)){
+            const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(mid))),
+              v=>v.toString(16).padStart(2,'0')).join('');
+            const saved=await fetcher(base+'/rest/v1/rpc/whatsapp_preview_sim_record_notice',{
+              method:'POST',headers:{'Content-Type':'application/json',apikey:service,Authorization:'Bearer '+service},
+              body:JSON.stringify({p_ticket:ticket,p_sender:target,p_hash:hash}),redirect:'error',signal:AbortSignal.timeout(2500),
+            });
+            if(!saved.ok)console.warn('wa_preview_notice_receipt_not_linked');
+          }
+        }catch{console.warn('wa_preview_notice_receipt_not_linked');}
+      }
       console.info('wa_preview_notice',event.kind,sent.status);
       return done(sent.ok?204:502);
     }catch{return done(503);}

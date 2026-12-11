@@ -1,3 +1,4 @@
+import {simulatedQr} from './sim-qr.mjs';
 const WABA = '1823862745472643';
 const PHONE_ID = '1582254808296363';
 const enc = new TextEncoder();
@@ -44,7 +45,7 @@ function asEvent(message, target, now) {
   } else return null;
   return event;
 }
-export function createDirectWebhook({env,base,fetcher=fetch,clock=Date.now,observeInbound}) {
+export function createDirectWebhook({env,base,fetcher=fetch,clock=Date.now,observeInbound,observeDelivered}) {
   return async function webhook(req) {
     if (env('SUPABASE_URL')?.replace(/\/$/,'')!==base) return response(403);
     if (req.method==='GET') {
@@ -80,7 +81,17 @@ export function createDirectWebhook({env,base,fetcher=fetch,clock=Date.now,obser
         if (entry?.id!==WABA || !Array.isArray(entry.changes)) continue;
         for (const change of entry.changes) {
           const val=change?.value;
-          if (change?.field!=='messages'||val?.metadata?.phone_number_id!==PHONE_ID || !Array.isArray(val.messages)) continue;
+          if (change?.field!=='messages'||val?.metadata?.phone_number_id!==PHONE_ID) continue;
+          if (observeDelivered && env('EXPRESS_WA_CANCEL_SIM_ENABLED')==='true' && Array.isArray(val.statuses)) {
+            for(const s of val.statuses) {
+              const at=Number(s?.timestamp);
+              if(s?.recipient_id!==target || !['delivered','read'].includes(s?.status) ||
+                 !/^wamid\.[A-Za-z0-9+/_=-]{1,490}$/.test(s?.id??'')||
+                 !Number.isSafeInteger(at) || at<now/1000-600 || at>now/1000+30)continue;
+              try { await observeDelivered(target,s.id,at); } catch { return response(503); }
+            }
+          }
+          if(!Array.isArray(val.messages))continue;
           for (const message of val.messages) {
             const at=Number(message?.timestamp);
             if (observeInbound && env('EXPRESS_WA_NOTICE_ENABLED')==='true' &&
@@ -110,7 +121,26 @@ export function createDirectWebhook({env,base,fetcher=fetch,clock=Date.now,obser
               body:JSON.stringify({...message,messaging_product:'whatsapp',recipient_type:'individual',to:target}),
               redirect:'error',signal:AbortSignal.timeout(8000),
             });
+            if(reply.simQr===true && sendBody.type==='interactive' && env('EXPRESS_WA_CANCEL_SIM_ENABLED')==='true'){
+              try {
+                const form=new FormData();
+                form.append('messaging_product','whatsapp');
+                form.append('file',new Blob([Uint8Array.from(atob(simulatedQr),c=>c.charCodeAt(0))],{type:'image/png'}),'express-prueba-no-pago.png');
+                const uploaded=await fetcher('https://graph.facebook.com/v27.0/'+PHONE_ID+'/media',{
+                  method:'POST',headers:{Authorization:'Bearer '+token},body:form,redirect:'error',signal:AbortSignal.timeout(5500),
+                });
+                if(uploaded.ok){
+                  const media=(await uploaded.json()).id;
+                  if (/^[0-9]{1,30}$/.test(media??'')) sendBody.interactive={...sendBody.interactive,header:{type:'image',image:{id:media}}};
+                }
+              } catch { console.warn('wa_preview_qr_upload_not_available'); }
+              if(!sendBody.interactive.header) sendBody.interactive.body.text='No pude mostrar el QR de Prueba. No hagas ninguna transferencia. Puedes validar el flujo con «Simular pago».';
+            }
             let sent=await send(sendBody);
+            if(reply.simQr===true && sent.status===400 && sendBody.interactive?.header){
+              const {header,...parts}=sendBody.interactive;
+              sent=await send({type:'interactive',interactive:{...parts,body:{text:'El QR de Prueba no se pudo mostrar. No transfieras dinero. Toca «Simular pago» para continuar la prueba.'}}});
+            }
             // An explicit rejection is safe to replace with plain instructions; never retry an ambiguous send.
             if (location&&sent.status===400) {
               sent=await send({type:'text',text:{body:reply.interactive.body.text+' Toca 📎 o + y elige Ubicación.'}});

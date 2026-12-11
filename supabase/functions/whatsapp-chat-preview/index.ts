@@ -81,6 +81,7 @@ Deno.serve(async request=>{
     const covered=async (p:Pin)=>await rpc('whatsapp_chat_preview_coverage_v1',
       {...guard,p_lat:p.lat,p_lng:p.lng})===true;
     try {
+      const sim=env('EXPRESS_WA_CANCEL_SIM_ENABLED')==='true';
       const next=await advance({draft:grant.draft,lastRide:grant.ride,event,now,api:{
         covered,
         quote:async (pickup:Pin,destination:Pin)=>{
@@ -95,10 +96,14 @@ Deno.serve(async request=>{
             amount:data?.amount,pickup,destination,...leg};
         },
         confirm:async (q:{id:string})=>{
-          try {return await rpc('whatsapp_chat_preview_confirm_v1',{...guard,p_request:q.id});}
+          try {return await rpc(sim?'whatsapp_preview_sim_confirm':'whatsapp_chat_preview_confirm_v1',{...guard,p_request:q.id});}
           catch (e) {if(e instanceof RpcError && e.code==='price_changed') return {state:'price_changed'};throw e;}
         },
         status:(id:string)=>rpc('whatsapp_chat_preview_status_v1',{...guard,p_ride:id}),
+        ...(sim?{
+          cancel:(id:string,amount:number|null)=>rpc('whatsapp_preview_sim_cancel',{...guard,p_ride:id,p_consented_amount:amount}),
+          debt:(mode:string,id:string)=>rpc('whatsapp_preview_sim_debt_state',{...guard,p_op:mode,p_invoice:id}),
+        }:{}),
       }});
       if (!await rpc('whatsapp_chat_preview_save_v1',{
         ...guard,p_draft:next.draft??null,p_ride:next.ride??null,

@@ -96,3 +96,46 @@ test('si Meta rechaza el selector con 400 el bot pide el pin por texto',async()=
   assert.equal(calls[2].type,'text');
   assert.match(calls[2].text.body,/Ubicación/);
 });
+
+import {advance} from '../../supabase/functions/whatsapp-chat-preview/conversation.mjs';
+import {messageFor} from '../../supabase/functions/whatsapp-chat-notices/notices.mjs';
+const ride='11111111-1111-4111-8111-111111111111',bill='22222222-2222-4222-8222-222222222222';
+const tick=Date.now(), invoke=(button,api,draft=null)=>advance({draft,lastRide:ride,event:{button},now:tick,api});
+test('estado ofrece cancelar y el servidor puede pedir una nueva confirmación de tarifa',async()=>{
+  const gate=async(id,fee)=>({state:'quote',amount:fee===null?0:2});
+  const status=await invoke('status',{status:async()=> 'driver_arriving',cancel:gate});
+  assert.equal(status.reply.interactive.action.buttons[0].reply.title,'Cancelar viaje');
+  const r=await invoke('cx0:'+ride,{cancel:gate});
+  assert.match(r.reply.interactive.body.text,/Bs 2/);
+  assert.equal(r.reply.interactive.action.buttons[0].reply.id,'cx2:'+ride);
+  const leave=await invoke('keep',{cancel:()=>{throw Error('must not cancel');}});
+  assert.match(leave.reply.interactive.body.text,/No se canceló/);
+});
+test('deuda bloquea confirmación; QR no paga hasta pulsar simulación',async()=>{
+  const draft={step:'confirm',until:tick+120000,quote:{id:ride,until:tick+120000,amount:1200,pickup:{}}};
+  const debt={state:'due',invoice:bill,amount:2,when:'11/12/2026 00:45',from:'A',to:'B'};
+  const blocked=await invoke('yes:'+ride,{confirm:async()=>({state:'debt',debt})},draft);
+  assert.match(blocked.reply.interactive.body.text,/Bs 2/);
+  assert.match(blocked.reply.interactive.body.text,/de A a B/);
+  const qr=await invoke('qr:'+bill,{debt:async (op)=>{assert.equal(op,'qr');return debt;}},draft);
+  assert.equal(qr.reply.simQr,true);
+  assert.match(qr.reply.interactive.body.text,/No hagas ninguna transferencia/);
+  const pay=await invoke('paytest:'+bill,{debt:async (op)=>{assert.equal(op,'pay');return {state:'paid'};}},draft);
+  assert.match(pay.reply.interactive.body.text,/Pago de Prueba confirmado/);
+});
+test('aviso de inicio, marca, modelo, color y placa',()=>{
+  const r=messageFor({kind:'driver_arriving',name:'Pasajero de prueba',vehicle:{brand:'Honda',model:'Navi',color:'Roja'},plate:'ABC123'});
+  assert.match(r.text.body,/Honda Navi/);assert.match(r.text.body,/Roja/);assert.match(r.text.body,/ABC123/);
+  assert.match(messageFor({kind:'in_progress',pin:'1234'}).text.body,/rumbo a tu destino/);
+});
+test('solo se toma el acuse entregado/ leído del destinatario y número autorizados',async()=>{
+  const receipts=[];
+  const webhook=createDirectWebhook({base,clock:()=>now,env:k=>({...config,EXPRESS_WA_CANCEL_SIM_ENABLED:'true'})[k],
+  observeDelivered:async(...args)=>receipts.push(args),fetcher:async()=>{throw Error('unwanted');}});
+  const ev=payload([]);ev.entry[0].changes[0].value.statuses=[
+    {status:'sent',recipient_id:target,id:'wamid.sent',timestamp:String(now/1000)},
+    {status:'delivered',recipient_id:target,id:'wamid.delivery',timestamp:String(now/1000)},
+    {status:'delivered',recipient_id:'59199999999',id:'wamid.wrong',timestamp:String(now/1000)}];
+  assert.equal((await webhook(post(ev))).status,200);
+  assert.deepEqual(receipts,[[target,'wamid.delivery',now/1000]]);
+});
