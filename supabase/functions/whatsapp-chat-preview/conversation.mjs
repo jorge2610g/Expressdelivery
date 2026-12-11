@@ -18,7 +18,8 @@ const hello = () => replyButtons('Express Mototaxi · Prueba en Iquique',[
   ['order','Pedir mototaxi'], ['status','Ver mi viaje'],
 ]);
 const origin = () => requestPin('Comparte el punto de recogida. Si no estás allí, mueve el pin antes de enviarlo.');
-const destination = () => requestPin('Ahora envía el pin del destino. No envíes tu ubicación actual si no es el destino.');
+const destination = (reason='') => replyText((reason ? reason+'\n\n' : '') +
+  '📍 ¿A dónde vas? Toca 📎 (o +) → Ubicación, mueve el pin hasta tu destino y envía ese punto. No toques «Enviar mi ubicación actual».');
 const fareText = amount => '$' + String(amount).replace(/\B(?=(\d{3})+(?!\d))/g,'.') + ' CLP';
 const statusText = {
   searching:'Estamos buscando un conductor de Prueba.',
@@ -80,7 +81,7 @@ export async function advance({draft, lastRide, event, now, api}) {
       if(s?.step==='confirm'&&s.quote.until>now)
         return response(replyButtons('Pago de Prueba confirmado. '+quoteMessage(s).interactive.body.text,
           [['yes:'+s.quote.id,'Confirmar viaje'],['edit:'+s.quote.id,'Cambiar destino']]));
-      if(s?.step==='confirm')return response(requestPin('Pago de Prueba confirmado. La tarifa venció: envía de nuevo el destino.'),{step:'destination',pickup:s.pickup,until:now+draftLife});
+      if(s?.step==='confirm')return response(destination('Pago de Prueba confirmado. La tarifa venció.'),{step:'destination',pickup:s.pickup,until:now+draftLife});
       return response(hello());
     }
     return response(replyText('Ese pago de Prueba no está disponible. Vuelve a confirmar tu solicitud para consultar el saldo.'));
@@ -102,14 +103,14 @@ export async function advance({draft, lastRide, event, now, api}) {
     }
     if (action==='cancel') return response(replyText('Cancelé este pedido sin enviarlo al conductor.'),null);
     if (action==='edit' || s.quote.until<=now) {
-      const prefix=action==='edit'?'':'La tarifa venció. ';
-      return response(requestPin(prefix+'Envía el pin del destino para calcular el precio de nuevo.'),
+      const reason=action==='edit'?'':'La tarifa venció.';
+      return response(destination(reason),
         {step:'destination',pickup:s.pickup,until:now+draftLife});
     }
     const result=await api.confirm(s.quote);
     if (result?.state==='debt' && result.debt) return response(debtOffer(result.debt));
     if (result?.state==='price_changed') {
-      return response(requestPin('El precio cambió y no se pidió ningún viaje. Envía de nuevo el destino para ver el precio actualizado.'),
+      return response(destination('El precio cambió y no se pidió ningún viaje.'),
         {step:'destination',pickup:s.pickup,until:now+draftLife});
     }
     if (result?.state==='existing_active') {
@@ -127,12 +128,13 @@ export async function advance({draft, lastRide, event, now, api}) {
       return response(destination(),{step:'destination',pickup:event.pin,until:now+draftLife});
     }
     if (s.pickup.lat===event.pin.lat && s.pickup.lng===event.pin.lng) {
-      return response(requestPin('El destino coincide con el origen. Envía otro pin.'));
+      return response(destination('Ese punto es el mismo que el de recogida. Envía un pin diferente.'));
     }
+    if (!await api.covered(event.pin)) return response(destination('Ese destino está fuera de nuestra zona de servicio. Envía otro pin.'));
     const q=await api.quote(s.pickup,event.pin);
     if (!q || q.currency!=='CLP' || q.mode!=='fixed' ||
         !Number.isSafeInteger(q.amount) || q.amount<=0 || typeof q.id!=='string') {
-      return response(requestPin('No hay una tarifa fija válida para ese destino. Revisa la ubicación y envía otro pin.'));
+      return response(destination('No hay una tarifa fija válida para ese destino. Revisa la ubicación y envía otro pin.'));
     }
     const quote={...q,until:now+quoteLife};
     const next={step:'confirm',pickup:s.pickup,quote,until:now+draftLife};
