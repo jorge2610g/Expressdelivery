@@ -9,6 +9,7 @@ import '../core/runtime_channel.dart';
 import '../core/supabase_client.dart';
 import '../core/local_cache.dart';
 import '../map_provider.dart';
+import '../whatsapp_ride_intent.dart';
 
 Future<String> _requireReadableRouteAddress({
   required String label,
@@ -1311,6 +1312,18 @@ class ExpressService {
     _myVehiclesMemoryAt = null;
   }
 
+  Future<Map<String, dynamic>?> whatsAppPreviewRide(String id) async {
+    final data = await supabase
+        .from('ride_requests')
+        .select('id,status,proposed_fare,currency')
+        .eq('id', id)
+        .eq('passenger_id', userId)
+        .eq('channel', 'preview')
+        .eq('category', 'motorcycle')
+        .maybeSingle();
+    return data == null ? null : Map<String, dynamic>.from(data);
+  }
+
   Future<Map<String, dynamic>> createRideRequest({
     required String category,
     required String pickupAddress,
@@ -1342,7 +1355,21 @@ class ExpressService {
     List<String> parcelPhotos = const [],
     String? pricingMode,
     bool useWallet = false,
+    String? previewWhatsAppRequestId,
   }) async {
+    final passenger = userId;
+    if (previewWhatsAppRequestId != null &&
+        (!validWhatsAppRideRequestId(previewWhatsAppRequestId) ||
+            runtimeChannel != 'preview' ||
+            category != 'motorcycle' ||
+            serviceMode != 'taxi' ||
+            paymentMethod != 'cash' ||
+            useWallet ||
+            scheduledFor != null ||
+            pickupLatitude == null || pickupLongitude == null ||
+            destinationLatitude == null || destinationLongitude == null)) {
+      throw StateError('Este enlace es solo para Moto Express en Prueba.');
+    }
     if (serviceMode == 'parcel' &&
         !const {'moto','auto','carga'}.contains(parcelKind)) {
       throw StateError('Selecciona Moto, Auto o Carga para el envío.');
@@ -1373,6 +1400,10 @@ class ExpressService {
       final detectedZone = operationalContext['zone'] is Map
           ? Map<String, dynamic>.from(operationalContext['zone'] as Map)
           : <String, dynamic>{};
+      if (previewWhatsAppRequestId != null &&
+          !whatsAppPilotZone(detectedZone)) {
+        throw StateError('Esta prueba solo permite viajes en Iquique.');
+      }
       final detectedCountry =
           detectedZone['country_code']?.toString().trim().toUpperCase() ?? '';
       final currentContext = await currentOperatingContext();
@@ -1471,9 +1502,15 @@ class ExpressService {
       ),
     ]);
 
+    if (previewWhatsAppRequestId != null && userId != passenger) {
+      throw StateError('La sesión cambió. Vuelve a iniciar sesión.');
+    }
     final row = await supabase.from('ride_requests').insert({
-      'passenger_id': userId,
-      'channel': runtimeChannel,
+      if (previewWhatsAppRequestId != null) 'id': previewWhatsAppRequestId,
+      'passenger_id': previewWhatsAppRequestId != null ? passenger : userId,
+      // The existing database trigger rejects a preview row for a non-QA
+      // passenger. Never derive the write channel from a mutable UI flag here.
+      'channel': previewWhatsAppRequestId != null ? 'preview' : runtimeChannel,
       'category': category,
       'service_mode': serviceMode,
       if (serviceMode == 'parcel') ...{

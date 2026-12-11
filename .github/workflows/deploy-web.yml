@@ -93,6 +93,8 @@ jobs:
 
       - name: Build Flutter Web
         shell: bash
+        env:
+          EXPRESS_WHATSAPP_PILOT_NUMBER: ${{ vars.EXPRESS_WHATSAPP_PILOT_NUMBER }}
         run: |
           RAW_VERSION="$(grep '^version:' pubspec.yaml | awk '{print $2}')"
           VERSION_NAME="${RAW_VERSION%%+*}"
@@ -103,6 +105,7 @@ jobs:
             --base-href / \
             --dart-define="EXPRESS_PACKAGE_VERSION=${RAW_VERSION}" \
             --dart-define="EXPRESS_DISPLAY_VERSION=Express v${VERSION_NAME} · build ${BUILD_NUMBER}" \
+            --dart-define="EXPRESS_WHATSAPP_PILOT_NUMBER=${EXPRESS_WHATSAPP_PILOT_NUMBER}" \
             --dart-define="EXPRESS_WEB_COMMIT=${{ github.sha }}" \
             --dart-define="MAPBOX_PUBLIC_TOKEN=${{ secrets.MAPBOX_PUBLIC_TOKEN }}"
 
