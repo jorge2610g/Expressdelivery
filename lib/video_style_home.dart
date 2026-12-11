@@ -9,6 +9,7 @@ import 'passenger_content_sheet.dart';
 import 'trip_photo_viewer.dart';
 import 'driver_backup_policy.dart';
 import 'driver_navigation.dart';
+import 'driver_navigation_core.dart' show NavRoute, routeAhead;
 import 'driver_navigation_tour.dart';
 import 'driver_floating_offers.dart';
 import 'driver_floating_offer_focus.dart';
@@ -11430,6 +11431,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
   }
 
   Map<String, dynamic>? driverReservation;
+  NavRoute? driverNavTrimRoute;
+  int driverNavTrimIndex = 0;
 
   Future<void> _releaseDriverReservation(Map<String, dynamic> reservation) async {
     try {
@@ -14496,25 +14499,46 @@ class _DriverMapHomeState extends State<DriverMapHome>
                         if (!driverNav.active || navRoute == null) {
                           return const SizedBox.shrink();
                         }
-                        return PolylineLayer(
-                          polylines: [
-                            if (driverNav.overview && driverNav.altRoute.length > 1)
-                              Polyline(
-                                points: driverNav.altRoute,
-                                strokeWidth: 7,
-                                color: const Color(0xFF8E98AA),
-                              ),
-                            Polyline(
-                              points: navRoute.points,
-                              strokeWidth: 12,
-                              color: Colors.white,
-                            ),
-                            Polyline(
-                              points: navRoute.points,
-                              strokeWidth: 8,
-                              color: expressBlue,
-                            ),
-                          ],
+                        // Solo se pinta lo que falta: la franja ya recorrida no queda atrás del conductor.
+                        if (!identical(driverNavTrimRoute, navRoute)) {
+                          driverNavTrimRoute = navRoute;
+                          driverNavTrimIndex = 0;
+                        }
+                        return ValueListenableBuilder<LatLng?>(
+                          valueListenable: driverPosition,
+                          builder: (context, point, _) {
+                            var ahead = navRoute.points;
+                            if (point != null) {
+                              final trimmed = routeAhead(
+                                navRoute.points,
+                                point,
+                                fromIndex: driverNavTrimIndex,
+                              );
+                              ahead = trimmed.points;
+                              driverNavTrimIndex = trimmed.index;
+                            }
+                            return PolylineLayer(
+                              polylines: [
+                                if (driverNav.overview &&
+                                    driverNav.altRoute.length > 1)
+                                  Polyline(
+                                    points: driverNav.altRoute,
+                                    strokeWidth: 7,
+                                    color: const Color(0xFF8E98AA),
+                                  ),
+                                Polyline(
+                                  points: ahead,
+                                  strokeWidth: 12,
+                                  color: Colors.white,
+                                ),
+                                Polyline(
+                                  points: ahead,
+                                  strokeWidth: 8,
+                                  color: expressBlue,
+                                ),
+                              ],
+                            );
+                          },
                         );
                       },
                     ),
