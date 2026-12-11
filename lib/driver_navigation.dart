@@ -48,6 +48,24 @@ class DriverNavController extends ChangeNotifier {
       await tts.setSpeechRate(kIsWeb ? 1.05 : 0.55);
       await tts.setPitch(1.0);
       await tts.setVolume(1.0);
+      if (!kIsWeb) {
+        // La voz de ruta baja la música/Bluetooth mientras habla y se la
+        // devuelve al terminar; no la corta ni la deja apagada.
+        if (defaultTargetPlatform == TargetPlatform.android) {
+          await tts.setAudioAttributesForNavigation();
+        } else if (defaultTargetPlatform == TargetPlatform.iOS) {
+          await tts.setIosAudioCategory(
+            IosTextToSpeechAudioCategory.playback,
+            [
+              IosTextToSpeechAudioCategoryOptions.duckOthers,
+              IosTextToSpeechAudioCategoryOptions.interruptSpokenAudioAndMixWithOthers,
+              IosTextToSpeechAudioCategoryOptions.allowBluetooth,
+              IosTextToSpeechAudioCategoryOptions.allowBluetoothA2DP,
+            ],
+            IosTextToSpeechAudioMode.voicePrompt,
+          );
+        }
+      }
     }();
     await _ttsReady;
     return tts;
@@ -58,7 +76,7 @@ class DriverNavController extends ChangeNotifier {
       final tts = await _prepareTts();
       // Un aviso nuevo corta el anterior: nada queda en cola y suena tarde.
       await tts.stop();
-      await tts.speak(text);
+      await tts.speak(text, focus: !kIsWeb);
     } catch (_) {}
   }
 

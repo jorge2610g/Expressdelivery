@@ -9,6 +9,7 @@ import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioAttributes
+import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.media.MediaPlayer
 import android.media.RingtoneManager
@@ -41,6 +42,7 @@ class FloatingOfferService : Service() {
     private var serverExpiresAtMillis: Long = 0L
     // Alerta sonora: una reproducción por oferta; se detiene al cerrar la tarjeta.
     private var alertPlayer: MediaPlayer? = null
+    private var alertFocus: AudioFocusRequest? = null
     private var alertOfferId: String? = null
     private val alertStopper = Runnable { stopAlert() }
 
@@ -355,7 +357,7 @@ class FloatingOfferService : Service() {
     }
 
     // Una sola alerta por oferta. No suena en silencio/vibración ni con
-    // "No molestar"; se corta a los 30 s o al cerrar la tarjeta.
+    // "No molestar"; se corta a los 10 s o al cerrar la tarjeta.
     private fun startAlert(id: String, seconds: Int) {
         if (alertOfferId == id) return
         stopAlert()
@@ -367,27 +369,43 @@ class FloatingOfferService : Service() {
         ) return
         val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return
         alertOfferId = id
+        val attrs = AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION_EVENT)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
+        // Baja la música/Bluetooth del conductor mientras suena y se la
+        // devuelve al terminar (antes la dejaba cortada).
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+            val focus = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                .setAudioAttributes(attrs)
+                .setWillPauseWhenDucked(false)
+                .build()
+            runCatching { audio.requestAudioFocus(focus) }
+            alertFocus = focus
+        }
         alertPlayer = runCatching {
             MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
+                setAudioAttributes(attrs)
                 setDataSource(this@FloatingOfferService, uri)
                 isLooping = true
                 prepare()
                 start()
             }
         }.getOrNull()
-        handler.postDelayed(alertStopper, minOf(seconds, 30) * 1000L)
+        handler.postDelayed(alertStopper, minOf(seconds, 10) * 1000L)
     }
 
     private fun stopAlert() {
         handler.removeCallbacks(alertStopper)
         alertPlayer?.let { runCatching { it.stop() }; runCatching { it.release() } }
         alertPlayer = null
+        alertFocus?.let { f ->
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
+                val am = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+                runCatching { am?.abandonAudioFocusRequest(f) }
+            }
+        }
+        alertFocus = null
         alertOfferId = null
     }
 
