@@ -1280,6 +1280,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   bool useWalletMixed = false;
   // Billetera con precio fijo (interruptor wallet_fixed_price_enabled): el servidor fija la tarifa.
   bool walletFixedPrice = false;
+  // Viaje programado con precio fijo (interruptor scheduled_fixed_price_enabled): el servidor fija la tarifa.
+  bool scheduledFixedPrice = false;
   final TextEditingController benefitCoupon = TextEditingController();
   // Descuento validado por el servidor para la tarifa que se muestra (benefitCouponFare).
   double benefitCouponDiscount = 0;
@@ -4050,7 +4052,32 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   bool get _fixedChosen =>
       fareQuote['price_mode']?.toString() == 'fixed' ||
       (_bothPrices && priceChoice == 'fixed') ||
-      (payment == 'wallet' && walletFixedPrice && serviceType != 'delivery');
+      (payment == 'wallet' && walletFixedPrice && serviceType != 'delivery') ||
+      (scheduledFor != null && scheduledFixedPrice && serviceType != 'delivery');
+
+  /// Un viaje programado va con precio fijo si la zona lo tiene encendido: así el conductor lo acepta
+  /// y queda asignado sin que el pasajero tenga que elegir una oferta. La tarifa vuelve a la base.
+  Future<void> _refreshScheduledFixedPrice() async {
+    if (scheduledFor == null || serviceType == 'delivery') {
+      if (scheduledFixedPrice && mounted) setState(() => scheduledFixedPrice = false);
+      return;
+    }
+    var fixed = false;
+    try {
+      fixed = await widget.service
+          .scheduledFixedPriceEnabled(zoneId: activeZone?['id']?.toString())
+          .timeout(const Duration(seconds: 4));
+    } catch (_) {}
+    if (!mounted || scheduledFor == null) return;
+    setState(() {
+      scheduledFixedPrice = fixed;
+      if (fixed) {
+        fareManuallyEdited = false;
+        final base = _offerAmount();
+        if (base != null && base > 0) fare = base;
+      }
+    });
+  }
 
   /// Con billetera el viaje es de precio fijo si la zona lo tiene encendido: se consulta al servidor
   /// y la tarifa vuelve a la base (sin −/+).
@@ -6629,8 +6656,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                         unawaited(_validateBenefitCoupon(code, announce: false));
                       }
                     },
-                    onSchedule: (value) =>
-                        setState(() => scheduledFor = value),
+                    onSchedule: (value) {
+                      setState(() => scheduledFor = value);
+                      unawaited(_refreshScheduledFixedPrice());
+                    },
                     pickupFromGps: _pickupFromGps,
                     pickupGpsAddress: _pickupGpsAddress,
                     onPickup: _pickPickup,

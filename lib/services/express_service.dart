@@ -2351,6 +2351,13 @@ class ExpressService {
     return row is Map ? Map<String, dynamic>.from(row) : const <String, dynamic>{};
   }
 
+  /// ¿El viaje programado va con precio fijo en la zona del pasajero? (interruptor por alcance)
+  Future<bool> scheduledFixedPriceEnabled({String? zoneId}) async {
+    final row = await supabase.rpc('scheduled_fixed_price_enabled_v1',
+        params: {if (zoneId != null) 'p_zone': zoneId});
+    return row == true;
+  }
+
   /// Pago mixto: ¿puede el pasajero usar la billetera en este viaje y cuánto?
   Future<Map<String, dynamic>> passengerMixedWalletStatus(num fare,
       {String? zoneId}) async {
