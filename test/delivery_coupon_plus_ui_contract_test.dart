@@ -135,9 +135,23 @@ void walletBalanceCheckContract() {
     expect(service, contains("'passenger_wallet_balance_v1'"));
     expect(home, contains("passengerWalletBalance(fare, zoneId: zoneId)"));
     expect(home, contains("wallet-balance-line"));
-    expect(home, contains("value == 'wallet' && walletChecked && !walletEnough"));
+    expect(home, contains("!walletEnough &&"));
     expect(sql, contains("'wallet_balance_check_enabled'"));
     expect(sql, contains('zzzzzzz_wallet_balance_guard'));
+    expect(sql, contains("'preview', true"));
+  });
+
+  test('billetera con precio fijo y pago mixto si el saldo no alcanza', () {
+    final home = File('lib/video_style_home.dart').readAsStringSync();
+    final sql = File('supabase/migrations/20261211060000_wallet_fixed_price.sql')
+        .readAsStringSync();
+    expect(home, contains("payment == 'wallet' && walletFixedPrice"));
+    expect(home, contains('_refreshWalletFixedPrice'));
+    expect(home, contains("walletStatus['mixed'] == true"));
+    expect(sql, contains("'wallet_fixed_price_enabled'"));
+    expect(sql, contains('zy_wallet_fixed_price'));
+    expect(sql, contains("new.pricing_mode := 'fixed'"));
+    expect(sql, contains('new.wallet_apply_requested := true'));
     expect(sql, contains("'preview', true"));
   });
 }
