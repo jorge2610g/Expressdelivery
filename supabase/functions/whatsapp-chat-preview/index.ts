@@ -85,7 +85,6 @@ Deno.serve(async request=>{
       const next=await advance({draft:grant.draft,lastRide:grant.ride,event,now,api:{
         covered,
         quote:async (pickup:Pin,destination:Pin)=>{
-          if (!(await covered(destination))) return null;
           const leg=await route(pickup,destination);
           if (!leg) return null;
           const data=await rpc('whatsapp_chat_preview_quote_v1',{
