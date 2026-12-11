@@ -208,8 +208,7 @@ class _WhatsAppRidePreviewPageState extends State<WhatsAppRidePreviewPage> {
     }
     final km = meters / 1000;
     final minutes = (seconds / 60).ceil();
-    final response = await _service.quoteServiceFareForLocation(
-      serviceKey: 'motorcycle',
+    final response = await _service.quoteWhatsAppPreviewFixed(
       distanceKm: km,
       durationMinutes: minutes,
       latitude: from.latitude,
@@ -217,19 +216,15 @@ class _WhatsAppRidePreviewPageState extends State<WhatsAppRidePreviewPage> {
       destinationLatitude: to.latitude,
       destinationLongitude: to.longitude,
     );
-    final a =
-        (response['minimum_allowed_fare'] ??
-        response['recommended_fare'] ??
-        response['amount']);
-    final amount = num.tryParse(a?.toString() ?? '');
-    if (response['ok'] == false ||
+    final amount = num.tryParse(response['amount']?.toString() ?? '');
+    if (response['price_mode'] != 'fixed' ||
         response['currency'] != 'CLP' ||
         amount == null ||
         !amount.isFinite ||
         amount <= 0) {
-      throw StateError('No hay una tarifa disponible para este viaje.');
+      throw StateError('No hay una tarifa fija disponible para este viaje.');
     }
-    return _Quote(amount, km, minutes, response);
+    return _Quote(amount, km, minutes);
   }
 
   Future<void> _submit({required bool confirm}) async {
@@ -253,9 +248,7 @@ class _WhatsAppRidePreviewPageState extends State<WhatsAppRidePreviewPage> {
       }
       final fresh = await _calculate(from, to);
       if (!mounted) return;
-      if (!confirm ||
-          shown!.amount != fresh.amount ||
-          shown.fixed != fresh.fixed) {
+      if (!confirm || shown!.amount != fresh.amount) {
         setState(() {
           _quote = fresh;
           if (confirm)
@@ -277,10 +270,7 @@ class _WhatsAppRidePreviewPageState extends State<WhatsAppRidePreviewPage> {
           proposedFare: fresh.amount,
           routeDistanceKm: fresh.km,
           routeDurationMinutes: fresh.minutes,
-          baseFare: fresh.data['base_amount'] is num
-              ? fresh.data['base_amount'] as num
-              : null,
-          pricingMode: fresh.fixed ? 'fixed' : null,
+          pricingMode: 'fixed',
         );
         if (mounted) setState(() => _request = request);
       } catch (_) {
@@ -331,7 +321,6 @@ class _WhatsAppRidePreviewPageState extends State<WhatsAppRidePreviewPage> {
 
   String get _requestStatus => switch (_request?['status']) {
     'searching' => 'Buscando conductor de Prueba',
-    'offers_received' => 'Hay una oferta de un conductor',
     'driver_selected' || 'assigned' || 'accepted' => 'Conductor asignado',
     'cancelled' => 'Solicitud cancelada',
     'expired' => 'La solicitud venció',
@@ -405,7 +394,7 @@ class _WhatsAppRidePreviewPageState extends State<WhatsAppRidePreviewPage> {
                   OutlinedButton(
                     onPressed: _openExpressTracking,
                     child: const Text(
-                      'Ver ofertas y seguimiento en Express Web',
+                      'Ver seguimiento en Express Web',
                     ),
                   ),
                   FilledButton(
@@ -435,15 +424,9 @@ class _WhatsAppRidePreviewPageState extends State<WhatsAppRidePreviewPage> {
                   if (_quote case final quote?)
                     ListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text(
-                        quote.fixed ? 'Tarifa fija' : 'Oferta inicial',
-                      ),
+                      title: const Text('Tarifa fija'),
                       trailing: Text(expressMoney(quote.amount, 'CLP')),
-                      subtitle: Text(
-                        quote.fixed
-                            ? 'Pago en efectivo'
-                            : 'El conductor puede contraofertar.',
-                      ),
+                      subtitle: const Text('Pago en efectivo · Sin contraofertas'),
                     ),
                   if (_error case final error?)
                     Text(
@@ -479,7 +462,5 @@ class _Quote {
   final num amount;
   final double km;
   final int minutes;
-  final Map<String, dynamic> data;
-  const _Quote(this.amount, this.km, this.minutes, this.data);
-  bool get fixed => data['price_mode'] == 'fixed';
+  const _Quote(this.amount, this.km, this.minutes);
 }
