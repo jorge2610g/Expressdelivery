@@ -4,13 +4,16 @@ const msg=(body)=>({type:'text',text:{body}});
 export function messageFor(event) {
   const name=clean(event?.name,70)||'Tu conductor';
   const plate=clean(event?.plate,20);
-  if(event?.kind==='driver_arriving'){
+  if(event?.kind==='driver_arriving'||event?.kind==='driver_reassigned'){
     const vehicle=[clean(event?.vehicle?.brand,30),clean(event?.vehicle?.model,35)].filter(Boolean).join(' ');
     const color=clean(event?.vehicle?.color,25);
     const token=typeof event?.share_token==='string'&&/^[a-f0-9]{64}$/.test(event.share_token)?event.share_token:null;
     const tracking=token?'\n\nSigue tu viaje en el mapa:\nhttps://expressviajes.online/?trip_share='+token:'';
+    const heading=event.kind==='driver_reassigned'
+      ? (name==='Tu conductor'?'Cambió tu conductor. Revisa los datos del nuevo mototaxi.':'Cambió tu conductor. Ahora te recogerá '+name+'.')
+      : name+' va en camino a recogerte.';
     return {type:'interactive',interactive:{type:'button',
-      body:{text:name+' va en camino a recogerte.'+(vehicle?' Mototaxi: '+vehicle+'.':'')+(color?' Color: '+color+'.':'')+(plate?' Placa: '+plate+'.':'')+tracking},
+      body:{text:heading+(vehicle?' Mototaxi: '+vehicle+'.':'')+(color?' Color: '+color+'.':'')+(plate?' Placa: '+plate+'.':'')+tracking},
       action:{buttons:[{type:'reply',reply:{id:'status',title:'Ver mi viaje'}}]}}};
   }
   if(event?.kind==='in_progress') return msg('Tu viaje ha iniciado. Ya vas rumbo a tu destino.');
@@ -64,7 +67,7 @@ export function createNoticeWorker({env,base,fetcher=fetch,clock=Date.now}) {
         redirect:'error',signal:AbortSignal.timeout(4500),
       });
       // The ticket is single-use. Do not retry ambiguous sends.
-      if(sent.ok&&event.kind==='driver_arriving'&&env('EXPRESS_WA_CANCEL_SIM_ENABLED')==='true'){
+      if(sent.ok&&['driver_arriving','driver_reassigned'].includes(event.kind)&&env('EXPRESS_WA_CANCEL_SIM_ENABLED')==='true'){
         try{
           const mid=(await sent.json())?.messages?.[0]?.id;
           if(typeof mid==='string'&&/^wamid\.[A-Za-z0-9+/_=-]{1,490}$/.test(mid)){
