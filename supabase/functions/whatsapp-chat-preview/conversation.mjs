@@ -18,8 +18,8 @@ const hello = () => replyButtons('Express Mototaxi · Prueba en Iquique',[
   ['order','Pedir mototaxi'], ['status','Ver mi viaje'],
 ]);
 const origin = () => requestPin('Comparte el punto de recogida. Si no estás allí, mueve el pin antes de enviarlo.');
-const destination = (reason='') => requestPin((reason ? reason+'\n\n' : '') +
-  '📍 ¿A dónde vas? Abre el mapa, mueve el pin hasta tu destino y envía ese punto. No elijas «Enviar mi ubicación actual». Si el botón no te deja mover el pin, toca 📎 (o +) → Ubicación.');
+const destination = (reason='') => replyText((reason ? reason+'\n\n' : '') +
+  '📍 ¿A dónde vas? Toca 📎 (o +) → Ubicación, mueve el pin hasta tu destino y envía ese punto. No toques «Enviar mi ubicación actual».');
 const fareText = amount => '$' + String(amount).replace(/\B(?=(\d{3})+(?!\d))/g,'.') + ' CLP';
 const statusText = {
   searching:'Estamos buscando un conductor de Prueba.',
