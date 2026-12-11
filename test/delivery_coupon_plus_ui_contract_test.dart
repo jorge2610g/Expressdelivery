@@ -182,4 +182,12 @@ void walletBalanceCheckContract() {
     expect(sql, contains('new.wallet_apply_requested := true'));
     expect(sql, contains("'preview', true"));
   });
+  test('conductor: solicitud programada con etiqueta, hora y contador a la salida', () {
+    final home = File('lib/video_style_home.dart').readAsStringSync();
+    expect(home, contains('_driverScheduledAt(ride)'));
+    expect(home, contains("'PROGRAMADO · \${_driverScheduleLabel("));
+    expect(home, contains('driver-scheduled-offer-line'));
+    expect(home, contains('driver-scheduled-trip-line'));
+    expect(home, contains('scheduleLabel'));
+  });
 }
