@@ -156,3 +156,68 @@ test('un piloto sin vencimiento explícito sigue limitado a un solo pasajero y p
   }
   assert.equal((await fixture({EXPRESS_WA_DIRECT_UNTIL:'always'}).webhook(post(payload()))).status,503);
 });
+
+
+function outboxFixture(statuses){
+  let sends=0, computations=0, attempts=0, activeId=null, state='initial';
+  const settleCalls=[];
+  const stored={type:'text',text:{body:'Solicitud procesada una vez.'}};
+  const webhook=createDirectWebhook({
+    base,clock:()=>now,env:k=>config[k],
+    takeReply:async (recipient,hash)=>{
+      assert.equal(recipient,target);
+      assert.equal(hash.length,64);
+      if(state!=='ready')return null;
+      state='attempted';
+      activeId='attempt-'+(++attempts);
+      return {id:activeId,reply:stored};
+    },
+    settleReply:async(recipient,hash,attempt,status)=>{
+      assert.equal(recipient,target);assert.equal(hash.length,64);assert.equal(attempt,activeId);
+      settleCalls.push(status);
+      if([401,403,429].includes(status)&&attempts<3){state='ready';return true;}
+      state='terminal';return false;
+    },
+    fetcher:async (url,opts)=>{
+      if(url.startsWith(base)){
+        assert.equal(JSON.parse(opts.body).replyProtocol,'outbox-v1');
+        if(state==='initial'){computations++;state='ready';}
+        return Response.json({protocol:'outbox-v1'});
+      }
+      assert.equal(JSON.parse(opts.body).to,target);
+      const next=statuses[sends++];
+      if(next==='timeout')throw new DOMException('Timed out','TimeoutError');
+      return new Response(null,{status:next??500});
+    },
+  });
+  return {webhook,get sends(){return sends},get computations(){return computations},settleCalls};
+}
+
+test('a rejected authorization is retried without replaying the booking; a successful reply stays deduplicated',async()=>{
+  const f=outboxFixture([401,200]);
+  assert.equal((await f.webhook(post(payload()))).status,503);
+  assert.equal((await f.webhook(post(payload()))).status,200);
+  assert.equal((await f.webhook(post(payload()))).status,200);
+  assert.deepEqual(f.settleCalls,[401,200]);
+  assert.equal(f.computations,1);
+  assert.equal(f.sends,2);
+});
+test('a timeout or upstream 5xx never sends the same reply again',async()=>{
+  for(const [outcome,status] of [['timeout',0],[502,502]]){
+    const f=outboxFixture([outcome]);
+    assert.equal((await f.webhook(post(payload()))).status,200);
+    assert.equal((await f.webhook(post(payload()))).status,200);
+    assert.deepEqual(f.settleCalls,[status]);
+    assert.equal(f.sends,1);
+    assert.equal(f.computations,1);
+  }
+});
+test('concurrent deliveries take one reply and confirmed rate rejections stop after three sends',async()=>{
+  const f=outboxFixture([429,429,429]);
+  await Promise.all([f.webhook(post(payload())),f.webhook(post(payload()))]);
+  // At most three sends irrespective of Meta webhook retry count.
+  for(let i=0;i<5;i++)await f.webhook(post(payload()));
+  assert.deepEqual(f.settleCalls,[429,429,429]);
+  assert.equal(f.sends,3);
+  assert.equal(f.computations,1);
+});
