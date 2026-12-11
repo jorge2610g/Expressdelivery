@@ -1840,6 +1840,27 @@ class ExpressService {
     return id;
   }
 
+  /// Reserva de viaje programado que el conductor aceptó y aún no se activa.
+  Future<Map<String, dynamic>?> driverScheduledReservation() async {
+    final raw = await supabase.rpc(
+      'driver_scheduled_reservation_v1',
+      params: {'p_channel': runtimeChannel},
+    );
+    if (raw is Map) return Map<String, dynamic>.from(raw);
+    return null;
+  }
+
+  /// Libera la reserva (hasta 3 min antes): otro conductor puede tomarla.
+  Future<void> releaseScheduledRide(String rideRequestId) async {
+    await supabase.rpc(
+      'driver_release_scheduled_ride_v1',
+      params: {
+        'p_ride_request_id': rideRequestId,
+        'p_channel': runtimeChannel,
+      },
+    );
+  }
+
   /// Estado de la búsqueda uno a uno de un viaje de precio fijo (también avanza al siguiente conductor).
   Future<Map<String, dynamic>> fixedDispatchState(String rideRequestId) async {
     final raw = await supabase.rpc(

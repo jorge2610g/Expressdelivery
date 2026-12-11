@@ -208,4 +208,21 @@ void walletBalanceCheckContract() {
     expect(sql, contains('fixed_dispatch_advance_v1(v_id)'));
     expect(sql, contains("'preview', true"));
   });
+
+  test('viaje programado = reserva: aviso al pasajero y espera del conductor', () {
+    final home = File('lib/video_style_home.dart').readAsStringSync();
+    final service = File('lib/services/express_service.dart').readAsStringSync();
+    final sql = File('supabase/migrations/20261211100000_scheduled_reservation.sql')
+        .readAsStringSync();
+    expect(home, contains('passenger-scheduled-reserved'));
+    expect(home, contains('aceptó tu viaje programado'));
+    expect(home, contains('driver-scheduled-reservation'));
+    expect(home, contains('Liberar viaje'));
+    expect(home, contains('Aún no puedes iniciar el viaje'));
+    expect(service, contains('driver_release_scheduled_ride_v1'));
+    expect(service, contains('driver_scheduled_reservation_v1'));
+    expect(sql, contains("interval '3 minutes'"));
+    expect(sql, contains('scheduled_fixed_price_enabled'));
+    expect(sql, contains('activate_scheduled_reservations_v1'));
+  });
 }

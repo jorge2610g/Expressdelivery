@@ -8223,6 +8223,15 @@ class _PassengerBottomPanel extends StatelessWidget {
                 : null,
           )
         else if (data.openRide != null &&
+            data.openRide!['reserved_driver_id'] != null)
+          _ReservedScheduledRideCard(
+            key: const ValueKey('passenger-scheduled-reserved'),
+            ride: data.openRide!,
+            driver: data.counterpart,
+            driverProfile: data.driverProfile,
+            onCancel: () => onCancelRide(data.openRide!),
+          )
+        else if (data.openRide != null &&
             _isScheduledLater(data.openRide!))
           _ScheduledRideCard(
             ride: data.openRide!,
@@ -11415,6 +11424,22 @@ class _DriverMapHomeState extends State<DriverMapHome>
     );
   }
 
+  Map<String, dynamic>? driverReservation;
+
+  Future<void> _releaseDriverReservation(Map<String, dynamic> reservation) async {
+    try {
+      await widget.service.releaseScheduledRide(reservation['id'].toString());
+      if (!mounted) return;
+      setState(() => driverReservation = null);
+      _refreshDriverHomeAfterAccept();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyRideOfferError(e))),
+      );
+    }
+  }
+
   Future<_DriverStateData> _load() async {
     await _loadDriverApprovedWork();
     final profile = await widget.service.myDriverProfile() ??
@@ -11641,6 +11666,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
     if (pendingRatingStale) {
       pendingRating = await widget.service.pendingRatingService();
       driverPendingRatingLoadedAt = pendingRatingNow;
+    }
+
+    try {
+      driverReservation = await widget.service.driverScheduledReservation();
+    } catch (_) {
+      driverReservation = null;
     }
 
     final next = _DriverStateData(
@@ -12382,8 +12413,16 @@ class _DriverMapHomeState extends State<DriverMapHome>
           context,
           processingTitle: 'Confirmando viaje…',
           processingSubtitle: 'Asignando el viaje con precio fijo.',
-          successTitle: 'Viaje confirmado',
-          successSubtitle: 'Ya puedes ir al punto de recogida.',
+          successTitle: _driverScheduledAt(ride) != null &&
+                  _driverScheduledAt(ride)!
+                      .isAfter(DateTime.now().add(const Duration(minutes: 3)))
+              ? 'Viaje programado aceptado'
+              : 'Viaje confirmado',
+          successSubtitle: _driverScheduledAt(ride) != null &&
+                  _driverScheduledAt(ride)!
+                      .isAfter(DateTime.now().add(const Duration(minutes: 3)))
+              ? 'Comenzará a las ${_driverScheduleLabel(_driverScheduledAt(ride)!)}.'
+              : 'Ya puedes ir al punto de recogida.',
           eventName: 'DRIVER_FIXED_DISPATCH_ACCEPTED',
           action: () => widget.service.acceptFixedDispatch(
             ride['id'].toString(),
@@ -14898,6 +14937,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                             onCancelTrip: _cancelDriverTrip,
                             onCancelDelivery: _cancelDriverDelivery,
                             onRatePending: _ratePending,
+                            reservation: driverReservation,
+                            onReleaseReservation: _releaseDriverReservation,
                           );
                         },
                       ),
@@ -15900,6 +15941,8 @@ class _DriverBottomPanel extends StatelessWidget {
   final ValueChanged<Map<String, dynamic>> onCancelTrip;
   final ValueChanged<Map<String, dynamic>> onCancelDelivery;
   final ValueChanged<Map<String, dynamic>> onRatePending;
+  final Map<String, dynamic>? reservation;
+  final ValueChanged<Map<String, dynamic>>? onReleaseReservation;
 
   const _DriverBottomPanel({
     this.contactSwitches = TripContactSwitches.beforeLoad,
@@ -15920,6 +15963,8 @@ class _DriverBottomPanel extends StatelessWidget {
     required this.onCancelTrip,
     required this.onCancelDelivery,
     required this.onRatePending,
+    this.reservation,
+    this.onReleaseReservation,
   });
 
   @override
@@ -15957,6 +16002,15 @@ class _DriverBottomPanel extends StatelessWidget {
           ),
           const SizedBox(height: 10),
         ],
+        if (reservation != null &&
+            data.activeTrip == null &&
+            data.activeDelivery == null)
+          _DriverScheduledReservationCard(
+            reservation: reservation!,
+            onRelease: onReleaseReservation == null
+                ? null
+                : () => onReleaseReservation!(reservation!),
+          ),
         if (data.activeTrip != null &&
             !_expressIsParcelTrip(data.activeTrip!) &&
             data.activeTrip!['status']?.toString() == 'in_progress')
@@ -20452,6 +20506,188 @@ class _MiniSetting extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Viaje programado ya aceptado por un conductor: es un aviso, el viaje real
+/// se activa 3 minutos antes de la hora.
+class _ReservedScheduledRideCard extends StatelessWidget {
+  final Map<String, dynamic> ride;
+  final Map<String, dynamic>? driver;
+  final Map<String, dynamic>? driverProfile;
+  final VoidCallback onCancel;
+
+  const _ReservedScheduledRideCard({
+    super.key,
+    required this.ride,
+    required this.driver,
+    required this.driverProfile,
+    required this.onCancel,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final at =
+        DateTime.tryParse(ride['scheduled_for']?.toString() ?? '')?.toLocal();
+    final name = (driver?['full_name']?.toString().trim().isNotEmpty ?? false)
+        ? driver!['full_name'].toString().trim()
+        : 'Un conductor';
+    final vehicle = driverProfile?['vehicle_summary']?.toString() ?? '';
+    final rating = asDouble(driverProfile?['rating']);
+    final when = at == null ? 'la hora programada' : _driverScheduleLabel(at);
+    return Column(
+      children: [
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(18),
+          decoration: BoxDecoration(
+            color: const Color(0xFFEAF7F0),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: const Color(0xFFB5E1C8)),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const CircleAvatar(
+                    backgroundColor: Color(0xFF0B6B5F),
+                    child: Icon(Icons.verified_rounded, color: Colors.white),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      '$name aceptó tu viaje programado',
+                      key: const ValueKey('passenger-scheduled-reserved-title'),
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (vehicle.isNotEmpty || rating != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  [
+                    if (vehicle.isNotEmpty) vehicle,
+                    if (rating != null) '★ ${rating.toStringAsFixed(1)}',
+                  ].join(' · '),
+                  style: const TextStyle(color: expressMuted),
+                ),
+              ],
+              const SizedBox(height: 12),
+              _driverScheduleBanner(
+                'Tu viaje comenzará a las $when',
+                'Tu conductor saldrá hacia ti unos minutos antes.',
+              ),
+              const SizedBox(height: 10),
+              Text(
+                '${ride['pickup_address'] ?? 'Resolviendo ubicación…'} → ${ride['destination_address'] ?? 'Resolviendo ubicación…'}',
+                style: const TextStyle(color: expressMuted),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: double.infinity,
+          child: OutlinedButton.icon(
+            onPressed: onCancel,
+            icon: const Icon(Icons.close_rounded),
+            label: const Text('Cancelar viaje programado'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Reserva de un viaje programado: el conductor queda en espera hasta que se activa el viaje.
+class _DriverScheduledReservationCard extends StatelessWidget {
+  final Map<String, dynamic> reservation;
+  final VoidCallback? onRelease;
+
+  const _DriverScheduledReservationCard({
+    required this.reservation,
+    required this.onRelease,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final at = DateTime.tryParse(reservation['scheduled_for']?.toString() ?? '')
+        ?.toLocal();
+    final when = at == null ? 'la hora programada' : _driverScheduleLabel(at);
+    final canRelease = at != null &&
+        at.isAfter(DateTime.now().add(const Duration(minutes: 3))) &&
+        onRelease != null;
+    final fare = asDouble(reservation['proposed_fare']);
+    return Container(
+      key: const ValueKey('driver-scheduled-reservation'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEAF7F0),
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: const Color(0xFFB5E1C8)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'PROGRAMADO · $when',
+            style: const TextStyle(
+              color: Color(0xFF0B6B5F),
+              fontWeight: FontWeight.w900,
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Viaje programado aceptado',
+            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+          ),
+          const SizedBox(height: 10),
+          _driverScheduleBanner(
+            'Tu viaje comenzará a las $when',
+            'No recibirás otras solicitudes hasta entonces. El viaje se activará 3 minutos antes.',
+            key: const ValueKey('driver-scheduled-reservation-line'),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '${reservation['pickup_address'] ?? ''} → ${reservation['destination_address'] ?? ''}',
+            style: const TextStyle(color: expressMuted),
+          ),
+          if (fare != null) ...[
+            const SizedBox(height: 6),
+            Text(
+              'Precio fijo ${fare.toStringAsFixed(2)}',
+              style: const TextStyle(fontWeight: FontWeight.w900),
+            ),
+          ],
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: null,
+              child: const Text('Aún no puedes iniciar el viaje'),
+            ),
+          ),
+          if (canRelease) ...[
+            const SizedBox(height: 8),
+            SizedBox(
+              width: double.infinity,
+              child: OutlinedButton.icon(
+                key: const ValueKey('driver-scheduled-release'),
+                onPressed: onRelease,
+                icon: const Icon(Icons.undo_rounded),
+                label: const Text('Liberar viaje'),
+              ),
+            ),
+          ],
+        ],
       ),
     );
   }
