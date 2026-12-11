@@ -11,8 +11,8 @@ function live(over,event){const calls=[];
   }})};
 }
 test('el PIN real solo aparece en llegada; nunca se inventa',()=>{
-  assert.match(messageFor({kind:'driver_arriving',name:'Joaquín',plate:'MO1',pin:'0123'}).text.body,/MO1/);
-  assert.doesNotMatch(messageFor({kind:'driver_arriving',pin:'0123'}).text.body,/0123/);
+  assert.match(messageFor({kind:'driver_arriving',name:'Joaquín',plate:'MO1',pin:'0123'}).interactive.body.text,/MO1/);
+  assert.doesNotMatch(messageFor({kind:'driver_arriving',pin:'0123'}).interactive.body.text,/0123/);
   assert.match(messageFor({kind:'driver_waiting',pin:'0123'}).text.body,/0123/);
   assert.equal(messageFor({kind:'driver_waiting',pin:null}),null);
   assert.doesNotMatch(messageFor({kind:'completed',pin:'0123'}).text.body,/0123/);

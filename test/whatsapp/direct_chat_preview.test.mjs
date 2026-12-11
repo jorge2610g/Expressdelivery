@@ -125,7 +125,8 @@ test('deuda bloquea confirmación; QR no paga hasta pulsar simulación',async()=
 });
 test('aviso de inicio, marca, modelo, color y placa',()=>{
   const r=messageFor({kind:'driver_arriving',name:'Pasajero de prueba',vehicle:{brand:'Honda',model:'Navi',color:'Roja'},plate:'ABC123'});
-  assert.match(r.text.body,/Honda Navi/);assert.match(r.text.body,/Roja/);assert.match(r.text.body,/ABC123/);
+  assert.match(r.interactive.body.text,/Honda Navi/);assert.match(r.interactive.body.text,/Roja/);assert.match(r.interactive.body.text,/ABC123/);
+  assert.deepEqual(r.interactive.action.buttons[0].reply,{id:'status',title:'Ver mi viaje'});
   assert.match(messageFor({kind:'in_progress',pin:'1234'}).text.body,/rumbo a tu destino/);
 });
 test('solo se toma el acuse entregado/ leído del destinatario y número autorizados',async()=>{
