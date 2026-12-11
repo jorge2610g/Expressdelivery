@@ -44,7 +44,7 @@ function asEvent(message, target, now) {
   } else return null;
   return event;
 }
-export function createDirectWebhook({env,base,fetcher=fetch,clock=Date.now}) {
+export function createDirectWebhook({env,base,fetcher=fetch,clock=Date.now,observeInbound}) {
   return async function webhook(req) {
     if (env('SUPABASE_URL')?.replace(/\/$/,'')!==base) return response(403);
     if (req.method==='GET') {
@@ -82,6 +82,13 @@ export function createDirectWebhook({env,base,fetcher=fetch,clock=Date.now}) {
           const val=change?.value;
           if (change?.field!=='messages'||val?.metadata?.phone_number_id!==PHONE_ID || !Array.isArray(val.messages)) continue;
           for (const message of val.messages) {
+            const at=Number(message?.timestamp);
+            if (observeInbound && env('EXPRESS_WA_NOTICE_ENABLED')==='true' &&
+                message?.from===target && /^wamid\.[A-Za-z0-9+/=_-]{1,490}$/.test(message?.id??'') &&
+                Number.isSafeInteger(at) && at>=now/1000-270 && at<=now/1000+30) {
+              try { await observeInbound(target,at); }
+              catch { console.warn('wa_notice_window_update_failed'); }
+            }
             const event=asEvent(message,target,now);
             if (!event) continue;
             const json=JSON.stringify(event);
