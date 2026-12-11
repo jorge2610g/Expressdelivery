@@ -22,6 +22,12 @@ import 'whatsapp_verification_gate.dart';
 import 'public_trip_share_page.dart';
 import 'startup_permission_gate.dart';
 import 'express_splash.dart';
+import 'whatsapp_ride_intent.dart';
+import 'whatsapp_ride_preview_page.dart';
+
+const _whatsAppPilotNumber = String.fromEnvironment(
+  'EXPRESS_WHATSAPP_PILOT_NUMBER',
+);
 
 const expressPackageVersion = String.fromEnvironment(
   'EXPRESS_PACKAGE_VERSION',
@@ -78,6 +84,7 @@ Future<void> main() async {
   }
 
   final initialTripShareToken = expressTripShareTokenFromUri(initialUri);
+  final initialWhatsAppRide = whatsAppRideRequestId(initialUri);
   final initialDriverRegistrationMode = expressShouldUseDriverRegistrationMode(
     initialUri,
     hasPendingIntent: hasPendingDriverRegistrationIntent,
@@ -126,6 +133,7 @@ Future<void> main() async {
       startupError: startupError,
       initialPasswordRecovery: initialPasswordRecovery,
       initialTripShareToken: initialTripShareToken,
+      initialWhatsAppRide: initialWhatsAppRide,
       initialDriverRegistrationMode: initialDriverRegistrationMode,
       initialAdvisorPortal: initialAdvisorPortal,
     ),
@@ -136,6 +144,7 @@ class ExpressWebApp extends StatefulWidget {
   final Object? startupError;
   final bool initialPasswordRecovery;
   final String? initialTripShareToken;
+  final String? initialWhatsAppRide;
   final bool initialDriverRegistrationMode;
   final bool initialAdvisorPortal;
 
@@ -144,6 +153,7 @@ class ExpressWebApp extends StatefulWidget {
     this.startupError,
     this.initialPasswordRecovery = false,
     this.initialTripShareToken,
+    this.initialWhatsAppRide,
     this.initialDriverRegistrationMode = false,
     this.initialAdvisorPortal = false,
   });
@@ -344,10 +354,37 @@ class _ExpressWebAppState extends State<ExpressWebApp> {
                       final authenticated =
                           supabase.auth.currentSession != null;
                       if (!authenticated) {
+                        if (widget.initialWhatsAppRide != null) {
+                          if (whatsAppPilotReturnUri(_whatsAppPilotNumber) == null) {
+                            return const Scaffold(body: Center(
+                              child: Text('El piloto de WhatsApp todavía no está disponible.'),
+                            ));
+                          }
+                          return const WhatsAppRideSignInPage();
+                        }
                         return ExpressAuthPage(
                           driverRegistrationMode:
                               _driverRegistrationMode ||
                                   expressIsDriverRegistrationUri(Uri.base),
+                        );
+                      }
+                      final whatsAppRide = widget.initialWhatsAppRide;
+                      if (whatsAppRide != null) {
+                        final returnUri = whatsAppPilotReturnUri(_whatsAppPilotNumber);
+                        if (returnUri == null) {
+                          return const Scaffold(body: Center(
+                            child: Text('El piloto de WhatsApp todavía no está disponible.'),
+                          ));
+                        }
+                        return _WebRuntimeAccessGate(
+                          key: ValueKey('wa-' + (supabase.auth.currentUser?.id ?? '')),
+                          onExit: _exitExperience,
+                          previewOnly: true,
+                          child: WhatsAppRidePreviewPage(
+                            requestId: whatsAppRide,
+                            returnUri: returnUri,
+                            onExit: _exitExperience,
+                          ),
                         );
                       }
                       if (isSalesAdvisorPortalUri(Uri.base) ||
@@ -431,11 +468,13 @@ class _StartupErrorPage extends StatelessWidget {
 class _WebRuntimeAccessGate extends StatefulWidget {
   final Widget child;
   final Future<void> Function() onExit;
+  final bool previewOnly;
 
   const _WebRuntimeAccessGate({
     super.key,
     required this.child,
     required this.onExit,
+    this.previewOnly = false,
   });
 
   @override
@@ -497,6 +536,23 @@ class _WebRuntimeAccessGateState extends State<_WebRuntimeAccessGate> {
             ExpressRuntimeChannel.resetForSignedOutUser();
           });
           return const ExpressSplashPage();
+        }
+        if (widget.previewOnly &&
+            snapshot.data?['resolved_environment'] != 'preview') {
+          return Scaffold(
+            body: Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Text('Este enlace es solo para cuentas de Prueba.'),
+                  TextButton(
+                    onPressed: widget.onExit,
+                    child: const Text('Cambiar cuenta'),
+                  ),
+                ],
+              ),
+            ),
+          );
         }
         return widget.child;
       },
