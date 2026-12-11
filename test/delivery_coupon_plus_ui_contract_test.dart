@@ -141,6 +141,26 @@ void walletBalanceCheckContract() {
     expect(sql, contains("'preview', true"));
   });
 
+  test('billetera: debajo del precio dice cuánto se descuenta y cuánto se paga al conductor', () {
+    final home = File('lib/video_style_home.dart').readAsStringSync();
+    expect(home, contains('class _WalletPaymentSummary'));
+    expect(home, contains("wallet-payment-summary"));
+    expect(home, contains('No pagas nada al conductor'));
+    expect(home, contains('al conductor.'));
+  });
+
+  test('conductor: ve la billetera y el cobro antes de aceptar y durante el viaje', () {
+    final home = File('lib/video_style_home.dart').readAsStringSync();
+    final sql = File('supabase/migrations/20261211070000_driver_feed_wallet_apply_amount.sql')
+        .readAsStringSync();
+    expect(home, contains('String? _driverWalletNote'));
+    expect(home, contains("driver-wallet-offer-line"));
+    expect(home, contains("driver-wallet-full-line"));
+    expect(home, contains('Billetera · no cobrar'));
+    expect(home, contains('Pago mixto: el pasajero paga'));
+    expect(sql, contains("'wallet_apply_amount'"));
+  });
+
   test('billetera con precio fijo y pago mixto si el saldo no alcanza', () {
     final home = File('lib/video_style_home.dart').readAsStringSync();
     final sql = File('supabase/migrations/20261211060000_wallet_fixed_price.sql')
