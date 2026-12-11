@@ -4169,6 +4169,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 longitude: origin.longitude,
                 destinationLatitude: destination?.latitude,
                 destinationLongitude: destination?.longitude,
+                scheduledFor: scheduledFor,
               );
         if (!passengerRideFareIsReady(quote)) return;
         final amount = asDouble(quote['recommended_fare']) ??
@@ -4215,6 +4216,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
               longitude: origin.longitude,
               destinationLatitude: destination?.latitude,
               destinationLongitude: destination?.longitude,
+              scheduledFor: scheduledFor,
             );
       var quoteKey = serviceKey;
       Map<String, dynamic> quote;
@@ -4249,6 +4251,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
             longitude: origin.longitude,
             destinationLatitude: destination?.latitude,
             destinationLongitude: destination?.longitude,
+            scheduledFor: scheduledFor,
             priceMode: 'fixed',
           );
         } catch (_) {
@@ -6659,6 +6662,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     onSchedule: (value) {
                       setState(() => scheduledFor = value);
                       unawaited(_refreshScheduledFixedPrice());
+                      // La tarifa por horario depende de la hora del viaje: se vuelve a cotizar.
+                      if (routeConfirmed) unawaited(_refreshFareQuote());
                     },
                     pickupFromGps: _pickupFromGps,
                     pickupGpsAddress: _pickupGpsAddress,

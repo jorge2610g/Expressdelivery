@@ -2628,10 +2628,15 @@ class ExpressService {
     double? destinationLatitude,
     double? destinationLongitude,
     String priceMode = 'offer',
+    // Viaje programado: la tarifa por horario (p. ej. nocturna) es la de la hora del viaje.
+    DateTime? scheduledFor,
   }) async {
     final value = await supabase.rpc(
-      'quote_service_fare_for_location',
+      scheduledFor == null
+          ? 'quote_service_fare_for_location'
+          : 'quote_service_fare_for_location_at_v1',
       params: {
+        if (scheduledFor != null) 'p_at': scheduledFor.toUtc().toIso8601String(),
         'p_service_key': serviceKey,
         'p_distance_km': distanceKm,
         'p_duration_minutes': durationMinutes,

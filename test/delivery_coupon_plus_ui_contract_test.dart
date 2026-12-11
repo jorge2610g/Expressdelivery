@@ -225,4 +225,18 @@ void walletBalanceCheckContract() {
     expect(sql, contains('scheduled_fixed_price_enabled'));
     expect(sql, contains('activate_scheduled_reservations_v1'));
   });
+
+  test('viaje programado cotiza con la tarifa de la hora del viaje', () {
+    final home = File('lib/video_style_home.dart').readAsStringSync();
+    final service = File('lib/services/express_service.dart').readAsStringSync();
+    final sql = File('supabase/migrations/20261211190000_scheduled_fare_at_trip_time.sql')
+        .readAsStringSync();
+    expect(service, contains('quote_service_fare_for_location_at_v1'));
+    expect(service, contains("'p_at'"));
+    expect('scheduledFor: scheduledFor,'.allMatches(home).length,
+        greaterThanOrEqualTo(3));
+    expect(home, contains('if (routeConfirmed) unawaited(_refreshFareQuote());'));
+    expect(sql, contains('fare_quote_at_v1()'));
+    expect(sql, contains('a00_set_fare_at'));
+  });
 }
