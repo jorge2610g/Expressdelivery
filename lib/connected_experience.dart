@@ -1472,6 +1472,27 @@ class _CustomerShellState extends State<_CustomerShell> {
     );
   }
 
+  /// Banner de pantalla completa al entrar a un servicio. Cada servicio tiene
+  /// su propio lugar en el panel y el banner se cierra solo.
+  void _showServiceEntryAd(String module, String? zoneId) {
+    final placement = switch (module) {
+      'ride' => 'popup_ride',
+      'delivery' => 'popup_parcel',
+      'market' => 'popup_market',
+      _ => null,
+    };
+    if (placement == null || zoneId == null || zoneId.isEmpty) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(showPassengerPopupAds(
+        context,
+        service: widget.service,
+        zoneId: zoneId,
+        placement: placement,
+      ));
+    });
+  }
+
   Widget _passengerEntryPage() {
     final selected = selectedHomeModule;
     if (selected != null) return _passengerModulePage(selected);
@@ -1638,6 +1659,7 @@ class _CustomerShellState extends State<_CustomerShell> {
               passengerFlowActive = false;
               selectedHomeModule = module;
             });
+            _showServiceEntryAd(module, zone['id']?.toString());
           },
           onQuickDestination: (module) {
             setState(() {
@@ -1645,6 +1667,7 @@ class _CustomerShellState extends State<_CustomerShell> {
               passengerFlowActive = false;
               selectedHomeModule = module;
             });
+            _showServiceEntryAd(module, zone['id']?.toString());
           },
         );
       },

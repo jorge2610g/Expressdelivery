@@ -9,15 +9,25 @@ import 'services/express_service.dart';
 import 'express_ad_live_updates.dart';
 import 'banner_creatives.dart';
 
+/// Banner a pantalla completa. [placement] elige el lugar: `popup` (al abrir
+/// el lanzador), `popup_ride`, `popup_parcel`, `popup_market` (al entrar a un
+/// servicio del pasajero) o `popup_driver` (al entrar el conductor, con
+/// [driver] en true). Se cierra solo cuando termina el tiempo de cada banner.
 Future<void> showPassengerPopupAds(
   BuildContext context, {
   required ExpressService service,
   required String? zoneId,
+  String placement = 'popup',
+  bool driver = false,
 }) async {
   if (zoneId == null || zoneId.isEmpty || !context.mounted) return;
   List<Map<String, dynamic>> ads;
   try {
-    ads = bannerCreatives(await service.passengerAds(zoneId, 'popup'));
+    ads = bannerCreatives(
+      driver
+          ? await service.driverAds(zoneId, placement)
+          : await service.passengerAds(zoneId, placement),
+    );
   } catch (_) {
     return;
   }
@@ -25,7 +35,13 @@ Future<void> showPassengerPopupAds(
   await showDialog<void>(
     context: context,
     barrierDismissible: false,
-    builder: (_) => _ExpressAdPopup(service: service, zoneId: zoneId, ads: ads),
+    builder: (_) => _ExpressAdPopup(
+      service: service,
+      zoneId: zoneId,
+      ads: ads,
+      placement: placement,
+      driver: driver,
+    ),
   );
 }
 
@@ -33,10 +49,14 @@ class _ExpressAdPopup extends StatefulWidget {
   final ExpressService service;
   final String zoneId;
   final List<Map<String, dynamic>> ads;
+  final String placement;
+  final bool driver;
   const _ExpressAdPopup({
     required this.service,
     required this.zoneId,
     required this.ads,
+    this.placement = 'popup',
+    this.driver = false,
   });
 
   @override
@@ -61,7 +81,12 @@ class _ExpressAdPopupState extends State<_ExpressAdPopup> {
   Future<void> _reload() async {
     try {
       final rows = bannerCreatives(
-        await widget.service.passengerAds(widget.zoneId, 'popup'),
+        widget.driver
+            ? await widget.service.driverAds(widget.zoneId, widget.placement)
+            : await widget.service.passengerAds(
+                widget.zoneId,
+                widget.placement,
+              ),
       );
       if (!mounted) return;
       if (rows.isEmpty) {
@@ -89,7 +114,7 @@ class _ExpressAdPopupState extends State<_ExpressAdPopup> {
           .recordExpressAdEvent(
             bannerId: id,
             zoneId: widget.zoneId,
-            placement: 'popup',
+            placement: widget.placement,
             eventType: type,
           )
           .catchError((_) {}),
@@ -98,11 +123,16 @@ class _ExpressAdPopupState extends State<_ExpressAdPopup> {
 
   void _schedule() {
     _timer?.cancel();
-    if (_ads.length < 2) return;
     final raw = _ads[_index]['display_seconds'];
     final secs = raw is num ? raw.toInt() : int.tryParse('$raw') ?? 5;
     _timer = Timer(Duration(seconds: secs.clamp(3, 60)), () {
-      if (!mounted || !_controller.hasClients) return;
+      if (!mounted) return;
+      // Después del último banner el anuncio se oculta solo.
+      if (_index >= _ads.length - 1) {
+        if (ModalRoute.of(context)?.isCurrent == true) Navigator.pop(context);
+        return;
+      }
+      if (!_controller.hasClients) return;
       _controller.animateToPage(
         (_index + 1) % _ads.length,
         duration: const Duration(milliseconds: 350),

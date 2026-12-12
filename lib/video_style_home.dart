@@ -9358,6 +9358,7 @@ class DriverMapHome extends StatefulWidget {
 
 class _DriverMapHomeState extends State<DriverMapHome>
     with WidgetsBindingObserver {
+  bool _entryAdChecked = false;
   // Ventana flotante de ofertas: el conductor la activa voluntariamente y
   // Admin debe tenerla encendida. Sin permiso o sin ajuste, no muestra nada.
   late final DriverFloatingOfferController _floatingOffers =
@@ -14212,6 +14213,25 @@ class _DriverMapHomeState extends State<DriverMapHome>
       future: driverFuture,
       builder: (context, snapshot) {
         final data = snapshot.data ?? cachedData;
+        // Banner a pantalla completa al entrar el conductor (una vez por entrada).
+        if (!_entryAdChecked &&
+            data != null &&
+            data.profile['approval_status'] == 'approved' &&
+            data.activeTrip == null &&
+            data.activeDelivery == null) {
+          _entryAdChecked = true;
+          final entryZone = data.profile['zone_id']?.toString();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            unawaited(showPassengerPopupAds(
+              context,
+              service: widget.service,
+              zoneId: entryZone,
+              placement: 'popup_driver',
+              driver: true,
+            ));
+          });
+        }
         final markers = <Marker>[];
         // Small aggregated cells from authorized searching rides only.
         final heatCircles = <CircleMarker>[];
