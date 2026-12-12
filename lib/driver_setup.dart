@@ -2676,8 +2676,13 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
                     duration: ExpressMotion.emphasis,
                     incomingOffset: const Offset(.045, 0),
                     child: Stepper(
+                      // La cantidad de pasos va en la clave: Stepper no admite que
+                      // cambie el número de pasos sin recrearse (RangeError 0..2: 3
+                      // cuando aparecen Vehículo o Documentos al cargar requisitos).
                       key: ValueKey(
                         'driver-step-' +
+                            flowSteps.length.toString() +
+                            '-' +
                             safeStep.toString() +
                             '-' +
                             flowSteps[safeStep],
