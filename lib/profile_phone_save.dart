@@ -9,8 +9,8 @@ String _digits(String? value) => (value ?? '').replaceAll(RegExp(r'\D'), '');
 ///
 /// Un teléfono NUEVO sobre uno ya guardado se verifica por WhatsApp antes de
 /// aplicarse (el servidor ya no permite cambiarlo directo). El primer teléfono
-/// se guarda sin verificar. Un conductor aprobado conserva la solicitud a la
-/// administración. Devuelve:
+/// se guarda sin verificar. Pasajero y conductor cambian el número igual; solo
+/// el nombre de un conductor aprobado sigue siendo una solicitud. Devuelve:
 ///  * `true`  todo quedó aplicado;
 ///  * `false` quedó una solicitud pendiente de la administración;
 ///  * `null`  la persona cerró la verificación del número y no cambió nada.
@@ -22,13 +22,11 @@ Future<bool?> saveProfileWithPhoneVerification(
   required String? currentName,
   required String? currentPhone,
   Future<bool> Function(BuildContext context, String newPhone)? verifier,
-  Future<bool> Function()? isApprovedDriver,
 }) async {
   final hasPhone = _digits(currentPhone).isNotEmpty;
   final phoneChanged = _digits(phone) != _digits(currentPhone);
-  final driver = await (isApprovedDriver ?? service.isApprovedDriverAccount)();
 
-  if (!phoneChanged || !hasPhone || driver) {
+  if (!phoneChanged || !hasPhone) {
     return service.updateProfile(
       fullName: fullName,
       phone: phoneChanged ? phone : null,
@@ -49,7 +47,8 @@ Future<bool?> saveProfileWithPhoneVerification(
           ))(context, phone);
   if (!changed) return null;
   if (fullName.trim().isNotEmpty && fullName != (currentName ?? '')) {
-    await service.updateProfile(fullName: fullName);
+    // El nombre de un conductor aprobado sigue pasando por revisión.
+    return service.updateProfile(fullName: fullName);
   }
   return true;
 }
