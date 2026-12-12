@@ -11107,6 +11107,17 @@ class _DriverMapHomeState extends State<DriverMapHome>
     await _showSubscriptionExpiredDialog();
   }
 
+  /// Tras finalizar un viaje (que nunca se bloquea), si la suscripción ya no
+  /// permite despacho, el conductor queda desconectado y se le avisa.
+  Future<void> _noticeSubscriptionAfterTrip() async {
+    try {
+      final allowed = await widget.service.driverSubscriptionAllowsDispatch();
+      if (allowed || !mounted || _driverSubscriptionNoticeShown) return;
+      _driverSubscriptionNoticeShown = true;
+      await _showSubscriptionExpiredDialog();
+    } catch (_) {}
+  }
+
   Future<void> _showSubscriptionExpiredDialog() async {
     if (!mounted) return;
     final buy = await showDialog<bool>(
@@ -12749,8 +12760,13 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 freshPendingRating['id']?.toString()) {
               return;
             }
-            unawaited(_ratePending(currentPending!));
+            unawaited(() async {
+              await _ratePending(currentPending!);
+              await _noticeSubscriptionAfterTrip();
+            }());
           });
+        } else {
+          unawaited(_noticeSubscriptionAfterTrip());
         }
       } catch (e) {
         if (!mounted) return;
