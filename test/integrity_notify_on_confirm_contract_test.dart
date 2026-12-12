@@ -35,4 +35,10 @@ void main() {
     expect(sql, contains('revoke all on function public.driver_integrity_apply(uuid) from public, anon, authenticated;'));
     expect(sql, isNot(contains('on function public.admin_trip_integrity_review')));
   });
+
+  test('review confirma antes de aplicar y las marcas antiguas quedan sin sanción', () {
+    expect(reviewBody.indexOf('set review_status = p_decision'),
+        lessThan(reviewBody.indexOf('driver_integrity_apply(f.trip_id)')));
+    expect(sql, contains("set action_taken = 'none'\n where action_taken is null;"));
+  });
 }

@@ -155,3 +155,11 @@ $function$;
 
 -- Función interna: solo se invoca desde admin_trip_integrity_review.
 revoke all on function public.driver_integrity_apply(uuid) from public, anon, authenticated;
+
+-- Marcas anteriores a este cambio que nunca aplicaron sanción (revisiones
+-- retroactivas del campeonato): quedan sin sanción para que confirmarlas ahora
+-- no avise al conductor por viajes antiguos. Solo las marcas nuevas siguen el
+-- flujo «se avisa al confirmar».
+update public.trip_integrity_flags
+   set action_taken = 'none'
+ where action_taken is null;
