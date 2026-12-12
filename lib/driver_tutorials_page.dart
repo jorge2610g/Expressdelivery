@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
 import 'friendly_app_error.dart';
@@ -640,6 +642,17 @@ class _DriverTutorialPlayerPageState extends State<DriverTutorialPlayerPage> {
     } catch (_) {}
   }
 
+  Future<void> _openFullscreen(VideoPlayerController c) async {
+    if (!c.value.isInitialized) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) =>
+            _TutorialFullscreenPage(controller: c, title: widget.tutorial.title),
+      ),
+    );
+  }
+
   @override
   void dispose() {
     final c = _controller;
@@ -713,6 +726,33 @@ class _DriverTutorialPlayerPageState extends State<DriverTutorialPlayerPage> {
                                   padding: const EdgeInsets.only(top: 12),
                                 ),
                               ),
+                              Positioned(
+                                right: 4,
+                                bottom: 6,
+                                child: Tooltip(
+                                  message: 'Pantalla completa',
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(12),
+                                    onTap: () => _openFullscreen(c),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(4),
+                                      child: Container(
+                                        width: 36,
+                                        height: 36,
+                                        decoration: BoxDecoration(
+                                          color: Colors.black
+                                              .withValues(alpha: 0.55),
+                                          borderRadius:
+                                              BorderRadius.circular(9),
+                                        ),
+                                        child: const Icon(
+                                            Icons.fullscreen_rounded,
+                                            color: Colors.white),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
               ),
@@ -776,6 +816,226 @@ class _DriverTutorialPlayerPageState extends State<DriverTutorialPlayerPage> {
                 ),
               ),
               child: Text('Siguiente: ${widget.next!.title}'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+
+/// Pantalla completa del video. Usa el MISMO controlador del reproductor
+/// (no lo crea ni lo libera) para que el progreso y el marcado de «visto»
+/// del estado padre sigan funcionando.
+class _TutorialFullscreenPage extends StatefulWidget {
+  final VideoPlayerController controller;
+  final String title;
+  const _TutorialFullscreenPage({required this.controller, required this.title});
+
+  @override
+  State<_TutorialFullscreenPage> createState() =>
+      _TutorialFullscreenPageState();
+}
+
+class _TutorialFullscreenPageState extends State<_TutorialFullscreenPage> {
+  bool _showControls = true;
+  bool _closing = false;
+  Timer? _hideTimer;
+
+  VideoPlayerController get _c => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!kIsWeb) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      SystemChrome.setPreferredOrientations(
+        _c.value.aspectRatio > 1
+            ? <DeviceOrientation>[
+                DeviceOrientation.landscapeLeft,
+                DeviceOrientation.landscapeRight,
+              ]
+            : <DeviceOrientation>[DeviceOrientation.portraitUp],
+      );
+    }
+    _c.addListener(_onVideoTick);
+    _scheduleHide();
+  }
+
+  void _onVideoTick() {
+    final v = _c.value;
+    final total = v.duration.inSeconds;
+    if (!_closing && total > 0 && v.position.inSeconds >= total - 1) {
+      _closing = true;
+      if (mounted) Navigator.of(context).maybePop();
+    }
+  }
+
+  void _scheduleHide() {
+    _hideTimer?.cancel();
+    if (_showControls && _c.value.isPlaying) {
+      _hideTimer = Timer(const Duration(seconds: 3), () {
+        if (mounted) setState(() => _showControls = false);
+      });
+    }
+  }
+
+  void _toggleControls() {
+    setState(() => _showControls = !_showControls);
+    _scheduleHide();
+  }
+
+  void _togglePlay() {
+    if (_c.value.isPlaying) {
+      _c.pause();
+      _hideTimer?.cancel();
+    } else {
+      _c.play();
+      _scheduleHide();
+    }
+  }
+
+  @override
+  void dispose() {
+    _hideTimer?.cancel();
+    _c.removeListener(_onVideoTick);
+    if (!kIsWeb) {
+      // La app no fija orientación al arrancar: lista vacía = valor del sistema.
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      SystemChrome.setPreferredOrientations(<DeviceOrientation>[]);
+    }
+    super.dispose();
+  }
+
+  String _fmt(Duration d) {
+    final s = d.inSeconds;
+    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _c;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _toggleControls,
+              child: Center(
+                child: AspectRatio(
+                  aspectRatio: c.value.aspectRatio,
+                  child: VideoPlayer(c),
+                ),
+              ),
+            ),
+          ),
+          if (_showControls) ...[
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              child: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.black87, Colors.transparent],
+                  ),
+                ),
+                child: SafeArea(
+                  bottom: false,
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Salir de pantalla completa',
+                        icon: const Icon(Icons.close_rounded,
+                            color: Colors.white),
+                        onPressed: () => Navigator.of(context).maybePop(),
+                      ),
+                      Expanded(
+                        child: Text(
+                          widget.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.bottomCenter,
+                    end: Alignment.topCenter,
+                    colors: [Colors.black87, Colors.transparent],
+                  ),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 24, 12, 4),
+                    child: ValueListenableBuilder<VideoPlayerValue>(
+                      valueListenable: c,
+                      builder: (context, v, _) => Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          VideoProgressIndicator(
+                            c,
+                            allowScrubbing: true,
+                            colors: const VideoProgressColors(
+                              playedColor: Colors.red,
+                              bufferedColor: Colors.white38,
+                              backgroundColor: Colors.white24,
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                          ),
+                          Row(
+                            children: [
+                              IconButton(
+                                tooltip: v.isPlaying ? 'Pausar' : 'Reproducir',
+                                icon: Icon(
+                                  v.isPlaying
+                                      ? Icons.pause_rounded
+                                      : Icons.play_arrow_rounded,
+                                  color: Colors.white,
+                                  size: 30,
+                                ),
+                                onPressed: _togglePlay,
+                              ),
+                              Text(
+                                '${_fmt(v.position)} / ${_fmt(v.duration)}',
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                              const Spacer(),
+                              IconButton(
+                                tooltip: 'Salir de pantalla completa',
+                                icon: const Icon(
+                                    Icons.fullscreen_exit_rounded,
+                                    color: Colors.white),
+                                onPressed: () =>
+                                    Navigator.of(context).maybePop(),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ],
         ],
