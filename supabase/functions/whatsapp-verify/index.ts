@@ -93,9 +93,7 @@ Deno.serve(async (request) => {
     if (savedPhone && savedPhone.replace(/\D/g, '') === next.slice(1)) {
       return json({ ok: false, error: 'same_phone' }, 400);
     }
-    // Un conductor aprobado cambia su número con revisión de la administración.
-    const { data: dp } = await admin.from('driver_profiles').select('approval_status').eq('id', userId).maybeSingle();
-    if (dp?.approval_status === 'approved') return json({ ok: false, error: 'driver_change_requires_review' }, 403);
+    // Pasajero y conductor cambian su número igual: código por WhatsApp al número nuevo.
     // Un número que ya es de otra cuenta nunca se puede asignar: no se gasta un envío.
     const { data: taken } = await admin
       .from('users')
@@ -138,25 +136,29 @@ Deno.serve(async (request) => {
   };
 
   if (action === 'send' || action === 'send_change') {
-    // Verificación apagada (interruptores por alcance y columnas): no se envía nada a Meta,
-    // así no se paga ningún mensaje. Ante cualquier duda de lectura, tampoco se envía.
-    const [{ data: flags }, normalOn, criticalOn] = await Promise.all([
-      admin.from('app_settings')
-        .select('whatsapp_verification_enabled, whatsapp_verification_critical_enabled')
-        .eq('id', true)
-        .maybeSingle(),
+    // Verificación apagada para la zona de la cuenta (interruptor por alcance: entorno + país + zona;
+    // sin regla = apagado): no se envía nada a Meta, así no se paga ningún mensaje.
+    const [normalOn, criticalOn] = await Promise.all([
       admin.rpc('feature_switch_enabled_v1', { p_key: 'whatsapp_verification_enabled', p_user: userId }),
       admin.rpc('feature_switch_enabled_v1', { p_key: 'whatsapp_verification_critical_enabled', p_user: userId }),
     ]);
-    const verificationOn = flags?.whatsapp_verification_enabled === true
-      || flags?.whatsapp_verification_critical_enabled === true
-      || normalOn.data === true
-      || criticalOn.data === true;
+    const verificationOn = normalOn.data === true || criticalOn.data === true;
     if (!verificationOn) return json({ ok: false, error: 'verification_off' }, 403);
 
-    const token =Deno.env.get('WHATSAPP_ACCESS_TOKEN');
-    const phoneId = Deno.env.get('WHATSAPP_PHONE_NUMBER_ID');
-    const template = Deno.env.get('WHATSAPP_TEMPLATE_NAME');
+    // Bolivia OTP cutover. Do not change the sender for other countries or other test accounts.
+    // Sender scope is based on the authenticated account's server-owned binding.
+    let useBoliviaSender = false;
+    if (/^591[0-9]{8}$/.test(to)) {
+      const { data: environment, error: environmentError } = await admin.rpc(
+        'feature_switch_env_v1', { p_user: userId },
+      );
+      if (environmentError) return json({ ok: false, error: 'not_configured' }, 503);
+      useBoliviaSender = environment === 'production'
+        || (environment === 'preview' && action === 'send' && to === '59157657165');
+    }
+    const token = Deno.env.get(useBoliviaSender ? 'EXPRESS_WA_DIRECT_ACCESS_TOKEN' : 'WHATSAPP_ACCESS_TOKEN');
+    const phoneId = useBoliviaSender ? '1582254808296363' : Deno.env.get('WHATSAPP_PHONE_NUMBER_ID');
+    const template = useBoliviaSender ? 'express_codigo_verificacion' : Deno.env.get('WHATSAPP_TEMPLATE_NAME');
     if (!token || !phoneId || !template) return json({ ok: false, error: 'not_configured' }, 503);
 
     const now = Date.now();
@@ -194,7 +196,7 @@ Deno.serve(async (request) => {
     const buf = new Uint32Array(1);
     crypto.getRandomValues(buf);
     const code = String(buf[0] % 1000000).padStart(6, '0');
-    const lang = Deno.env.get('WHATSAPP_TEMPLATE_LANG') ?? 'es';
+    const lang = useBoliviaSender ? 'es' : (Deno.env.get('WHATSAPP_TEMPLATE_LANG') ?? 'es');
     const res = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },

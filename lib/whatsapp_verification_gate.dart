@@ -63,8 +63,6 @@ String whatsAppVerificationErrorText(String? code) {
       return 'Escribe un número válido con código de país.';
     case 'same_phone':
       return 'Ese ya es tu número actual.';
-    case 'driver_change_requires_review':
-      return 'Tu cambio de número lo revisa la administración. Envía la solicitud desde Editar perfil.';
     default:
       return 'No se pudo completar. Inténtalo de nuevo.';
   }
