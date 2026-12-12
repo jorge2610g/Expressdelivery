@@ -46,6 +46,45 @@ void main() {
     expect(find.textContaining('+56912345678'), findsOneWidget);
   });
 
+  testWidgets(
+    'en MaterialApp.builder el campo del código se toca y se escribe sin error',
+    (tester) async {
+      // Igual que mobile_main.dart: la compuerta va en builder, encima del Navigator.
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => WhatsAppVerificationGate(
+            statusLoader: () async => const WhatsAppVerificationStatus(
+              required: true,
+              verified: false,
+              phone: '+56912345678',
+            ),
+            interval: const Duration(hours: 1),
+            invoker: (body) async => <String, dynamic>{
+              'ok': true,
+              'resend_in': 45,
+            },
+            child: child ?? const SizedBox.shrink(),
+          ),
+          home: const Scaffold(body: Text('app')),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Enviar código por WhatsApp'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      final field = find.byType(TextField);
+      expect(field, findsOneWidget);
+      await tester.tap(field);
+      await tester.pump();
+      await tester.enterText(field, '123456');
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('123456'), findsOneWidget);
+      // Detiene el contador de reenvío antes de terminar la prueba.
+      await tester.pumpWidget(const SizedBox.shrink());
+    },
+  );
+
   testWidgets('si no se puede consultar, no bloquea la app', (tester) async {
     await tester.pumpWidget(_app(() async => throw Exception('sin red')));
     await tester.pumpAndSettle();
