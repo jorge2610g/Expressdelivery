@@ -1,6 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
 import 'friendly_app_error.dart';
@@ -42,6 +44,8 @@ class DriverTutorial {
   final bool completed;
   final bool isNew;
   final bool required;
+  final int sortOrder;
+  final String? createdAt;
 
   const DriverTutorial({
     required this.id,
@@ -56,6 +60,8 @@ class DriverTutorial {
     required this.completed,
     required this.isNew,
     this.required = false,
+    this.sortOrder = 0,
+    this.createdAt,
   });
 
   factory DriverTutorial.fromJson(Map<String, dynamic> j) {
@@ -75,6 +81,8 @@ class DriverTutorial {
       completed: j['completed'] == true,
       isNew: j['is_new'] == true,
       required: j['required'] == true,
+      sortOrder: asInt(j['sort_order']) ?? 0,
+      createdAt: j['created_at']?.toString(),
     );
   }
 
@@ -85,6 +93,39 @@ class DriverTutorial {
     if (d == null || d <= 0) return 0;
     return (progressSeconds / d).clamp(0.0, 1.0);
   }
+}
+
+/// Secuencia que ve el conductor: filtrada por categoría y en el orden que
+/// fija el propietario en el panel (`sort_order`); desempate por fecha de
+/// creación (más reciente primero), título y posición original.
+List<DriverTutorial> driverTutorialSequence(
+  List<DriverTutorial> all,
+  String category,
+) {
+  final indexed = <MapEntry<int, DriverTutorial>>[
+    for (var i = 0; i < all.length; i++)
+      if (category == 'all' || all[i].category == category) MapEntry(i, all[i]),
+  ];
+  indexed.sort((a, b) {
+    final x = a.value, y = b.value;
+    if (x.required != y.required) return x.required ? -1 : 1;
+    var c = x.sortOrder.compareTo(y.sortOrder);
+    if (c != 0) return c;
+    // createdAt descendente; null = el más antiguo (va después).
+    final xd = x.createdAt, yd = y.createdAt;
+    if (xd != null && yd != null) {
+      c = yd.compareTo(xd);
+      if (c != 0) return c;
+    } else if (xd != null) {
+      return -1;
+    } else if (yd != null) {
+      return 1;
+    }
+    c = x.title.compareTo(y.title);
+    if (c != 0) return c;
+    return a.key.compareTo(b.key);
+  });
+  return [for (final e in indexed) e.value];
 }
 
 /// Contador de videos nuevos que comparten el botón flotante y el menú.
@@ -290,24 +331,30 @@ class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
         .toList();
   }
 
-  Future<void> _open(DriverTutorial t, List<DriverTutorial> all) async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => DriverTutorialPlayerPage(
-          service: widget.service,
-          tutorial: t,
-          next: _nextOf(t, all),
+  /// Abre el reproductor y encadena «Siguiente» (el reproductor se cierra
+  /// devolviendo el índice siguiente). Al terminar la cadena se recarga la lista.
+  Future<void> _open(List<DriverTutorial> seq, int index) async {
+    var i = index;
+    while (true) {
+      final r = await Navigator.push<int>(
+        context,
+        MaterialPageRoute<int>(
+          builder: (_) => DriverTutorialPlayerPage(
+            service: widget.service,
+            tutorial: seq[i],
+            sequence: seq,
+            index: i,
+          ),
         ),
-      ),
-    );
-    if (!mounted) return;
+      );
+      if (!mounted) return;
+      if (r != null && r >= 0 && r < seq.length) {
+        i = r;
+        continue;
+      }
+      break;
+    }
     setState(() => _future = _load());
-  }
-
-  DriverTutorial? _nextOf(DriverTutorial t, List<DriverTutorial> all) {
-    final i = all.indexWhere((e) => e.id == t.id);
-    return i >= 0 && i + 1 < all.length ? all[i + 1] : null;
   }
 
   @override
@@ -355,11 +402,7 @@ class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
             for (final k in tutorialCategories.keys)
               if (all.any((t) => t.category == k)) k,
           ];
-          final shown = _category == 'all'
-              ? all
-              : all.where((t) => t.category == _category).toList();
-          final fresh = shown.where((t) => t.isNew).toList();
-          final rest = shown.where((t) => !t.isNew).toList();
+          final shown = driverTutorialSequence(all, _category);
           final pendingRequired =
               all.where((t) => t.required && !t.completed).length;
           return ListView(
@@ -395,14 +438,9 @@ class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
                   ],
                 ),
               ),
-              if (fresh.isNotEmpty) ...[
-                _sectionTitle(context, 'Nuevos'),
-                for (final t in fresh) _card(context, t, all),
-              ],
-              if (rest.isNotEmpty) ...[
-                _sectionTitle(context, fresh.isEmpty ? 'Videos' : 'Anteriores'),
-                for (final t in rest) _card(context, t, all),
-              ],
+              const SizedBox(height: 10),
+              for (var i = 0; i < shown.length; i++)
+                _card(context, shown[i], shown, i),
             ],
           );
         },
@@ -419,19 +457,8 @@ class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
         ),
       );
 
-  Widget _sectionTitle(BuildContext context, String text) => Padding(
-        padding: const EdgeInsets.only(top: 14, bottom: 8),
-        child: Text(
-          text.toUpperCase(),
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-                letterSpacing: .8,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-        ),
-      );
-
-  Widget _card(BuildContext context, DriverTutorial t, List<DriverTutorial> all) {
+  Widget _card(
+      BuildContext context, DriverTutorial t, List<DriverTutorial> seq, int index) {
     final scheme = Theme.of(context).colorScheme;
     final thumb = t.thumbnailPath == null ? null : _thumbs[t.thumbnailPath];
     return Card(
@@ -439,7 +466,7 @@ class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
       margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => _open(t, all),
+        onTap: () => _open(seq, index),
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Row(
@@ -521,6 +548,9 @@ class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
                             t.required
                                 ? scheme.onErrorContainer
                                 : scheme.onSurfaceVariant),
+                        if (t.isNew)
+                          _pill('Nuevo', scheme.primaryContainer,
+                              scheme.onPrimaryContainer),
                         if (t.completed)
                           _pill('Visto', scheme.secondaryContainer,
                               scheme.onSecondaryContainer)
@@ -560,14 +590,25 @@ class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
 class DriverTutorialPlayerPage extends StatefulWidget {
   final ExpressService? service;
   final DriverTutorial tutorial;
-  final DriverTutorial? next;
+
+  /// Lista mostrada (filtrada y ordenada) e índice de este video en ella.
+  final List<DriverTutorial> sequence;
+  final int index;
 
   const DriverTutorialPlayerPage({
     super.key,
     required this.service,
     required this.tutorial,
-    this.next,
+    this.sequence = const <DriverTutorial>[],
+    this.index = 0,
   });
+
+  DriverTutorial? get next =>
+      index >= 0 &&
+          index + 1 < sequence.length &&
+          sequence[index].id == tutorial.id
+      ? sequence[index + 1]
+      : null;
 
   @override
   State<DriverTutorialPlayerPage> createState() =>
@@ -575,9 +616,16 @@ class DriverTutorialPlayerPage extends StatefulWidget {
 }
 
 class _DriverTutorialPlayerPageState extends State<DriverTutorialPlayerPage> {
+  void _goNext() {
+    if (_popping) return;
+    _popping = true;
+    Navigator.pop(context, widget.index + 1);
+  }
+
   VideoPlayerController? _controller;
   String? _error;
   bool _completed = false;
+  bool _popping = false;
   int _lastSent = 0;
   DateTime _lastSentAt = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -638,6 +686,17 @@ class _DriverTutorialPlayerPageState extends State<DriverTutorialPlayerPage> {
         completed,
       );
     } catch (_) {}
+  }
+
+  Future<void> _openFullscreen(VideoPlayerController c) async {
+    if (!c.value.isInitialized) return;
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) =>
+            _TutorialFullscreenPage(controller: c, title: widget.tutorial.title),
+      ),
+    );
   }
 
   @override
@@ -713,6 +772,33 @@ class _DriverTutorialPlayerPageState extends State<DriverTutorialPlayerPage> {
                                   padding: const EdgeInsets.only(top: 12),
                                 ),
                               ),
+                              Positioned(
+                                right: 4,
+                                bottom: 6,
+                                child: Tooltip(
+                                  message: 'Pantalla completa',
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(12),
+                                    onTap: () => _openFullscreen(c),
+                                    child: Padding(
+                                      padding: const EdgeInsets.all(4),
+                                      child: Container(
+                                        width: 36,
+                                        height: 36,
+                                        decoration: BoxDecoration(
+                                          color: Colors.black
+                                              .withValues(alpha: 0.55),
+                                          borderRadius:
+                                              BorderRadius.circular(9),
+                                        ),
+                                        child: const Icon(
+                                            Icons.fullscreen_rounded,
+                                            color: Colors.white),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ],
                           ),
               ),
@@ -765,17 +851,246 @@ class _DriverTutorialPlayerPageState extends State<DriverTutorialPlayerPage> {
           ),
           if (widget.next != null) ...[
             const SizedBox(height: 8),
-            OutlinedButton(
-              onPressed: () => Navigator.pushReplacement(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => DriverTutorialPlayerPage(
-                    service: widget.service,
-                    tutorial: widget.next!,
+            if (_completed)
+              FilledButton(
+                onPressed: _goNext,
+                child: Text('Siguiente: ${widget.next!.title}'),
+              )
+            else ...[
+              OutlinedButton(
+                onPressed: _goNext,
+                child: Text('Saltar a: ${widget.next!.title}'),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Este video cuenta como visto solo si lo terminas',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              ),
+            ],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+
+/// Pantalla completa del video. Usa el MISMO controlador del reproductor
+/// (no lo crea ni lo libera) para que el progreso y el marcado de «visto»
+/// del estado padre sigan funcionando.
+class _TutorialFullscreenPage extends StatefulWidget {
+  final VideoPlayerController controller;
+  final String title;
+  const _TutorialFullscreenPage({required this.controller, required this.title});
+
+  @override
+  State<_TutorialFullscreenPage> createState() =>
+      _TutorialFullscreenPageState();
+}
+
+class _TutorialFullscreenPageState extends State<_TutorialFullscreenPage> {
+  bool _showControls = true;
+  bool _closing = false;
+  Timer? _hideTimer;
+
+  VideoPlayerController get _c => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!kIsWeb) {
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+      SystemChrome.setPreferredOrientations(
+        _c.value.aspectRatio > 1
+            ? <DeviceOrientation>[
+                DeviceOrientation.landscapeLeft,
+                DeviceOrientation.landscapeRight,
+              ]
+            : <DeviceOrientation>[DeviceOrientation.portraitUp],
+      );
+    }
+    _c.addListener(_onVideoTick);
+    _scheduleHide();
+  }
+
+  void _onVideoTick() {
+    final v = _c.value;
+    final total = v.duration.inSeconds;
+    if (!_closing && total > 0 && v.position.inSeconds >= total - 1) {
+      _close();
+    }
+  }
+
+  void _close() {
+    if (_closing) return;
+    _closing = true;
+    if (mounted) Navigator.of(context).maybePop();
+  }
+
+  void _scheduleHide() {
+    _hideTimer?.cancel();
+    if (_showControls && _c.value.isPlaying) {
+      _hideTimer = Timer(const Duration(seconds: 3), () {
+        if (mounted) setState(() => _showControls = false);
+      });
+    }
+  }
+
+  void _toggleControls() {
+    setState(() => _showControls = !_showControls);
+    _scheduleHide();
+  }
+
+  void _togglePlay() {
+    if (_c.value.isPlaying) {
+      _c.pause();
+      _hideTimer?.cancel();
+    } else {
+      _c.play();
+      _scheduleHide();
+    }
+  }
+
+  @override
+  void dispose() {
+    _hideTimer?.cancel();
+    _c.removeListener(_onVideoTick);
+    if (!kIsWeb) {
+      // La app no fija orientación al arrancar: lista vacía = valor del sistema.
+      SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+      SystemChrome.setPreferredOrientations(<DeviceOrientation>[]);
+    }
+    super.dispose();
+  }
+
+  String _fmt(Duration d) {
+    final s = d.inSeconds;
+    return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _c;
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _toggleControls,
+              child: Center(
+                child: AspectRatio(
+                  aspectRatio: c.value.aspectRatio,
+                  child: VideoPlayer(c),
+                ),
+              ),
+            ),
+          ),
+          if (_showControls) ...[
+            Positioned(
+              left: 0,
+              right: 0,
+              top: 0,
+              child: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.black87, Colors.transparent],
+                  ),
+                ),
+                child: SafeArea(
+                  bottom: false,
+                  child: Row(
+                    children: [
+                      IconButton(
+                        tooltip: 'Salir de pantalla completa',
+                        icon: const Icon(Icons.close_rounded,
+                            color: Colors.white),
+                        onPressed: _close,
+                      ),
+                      Expanded(
+                        child: Text(
+                          widget.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 16),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
-              child: Text('Siguiente: ${widget.next!.title}'),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.bottomCenter,
+                    end: Alignment.topCenter,
+                    colors: [Colors.black87, Colors.transparent],
+                  ),
+                ),
+                child: SafeArea(
+                  top: false,
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 24, 12, 4),
+                    child: ValueListenableBuilder<VideoPlayerValue>(
+                      valueListenable: c,
+                      builder: (context, v, _) => Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          VideoProgressIndicator(
+                            c,
+                            allowScrubbing: true,
+                            colors: const VideoProgressColors(
+                              playedColor: Colors.red,
+                              bufferedColor: Colors.white38,
+                              backgroundColor: Colors.white24,
+                            ),
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                          ),
+                          Row(
+                            children: [
+                              IconButton(
+                                tooltip: v.isPlaying ? 'Pausar' : 'Reproducir',
+                                icon: Icon(
+                                  v.isPlaying
+                                      ? Icons.pause_rounded
+                                      : Icons.play_arrow_rounded,
+                                  color: Colors.white,
+                                  size: 30,
+                                ),
+                                onPressed: _togglePlay,
+                              ),
+                              Text(
+                                '${_fmt(v.position)} / ${_fmt(v.duration)}',
+                                style: const TextStyle(color: Colors.white),
+                              ),
+                              const Spacer(),
+                              IconButton(
+                                tooltip: 'Salir de pantalla completa',
+                                icon: const Icon(
+                                    Icons.fullscreen_exit_rounded,
+                                    color: Colors.white),
+                                onPressed: _close,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
           ],
         ],
