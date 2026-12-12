@@ -1,5 +1,5 @@
 {
-  "version_name": "1.6.11",
-  "build_number": 200,
-  "changelog": "Express 1.6.11 build 200 para Prueba interna. Nuevo: retiro de saldo del conductor (cuenta boliviana o QR como imagen; efectivo apagado), la voz de ruta y la alerta de oferta ya no cortan la música ni el Bluetooth, la franja azul de navegación muestra solo lo que falta, tarifa del viaje programado a la hora del viaje y sin aviso vacío «Tienes una nueva actualización». Incluye la 199. Solo Prueba interna; QA manual de dispositivo pendiente."
+  "version_name": "1.6.12",
+  "build_number": 201,
+  "changelog": "Express 1.6.12 build 201 para Prueba interna. Nuevo: tutoriales en video para conductores (obligatorios para quien nunca completó un servicio; se marcan vistos solo al terminar el video), banners de pantalla completa al entrar a Taxi, Envíos, Delivery y al modo conductor, portada de los videos, tarjetas en modo oscuro, y el conductor cambia su número con código de WhatsApp igual que el pasajero (directo donde la verificación está apagada). Incluye la 200. Solo Prueba interna; QA manual de dispositivo pendiente."
 }
