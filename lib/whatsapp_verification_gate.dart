@@ -299,6 +299,11 @@ class _WhatsAppVerificationPageState extends State<WhatsAppVerificationPage>
         widget.onNotConfigured();
         return;
       }
+      if (data['ok'] == true && data['applied'] == true) {
+        // Verificación apagada en tu zona: el número ya se cambió sin código.
+        await widget.onVerified();
+        return;
+      }
       if (data['ok'] == true) {
         setState(() => _sent = true);
         _startCooldown((data['resend_in'] as num?)?.toInt() ?? 45);

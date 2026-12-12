@@ -143,7 +143,23 @@ Deno.serve(async (request) => {
       admin.rpc('feature_switch_enabled_v1', { p_key: 'whatsapp_verification_critical_enabled', p_user: userId }),
     ]);
     const verificationOn = normalOn.data === true || criticalOn.data === true;
-    if (!verificationOn) return json({ ok: false, error: 'verification_off' }, 403);
+    if (!verificationOn) {
+      // Cambio de número donde la verificación está apagada: se aplica directo, sin código.
+      if (action === 'send_change') {
+        const stamp = new Date().toISOString();
+        const { error: directError } = await admin
+          .from('users')
+          .update({ phone, whatsapp_verified_at: null, whatsapp_verified_phone: null, updated_at: stamp })
+          .eq('id', userId);
+        if (directError) {
+          if (directError.code === '23505') return json({ ok: false, error: 'phone_in_use' }, 409);
+          console.error('whatsapp direct change failed', directError.message);
+          return json({ ok: false, error: 'save_failed' }, 500);
+        }
+        return json({ ok: true, applied: true, phone });
+      }
+      return json({ ok: false, error: 'verification_off' }, 403);
+    }
 
     // Bolivia OTP cutover. Do not change the sender for other countries or other test accounts.
     // Sender scope is based on the authenticated account's server-owned binding.
