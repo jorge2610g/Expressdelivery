@@ -961,6 +961,7 @@ class _CustomerShellState extends State<_CustomerShell> {
   int passengerLandingModuleCount = 0;
   bool passengerTripNavigationLocked = false;
   String? selectedHomeModule;
+  String? _directEntryAdShownFor;
   bool quickDestinationOnEntry = false;
   Map<String, dynamic>? repeatTripRoute;
   double? passengerLandingLatitude;
@@ -1635,6 +1636,12 @@ class _CustomerShellState extends State<_CustomerShell> {
             (row) => row['module_key']?.toString() == target,
           )) {
             target = modules.first['module_key']?.toString() ?? 'ride';
+          }
+          // Con un solo servicio no hay lanzador: el banner de pantalla completa
+          // sale una vez al entrar a ese servicio.
+          if (_directEntryAdShownFor != target) {
+            _directEntryAdShownFor = target;
+            _showServiceEntryAd(target, zone['id']?.toString());
           }
           return _passengerModulePage(target);
         }
