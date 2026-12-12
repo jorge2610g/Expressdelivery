@@ -29,3 +29,7 @@ Estado operativo, builds, hashes y pendientes: `docs/CURRENT_STATE_HANDOFF_20261
 ## Pendientes y detalle
 
 El listado de pendientes, QA en teléfono, builds (hashes, `build_jobs`) y migraciones aplicadas por fecha vive en `docs/CURRENT_STATE_HANDOFF_20261027.md`. Mantenerlo sincronizado con lo verificado y separar lo comprobado en CI de lo comprobado en teléfonos.
+
+## Flujo de agentes (2026-12-12)
+
+Opus piensa y coordina; `programador` (Sonnet, `.claude/agents/programador.md`) escribe el código; `explore` (Haiku, `.claude/agents/explore.md`) lee el código antes de cambiar y revisa el diff después. El coordinador abre el PR, espera CI y publica según las reglas de arriba.
