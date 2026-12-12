@@ -78,7 +78,7 @@ void main() {
 
   test('driverTutorialSequence ordena por sort_order y filtra', () {
     expect(driverTutorialSequence(mixed(), 'all').map((e) => e.id),
-        ['a', 'b', 'c', 'd']);
+        ['b', 'c', 'a', 'd']);
     final v = driverTutorialSequence(mixed(), 'viajes');
     expect(v.map((e) => e.id), ['b', 'c', 'd']);
     // El siguiente de B en la secuencia filtrada es C, y la cadena llega a D.
@@ -92,6 +92,16 @@ void main() {
     expect(last.next, isNull);
   });
 
+  test('obligatorio con sortOrder mayor sale antes que no obligatorio', () {
+    final r = driverTutorialSequence([
+      DriverTutorial.fromJson({'id': 'opt', 'title': 'A', 'video_path': 'v',
+        'sort_order': 1, 'required': false}),
+      DriverTutorial.fromJson({'id': 'req', 'title': 'Z', 'video_path': 'v',
+        'sort_order': 9, 'required': true}),
+    ], 'all');
+    expect(r.map((e) => e.id), ['req', 'opt']);
+  });
+
   testWidgets('la lista sale en orden de sort_order con mezcla', (tester) async {
     await tester.pumpWidget(MaterialApp(
       home: DriverTutorialsPage(loader: () async => mixed()),
@@ -99,9 +109,9 @@ void main() {
     await tester.pumpAndSettle();
     double y(String id) =>
         tester.getTopLeft(find.byKey(ValueKey('tutorial-$id'))).dy;
-    expect(y('a') < y('b'), isTrue);
     expect(y('b') < y('c'), isTrue);
-    expect(y('c') < y('d'), isTrue);
+    expect(y('c') < y('a'), isTrue);
+    expect(y('a') < y('d'), isTrue);
   });
 
   testWidgets('sin videos para la zona muestra el aviso', (tester) async {

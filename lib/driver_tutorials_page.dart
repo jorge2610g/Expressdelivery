@@ -108,11 +108,18 @@ List<DriverTutorial> driverTutorialSequence(
   ];
   indexed.sort((a, b) {
     final x = a.value, y = b.value;
+    if (x.required != y.required) return x.required ? -1 : 1;
     var c = x.sortOrder.compareTo(y.sortOrder);
     if (c != 0) return c;
-    if (x.createdAt != null && y.createdAt != null) {
-      c = y.createdAt!.compareTo(x.createdAt!);
+    // createdAt descendente; null = el más antiguo (va después).
+    final xd = x.createdAt, yd = y.createdAt;
+    if (xd != null && yd != null) {
+      c = yd.compareTo(xd);
       if (c != 0) return c;
+    } else if (xd != null) {
+      return -1;
+    } else if (yd != null) {
+      return 1;
     }
     c = x.title.compareTo(y.title);
     if (c != 0) return c;
@@ -609,9 +616,16 @@ class DriverTutorialPlayerPage extends StatefulWidget {
 }
 
 class _DriverTutorialPlayerPageState extends State<DriverTutorialPlayerPage> {
+  void _goNext() {
+    if (_popping) return;
+    _popping = true;
+    Navigator.pop(context, widget.index + 1);
+  }
+
   VideoPlayerController? _controller;
   String? _error;
   bool _completed = false;
+  bool _popping = false;
   int _lastSent = 0;
   DateTime _lastSentAt = DateTime.fromMillisecondsSinceEpoch(0);
 
@@ -839,12 +853,12 @@ class _DriverTutorialPlayerPageState extends State<DriverTutorialPlayerPage> {
             const SizedBox(height: 8),
             if (_completed)
               FilledButton(
-                onPressed: () => Navigator.pop(context, widget.index + 1),
+                onPressed: _goNext,
                 child: Text('Siguiente: ${widget.next!.title}'),
               )
             else ...[
               OutlinedButton(
-                onPressed: () => Navigator.pop(context, widget.index + 1),
+                onPressed: _goNext,
                 child: Text('Saltar a: ${widget.next!.title}'),
               ),
               const SizedBox(height: 4),
@@ -904,9 +918,14 @@ class _TutorialFullscreenPageState extends State<_TutorialFullscreenPage> {
     final v = _c.value;
     final total = v.duration.inSeconds;
     if (!_closing && total > 0 && v.position.inSeconds >= total - 1) {
-      _closing = true;
-      if (mounted) Navigator.of(context).maybePop();
+      _close();
     }
+  }
+
+  void _close() {
+    if (_closing) return;
+    _closing = true;
+    if (mounted) Navigator.of(context).maybePop();
   }
 
   void _scheduleHide() {
@@ -990,7 +1009,7 @@ class _TutorialFullscreenPageState extends State<_TutorialFullscreenPage> {
                         tooltip: 'Salir de pantalla completa',
                         icon: const Icon(Icons.close_rounded,
                             color: Colors.white),
-                        onPressed: () => Navigator.of(context).maybePop(),
+                        onPressed: _close,
                       ),
                       Expanded(
                         child: Text(
@@ -1062,8 +1081,7 @@ class _TutorialFullscreenPageState extends State<_TutorialFullscreenPage> {
                                 icon: const Icon(
                                     Icons.fullscreen_exit_rounded,
                                     color: Colors.white),
-                                onPressed: () =>
-                                    Navigator.of(context).maybePop(),
+                                onPressed: _close,
                               ),
                             ],
                           ),
