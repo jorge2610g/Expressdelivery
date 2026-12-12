@@ -1,0 +1,719 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+import 'package:video_player/video_player.dart';
+
+import 'friendly_app_error.dart';
+import 'services/express_service.dart';
+
+/// Categorías de los tutoriales (las mismas que valida el servidor).
+const Map<String, String> tutorialCategories = <String, String>{
+  'primeros_pasos': 'Primeros pasos',
+  'viajes': 'Viajes',
+  'billetera': 'Billetera',
+  'seguridad': 'Seguridad',
+  'general': 'General',
+};
+
+String tutorialCategoryLabel(String? key) =>
+    tutorialCategories[key] ?? tutorialCategories['general']!;
+
+/// «2:40» o «1:05:10».
+String formatTutorialDuration(int? seconds) {
+  if (seconds == null || seconds < 0) return '';
+  final h = seconds ~/ 3600;
+  final m = (seconds % 3600) ~/ 60;
+  final s = seconds % 60;
+  final ss = s.toString().padLeft(2, '0');
+  if (h > 0) return '$h:${m.toString().padLeft(2, '0')}:$ss';
+  return '$m:$ss';
+}
+
+class DriverTutorial {
+  final String id;
+  final String title;
+  final String description;
+  final List<String> steps;
+  final String category;
+  final String videoPath;
+  final String? thumbnailPath;
+  final int? durationSeconds;
+  final int progressSeconds;
+  final bool completed;
+  final bool isNew;
+
+  const DriverTutorial({
+    required this.id,
+    required this.title,
+    required this.description,
+    required this.steps,
+    required this.category,
+    required this.videoPath,
+    required this.thumbnailPath,
+    required this.durationSeconds,
+    required this.progressSeconds,
+    required this.completed,
+    required this.isNew,
+  });
+
+  factory DriverTutorial.fromJson(Map<String, dynamic> j) {
+    int? asInt(Object? v) => v is num ? v.toInt() : int.tryParse('$v');
+    return DriverTutorial(
+      id: '${j['id']}',
+      title: '${j['title'] ?? ''}',
+      description: '${j['description'] ?? ''}'.trim(),
+      steps: (j['steps'] is List)
+          ? (j['steps'] as List).map((e) => '$e').toList()
+          : const <String>[],
+      category: '${j['category'] ?? 'general'}',
+      videoPath: '${j['video_path'] ?? ''}',
+      thumbnailPath: j['thumbnail_path']?.toString(),
+      durationSeconds: asInt(j['duration_seconds']),
+      progressSeconds: asInt(j['progress_seconds']) ?? 0,
+      completed: j['completed'] == true,
+      isNew: j['is_new'] == true,
+    );
+  }
+
+  /// Fracción vista (0 a 1) para la barra de progreso.
+  double get progressFraction {
+    final d = durationSeconds;
+    if (completed) return 1;
+    if (d == null || d <= 0) return 0;
+    return (progressSeconds / d).clamp(0.0, 1.0);
+  }
+}
+
+/// Contador de videos nuevos que comparten el botón flotante y el menú.
+class DriverTutorialsBadge {
+  static final ValueNotifier<int> newCount = ValueNotifier<int>(0);
+  static final ValueNotifier<int> total = ValueNotifier<int>(0);
+
+  static Future<void> refresh(ExpressService service) async {
+    try {
+      final data = await service.driverTutorials();
+      final items = data['items'];
+      total.value = items is List ? items.length : 0;
+      final n = data['new_count'];
+      newCount.value = n is num ? n.toInt() : 0;
+    } catch (_) {
+      // Sin red o sin sesión: el botón simplemente no aparece.
+    }
+  }
+}
+
+void openDriverTutorials(BuildContext context, ExpressService service) {
+  Navigator.push(
+    context,
+    MaterialPageRoute<void>(
+      builder: (_) => DriverTutorialsPage(service: service),
+    ),
+  ).then((_) => DriverTutorialsBadge.refresh(service));
+}
+
+/// Botón flotante del inicio del conductor. Solo aparece si hay videos para su zona.
+class DriverTutorialsFab extends StatefulWidget {
+  final ExpressService service;
+  const DriverTutorialsFab({super.key, required this.service});
+
+  @override
+  State<DriverTutorialsFab> createState() => _DriverTutorialsFabState();
+}
+
+class _DriverTutorialsFabState extends State<DriverTutorialsFab> {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(DriverTutorialsBadge.refresh(widget.service));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: DriverTutorialsBadge.total,
+      builder: (context, total, _) {
+        if (total == 0) return const SizedBox.shrink();
+        return ValueListenableBuilder<int>(
+          valueListenable: DriverTutorialsBadge.newCount,
+          builder: (context, fresh, _) {
+            return Badge(
+              isLabelVisible: fresh > 0,
+              label: Text('$fresh'),
+              child: FloatingActionButton.extended(
+                key: const ValueKey('driver-tutorials-fab'),
+                heroTag: 'driver-tutorials-fab',
+                onPressed: () => openDriverTutorials(context, widget.service),
+                icon: const Icon(Icons.school_rounded),
+                label: const Text('Tutoriales'),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+/// Opción «Tutoriales» del menú del conductor.
+class DriverTutorialsMenuTile extends StatefulWidget {
+  final ExpressService service;
+  final VoidCallback onTap;
+  const DriverTutorialsMenuTile(
+      {super.key, required this.service, required this.onTap});
+
+  @override
+  State<DriverTutorialsMenuTile> createState() =>
+      _DriverTutorialsMenuTileState();
+}
+
+class _DriverTutorialsMenuTileState extends State<DriverTutorialsMenuTile> {
+  @override
+  void initState() {
+    super.initState();
+    unawaited(DriverTutorialsBadge.refresh(widget.service));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: DriverTutorialsBadge.total,
+      builder: (context, total, _) {
+        if (total == 0) return const SizedBox.shrink();
+        return ListTile(
+          key: const ValueKey('driver-tutorials-menu'),
+          leading: const Icon(Icons.school_outlined),
+          title: const Text('Tutoriales'),
+          subtitle: const Text('Videos para aprender a usar Express'),
+          trailing: ValueListenableBuilder<int>(
+            valueListenable: DriverTutorialsBadge.newCount,
+            builder: (context, fresh, _) => fresh > 0
+                ? CircleAvatar(
+                    radius: 12,
+                    backgroundColor: const Color(0xFFD92D20),
+                    child: Text(
+                      fresh > 99 ? '99+' : '$fresh',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  )
+                : const SizedBox.shrink(),
+          ),
+          onTap: widget.onTap,
+        );
+      },
+    );
+  }
+}
+
+typedef TutorialsLoader = Future<List<DriverTutorial>> Function();
+typedef TutorialUrlResolver = Future<Map<String, String>> Function(
+    List<String> paths);
+
+class DriverTutorialsPage extends StatefulWidget {
+  final ExpressService? service;
+  // Para pruebas: permiten no depender del servidor.
+  final TutorialsLoader? loader;
+  final TutorialUrlResolver? urlResolver;
+
+  const DriverTutorialsPage({
+    super.key,
+    this.service,
+    this.loader,
+    this.urlResolver,
+  });
+
+  @override
+  State<DriverTutorialsPage> createState() => _DriverTutorialsPageState();
+}
+
+class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
+  late Future<List<DriverTutorial>> _future = _load();
+  Map<String, String> _thumbs = const <String, String>{};
+  String _category = 'all';
+
+  Future<List<DriverTutorial>> _load() async {
+    final loader = widget.loader;
+    final list = loader != null
+        ? await loader()
+        : await _fromService();
+    final paths = <String>[
+      for (final t in list)
+        if (t.thumbnailPath != null && t.thumbnailPath!.isNotEmpty)
+          t.thumbnailPath!,
+    ];
+    if (paths.isNotEmpty) {
+      try {
+        final resolver = widget.urlResolver ??
+            (List<String> p) => widget.service!.tutorialSignedUrls(p);
+        final urls = await resolver(paths);
+        if (mounted) setState(() => _thumbs = urls);
+      } catch (_) {}
+    }
+    return list;
+  }
+
+  Future<List<DriverTutorial>> _fromService() async {
+    final data = await widget.service!.driverTutorials();
+    final items = data['items'];
+    if (items is! List) return const <DriverTutorial>[];
+    return items
+        .whereType<Map>()
+        .map((e) => DriverTutorial.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+  }
+
+  Future<void> _open(DriverTutorial t, List<DriverTutorial> all) async {
+    await Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => DriverTutorialPlayerPage(
+          service: widget.service,
+          tutorial: t,
+          next: _nextOf(t, all),
+        ),
+      ),
+    );
+    if (!mounted) return;
+    setState(() => _future = _load());
+  }
+
+  DriverTutorial? _nextOf(DriverTutorial t, List<DriverTutorial> all) {
+    final i = all.indexWhere((e) => e.id == t.id);
+    return i >= 0 && i + 1 < all.length ? all[i + 1] : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Tutoriales')),
+      body: FutureBuilder<List<DriverTutorial>>(
+        future: _future,
+        builder: (context, snap) {
+          if (snap.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snap.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(friendlyAppError(snap.error!),
+                        textAlign: TextAlign.center),
+                    const SizedBox(height: 12),
+                    OutlinedButton(
+                      onPressed: () => setState(() => _future = _load()),
+                      child: const Text('Reintentar'),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+          final all = snap.data ?? const <DriverTutorial>[];
+          if (all.isEmpty) {
+            return const Center(
+              child: Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'Todavía no hay tutoriales para tu zona.',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
+          }
+          final cats = <String>[
+            for (final k in tutorialCategories.keys)
+              if (all.any((t) => t.category == k)) k,
+          ];
+          final shown = _category == 'all'
+              ? all
+              : all.where((t) => t.category == _category).toList();
+          final fresh = shown.where((t) => t.isNew).toList();
+          final rest = shown.where((t) => !t.isNew).toList();
+          return ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              SizedBox(
+                height: 44,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    _chip('Todos', 'all'),
+                    for (final k in cats) _chip(tutorialCategoryLabel(k), k),
+                  ],
+                ),
+              ),
+              if (fresh.isNotEmpty) ...[
+                _sectionTitle(context, 'Nuevos'),
+                for (final t in fresh) _card(context, t, all),
+              ],
+              if (rest.isNotEmpty) ...[
+                _sectionTitle(context, fresh.isEmpty ? 'Videos' : 'Anteriores'),
+                for (final t in rest) _card(context, t, all),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _chip(String label, String key) => Padding(
+        padding: const EdgeInsets.only(right: 8),
+        child: ChoiceChip(
+          label: Text(label),
+          selected: _category == key,
+          onSelected: (_) => setState(() => _category = key),
+        ),
+      );
+
+  Widget _sectionTitle(BuildContext context, String text) => Padding(
+        padding: const EdgeInsets.only(top: 14, bottom: 8),
+        child: Text(
+          text.toUpperCase(),
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                fontWeight: FontWeight.w800,
+                letterSpacing: .8,
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+        ),
+      );
+
+  Widget _card(BuildContext context, DriverTutorial t, List<DriverTutorial> all) {
+    final scheme = Theme.of(context).colorScheme;
+    final thumb = t.thumbnailPath == null ? null : _thumbs[t.thumbnailPath];
+    return Card(
+      key: ValueKey('tutorial-${t.id}'),
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => _open(t, all),
+        child: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 120,
+                child: AspectRatio(
+                  aspectRatio: 16 / 10,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(10),
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        Container(
+                          color: scheme.primaryContainer,
+                          child: thumb == null
+                              ? Icon(Icons.play_circle_fill_rounded,
+                                  size: 34, color: scheme.onPrimaryContainer)
+                              : Image.network(thumb,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Icon(
+                                      Icons.play_circle_fill_rounded,
+                                      size: 34,
+                                      color: scheme.onPrimaryContainer)),
+                        ),
+                        if (t.durationSeconds != null)
+                          Positioned(
+                            right: 4,
+                            bottom: 4,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 5, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: Colors.black87,
+                                borderRadius: BorderRadius.circular(5),
+                              ),
+                              child: Text(
+                                formatTutorialDuration(t.durationSeconds),
+                                style: const TextStyle(
+                                    color: Colors.white, fontSize: 10),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(t.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                            fontWeight: FontWeight.w800, fontSize: 14)),
+                    const SizedBox(height: 4),
+                    Wrap(
+                      spacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (t.isNew)
+                          _pill('Nuevo', scheme.tertiaryContainer,
+                              scheme.onTertiaryContainer)
+                        else if (t.completed)
+                          _pill('Visto', scheme.secondaryContainer,
+                              scheme.onSecondaryContainer),
+                        Text(tutorialCategoryLabel(t.category),
+                            style: TextStyle(
+                                fontSize: 12, color: scheme.onSurfaceVariant)),
+                      ],
+                    ),
+                    if (t.progressFraction > 0) ...[
+                      const SizedBox(height: 8),
+                      LinearProgressIndicator(
+                          value: t.progressFraction, minHeight: 3),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _pill(String text, Color bg, Color fg) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
+        decoration:
+            BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
+        child: Text(text,
+            style: TextStyle(
+                color: fg, fontSize: 10, fontWeight: FontWeight.w800)),
+      );
+}
+
+class DriverTutorialPlayerPage extends StatefulWidget {
+  final ExpressService? service;
+  final DriverTutorial tutorial;
+  final DriverTutorial? next;
+
+  const DriverTutorialPlayerPage({
+    super.key,
+    required this.service,
+    required this.tutorial,
+    this.next,
+  });
+
+  @override
+  State<DriverTutorialPlayerPage> createState() =>
+      _DriverTutorialPlayerPageState();
+}
+
+class _DriverTutorialPlayerPageState extends State<DriverTutorialPlayerPage> {
+  VideoPlayerController? _controller;
+  String? _error;
+  bool _completed = false;
+  int _lastSent = 0;
+  DateTime _lastSentAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  @override
+  void initState() {
+    super.initState();
+    _completed = widget.tutorial.completed;
+    unawaited(_start());
+  }
+
+  Future<void> _start() async {
+    try {
+      final url = await widget.service!.tutorialSignedUrl(widget.tutorial.videoPath);
+      final c = VideoPlayerController.networkUrl(Uri.parse(url));
+      await c.initialize();
+      final resume = widget.tutorial.progressSeconds;
+      final total = c.value.duration.inSeconds;
+      if (!_completed && resume > 3 && resume < total - 3) {
+        await c.seekTo(Duration(seconds: resume));
+      }
+      c.addListener(_onTick);
+      if (!mounted) {
+        await c.dispose();
+        return;
+      }
+      setState(() => _controller = c);
+      await c.play();
+    } catch (e) {
+      if (mounted) setState(() => _error = friendlyAppError(e));
+    }
+  }
+
+  void _onTick() {
+    final c = _controller;
+    if (c == null) return;
+    final v = c.value;
+    final pos = v.position.inSeconds;
+    final total = v.duration.inSeconds;
+    if (total > 0 && pos >= total - 1 && !_completed) {
+      _completed = true;
+      unawaited(_report(pos, true));
+      if (mounted) setState(() {});
+      return;
+    }
+    if (v.isPlaying &&
+        DateTime.now().difference(_lastSentAt) > const Duration(seconds: 15)) {
+      unawaited(_report(pos, false));
+    }
+  }
+
+  Future<void> _report(int seconds, bool completed) async {
+    _lastSent = seconds;
+    _lastSentAt = DateTime.now();
+    try {
+      await widget.service?.driverTutorialProgress(
+        widget.tutorial.id,
+        seconds,
+        completed,
+      );
+    } catch (_) {}
+  }
+
+  @override
+  void dispose() {
+    final c = _controller;
+    if (c != null) {
+      final pos = c.value.position.inSeconds;
+      if (pos != _lastSent) unawaited(_report(pos, _completed));
+      c.removeListener(_onTick);
+      unawaited(c.dispose());
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final t = widget.tutorial;
+    final c = _controller;
+    final scheme = Theme.of(context).colorScheme;
+    return Scaffold(
+      appBar: AppBar(title: const Text('Tutorial')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: AspectRatio(
+              aspectRatio: c != null && c.value.isInitialized
+                  ? c.value.aspectRatio
+                  : 16 / 9,
+              child: Container(
+                color: Colors.black,
+                child: _error != null
+                    ? Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Text(_error!,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(color: Colors.white)),
+                        ),
+                      )
+                    : c == null
+                        ? const Center(child: CircularProgressIndicator())
+                        : Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              VideoPlayer(c),
+                              ValueListenableBuilder<VideoPlayerValue>(
+                                valueListenable: c,
+                                builder: (context, v, _) => GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: () =>
+                                      v.isPlaying ? c.pause() : c.play(),
+                                  child: AnimatedOpacity(
+                                    opacity: v.isPlaying ? 0 : 1,
+                                    duration: const Duration(milliseconds: 150),
+                                    child: const CircleAvatar(
+                                      radius: 28,
+                                      backgroundColor: Colors.white70,
+                                      child: Icon(Icons.play_arrow_rounded,
+                                          size: 34, color: Colors.black),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Positioned(
+                                left: 0,
+                                right: 0,
+                                bottom: 0,
+                                child: VideoProgressIndicator(
+                                  c,
+                                  allowScrubbing: true,
+                                  padding: const EdgeInsets.only(top: 12),
+                                ),
+                              ),
+                            ],
+                          ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Text(t.title,
+              style:
+                  const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          Text(tutorialCategoryLabel(t.category),
+              style: TextStyle(color: scheme.onSurfaceVariant)),
+          if (t.description.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            Text(t.description),
+          ],
+          if (t.steps.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('En este video',
+                        style: TextStyle(fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 6),
+                    for (var i = 0; i < t.steps.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 2),
+                        child: Text('${i + 1}. ${t.steps[i]}'),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: _completed
+                ? null
+                : () {
+                    setState(() => _completed = true);
+                    unawaited(_report(
+                        _controller?.value.position.inSeconds ?? 0, true));
+                  },
+            icon: const Icon(Icons.check_rounded),
+            label: Text(_completed ? 'Visto' : 'Marcar como visto'),
+          ),
+          if (widget.next != null) ...[
+            const SizedBox(height: 8),
+            OutlinedButton(
+              onPressed: () => Navigator.pushReplacement(
+                context,
+                MaterialPageRoute<void>(
+                  builder: (_) => DriverTutorialPlayerPage(
+                    service: widget.service,
+                    tutorial: widget.next!,
+                  ),
+                ),
+              ),
+              child: Text('Siguiente: ${widget.next!.title}'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
