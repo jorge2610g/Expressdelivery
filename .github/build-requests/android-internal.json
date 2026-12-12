@@ -1,5 +1,5 @@
 {
-  "version_name": "1.6.10",
-  "build_number": 199,
-  "changelog": "Express 1.6.10 build 199 para Prueba interna. Nuevo para el conductor: viaje programado como reserva (aviso «Viaje programado aceptado», espera sin recibir otras solicitudes, botón «Liberar viaje» hasta 3 minutos antes y activación automática del viaje). Incluye la 198. Solo Prueba interna; QA manual de dispositivo pendiente."
+  "version_name": "1.6.11",
+  "build_number": 200,
+  "changelog": "Express 1.6.11 build 200 para Prueba interna. Nuevo: retiro de saldo del conductor (cuenta boliviana o QR como imagen; efectivo apagado), la voz de ruta y la alerta de oferta ya no cortan la música ni el Bluetooth, la franja azul de navegación muestra solo lo que falta, tarifa del viaje programado a la hora del viaje y sin aviso vacío «Tienes una nueva actualización». Incluye la 199. Solo Prueba interna; QA manual de dispositivo pendiente."
 }
