@@ -7,6 +7,7 @@ import 'offline_status.dart';
 import 'passenger_ads.dart';
 import 'passenger_content_sheet.dart';
 import 'trip_photo_viewer.dart';
+import 'driver_tutorials_page.dart';
 import 'driver_backup_policy.dart';
 import 'driver_navigation.dart';
 import 'driver_navigation_core.dart' show NavRoute, routeAhead;
@@ -13114,6 +13115,13 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   ));
                 },
               ),
+              DriverTutorialsMenuTile(
+                service: widget.service,
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  openDriverTutorials(context, widget.service);
+                },
+              ),
               ListTile(
                 leading: const Icon(Icons.bar_chart_rounded),
                 title: const Text('Ganancias'),
@@ -14679,6 +14687,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                 enabled: !hasActiveDriverService,
                               ),
                             ),
+                            if (!hasActiveDriverService && driverPopupJob == null)
+                              Positioned(
+                                right: 0,
+                                top: 64,
+                                child: DriverTutorialsFab(service: widget.service),
+                              ),
                             // Only the idle driver's main map shows earnings.
                             // Hide it during rides, deliveries and incoming offers.
                             if (!hasActiveDriverService && driverPopupJob == null)

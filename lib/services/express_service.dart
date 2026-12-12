@@ -2961,6 +2961,35 @@ class ExpressService {
     return path;
   }
 
+  /// Tutoriales en video de la zona del conductor (con su progreso).
+  Future<Map<String, dynamic>> driverTutorials() async {
+    final row = await supabase.rpc('driver_tutorials_v1');
+    if (row is! Map) return const <String, dynamic>{'items': [], 'new_count': 0};
+    return Map<String, dynamic>.from(row);
+  }
+
+  Future<void> driverTutorialProgress(
+      String tutorialId, int seconds, bool completed) async {
+    await supabase.rpc('driver_tutorial_progress_v1', params: {
+      'p_tutorial_id': tutorialId,
+      'p_progress_seconds': seconds,
+      'p_completed': completed,
+    });
+  }
+
+  Future<String> tutorialSignedUrl(String path) =>
+      supabase.storage.from('driver-tutorials').createSignedUrl(path, 3600);
+
+  Future<Map<String, String>> tutorialSignedUrls(List<String> paths) async {
+    final rows = await supabase.storage
+        .from('driver-tutorials')
+        .createSignedUrls(paths, 3600);
+    return {
+      for (final r in rows)
+        if (r.signedUrl.isNotEmpty) r.path: r.signedUrl,
+    };
+  }
+
   Future<List<Map<String, dynamic>>> walletTopupRequests() async {
     final rows = await supabase.rpc(
       'my_country_wallet_topups_v2',
