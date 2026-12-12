@@ -20576,7 +20576,10 @@ class _ReservedScheduledRideCard extends StatelessWidget {
             borderRadius: BorderRadius.circular(22),
             border: Border.all(color: const Color(0xFFB5E1C8)),
           ),
-          child: Column(
+          // Fondo verde claro fijo: el texto es oscuro también en modo oscuro.
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(color: Color(0xFF12372F)),
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
@@ -20619,6 +20622,7 @@ class _ReservedScheduledRideCard extends StatelessWidget {
                 style: const TextStyle(color: expressMuted),
               ),
             ],
+          ),
           ),
         ),
         const SizedBox(height: 8),
@@ -20663,7 +20667,10 @@ class _DriverScheduledReservationCard extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: const Color(0xFFB5E1C8)),
       ),
-      child: Column(
+      // Fondo verde claro fijo: el texto es oscuro también en modo oscuro.
+      child: DefaultTextStyle.merge(
+        style: const TextStyle(color: Color(0xFF12372F)),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
@@ -20701,6 +20708,10 @@ class _DriverScheduledReservationCard extends StatelessWidget {
             width: double.infinity,
             child: FilledButton(
               onPressed: null,
+              style: FilledButton.styleFrom(
+                disabledBackgroundColor: const Color(0xFFCFE6DA),
+                disabledForegroundColor: const Color(0xFF4A6B5F),
+              ),
               child: const Text('Aún no puedes iniciar el viaje'),
             ),
           ),
@@ -20710,6 +20721,10 @@ class _DriverScheduledReservationCard extends StatelessWidget {
               width: double.infinity,
               child: OutlinedButton.icon(
                 key: const ValueKey('driver-scheduled-release'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: const Color(0xFF0B6B5F),
+                  side: const BorderSide(color: Color(0xFF0B6B5F)),
+                ),
                 onPressed: onRelease,
                 icon: const Icon(Icons.undo_rounded),
                 label: const Text('Liberar viaje'),
@@ -20717,6 +20732,7 @@ class _DriverScheduledReservationCard extends StatelessWidget {
             ),
           ],
         ],
+      ),
       ),
     );
   }
