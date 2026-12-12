@@ -44,6 +44,8 @@ class DriverTutorial {
   final bool completed;
   final bool isNew;
   final bool required;
+  final int sortOrder;
+  final String? createdAt;
 
   const DriverTutorial({
     required this.id,
@@ -58,6 +60,8 @@ class DriverTutorial {
     required this.completed,
     required this.isNew,
     this.required = false,
+    this.sortOrder = 0,
+    this.createdAt,
   });
 
   factory DriverTutorial.fromJson(Map<String, dynamic> j) {
@@ -77,6 +81,8 @@ class DriverTutorial {
       completed: j['completed'] == true,
       isNew: j['is_new'] == true,
       required: j['required'] == true,
+      sortOrder: asInt(j['sort_order']) ?? 0,
+      createdAt: j['created_at']?.toString(),
     );
   }
 
@@ -87,6 +93,32 @@ class DriverTutorial {
     if (d == null || d <= 0) return 0;
     return (progressSeconds / d).clamp(0.0, 1.0);
   }
+}
+
+/// Secuencia que ve el conductor: filtrada por categoría y en el orden que
+/// fija el propietario en el panel (`sort_order`); desempate por fecha de
+/// creación (más reciente primero), título y posición original.
+List<DriverTutorial> driverTutorialSequence(
+  List<DriverTutorial> all,
+  String category,
+) {
+  final indexed = <MapEntry<int, DriverTutorial>>[
+    for (var i = 0; i < all.length; i++)
+      if (category == 'all' || all[i].category == category) MapEntry(i, all[i]),
+  ];
+  indexed.sort((a, b) {
+    final x = a.value, y = b.value;
+    var c = x.sortOrder.compareTo(y.sortOrder);
+    if (c != 0) return c;
+    if (x.createdAt != null && y.createdAt != null) {
+      c = y.createdAt!.compareTo(x.createdAt!);
+      if (c != 0) return c;
+    }
+    c = x.title.compareTo(y.title);
+    if (c != 0) return c;
+    return a.key.compareTo(b.key);
+  });
+  return [for (final e in indexed) e.value];
 }
 
 /// Contador de videos nuevos que comparten el botón flotante y el menú.
@@ -292,24 +324,30 @@ class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
         .toList();
   }
 
-  Future<void> _open(DriverTutorial t, List<DriverTutorial> all) async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute<void>(
-        builder: (_) => DriverTutorialPlayerPage(
-          service: widget.service,
-          tutorial: t,
-          next: _nextOf(t, all),
+  /// Abre el reproductor y encadena «Siguiente» (el reproductor se cierra
+  /// devolviendo el índice siguiente). Al terminar la cadena se recarga la lista.
+  Future<void> _open(List<DriverTutorial> seq, int index) async {
+    var i = index;
+    while (true) {
+      final r = await Navigator.push<int>(
+        context,
+        MaterialPageRoute<int>(
+          builder: (_) => DriverTutorialPlayerPage(
+            service: widget.service,
+            tutorial: seq[i],
+            sequence: seq,
+            index: i,
+          ),
         ),
-      ),
-    );
-    if (!mounted) return;
+      );
+      if (!mounted) return;
+      if (r != null && r >= 0 && r < seq.length) {
+        i = r;
+        continue;
+      }
+      break;
+    }
     setState(() => _future = _load());
-  }
-
-  DriverTutorial? _nextOf(DriverTutorial t, List<DriverTutorial> all) {
-    final i = all.indexWhere((e) => e.id == t.id);
-    return i >= 0 && i + 1 < all.length ? all[i + 1] : null;
   }
 
   @override
@@ -357,11 +395,7 @@ class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
             for (final k in tutorialCategories.keys)
               if (all.any((t) => t.category == k)) k,
           ];
-          final shown = _category == 'all'
-              ? all
-              : all.where((t) => t.category == _category).toList();
-          final fresh = shown.where((t) => t.isNew).toList();
-          final rest = shown.where((t) => !t.isNew).toList();
+          final shown = driverTutorialSequence(all, _category);
           final pendingRequired =
               all.where((t) => t.required && !t.completed).length;
           return ListView(
@@ -397,14 +431,9 @@ class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
                   ],
                 ),
               ),
-              if (fresh.isNotEmpty) ...[
-                _sectionTitle(context, 'Nuevos'),
-                for (final t in fresh) _card(context, t, all),
-              ],
-              if (rest.isNotEmpty) ...[
-                _sectionTitle(context, fresh.isEmpty ? 'Videos' : 'Anteriores'),
-                for (final t in rest) _card(context, t, all),
-              ],
+              const SizedBox(height: 10),
+              for (var i = 0; i < shown.length; i++)
+                _card(context, shown[i], shown, i),
             ],
           );
         },
@@ -421,19 +450,8 @@ class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
         ),
       );
 
-  Widget _sectionTitle(BuildContext context, String text) => Padding(
-        padding: const EdgeInsets.only(top: 14, bottom: 8),
-        child: Text(
-          text.toUpperCase(),
-          style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w800,
-                letterSpacing: .8,
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-        ),
-      );
-
-  Widget _card(BuildContext context, DriverTutorial t, List<DriverTutorial> all) {
+  Widget _card(
+      BuildContext context, DriverTutorial t, List<DriverTutorial> seq, int index) {
     final scheme = Theme.of(context).colorScheme;
     final thumb = t.thumbnailPath == null ? null : _thumbs[t.thumbnailPath];
     return Card(
@@ -441,7 +459,7 @@ class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
       margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: () => _open(t, all),
+        onTap: () => _open(seq, index),
         child: Padding(
           padding: const EdgeInsets.all(8),
           child: Row(
@@ -523,6 +541,9 @@ class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
                             t.required
                                 ? scheme.onErrorContainer
                                 : scheme.onSurfaceVariant),
+                        if (t.isNew)
+                          _pill('Nuevo', scheme.primaryContainer,
+                              scheme.onPrimaryContainer),
                         if (t.completed)
                           _pill('Visto', scheme.secondaryContainer,
                               scheme.onSecondaryContainer)
@@ -562,14 +583,25 @@ class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
 class DriverTutorialPlayerPage extends StatefulWidget {
   final ExpressService? service;
   final DriverTutorial tutorial;
-  final DriverTutorial? next;
+
+  /// Lista mostrada (filtrada y ordenada) e índice de este video en ella.
+  final List<DriverTutorial> sequence;
+  final int index;
 
   const DriverTutorialPlayerPage({
     super.key,
     required this.service,
     required this.tutorial,
-    this.next,
+    this.sequence = const <DriverTutorial>[],
+    this.index = 0,
   });
+
+  DriverTutorial? get next =>
+      index >= 0 &&
+          index + 1 < sequence.length &&
+          sequence[index].id == tutorial.id
+      ? sequence[index + 1]
+      : null;
 
   @override
   State<DriverTutorialPlayerPage> createState() =>
@@ -805,18 +837,23 @@ class _DriverTutorialPlayerPageState extends State<DriverTutorialPlayerPage> {
           ),
           if (widget.next != null) ...[
             const SizedBox(height: 8),
-            OutlinedButton(
-              onPressed: () => Navigator.pushReplacement(
-                context,
-                MaterialPageRoute<void>(
-                  builder: (_) => DriverTutorialPlayerPage(
-                    service: widget.service,
-                    tutorial: widget.next!,
-                  ),
-                ),
+            if (_completed)
+              FilledButton(
+                onPressed: () => Navigator.pop(context, widget.index + 1),
+                child: Text('Siguiente: ${widget.next!.title}'),
+              )
+            else ...[
+              OutlinedButton(
+                onPressed: () => Navigator.pop(context, widget.index + 1),
+                child: Text('Saltar a: ${widget.next!.title}'),
               ),
-              child: Text('Siguiente: ${widget.next!.title}'),
-            ),
+              const SizedBox(height: 4),
+              Text(
+                'Este video cuenta como visto solo si lo terminas',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
+              ),
+            ],
           ],
         ],
       ),

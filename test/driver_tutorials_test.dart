@@ -48,20 +48,60 @@ void main() {
         }),
       ];
 
-  testWidgets('lista: Nuevos, Anteriores y filtro por categoría', (tester) async {
+  testWidgets('lista: una sola secuencia, pastilla Nuevo y filtro', (tester) async {
     await tester.pumpWidget(MaterialApp(
       theme: ThemeData.dark(),
       home: DriverTutorialsPage(loader: sample),
     ));
     await tester.pumpAndSettle();
-    expect(find.text('NUEVOS'), findsOneWidget);
-    expect(find.text('ANTERIORES'), findsOneWidget);
+    expect(find.text('NUEVOS'), findsNothing);
+    expect(find.text('ANTERIORES'), findsNothing);
+    expect(find.text('Nuevo'), findsOneWidget);
     expect(find.text('Cómo retirar tu saldo'), findsOneWidget);
     expect(find.text('Visto'), findsOneWidget);
     await tester.tap(find.widgetWithText(ChoiceChip, 'Billetera'));
     await tester.pumpAndSettle();
     expect(find.text('Ponerte en línea'), findsNothing);
     expect(find.text('Cómo retirar tu saldo'), findsOneWidget);
+  });
+
+  List<DriverTutorial> mixed() => [
+        DriverTutorial.fromJson({'id': 'c', 'title': 'C', 'video_path': 'v',
+          'sort_order': 3, 'required': true, 'category': 'viajes'}),
+        DriverTutorial.fromJson({'id': 'a', 'title': 'A', 'video_path': 'v',
+          'sort_order': 1, 'is_new': true, 'category': 'billetera'}),
+        DriverTutorial.fromJson({'id': 'b', 'title': 'B', 'video_path': 'v',
+          'sort_order': 2, 'required': true, 'is_new': true, 'category': 'viajes'}),
+        DriverTutorial.fromJson({'id': 'd', 'title': 'D', 'video_path': 'v',
+          'sort_order': 4, 'completed': true, 'category': 'viajes'}),
+      ];
+
+  test('driverTutorialSequence ordena por sort_order y filtra', () {
+    expect(driverTutorialSequence(mixed(), 'all').map((e) => e.id),
+        ['a', 'b', 'c', 'd']);
+    final v = driverTutorialSequence(mixed(), 'viajes');
+    expect(v.map((e) => e.id), ['b', 'c', 'd']);
+    // El siguiente de B en la secuencia filtrada es C, y la cadena llega a D.
+    const p = DriverTutorialPlayerPage;
+    expect(p, isNotNull);
+    final page = DriverTutorialPlayerPage(
+        service: null, tutorial: v[0], sequence: v, index: 0);
+    expect(page.next?.id, 'c');
+    final last = DriverTutorialPlayerPage(
+        service: null, tutorial: v[2], sequence: v, index: 2);
+    expect(last.next, isNull);
+  });
+
+  testWidgets('la lista sale en orden de sort_order con mezcla', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      home: DriverTutorialsPage(loader: () async => mixed()),
+    ));
+    await tester.pumpAndSettle();
+    double y(String id) =>
+        tester.getTopLeft(find.byKey(ValueKey('tutorial-$id'))).dy;
+    expect(y('a') < y('b'), isTrue);
+    expect(y('b') < y('c'), isTrue);
+    expect(y('c') < y('d'), isTrue);
   });
 
   testWidgets('sin videos para la zona muestra el aviso', (tester) async {
