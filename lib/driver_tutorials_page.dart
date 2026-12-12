@@ -409,8 +409,18 @@ class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
                         Container(
                           color: scheme.primaryContainer,
                           child: thumb == null
-                              ? Icon(Icons.play_circle_fill_rounded,
-                                  size: 34, color: scheme.onPrimaryContainer)
+                              ? (widget.service != null &&
+                                      (t.thumbnailPath == null ||
+                                          t.thumbnailPath!.isEmpty)
+                                  ? _VideoFrameCover(
+                                      service: widget.service!,
+                                      videoPath: t.videoPath,
+                                      fallbackColor:
+                                          scheme.onPrimaryContainer,
+                                    )
+                                  : Icon(Icons.play_circle_fill_rounded,
+                                      size: 34,
+                                      color: scheme.onPrimaryContainer))
                               : Image.network(thumb,
                                   fit: BoxFit.cover,
                                   errorBuilder: (_, __, ___) => Icon(
@@ -714,6 +724,94 @@ class _DriverTutorialPlayerPageState extends State<DriverTutorialPlayerPage> {
           ],
         ],
       ),
+    );
+  }
+}
+
+
+/// Portada automática: si el tutorial no tiene foto de portada, se muestra un
+/// cuadro del propio video (alrededor del segundo 1) con el botón de play.
+class _VideoFrameCover extends StatefulWidget {
+  final ExpressService service;
+  final String videoPath;
+  final Color fallbackColor;
+  const _VideoFrameCover({
+    required this.service,
+    required this.videoPath,
+    required this.fallbackColor,
+  });
+
+  @override
+  State<_VideoFrameCover> createState() => _VideoFrameCoverState();
+}
+
+class _VideoFrameCoverState extends State<_VideoFrameCover> {
+  VideoPlayerController? _controller;
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_start());
+  }
+
+  Future<void> _start() async {
+    try {
+      final urls = await widget.service.tutorialSignedUrls([widget.videoPath]);
+      final url = urls[widget.videoPath];
+      if (url == null || !mounted) return;
+      final c = VideoPlayerController.networkUrl(
+        Uri.parse(url),
+        videoPlayerOptions: VideoPlayerOptions(mixWithOthers: true),
+      );
+      _controller = c;
+      await c.initialize();
+      await c.setVolume(0);
+      final total = c.value.duration;
+      final at = total > const Duration(seconds: 2)
+          ? const Duration(seconds: 1)
+          : Duration.zero;
+      await c.seekTo(at);
+      if (mounted) setState(() => _ready = true);
+    } catch (_) {
+      // Sin portada: queda el botón de play.
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = _controller;
+    return Stack(
+      fit: StackFit.expand,
+      alignment: Alignment.center,
+      children: [
+        if (_ready && c != null)
+          FittedBox(
+            fit: BoxFit.cover,
+            clipBehavior: Clip.hardEdge,
+            child: SizedBox(
+              width: c.value.size.width,
+              height: c.value.size.height,
+              child: VideoPlayer(c),
+            ),
+          ),
+        Center(
+          child: Icon(
+            Icons.play_circle_fill_rounded,
+            size: 34,
+            color: _ready ? Colors.white : widget.fallbackColor,
+            shadows: _ready
+                ? const [Shadow(blurRadius: 6, color: Colors.black54)]
+                : null,
+          ),
+        ),
+      ],
     );
   }
 }
