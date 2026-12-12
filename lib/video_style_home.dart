@@ -12066,6 +12066,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
           return;
         }
 
+        // Videos obligatorios (solo conductores sin servicios completados).
+        if (!await driverTutorialGateAllows(context, widget.service)) {
+          if (mounted) setState(() => busy = false);
+          return;
+        }
+
         // Moto Express o Moto Plus (con sombrilla): se pregunta al conectar.
         if (!await _chooseMotoMode()) {
           if (mounted) setState(() => busy = false);

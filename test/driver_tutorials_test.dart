@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  mandatoryTutorialTests();
   test('duración legible', () {
     expect(formatTutorialDuration(160), '2:40');
     expect(formatTutorialDuration(65), '1:05');
@@ -69,5 +70,28 @@ void main() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('Todavía no hay tutoriales para tu zona.'), findsOneWidget);
+  });
+}
+
+void mandatoryTutorialTests() {
+  testWidgets('obligatorio/opcional, pendiente y aviso de conexión', (tester) async {
+    Future<List<DriverTutorial>> items() async => [
+          DriverTutorial.fromJson({
+            'id': '1', 'title': 'Reglas básicas', 'video_path': 'v1',
+            'required': true, 'completed': false,
+          }),
+          DriverTutorial.fromJson({
+            'id': '2', 'title': 'Truco extra', 'video_path': 'v2',
+            'required': false, 'completed': false,
+          }),
+        ];
+    await tester.pumpWidget(MaterialApp(
+      home: DriverTutorialsPage(loader: items, mustWatch: true),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Obligatorio'), findsOneWidget);
+    expect(find.text('Opcional'), findsOneWidget);
+    expect(find.text('Pendiente'), findsNWidgets(2));
+    expect(find.textContaining('Te faltan 1'), findsOneWidget);
   });
 }

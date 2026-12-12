@@ -41,6 +41,7 @@ class DriverTutorial {
   final int progressSeconds;
   final bool completed;
   final bool isNew;
+  final bool required;
 
   const DriverTutorial({
     required this.id,
@@ -54,6 +55,7 @@ class DriverTutorial {
     required this.progressSeconds,
     required this.completed,
     required this.isNew,
+    this.required = false,
   });
 
   factory DriverTutorial.fromJson(Map<String, dynamic> j) {
@@ -72,6 +74,7 @@ class DriverTutorial {
       progressSeconds: asInt(j['progress_seconds']) ?? 0,
       completed: j['completed'] == true,
       isNew: j['is_new'] == true,
+      required: j['required'] == true,
     );
   }
 
@@ -102,13 +105,32 @@ class DriverTutorialsBadge {
   }
 }
 
-void openDriverTutorials(BuildContext context, ExpressService service) {
+void openDriverTutorials(BuildContext context, ExpressService service,
+    {bool mustWatch = false}) {
   Navigator.push(
     context,
     MaterialPageRoute<void>(
-      builder: (_) => DriverTutorialsPage(service: service),
+      builder: (_) =>
+          DriverTutorialsPage(service: service, mustWatch: mustWatch),
     ),
   ).then((_) => DriverTutorialsBadge.refresh(service));
+}
+
+/// Compuerta al conectarse: true si el conductor puede conectarse. Si faltan
+/// videos obligatorios, abre Tutoriales y devuelve false. Si no se puede
+/// verificar (sin red o función no disponible) no bloquea.
+Future<bool> driverTutorialGateAllows(
+    BuildContext context, ExpressService service) async {
+  Map<String, dynamic> gate;
+  try {
+    gate = await service.driverTutorialGate();
+  } catch (_) {
+    return true;
+  }
+  if (gate['blocked'] != true) return true;
+  if (!context.mounted) return false;
+  openDriverTutorials(context, service, mustWatch: true);
+  return false;
 }
 
 /// Botón flotante del inicio del conductor. Solo aparece si hay videos para su zona.
@@ -217,12 +239,15 @@ class DriverTutorialsPage extends StatefulWidget {
   // Para pruebas: permiten no depender del servidor.
   final TutorialsLoader? loader;
   final TutorialUrlResolver? urlResolver;
+  // Viene de intentar conectarse sin haber visto los videos obligatorios.
+  final bool mustWatch;
 
   const DriverTutorialsPage({
     super.key,
     this.service,
     this.loader,
     this.urlResolver,
+    this.mustWatch = false,
   });
 
   @override
@@ -335,9 +360,31 @@ class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
               : all.where((t) => t.category == _category).toList();
           final fresh = shown.where((t) => t.isNew).toList();
           final rest = shown.where((t) => !t.isNew).toList();
+          final pendingRequired =
+              all.where((t) => t.required && !t.completed).length;
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
             children: [
+              if (pendingRequired > 0)
+                Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Theme.of(context).colorScheme.errorContainer,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    widget.mustWatch
+                        ? 'Para conectarte debes ver completos los videos '
+                            'obligatorios. Te faltan $pendingRequired.'
+                        : 'Tienes $pendingRequired video(s) obligatorio(s) '
+                            'pendiente(s) de ver completo.',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: Theme.of(context).colorScheme.onErrorContainer,
+                    ),
+                  ),
+                ),
               SizedBox(
                 height: 44,
                 child: ListView(
@@ -466,12 +513,20 @@ class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
                       spacing: 6,
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
-                        if (t.isNew)
-                          _pill('Nuevo', scheme.tertiaryContainer,
-                              scheme.onTertiaryContainer)
-                        else if (t.completed)
+                        _pill(
+                            t.required ? 'Obligatorio' : 'Opcional',
+                            t.required
+                                ? scheme.errorContainer
+                                : scheme.surfaceContainerHighest,
+                            t.required
+                                ? scheme.onErrorContainer
+                                : scheme.onSurfaceVariant),
+                        if (t.completed)
                           _pill('Visto', scheme.secondaryContainer,
-                              scheme.onSecondaryContainer),
+                              scheme.onSecondaryContainer)
+                        else
+                          _pill('Pendiente', scheme.tertiaryContainer,
+                              scheme.onTertiaryContainer),
                         Text(tutorialCategoryLabel(t.category),
                             style: TextStyle(
                                 fontSize: 12, color: scheme.onSurfaceVariant)),
@@ -696,16 +751,17 @@ class _DriverTutorialPlayerPageState extends State<DriverTutorialPlayerPage> {
             ),
           ],
           const SizedBox(height: 14),
-          FilledButton.icon(
-            onPressed: _completed
-                ? null
-                : () {
-                    setState(() => _completed = true);
-                    unawaited(_report(
-                        _controller?.value.position.inSeconds ?? 0, true));
-                  },
-            icon: const Icon(Icons.check_rounded),
-            label: Text(_completed ? 'Visto' : 'Marcar como visto'),
+          // El video se marca como visto solo al terminar; no hay botón manual.
+          Chip(
+            avatar: Icon(
+              _completed
+                  ? Icons.check_circle_rounded
+                  : Icons.hourglass_bottom_rounded,
+              size: 18,
+            ),
+            label: Text(_completed
+                ? 'Visto completo'
+                : 'Pendiente: se marca solo al terminar el video'),
           ),
           if (widget.next != null) ...[
             const SizedBox(height: 8),

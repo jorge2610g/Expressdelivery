@@ -2962,6 +2962,11 @@ class ExpressService {
   }
 
   /// Tutoriales en video de la zona del conductor (con su progreso).
+  Future<Map<String, dynamic>> driverTutorialGate() async {
+    final row = await supabase.rpc('driver_tutorial_gate_v1');
+    return row is Map ? Map<String, dynamic>.from(row) : <String, dynamic>{};
+  }
+
   Future<Map<String, dynamic>> driverTutorials() async {
     final row = await supabase.rpc('driver_tutorials_v1');
     if (row is! Map) return const <String, dynamic>{'items': [], 'new_count': 0};
