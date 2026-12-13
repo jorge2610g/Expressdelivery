@@ -62,7 +62,8 @@ create or replace function public.admin_driver_email_change_finalize(
   p_user_id uuid,
   p_old_email text,
   p_new_email text,
-  p_actor uuid
+  p_actor uuid,
+  p_stage text default 'post'
 ) returns jsonb
 language plpgsql
 security definer
@@ -75,10 +76,14 @@ begin
   if not exists (select 1 from public.driver_profiles dp where dp.id = p_user_id) then
     raise exception 'Este usuario no es conductor.';
   end if;
+  if p_stage not in ('pre', 'post') then
+    raise exception 'Etapa no valida.';
+  end if;
   if coalesce(btrim(p_old_email), '') = '' then
     raise exception 'Falta el correo anterior.';
   end if;
 
+  -- Idempotente: la Edge la llama antes (pre) y despues (post) de cambiar el correo.
   -- Identidades externas del correo viejo (Google, etc.). La identidad 'email' se conserva:
   -- Auth ya la actualizo con el correo nuevo.
   delete from auth.identities i
@@ -98,6 +103,7 @@ begin
     'driver_profiles',
     p_user_id::text,
     jsonb_build_object(
+      'stage', p_stage,
       'old_email', p_old_email,
       'new_email', p_new_email,
       'removed_identities', v_removed,
@@ -113,6 +119,6 @@ end;
 $function$;
 
 revoke all on function public.admin_driver_email_change_check(uuid, text) from public, anon, authenticated;
-revoke all on function public.admin_driver_email_change_finalize(uuid, text, text, uuid) from public, anon, authenticated;
+revoke all on function public.admin_driver_email_change_finalize(uuid, text, text, uuid, text) from public, anon, authenticated;
 grant execute on function public.admin_driver_email_change_check(uuid, text) to service_role;
-grant execute on function public.admin_driver_email_change_finalize(uuid, text, text, uuid) to service_role;
+grant execute on function public.admin_driver_email_change_finalize(uuid, text, text, uuid, text) to service_role;

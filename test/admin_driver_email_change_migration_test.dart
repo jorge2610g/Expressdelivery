@@ -11,7 +11,7 @@ void main() {
   });
 
   test('solo service_role puede ejecutarlas', () {
-    for (final sig in ['admin_driver_email_change_check(uuid, text)', 'admin_driver_email_change_finalize(uuid, text, text, uuid)']) {
+    for (final sig in ['admin_driver_email_change_check(uuid, text)', 'admin_driver_email_change_finalize(uuid, text, text, uuid, text)']) {
       expect(sql, contains('revoke all on function public.$sig from public, anon, authenticated;'));
       expect(sql, contains('grant execute on function public.$sig to service_role;'));
     }
@@ -23,5 +23,7 @@ void main() {
     expect(sql, contains("lower(i.identity_data ->> 'email') = lower(p_old_email)"));
     expect(sql, contains('delete from auth.sessions'));
     expect(sql, contains("'driver_email_change'"));
+    expect(sql, contains("p_stage text default 'post'"));
+    expect(sql, contains("'stage', p_stage"));
   });
 }
