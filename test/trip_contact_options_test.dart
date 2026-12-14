@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
+import 'package:expressdelivery/services/express_service.dart';
 import 'package:expressdelivery/trip_contact_options.dart';
 import 'package:expressdelivery/trip_whatsapp.dart';
 
@@ -93,5 +96,35 @@ void main() {
         parcelWhatsAppMessage(
             asDriver: false, toRecipient: false, status: 'completed', name: ''),
         isNull);
+  });
+
+  test('freshTripContactSwitches devuelve el respaldo si tarda demasiado',
+      () async {
+    const fallback = TripContactSwitches(
+        internet: false, phone: true, whatsapp: false);
+    final result = await freshTripContactSwitches(
+      ExpressService(),
+      fallback,
+      timeout: const Duration(milliseconds: 50),
+      loadConfig: () => Completer<Map<String, dynamic>>().future,
+    );
+    expect(result, same(fallback));
+  });
+
+  test('freshTripContactSwitches usa la configuración si llega a tiempo',
+      () async {
+    final result = await freshTripContactSwitches(
+      ExpressService(),
+      TripContactSwitches.beforeLoad,
+      loadConfig: () async => {
+        'settings': {
+          'zego_calls_enabled': true,
+          'call_normal_enabled': false,
+          'call_whatsapp_enabled': false,
+        },
+      },
+    );
+    expect(result.internet, isTrue);
+    expect(result.phone, isFalse);
   });
 }

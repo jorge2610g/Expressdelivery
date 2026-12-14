@@ -854,7 +854,9 @@ class ExpressPrivateVoiceCall {
     }
     Map<String, dynamic> route;
     try {
-      route = await service.callRouteForCounterpart(counterpartID);
+      route = await service
+          .callRouteForCounterpart(counterpartID)
+          .timeout(_tripCallStepTimeout);
     } catch (error, stack) {
       unawaited(AppErrorReporter.capture(
         error, stack,
@@ -863,7 +865,11 @@ class ExpressPrivateVoiceCall {
         fatal: false,
       ));
       if (context.mounted) {
-        _message(context, 'No pudimos preparar la llamada. Intenta de nuevo.');
+        _message(
+            context,
+            error is TimeoutException
+                ? 'Tu conexión está lenta. Intenta de nuevo o escríbele por el chat.'
+                : 'No pudimos preparar la llamada. Intenta de nuevo.');
       }
       return;
     }
