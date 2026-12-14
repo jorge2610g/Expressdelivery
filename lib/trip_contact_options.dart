@@ -38,10 +38,16 @@ class TripContactSwitches {
 /// Interruptores de contacto resueltos ahora para la cuenta en sesión.
 Future<TripContactSwitches> freshTripContactSwitches(
   ExpressService service,
-  TripContactSwitches fallback,
-) async {
+  TripContactSwitches fallback, {
+  Duration timeout = const Duration(seconds: 4),
+  Future<Map<String, dynamic>> Function()? loadConfig,
+}) async {
+  // Con mala señal no se espera minutos: pasado el límite se usa lo que ya
+  // se tenía y la llamada sigue.
   try {
-    final config = await service.runtimeConfig(forceRefresh: true);
+    final config = await (loadConfig?.call() ??
+            service.runtimeConfig(forceRefresh: true))
+        .timeout(timeout);
     final settings = config['settings'];
     if (settings is Map && settings.isNotEmpty) {
       return TripContactSwitches.fromSettings(settings);
