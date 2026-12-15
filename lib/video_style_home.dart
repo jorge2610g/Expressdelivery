@@ -14682,8 +14682,14 @@ class _DriverMapHomeState extends State<DriverMapHome>
                       final showMotoMode = _motoModeVisible &&
                           data != null &&
                           data.profile['online_status'] == 'online';
+                      // El botón Tutoriales cuelga en top 64 (alto ~56). La caja
+                      // debe contenerlo entero: fuera de sus límites el Stack no
+                      // recibe toques y, desconectado (alto 72), no respondía.
+                      final showTutorialsFab =
+                          !hasActiveDriverService && driverPopupJob == null;
                       return SizedBox(
-                        height: showMotoMode ? 108 : 72,
+                        height: math.max(showMotoMode ? 108.0 : 72.0,
+                            showTutorialsFab ? 124.0 : 0.0),
                         child: Stack(
                           clipBehavior: Clip.none,
                           alignment: Alignment.topCenter,
@@ -14729,7 +14735,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                 enabled: !hasActiveDriverService,
                               ),
                             ),
-                            if (!hasActiveDriverService && driverPopupJob == null)
+                            if (showTutorialsFab)
                               Positioned(
                                 right: 0,
                                 top: 64,
