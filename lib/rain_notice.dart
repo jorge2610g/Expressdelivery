@@ -79,12 +79,14 @@ class RainNoticeService {
   DateTime? _lastFetch;
   bool _loading = false;
 
-  /// Consulta como máximo cada 10 minutos. Un fallo no muestra nada.
-  Future<void> refresh() async {
+  /// Consulta como máximo cada 10 minutos (cada minuto al volver a la app). Un fallo borra el aviso:
+  /// nunca queda pegado un «está lloviendo» viejo.
+  Future<void> refresh({bool force = false}) async {
     final last = _lastFetch;
-    if (_loading ||
-        (last != null &&
-            DateTime.now().difference(last) < const Duration(minutes: 10)))
+    final minGap = force
+        ? const Duration(minutes: 1)
+        : const Duration(minutes: 10);
+    if (_loading || (last != null && DateTime.now().difference(last) < minGap))
       return;
     _loading = true;
     try {
@@ -95,6 +97,7 @@ class RainNoticeService {
       _lastFetch = DateTime.now();
     } catch (_) {
       // Sin aviso si no se pudo consultar.
+      status.value = null;
     } finally {
       _loading = false;
     }
@@ -116,12 +119,22 @@ class RainNoticeBanner extends StatefulWidget {
   State<RainNoticeBanner> createState() => _RainNoticeBannerState();
 }
 
-class _RainNoticeBannerState extends State<RainNoticeBanner> {
+class _RainNoticeBannerState extends State<RainNoticeBanner>
+    with WidgetsBindingObserver {
   Timer? _timer;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Al volver a la app (el reloj de 10 minutos se pausa en segundo plano) se pide el estado de nuevo.
+    if (state == AppLifecycleState.resumed) {
+      unawaited(RainNoticeService.instance.refresh(force: true));
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     unawaited(RainNoticeService.instance.refresh());
     unawaited(RainNoticeService.instance.refreshSimulation(widget.position));
     _timer = Timer.periodic(const Duration(minutes: 10), (_) {
@@ -140,6 +153,7 @@ class _RainNoticeBannerState extends State<RainNoticeBanner> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     super.dispose();
   }
@@ -327,10 +341,13 @@ class _RainSurchargeNoticeState extends State<RainSurchargeNotice> {
   }
 }
 
-
 /// Línea azul con la gota que se ve durante todo el viaje cuando hubo adicional por lluvia.
 class RainSurchargeLine extends StatelessWidget {
-  const RainSurchargeLine({super.key, required this.text, this.compact = false});
+  const RainSurchargeLine({
+    super.key,
+    required this.text,
+    this.compact = false,
+  });
   final String text;
   final bool compact;
 
@@ -343,20 +360,22 @@ class RainSurchargeLine extends StatelessWidget {
         color: const Color(0xFFE8F1FB),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: Row(children: [
-        const Icon(Icons.water_drop, size: 18, color: Color(0xFF1565C0)),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            style: const TextStyle(
-              color: Color(0xFF0D3C73),
-              fontWeight: FontWeight.w900,
-              fontSize: 13,
+      child: Row(
+        children: [
+          const Icon(Icons.water_drop, size: 18, color: Color(0xFF1565C0)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(
+                color: Color(0xFF0D3C73),
+                fontWeight: FontWeight.w900,
+                fontSize: 13,
+              ),
             ),
           ),
-        ),
-      ]),
+        ],
+      ),
     );
   }
 }
