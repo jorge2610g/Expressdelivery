@@ -257,31 +257,23 @@ class _CourierFormState extends State<_CourierForm> {
       }
     }
     try {
-      final route = await ExpressMapProvider.drivingRoute(from: _origin, to: point);
+      final q = await _fetchQuote(point, onRoute: (r) {
+        if (mounted && _destination == point) setState(() => _route = r);
+      });
       if (!mounted || _destination != point) return;
-      final meters = route.distanceMeters;
-      final seconds = route.durationSeconds;
-      if (meters == null || meters <= 0) {
+      if (q.error != null) {
         setState(() {
-          _route = route.points;
+          _route = q.route;
           _routing = false;
-          _quoteError = 'No se pudo calcular la ruta. Elige otro punto o intenta de nuevo.';
+          _quoteError = q.error;
         });
         return;
       }
-      _km = meters / 1000;
-      _minutes = ((seconds ?? 0) / 60).clamp(1, 600).toDouble();
-      setState(() => _route = route.points);
-      final quote = await _rpc('marketplace_merchant_courier_quote', {
-        'p_merchant_id': widget.merchantId,
-        'p_dest_lat': point.latitude,
-        'p_dest_lng': point.longitude,
-        'p_distance_km': double.parse(_km!.toStringAsFixed(3)),
-        'p_duration_min': double.parse(_minutes!.toStringAsFixed(1)),
-      });
-      if (!mounted || _destination != point) return;
+      _km = q.km;
+      _minutes = q.minutes;
       setState(() {
-        _fee = double.tryParse('${(quote as Map)['fee']}');
+        _route = q.route;
+        _fee = q.fee;
         _routing = false;
       });
       _fitMap();
@@ -292,6 +284,77 @@ class _CourierFormState extends State<_CourierForm> {
           _quoteError = _err(e);
         });
       }
+    }
+  }
+
+  /// Ruta + cotización hacia [point] (misma lógica para la página y el mapa grande).
+  Future<({List<LatLng> route, double? km, double? minutes, double? fee, String? error})>
+      _fetchQuote(LatLng point, {void Function(List<LatLng>)? onRoute}) async {
+    final route = await ExpressMapProvider.drivingRoute(from: _origin, to: point);
+    final meters = route.distanceMeters;
+    final seconds = route.durationSeconds;
+    if (meters == null || meters <= 0) {
+      return (
+        route: route.points,
+        km: null,
+        minutes: null,
+        fee: null,
+        error: 'No se pudo calcular la ruta. Elige otro punto o intenta de nuevo.'
+      );
+    }
+    final km = meters / 1000;
+    final minutes = ((seconds ?? 0) / 60).clamp(1, 600).toDouble();
+    onRoute?.call(route.points);
+    final quote = await _rpc('marketplace_merchant_courier_quote', {
+      'p_merchant_id': widget.merchantId,
+      'p_dest_lat': point.latitude,
+      'p_dest_lng': point.longitude,
+      'p_distance_km': double.parse(km.toStringAsFixed(3)),
+      'p_duration_min': double.parse(minutes.toStringAsFixed(1)),
+    });
+    return (
+      route: route.points,
+      km: km,
+      minutes: minutes,
+      fee: double.tryParse('${(quote as Map)['fee']}'),
+      error: null
+    );
+  }
+
+  Future<void> _openBigMap() async {
+    final size = MediaQuery.of(context).size;
+    final full = size.width < 700;
+    final res = await showDialog<({LatLng point, String label})>(
+      context: context,
+      builder: (ctx) => Dialog(
+        insetPadding: full ? EdgeInsets.zero : const EdgeInsets.all(24),
+        shape: full
+            ? const RoundedRectangleBorder()
+            : RoundedRectangleBorder(borderRadius: BorderRadius.circular(RUi.radius)),
+        clipBehavior: Clip.antiAlias,
+        child: SizedBox(
+          width: full ? size.width : 1000,
+          height: full ? size.height : 700,
+          child: RepaintBoundary(
+            key: const ValueKey('courier_big_map'),
+            child: _BigMapPicker(
+            origin: _origin,
+            country: _country,
+            currency: _currency,
+            initialPoint: _destination,
+            initialLabel: _address.text,
+            initialRoute: _route,
+            initialKm: _km,
+            initialMinutes: _minutes,
+            initialFee: _fee,
+            placeholder: widget.placeholderMap,
+            fetchQuote: _fetchQuote,
+          )),
+        ),
+      ),
+    );
+    if (res != null && mounted) {
+      await _setDestination(res.point, label: res.label);
     }
   }
 
@@ -412,7 +475,37 @@ class _CourierFormState extends State<_CourierForm> {
 
   Widget _mapBox(double height) => SizedBox(
         height: height,
-        child: ClipRRect(
+        child: Stack(children: [
+          Positioned.fill(child: _mapInner()),
+          Positioned(
+            top: 8,
+            right: 8,
+            child: Material(
+              color: Colors.white,
+              elevation: 2,
+              borderRadius: BorderRadius.circular(20),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(20),
+                onTap: _openBigMap,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.fullscreen, size: 18, color: ExpressColors.text),
+                    SizedBox(width: 6),
+                    Text('Ver mapa grande',
+                        style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w800,
+                            color: ExpressColors.text)),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        ]),
+      );
+
+  Widget _mapInner() => ClipRRect(
           borderRadius: BorderRadius.circular(RUi.radius),
           child: widget.placeholderMap
               ? Container(
@@ -454,7 +547,6 @@ class _CourierFormState extends State<_CourierForm> {
                     ]),
                   ],
                 ),
-        ),
       );
 
   Widget _kv(String k, String v, {bool big = false}) => Padding(
@@ -571,6 +663,15 @@ class _CourierFormState extends State<_CourierForm> {
                 labelText: 'Dirección de entrega *',
                 prefixIcon: Icon(Icons.place_outlined),
                 helperText: 'Escribe la dirección o toca el mapa para marcar el punto.'),
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: OutlinedButton.icon(
+              onPressed: _openBigMap,
+              icon: const Icon(Icons.map_outlined),
+              label: const Text('Elegir en el mapa'),
+            ),
           ),
           if (_searching || _searchNote != null)
             Padding(
@@ -738,6 +839,329 @@ class _CourierFormState extends State<_CourierForm> {
         ],
       ]);
     });
+  }
+}
+
+typedef _QuoteFetcher = Future<({List<LatLng> route, double? km, double? minutes, double? fee, String? error})>
+    Function(LatLng point, {void Function(List<LatLng>)? onRoute});
+
+/// Mapa grande para elegir el punto de entrega. Devuelve punto + dirección al aceptar.
+class _BigMapPicker extends StatefulWidget {
+  const _BigMapPicker({
+    required this.origin,
+    required this.country,
+    required this.currency,
+    required this.initialPoint,
+    required this.initialLabel,
+    required this.initialRoute,
+    required this.initialKm,
+    required this.initialMinutes,
+    required this.initialFee,
+    required this.placeholder,
+    required this.fetchQuote,
+  });
+  final LatLng origin;
+  final String country;
+  final String currency;
+  final LatLng? initialPoint;
+  final String initialLabel;
+  final List<LatLng> initialRoute;
+  final double? initialKm;
+  final double? initialMinutes;
+  final double? initialFee;
+  final bool placeholder;
+  final _QuoteFetcher fetchQuote;
+
+  @override
+  State<_BigMapPicker> createState() => _BigMapPickerState();
+}
+
+class _BigMapPickerState extends State<_BigMapPicker> {
+  final _map = MapController();
+  final _search = TextEditingController();
+  LatLng? _point;
+  String _label = '';
+  List<LatLng> _route = const [];
+  double? _km, _minutes, _fee;
+  String? _error;
+  bool _loading = false;
+  List<({String label, double latitude, double longitude})> _suggestions = const [];
+  Timer? _timer;
+  int _rev = 0;
+  bool _searching = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _point = widget.initialPoint;
+    _label = widget.initialLabel;
+    _search.text = widget.initialLabel;
+    _route = widget.initialRoute;
+    _km = widget.initialKm;
+    _minutes = widget.initialMinutes;
+    _fee = widget.initialFee;
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _search.dispose();
+    super.dispose();
+  }
+
+  void _onSearch(String text) {
+    _timer?.cancel();
+    final q = text.trim();
+    final rev = ++_rev;
+    if (q.length < 3) {
+      setState(() {
+        _suggestions = const [];
+        _searching = false;
+      });
+      return;
+    }
+    setState(() => _searching = true);
+    _timer = Timer(const Duration(milliseconds: 350), () async {
+      var res = const <({String label, double latitude, double longitude})>[];
+      try {
+        res = await ExpressMapProvider.searchAddress(
+            query: q, countryCode: widget.country, proximity: widget.origin);
+      } catch (_) {}
+      if (!mounted || rev != _rev) return;
+      setState(() {
+        _suggestions = res;
+        _searching = false;
+      });
+    });
+  }
+
+  Future<void> _pick(LatLng point, {String? label}) async {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _point = point;
+      _suggestions = const [];
+      _searching = false;
+      _route = const [];
+      _km = _minutes = _fee = null;
+      _error = null;
+      _loading = true;
+      if (label != null) {
+        _label = label;
+        _search.text = label;
+      }
+    });
+    try {
+      _map.move(point, _map.camera.zoom);
+    } catch (_) {}
+    if (label == null) {
+      String? found;
+      try {
+        found = await ExpressMapProvider.reverseGeocode(
+            point: point, countryCode: widget.country);
+      } catch (_) {}
+      if (mounted && _point == point) {
+        setState(() {
+          _label = found ?? 'Punto seleccionado en el mapa';
+          _search.text = _label;
+        });
+      }
+    }
+    try {
+      final q = await widget.fetchQuote(point, onRoute: (r) {
+        if (mounted && _point == point) setState(() => _route = r);
+      });
+      if (!mounted || _point != point) return;
+      setState(() {
+        _route = q.route;
+        _km = q.km;
+        _minutes = q.minutes;
+        _fee = q.fee;
+        _error = q.error;
+        _loading = false;
+      });
+    } catch (e) {
+      if (mounted && _point == point) {
+        setState(() {
+          _loading = false;
+          _error = _err(e);
+        });
+      }
+    }
+  }
+
+  Widget _mapArea() {
+    if (widget.placeholder) {
+      return Container(
+        color: ExpressColors.raised,
+        alignment: Alignment.center,
+        child: const Icon(Icons.map_outlined, size: 64, color: ExpressColors.textFaint),
+      );
+    }
+    final p = _point;
+    return FlutterMap(
+      mapController: _map,
+      options: MapOptions(
+        initialCenter: p ?? widget.origin,
+        initialZoom: 15,
+        onTap: (_, point) => _pick(point),
+      ),
+      children: [
+        const ExpressBaseTileLayer(),
+        if (_route.length > 1)
+          PolylineLayer(polylines: [
+            Polyline(points: _route, strokeWidth: 5, color: ExpressColors.blue),
+          ]),
+        MarkerLayer(markers: [
+          Marker(
+            point: widget.origin,
+            width: 44,
+            height: 44,
+            child: const Icon(Icons.storefront_rounded, size: 34, color: ExpressColors.blue),
+          ),
+          if (p != null)
+            Marker(
+              point: p,
+              width: 44,
+              height: 52,
+              alignment: Alignment.topCenter,
+              child: const Icon(Icons.location_pin, size: 44, color: Colors.green),
+            ),
+        ]),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final fee = _fee;
+    String info;
+    if (_loading) {
+      info = 'Calculando ruta y tarifa…';
+    } else if (_error != null) {
+      info = _error!;
+    } else if (fee != null && _km != null) {
+      info =
+          '${_km!.toStringAsFixed(1)} km · ${_minutes!.round()} min · envío ${expressMoney(fee, widget.currency)}';
+    } else {
+      info = 'Aún no hay punto de entrega.';
+    }
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: Column(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 8),
+          child: Row(children: [
+            const Expanded(
+              child: Text('Elige el punto de entrega',
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+            ),
+            IconButton(
+                tooltip: 'Cerrar',
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.close)),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: TextField(
+            controller: _search,
+            onChanged: _onSearch,
+            decoration: InputDecoration(
+              hintText: 'Buscar dirección',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _searching
+                  ? const Padding(
+                      padding: EdgeInsets.all(12),
+                      child: SizedBox(
+                          width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))
+                  : null,
+            ),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Expanded(
+          child: Stack(children: [
+            Positioned.fill(child: _mapArea()),
+            Positioned(
+              top: 10,
+              left: 0,
+              right: 0,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(20),
+                      boxShadow: const [BoxShadow(blurRadius: 6, color: Colors.black26)]),
+                  child: const Text('Toca el mapa para mover el punto de entrega',
+                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                ),
+              ),
+            ),
+            if (_suggestions.isNotEmpty)
+              Positioned(
+                top: 0,
+                left: 16,
+                right: 16,
+                child: Material(
+                  elevation: 4,
+                  borderRadius: BorderRadius.circular(12),
+                  color: Colors.white,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxHeight: 260),
+                    child: ListView(shrinkWrap: true, children: [
+                      for (final s in _suggestions)
+                        ListTile(
+                          dense: true,
+                          leading: const Icon(Icons.place_outlined),
+                          title: Text(s.label, maxLines: 2, overflow: TextOverflow.ellipsis),
+                          onTap: () => _pick(LatLng(s.latitude, s.longitude), label: s.label),
+                        ),
+                    ]),
+                  ),
+                ),
+              ),
+          ]),
+        ),
+        Padding(
+          padding: const EdgeInsets.all(16),
+          child: Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            runSpacing: 10,
+            spacing: 16,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(_point == null ? 'Sin dirección elegida' : _label,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 2),
+                  Text(info,
+                      style: TextStyle(
+                          fontSize: 13,
+                          color: _error != null ? ExpressColors.coral : ExpressColors.textMuted)),
+                ]),
+              ),
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                OutlinedButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    child: const Text('Cancelar')),
+                const SizedBox(width: 10),
+                FilledButton(
+                  onPressed: _point == null
+                      ? null
+                      : () => Navigator.of(context).pop((point: _point!, label: _label)),
+                  child: const Text('Usar este punto'),
+                ),
+              ]),
+            ],
+          ),
+        ),
+      ]),
+    );
   }
 }
 
