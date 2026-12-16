@@ -245,6 +245,26 @@ class _MarketplaceCheckoutPageState extends State<MarketplaceCheckoutPage> {
     setState(() => placing = true);
 
     try {
+      // Este checkout no sabe enviar opciones (tamaño, extras). Si algún producto
+      // las exige, se bloquea con un mensaje claro en vez de crear un pedido inválido.
+      final needsOptions = await widget.service.marketplaceProductsRequireOptions(
+        [for (final i in items) i['product_id'].toString()],
+      );
+      if (needsOptions) {
+        if (mounted) {
+          setState(() => placing = false);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Algún producto de tu carrito necesita elegir opciones '
+                '(tamaño, extras). Hazlo desde Express Delivery, en la pantalla '
+                'principal del restaurante.',
+              ),
+            ),
+          );
+        }
+        return;
+      }
       final result = await widget.service.marketplaceCreateOrder(
         merchantId: widget.merchant['id'].toString(),
         items: items,
