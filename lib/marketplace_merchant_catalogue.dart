@@ -5,16 +5,19 @@ import 'core/supabase_client.dart';
 import 'money_format.dart';
 import 'design/express_tokens.dart';
 import 'restaurant_image_upload_field.dart';
+import 'restaurant_product_editor.dart';
+import 'services/express_service.dart';
 import 'restaurant_ui.dart';
 
 class MarketplaceMerchantCataloguePage extends StatefulWidget {
  const MarketplaceMerchantCataloguePage({super.key,required this.merchantId,
- required this.merchantName,this.debugState,this.embedded=false});
+ required this.merchantName,this.debugState,this.embedded=false,this.service});
  final String merchantId,merchantName;
  /// true dentro del portal: el interruptor Abierto/Cerrado vive en la barra superior.
  final bool embedded;
  /// Solo para capturas sin red.
  final Map<String,dynamic>? debugState;
+ final ExpressService? service;
  @override State<MarketplaceMerchantCataloguePage> createState()=>
  _MarketplaceMerchantCataloguePageState();
 }
@@ -47,7 +50,22 @@ class _MarketplaceMerchantCataloguePageState
      SnackBar(content:Text(friendlyActionError('No se pudo cambiar el estado', e))));}
    finally{if(mounted)setState(()=>saving=false);}
  }
+ /// Con el interruptor encendido el lápiz abre el editor completo; si está apagado
+ /// (o falla la consulta) sigue el diálogo de siempre.
+ Future<bool> _openFullEditor(Map<String,dynamic> item)async{
+   if(widget.debugState!=null)return false;
+   final data=await (widget.service??ExpressService())
+     .marketplaceProductEditorGet(widget.merchantId,item['id']?.toString());
+   if(data['feature_enabled']!=true||!mounted)return false;
+   final saved=await Navigator.push<bool>(context,MaterialPageRoute(
+     builder:(_)=>RestaurantProductEditorPage(
+       merchantId:widget.merchantId,data:data,service:widget.service)));
+   if(saved==true&&mounted)setState(_refresh);
+   return true;
+ }
  Future<void> _edit(Map<String,dynamic>? item,String currency)async{
+   if(item!=null&&await _openFullEditor(item))return;
+   if(!mounted)return;
    final name=TextEditingController(text:item?['name']?.toString()??'');
    final description=TextEditingController(text:item?['description']?.toString()??'');
    final price=TextEditingController(text:item?['price']?.toString()??'');
