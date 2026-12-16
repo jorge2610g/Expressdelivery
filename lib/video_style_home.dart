@@ -93,6 +93,7 @@ import 'trip_contact_options.dart';
 import 'queued_trip_ui.dart';
 import 'trip_payment_qr.dart';
 import 'rain_notice.dart';
+import 'marketplace_settlement_cards.dart';
 
 // Official Flutter panels reused by the public, backend-free presentation.
 part 'express_moto_demo_widgets.dart';
@@ -16158,7 +16159,7 @@ class _DriverBottomPanel extends StatelessWidget {
                 ? () => onCancelTrip(data.activeTrip!)
                 : null,
           )
-        else if (data.activeDelivery != null)
+        else if (data.activeDelivery != null) ...[
           _ActiveCard(
             icon: Icons.local_shipping_rounded,
             title: data.counterpart?['full_name']?.toString().trim().isNotEmpty == true
@@ -16205,7 +16206,16 @@ class _DriverBottomPanel extends StatelessWidget {
             onDanger: data.activeDelivery!['status'] == 'accepted'
                 ? () => onCancelDelivery(data.activeDelivery!)
                 : null,
-          )
+          ),
+          if (activeIsRestaurantOrder)
+            DriverSettlementCard(
+              key: ValueKey(
+                  'settle-${data.activeDelivery!['marketplace_order_id']}'),
+              orderId: data.activeDelivery!['marketplace_order_id'].toString(),
+              deliveryStatus: data.activeDelivery!['status']?.toString(),
+              service: data.service,
+            ),
+        ]
         else if (!approved)
           const _NoticeCard(
             icon: Icons.hourglass_top_rounded,

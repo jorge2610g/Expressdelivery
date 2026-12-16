@@ -611,6 +611,37 @@ class ExpressService {
         : <String, dynamic>{};
   }
 
+  /// Cuenta del pedido con el local. Falla en abierto: ante cualquier error
+  /// (por ejemplo, migración aún sin aplicar) devuelve `applies: false`.
+  Future<Map<String, dynamic>> marketplaceOrderSettlementView(
+      String orderId) async {
+    try {
+      final row = await supabase.rpc(
+        'marketplace_order_settlement_view',
+        params: {'p_order_id': orderId},
+      );
+      return row is Map
+          ? Map<String, dynamic>.from(row)
+          : <String, dynamic>{'applies': false};
+    } catch (_) {
+      return <String, dynamic>{'applies': false};
+    }
+  }
+
+  Future<Map<String, dynamic>> marketplaceDriverSettlementCheck({
+    required String orderId,
+    required String kind,
+    required bool ok,
+  }) async {
+    final row = await supabase.rpc(
+      'marketplace_driver_settlement_check',
+      params: {'p_order_id': orderId, 'p_kind': kind, 'p_ok': ok},
+    );
+    return row is Map
+        ? Map<String, dynamic>.from(row)
+        : <String, dynamic>{};
+  }
+
   Future<Map<String, dynamic>> marketplaceSettleBalance({
     required String orderId,
     required String balanceKey,
