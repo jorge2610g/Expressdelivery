@@ -7,6 +7,7 @@ import 'core/runtime_channel.dart';
 import 'core/runtime_access.dart';
 import 'design/express_tokens.dart';
 import 'restaurant_login_intent.dart';
+import 'restaurant_portal_storage.dart';
 import 'restaurant_web_tools.dart';
 import 'core/supabase_client.dart';
 import 'services/express_service.dart';
@@ -20,6 +21,13 @@ Future<void> main() async {
   await Supabase.initialize(
     url: supabaseUrl,
     publishableKey: supabasePublishableKey,
+    // Sesión y code verifier PKCE propios: la web principal (mismo origen) no los comparte.
+    authOptions: FlutterAuthClientOptions(
+      localStorage: SharedPreferencesLocalStorage(
+        persistSessionKey: restaurantPortalSessionKey,
+      ),
+      pkceAsyncStorage: const RestaurantPortalPkceStorage(),
+    ),
   );
   // Ya estamos en el portal: la marca de acceso de restaurante ya cumplió su función.
   consumeRestaurantLoginIntent();
@@ -331,7 +339,7 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
   }
 
   Future<void> _logout() async {
-    await supabase.auth.signOut();
+    await supabase.auth.signOut(scope: SignOutScope.local);
     ExpressRuntimeChannel.resetForSignedOutUser();
   }
 

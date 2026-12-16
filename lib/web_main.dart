@@ -93,6 +93,10 @@ Future<void> main() async {
     rememberDriverRegistrationIntent();
   }
 
+  // Retorno de OAuth de un acceso iniciado en /restaurantes/ (el verifier PKCE está en el
+  // almacenamiento del portal): se completa allí, sin inicializar la sesión de pasajeros.
+  if (forwardRestaurantOAuthReturnIfPending()) return;
+
   Object? startupError;
   try {
     await Supabase.initialize(
@@ -101,15 +105,6 @@ Future<void> main() async {
     );
   } catch (e) {
     startupError = e;
-  }
-
-  // Acceso iniciado desde /restaurantes/ que Google devolvió a la página principal: la
-  // persona vuelve al portal de restaurantes en vez de caer en el menú de pasajero.
-  if (startupError == null &&
-      supabase.auth.currentSession != null &&
-      consumeRestaurantLoginIntent()) {
-    goToRestaurantPortal();
-    return;
   }
 
   if (startupError == null) {
