@@ -113,6 +113,7 @@ void main() {
             'currency': 'BOB',
             'courier_pricing': 'flat',
           },
+          debugQuote: const {'km': 2.1, 'min': 9, 'fee': 10},
         ),
       ),
     ));
@@ -201,5 +202,88 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('goldens/restaurante_mis_solicitudes.png'));
+  });
+  testWidgets('portal restaurantes · solicitar repartidor · móvil', (tester) async {
+    tester.view.physicalSize = const Size(390, 2400) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ExpressTheme.light(),
+      home: Scaffold(
+        body: RestaurantCourierPage(
+          merchantId: 'm1',
+          debugProfile: const {
+            'latitude': -14.8333,
+            'longitude': -64.9,
+            'country_code': 'BO',
+            'currency': 'BOB',
+            'courier_pricing': 'flat',
+          },
+          debugQuote: const {'km': 2.1, 'min': 9, 'fee': 10},
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 500));
+    await expectLater(find.byType(MaterialApp),
+        matchesGoldenFile('goldens/restaurante_solicitar_repartidor_movil.png'));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 30));
+  });
+  testWidgets('portal restaurantes · mis solicitudes · móvil', (tester) async {
+    tester.view.physicalSize = const Size(390, 844) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    Map<String, dynamic> row(String n, String st, [String? trip]) => {
+          'id': n, 'customer_name': n, 'destination_address': 'Barros Arana, Iquique',
+          'service_type': n == 'JOSE' ? 'collect' : 'deliver_only',
+          'collect_amount': 48, 'delivery_fee': 10, 'currency': 'BOB',
+          'created_at': '2026-11-24T03:22:32', 'status': st, 'trip_status': trip,
+        };
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ExpressTheme.light(),
+      home: Scaffold(
+        body: RestaurantCourierRequestsPage(merchantId: 'm1', debugRows: [
+          row('JOSE', 'searching'),
+          row('MARIA', 'driver_selected', 'in_progress'),
+        ]),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 500));
+    await expectLater(find.byType(MaterialApp),
+        matchesGoldenFile('goldens/restaurante_mis_solicitudes_movil.png'));
+  });
+  testWidgets('portal restaurantes · solo repartidor · perfil · móvil', (tester) async {
+    tester.view.physicalSize = const Size(390, 1300) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ExpressTheme.light(),
+      home: const Scaffold(
+        body: RestaurantCourierProfilePage(
+          merchantId: 'm1',
+          debugEmail: 'local@correo.cl',
+          debugProfile: {
+            'role': 'owner',
+            'name': 'Pizzería Norte',
+            'address': 'Barros Arana, Iquique, Región de Tarapacá, Chile',
+            'latitude': -20.23,
+            'longitude': -70.13,
+            'country_code': 'CL',
+            'currency': 'CLP',
+            'courier_pricing': 'flat',
+            'courier_flat_fare': 2500,
+          },
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 500));
+    await expectLater(find.byType(MaterialApp),
+        matchesGoldenFile('goldens/restaurante_solo_repartidor_perfil_movil.png'));
   });
 }
