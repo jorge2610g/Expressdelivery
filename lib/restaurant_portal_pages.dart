@@ -9,6 +9,7 @@ import 'design/express_tokens.dart';
 import 'money_format.dart';
 import 'restaurant_ui.dart';
 import 'restaurant_image_upload_field.dart';
+import 'restaurant_location_picker.dart';
 import 'restaurant_web_tools.dart';
 import 'services/express_service.dart';
 
@@ -69,7 +70,7 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
   String? _error;
   bool _saving = false;
   final _description = TextEditingController();
-  final _address = TextEditingController();
+  String _savedAddress = '';
   final _minimum = TextEditingController();
   final _etaMin = TextEditingController();
   final _etaMax = TextEditingController();
@@ -96,7 +97,7 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
   @override
   void dispose() {
     for (final c in [
-      _description, _address, _minimum, _etaMin, _etaMax, _image, _cover, _transfer
+      _description, _minimum, _etaMin, _etaMax, _image, _cover, _transfer
     ]) {
       c.dispose();
     }
@@ -111,7 +112,7 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
   void _fill(Map<String, dynamic> p) {
     String t(String k) => p[k]?.toString() ?? '';
     _description.text = t('description');
-    _address.text = t('address');
+    _savedAddress = t('address');
     _minimum.text = p['minimum_order'] == null
         ? ''
         : (double.tryParse(t('minimum_order')) ?? 0).toStringAsFixed(0);
@@ -146,7 +147,9 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
         'p_description': _description.text,
         'p_image_url': _image.text,
         'p_cover_image_url': _cover.text,
-        'p_address': _address.text,
+        // El RPC borra la dirección si llega vacía: se reenvía la vigente. La ubicación
+        // se cambia solo con el buscador (marketplace_merchant_set_location).
+        'p_address': _savedAddress,
         'p_minimum_order': double.tryParse(_minimum.text.trim()),
         'p_eta_min': int.tryParse(_etaMin.text.trim()),
         'p_eta_max': int.tryParse(_etaMax.text.trim()),
@@ -307,8 +310,6 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
                 type: TextInputType.number),
           ]),
           const SizedBox(height: 14),
-          _field('Dirección', _address),
-          const SizedBox(height: 18),
           RGrid(minWidth: 260, gap: 14, children: [
             RestaurantImageUploadField(
                 controller: _image, label: 'Logo', enabled: _canEdit),
@@ -325,6 +326,33 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
         ]),
       );
 
+  Widget _locationCard(Map<String, dynamic> p) => RCard(
+        padding: const EdgeInsets.all(20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const RSectionTitle('Ubicación del restaurante'),
+          Text(
+              _canEdit
+                  ? 'Busca la dirección y elige una sugerencia, o toca el mapa para ajustar el punto. Esta es la ubicación que se usa para distancia, envío y ruta.'
+                  : 'Solo el dueño o el encargado pueden cambiar la ubicación.',
+              style: const TextStyle(
+                  color: ExpressColors.textMuted, fontSize: 13)),
+          const SizedBox(height: 14),
+          RestaurantLocationPicker(
+            merchantId: widget.merchantId,
+            countryCode: p['country_code']?.toString() ?? 'BO',
+            canEdit: _canEdit,
+            initialAddress: _savedAddress,
+            initialLatitude: double.tryParse(p['latitude']?.toString() ?? ''),
+            initialLongitude: double.tryParse(p['longitude']?.toString() ?? ''),
+            placeholderMap: widget.debugProfile != null,
+            onSaved: (address, lat, lng) => setState(() {
+              _savedAddress = address;
+              _p = {...p, 'address': address, 'latitude': lat, 'longitude': lng};
+            }),
+          ),
+        ]),
+      );
+
   Widget _saveButton() => FilledButton.icon(
         onPressed: _saving ? null : _save,
         icon: _saving
@@ -338,7 +366,7 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
 
   Widget _side(Map<String, dynamic> p, String currency) {
     final hours = formatBusinessHours(p['business_hours']);
-    final address = _address.text.trim();
+    final address = _savedAddress.trim();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       RCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -407,12 +435,20 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
       const SizedBox(height: 16),
       if (wide)
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(flex: 3, child: _form(currency)),
+          Expanded(
+              flex: 3,
+              child: Column(children: [
+                _form(currency),
+                const SizedBox(height: 16),
+                _locationCard(p),
+              ])),
           const SizedBox(width: 16),
           Expanded(flex: 2, child: _side(p, currency)),
         ])
       else ...[
         _form(currency),
+        const SizedBox(height: 16),
+        _locationCard(p),
         const SizedBox(height: 16),
         _side(p, currency),
       ],

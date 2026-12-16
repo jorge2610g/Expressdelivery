@@ -123,6 +123,43 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
   });
+  testWidgets('portal restaurantes · solicitar repartidor · mapa grande', (tester) async {
+    tester.view.physicalSize = const Size(1280, 800) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ExpressTheme.light(),
+      home: Scaffold(
+        body: RestaurantCourierPage(
+          merchantId: 'm1',
+          debugProfile: const {
+            'latitude': -14.8333,
+            'longitude': -64.9,
+            'country_code': 'BO',
+            'currency': 'BOB',
+            'courier_pricing': 'flat',
+          },
+          debugQuote: const {'km': 2.1, 'min': 9, 'fee': 10},
+        ),
+      ),
+    ));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.text('Elegir en el mapa'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(find.text('Elige el punto de entrega'), findsOneWidget);
+    await expectLater(find.byKey(const ValueKey('courier_big_map')),
+        matchesGoldenFile('goldens/restaurante_solicitar_repartidor_mapa_grande.png'));
+    await tester.tap(find.text('Cancelar'));
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Elige el punto de entrega'), findsNothing);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 30));
+  });
   testWidgets('portal restaurantes · solo repartidor · menú lateral', (tester) async {
     tester.view.physicalSize = const Size(1280, 800) * 2;
     tester.view.devicePixelRatio = 2;
