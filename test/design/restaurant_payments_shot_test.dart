@@ -64,11 +64,22 @@ void main() {
         ],
       };
 
-  final cases = <(String, Size, Map<String, dynamic>)>[
-    ('escritorio', const Size(1100, 1100), data()),
-    ('movil_solo_lectura', const Size(390, 1500), data(role: 'staff', zoneCash: false)),
+  const mpOff = <String, dynamic>{'available': true, 'connected': false};
+  const mpOn = <String, dynamic>{
+    'available': true,
+    'connected': true,
+    'last4': '1234',
+    'nickname': 'GOPOLLOS',
+    'site_id': 'MLC'
+  };
+  final cases = <(String, Size, Map<String, dynamic>, Map<String, dynamic>?)>[
+    ('escritorio', const Size(1100, 1100), data(), null),
+    ('movil_solo_lectura', const Size(390, 1500),
+        data(role: 'staff', zoneCash: false), null),
+    ('mp_desconectado', const Size(1100, 1200), data(), mpOff),
+    ('mp_conectado', const Size(1100, 1200), data(), mpOn),
   ];
-  for (final (name, size, d) in cases) {
+  for (final (name, size, d, mp) in cases) {
     testWidgets('portal restaurantes · pagos · $name', (tester) async {
       tester.view.physicalSize = size * 2;
       tester.view.devicePixelRatio = 2;
@@ -79,7 +90,8 @@ void main() {
         theme: ExpressTheme.light(),
         home: Scaffold(
             backgroundColor: ExpressColors.ground,
-            body: RestaurantPaymentsPage(merchantId: 'm1', debugData: d)),
+            body: RestaurantPaymentsPage(
+                merchantId: 'm1', debugData: d, debugMpStatus: mp)),
       ));
       await tester.pump(const Duration(milliseconds: 300));
       await expectLater(find.byType(MaterialApp),

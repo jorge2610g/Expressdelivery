@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'business_hours.dart';
 import 'core/runtime_channel.dart';
@@ -4128,6 +4129,18 @@ class _DeliveryCheckoutV2PageState
                     ),
                     const SizedBox(width: 8),
                   ],
+                  if (quote?['mercado_pago_enabled'] == true) ...[
+                    _PaymentChoiceCard(
+                      value: 'mercado_pago',
+                      label: 'Mercado Pago',
+                      subtitle: 'Paga directo al local',
+                      icon: Icons.credit_card_rounded,
+                      selected: paymentMethod == 'mercado_pago',
+                      onTap: () =>
+                          setState(() => paymentMethod = 'mercado_pago'),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                 ],
               ),
             ),
@@ -4435,6 +4448,17 @@ class _DeliveryCheckoutV2PageState
       if (orderId == null || orderId.isEmpty) {
         throw StateError('El pedido se creó sin identificador de seguimiento.');
       }
+      if (order['payment_method'] == 'mercado_pago') {
+        // Abre el pago del local; si falla, el seguimiento ofrece «Volver al pago».
+        try {
+          final pay = await widget.service.marketplaceCreateOnlinePayment(orderId);
+          final uri = Uri.tryParse(pay['checkout_url']?.toString() ?? '');
+          if (uri != null) {
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
+          }
+        } catch (_) {}
+        if (!mounted) return;
+      }
       await Navigator.pushReplacement(
         context,
         MaterialPageRoute(
@@ -4543,6 +4567,20 @@ class _DeliveryOrderTrackingPageState
         // Keep the order visible with its cancel option even if VeriPagos is
         // temporarily unavailable; the next refresh retries safely.
       }
+    }
+    if (order['payment_method'] == 'mercado_pago' &&
+        order['payment_status'] != 'paid') {
+      // Respaldo del webhook: consulta el pago con el token del local.
+      try {
+        final r = await widget.service.marketplaceVerifyOnlinePayment(widget.orderId);
+        if (r['approved'] == true) {
+          detail = await widget.service.marketplaceOrderDetail(widget.orderId);
+          result = Map<String, dynamic>.from(detail);
+          order = result['order'] is Map
+              ? Map<String, dynamic>.from(result['order'] as Map)
+              : <String, dynamic>{};
+        }
+      } catch (_) {}
     }
     final driverId = order['assigned_driver_id']?.toString();
     if (driverId != null && driverId.isNotEmpty) {
@@ -4890,6 +4928,27 @@ class _DeliveryOrderTrackingPageState
                       ],
                     ),
                   ),
+                  if (order['payment_method'] == 'mercado_pago' &&
+                      order['payment_status'] != 'paid') ...[
+                    const SizedBox(height: 10),
+                    FilledButton.icon(
+                      onPressed: () async {
+                        try {
+                          final pay = await widget.service
+                              .marketplaceCreateOnlinePayment(widget.orderId);
+                          final uri = Uri.tryParse(
+                              pay['checkout_url']?.toString() ?? '');
+                          if (uri != null) {
+                            await launchUrl(uri,
+                                mode: LaunchMode.externalApplication);
+                          }
+                        } catch (_) {}
+                        _reload();
+                      },
+                      icon: const Icon(Icons.credit_card_rounded),
+                      label: const Text('Pagar con Mercado Pago'),
+                    ),
+                  ],
                   if (order['payment_method'] == 'global_qr') ...[
                     const SizedBox(height: 10),
                     _GlobalQrPaymentCard(
@@ -8453,6 +8512,7 @@ String _orderStatusLabel(String status) {
 String _deliveryPaymentMethodLabel(String method) => switch (method) {
   'global_qr' => 'QR Global · VeriPagos',
   'transfer' => 'Transferencia',
+  'mercado_pago' => 'Mercado Pago',
   'cash' => 'Efectivo',
   '' => '—',
   _ => method,

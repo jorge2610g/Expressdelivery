@@ -215,6 +215,10 @@ class _MarketplaceCheckoutPageState extends State<MarketplaceCheckoutPage> {
         if (paymentMethod == 'cash' && value['cash_enabled'] != true) {
           paymentMethod = 'transfer';
         }
+        if (paymentMethod == 'mercado_pago' &&
+            value['mercado_pago_enabled'] != true) {
+          paymentMethod = value['transfer_enabled'] == true ? 'transfer' : 'cash';
+        }
       });
     } catch (e) {
       if (!mounted) return;
@@ -285,6 +289,17 @@ class _MarketplaceCheckoutPageState extends State<MarketplaceCheckoutPage> {
       }
 
       if (!mounted) return;
+
+      if (paymentMethod == 'mercado_pago') {
+        try {
+          final pay = await widget.service.marketplaceCreateOnlinePayment(orderId);
+          final uri = Uri.tryParse(pay['checkout_url']?.toString() ?? '');
+          if (uri != null) {
+            await launchUrl(uri, mode: LaunchMode.externalApplication);
+          }
+        } catch (_) {}
+        if (!mounted) return;
+      }
 
       await Navigator.pushReplacement(
         context,
@@ -616,6 +631,16 @@ class _MarketplaceCheckoutPageState extends State<MarketplaceCheckoutPage> {
                                 'El repartidor cobra el total, pero su ganancia queda separada.',
                             enabled: q['cash_enabled'] == true,
                           ),
+                          if (q['mercado_pago_enabled'] == true) ...[
+                            const Divider(height: 1),
+                            _paymentTile(
+                              value: 'mercado_pago',
+                              icon: Icons.credit_card_rounded,
+                              title: 'Mercado Pago',
+                              subtitle: 'Pagas directo a la cuenta del local.',
+                              enabled: true,
+                            ),
+                          ],
                         ],
                       ),
                     ),

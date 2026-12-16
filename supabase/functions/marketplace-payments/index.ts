@@ -61,6 +61,22 @@ async function zoneMercadoPago(admin: any, zoneId: string) {
   return cfg;
 }
 
+// Pedido cobrado por el local (collector='merchant'): se usa el token DEL LOCAL, nunca el de la zona.
+async function orderMercadoPago(admin: any, order: any) {
+  if (order.collector !== 'merchant') {
+    return {cfg: await zoneMercadoPago(admin, String(order.zone_id)), merchant: false};
+  }
+  const {data:cfg,error} = await admin.rpc(
+    'service_marketplace_merchant_mp_get',
+    {p_merchant_id: String(order.merchant_id)},
+  );
+  if (error) throw error;
+  if (!cfg?.access_token) {
+    throw new Error('El local no tiene Mercado Pago conectado');
+  }
+  return {cfg, merchant: true};
+}
+
 async function createPreference(
   cfg: any,
   input: {
@@ -71,6 +87,7 @@ async function createPreference(
     externalReference: string;
     metadata: Record<string, unknown>;
     email?: string | null;
+    notificationUrl?: string | null;
   },
 ) {
   const body: any = {
@@ -87,6 +104,7 @@ async function createPreference(
     statement_descriptor: 'EXPRESS',
   };
   if (input.email) body.payer = {email: input.email};
+  if (input.notificationUrl) body.notification_url = input.notificationUrl;
 
   const res = await fetch('https://api.mercadopago.com/checkout/preferences', {
     method: 'POST',
@@ -128,6 +146,7 @@ async function searchPayment(
   externalReference: string,
   expectedAmount: number,
   expectedCurrency: string,
+  expectedCollectorId?: string | null,
 ) {
   const url =
     'https://api.mercadopago.com/v1/payments/search?' +
@@ -160,6 +179,8 @@ async function searchPayment(
   const results = Array.isArray(data?.results) ? data.results : [];
   const match = results.find((item: any) =>
     String(item?.currency_id || '') === expectedCurrency &&
+    (!expectedCollectorId ||
+      String(item?.collector_id ?? '') === String(expectedCollectorId)) &&
     Math.abs(Number(item?.transaction_amount || 0) - expectedAmount) < 0.001
   );
 
@@ -685,9 +706,14 @@ Deno.serve(async (req: Request) => {
         });
       }
 
-      const cfg = await zoneMercadoPago(admin, String(order.zone_id));
+      const {cfg,merchant:merchantPays} = await orderMercadoPago(admin, order);
       const externalReference = 'marketplace_order:' + String(order.id);
       const created = await createPreference(cfg, {
+        notificationUrl: merchantPays
+          ? Deno.env.get('SUPABASE_URL')! +
+            '/functions/v1/merchant-mercadopago-webhook?order_id=' +
+            String(order.id)
+          : null,
         title: 'Express Delivery · Pedido',
         description: 'Pedido de Express Delivery',
         amount: Number(order.total_amount),
@@ -741,13 +767,14 @@ Deno.serve(async (req: Request) => {
         return json({ok:true,approved:true,status:'paid',order_id:order.id});
       }
 
-      const cfg = await zoneMercadoPago(admin, String(order.zone_id));
+      const {cfg,merchant:merchantPays} = await orderMercadoPago(admin, order);
       const externalReference = 'marketplace_order:' + String(order.id);
       const checked = await searchPayment(
         cfg,
         externalReference,
         Number(order.total_amount),
         String(order.currency_code),
+        merchantPays ? String(cfg.mp_user_id) : null,
       );
 
       if (checked.approved) {
