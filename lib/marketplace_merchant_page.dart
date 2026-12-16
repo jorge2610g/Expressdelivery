@@ -705,6 +705,9 @@ class MarketplaceMerchantOrderPage extends StatefulWidget {
   /// Solo para capturas sin red: respuesta de `marketplace_order_detail`.
   final Map<String, dynamic>? debugDetail;
 
+  /// Solo para capturas/pruebas: respuesta de `marketplace_merchant_payments_get`.
+  final Map<String, dynamic>? debugPayments;
+
   const MarketplaceMerchantOrderPage({
     super.key,
     required this.service,
@@ -713,6 +716,7 @@ class MarketplaceMerchantOrderPage extends StatefulWidget {
     this.embedded = false,
     this.onChanged,
     this.debugDetail,
+    this.debugPayments,
   });
 
   @override
@@ -726,9 +730,34 @@ class _MarketplaceMerchantOrderPageState
   late Future<Map<String, dynamic>> future;
   bool busy = false;
 
-  Future<Map<String, dynamic>> _fetch() async =>
-      widget.debugDetail ??
-      await widget.service.marketplaceOrderDetail(widget.orderId);
+  /// Pagos del local (cuentas, mensajes rápidos). Vacío o sin interruptor = chat como siempre.
+  Map<String, dynamic> _pay = const {};
+  bool _payRequested = false;
+
+  bool get _payOn => _pay['feature_enabled'] == true;
+  List<Map<String, dynamic>> _payList(String key) => _pay[key] is List
+      ? (_pay[key] as List)
+          .whereType<Map>()
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList()
+      : <Map<String, dynamic>>[];
+
+  Future<Map<String, dynamic>> _fetch() async {
+    final detail = widget.debugDetail ??
+        await widget.service.marketplaceOrderDetail(widget.orderId);
+    if (widget.debugPayments != null) {
+      _pay = widget.debugPayments!;
+    } else if (!_payRequested && widget.debugDetail == null) {
+      _payRequested = true;
+      final order = detail['order'];
+      final mid = order is Map ? order['merchant_id']?.toString() : null;
+      if (mid != null && mid.isNotEmpty) {
+        final p = await widget.service.marketplaceMerchantPaymentsGet(mid);
+        if (mounted) _pay = p;
+      }
+    }
+    return detail;
+  }
 
   @override
   void initState() {
@@ -802,6 +831,25 @@ class _MarketplaceMerchantOrderPageState
         messageType: 'bank_details',
       );
       message.clear();
+    });
+  }
+
+  Future<void> _sendBankAccount(String accountId) async {
+    await _action(() async {
+      await widget.service.marketplaceMerchantSendBankAccount(
+        orderId: widget.orderId,
+        accountId: accountId,
+      );
+    });
+  }
+
+  Future<void> _sendQuickReply(String body) async {
+    await _action(() async {
+      await widget.service.marketplaceSendOrderMessage(
+        orderId: widget.orderId,
+        body: body,
+        messageType: 'text',
+      );
     });
   }
 
@@ -1108,6 +1156,9 @@ class _MarketplaceMerchantOrderPageState
         final canSendBankDetails =
             paymentMethod == 'transfer' &&
             (status == 'awaiting_transfer' || status == 'payment_review');
+        final receiptPath = order['transfer_receipt_url']?.toString() ?? '';
+        // Con «Pagos» activo, el comprobante se revisa en una tarjeta grande.
+        final receiptCard = _payOn && transferReview && receiptPath.isNotEmpty;
         final canConfirm = status == 'pending' &&
             (paymentMethod == 'cash' ||
                 (paymentMethod == 'global_qr' && paymentStatusKey == 'paid'));
@@ -1145,7 +1196,7 @@ class _MarketplaceMerchantOrderPageState
               onPressed: busy ? null : () => _setStatus('cancelled'),
             ),
           ],
-          if (transferReview) ...[
+          if (transferReview && !receiptCard) ...[
             _actionButton(
               label: 'Aprobar transferencia',
               icon: Icons.check_rounded,
@@ -1442,6 +1493,91 @@ class _MarketplaceMerchantOrderPageState
           ),
         );
 
+        final receiptReviewCard = !receiptCard
+            ? const SizedBox.shrink()
+            : _section(
+                border: ExpressColors.blue,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text(
+                      'Comprobante de transferencia',
+                      style:
+                          TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+                    ),
+                    const SizedBox(height: 4),
+                    const Text(
+                      'Toca la imagen para verla completa y ampliar. Revisa monto y titular antes de aprobar.',
+                      style: TextStyle(color: ExpressColors.textMuted),
+                    ),
+                    const SizedBox(height: 10),
+                    Center(
+                      child: MarketplaceChatAttachment(
+                        objectPath: receiptPath,
+                        maxWidth: 520,
+                        maxHeight: 420,
+                        zoomable: true,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: const Color(0xFF16A34A),
+                            minimumSize: const Size(0, 56),
+                          ),
+                          onPressed: busy ? null : () => _review(true),
+                          icon: const Icon(Icons.check_rounded),
+                          label: const Text('Aprobar pago',
+                              style: TextStyle(fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFFDC2626),
+                            side: const BorderSide(
+                                color: Color(0xFFDC2626), width: 2),
+                            minimumSize: const Size(0, 56),
+                          ),
+                          onPressed: busy ? null : () => _review(false),
+                          icon: const Icon(Icons.close_rounded),
+                          label: const Text('Rechazar',
+                              style: TextStyle(fontWeight: FontWeight.w800)),
+                        ),
+                      ),
+                    ]),
+                  ],
+                ),
+              );
+
+        final payChips = <Widget>[
+          if (_payOn && canSendBankDetails)
+            for (final a in _payList('bank_accounts'))
+              if (a['active'] != false)
+                ActionChip(
+                  avatar: const Icon(Icons.account_balance_outlined, size: 18),
+                  label: Text('Enviar cuenta ${a['label']}'),
+                  onPressed:
+                      busy ? null : () => _sendBankAccount(a['id'].toString()),
+                ),
+          if (_payOn)
+            for (final q in _payList('quick_replies'))
+              ActionChip(
+                avatar: const Icon(Icons.bolt_rounded, size: 18),
+                label: Text(
+                  (q['body']?.toString() ?? '').length > 40
+                      ? '${q['body'].toString().substring(0, 40)}…'
+                      : q['body']?.toString() ?? '',
+                ),
+                tooltip: q['body']?.toString(),
+                onPressed:
+                    busy ? null : () => _sendQuickReply(q['body'].toString()),
+              ),
+        ];
+
         final chatCard = _section(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -1504,6 +1640,10 @@ class _MarketplaceMerchantOrderPageState
                 label: const Text('Adjuntar imagen al chat'),
               ),
               const SizedBox(height: 8),
+              if (payChips.isNotEmpty) ...[
+                Wrap(spacing: 8, runSpacing: 8, children: payChips),
+                const SizedBox(height: 8),
+              ],
               TextField(
                 controller: message,
                 decoration: InputDecoration(
@@ -1549,6 +1689,10 @@ class _MarketplaceMerchantOrderPageState
                           deliveryCard,
                           const SizedBox(height: 12),
                           moneyCard,
+                        ],
+                        if (receiptCard) ...[
+                          const SizedBox(height: 12),
+                          receiptReviewCard,
                         ],
                         const SizedBox(height: 12),
                         chatCard,
