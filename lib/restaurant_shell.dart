@@ -12,6 +12,7 @@ import 'marketplace_merchant_settlements.dart';
 import 'money_format.dart';
 import 'restaurant_courier_page.dart';
 import 'restaurant_courier_profile.dart';
+import 'restaurant_payments_page.dart';
 import 'restaurant_portal_pages.dart';
 import 'restaurant_web_tools.dart';
 import 'services/express_service.dart';
@@ -32,6 +33,7 @@ enum RestaurantSection {
   categories('Categorías', Icons.category_outlined),
   hours('Horarios', Icons.schedule_outlined),
   balance('Balance', Icons.account_balance_wallet_outlined),
+  payments('Pagos', Icons.account_balance_outlined),
   reports('Reportes', Icons.bar_chart_rounded),
   reviews('Reseñas', Icons.star_outline_rounded),
   profile('Perfil', Icons.storefront_outlined),
@@ -107,6 +109,8 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
   Timer? _courierTimer;
   final Map<String, String> _courierStatus = {};
   bool _courierFirstLoad = true;
+  // Interruptor «Pagos del restaurante»: sin respuesta afirmativa del servidor, la sección no existe.
+  bool _paymentsFeature = false;
 
   @override
   void initState() {
@@ -122,6 +126,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
     }
     _loadPrefs();
     _checkAdminAccess();
+    _loadPaymentsFeature();
     _load();
     _timer = Timer.periodic(const Duration(seconds: 20), (_) => _load(quiet: true));
     _courierTimer = Timer.periodic(const Duration(seconds: 15), (_) => _watchCourier());
@@ -172,7 +177,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
               }.contains(s),
             'both' => true,
             _ => s != RestaurantSection.courier && s != RestaurantSection.requests,
-          })
+          } && (s != RestaurantSection.payments || (_paymentsFeature && _mode != 'courier')))
             s,
       ];
 
@@ -425,9 +430,17 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
     if (Scaffold.maybeOf(context)?.isDrawerOpen == true) Navigator.pop(context);
   }
 
+  Future<void> _loadPaymentsFeature() async {
+    final id = _merchantId;
+    final d = await widget.service.marketplaceMerchantPaymentsGet(id);
+    if (!mounted || id != _merchantId) return;
+    setState(() => _paymentsFeature = d['feature_enabled'] == true);
+  }
+
   void _selectMerchant(String id) {
     setState(() {
       _merchantId = id;
+      _paymentsFeature = false;
       _state = {};
       _profileData = {};
       _seenNew.clear();
@@ -435,6 +448,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
       _orders = const [];
       _loading = true;
     });
+    _loadPaymentsFeature();
     _load();
   }
 
@@ -506,6 +520,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
     }),
     ('NEGOCIO', {
       RestaurantSection.balance,
+      RestaurantSection.payments,
       RestaurantSection.reports,
       RestaurantSection.reviews,
     }),
@@ -817,6 +832,8 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
         RestaurantHoursPage(key: key, merchantId: _merchantId),
       RestaurantSection.balance => MarketplaceMerchantSettlementsPage(
           key: key, merchantId: _merchantId, merchantName: _name),
+      RestaurantSection.payments => RestaurantPaymentsPage(
+          key: key, merchantId: _merchantId, service: widget.service),
       RestaurantSection.reports =>
         RestaurantReportsPage(key: key, merchantId: _merchantId),
       RestaurantSection.reviews =>

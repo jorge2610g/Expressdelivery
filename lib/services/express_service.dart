@@ -227,6 +227,108 @@ class ExpressService {
         : <String, dynamic>{};
   }
 
+  // ---- Pagos del restaurante (interruptor marketplace_merchant_payments_enabled) ----
+
+  Map<String, dynamic> _asRpcMap(Object? row) =>
+      row is Map ? Map<String, dynamic>.from(row) : <String, dynamic>{};
+
+  /// Pagos del local. Si el servidor aún no tiene la función o falla, devuelve
+  /// `feature_enabled=false` para que todo se vea como antes.
+  Future<Map<String, dynamic>> marketplaceMerchantPaymentsGet(
+      String merchantId) async {
+    try {
+      final row = await supabase.rpc('marketplace_merchant_payments_get',
+          params: {'p_merchant_id': merchantId, 'p_channel': runtimeChannel});
+      return _asRpcMap(row);
+    } catch (_) {
+      return <String, dynamic>{'feature_enabled': false};
+    }
+  }
+
+  Future<void> marketplaceMerchantPaymentsSet({
+    required String merchantId,
+    required bool cashEnabled,
+    required bool transferEnabled,
+  }) async {
+    await supabase.rpc('marketplace_merchant_payments_set', params: {
+      'p_merchant_id': merchantId,
+      'p_cash_enabled': cashEnabled,
+      'p_transfer_enabled': transferEnabled,
+      'p_channel': runtimeChannel,
+    });
+  }
+
+  Future<void> marketplaceMerchantBankAccountUpsert({
+    required String merchantId,
+    String? accountId,
+    required String label,
+    String? bankName,
+    String? accountType,
+    required String accountNumber,
+    String? holderName,
+    String? holderTaxId,
+    String? email,
+    bool active = true,
+  }) async {
+    await supabase.rpc('marketplace_merchant_bank_account_upsert', params: {
+      'p_merchant_id': merchantId,
+      'p_account_id': accountId,
+      'p_label': label,
+      'p_bank_name': bankName,
+      'p_account_type': accountType,
+      'p_account_number': accountNumber,
+      'p_holder_name': holderName,
+      'p_holder_tax_id': holderTaxId,
+      'p_email': email,
+      'p_active': active,
+      'p_channel': runtimeChannel,
+    });
+  }
+
+  Future<void> marketplaceMerchantBankAccountDelete(
+      String merchantId, String accountId) async {
+    await supabase.rpc('marketplace_merchant_bank_account_delete', params: {
+      'p_merchant_id': merchantId,
+      'p_account_id': accountId,
+      'p_channel': runtimeChannel,
+    });
+  }
+
+  Future<void> marketplaceMerchantQuickReplyUpsert({
+    required String merchantId,
+    String? replyId,
+    required String body,
+  }) async {
+    await supabase.rpc('marketplace_merchant_quick_reply_upsert', params: {
+      'p_merchant_id': merchantId,
+      'p_reply_id': replyId,
+      'p_body': body,
+      'p_channel': runtimeChannel,
+    });
+  }
+
+  Future<void> marketplaceMerchantQuickReplyDelete(
+      String merchantId, String replyId) async {
+    await supabase.rpc('marketplace_merchant_quick_reply_delete', params: {
+      'p_merchant_id': merchantId,
+      'p_reply_id': replyId,
+      'p_channel': runtimeChannel,
+    });
+  }
+
+  Future<Map<String, dynamic>> marketplaceMerchantSendBankAccount({
+    required String orderId,
+    required String accountId,
+  }) async {
+    final row = await supabase.rpc('marketplace_merchant_send_bank_account',
+        params: {
+          'p_order_id': orderId,
+          'p_account_id': accountId,
+          'p_channel': runtimeChannel,
+        });
+    return _asRpcMap(row);
+  }
+
   Future<Map<String, dynamic>> marketplacePlusState() async {
     final row = await supabase.rpc(
       'marketplace_plus_state',

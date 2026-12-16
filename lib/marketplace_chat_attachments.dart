@@ -61,8 +61,14 @@ Future<String?> marketplacePickAndUploadChatImage(String orderId, {
 
 class MarketplaceChatAttachment extends StatelessWidget {
   const MarketplaceChatAttachment({super.key,required this.objectPath,
-    this.bucket=marketplaceChatBucket});
+    this.bucket=marketplaceChatBucket,this.maxWidth=260,this.maxHeight=240,
+    this.zoomable=false});
   final String objectPath;
+  final double maxWidth;
+  final double maxHeight;
+
+  /// Al tocar abre la imagen a pantalla completa con zoom.
+  final bool zoomable;
   final String bucket;
 
   @override
@@ -79,15 +85,45 @@ class MarketplaceChatAttachment extends StatelessWidget {
             child:CircularProgressIndicator(strokeWidth:2)));
         }
         if (!snapshot.hasData) return const Text('No se pudo abrir la imagen.');
-        return ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 260,maxHeight: 240),
+        final url=snapshot.data!;
+        final image=ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: maxWidth,maxHeight: maxHeight),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(12),
-            child: Image.network(snapshot.data!,
+            child: Image.network(url,
               fit: BoxFit.contain,
               errorBuilder: (_,__,___) =>
                 const Text('Imagen no disponible.')),
           ),
+        );
+        if (!zoomable) return image;
+        return InkWell(
+          onTap: () => showDialog<void>(
+            context: context,
+            builder: (ctx) => Dialog.fullscreen(
+              backgroundColor: Colors.black,
+              child: Stack(children: [
+                Positioned.fill(
+                  child: InteractiveViewer(
+                    maxScale: 6,
+                    child: Center(child: Image.network(url,
+                      fit: BoxFit.contain,
+                      errorBuilder: (_,__,___) => const Text(
+                        'Imagen no disponible.',
+                        style: TextStyle(color: Colors.white)))),
+                  ),
+                ),
+                Positioned(
+                  top: 12,
+                  right: 12,
+                  child: IconButton.filled(
+                    onPressed: () => Navigator.pop(ctx),
+                    icon: const Icon(Icons.close_rounded)),
+                ),
+              ]),
+            ),
+          ),
+          child: image,
         );
       },
     );

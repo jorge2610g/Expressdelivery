@@ -1,0 +1,553 @@
+import 'package:flutter/material.dart';
+
+import 'core/runtime_channel.dart';
+import 'design/express_tokens.dart';
+import 'restaurant_ui.dart';
+import 'services/express_service.dart';
+
+/// Sección «Pagos» del portal: métodos de pago del local, cuentas bancarias y
+/// mensajes rápidos para el chat. Solo se muestra con el interruptor
+/// `marketplace_merchant_payments_enabled` encendido. Owner/manager editan;
+/// el resto ve en solo lectura.
+class RestaurantPaymentsPage extends StatefulWidget {
+  const RestaurantPaymentsPage({
+    super.key,
+    required this.merchantId,
+    this.service,
+    this.debugData,
+  });
+
+  final String merchantId;
+  final ExpressService? service;
+
+  /// Solo para capturas/pruebas sin red: respuesta de `marketplace_merchant_payments_get`.
+  final Map<String, dynamic>? debugData;
+
+  @override
+  State<RestaurantPaymentsPage> createState() => _RestaurantPaymentsPageState();
+}
+
+class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
+  late final ExpressService _service = widget.service ?? ExpressService();
+  Map<String, dynamic>? _data;
+  String? _error;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.debugData != null) {
+      _data = widget.debugData;
+    } else {
+      _load();
+    }
+  }
+
+  Future<void> _load() async {
+    setState(() => _error = null);
+    try {
+      final d = await _service.marketplaceMerchantPaymentsGet(widget.merchantId);
+      if (!mounted) return;
+      if (d['feature_enabled'] != true) {
+        setState(() => _error = 'Esta función aún no está disponible para tu local.');
+        return;
+      }
+      setState(() => _data = d);
+    } catch (e) {
+      if (mounted) setState(() => _error = _err(e));
+    }
+  }
+
+  String _err(Object e) => ExpressRuntimeChannel.userSafeError(e,
+      fallback: 'No se pudo completar la acción. Intenta de nuevo.');
+
+  void _snack(String text) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+  }
+
+  Map<String, dynamic> _map(String k) {
+    final v = _data?[k];
+    return v is Map ? Map<String, dynamic>.from(v) : <String, dynamic>{};
+  }
+
+  List<Map<String, dynamic>> _list(String k) {
+    final v = _data?[k];
+    return v is List
+        ? v.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : <Map<String, dynamic>>[];
+  }
+
+  bool get _canEdit {
+    final role = _data?['role']?.toString();
+    return role == 'owner' || role == 'manager';
+  }
+
+  Future<void> _run(Future<void> Function() action, {String? ok}) async {
+    if (_saving) return;
+    setState(() => _saving = true);
+    try {
+      await action();
+      if (widget.debugData == null) await _load();
+      if (ok != null) _snack(ok);
+    } catch (e) {
+      _snack(_err(e));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  Future<void> _setMethods({bool? cash, bool? transfer}) {
+    final s = _map('settings');
+    final nextCash = cash ?? s['cash_enabled'] == true;
+    final nextTransfer = transfer ?? s['transfer_enabled'] != false;
+    if (!nextCash && !nextTransfer) {
+      _snack('Deja al menos un método de pago activo.');
+      return Future.value();
+    }
+    return _run(
+        () => _service.marketplaceMerchantPaymentsSet(
+            merchantId: widget.merchantId,
+            cashEnabled: nextCash,
+            transferEnabled: nextTransfer),
+        ok: 'Métodos de pago guardados.');
+  }
+
+  // ───────────── Cuentas bancarias ─────────────
+
+  Future<void> _editAccount([Map<String, dynamic>? a]) async {
+    final label = TextEditingController(text: a?['label']?.toString() ?? '');
+    final bank = TextEditingController(text: a?['bank_name']?.toString() ?? '');
+    final type = TextEditingController(text: a?['account_type']?.toString() ?? '');
+    final number = TextEditingController(text: a?['account_number']?.toString() ?? '');
+    final holder = TextEditingController(text: a?['holder_name']?.toString() ?? '');
+    final taxId = TextEditingController(text: a?['holder_tax_id']?.toString() ?? '');
+    final email = TextEditingController(text: a?['email']?.toString() ?? '');
+    var active = a?['active'] != false;
+    final formKey = GlobalKey<FormState>();
+
+    Widget field(String l, TextEditingController c,
+            {bool required = false, int max = 80, TextInputType? kb}) =>
+        Padding(
+          padding: const EdgeInsets.only(bottom: 10),
+          child: TextFormField(
+            controller: c,
+            maxLength: max,
+            keyboardType: kb,
+            decoration: InputDecoration(labelText: l, counterText: ''),
+            validator: required
+                ? (v) => (v ?? '').trim().isEmpty ? 'Campo obligatorio' : null
+                : null,
+          ),
+        );
+
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text(a == null ? 'Agregar cuenta' : 'Editar cuenta'),
+          content: SizedBox(
+            width: 420,
+            child: Form(
+              key: formKey,
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  field('Nombre (ej. BancoEstado)', label, required: true, max: 40),
+                  field('Banco', bank),
+                  field('Tipo de cuenta (ej. Vista, Corriente)', type, max: 40),
+                  field('N.º de cuenta', number,
+                      required: true, max: 60, kb: TextInputType.text),
+                  field('Titular', holder, max: 120),
+                  field('RUT / NIT del titular', taxId, max: 30),
+                  field('Correo', email, max: 120, kb: TextInputType.emailAddress),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Activa'),
+                    subtitle: const Text('Solo las activas se pueden enviar en el chat.'),
+                    value: active,
+                    onChanged: (v) => setD(() => active = v),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(ctx, false),
+                child: const Text('Cancelar')),
+            FilledButton(
+                onPressed: () {
+                  if (formKey.currentState?.validate() ?? false) {
+                    Navigator.pop(ctx, true);
+                  }
+                },
+                child: const Text('Guardar')),
+          ],
+        ),
+      ),
+    );
+    final values = ok == true
+        ? (
+            label.text.trim(),
+            bank.text.trim(),
+            type.text.trim(),
+            number.text.trim(),
+            holder.text.trim(),
+            taxId.text.trim(),
+            email.text.trim()
+          )
+        : null;
+    for (final c in [label, bank, type, number, holder, taxId, email]) {
+      c.dispose();
+    }
+    if (values == null) return;
+    await _run(
+        () => _service.marketplaceMerchantBankAccountUpsert(
+              merchantId: widget.merchantId,
+              accountId: a?['id']?.toString(),
+              label: values.$1,
+              bankName: values.$2,
+              accountType: values.$3,
+              accountNumber: values.$4,
+              holderName: values.$5,
+              holderTaxId: values.$6,
+              email: values.$7,
+              active: active,
+            ),
+        ok: 'Cuenta guardada.');
+  }
+
+  Future<bool> _confirm(String title, String text) async {
+    final r = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(text),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Eliminar')),
+        ],
+      ),
+    );
+    return r == true;
+  }
+
+  Future<void> _deleteAccount(Map<String, dynamic> a) async {
+    if (!await _confirm('Eliminar cuenta', '¿Eliminar «${a['label']}»?')) return;
+    await _run(
+        () => _service.marketplaceMerchantBankAccountDelete(
+            widget.merchantId, a['id'].toString()),
+        ok: 'Cuenta eliminada.');
+  }
+
+  // ───────────── Mensajes rápidos ─────────────
+
+  Future<void> _editReply([Map<String, dynamic>? r]) async {
+    final c = TextEditingController(text: r?['body']?.toString() ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(r == null ? 'Nuevo mensaje rápido' : 'Editar mensaje rápido'),
+        content: SizedBox(
+          width: 420,
+          child: TextField(
+            controller: c,
+            maxLength: 500,
+            maxLines: 5,
+            minLines: 3,
+            decoration: const InputDecoration(
+                hintText: 'Ej. Recibimos tu comprobante, lo revisamos en un momento.'),
+          ),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Guardar')),
+        ],
+      ),
+    );
+    final body = c.text.trim();
+    c.dispose();
+    if (ok != true) return;
+    if (body.isEmpty) {
+      _snack('Escribe el mensaje.');
+      return;
+    }
+    await _run(
+        () => _service.marketplaceMerchantQuickReplyUpsert(
+            merchantId: widget.merchantId,
+            replyId: r?['id']?.toString(),
+            body: body),
+        ok: 'Mensaje guardado.');
+  }
+
+  Future<void> _deleteReply(Map<String, dynamic> r) async {
+    if (!await _confirm('Eliminar mensaje', '¿Eliminar este mensaje rápido?')) return;
+    await _run(
+        () => _service.marketplaceMerchantQuickReplyDelete(
+            widget.merchantId, r['id'].toString()),
+        ok: 'Mensaje eliminado.');
+  }
+
+  // ───────────── UI ─────────────
+
+  @override
+  Widget build(BuildContext context) {
+    if (_data == null) {
+      if (_error == null) return const Center(child: CircularProgressIndicator());
+      return Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Text(_error!, textAlign: TextAlign.center),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+              onPressed: _load,
+              icon: const Icon(Icons.refresh),
+              label: const Text('Reintentar')),
+        ]),
+      );
+    }
+    final settings = _map('settings');
+    final zone = _map('zone');
+    final cashZone = zone['cash_enabled'] == true;
+    final transferZone = zone['transfer_enabled'] == true;
+    final cashOn = cashZone && settings['cash_enabled'] == true;
+    final transferOn = transferZone && settings['transfer_enabled'] != false;
+    final accounts = _list('bank_accounts');
+    final replies = _list('quick_replies');
+
+    return RPage(
+      maxWidth: 820,
+      onRefresh: widget.debugData == null ? _load : null,
+      children: [
+        const RSectionTitle('Pagos',
+            sub: 'Cómo te pagan tus clientes y qué datos les envías.'),
+        if (!_canEdit)
+          const Padding(
+            padding: EdgeInsets.only(bottom: 12),
+            child: Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+              RChip('Solo lectura', icon: Icons.lock_outline_rounded),
+              Text('Solo el dueño o el encargado puede editar.',
+                  style: TextStyle(fontSize: 12.5, color: ExpressColors.textMuted)),
+            ]),
+          ),
+        if (!cashOn && !transferOn)
+          const RCard(
+            color: Color(0xFFFEF3C7),
+            margin: EdgeInsets.only(bottom: 12),
+            child: Row(children: [
+              Icon(Icons.warning_amber_rounded, color: RUi.amber),
+              SizedBox(width: 10),
+              Expanded(
+                  child: Text(
+                      'Ahora mismo tus clientes no tienen ningún método de pago disponible. '
+                      'Revisa las opciones de abajo o consulta a soporte.',
+                      style: TextStyle(fontWeight: FontWeight.w700))),
+            ]),
+          ),
+        _methodsCard(settings, cashZone, transferZone),
+        const SizedBox(height: 12),
+        _accountsCard(accounts),
+        const SizedBox(height: 12),
+        _repliesCard(replies),
+      ],
+    );
+  }
+
+  Widget _methodsCard(
+      Map<String, dynamic> settings, bool cashZone, bool transferZone) {
+    final canToggle = _canEdit && !_saving;
+    return RCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const RSectionTitle('Métodos de pago'),
+        _method(
+          icon: Icons.account_balance_outlined,
+          title: 'Transferencia bancaria',
+          sub: 'El cliente transfiere y te envía el comprobante por el chat.',
+          value: transferZone && settings['transfer_enabled'] != false,
+          blocked: !transferZone,
+          onChanged: canToggle && transferZone
+              ? (v) => _setMethods(transfer: v)
+              : null,
+        ),
+        const Divider(height: 24),
+        _method(
+          icon: Icons.payments_outlined,
+          title: 'Efectivo',
+          sub: 'Actívalo solo si aceptas efectivo. El repartidor te paga al retirar.',
+          value: cashZone && settings['cash_enabled'] == true,
+          blocked: !cashZone,
+          onChanged:
+              canToggle && cashZone ? (v) => _setMethods(cash: v) : null,
+        ),
+        const Divider(height: 24),
+        _method(
+          icon: Icons.credit_card_rounded,
+          title: 'Mercado Pago',
+          sub: 'Cobra con tu propia cuenta.',
+          value: false,
+          chip: const RChip('Próximamente: conecta tu cuenta',
+              color: RUi.purple, icon: Icons.schedule_rounded),
+          onChanged: null,
+        ),
+      ]),
+    );
+  }
+
+  Widget _method({
+    required IconData icon,
+    required String title,
+    required String sub,
+    required bool value,
+    required ValueChanged<bool>? onChanged,
+    bool blocked = false,
+    Widget? chip,
+  }) {
+    return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+      Container(
+        width: 40,
+        height: 40,
+        decoration: BoxDecoration(
+            color: ExpressColors.raised, borderRadius: BorderRadius.circular(12)),
+        child: Icon(icon, color: ExpressColors.textSoft),
+      ),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title,
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+          const SizedBox(height: 2),
+          Text(sub,
+              style: const TextStyle(fontSize: 12.5, color: ExpressColors.textMuted)),
+          if (blocked || chip != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: blocked
+                    ? const RChip('No disponible en tu zona',
+                        color: RUi.red, icon: Icons.block_rounded)
+                    : chip,
+              ),
+            ),
+        ]),
+      ),
+      Switch(value: value, onChanged: onChanged),
+    ]);
+  }
+
+  Widget _accountsCard(List<Map<String, dynamic>> accounts) {
+    return RCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        RSectionTitle('Cuentas bancarias',
+            sub: 'Las envías al cliente con un toque desde el chat del pedido.',
+            trailing: _canEdit
+                ? FilledButton.icon(
+                    onPressed: _saving ? null : () => _editAccount(),
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Agregar'))
+                : null),
+        if (accounts.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text('Aún no tienes cuentas guardadas.',
+                style: TextStyle(color: ExpressColors.textMuted)),
+          ),
+        for (final a in accounts)
+          Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: ExpressColors.raised,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Flexible(
+                      child: Text(a['label']?.toString() ?? '',
+                          style: const TextStyle(fontWeight: FontWeight.w800)),
+                    ),
+                    const SizedBox(width: 8),
+                    if (a['active'] == false)
+                      const RChip('Inactiva', color: RUi.amber),
+                  ]),
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      a['account_type'],
+                      a['account_number'],
+                      a['holder_name'],
+                    ].where((e) => e != null && e.toString().isNotEmpty).join(' · '),
+                    style: const TextStyle(
+                        fontSize: 12.5, color: ExpressColors.textMuted),
+                  ),
+                ]),
+              ),
+              if (_canEdit) ...[
+                IconButton(
+                    tooltip: 'Editar',
+                    onPressed: _saving ? null : () => _editAccount(a),
+                    icon: const Icon(Icons.edit_outlined)),
+                IconButton(
+                    tooltip: 'Eliminar',
+                    onPressed: _saving ? null : () => _deleteAccount(a),
+                    icon: const Icon(Icons.delete_outline_rounded, color: RUi.red)),
+              ],
+            ]),
+          ),
+      ]),
+    );
+  }
+
+  Widget _repliesCard(List<Map<String, dynamic>> replies) {
+    return RCard(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        RSectionTitle('Mensajes rápidos',
+            sub: 'Respuestas frecuentes para el chat con tus clientes.',
+            trailing: _canEdit
+                ? FilledButton.icon(
+                    onPressed: _saving ? null : () => _editReply(),
+                    icon: const Icon(Icons.add_rounded),
+                    label: const Text('Agregar'))
+                : null),
+        if (replies.isEmpty)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Text('Aún no tienes mensajes rápidos.',
+                style: TextStyle(color: ExpressColors.textMuted)),
+          ),
+        for (final r in replies)
+          Container(
+            margin: const EdgeInsets.only(bottom: 8),
+            padding: const EdgeInsets.fromLTRB(12, 6, 4, 6),
+            decoration: BoxDecoration(
+              color: ExpressColors.raised,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Row(children: [
+              Expanded(child: Text(r['body']?.toString() ?? '')),
+              if (_canEdit) ...[
+                IconButton(
+                    tooltip: 'Editar',
+                    onPressed: _saving ? null : () => _editReply(r),
+                    icon: const Icon(Icons.edit_outlined)),
+                IconButton(
+                    tooltip: 'Eliminar',
+                    onPressed: _saving ? null : () => _deleteReply(r),
+                    icon: const Icon(Icons.delete_outline_rounded, color: RUi.red)),
+              ],
+            ]),
+          ),
+      ]),
+    );
+  }
+}

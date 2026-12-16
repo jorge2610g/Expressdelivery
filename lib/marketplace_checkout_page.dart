@@ -3,6 +3,7 @@ import 'friendly_app_error.dart';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'core/runtime_channel.dart';
@@ -1240,7 +1241,10 @@ class _MarketplaceOrderPageState extends State<MarketplaceOrderPage> {
                 )
               else
                 ...messages.map(
-                  (row) => Card(
+                  (row) => row['message_type'] == 'bank_details'
+                      ? MarketplaceBankDetailsCard(
+                          body: row['body']?.toString() ?? '')
+                      : Card(
                     child: ListTile(
                       leading: Icon(
                         row['sender_role'] == 'customer'
@@ -1910,6 +1914,68 @@ class _PlusPaymentDialogState extends State<_PlusPaymentDialog> {
           label: const Text('Verificar'),
         ),
       ],
+    );
+  }
+}
+
+
+/// Mensaje «bank_details» del restaurante: datos de transferencia con botón para copiar.
+class MarketplaceBankDetailsCard extends StatelessWidget {
+  const MarketplaceBankDetailsCard({super.key, required this.body});
+  final String body;
+
+  /// Número de cuenta de la línea «N.º de cuenta: …», si existe.
+  String? get accountNumber {
+    for (final line in body.split('\n')) {
+      final m = RegExp(r'^\s*N\.?\s*[º°o]?\s*de cuenta\s*:\s*(.+)$',
+              caseSensitive: false)
+          .firstMatch(line);
+      if (m != null) return m.group(1)!.trim();
+    }
+    return null;
+  }
+
+  Future<void> _copy(BuildContext context, String text, String done) async {
+    await Clipboard.setData(ClipboardData(text: text));
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(done)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final number = accountNumber;
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Row(children: [
+              Icon(Icons.account_balance_outlined),
+              SizedBox(width: 8),
+              Text('Datos para transferir',
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+            ]),
+            const SizedBox(height: 8),
+            SelectableText(body, style: const TextStyle(height: 1.45)),
+            const SizedBox(height: 10),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              FilledButton.icon(
+                onPressed: () => _copy(context, body, 'Datos copiados'),
+                icon: const Icon(Icons.copy_rounded, size: 18),
+                label: const Text('Copiar'),
+              ),
+              if (number != null)
+                OutlinedButton.icon(
+                  onPressed: () =>
+                      _copy(context, number, 'N.º de cuenta copiado'),
+                  icon: const Icon(Icons.numbers_rounded, size: 18),
+                  label: const Text('Copiar N.º de cuenta'),
+                ),
+            ]),
+          ],
+        ),
+      ),
     );
   }
 }
