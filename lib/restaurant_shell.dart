@@ -16,6 +16,7 @@ import 'restaurant_payments_page.dart';
 import 'restaurant_portal_pages.dart';
 import 'restaurant_web_tools.dart';
 import 'services/express_service.dart';
+import 'map_provider.dart';
 
 /// Hasta cuándo dura el acceso temporal de un administrador (milisegundos desde 1970).
 const restaurantAdminAccessPrefsKey = 'restaurant_admin_access_until';
@@ -126,6 +127,8 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
     }
     _loadPrefs();
     _checkAdminAccess();
+    // Sin esto el portal se queda sin rutas de Mapbox (cuota por defecto = apagada).
+    unawaited(ExpressMapProvider.initializeQuotaGuard().catchError((_) {}));
     _loadPaymentsFeature();
     _load();
     _timer = Timer.periodic(const Duration(seconds: 20), (_) => _load(quiet: true));
