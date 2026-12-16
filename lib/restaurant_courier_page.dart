@@ -290,6 +290,12 @@ class _CourierFormState extends State<_CourierForm> {
   /// Ruta + cotización hacia [point] (misma lógica para la página y el mapa grande).
   Future<({List<LatLng> route, double? km, double? minutes, double? fee, String? error})>
       _fetchQuote(LatLng point, {void Function(List<LatLng>)? onRoute}) async {
+    if (!ExpressMapProvider.canUseMapboxDirections) {
+      // La cuota de Mapbox puede no haberse cargado todavía al abrir esta página.
+      try {
+        await ExpressMapProvider.initializeQuotaGuard();
+      } catch (_) {}
+    }
     final route = await ExpressMapProvider.drivingRoute(from: _origin, to: point);
     final meters = route.distanceMeters;
     final seconds = route.durationSeconds;
