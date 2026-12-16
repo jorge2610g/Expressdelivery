@@ -15,6 +15,7 @@ class RestaurantPaymentsPage extends StatefulWidget {
     required this.merchantId,
     this.service,
     this.debugData,
+    this.debugMpStatus,
   });
 
   final String merchantId;
@@ -22,6 +23,9 @@ class RestaurantPaymentsPage extends StatefulWidget {
 
   /// Solo para capturas/pruebas sin red: respuesta de `marketplace_merchant_payments_get`.
   final Map<String, dynamic>? debugData;
+
+  /// Solo para capturas/pruebas sin red: respuesta de `marketplace_merchant_mp_status`.
+  final Map<String, dynamic>? debugMpStatus;
 
   @override
   State<RestaurantPaymentsPage> createState() => _RestaurantPaymentsPageState();
@@ -32,10 +36,20 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
   Map<String, dynamic>? _data;
   String? _error;
   bool _saving = false;
+  Map<String, dynamic> _mp = const {};
+  final TextEditingController _mpToken = TextEditingController();
+  bool _mpChanging = false;
+
+  @override
+  void dispose() {
+    _mpToken.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
+    if (widget.debugMpStatus != null) _mp = widget.debugMpStatus!;
     if (widget.debugData != null) {
       _data = widget.debugData;
     } else {
@@ -52,7 +66,12 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
         setState(() => _error = 'Esta función aún no está disponible para tu local.');
         return;
       }
-      setState(() => _data = d);
+      final mp = await _service.marketplaceMerchantMpStatus(widget.merchantId);
+      if (!mounted) return;
+      setState(() {
+        _data = d;
+        _mp = mp;
+      });
     } catch (e) {
       if (mounted) setState(() => _error = _err(e));
     }
@@ -386,18 +405,129 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
           onChanged:
               canToggle && cashZone ? (v) => _setMethods(cash: v) : null,
         ),
-        const Divider(height: 24),
-        _method(
-          icon: Icons.credit_card_rounded,
-          title: 'Mercado Pago',
-          sub: 'Cobra con tu propia cuenta.',
-          value: false,
-          chip: const RChip('Próximamente: conecta tu cuenta',
-              color: RUi.purple, icon: Icons.schedule_rounded),
-          onChanged: null,
-        ),
+        if (_mp['available'] == true) ...[
+          const Divider(height: 24),
+          _mpSection(),
+        ],
       ]),
     );
+  }
+
+  // ───────────── Mercado Pago del local ─────────────
+
+  Future<void> _mpConnect() async {
+    final token = _mpToken.text.trim();
+    if (token.isEmpty) {
+      _snack('Pega el Access Token de tu cuenta de Mercado Pago.');
+      return;
+    }
+    await _run(() async {
+      await _service.marketplaceMerchantMpConnect(widget.merchantId, token);
+      _mpToken.clear();
+      _mpChanging = false;
+    }, ok: 'Mercado Pago conectado.');
+  }
+
+  Future<void> _mpDisconnect() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Desconectar Mercado Pago'),
+        content: const Text(
+            'Tus clientes dejarán de poder pagarte con Mercado Pago. ¿Desconectar?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancelar')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Desconectar')),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await _run(() async {
+      await _service.marketplaceMerchantMpDisconnect(widget.merchantId);
+      _mpChanging = false;
+    }, ok: 'Mercado Pago desconectado.');
+  }
+
+  Widget _mpSection() {
+    final connected = _mp['connected'] == true;
+    final nickname = _mp['nickname']?.toString() ?? '';
+    final last4 = _mp['last4']?.toString() ?? '';
+    final showForm = _canEdit && (!connected || _mpChanging);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(children: [
+        Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+              color: ExpressColors.raised,
+              borderRadius: BorderRadius.circular(12)),
+          child: const Icon(Icons.credit_card_rounded,
+              color: ExpressColors.textSoft),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            const Text('Mercado Pago',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+            const SizedBox(height: 2),
+            Text(
+              connected
+                  ? 'Cuenta conectada · ****$last4${nickname.isEmpty ? '' : ' · $nickname'}'
+                  : 'Cobra con tu propia cuenta: el cliente te paga directo a ti.',
+              style: const TextStyle(
+                  fontSize: 12.5, color: ExpressColors.textMuted),
+            ),
+          ]),
+        ),
+        if (connected) const RChip('Conectada', color: RUi.green, icon: Icons.check_circle_outline_rounded),
+      ]),
+      if (connected && _canEdit && !_mpChanging)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Wrap(spacing: 8, children: [
+            OutlinedButton(
+                onPressed: _saving ? null : () => setState(() => _mpChanging = true),
+                child: const Text('Cambiar clave')),
+            OutlinedButton(
+                onPressed: _saving ? null : _mpDisconnect,
+                child: const Text('Desconectar')),
+          ]),
+        ),
+      if (showForm)
+        Padding(
+          padding: const EdgeInsets.only(top: 10),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            TextField(
+              controller: _mpToken,
+              obscureText: true,
+              enableSuggestions: false,
+              autocorrect: false,
+              decoration: const InputDecoration(
+                  labelText: 'Access Token de Mercado Pago',
+                  helperText: 'Lo encuentras en Mercado Pago > Tus integraciones. No se vuelve a mostrar.'),
+            ),
+            const SizedBox(height: 8),
+            Wrap(spacing: 8, children: [
+              FilledButton(
+                  onPressed: _saving ? null : _mpConnect,
+                  child: const Text('Conectar con Mercado Pago')),
+              if (connected)
+                TextButton(
+                    onPressed: _saving
+                        ? null
+                        : () => setState(() {
+                              _mpChanging = false;
+                              _mpToken.clear();
+                            }),
+                    child: const Text('Cancelar')),
+            ]),
+          ]),
+        ),
+    ]);
   }
 
   Widget _method({

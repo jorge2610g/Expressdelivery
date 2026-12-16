@@ -38,6 +38,14 @@ Future<String> _requireReadableRouteAddress({
   );
 }
 
+/// Error de la Edge `merchant-mercadopago` con un mensaje ya seguro para mostrar al dueño.
+class MerchantMpException implements Exception {
+  MerchantMpException(this.message);
+  final String message;
+  @override
+  String toString() => message;
+}
+
 class ExpressService {
   static Map<String, dynamic>? _preloadedPassengerHomeState;
   static String? _preloadedPassengerUserId;
@@ -256,6 +264,50 @@ class ExpressService {
       'p_transfer_enabled': transferEnabled,
       'p_channel': runtimeChannel,
     });
+  }
+
+  /// Estado de Mercado Pago del local. Nunca trae el token. Ante cualquier error:
+  /// `available=false` (la tarjeta se oculta).
+  Future<Map<String, dynamic>> marketplaceMerchantMpStatus(
+      String merchantId) async {
+    try {
+      final row = await supabase.rpc('marketplace_merchant_mp_status',
+          params: {'p_merchant_id': merchantId, 'p_channel': runtimeChannel});
+      return _asRpcMap(row);
+    } catch (_) {
+      return <String, dynamic>{'feature_enabled': false, 'available': false};
+    }
+  }
+
+  Future<Map<String, dynamic>> _merchantMpCall(
+      String action, String merchantId, [Map<String, dynamic>? extra]) async {
+    try {
+      final response = await supabase.functions.invoke('merchant-mercadopago',
+          body: {
+            'action': action,
+            'merchant_id': merchantId,
+            'channel': runtimeChannel,
+            ...?extra,
+          });
+      final data = _asRpcMap(response.data);
+      if (data['error'] != null) {
+        throw MerchantMpException(data['error'].toString());
+      }
+      return data;
+    } on FunctionException catch (e) {
+      final d = e.details;
+      final msg = d is Map ? d['error']?.toString() : null;
+      throw MerchantMpException(msg ?? 'No se pudo completar la acción.');
+    }
+  }
+
+  /// Conecta (o cambia) la cuenta. El token solo viaja hacia la Edge; no se guarda en la app.
+  Future<Map<String, dynamic>> marketplaceMerchantMpConnect(
+          String merchantId, String accessToken) =>
+      _merchantMpCall('connect', merchantId, {'access_token': accessToken});
+
+  Future<void> marketplaceMerchantMpDisconnect(String merchantId) async {
+    await _merchantMpCall('disconnect', merchantId);
   }
 
   Future<void> marketplaceMerchantBankAccountUpsert({
