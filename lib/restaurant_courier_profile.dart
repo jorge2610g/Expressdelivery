@@ -9,6 +9,7 @@ import 'core/supabase_client.dart';
 import 'design/express_tokens.dart';
 import 'map_provider.dart';
 import 'money_format.dart';
+import 'restaurant_ui.dart';
 
 Future<dynamic> _rpc(String fn, Map<String, dynamic> params) => supabase.rpc(
       fn,
@@ -195,29 +196,27 @@ class _RestaurantCourierProfilePageState
     }
   }
 
-  Widget _info(String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          SizedBox(
-              width: 150,
-              child: Text(label,
-                  style: const TextStyle(color: ExpressColors.textMuted))),
+  Widget _info(IconData icon, String label, String value) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Container(
+            width: 38,
+            height: 38,
+            decoration: BoxDecoration(
+                color: ExpressColors.blueInk, borderRadius: BorderRadius.circular(11)),
+            child: Icon(icon, size: 20, color: RUi.blue),
+          ),
+          const SizedBox(width: 12),
           Expanded(
-              child: Text(value,
-                  style: const TextStyle(fontWeight: FontWeight.w600))),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(label,
+                  style: const TextStyle(fontSize: 12.5, color: ExpressColors.textMuted)),
+              const SizedBox(height: 1),
+              Text(value,
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+            ]),
+          ),
         ]),
-      );
-
-  Widget _panel(List<Widget> children) => Container(
-        width: double.infinity,
-        margin: const EdgeInsets.only(bottom: 16),
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: ExpressColors.surface,
-          border: Border.all(color: ExpressColors.border),
-          borderRadius: BorderRadius.circular(ExpressRadii.card),
-        ),
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
       );
 
   String _deliveryCost(Map<String, dynamic> p) {
@@ -246,130 +245,132 @@ class _RestaurantCourierProfilePageState
       );
     }
     final center = _point ?? _fallbackCenter;
-    return ListView(padding: const EdgeInsets.all(20), children: [
-      Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Mi local',
-                style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 4),
-            const Text('Datos con los que solicitas repartidores.',
-                style: TextStyle(color: ExpressColors.textMuted)),
-            const SizedBox(height: 16),
-            _panel([
-              _info('Nombre del local', p['name']?.toString() ?? '—'),
-              _info('Correo', _email),
-              _info('Costo del delivery', _deliveryCost(p)),
-              const SizedBox(height: 4),
-              const Text(
-                  'El nombre y el costo del delivery los define Express. Si necesitas cambiarlos, escríbenos desde Soporte.',
-                  style: TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
-            ]),
-            _panel([
-              const Text('Ubicación predeterminada del local',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 4),
-              Text(
-                  _canEdit
-                      ? 'Desde aquí sale el repartidor. Busca la dirección o toca el mapa para marcar el punto.'
-                      : 'Solo el dueño o el encargado pueden cambiar la ubicación.',
-                  style: const TextStyle(color: ExpressColors.textMuted, fontSize: 13)),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _address,
-                enabled: _canEdit,
-                onChanged: _onAddressChanged,
-                decoration: const InputDecoration(
-                    labelText: 'Dirección del local',
-                    prefixIcon: Icon(Icons.search)),
-              ),
-              if (_searching || _searchNote != null)
-                Padding(
-                  padding: const EdgeInsets.only(left: 4, top: 6),
-                  child: Row(children: [
-                    if (_searching)
-                      const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2)),
-                    if (_searching) const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                          _searching ? 'Buscando direcciones…' : _searchNote!,
-                          style: const TextStyle(
-                              fontSize: 12.5, color: ExpressColors.textMuted)),
+    return LayoutBuilder(builder: (context, c) {
+      final wide = c.maxWidth >= 900;
+      final data = RCard(
+        margin: EdgeInsets.only(bottom: wide ? 0 : 16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Datos del local',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 6),
+          _info(Icons.storefront_outlined, 'Nombre del local', p['name']?.toString() ?? '—'),
+          _info(Icons.mail_outline, 'Correo', _email),
+          _info(Icons.delivery_dining_rounded, 'Costo del delivery', _deliveryCost(p)),
+          const SizedBox(height: 6),
+          const Text(
+              'El nombre y el costo del delivery los define Express. Si necesitas cambiarlos, escríbenos desde Soporte.',
+              style: TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
+        ]),
+      );
+      final location = RCard(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const Text('Ubicación predeterminada del local',
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          Text(
+              _canEdit
+                  ? 'Desde aquí sale el repartidor. Busca la dirección o toca el mapa para marcar el punto.'
+                  : 'Solo el dueño o el encargado pueden cambiar la ubicación.',
+              style: const TextStyle(color: ExpressColors.textMuted, fontSize: 13)),
+          const SizedBox(height: 14),
+          TextField(
+            controller: _address,
+            enabled: _canEdit,
+            onChanged: _onAddressChanged,
+            decoration: const InputDecoration(
+                labelText: 'Dirección del local', prefixIcon: Icon(Icons.search)),
+          ),
+          if (_searching || _searchNote != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 4, top: 6),
+              child: Row(children: [
+                if (_searching)
+                  const SizedBox(
+                      width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                if (_searching) const SizedBox(width: 8),
+                Expanded(
+                  child: Text(_searching ? 'Buscando direcciones…' : _searchNote!,
+                      style: const TextStyle(fontSize: 12.5, color: ExpressColors.textMuted)),
+                ),
+              ]),
+            ),
+          for (final s in _suggestions)
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.place_outlined),
+              title: Text(s.label, maxLines: 2, overflow: TextOverflow.ellipsis),
+              onTap: () => _setPoint(LatLng(s.latitude, s.longitude), label: s.label),
+            ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 300,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(RUi.radius),
+              child: widget.debugProfile != null
+                  ? Container(
+                      color: ExpressColors.raised,
+                      alignment: Alignment.center,
+                      child: const Icon(Icons.map_outlined,
+                          size: 40, color: ExpressColors.textFaint))
+                  : FlutterMap(
+                      mapController: _map,
+                      options: MapOptions(
+                        initialCenter: center,
+                        initialZoom: _point == null ? 12 : 16,
+                        onTap: _canEdit ? (_, pt) => _setPoint(pt) : null,
+                      ),
+                      children: [
+                        const ExpressBaseTileLayer(),
+                        if (_point != null)
+                          MarkerLayer(markers: [
+                            Marker(
+                              point: _point!,
+                              width: 44,
+                              height: 52,
+                              alignment: Alignment.topCenter,
+                              child: const Icon(Icons.location_pin,
+                                  size: 44, color: ExpressColors.coral),
+                            ),
+                          ]),
+                      ],
                     ),
-                  ]),
-                ),
-              for (final s in _suggestions)
-                ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.place_outlined),
-                  title: Text(s.label, maxLines: 2, overflow: TextOverflow.ellipsis),
-                  onTap: () => _setPoint(LatLng(s.latitude, s.longitude), label: s.label),
-                ),
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 300,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(ExpressRadii.card),
-                  child: widget.debugProfile != null
-                      ? Container(
-                          color: ExpressColors.raised,
-                          alignment: Alignment.center,
-                          child: const Text('Mapa'))
-                      : FlutterMap(
-                          mapController: _map,
-                          options: MapOptions(
-                            initialCenter: center,
-                            initialZoom: _point == null ? 12 : 16,
-                            onTap: _canEdit ? (_, pt) => _setPoint(pt) : null,
-                          ),
-                          children: [
-                            const ExpressBaseTileLayer(),
-                            if (_point != null)
-                              MarkerLayer(markers: [
-                                Marker(
-                                  point: _point!,
-                                  width: 44,
-                                  height: 52,
-                                  alignment: Alignment.topCenter,
-                                  child: const Icon(Icons.location_pin,
-                                      size: 44, color: ExpressColors.coral),
-                                ),
-                              ]),
-                          ],
-                        ),
+            ),
+          ),
+          if (_point == null)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Text('Todavía no hay una ubicación guardada.',
+                  style: TextStyle(color: ExpressColors.coral, fontSize: 13)),
+            ),
+          if (_canEdit)
+            Align(
+              alignment: Alignment.centerRight,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: FilledButton.icon(
+                  onPressed: (_saving || !_changed || _point == null) ? null : _save,
+                  icon: _saving
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Icon(Icons.save_outlined),
+                  label: const Text('Guardar ubicación'),
                 ),
               ),
-              if (_point == null)
-                const Padding(
-                  padding: EdgeInsets.only(top: 8),
-                  child: Text('Todavía no hay una ubicación guardada.',
-                      style: TextStyle(color: ExpressColors.coral, fontSize: 13)),
-                ),
-              if (_canEdit)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Padding(
-                    padding: const EdgeInsets.only(top: 12),
-                    child: FilledButton.icon(
-                      onPressed: (_saving || !_changed || _point == null) ? null : _save,
-                      icon: _saving
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2))
-                          : const Icon(Icons.save_outlined),
-                      label: const Text('Guardar ubicación'),
-                    ),
-                  ),
-                ),
-            ]),
-          ]),
-        ),
-      ),
-    ]);
+            ),
+        ]),
+      );
+      return RPage(maxWidth: 1180, children: [
+        const RSectionTitle('Mi local', sub: 'Datos con los que solicitas repartidores.'),
+        if (wide)
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            SizedBox(width: 380, child: data),
+            const SizedBox(width: 18),
+            Expanded(child: location),
+          ])
+        else ...[data, location],
+      ]);
+    });
   }
 }

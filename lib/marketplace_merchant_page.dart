@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import 'core/runtime_channel.dart';
+import 'design/express_tokens.dart';
 import 'marketplace_chat_attachments.dart';
 import 'marketplace_merchant_settlements.dart';
 import 'marketplace_merchant_catalogue.dart';
+import 'restaurant_ui.dart';
 import 'services/express_service.dart';
 
 double _merchantNumber(Object? value) {
@@ -32,6 +34,7 @@ String _merchantMoney(Object? value, String currency) {
 }
 
 String _marketplacePaymentStatusLabel(String value) => switch (value.toLowerCase()) {
+  'pending' => 'Pendiente',
   'qr_pending' => 'Esperando pago QR',
   'paid' => 'Pagado',
   'cancelled' => 'Cancelado',
@@ -42,6 +45,85 @@ String _marketplacePaymentStatusLabel(String value) => switch (value.toLowerCase
   _ => value.replaceAll('_', ' '),
 };
 
+
+String _orderStatusLabel(String status) => switch (status) {
+  'awaiting_payment' => 'Esperando pago QR',
+  'pending' || 'awaiting_merchant' => 'Nuevo',
+  'awaiting_transfer' || 'payment_review' => 'Pago por revisar',
+  'confirmed' => 'Confirmado',
+  'preparing' => 'En preparación',
+  'ready' => 'Listo para recoger',
+  'searching_driver' => 'Buscando repartidor',
+  'driver_assigned' => 'Repartidor asignado',
+  'picked_up' => 'Pedido recogido',
+  'delivering' => 'En camino',
+  'delivered' => 'Entregado',
+  'cancelled' => 'Cancelado',
+  _ => status.replaceAll('_', ' '),
+};
+
+/// Etapa del pedido para filtros y colores: new, preparing, ready, delivery,
+/// done, cancelled u other.
+String _orderGroup(String status) => switch (status) {
+  'pending' ||
+  'awaiting_payment' ||
+  'awaiting_merchant' ||
+  'awaiting_transfer' ||
+  'payment_review' => 'new',
+  'confirmed' || 'preparing' => 'preparing',
+  'ready' => 'ready',
+  'searching_driver' ||
+  'driver_assigned' ||
+  'picked_up' ||
+  'delivering' => 'delivery',
+  'delivered' => 'done',
+  'cancelled' => 'cancelled',
+  _ => 'other',
+};
+
+Color _groupColor(String group) => switch (group) {
+  'new' => RUi.amber,
+  'preparing' => RUi.blue,
+  'ready' => RUi.green,
+  'delivery' => RUi.purple,
+  'done' => ExpressColors.textMuted,
+  'cancelled' => RUi.red,
+  _ => ExpressColors.textSoft,
+};
+
+String _orderPayShort(String value) => switch (value.toLowerCase()) {
+  'cash' => 'Efectivo',
+  'transfer' => 'Transferencia',
+  'global_qr' => 'QR',
+  'card' || 'online' => 'En línea',
+  '' => 'Pago pendiente',
+  _ => value,
+};
+
+String _orderCode(String id) =>
+    id.length > 6 ? id.substring(0, 6).toUpperCase() : id.toUpperCase();
+
+String _orderAgo(Object? value) {
+  final t = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
+  if (t == null) return '';
+  final m = DateTime.now().difference(t).inMinutes;
+  if (m < 1) return 'recién';
+  if (m < 60) return 'hace $m min';
+  final h = m ~/ 60;
+  if (h < 24) return 'hace $h h';
+  return 'hace ${h ~/ 24} d';
+}
+
+/// Posición del pedido en la barra de avance (0 a 5).
+int _orderStageIndex(String status) => switch (status) {
+  'confirmed' => 1,
+  'preparing' => 2,
+  'ready' || 'searching_driver' || 'driver_assigned' => 3,
+  'picked_up' || 'delivering' => 4,
+  'delivered' => 5,
+  _ => 0,
+};
+
 class MarketplaceMerchantPanelPage extends StatefulWidget {
   final ExpressService service;
   final List<Map<String, dynamic>> access;
@@ -49,11 +131,17 @@ class MarketplaceMerchantPanelPage extends StatefulWidget {
   /// Dentro del menú lateral del portal: sin barra superior ni cabecera propias.
   final bool embedded;
 
+  /// Solo para capturas sin red: lista de pedidos y detalles por id.
+  final List<Map<String, dynamic>>? debugOrders;
+  final Map<String, Map<String, dynamic>>? debugOrderDetails;
+
   const MarketplaceMerchantPanelPage({
     super.key,
     required this.service,
     required this.access,
     this.embedded = false,
+    this.debugOrders,
+    this.debugOrderDetails,
   });
 
   @override
@@ -63,14 +151,12 @@ class MarketplaceMerchantPanelPage extends StatefulWidget {
 
 class _MarketplaceMerchantPanelPageState
     extends State<MarketplaceMerchantPanelPage> {
-  static const _ink = Color(0xFF202432);
-  static const _muted = Color(0xFF687386);
-  static const _blue = Color(0xFF315DA8);
-  static const _page = Color(0xFFF4F6FA);
-  static const _line = Color(0xFFE6EAF0);
+  static const _ink = ExpressColors.text;
+  static const _muted = ExpressColors.textMuted;
 
   String? merchantId;
-  String _filter = 'all';
+  String _filter = 'active';
+  String? _selectedId;
   late Future<List<Map<String, dynamic>>> future;
 
   @override
@@ -83,6 +169,8 @@ class _MarketplaceMerchantPanelPageState
   }
 
   Future<List<Map<String, dynamic>>> _load() async {
+    final debug = widget.debugOrders;
+    if (debug != null) return debug;
     final id = merchantId;
     if (id == null) return const [];
     return widget.service.marketplaceMerchantOrders(id);
@@ -108,90 +196,29 @@ class _MarketplaceMerchantPanelPageState
   String _status(Map<String, dynamic> row) =>
       (row['status']?.toString() ?? 'pending').toLowerCase();
 
-  bool _matchesFilter(Map<String, dynamic> row) {
-    final status = _status(row);
-    switch (_filter) {
-      case 'new':
-        return const {
-          'pending',
-          'awaiting_payment',
-          'awaiting_merchant',
-          'awaiting_transfer',
-          'payment_review',
-        }.contains(status);
-      case 'preparing':
-        return const {'confirmed', 'preparing'}.contains(status);
-      case 'ready':
-        return status == 'ready';
-      case 'delivery':
-        return const {
-          'searching_driver',
-          'driver_assigned',
-          'picked_up',
-          'delivering',
-        }.contains(status);
-      case 'done':
-        return status == 'delivered';
-      case 'cancelled':
-        return status == 'cancelled';
-      default:
+  bool _matches(Map<String, dynamic> row, String key) {
+    final group = _orderGroup(_status(row));
+    switch (key) {
+      case 'all':
         return true;
+      case 'active':
+        return group != 'done' && group != 'cancelled';
+      default:
+        return group == key;
     }
   }
 
-  String _statusLabel(String status) => switch (status) {
-    'awaiting_payment' => 'Esperando pago QR',
-    'pending' || 'awaiting_merchant' => 'Nuevo',
-    'awaiting_transfer' || 'payment_review' => 'Pago por revisar',
-    'confirmed' => 'Confirmado',
-    'preparing' => 'En preparación',
-    'ready' => 'Listo para recoger',
-    'searching_driver' => 'Buscando repartidor',
-    'driver_assigned' => 'Repartidor asignado',
-    'picked_up' => 'Pedido recogido',
-    'delivering' => 'En camino',
-    'delivered' => 'Entregado',
-    'cancelled' => 'Cancelado',
-    _ => status.replaceAll('_', ' '),
-  };
-
-  Color _statusColor(String status) => switch (status) {
-    'awaiting_payment' => const Color(0xFF7C3AED),
-    'pending' || 'awaiting_merchant' => const Color(0xFFB45309),
-    'awaiting_transfer' || 'payment_review' => const Color(0xFF7C3AED),
-    'preparing' || 'confirmed' => const Color(0xFF2563EB),
-    'ready' => const Color(0xFF047857),
-    'delivered' => const Color(0xFF15803D),
-    'cancelled' => const Color(0xFFB42318),
-    _ => const Color(0xFF536273),
-  };
-
-  String _paymentLabel(String value) => switch (value.toLowerCase()) {
-    'cash' => 'Efectivo',
-    'transfer' => 'Transferencia',
-    'global_qr' => 'QR Global · VeriPagos',
-    'card' || 'online' => 'Pago en línea',
-    '' => 'Pago pendiente',
-    _ => value,
-  };
-
-  String _orderTime(Object? value) {
-    final date = DateTime.tryParse(value?.toString() ?? '')?.toLocal();
-    if (date == null) return 'Pedido reciente';
-    final day = date.day.toString().padLeft(2, '0');
-    final month = date.month.toString().padLeft(2, '0');
-    final hour = date.hour.toString().padLeft(2, '0');
-    final minute = date.minute.toString().padLeft(2, '0');
-    return '$day/$month · $hour:$minute';
-  }
-
-  Future<void> _openOrder(String orderId) async {
+  Future<void> _openOrder(Map<String, dynamic> row) async {
+    final orderId = row['id']?.toString() ?? '';
+    if (orderId.isEmpty) return;
     await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => MarketplaceMerchantOrderPage(
           service: widget.service,
           orderId: orderId,
+          summary: row,
+          debugDetail: widget.debugOrderDetails?[orderId],
         ),
       ),
     );
@@ -228,185 +255,247 @@ class _MarketplaceMerchantPanelPageState
     if (mounted) _refresh();
   }
 
-  Widget _summaryCard({
-    required String title,
-    required int count,
-    required IconData icon,
-    required Color color,
-    required double width,
-  }) {
-    return SizedBox(
-      width: width,
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: Border.all(color: _line),
-          borderRadius: BorderRadius.circular(18),
-        ),
-        child: Row(
+  Widget _header() => RCard(
+    margin: const EdgeInsets.only(bottom: 16),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
           children: [
-            Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: .10),
-                borderRadius: BorderRadius.circular(13),
-              ),
-              child: Icon(icon, color: color, size: 22),
-            ),
-            const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    '$count',
-                    style: const TextStyle(
+                  const Text(
+                    'Pedidos recientes',
+                    style: TextStyle(
                       color: _ink,
-                      fontSize: 22,
+                      fontSize: 20,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
+                  const SizedBox(height: 4),
                   Text(
-                    title,
+                    _restaurantName(),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: _muted, fontSize: 12),
+                    style: const TextStyle(color: _muted, fontSize: 13),
                   ),
                 ],
               ),
             ),
+            const RChip('Panel activo', color: RUi.green, icon: Icons.circle),
           ],
         ),
+        if (widget.access.length > 1) ...[
+          const SizedBox(height: 14),
+          DropdownButtonFormField<String>(
+            initialValue: merchantId,
+            decoration: const InputDecoration(
+              labelText: 'Restaurante',
+              prefixIcon: Icon(Icons.storefront_outlined),
+              border: OutlineInputBorder(),
+            ),
+            items: widget.access
+                .map(
+                  (row) => DropdownMenuItem<String>(
+                    value: row['merchant_id']?.toString(),
+                    child: Text(
+                      row['merchant_name']?.toString() ?? 'Restaurante',
+                    ),
+                  ),
+                )
+                .toList(),
+            onChanged: (value) {
+              if (value == null) return;
+              setState(() {
+                merchantId = value;
+                _filter = 'active';
+                _selectedId = null;
+                future = _load();
+              });
+            },
+          ),
+        ],
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            OutlinedButton.icon(
+              onPressed: _openCatalogue,
+              icon: const Icon(Icons.restaurant_menu_rounded),
+              label: const Text('Menú y productos'),
+            ),
+            OutlinedButton.icon(
+              onPressed: _openSettlements,
+              icon: const Icon(Icons.account_balance_wallet_outlined),
+              label: const Text('Pagos y liquidaciones'),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+
+  List<(String, String, int)> _tabs(List<Map<String, dynamic>> rows) {
+    int count(String key) => rows.where((r) => _matches(r, key)).length;
+    return [
+      ('active', 'Activos', count('active')),
+      ('new', 'Nuevos', count('new')),
+      ('preparing', 'Preparando', count('preparing')),
+      ('ready', 'Listos', count('ready')),
+      ('delivery', 'En camino', count('delivery')),
+      ('done', 'Entregados', count('done')),
+      ('cancelled', 'Cancelados', count('cancelled')),
+      ('all', 'Todos', rows.length),
+    ];
+  }
+
+  Widget _pills(List<Map<String, dynamic>> rows, {required bool wide}) {
+    final pills = [
+      for (final (key, label, count) in _tabs(rows))
+        RFilterPill(
+          '$label · $count',
+          selected: _filter == key,
+          onTap: () => setState(() {
+            _filter = key;
+            _selectedId = null;
+          }),
+        ),
+    ];
+    if (wide) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Wrap(spacing: 8, runSpacing: 8, children: pills),
+          ),
+          IconButton(
+            tooltip: 'Actualizar pedidos',
+            onPressed: _refresh,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      );
+    }
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          for (final p in pills) Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: p,
+          ),
+        ],
       ),
     );
   }
 
-  Widget _orderCard(Map<String, dynamic> row) {
+  Widget _orderCard(Map<String, dynamic> row, {bool selected = false}) {
     final status = _status(row);
-    final statusColor = _statusColor(status);
+    final group = _orderGroup(status);
+    final color = _groupColor(group);
     final currency = row['currency_code']?.toString() ?? 'CLP';
     final id = row['id']?.toString() ?? '';
-    final shownId = id.length > 8 ? id.substring(0, 8).toUpperCase() : id;
-    final payment = _paymentLabel(row['payment_method']?.toString() ?? '');
-    final paymentStatus = _marketplacePaymentStatusLabel(
-      row['payment_status']?.toString() ?? 'pending',
-    );
-    return Card(
-      margin: EdgeInsets.zero,
-      color: Colors.white,
-      elevation: 0,
+    final customer = row['customer_name']?.toString().trim() ?? '';
+    final ago = _orderAgo(row['created_at']);
+    final radius = BorderRadius.circular(14);
+    return Material(
+      color: ExpressColors.surface,
       shape: RoundedRectangleBorder(
-        side: const BorderSide(color: _line),
-        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(
+          color: selected ? RUi.blue : ExpressColors.border,
+          width: selected ? 2 : 1,
+        ),
+        borderRadius: radius,
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
-        onTap: id.isEmpty ? null : () => _openOrder(id),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+        onTap: id.isEmpty ? null : () => _onTapCard(row),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFEAF0FB),
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: const Icon(
-                      Icons.receipt_long_rounded,
-                      color: _blue,
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          shownId.isEmpty ? 'Pedido Express' : 'Pedido #$shownId',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: _ink,
-                            fontSize: 14,
-                            fontWeight: FontWeight.w900,
+              Container(width: 5, color: color),
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(
+                            id.isEmpty ? 'Pedido' : '#${_orderCode(id)}',
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                              color: _ink,
+                            ),
                           ),
-                        ),
-                        Text(
-                          _orderTime(row['created_at']),
-                          style: const TextStyle(color: _muted, fontSize: 12),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: .10),
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: Text(
-                      _statusLabel(status),
-                      style: TextStyle(
-                        color: statusColor,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
+                          if (row['is_priority'] == true) ...[
+                            const SizedBox(width: 6),
+                            const Icon(
+                              Icons.bolt_rounded,
+                              size: 17,
+                              color: RUi.amber,
+                            ),
+                          ],
+                          const Spacer(),
+                          Text(
+                            _merchantMoney(row['total_amount'], currency),
+                            style: const TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                              color: _ink,
+                            ),
+                          ),
+                        ],
                       ),
-                    ),
+                      const SizedBox(height: 3),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              customer.isEmpty ? 'Cliente Express' : customer,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13.5,
+                                color: ExpressColors.textSoft,
+                              ),
+                            ),
+                          ),
+                          if (ago.isNotEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(left: 8),
+                              child: Text(
+                                ago,
+                                style: const TextStyle(
+                                  fontSize: 12.5,
+                                  color: ExpressColors.textFaint,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: [
+                          RChip(_orderStatusLabel(status), color: color),
+                          RChip(
+                            _orderPayShort(
+                              row['payment_method']?.toString() ?? '',
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                ],
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 13),
-                child: Divider(height: 1, color: _line),
-              ),
-              Text(
-                row['customer_name']?.toString() ?? 'Cliente Express',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: _ink,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
                 ),
-              ),
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 14,
-                runSpacing: 6,
-                children: [
-                  _detail(Icons.payments_outlined, payment),
-                  _detail(Icons.verified_outlined, 'Pago: $paymentStatus'),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  const Text(
-                    'Total del pedido',
-                    style: TextStyle(color: _muted, fontSize: 12),
-                  ),
-                  const Spacer(),
-                  Text(
-                    _merchantMoney(row['total_amount'], currency),
-                    style: const TextStyle(
-                      color: _ink,
-                      fontSize: 16,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  const Icon(Icons.chevron_right_rounded, color: _muted),
-                ],
               ),
             ],
           ),
@@ -415,64 +504,24 @@ class _MarketplaceMerchantPanelPageState
     );
   }
 
-  Widget _detail(IconData icon, String label) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      Icon(icon, size: 15, color: _muted),
-      const SizedBox(width: 5),
-      Text(
-        label,
-        style: const TextStyle(color: _muted, fontSize: 12),
-      ),
-    ],
-  );
+  bool _wide = false;
 
-  Widget _emptyState({required bool filtered}) => Container(
-    width: double.infinity,
-    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
-    decoration: BoxDecoration(
-      color: Colors.white,
-      border: Border.all(color: _line),
-      borderRadius: BorderRadius.circular(20),
-    ),
-    child: Column(
-      children: [
-        Container(
-          width: 68,
-          height: 68,
-          decoration: BoxDecoration(
-            color: const Color(0xFFEAF0FB),
-            borderRadius: BorderRadius.circular(22),
-          ),
-          child: const Icon(
-            Icons.restaurant_menu_rounded,
-            color: _blue,
-            size: 34,
-          ),
-        ),
-        const SizedBox(height: 16),
-        Text(
-          filtered ? 'No hay pedidos en esta sección' : 'Aún no hay pedidos',
-          textAlign: TextAlign.center,
-          style: const TextStyle(
-            color: _ink,
-            fontSize: 18,
-            fontWeight: FontWeight.w900,
-          ),
-        ),
-        const SizedBox(height: 7),
-        const Text(
-          'Los nuevos pedidos aparecerán aquí para que puedas aceptarlos y prepararlos.',
-          textAlign: TextAlign.center,
-          style: TextStyle(color: _muted, fontSize: 13, height: 1.4),
-        ),
-        const SizedBox(height: 16),
-        OutlinedButton.icon(
-          onPressed: _refresh,
-          icon: const Icon(Icons.refresh_rounded),
-          label: const Text('Actualizar pedidos'),
-        ),
-      ],
+  void _onTapCard(Map<String, dynamic> row) {
+    if (_wide) {
+      setState(() => _selectedId = row['id']?.toString());
+    } else {
+      _openOrder(row);
+    }
+  }
+
+  Widget _emptyState({required bool filtered}) => REmpty(
+    icon: Icons.restaurant_menu_rounded,
+    title: filtered ? 'No hay pedidos en esta sección' : 'Aún no hay pedidos',
+    sub: 'Los nuevos pedidos aparecerán aquí para que puedas aceptarlos y prepararlos.',
+    action: OutlinedButton.icon(
+      onPressed: _refresh,
+      icon: const Icon(Icons.refresh_rounded),
+      label: const Text('Actualizar pedidos'),
     ),
   );
 
@@ -480,7 +529,7 @@ class _MarketplaceMerchantPanelPageState
   Widget build(BuildContext context) {
     if (widget.access.isEmpty) {
       return const Scaffold(
-        backgroundColor: _page,
+        backgroundColor: ExpressColors.ground,
         body: Center(
           child: Text(
             'No tienes restaurantes vinculados a esta cuenta.',
@@ -490,7 +539,7 @@ class _MarketplaceMerchantPanelPageState
       );
     }
     return Scaffold(
-      backgroundColor: _page,
+      backgroundColor: ExpressColors.ground,
       appBar: widget.embedded
           ? null
           : AppBar(
@@ -516,7 +565,7 @@ class _MarketplaceMerchantPanelPageState
           if (!snapshot.hasData &&
               snapshot.connectionState == ConnectionState.waiting) {
             return const Center(
-              child: CircularProgressIndicator(color: _blue),
+              child: CircularProgressIndicator(color: RUi.blue),
             );
           }
           if (snapshot.hasError) {
@@ -540,262 +589,13 @@ class _MarketplaceMerchantPanelPageState
           }
 
           final rows = snapshot.data ?? const <Map<String, dynamic>>[];
-          final filtered = rows.where(_matchesFilter).toList();
-          final newCount = rows.where((row) => const {
-            'pending',
-            'awaiting_merchant',
-            'awaiting_transfer',
-            'payment_review',
-          }.contains(_status(row))).length;
-          final prepCount = rows.where((row) => const {
-            'confirmed',
-            'preparing',
-          }.contains(_status(row))).length;
-          final readyCount = rows.where((row) => _status(row) == 'ready').length;
-          final deliveryCount = rows.where((row) => const {
-            'searching_driver',
-            'driver_assigned',
-            'picked_up',
-            'delivering',
-          }.contains(_status(row))).length;
-
+          final filtered = rows.where((r) => _matches(r, _filter)).toList();
           return LayoutBuilder(
             builder: (context, constraints) {
-              final wide = constraints.maxWidth >= 720;
-              final contentWidth =
-                  constraints.maxWidth > 1200 ? 1120.0 : constraints.maxWidth;
-              final horizontal = wide ? 28.0 : 16.0;
-              final summaryWidth = wide
-                  ? 190.0
-                  : ((constraints.maxWidth - horizontal * 2 - 12) / 2)
-                      .clamp(145.0, 250.0);
-              return RefreshIndicator(
-                onRefresh: _refresh,
-                child: ListView(
-                  physics: const AlwaysScrollableScrollPhysics(),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: horizontal,
-                    vertical: wide ? 24 : 18,
-                  ),
-                  children: [
-                    Center(
-                      child: SizedBox(
-                        width: contentWidth,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (!widget.embedded) Container(
-                              width: double.infinity,
-                              padding: EdgeInsets.all(wide ? 24 : 18),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                border: Border.all(color: _line),
-                                borderRadius: BorderRadius.circular(20),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          children: [
-                                            const Text(
-                                              'Pedidos recientes',
-                                              style: TextStyle(
-                                                color: _ink,
-                                                fontSize: 20,
-                                                fontWeight: FontWeight.w900,
-                                              ),
-                                            ),
-                                            const SizedBox(height: 4),
-                                            Text(
-                                              _restaurantName(),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(
-                                                color: _muted,
-                                                fontSize: 13,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 7,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFFEAF7EF),
-                                          borderRadius:
-                                              BorderRadius.circular(20),
-                                        ),
-                                        child: const Row(
-                                          children: [
-                                            Icon(
-                                              Icons.circle,
-                                              size: 8,
-                                              color: Color(0xFF16834A),
-                                            ),
-                                            SizedBox(width: 6),
-                                            Text(
-                                              'Panel activo',
-                                              style: TextStyle(
-                                                color: Color(0xFF16834A),
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w800,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  if (widget.access.length > 1) ...[
-                                    const SizedBox(height: 14),
-                                    DropdownButtonFormField<String>(
-                                      initialValue: merchantId,
-                                      decoration: const InputDecoration(
-                                        labelText: 'Restaurante',
-                                        prefixIcon: Icon(
-                                          Icons.storefront_outlined,
-                                        ),
-                                        border: OutlineInputBorder(),
-                                      ),
-                                      items: widget.access
-                                          .map(
-                                            (row) => DropdownMenuItem<String>(
-                                              value: row['merchant_id']
-                                                  ?.toString(),
-                                              child: Text(
-                                                row['merchant_name']
-                                                        ?.toString() ??
-                                                    'Restaurante',
-                                              ),
-                                            ),
-                                          )
-                                          .toList(),
-                                      onChanged: (value) {
-                                        if (value == null) return;
-                                        setState(() {
-                                          merchantId = value;
-                                          _filter = 'all';
-                                          future = _load();
-                                        });
-                                      },
-                                    ),
-                                  ],
-                                  const SizedBox(height: 14),
-                                  Wrap(
-                                    spacing: 8,
-                                    runSpacing: 8,
-                                    children: [
-                                      OutlinedButton.icon(
-                                        onPressed: _openCatalogue,
-                                        icon: const Icon(
-                                          Icons.restaurant_menu_rounded,
-                                        ),
-                                        label: const Text('Menú y productos'),
-                                      ),
-                                      OutlinedButton.icon(
-                                        onPressed: _openSettlements,
-                                        icon: const Icon(
-                                          Icons.account_balance_wallet_outlined,
-                                        ),
-                                        label: const Text('Pagos y liquidaciones'),
-                                      ),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            if (!widget.embedded) Wrap(
-                              spacing: 10,
-                              runSpacing: 10,
-                              children: [
-                                _summaryCard(
-                                  title: 'Nuevos',
-                                  count: newCount,
-                                  icon: Icons.notifications_active_outlined,
-                                  color: const Color(0xFFD97706),
-                                  width: summaryWidth.toDouble(),
-                                ),
-                                _summaryCard(
-                                  title: 'Preparando',
-                                  count: prepCount,
-                                  icon: Icons.soup_kitchen_outlined,
-                                  color: const Color(0xFF2563EB),
-                                  width: summaryWidth.toDouble(),
-                                ),
-                                _summaryCard(
-                                  title: 'Listos',
-                                  count: readyCount,
-                                  icon: Icons.task_alt_rounded,
-                                  color: const Color(0xFF059669),
-                                  width: summaryWidth.toDouble(),
-                                ),
-                                _summaryCard(
-                                  title: 'En camino',
-                                  count: deliveryCount,
-                                  icon: Icons.delivery_dining_rounded,
-                                  color: const Color(0xFF7C3AED),
-                                  width: summaryWidth.toDouble(),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 22),
-                            const Text(
-                              'Pedidos',
-                              style: TextStyle(
-                                color: _ink,
-                                fontSize: 18,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: [
-                                  _filterChip('all', 'Todos', rows.length),
-                                  _filterChip('new', 'Nuevos', newCount),
-                                  _filterChip('preparing', 'Preparando', prepCount),
-                                  _filterChip('ready', 'Listos', readyCount),
-                                  _filterChip('delivery', 'En camino', deliveryCount),
-                                  _filterChip(
-                                    'done',
-                                    'Completados',
-                                    rows.where((row) =>
-                                        _status(row) == 'delivered').length,
-                                  ),
-                                  _filterChip(
-                                    'cancelled',
-                                    'Cancelados',
-                                    rows.where((row) =>
-                                        _status(row) == 'cancelled').length,
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            if (filtered.isEmpty)
-                              _emptyState(filtered: _filter != 'all')
-                            else
-                              for (final row in filtered) ...[
-                                _orderCard(row),
-                                const SizedBox(height: 10),
-                              ],
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
+              final wide = constraints.maxWidth >= 900;
+              _wide = wide;
+              if (!wide) return _narrow(rows, filtered);
+              return _wideLayout(rows, filtered);
             },
           );
         },
@@ -803,33 +603,116 @@ class _MarketplaceMerchantPanelPageState
     );
   }
 
-  Widget _filterChip(String key, String label, int count) => Padding(
-    padding: const EdgeInsets.only(right: 8),
-    child: ChoiceChip(
-      label: Text('$label  $count'),
-      selected: _filter == key,
-      onSelected: (_) => setState(() => _filter = key),
-      selectedColor: const Color(0xFFE8EFFC),
-      backgroundColor: Colors.white,
-      side: BorderSide(
-        color: _filter == key ? const Color(0xFFB5C8ED) : _line,
+  Widget _narrow(
+    List<Map<String, dynamic>> rows,
+    List<Map<String, dynamic>> filtered,
+  ) {
+    return RefreshIndicator(
+      onRefresh: _refresh,
+      child: ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(16),
+        children: [
+          if (!widget.embedded) _header(),
+          _pills(rows, wide: false),
+          const SizedBox(height: 12),
+          if (filtered.isEmpty)
+            _emptyState(filtered: _filter != 'all')
+          else
+            for (final row in filtered) ...[
+              _orderCard(row),
+              const SizedBox(height: 10),
+            ],
+        ],
       ),
-      labelStyle: TextStyle(
-        color: _filter == key ? _blue : _muted,
-        fontWeight: _filter == key ? FontWeight.w800 : FontWeight.w600,
+    );
+  }
+
+  Widget _wideLayout(
+    List<Map<String, dynamic>> rows,
+    List<Map<String, dynamic>> filtered,
+  ) {
+    Map<String, dynamic>? selected;
+    for (final r in filtered) {
+      if (r['id']?.toString() == _selectedId) selected = r;
+    }
+    selected ??= filtered.isEmpty ? null : filtered.first;
+    final selectedId = selected?['id']?.toString();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 20, 24, 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!widget.embedded) _header(),
+          _pills(rows, wide: true),
+          const SizedBox(height: 14),
+          Expanded(
+            child: filtered.isEmpty || selectedId == null
+                ? SingleChildScrollView(
+                    child: _emptyState(filtered: _filter != 'all'),
+                  )
+                : Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(
+                        width: 400,
+                        child: ListView.separated(
+                          padding: const EdgeInsets.only(bottom: 4),
+                          itemCount: filtered.length,
+                          separatorBuilder: (_, __) =>
+                              const SizedBox(height: 10),
+                          itemBuilder: (_, i) => _orderCard(
+                            filtered[i],
+                            selected: filtered[i]['id']?.toString() ==
+                                selectedId,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      Expanded(
+                        child: MarketplaceMerchantOrderPage(
+                          key: ValueKey('detail-$selectedId'),
+                          service: widget.service,
+                          orderId: selectedId,
+                          summary: selected,
+                          embedded: true,
+                          onChanged: _refresh,
+                          debugDetail: widget.debugOrderDetails?[selectedId],
+                        ),
+                      ),
+                    ],
+                  ),
+          ),
+        ],
       ),
-    ),
-  );
+    );
+  }
 }
 
 class MarketplaceMerchantOrderPage extends StatefulWidget {
   final ExpressService service;
   final String orderId;
 
+  /// Fila del pedido en la lista (nombre del cliente, etc.), si ya se tiene.
+  final Map<String, dynamic>? summary;
+
+  /// Dentro del panel de pedidos (pantalla ancha): sin barra superior propia.
+  final bool embedded;
+
+  /// Se llama tras una acción correcta para que la lista se actualice.
+  final VoidCallback? onChanged;
+
+  /// Solo para capturas sin red: respuesta de `marketplace_order_detail`.
+  final Map<String, dynamic>? debugDetail;
+
   const MarketplaceMerchantOrderPage({
     super.key,
     required this.service,
     required this.orderId,
+    this.summary,
+    this.embedded = false,
+    this.onChanged,
+    this.debugDetail,
   });
 
   @override
@@ -843,10 +726,14 @@ class _MarketplaceMerchantOrderPageState
   late Future<Map<String, dynamic>> future;
   bool busy = false;
 
+  Future<Map<String, dynamic>> _fetch() async =>
+      widget.debugDetail ??
+      await widget.service.marketplaceOrderDetail(widget.orderId);
+
   @override
   void initState() {
     super.initState();
-    future = widget.service.marketplaceOrderDetail(widget.orderId);
+    future = _fetch();
   }
 
   @override
@@ -857,7 +744,7 @@ class _MarketplaceMerchantOrderPageState
 
   void _refresh() {
     setState(() {
-      future = widget.service.marketplaceOrderDetail(widget.orderId);
+      future = _fetch();
     });
   }
 
@@ -866,7 +753,10 @@ class _MarketplaceMerchantOrderPageState
     setState(() => busy = true);
     try {
       await task();
-      if (mounted) _refresh();
+      if (mounted) {
+        _refresh();
+        widget.onChanged?.call();
+      }
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -983,15 +873,146 @@ class _MarketplaceMerchantOrderPageState
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
-          Expanded(child: Text(label)),
+          Expanded(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: 13.5,
+                color: strong ? ExpressColors.text : ExpressColors.textSoft,
+                fontWeight: strong ? FontWeight.w800 : FontWeight.w500,
+              ),
+            ),
+          ),
           Text(
             _merchantMoney(value, currency),
             style: TextStyle(
-              fontWeight:
-                  strong ? FontWeight.w900 : FontWeight.w700,
+              fontSize: 13.5,
+              fontWeight: strong ? FontWeight.w900 : FontWeight.w700,
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _section({required Widget child, Color? color, Color? border}) =>
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: color ?? ExpressColors.surface,
+          border: Border.all(color: border ?? ExpressColors.border),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: child,
+      );
+
+  Widget _caption(String text) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(
+      text.toUpperCase(),
+      style: const TextStyle(
+        fontSize: 11.5,
+        letterSpacing: .6,
+        fontWeight: FontWeight.w800,
+        color: ExpressColors.textMuted,
+      ),
+    ),
+  );
+
+  Widget _progress(String status, Color color) {
+    const labels = [
+      'Nuevo',
+      'Aceptado',
+      'Preparando',
+      'Listo',
+      'Recogido',
+      'Entregado',
+    ];
+    final current = _orderStageIndex(status);
+    return Row(
+      children: [
+        for (var i = 0; i < labels.length; i++)
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(right: i == labels.length - 1 ? 0 : 6),
+              child: Column(
+                children: [
+                  Container(
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: i <= current ? color : ExpressColors.raised,
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      labels[i],
+                      maxLines: 1,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight:
+                            i == current ? FontWeight.w800 : FontWeight.w600,
+                        color: i == current
+                            ? color
+                            : ExpressColors.textFaint,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _actionButton({
+    required String label,
+    required IconData icon,
+    required VoidCallback? onPressed,
+    bool primary = false,
+    bool danger = false,
+  }) {
+    final style = ButtonStyle(
+      minimumSize: const WidgetStatePropertyAll(Size(0, 52)),
+      padding: const WidgetStatePropertyAll(
+        EdgeInsets.symmetric(horizontal: 20),
+      ),
+      shape: WidgetStatePropertyAll(
+        RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      ),
+      textStyle: WidgetStatePropertyAll(
+        TextStyle(
+          fontFamily: ExpressType.family,
+          fontSize: 15,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+    if (primary) {
+      return FilledButton.icon(
+        onPressed: onPressed,
+        icon: Icon(icon),
+        label: Text(label),
+        style: style.merge(
+          FilledButton.styleFrom(backgroundColor: RUi.green),
+        ),
+      );
+    }
+    return OutlinedButton.icon(
+      onPressed: onPressed,
+      icon: Icon(icon),
+      label: Text(label),
+      style: style.merge(
+        OutlinedButton.styleFrom(
+          foregroundColor: danger ? RUi.red : RUi.blue,
+          side: BorderSide(
+            color: danger ? ExpressColors.coralLine : ExpressColors.borderStrong,
+          ),
+        ),
       ),
     );
   }
@@ -1001,10 +1022,56 @@ class _MarketplaceMerchantOrderPageState
     return FutureBuilder<Map<String, dynamic>>(
       future: future,
       builder: (context, snapshot) {
+        Widget framed(Widget body) {
+          if (widget.embedded) {
+            return Container(
+              decoration: RUi.card(),
+              clipBehavior: Clip.antiAlias,
+              child: body,
+            );
+          }
+          return Scaffold(
+            backgroundColor: ExpressColors.ground,
+            appBar: AppBar(
+              title: const Text(
+                'Gestionar pedido',
+                style: TextStyle(fontWeight: FontWeight.w900),
+              ),
+              actions: [
+                IconButton(
+                  onPressed: _refresh,
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+              ],
+            ),
+            body: body,
+          );
+        }
+
         if (!snapshot.hasData &&
             snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+          return framed(const Center(child: CircularProgressIndicator()));
+        }
+        if (snapshot.hasError) {
+          return framed(
+            Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: REmpty(
+                  icon: Icons.error_outline_rounded,
+                  title: 'No se pudo cargar el pedido',
+                  sub: ExpressRuntimeChannel.userSafeError(
+                    snapshot.error,
+                    fallback: 'Intenta nuevamente.',
+                  ),
+                  action: OutlinedButton.icon(
+                    onPressed: _refresh,
+                    icon: const Icon(Icons.refresh_rounded),
+                    label: const Text('Reintentar'),
+                  ),
+                ),
+              ),
+            ),
           );
         }
 
@@ -1015,6 +1082,12 @@ class _MarketplaceMerchantOrderPageState
         final financials = data['financials'] is Map
             ? Map<String, dynamic>.from(data['financials'] as Map)
             : <String, dynamic>{};
+        final items = data['items'] is List
+            ? (data['items'] as List)
+                .whereType<Map>()
+                .map((row) => Map<String, dynamic>.from(row))
+                .toList()
+            : <Map<String, dynamic>>[];
         final messages = data['messages'] is List
             ? (data['messages'] as List)
                 .whereType<Map>()
@@ -1025,15 +1098,11 @@ class _MarketplaceMerchantOrderPageState
         final status = order['status']?.toString() ?? '';
         final paymentStatusKey = order['payment_status']?.toString() ?? '';
         final paymentStatus = _marketplacePaymentStatusLabel(paymentStatusKey);
-        final paymentMethod =
-            order['payment_method']?.toString() ?? '';
-        final currency =
-            order['currency_code']?.toString() ?? 'CLP';
+        final paymentMethod = order['payment_method']?.toString() ?? '';
+        final currency = order['currency_code']?.toString() ?? 'CLP';
 
         final transferReview =
-            paymentMethod == 'transfer' &&
-            paymentStatusKey == 'under_review';
-
+            paymentMethod == 'transfer' && paymentStatusKey == 'under_review';
         final awaitingMerchant =
             status == 'awaiting_merchant' && paymentMethod == 'transfer';
         final canSendBankDetails =
@@ -1050,197 +1119,350 @@ class _MarketplaceMerchantOrderPageState
         final driverOwesMerchant =
             _merchantNumber(financials['driver_owes_merchant']) > 0;
 
-        return Scaffold(
-          backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-          appBar: AppBar(
-            title: const Text(
-              'Gestionar pedido',
-              style: TextStyle(fontWeight: FontWeight.w900),
+        final group = _orderGroup(status);
+        final color = _groupColor(group);
+        final code = _orderCode(widget.orderId);
+        final customer =
+            widget.summary?['customer_name']?.toString().trim() ?? '';
+        final ago = _orderAgo(order['created_at']);
+        final note = order['customer_note']?.toString().trim() ?? '';
+        final address = order['dropoff_address']?.toString().trim() ?? '';
+        final distance = _merchantNumber(order['distance_km']);
+        final total = financials['customer_total'] ?? order['total_amount'];
+
+        final actions = <Widget>[
+          if (awaitingMerchant) ...[
+            _actionButton(
+              label: 'Aceptar pedido y habilitar transferencia',
+              icon: Icons.check_rounded,
+              primary: true,
+              onPressed: busy ? null : _acceptTransfer,
             ),
-            actions: [
-              IconButton(
-                onPressed: _refresh,
-                icon: const Icon(Icons.refresh_rounded),
+            _actionButton(
+              label: 'No puedo atender · cancelar',
+              icon: Icons.cancel_outlined,
+              danger: true,
+              onPressed: busy ? null : () => _setStatus('cancelled'),
+            ),
+          ],
+          if (transferReview) ...[
+            _actionButton(
+              label: 'Aprobar transferencia',
+              icon: Icons.check_rounded,
+              primary: true,
+              onPressed: busy ? null : () => _review(true),
+            ),
+            _actionButton(
+              label: 'Rechazar comprobante',
+              icon: Icons.close_rounded,
+              danger: true,
+              onPressed: busy ? null : () => _review(false),
+            ),
+          ],
+          if (canConfirm)
+            _actionButton(
+              label: 'Confirmar pedido',
+              icon: Icons.check_rounded,
+              primary: true,
+              onPressed: busy ? null : () => _setStatus('confirmed'),
+            ),
+          if (canPrepare)
+            _actionButton(
+              label: 'Empezar preparación',
+              icon: Icons.soup_kitchen_outlined,
+              primary: true,
+              onPressed: busy ? null : () => _setStatus('preparing'),
+            ),
+          if (canReady)
+            _actionButton(
+              label: 'Pedido listo · buscar repartidor',
+              icon: Icons.delivery_dining_rounded,
+              primary: true,
+              onPressed: busy ? null : () => _setStatus('ready'),
+            ),
+          if (owesDriver)
+            _actionButton(
+              label: 'Confirmar pago al repartidor',
+              icon: Icons.payments_outlined,
+              onPressed: busy ? null : _markDriverPaid,
+            ),
+          if (driverOwesMerchant)
+            _actionButton(
+              label: 'Confirmar depósito del repartidor al comercio',
+              icon: Icons.storefront_rounded,
+              onPressed: busy
+                  ? null
+                  : () => _settle(
+                        'driver_owes_merchant',
+                        'Repartidor → comercio',
+                      ),
+            ),
+        ];
+
+        final headerCard = _section(
+          child: LayoutBuilder(
+            builder: (context, c) {
+              final narrow = c.maxWidth < 520;
+              final title = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    ('${_orderStatusLabel(status)}'
+                            '${ago.isEmpty ? '' : ' · $ago'}')
+                        .toUpperCase(),
+                    style: TextStyle(
+                      fontSize: 12,
+                      letterSpacing: .5,
+                      fontWeight: FontWeight.w800,
+                      color: color,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Wrap(
+                    spacing: 8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        '#$code',
+                        style: const TextStyle(
+                          fontSize: 28,
+                          fontWeight: FontWeight.w900,
+                          color: ExpressColors.text,
+                        ),
+                      ),
+                      if (order['is_priority'] == true)
+                        const RChip(
+                          'Prioritario',
+                          color: RUi.amber,
+                          icon: Icons.bolt_rounded,
+                        ),
+                    ],
+                  ),
+                  if (customer.isNotEmpty)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: Text(
+                        customer,
+                        style: const TextStyle(
+                          fontSize: 15,
+                          color: ExpressColors.textSoft,
+                        ),
+                      ),
+                    ),
+                ],
+              );
+              final totalBox = Column(
+                crossAxisAlignment:
+                    narrow ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+                children: [
+                  const Text(
+                    'Total',
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: ExpressColors.textMuted,
+                    ),
+                  ),
+                  Text(
+                    _merchantMoney(total, currency),
+                    style: const TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      color: ExpressColors.text,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  RChip('${_orderPayShort(paymentMethod)} · $paymentStatus'),
+                ],
+              );
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (narrow) ...[
+                    title,
+                    const SizedBox(height: 12),
+                    totalBox,
+                  ] else
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [Expanded(child: title), totalBox],
+                    ),
+                  const SizedBox(height: 16),
+                  if (group == 'cancelled')
+                    const RChip('Pedido cancelado', color: RUi.red)
+                  else
+                    _progress(status, color),
+                ],
+              );
+            },
+          ),
+        );
+
+        final productsCard = _section(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Productos',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+              ),
+              const SizedBox(height: 8),
+              if (items.isEmpty)
+                const Text(
+                  'Sin productos registrados.',
+                  style: TextStyle(color: ExpressColors.textMuted),
+                ),
+              for (var i = 0; i < items.length; i++) ...[
+                if (i > 0)
+                  const Divider(height: 1, color: ExpressColors.border),
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 9),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          '${items[i]['quantity'] ?? 1}× '
+                          '${items[i]['product_name'] ?? 'Producto'}',
+                          style: const TextStyle(
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        _merchantMoney(items[i]['line_total'], currency),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (note.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: ExpressColors.amberInk,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Icon(
+                        Icons.sticky_note_2_outlined,
+                        size: 18,
+                        color: ExpressColors.amber,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          '«$note»',
+                          style: const TextStyle(fontSize: 14, height: 1.3),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        );
+
+        final deliveryCard = _section(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _caption('Entrega'),
+              Text(
+                address.isEmpty ? 'Dirección no disponible' : address,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              if (distance > 0)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    '${distance.toStringAsFixed(1).replaceAll('.', ',')} km',
+                    style: const TextStyle(color: ExpressColors.textMuted),
+                  ),
+                ),
+            ],
+          ),
+        );
+
+        final moneyCard = _section(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _caption('Resumen económico'),
+              _moneyLine(
+                'Total pagado por cliente',
+                financials['customer_total'],
+                currency,
+                strong: true,
+              ),
+              _moneyLine(
+                'Productos del comercio',
+                financials['merchant_products_amount'],
+                currency,
+              ),
+              _moneyLine(
+                'Pago al repartidor',
+                financials['driver_payout'],
+                currency,
+              ),
+              _moneyLine(
+                'Propina del repartidor',
+                financials['driver_tip'],
+                currency,
+              ),
+              _moneyLine(
+                'Servicio Express · cobrado por adelantado',
+                financials['merchant_owes_express'],
+                currency,
+              ),
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Text(
+                  'El Servicio Express se liquida en el corte semanal. '
+                  'No incluye el pago en efectivo al repartidor.',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: ExpressColors.textMuted,
+                    height: 1.35,
+                  ),
+                ),
               ),
             ],
           ),
-          body: ListView(
-            padding: const EdgeInsets.all(16),
+        );
+
+        final chatCard = _section(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment:
-                        CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Estado: ' + status,
-                        style: const TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Pago: ' +
-                            paymentMethod +
-                            ' · ' +
-                            paymentStatus,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16),
-                  child: Column(
-                    children: [
-                      _moneyLine(
-                        'Total pagado por cliente',
-                        financials['customer_total'],
-                        currency,
-                        strong: true,
-                      ),
-                      _moneyLine(
-                        'Productos del comercio',
-                        financials['merchant_products_amount'],
-                        currency,
-                      ),
-                      _moneyLine(
-                        'Pago al repartidor',
-                        financials['driver_payout'],
-                        currency,
-                      ),
-                      _moneyLine(
-                        'Propina del repartidor',
-                        financials['driver_tip'],
-                        currency,
-                      ),
-                      _moneyLine(
-                        'Servicio Express · cobrado por adelantado',
-                        financials['merchant_owes_express'],
-                        currency,
-                      ),
-                      const Padding(
-                        padding: EdgeInsets.only(top:8),
-                        child: Text(
-                          'El Servicio Express se liquida en el corte semanal. '
-                          'No incluye el pago en efectivo al repartidor.',
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              if (awaitingMerchant) ...[
-                const SizedBox(height: 10),
-                FilledButton.icon(
-                  onPressed: busy ? null : _acceptTransfer,
-                  icon: const Icon(Icons.store_mall_directory_outlined),
-                  label: const Text('Aceptar pedido y habilitar transferencia'),
-                ),
-                const SizedBox(height: 5),
-                OutlinedButton.icon(
-                  onPressed: busy ? null : () => _setStatus('cancelled'),
-                  icon: const Icon(Icons.cancel_outlined),
-                  label: const Text('No puedo atender · cancelar'),
-                ),
-              ],
-              if (transferReview) ...[
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed:
-                            busy ? null : () => _review(false),
-                        icon: const Icon(Icons.close_rounded),
-                        label:
-                            const Text('Rechazar comprobante'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed:
-                            busy ? null : () => _review(true),
-                        icon: const Icon(Icons.check_rounded),
-                        label:
-                            const Text('Aprobar transferencia'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-              if (canConfirm) ...[
-                const SizedBox(height: 10),
-                FilledButton.icon(
-                  onPressed:
-                      busy ? null : () => _setStatus('confirmed'),
-                  icon:
-                      const Icon(Icons.check_circle_outline_rounded),
-                  label: const Text('Confirmar pedido'),
-                ),
-              ],
-              if (canPrepare) ...[
-                const SizedBox(height: 10),
-                FilledButton.icon(
-                  onPressed:
-                      busy ? null : () => _setStatus('preparing'),
-                  icon: const Icon(Icons.soup_kitchen_outlined),
-                  label: const Text('Empezar preparación'),
-                ),
-              ],
-              if (canReady) ...[
-                const SizedBox(height: 10),
-                FilledButton.icon(
-                  onPressed:
-                      busy ? null : () => _setStatus('ready'),
-                  icon: const Icon(Icons.delivery_dining_rounded),
-                  label: const Text(
-                    'Pedido listo · buscar repartidor',
-                  ),
-                ),
-              ],
-              if (owesDriver) ...[
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: busy ? null : _markDriverPaid,
-                  icon: const Icon(Icons.payments_outlined),
-                  label: const Text(
-                    'Confirmar pago al repartidor',
-                  ),
-                ),
-              ],
-              if (driverOwesMerchant) ...[
-                const SizedBox(height: 10),
-                OutlinedButton.icon(
-                  onPressed: busy
-                      ? null
-                      : () => _settle(
-                            'driver_owes_merchant',
-                            'Repartidor → comercio',
-                          ),
-                  icon: const Icon(Icons.storefront_rounded),
-                  label: const Text(
-                    'Confirmar depósito del repartidor al comercio',
-                  ),
-                ),
-              ],
-              const SizedBox(height: 18),
               const Text(
                 'Chat con el cliente',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w900,
-                ),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
               ),
               const SizedBox(height: 8),
+              if (messages.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'Aún no hay mensajes.',
+                    style: TextStyle(color: ExpressColors.textMuted),
+                  ),
+                ),
               ...messages.map(
                 (row) => Card(
+                  elevation: 0,
+                  color: ExpressColors.ground,
                   child: ListTile(
                     leading: Icon(
                       row['sender_role'] == 'customer'
@@ -1258,9 +1480,11 @@ class _MarketplaceMerchantOrderPageState
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(row['message_type']?.toString() ?? 'mensaje'),
-                        if ((row['attachment_url']?.toString() ?? '').isNotEmpty)
+                        if ((row['attachment_url']?.toString() ?? '')
+                            .isNotEmpty)
                           MarketplaceChatAttachment(
-                            objectPath: row['attachment_url'].toString()),
+                            objectPath: row['attachment_url'].toString(),
+                          ),
                       ],
                     ),
                   ),
@@ -1270,13 +1494,16 @@ class _MarketplaceMerchantOrderPageState
                 OutlinedButton.icon(
                   onPressed: busy ? null : _sendBankDetails,
                   icon: const Icon(Icons.account_balance_outlined),
-                  label: const Text('Enviar datos bancarios escritos en el chat'),
+                  label: const Text(
+                    'Enviar datos bancarios escritos en el chat',
+                  ),
                 ),
               OutlinedButton.icon(
                 onPressed: busy ? null : _sendChatImage,
                 icon: const Icon(Icons.add_photo_alternate_outlined),
                 label: const Text('Adjuntar imagen al chat'),
               ),
+              const SizedBox(height: 8),
               TextField(
                 controller: message,
                 decoration: InputDecoration(
@@ -1291,6 +1518,72 @@ class _MarketplaceMerchantOrderPageState
                 ),
               ),
             ],
+          ),
+        );
+
+        return framed(
+          LayoutBuilder(
+            builder: (context, c) {
+              final twoCols = c.maxWidth >= 640;
+              final footerNarrow = c.maxWidth < 560;
+              return Column(
+                children: [
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.all(18),
+                      children: [
+                        headerCard,
+                        const SizedBox(height: 12),
+                        productsCard,
+                        const SizedBox(height: 12),
+                        if (twoCols)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(child: deliveryCard),
+                              const SizedBox(width: 12),
+                              Expanded(child: moneyCard),
+                            ],
+                          )
+                        else ...[
+                          deliveryCard,
+                          const SizedBox(height: 12),
+                          moneyCard,
+                        ],
+                        const SizedBox(height: 12),
+                        chatCard,
+                      ],
+                    ),
+                  ),
+                  if (actions.isNotEmpty)
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.fromLTRB(18, 12, 18, 14),
+                      decoration: const BoxDecoration(
+                        color: ExpressColors.surface,
+                        border: Border(
+                          top: BorderSide(color: ExpressColors.border),
+                        ),
+                      ),
+                      child: footerNarrow
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                for (var i = 0; i < actions.length; i++) ...[
+                                  if (i > 0) const SizedBox(height: 8),
+                                  actions[i],
+                                ],
+                              ],
+                            )
+                          : Wrap(
+                              spacing: 10,
+                              runSpacing: 10,
+                              children: actions,
+                            ),
+                    ),
+                ],
+              );
+            },
           ),
         );
       },

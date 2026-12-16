@@ -10,6 +10,7 @@ import 'core/supabase_client.dart';
 import 'design/express_tokens.dart';
 import 'map_provider.dart';
 import 'money_format.dart';
+import 'restaurant_ui.dart';
 
 Future<dynamic> _rpc(String fn, Map<String, dynamic> params) => supabase.rpc(
       fn,
@@ -28,8 +29,12 @@ class RestaurantCourierPage extends StatefulWidget {
     required this.merchantId,
     this.onSent,
     this.debugProfile,
+    this.debugQuote,
   });
   final String merchantId;
+
+  /// Solo capturas de diseño: ruta y tarifa de ejemplo ({km, min, fee}).
+  final Map<String, dynamic>? debugQuote;
 
   /// Se llama al enviar una solicitud, para llevar al restaurante a «Mis solicitudes».
   final VoidCallback? onSent;
@@ -101,6 +106,7 @@ class _RestaurantCourierPageState extends State<RestaurantCourierPage> {
       profile: p,
       onSent: widget.onSent ?? () {},
       placeholderMap: widget.debugProfile != null,
+      debugQuote: widget.debugQuote,
     );
   }
 }
@@ -111,7 +117,9 @@ class _CourierForm extends StatefulWidget {
     required this.profile,
     required this.onSent,
     this.placeholderMap = false,
+    this.debugQuote,
   });
+  final Map<String, dynamic>? debugQuote;
   final String merchantId;
   final Map<String, dynamic> profile;
   final VoidCallback onSent;
@@ -164,6 +172,13 @@ class _CourierFormState extends State<_CourierForm> {
   void initState() {
     super.initState();
     _customerPhone.text = _country == 'cl' ? '+56 ' : '+591 ';
+    final q = widget.debugQuote;
+    if (widget.placeholderMap && q != null) {
+      _destination = _origin;
+      _km = (q['km'] as num).toDouble();
+      _minutes = (q['min'] as num).toDouble();
+      _fee = (q['fee'] as num).toDouble();
+    }
     _loadSenderPhone();
   }
 
@@ -364,260 +379,170 @@ class _CourierFormState extends State<_CourierForm> {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
   }
 
-  Widget _section(String title, List<Widget> children) => Container(
-        width: double.infinity,
+  Widget _step(int n, String title, List<Widget> children, {String? sub}) => RCard(
         margin: const EdgeInsets.only(bottom: 14),
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          color: ExpressColors.surface,
-          border: Border.all(color: ExpressColors.border),
-          borderRadius: BorderRadius.circular(ExpressRadii.card),
-        ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(title,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 12),
+          Row(children: [
+            Container(
+              width: 28,
+              height: 28,
+              alignment: Alignment.center,
+              decoration: const BoxDecoration(color: ExpressColors.blueInk, shape: BoxShape.circle),
+              child: Text('$n',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.w900, fontSize: 14, color: RUi.blue)),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(title,
+                  style: const TextStyle(
+                      fontSize: 17, fontWeight: FontWeight.w900, color: ExpressColors.text)),
+            ),
+          ]),
+          if (sub != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 6, left: 38),
+              child: Text(sub,
+                  style: const TextStyle(fontSize: 13, color: ExpressColors.textMuted)),
+            ),
+          const SizedBox(height: 14),
           ...children,
         ]),
       );
 
-  Widget _summary() {
+  Widget _mapBox(double height) => SizedBox(
+        height: height,
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(RUi.radius),
+          child: widget.placeholderMap
+              ? Container(
+                  color: ExpressColors.raised,
+                  alignment: Alignment.center,
+                  child: const Icon(Icons.map_outlined,
+                      size: 40, color: ExpressColors.textFaint),
+                )
+              : FlutterMap(
+                  mapController: _map,
+                  options: MapOptions(
+                    initialCenter: _origin,
+                    initialZoom: 15,
+                    onTap: (_, point) => _setDestination(point),
+                  ),
+                  children: [
+                    const ExpressBaseTileLayer(),
+                    if (_route.length > 1)
+                      PolylineLayer(polylines: [
+                        Polyline(points: _route, strokeWidth: 5, color: ExpressColors.blue),
+                      ]),
+                    MarkerLayer(markers: [
+                      Marker(
+                        point: _origin,
+                        width: 44,
+                        height: 44,
+                        child: const Icon(Icons.storefront_rounded,
+                            size: 34, color: ExpressColors.blue),
+                      ),
+                      if (_destination != null)
+                        Marker(
+                          point: _destination!,
+                          width: 44,
+                          height: 52,
+                          alignment: Alignment.topCenter,
+                          child: const Icon(Icons.location_pin,
+                              size: 44, color: ExpressColors.coral),
+                        ),
+                    ]),
+                  ],
+                ),
+        ),
+      );
+
+  Widget _kv(String k, String v, {bool big = false}) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
+          Expanded(
+              child: Text(k,
+                  style: const TextStyle(fontSize: 14, color: ExpressColors.textMuted))),
+          Text(v,
+              style: TextStyle(
+                  fontSize: big ? 24 : 15,
+                  fontWeight: FontWeight.w900,
+                  color: ExpressColors.text)),
+        ]),
+      );
+
+  /// Resumen: mapa (solo pantalla ancha), distancia, costo y botón grande.
+  Widget _summaryCard({required bool withMap}) {
     final fee = _fee;
+    Widget body;
     if (_routing) {
-      return const Row(children: [
+      body = const Row(children: [
         SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)),
         SizedBox(width: 10),
-        Text('Calculando la ruta y la tarifa…'),
+        Expanded(child: Text('Calculando la ruta y la tarifa…')),
+      ]);
+    } else if (_quoteError != null) {
+      body = Text(_quoteError!, style: const TextStyle(color: ExpressColors.coral));
+    } else if (fee == null) {
+      body = const Text('Elige la dirección de entrega para ver la ruta y el delivery.',
+          style: TextStyle(color: ExpressColors.textMuted));
+    } else {
+      final collect = _num(_collect) ?? 0;
+      final breakdown = courierCollectBreakdown(
+          order: collect, fee: fee, paysWith: _payment == 'cash' ? _num(_changeFor) : null);
+      final notes = <String>[
+        if (_serviceType == 'collect' && collect > 0) ...[
+          'Total que cobra el repartidor al cliente: ${expressMoney(breakdown.total, _currency)} (pedido ${expressMoney(collect, _currency)} + delivery ${expressMoney(fee, _currency)}).',
+          'El repartidor te paga el pedido (${expressMoney(collect, _currency)}) al retirar y se queda con el delivery.',
+          if (breakdown.change != null)
+            'Vuelto que lleva para el cliente: ${expressMoney(breakdown.change!, _currency)}.'
+          else if (!breakdown.enough)
+            'El monto con el que paga el cliente no alcanza para el total.',
+        ] else if (_serviceType == 'deliver_only') ...[
+          'Tú le pagas el delivery (${expressMoney(fee, _currency)}) al repartidor cuando retire el pedido.',
+          'No se cobra nada al cliente: ya pagó al local.',
+        ],
+      ];
+      body = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _kv('Distancia', '${_km!.toStringAsFixed(1)} km · ${_minutes!.round()} min'),
+        _kv('Costo del envío', expressMoney(fee, _currency), big: true),
+        if (_flat)
+          const Text('Tarifa fija de tu restaurante',
+              style: TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
+        if (notes.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+                color: ExpressColors.raised, borderRadius: BorderRadius.circular(12)),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              for (final l in notes)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Text(l,
+                      style: const TextStyle(fontSize: 12.5, color: ExpressColors.textSoft)),
+                ),
+            ]),
+          ),
+        ],
       ]);
     }
-    if (_quoteError != null) {
-      return Text(_quoteError!, style: const TextStyle(color: ExpressColors.coral));
-    }
-    if (fee == null) {
-      return const Text('Elige la dirección de entrega para ver la ruta y el delivery.',
-          style: TextStyle(color: ExpressColors.textMuted));
-    }
-    final collect = _num(_collect) ?? 0;
-    final breakdown = courierCollectBreakdown(
-        order: collect, fee: fee, paysWith: _payment == 'cash' ? _num(_changeFor) : null);
-    final lines = <String>[
-      'Distancia: ${_km!.toStringAsFixed(1)} km · ${_minutes!.round()} min',
-      'Delivery: ${expressMoney(fee, _currency)}${_flat ? ' (tarifa fija de tu restaurante)' : ''}',
-      if (_serviceType == 'collect' && collect > 0) ...[
-        'Total que cobra el repartidor al cliente: ${expressMoney(breakdown.total, _currency)} (pedido ${expressMoney(collect, _currency)} + delivery ${expressMoney(fee, _currency)}).',
-        'El repartidor te paga el pedido (${expressMoney(collect, _currency)}) al retirar y se queda con el delivery.',
-        if (breakdown.change != null)
-          'Vuelto que lleva para el cliente: ${expressMoney(breakdown.change!, _currency)}.'
-        else if (!breakdown.enough)
-          'El monto con el que paga el cliente no alcanza para el total.',
-      ] else if (_serviceType == 'deliver_only') ...[
-        'Tú le pagas el delivery (${expressMoney(fee, _currency)}) al repartidor cuando retire el pedido.',
-        'No se cobra nada al cliente: ya pagó al local.',
-      ],
-    ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      for (final l in lines)
-        Padding(padding: const EdgeInsets.symmetric(vertical: 2), child: Text(l)),
-    ]);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(padding: const EdgeInsets.all(20), children: [
-      Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
+    return RCard(
+      padding: EdgeInsets.zero,
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (withMap) _mapBox(230),
+        Padding(
+          padding: const EdgeInsets.all(18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Solicitar repartidor',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-            const Padding(
-              padding: EdgeInsets.only(top: 4, bottom: 14),
-              child: Text(
-                  'Para pedidos de clientes que te escriben o llaman. Express conecta a tu restaurante con un repartidor; el pago se hace entre ustedes.',
-                  style: TextStyle(color: ExpressColors.textMuted)),
-            ),
-            _section('Cliente', [
-              TextField(
-                controller: _customerPhone,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(labelText: 'Teléfono del cliente'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _customerName,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Nombre del cliente *'),
-              ),
-            ]),
-            _section('Entrega', [
-              TextField(
-                controller: _address,
-                onChanged: _onAddressChanged,
-                decoration: const InputDecoration(
-                    labelText: 'Dirección de entrega *',
-                    prefixIcon: Icon(Icons.search),
-                    helperText: 'Escribe la dirección o toca el mapa para marcar el punto.'),
-              ),
-              if (_searching || _searchNote != null)
-                Padding(
-                  padding: const EdgeInsets.only(left: 4, top: 6),
-                  child: Row(children: [
-                    if (_searching)
-                      const SizedBox(
-                          width: 14,
-                          height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2)),
-                    if (_searching) const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                          _searching ? 'Buscando direcciones…' : _searchNote!,
-                          style: const TextStyle(
-                              fontSize: 12.5, color: ExpressColors.textMuted)),
-                    ),
-                  ]),
-                ),
-              for (final s in _suggestions)
-                ListTile(
-                  dense: true,
-                  leading: const Icon(Icons.place_outlined),
-                  title: Text(s.label, maxLines: 2, overflow: TextOverflow.ellipsis),
-                  onTap: () =>
-                      _setDestination(LatLng(s.latitude, s.longitude), label: s.label),
-                ),
-              const SizedBox(height: 10),
-              SizedBox(
-                height: 320,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(ExpressRadii.card),
-                  child: widget.placeholderMap
-                      ? Container(
-                          color: ExpressColors.raised,
-                          alignment: Alignment.center,
-                          child: const Text('Mapa'),
-                        )
-                      : FlutterMap(
-                    mapController: _map,
-                    options: MapOptions(
-                      initialCenter: _origin,
-                      initialZoom: 15,
-                      onTap: (_, point) => _setDestination(point),
-                    ),
-                    children: [
-                      const ExpressBaseTileLayer(),
-                      if (_route.length > 1)
-                        PolylineLayer(polylines: [
-                          Polyline(
-                              points: _route,
-                              strokeWidth: 5,
-                              color: ExpressColors.blue),
-                        ]),
-                      MarkerLayer(markers: [
-                        Marker(
-                          point: _origin,
-                          width: 44,
-                          height: 44,
-                          child: const Icon(Icons.storefront_rounded,
-                              size: 34, color: ExpressColors.blue),
-                        ),
-                        if (_destination != null)
-                          Marker(
-                            point: _destination!,
-                            width: 44,
-                            height: 52,
-                            alignment: Alignment.topCenter,
-                            child: const Icon(Icons.location_pin,
-                                size: 44, color: ExpressColors.coral),
-                          ),
-                      ]),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              _summary(),
-            ]),
-            _section('Tipo de servicio', [
-              SegmentedButton<String>(
-                segments: const [
-                  ButtonSegment(value: 'collect', label: Text('Entregar y cobrar')),
-                  ButtonSegment(value: 'deliver_only', label: Text('Solo entregar')),
-                ],
-                selected: {_serviceType},
-                onSelectionChanged: (v) => setState(() => _serviceType = v.first),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                  _serviceType == 'collect'
-                      ? 'Pedido contra entrega: escribe el monto del pedido. El repartidor cobra al cliente el pedido más el delivery, te paga el pedido al retirar y se queda con el delivery.'
-                      : 'El cliente ya pagó al local. Tú le pagas el delivery al repartidor cuando retire el pedido; no se cobra nada al cliente.',
-                  style: const TextStyle(color: ExpressColors.textMuted, fontSize: 13)),
-              if (_serviceType == 'collect') ...[
-                const SizedBox(height: 12),
-                TextField(
-                  controller: _collect,
-                  keyboardType: TextInputType.number,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                      labelText: 'Monto del pedido a cobrar ($_currency) *',
-                      helperText: 'No incluyas el delivery: se suma solo.'),
-                ),
-                const SizedBox(height: 12),
-                Wrap(spacing: 8, children: [
-                  for (final (key, label) in [
-                    ('cash', 'Efectivo'),
-                    ('card', 'Tarjeta'),
-                    ('other', 'Otro / billetera'),
-                  ])
-                    ChoiceChip(
-                      label: Text(label),
-                      selected: _payment == key,
-                      onSelected: (_) => setState(() => _payment = key),
-                    ),
-                ]),
-                if (_payment == 'cash') ...[
-                  const SizedBox(height: 12),
-                  TextField(
-                    controller: _changeFor,
-                    keyboardType: TextInputType.number,
-                    onChanged: (_) => setState(() {}),
-                    decoration: InputDecoration(
-                        labelText: 'Con cuánto paga el cliente ($_currency, opcional)',
-                        helperText: 'Debe cubrir pedido + delivery. Para que el repartidor lleve el vuelto.'),
-                  ),
-                ],
-              ],
-            ]),
-            _section('Preparación e instrucciones', [
-              DropdownButtonFormField<int>(
-                initialValue: _prep,
-                decoration: const InputDecoration(labelText: 'Tiempo de preparación'),
-                items: [
-                  for (final m in [0, 5, 10, 15, 20, 30, 45, 60])
-                    DropdownMenuItem(
-                        value: m, child: Text(m == 0 ? 'Listo ahora' : '$m min')),
-                ],
-                onChanged: (v) => setState(() => _prep = v ?? 15),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _senderPhone,
-                keyboardType: TextInputType.phone,
-                decoration: const InputDecoration(
-                    labelText: 'Teléfono del restaurante *',
-                    helperText: 'El repartidor lo usa para contactarte.'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _notes,
-                maxLines: 3,
-                maxLength: 400,
-                decoration: const InputDecoration(
-                    labelText: 'Nota para el repartidor (opcional)',
-                    hintText: 'Referencias, piso, color del portón, mesa…'),
-              ),
-            ]),
-            Align(
-              alignment: Alignment.centerRight,
+            const Text('Resumen',
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+            const SizedBox(height: 10),
+            body,
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              height: 52,
               child: FilledButton.icon(
                 onPressed: (_sending || _routing) ? null : _submit,
                 icon: _sending
@@ -626,14 +551,240 @@ class _CourierFormState extends State<_CourierForm> {
                         height: 16,
                         child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.delivery_dining_rounded),
-                label: const Text('Solicitar repartidor'),
+                label: const Text('Pedir repartidor',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
               ),
             ),
           ]),
         ),
-      ),
-    ]);
+      ]),
+    );
   }
+
+  Widget _formSteps({required bool withMap}) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _step(1, '¿A dónde lo llevamos?', [
+          TextField(
+            controller: _address,
+            onChanged: _onAddressChanged,
+            decoration: const InputDecoration(
+                labelText: 'Dirección de entrega *',
+                prefixIcon: Icon(Icons.place_outlined),
+                helperText: 'Escribe la dirección o toca el mapa para marcar el punto.'),
+          ),
+          if (_searching || _searchNote != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 4, top: 6),
+              child: Row(children: [
+                if (_searching)
+                  const SizedBox(
+                      width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2)),
+                if (_searching) const SizedBox(width: 8),
+                Expanded(
+                  child: Text(_searching ? 'Buscando direcciones…' : _searchNote!,
+                      style: const TextStyle(fontSize: 12.5, color: ExpressColors.textMuted)),
+                ),
+              ]),
+            ),
+          for (final s in _suggestions)
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.place_outlined),
+              title: Text(s.label, maxLines: 2, overflow: TextOverflow.ellipsis),
+              onTap: () => _setDestination(LatLng(s.latitude, s.longitude), label: s.label),
+            ),
+          if (!withMap) ...[
+            const SizedBox(height: 10),
+            _mapBox(260),
+          ],
+        ]),
+        _step(2, 'Datos del cliente', [
+          LayoutBuilder(builder: (context, c) {
+            final phone = TextField(
+              controller: _customerPhone,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                  labelText: 'Teléfono del cliente',
+                  prefixIcon: Icon(Icons.phone_outlined)),
+            );
+            final name = TextField(
+              controller: _customerName,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                  labelText: 'Nombre del cliente *',
+                  prefixIcon: Icon(Icons.person_outline)),
+            );
+            if (c.maxWidth < 460) {
+              return Column(children: [name, const SizedBox(height: 12), phone]);
+            }
+            return Row(children: [
+              Expanded(child: name),
+              const SizedBox(width: 12),
+              Expanded(child: phone),
+            ]);
+          }),
+        ]),
+        _step(3, '¿El repartidor cobra al cliente?', [
+          LayoutBuilder(builder: (context, c) {
+            final yes = _Choice(
+              icon: Icons.payments_outlined,
+              title: 'Sí, entregar y cobrar',
+              sub: 'Cobra pedido + delivery',
+              selected: _serviceType == 'collect',
+              onTap: () => setState(() => _serviceType = 'collect'),
+            );
+            final no = _Choice(
+              icon: Icons.check_circle_outline,
+              title: 'No, ya está pagado',
+              sub: 'Solo entregar',
+              selected: _serviceType == 'deliver_only',
+              onTap: () => setState(() => _serviceType = 'deliver_only'),
+            );
+            if (c.maxWidth < 420) {
+              return Column(children: [yes, const SizedBox(height: 10), no]);
+            }
+            return Row(children: [
+              Expanded(child: yes),
+              const SizedBox(width: 12),
+              Expanded(child: no),
+            ]);
+          }),
+          const SizedBox(height: 10),
+          Text(
+              _serviceType == 'collect'
+                  ? 'Pedido contra entrega: escribe el monto del pedido. El repartidor cobra al cliente el pedido más el delivery, te paga el pedido al retirar y se queda con el delivery.'
+                  : 'El cliente ya pagó al local. Tú le pagas el delivery al repartidor cuando retire el pedido; no se cobra nada al cliente.',
+              style: const TextStyle(color: ExpressColors.textMuted, fontSize: 13)),
+          if (_serviceType == 'collect') ...[
+            const SizedBox(height: 14),
+            TextField(
+              controller: _collect,
+              keyboardType: TextInputType.number,
+              onChanged: (_) => setState(() {}),
+              decoration: InputDecoration(
+                  labelText: 'Monto del pedido a cobrar ($_currency) *',
+                  helperText: 'No incluyas el delivery: se suma solo.'),
+            ),
+            const SizedBox(height: 12),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final (key, label) in [
+                ('cash', 'Efectivo'),
+                ('card', 'Tarjeta'),
+                ('other', 'Otro / billetera'),
+              ])
+                RFilterPill(label,
+                    selected: _payment == key,
+                    onTap: () => setState(() => _payment = key)),
+            ]),
+            if (_payment == 'cash') ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _changeFor,
+                keyboardType: TextInputType.number,
+                onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                    labelText: 'Con cuánto paga el cliente ($_currency, opcional)',
+                    helperText:
+                        'Debe cubrir pedido + delivery. Para que el repartidor lleve el vuelto.'),
+              ),
+            ],
+          ],
+        ]),
+        _step(4, '¿En cuánto está listo?', [
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final m in [0, 5, 10, 15, 20, 30, 45, 60])
+              RFilterPill(m == 0 ? 'Listo ahora' : '$m min',
+                  selected: _prep == m, onTap: () => setState(() => _prep = m)),
+          ]),
+        ]),
+        _step(5, 'Contacto y nota', [
+          TextField(
+            controller: _senderPhone,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(
+                labelText: 'Teléfono del restaurante *',
+                prefixIcon: Icon(Icons.storefront_outlined),
+                helperText: 'El repartidor lo usa para contactarte.'),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _notes,
+            maxLines: 3,
+            maxLength: 400,
+            decoration: const InputDecoration(
+                labelText: 'Nota para el repartidor (opcional)',
+                hintText: 'Referencias, piso, color del portón, mesa…'),
+          ),
+        ]),
+      ]);
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, c) {
+      final wide = c.maxWidth >= 900;
+      return RPage(maxWidth: 1180, children: [
+        const RSectionTitle('Solicitar repartidor',
+            sub:
+                'Para pedidos de clientes que te escriben o llaman. Express conecta a tu restaurante con un repartidor; el pago se hace entre ustedes.'),
+        if (wide)
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: _formSteps(withMap: true)),
+            const SizedBox(width: 18),
+            SizedBox(width: 360, child: _summaryCard(withMap: true)),
+          ])
+        else ...[
+          _formSteps(withMap: false),
+          _summaryCard(withMap: false),
+        ],
+      ]);
+    });
+  }
+}
+
+/// Opción seleccionable en forma de tarjeta.
+class _Choice extends StatelessWidget {
+  const _Choice({
+    required this.icon,
+    required this.title,
+    required this.sub,
+    required this.selected,
+    required this.onTap,
+  });
+  final IconData icon;
+  final String title;
+  final String sub;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: selected ? ExpressColors.blueInk : ExpressColors.surface,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(
+              color: selected ? RUi.blue : ExpressColors.border, width: selected ? 2 : 1),
+          borderRadius: BorderRadius.circular(RUi.radius),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(RUi.radius),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(children: [
+              Icon(icon, color: selected ? RUi.blue : ExpressColors.textMuted),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title,
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                  const SizedBox(height: 2),
+                  Text(sub,
+                      style: const TextStyle(fontSize: 12.5, color: ExpressColors.textMuted)),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      );
 }
 
 /// Cobro «entregar y cobrar»: el cliente paga el pedido MÁS el delivery. Si paga con un monto
@@ -811,9 +962,11 @@ class _CourierRequestsState extends State<_CourierRequests> {
       return Center(child: Text(_error!));
     }
     if (rows.isEmpty) {
-      return const Center(
-          child: Text('Todavía no has solicitado repartidores.',
-              style: TextStyle(color: ExpressColors.textMuted)));
+      return const RPage(maxWidth: 1180, children: [
+        REmpty(
+            icon: Icons.delivery_dining_rounded,
+            title: 'Todavía no has solicitado repartidores.'),
+      ]);
     }
     int count(CourierRequestFilter f) => f == CourierRequestFilter.all
         ? rows.length
@@ -821,90 +974,131 @@ class _CourierRequestsState extends State<_CourierRequests> {
     final shown = _filter == CourierRequestFilter.all
         ? rows
         : rows.where((r) => courierRequestBucket(r) == _filter).toList();
-    return ListView(padding: const EdgeInsets.all(20), children: [
-      Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 760),
-          child: Column(children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 14),
-                child: Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final f in CourierRequestFilter.values)
-                    if (f == CourierRequestFilter.all ||
-                        f == CourierRequestFilter.active ||
-                        f == CourierRequestFilter.done ||
-                        f == CourierRequestFilter.cancelled ||
-                        count(f) > 0)
-                      ChoiceChip(
-                        label: Text('${f.label} (${count(f)})'),
-                        selected: _filter == f,
-                        onSelected: (_) => setState(() => _filter = f),
-                      ),
-                ]),
-              ),
-            ),
-            if (shown.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 40),
-                child: Text(
-                    _filter == CourierRequestFilter.active
-                        ? 'No tienes solicitudes en proceso.'
-                        : 'No hay solicitudes con este estado.',
-                    style: const TextStyle(color: ExpressColors.textMuted)),
-              ),
-            for (final r in shown)
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: ExpressColors.surface,
-                  border: Border.all(color: ExpressColors.border),
-                  borderRadius: BorderRadius.circular(ExpressRadii.card),
-                ),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Expanded(
-                      child: Text(r['customer_name']?.toString() ?? '',
-                          style: const TextStyle(
-                              fontWeight: FontWeight.w800, fontSize: 15)),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                      decoration: BoxDecoration(
-                        color: _color(r).withValues(alpha: .12),
-                        borderRadius: BorderRadius.circular(ExpressRadii.pill),
-                      ),
-                      child: Text(_label(r),
-                          style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: _color(r))),
-                    ),
-                  ]),
-                  const SizedBox(height: 6),
-                  Text(r['destination_address']?.toString() ?? '',
-                      style: const TextStyle(color: ExpressColors.textSoft)),
-                  const SizedBox(height: 6),
-                  Text(
-                      '${r['service_type'] == 'collect' ? 'Entregar y cobrar ${expressMoney((num.tryParse('${r['collect_amount']}') ?? 0) + (num.tryParse('${r['delivery_fee']}') ?? 0), r['currency'])}' : 'Solo entregar · sin cobro al cliente'}'
-                      ' · Delivery ${expressMoney(r['delivery_fee'], r['currency'])}'
-                      ' · ${(r['created_at']?.toString() ?? '').replaceFirst('T', ' ').split('.').first}',
-                      style: const TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
-                  if (r['status'] == 'searching' || r['status'] == 'offers_received')
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton(
-                          onPressed: () => _cancel(r),
-                          child: const Text('Cancelar solicitud')),
-                    ),
-                ]),
-              ),
-          ]),
-        ),
+    return RPage(maxWidth: 1180, children: [
+      const RSectionTitle('Mis solicitudes',
+          sub: 'Repartidores que pediste y en qué estado están.'),
+      Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Wrap(spacing: 8, runSpacing: 8, children: [
+          for (final f in CourierRequestFilter.values)
+            if (f == CourierRequestFilter.all ||
+                f == CourierRequestFilter.active ||
+                f == CourierRequestFilter.done ||
+                f == CourierRequestFilter.cancelled ||
+                count(f) > 0)
+              RFilterPill('${f.label} (${count(f)})',
+                  selected: _filter == f, onTap: () => setState(() => _filter = f)),
+        ]),
       ),
+      if (shown.isEmpty)
+        REmpty(
+            icon: Icons.inbox_outlined,
+            title: _filter == CourierRequestFilter.active
+                ? 'No tienes solicitudes en proceso.'
+                : 'No hay solicitudes con este estado.'),
+      RGrid(minWidth: 420, children: [for (final r in shown) _card(r)]),
     ]);
+  }
+
+  Widget _card(Map<String, dynamic> r) {
+    final color = _color(r);
+    final collects = r['service_type'] == 'collect';
+    final fee = num.tryParse('${r['delivery_fee']}') ?? 0;
+    final total = (num.tryParse('${r['collect_amount']}') ?? 0) + fee;
+    final when = (r['created_at']?.toString() ?? '').replaceFirst('T', ' ').split('.').first;
+    return Container(
+      decoration: RUi.card(),
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Container(width: 5, color: color),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(
+                    child: Text(r['customer_name']?.toString() ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                  ),
+                ]),
+                const SizedBox(height: 6),
+                Align(
+                    alignment: Alignment.centerLeft,
+                    child: _Pill(_label(r), color: color)),
+                const SizedBox(height: 8),
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Icon(Icons.place_outlined, size: 16, color: ExpressColors.textMuted),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(r['destination_address']?.toString() ?? '',
+                        style: const TextStyle(color: ExpressColors.textSoft)),
+                  ),
+                ]),
+                const SizedBox(height: 10),
+                Wrap(spacing: 8, runSpacing: 6, children: [
+                  _Pill(
+                      collects
+                          ? 'Entregar y cobrar ${expressMoney(total, r['currency'])}'
+                          : 'Solo entregar · sin cobro al cliente',
+                      color: collects ? RUi.amber : null,
+                      icon: collects ? Icons.payments_outlined : Icons.check_circle_outline),
+                  _Pill('Delivery ${expressMoney(r['delivery_fee'], r['currency'])}',
+                      icon: Icons.delivery_dining_rounded),
+                ]),
+                const SizedBox(height: 8),
+                Row(children: [
+                  const Icon(Icons.schedule, size: 14, color: ExpressColors.textFaint),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(when,
+                        style: const TextStyle(
+                            fontSize: 12, color: ExpressColors.textMuted)),
+                  ),
+                  if (r['status'] == 'searching' || r['status'] == 'offers_received')
+                    TextButton(
+                        onPressed: () => _cancel(r),
+                        child: const Text('Cancelar solicitud')),
+                ]),
+              ]),
+            ),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Etiqueta redondeada que se recorta con puntos suspensivos si no cabe.
+class _Pill extends StatelessWidget {
+  const _Pill(this.text, {this.color, this.icon});
+  final String text;
+  final Color? color;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = color ?? ExpressColors.textSoft;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: color == null ? ExpressColors.raised : c.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(ExpressRadii.pill),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        if (icon != null) ...[
+          Icon(icon, size: 13, color: c),
+          const SizedBox(width: 4),
+        ],
+        Flexible(
+          child: Text(text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: c)),
+        ),
+      ]),
+    );
   }
 }
