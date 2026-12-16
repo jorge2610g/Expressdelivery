@@ -316,6 +316,131 @@ class ExpressService {
     });
   }
 
+  // ---- Editor de producto (mismo interruptor que Pagos) ----
+
+  /// Producto completo con grupos y opciones. Si el interruptor está apagado o
+  /// falla, devuelve `feature_enabled=false` y el portal usa el diálogo de siempre.
+  Future<Map<String, dynamic>> marketplaceProductEditorGet(
+      String merchantId, String? productId) async {
+    try {
+      final row = await supabase.rpc('marketplace_product_editor_get', params: {
+        'p_merchant_id': merchantId,
+        'p_product_id': productId,
+        'p_channel': runtimeChannel,
+      });
+      return _asRpcMap(row);
+    } catch (_) {
+      return <String, dynamic>{'feature_enabled': false};
+    }
+  }
+
+  Future<Map<String, dynamic>> marketplaceProductEditorSave({
+    required String merchantId,
+    String? productId,
+    required String categoryId,
+    required String name,
+    required String description,
+    required num price,
+    required bool active,
+    required String imageUrl,
+    required bool isFeatured,
+    num? promoPrice,
+    DateTime? promoStart,
+    DateTime? promoEnd,
+  }) async {
+    final row = await supabase.rpc('marketplace_product_editor_save', params: {
+      'p_merchant_id': merchantId,
+      'p_product_id': productId,
+      'p_category_id': categoryId,
+      'p_name': name,
+      'p_description': description,
+      'p_price': price,
+      'p_active': active,
+      'p_image_url': imageUrl,
+      'p_is_featured': isFeatured,
+      'p_promo_price': promoPrice,
+      'p_promo_start_at': promoStart?.toUtc().toIso8601String(),
+      'p_promo_end_at': promoEnd?.toUtc().toIso8601String(),
+      'p_channel': runtimeChannel,
+    });
+    return _asRpcMap(row);
+  }
+
+  /// Guarda el grupo con todas sus opciones. Devuelve la lista de grupos al día.
+  Future<Map<String, dynamic>> marketplaceProductEditorGroupUpsert({
+    required String merchantId,
+    required String productId,
+    String? groupId,
+    required String name,
+    required bool required,
+    required int min,
+    required int max,
+    required int free,
+    required bool active,
+    required List<Map<String, dynamic>> options,
+  }) async {
+    final row = await supabase
+        .rpc('marketplace_product_editor_group_upsert', params: {
+      'p_merchant_id': merchantId,
+      'p_product_id': productId,
+      'p_group_id': groupId,
+      'p_name': name,
+      'p_required': required,
+      'p_min': min,
+      'p_max': max,
+      'p_free': free,
+      'p_active': active,
+      'p_options': options,
+      'p_channel': runtimeChannel,
+    });
+    return _asRpcMap(row);
+  }
+
+  Future<Map<String, dynamic>> marketplaceProductEditorGroupDelete(
+      String merchantId, String groupId) async {
+    final row = await supabase
+        .rpc('marketplace_product_editor_group_delete', params: {
+      'p_merchant_id': merchantId,
+      'p_group_id': groupId,
+      'p_channel': runtimeChannel,
+    });
+    return _asRpcMap(row);
+  }
+
+  Future<Map<String, dynamic>> marketplaceProductEditorGroupsReorder(
+      String merchantId, String productId, List<String> groupIds) async {
+    final row = await supabase
+        .rpc('marketplace_product_editor_groups_reorder', params: {
+      'p_merchant_id': merchantId,
+      'p_product_id': productId,
+      'p_group_ids': groupIds,
+      'p_channel': runtimeChannel,
+    });
+    return _asRpcMap(row);
+  }
+
+  Future<void> marketplaceProductEditorSetRecommended(
+      String merchantId, String productId, List<String> ids) async {
+    await supabase.rpc('marketplace_product_editor_set_recommended', params: {
+      'p_merchant_id': merchantId,
+      'p_product_id': productId,
+      'p_recommended_ids': ids,
+      'p_channel': runtimeChannel,
+    });
+  }
+
+  /// Para el checkout antiguo: ¿algún producto exige elegir opciones?
+  /// Si la consulta falla devuelve false (se conserva el comportamiento anterior).
+  Future<bool> marketplaceProductsRequireOptions(List<String> productIds) async {
+    try {
+      final r = await supabase.rpc('marketplace_products_require_options',
+          params: {'p_product_ids': productIds});
+      return r == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<Map<String, dynamic>> marketplaceMerchantSendBankAccount({
     required String orderId,
     required String accountId,
