@@ -3,12 +3,16 @@ import 'friendly_app_error.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'money_format.dart';
+import 'design/express_tokens.dart';
 import 'restaurant_image_upload_field.dart';
+import 'restaurant_ui.dart';
 
 class MarketplaceMerchantCataloguePage extends StatefulWidget {
  const MarketplaceMerchantCataloguePage({super.key,required this.merchantId,
- required this.merchantName});
+ required this.merchantName,this.debugState});
  final String merchantId,merchantName;
+ /// Solo para capturas sin red.
+ final Map<String,dynamic>? debugState;
  @override State<MarketplaceMerchantCataloguePage> createState()=>
  _MarketplaceMerchantCataloguePageState();
 }
@@ -16,8 +20,11 @@ class _MarketplaceMerchantCataloguePageState
  extends State<MarketplaceMerchantCataloguePage> {
  late Future<Map<String,dynamic>> future;
  bool saving=false;
+ String _query='';
+ String _filter='all';
  @override void initState(){super.initState();_refresh();}
  void _refresh(){
+   if(widget.debugState!=null){future=Future.value(widget.debugState!);return;}
    future=()async{
      final raw=await supabase.rpc('marketplace_merchant_manage_state',params:{
        'p_merchant_id':widget.merchantId,
@@ -97,74 +104,197 @@ class _MarketplaceMerchantCataloguePageState
    }
    name.dispose();description.dispose();price.dispose();image.dispose();
  }
- @override Widget build(BuildContext context)=>Scaffold(
-   appBar:AppBar(title:const Text('Mi restaurante y productos'),
-     actions:[IconButton(onPressed:()=>setState(_refresh),
-       icon:const Icon(Icons.refresh))]),
-   body:FutureBuilder<Map<String,dynamic>>(future:future,
-     builder:(context,snapshot){
-       if(snapshot.connectionState!=ConnectionState.done)
-         return const Center(child:CircularProgressIndicator());
-       if(snapshot.hasError)return Center(child:Text(
-         friendlyActionError('No se pudo cargar el restaurante', snapshot.error)));
-       final data=snapshot.data??<String,dynamic>{};
-       final merchant=data['merchant'] is Map?Map<String,dynamic>.from(data['merchant']):{};
-       final stats=data['stats'] is Map?Map<String,dynamic>.from(data['stats']):{};
-       final role=data['role']?.toString()??'staff';
-       final canEdit=role=='owner'||role=='manager';
-       final products=(data['products'] is List ? data['products'] as List:[])
-         .whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList();
-       final currency=data['currency']?.toString()??'CLP';
-       final open=merchant['open_override']!=false;
-       return Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:950),
-         child:ListView(padding:const EdgeInsets.all(18),children:[
-           Text(widget.merchantName,
-             style:Theme.of(context).textTheme.headlineSmall),
-           const SizedBox(height:12),
-           Card(child:Padding(padding:const EdgeInsets.all(15),
-             child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-               Row(children:[
-                 Expanded(child:Text('Estado del restaurante',
-                   style:Theme.of(context).textTheme.titleMedium)),
-                 Chip(label:Text(open?'Abierto':'Cerrado')),
-               ]),
-               if(canEdit)SwitchListTile(
-                 value:open,onChanged:saving?null:_setOpen,
-                 title:const Text('Recibir nuevos pedidos'),
-                 subtitle:const Text('Recibirás nuevos pedidos cuando el servicio esté disponible.')),
-               const Divider(),
-               Wrap(spacing:16,runSpacing:10,children:[
-                 Text('Pedidos (30 días): ${stats['orders']??0}'),
-                 Text('Entregados: ${stats['delivered']??0}'),
-                 Text('Pendientes: ${stats['pending']??0}'),
-                 Text('Ventas de productos: ${expressMoney(stats['sales_products']??0,currency)}'),
-               ]),
-             ]))),
+
+ Future<void> _toggleActive(Map<String,dynamic> item,bool active)async{
+   if(saving)return;
+   setState(()=>saving=true);
+   try{
+     await supabase.rpc('marketplace_merchant_upsert_product',params:{
+       'p_merchant_id':widget.merchantId,
+       'p_product_id':item['id'],
+       'p_name':item['name']?.toString()??'',
+       'p_description':item['description']?.toString()??'',
+       'p_price':item['price']??0,
+       'p_active':active,
+       'p_image_url':item['image_url']?.toString()??'',
+       'p_channel':ExpressRuntimeChannel.name,
+     });
+     if(mounted)setState(_refresh);
+   }catch(e){if(mounted)ScaffoldMessenger.of(context).showSnackBar(
+     SnackBar(content:Text(friendlyActionError('No se pudo guardar el producto', e))));}
+   finally{if(mounted)setState(()=>saving=false);}
+ }
+
+ @override Widget build(BuildContext context){
+   final standalone=Navigator.of(context).canPop();
+   return Scaffold(
+     backgroundColor:ExpressColors.ground,
+     appBar:standalone?AppBar(title:const Text('Productos'),
+       actions:[IconButton(onPressed:()=>setState(_refresh),
+         icon:const Icon(Icons.refresh))]):null,
+     body:FutureBuilder<Map<String,dynamic>>(future:future,
+       builder:(context,snapshot){
+         if(snapshot.connectionState!=ConnectionState.done)
+           return const Center(child:CircularProgressIndicator());
+         if(snapshot.hasError)return Center(child:Text(
+           friendlyActionError('No se pudo cargar el restaurante', snapshot.error)));
+         final data=snapshot.data??<String,dynamic>{};
+         final merchant=data['merchant'] is Map?Map<String,dynamic>.from(data['merchant']):<String,dynamic>{};
+         final stats=data['stats'] is Map?Map<String,dynamic>.from(data['stats']):<String,dynamic>{};
+         final role=data['role']?.toString()??'staff';
+         final canEdit=role=='owner'||role=='manager';
+         final products=(data['products'] is List ? data['products'] as List:[])
+           .whereType<Map>().map((e)=>Map<String,dynamic>.from(e)).toList();
+         final currency=data['currency']?.toString()??'CLP';
+         final open=merchant['open_override']!=false;
+         final soldOut=products.where((p)=>p['active']==false).length;
+         final q=_query.trim().toLowerCase();
+         final shown=products.where((p){
+           if(_filter=='available'&&p['active']==false)return false;
+           if(_filter=='soldout'&&p['active']!=false)return false;
+           if(q.isNotEmpty&&!(p['name']?.toString().toLowerCase().contains(q)??false))return false;
+           return true;
+         }).toList();
+         return RPage(onRefresh:()async{setState(_refresh);},children:[
+           _header(canEdit,currency),
            const SizedBox(height:16),
-           Row(children:[
-             Expanded(child:Text('Productos',
-               style:Theme.of(context).textTheme.titleLarge)),
-             if(canEdit)FilledButton.icon(onPressed:saving?null:()=>_edit(null,currency),
-               icon:const Icon(Icons.add),label:const Text('Crear producto')),
-           ]),
-           const SizedBox(height:8),
-           if(products.isEmpty)const Card(child:Padding(
-             padding:EdgeInsets.all(20),child:Text('Aún no hay productos.'))),
-           for(final item in products)Card(child:ListTile(
-             leading:const CircleAvatar(child:Icon(Icons.fastfood_outlined)),
-             title:Text(item['name']?.toString()??'Producto'),
-             subtitle:Text('${expressMoney(item['price']??0,currency)} · '
-               '${item['active']==false?'Oculto':'Disponible'} · '
-               'Vendidos ${item['sold_count']??0}'),
-             trailing:canEdit?IconButton(
-               onPressed:()=>_edit(item,currency),
-               icon:const Icon(Icons.edit_outlined)):null,
-           )),
+           _statusCard(open,canEdit),
            const SizedBox(height:12),
+           _statsGrid(stats,currency),
+           const SizedBox(height:16),
+           _toolbar(products.length,products.length-soldOut,soldOut),
+           const SizedBox(height:14),
+           if(products.isEmpty)REmpty(
+             icon:Icons.restaurant_menu,title:'Aún no hay productos',
+             sub:canEdit?'Crea tu primer producto para empezar a vender.':null,
+             action:canEdit?FilledButton.icon(
+               onPressed:saving?null:()=>_edit(null,currency),
+               icon:const Icon(Icons.add),label:const Text('Nuevo producto')):null)
+           else if(shown.isEmpty)const REmpty(
+             icon:Icons.search_off,title:'Sin resultados',
+             sub:'Prueba con otro nombre o cambia el filtro.')
+           else LayoutBuilder(builder:(context,c)=>RGrid(
+             minWidth:c.maxWidth<600?160:240,
+             children:[for(final item in shown)_card(item,currency,canEdit)])),
+           const SizedBox(height:16),
            const Text('Desactivar un producto lo retira del catálogo sin '
              'borrar sus ventas ni el historial de pedidos.',
-             style:TextStyle(fontSize:12)),
-         ])));
-     }),
- );
+             style:TextStyle(fontSize:12,color:ExpressColors.textMuted)),
+         ]);
+       }),
+   );
+ }
+ Widget _header(bool canEdit,String currency)=>RSectionTitle(
+   widget.merchantName,sub:'Productos de tu menú',
+   trailing:canEdit?FilledButton.icon(
+     onPressed:saving?null:()=>_edit(null,currency),
+     icon:const Icon(Icons.add),label:const Text('Nuevo producto')):null);
+ Widget _statsGrid(Map<String,dynamic> stats,String currency)=>
+   RGrid(minWidth:150,children:[
+       RStat(label:'Pedidos',hint:'Últimos 30 días',value:'${stats['orders']??0}',
+         icon:Icons.receipt_long_outlined,color:RUi.blue),
+       RStat(label:'Entregados',value:'${stats['delivered']??0}',
+         icon:Icons.check_circle_outline,color:RUi.green),
+       RStat(label:'Pendientes',value:'${stats['pending']??0}',
+         icon:Icons.hourglass_bottom,color:RUi.amber),
+       RStat(label:'Ventas',hint:'De productos',
+         value:expressMoney(stats['sales_products']??0,currency),
+         icon:Icons.payments_outlined,color:RUi.purple),
+     ]);
+ Widget _statusCard(bool open,bool canEdit){
+   final color=open?RUi.green:RUi.red;
+   return RCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+     Row(children:[
+       Container(width:40,height:40,
+         decoration:BoxDecoration(color:color.withValues(alpha:.12),
+           borderRadius:BorderRadius.circular(12)),
+         child:Icon(open?Icons.storefront:Icons.store_mall_directory_outlined,color:color)),
+       const SizedBox(width:12),
+       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+         const Text('Estado del restaurante',style:TextStyle(
+           fontSize:15,fontWeight:FontWeight.w900,color:ExpressColors.text)),
+         const SizedBox(height:2),
+         RChip(open?'Abierto':'Cerrado',color:color),
+       ])),
+       if(canEdit)Switch(value:open,onChanged:saving?null:_setOpen),
+     ]),
+     if(canEdit)const Padding(padding:EdgeInsets.only(top:8),
+       child:Text('Recibir nuevos pedidos. Los recibirás cuando el servicio esté disponible.',
+         style:TextStyle(fontSize:12.5,color:ExpressColors.textMuted))),
+   ]));
+ }
+ Widget _toolbar(int all,int available,int soldOut){
+   final search=TextField(
+     onChanged:(v)=>setState(()=>_query=v),
+     decoration:InputDecoration(
+       hintText:'Buscar producto…',
+       prefixIcon:const Icon(Icons.search),
+       filled:true,fillColor:ExpressColors.surface,
+       contentPadding:const EdgeInsets.symmetric(vertical:0,horizontal:14),
+       border:OutlineInputBorder(borderRadius:BorderRadius.circular(ExpressRadii.pill),
+         borderSide:const BorderSide(color:ExpressColors.border)),
+       enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(ExpressRadii.pill),
+         borderSide:const BorderSide(color:ExpressColors.border)),
+     ));
+   final pills=Wrap(spacing:8,runSpacing:8,children:[
+     RFilterPill('Todos · $all',selected:_filter=='all',
+       onTap:()=>setState(()=>_filter='all')),
+     RFilterPill('Disponibles · $available',selected:_filter=='available',
+       onTap:()=>setState(()=>_filter='available')),
+     RFilterPill('Agotados · $soldOut',selected:_filter=='soldout',
+       onTap:()=>setState(()=>_filter='soldout')),
+   ]);
+   return LayoutBuilder(builder:(context,c){
+     if(c.maxWidth<700)return Column(crossAxisAlignment:CrossAxisAlignment.start,
+       children:[search,const SizedBox(height:10),pills]);
+     return Row(children:[Expanded(child:search),const SizedBox(width:14),pills]);
+   });
+ }
+ Widget _card(Map<String,dynamic> item,String currency,bool canEdit){
+   final active=item['active']!=false;
+   final img=item['image_url']?.toString().trim()??'';
+   final sold=(item['sold_count'] is num)?(item['sold_count'] as num).toInt():0;
+   final placeholder=Container(
+     decoration:const BoxDecoration(gradient:RUi.foodGradient),
+     child:const Center(child:Icon(Icons.restaurant,size:40,color:Color(0xFFC2763A))));
+   return Opacity(opacity:active?1:.6,child:Container(
+     decoration:RUi.card(),
+     clipBehavior:Clip.antiAlias,
+     child:InkWell(
+       onTap:canEdit?()=>_edit(item,currency):null,
+       child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+         AspectRatio(aspectRatio:16/10,child:Stack(fit:StackFit.expand,children:[
+           img.isEmpty?placeholder:Image.network(img,fit:BoxFit.cover,
+             errorBuilder:(_,__,___)=>placeholder),
+           if(!active)const Positioned(left:10,top:10,
+             child:RChip('Agotado',color:RUi.red,solid:true)),
+           if(canEdit)Positioned(right:8,top:8,child:Container(
+             width:32,height:32,
+             decoration:BoxDecoration(color:Colors.white.withValues(alpha:.92),
+               shape:BoxShape.circle),
+             child:const Icon(Icons.edit_outlined,size:17,
+               color:ExpressColors.textSoft))),
+         ])),
+         Padding(padding:const EdgeInsets.fromLTRB(12,10,12,10),
+           child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+             SizedBox(height:40,child:Text(item['name']?.toString()??'Producto',
+               maxLines:2,overflow:TextOverflow.ellipsis,
+               style:const TextStyle(fontSize:15,fontWeight:FontWeight.w800,
+                 height:1.3,color:ExpressColors.text))),
+             Text(sold>0?'$sold vendidos':(active?'Disponible':'No disponible'),
+               style:const TextStyle(fontSize:12,color:ExpressColors.textMuted)),
+             const SizedBox(height:6),
+             Row(children:[
+               Expanded(child:FittedBox(fit:BoxFit.scaleDown,
+                 alignment:Alignment.centerLeft,
+                 child:Text(expressMoney(item['price']??0,currency),
+                   style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,
+                     color:ExpressColors.text)))),
+               if(canEdit)Switch(value:active,
+                 activeThumbColor:Colors.white,activeTrackColor:RUi.green,
+                 onChanged:saving?null:(v)=>_toggleActive(item,v)),
+             ]),
+           ])),
+       ]))));
+ }
 }
