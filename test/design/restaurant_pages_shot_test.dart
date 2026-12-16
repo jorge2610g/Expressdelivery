@@ -124,7 +124,7 @@ void main() {
   ];
 
   final pages = <(String, Size, Widget Function())>[
-    ('perfil_escritorio', const Size(1280, 1200), () => RestaurantProfilePage(merchantId: 'm1', debugProfile: profile)),
+    ('perfil_escritorio', const Size(1280, 1700), () => RestaurantProfilePage(merchantId: 'm1', debugProfile: profile)),
     ('horarios_escritorio', const Size(1280, 800), () => RestaurantHoursPage(merchantId: 'm1', debugProfile: profile)),
     ('categorias_escritorio', const Size(1280, 800), () => RestaurantCategoriesPage(merchantId: 'm1', debugCategories: cats, debugProfile: profile)),
     ('reportes_escritorio', const Size(1280, 1000), () => RestaurantReportsPage(merchantId: 'm1', debugData: report, debugCurrency: 'BOB')),
