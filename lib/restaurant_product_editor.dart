@@ -185,7 +185,7 @@ class _RestaurantProductEditorPageState
           required: res['required'] as bool,
           min: res['min'] as int,
           max: res['max'] as int,
-          free: res['free'] as int,
+          free: _n(group?['free_select']).toInt(), // sin UI por ahora
           active: true,
           options: _l(res['options']),
         );
@@ -293,16 +293,20 @@ class _RestaurantProductEditorPageState
         child: Material(
           type: MaterialType.transparency,
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Expanded(
-              child: Text(title,
-                  style: const TextStyle(
-                      fontSize: 17,
-                      fontWeight: FontWeight.w900,
-                      color: ExpressColors.text)),
-            ),
-            if (trailing != null) trailing,
-          ]),
+          LayoutBuilder(builder: (context, c) {
+            final titleText = Text(title,
+                style: const TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w900,
+                    color: ExpressColors.text));
+            if (trailing == null) return titleText;
+            if (c.maxWidth < 520) {
+              return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [titleText, const SizedBox(height: 10), trailing]);
+            }
+            return Row(children: [Expanded(child: titleText), trailing]);
+          }),
           const SizedBox(height: 14),
           child,
         ])),
@@ -466,12 +470,7 @@ class _RestaurantProductEditorPageState
   Widget _groupTile(int index, Map<String, dynamic> g) {
     final req = g['required'] == true;
     final max = _n(g['max_select']).toInt();
-    final free = _n(g['free_select']).toInt();
-    final rule = max == 1 && req
-        ? 'Elige 1'
-        : free > 0
-            ? 'Hasta $max · ${free == 1 ? 'el 1.º gratis' : '$free gratis'}'
-            : 'Hasta $max';
+    final rule = max == 1 && req ? 'Elige 1' : 'Hasta $max';
     final options = _l(g['options']);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
@@ -657,7 +656,6 @@ class _RestaurantProductEditorPageState
 
   Widget _previewGroup(Map<String, dynamic> g) {
     final single = _n(g['max_select']) == 1;
-    final free = _n(g['free_select']).toInt();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Container(
         width: double.infinity,
@@ -696,11 +694,9 @@ class _RestaurantProductEditorPageState
               ),
             ),
             Text(
-              entry.key < free || _n(entry.value['price_delta']) == 0
-                  ? (entry.key < free ? 'Gratis' : '')
+              _n(entry.value['price_delta']) == 0
+                  ? ''
                   : '+${expressMoney(entry.value['price_delta'], _currency)}',
-              style: TextStyle(
-                  color: entry.key < free ? RUi.green : ExpressColors.text),
             ),
           ]),
         ),
@@ -708,7 +704,7 @@ class _RestaurantProductEditorPageState
   }
 }
 
-/// Diálogo «Grupo de opciones» (maqueta 2). Devuelve `{name, required, min, max, free,
+/// Diálogo «Grupo de opciones» (maqueta 2). Devuelve `{name, required, min, max,
 /// options:[{id?,name,price_delta,active}]}` o `{delete:true}`; no habla con el servidor.
 class RestaurantOptionGroupDialog extends StatefulWidget {
   const RestaurantOptionGroupDialog({
@@ -745,8 +741,6 @@ class _RestaurantOptionGroupDialogState
       text: '${widget.group == null ? 0 : _n(widget.group!['min_select']).toInt()}');
   late final TextEditingController _max = TextEditingController(
       text: '${widget.group == null ? 1 : _n(widget.group!['max_select']).toInt()}');
-  late final TextEditingController _free = TextEditingController(
-      text: '${_n(widget.group?['free_select']).toInt()}');
   late final List<_OptRow> _rows = [
     for (final o in _l(widget.group?['options']))
       _OptRow(
@@ -764,7 +758,6 @@ class _RestaurantOptionGroupDialogState
     _name.dispose();
     _min.dispose();
     _max.dispose();
-    _free.dispose();
     for (final r in _rows) {
       r.name.dispose();
       r.price.dispose();
@@ -779,15 +772,12 @@ class _RestaurantOptionGroupDialogState
     final max = _int(_max, 1);
     var min = _int(_min, 0);
     if (_required && min < 1) min = 1;
-    final free = _int(_free, 0);
     final rows = _rows.where((r) => r.name.text.trim().isNotEmpty).toList();
     String? err;
     if (_name.text.trim().isEmpty) {
       err = 'Escribe el nombre del grupo.';
     } else if (max < 1 || min > max) {
       err = 'El máximo debe ser al menos 1 y no menor que el mínimo.';
-    } else if (free < 0 || free > max) {
-      err = 'Los gratis no pueden superar el máximo.';
     } else if (rows.isEmpty) {
       err = 'Agrega al menos una opción.';
     } else if (rows.where((r) => r.active).length < min) {
@@ -805,7 +795,6 @@ class _RestaurantOptionGroupDialogState
       'required': _required,
       'min': min,
       'max': max,
-      'free': free,
       'options': [
         for (final r in rows)
           {
@@ -821,14 +810,8 @@ class _RestaurantOptionGroupDialogState
   @override
   Widget build(BuildContext context) {
     final max = _int(_max, 1);
-    final free = _int(_free, 0);
     final help = StringBuffer(
-        'El cliente podrá elegir hasta $max ${_name.text.trim().isEmpty ? 'opciones' : _name.text.trim().toLowerCase()}.');
-    if (free > 0) {
-      help.write(free == 1
-          ? ' El primero no se cobra.'
-          : ' Los primeros $free no se cobran.');
-    }
+        'El cliente podrá elegir hasta $max ${max == 1 ? 'opción' : 'opciones'}.');
     return Dialog(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: ConstrainedBox(
@@ -870,7 +853,6 @@ class _RestaurantOptionGroupDialogState
                 ),
                 _num(_min, 'Mínimo'),
                 _num(_max, 'Máximo'),
-                _num(_free, 'Gratis incluidos'),
               ]),
               const SizedBox(height: 8),
               Text(help.toString(),

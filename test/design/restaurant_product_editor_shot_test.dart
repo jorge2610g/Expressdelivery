@@ -33,7 +33,7 @@ final _toppings = <String, dynamic>{
   'required': false,
   'min_select': 0,
   'max_select': 3,
-  'free_select': 1,
+  'free_select': 0,
   'options': [
     _opt('o1', 'Champiñón', 1000),
     _opt('o2', 'Aceituna', 1000),
@@ -114,7 +114,7 @@ void main() {
 
   final editors = <(String, Size)>[
     ('escritorio', const Size(1280, 1800)),
-    ('movil', const Size(390, 2600)),
+    ('movil', const Size(390, 3300)),
   ];
   for (final (name, size) in editors) {
     testWidgets('portal restaurantes · editor de producto · $name', (tester) async {
