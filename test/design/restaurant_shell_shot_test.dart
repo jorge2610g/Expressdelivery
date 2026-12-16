@@ -13,7 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 Future<void> _fonts() async {
-  const root = '/root/flutter-sdk/flutter/bin/cache/artifacts/material_fonts';
+  const root = '/root/flutter-sdk-new/bin/cache/artifacts/material_fonts';
   Future<ByteData> r(String n) async =>
       ByteData.view(Uint8List.fromList(await File('$root/$n').readAsBytes()).buffer);
   final f = FontLoader('Roboto')
@@ -56,15 +56,20 @@ void main() {
     },
     'stats': {'orders': 42, 'sales_products': 1860},
   };
+  final now = DateTime.now().toUtc();
+  String ago(int m) => now.subtract(Duration(minutes: m)).toIso8601String();
   final orders = <Map<String, dynamic>>[
-    {'id': 'a1b2c3d4-0000', 'status': 'awaiting_merchant', 'total_amount': 48, 'currency_code': 'BOB'},
-    {'id': 'e5f6a7b8-0000', 'status': 'preparing', 'total_amount': 27, 'currency_code': 'BOB'},
-    {'id': 'c9d0e1f2-0000', 'status': 'delivering', 'total_amount': 65, 'currency_code': 'BOB'},
+    {'id': 'a1b2c3d4-0000', 'status': 'awaiting_merchant', 'total_amount': 48, 'currency_code': 'BOB', 'customer_name': 'María Suárez', 'payment_method': 'cash', 'created_at': ago(2), 'is_priority': true},
+    {'id': 'b7c1d2e3-0000', 'status': 'pending', 'total_amount': 35, 'currency_code': 'BOB', 'customer_name': 'Luis Vaca', 'payment_method': 'qr', 'created_at': ago(4)},
+    {'id': 'e5f6a7b8-0000', 'status': 'preparing', 'total_amount': 27, 'currency_code': 'BOB', 'customer_name': 'Carla Roca', 'payment_method': 'transfer', 'created_at': ago(12)},
+    {'id': 'f1a2b3c4-0000', 'status': 'ready', 'total_amount': 52, 'currency_code': 'BOB', 'customer_name': 'Jorge Méndez', 'payment_method': 'cash', 'created_at': ago(21)},
+    {'id': 'c9d0e1f2-0000', 'status': 'delivering', 'total_amount': 65, 'currency_code': 'BOB', 'customer_name': 'Ana Justiniano', 'payment_method': 'qr', 'created_at': ago(30)},
+    {'id': 'd0d0d0d0-0000', 'status': 'delivered', 'total_amount': 40, 'currency_code': 'BOB', 'customer_name': 'Pedro Áñez', 'payment_method': 'cash', 'created_at': ago(90)},
   ];
   for (final (name, size, section) in [
-    ('inicio_escritorio', const Size(1280, 800), RestaurantSection.home),
+    ('inicio_escritorio', const Size(1280, 980), RestaurantSection.home),
     ('perfil_escritorio', const Size(1280, 800), RestaurantSection.profile),
-    ('inicio_movil', const Size(390, 800), RestaurantSection.home),
+    ('inicio_movil', const Size(390, 1700), RestaurantSection.home),
   ]) {
     testWidgets('portal restaurantes · $name', (tester) async {
       tester.view.physicalSize = size * 2;

@@ -487,22 +487,75 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
         ),
       );
 
+  static const _navy = Color(0xFF0B1A3A);
+  static const _navyLine = Color(0xFF1C2C52);
+  static const _navyMuted = Color(0xFF93A3C4);
+
+  /// Grupos del menú lateral.
+  static const _groups = <(String, Set<RestaurantSection>)>[
+    ('OPERACIÓN', {
+      RestaurantSection.home,
+      RestaurantSection.orders,
+      RestaurantSection.courier,
+      RestaurantSection.requests,
+    }),
+    ('MENÚ', {
+      RestaurantSection.products,
+      RestaurantSection.categories,
+      RestaurantSection.hours,
+    }),
+    ('NEGOCIO', {
+      RestaurantSection.balance,
+      RestaurantSection.reports,
+      RestaurantSection.reviews,
+    }),
+    ('CUENTA', {RestaurantSection.profile, RestaurantSection.support}),
+  ];
+
+  String? get _logoUrl {
+    final v = (_profileData['image_url'] ?? _merchant['image_url'])?.toString();
+    return v != null && v.startsWith('http') ? v : null;
+  }
+
+  Widget _logo(double size) {
+    final url = _logoUrl;
+    final initial = _name.trim().isEmpty ? 'R' : _name.trim()[0].toUpperCase();
+    final fallback = Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF2F6BFF), ExpressColors.blue],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(size * .3),
+      ),
+      child: Text(initial,
+          style: TextStyle(
+              color: Colors.white,
+              fontSize: size * .45,
+              fontWeight: FontWeight.w900)),
+    );
+    if (url == null) return fallback;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * .3),
+      child: Image.network(url,
+          width: size,
+          height: size,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => fallback),
+    );
+  }
+
   Widget _sidebar() => Container(
-        color: ExpressColors.surface,
+        color: _navy,
         child: Column(children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 22, 18, 14),
+            padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
             child: Row(children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: ExpressColors.blue,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.storefront_rounded,
-                    color: Colors.white, size: 24),
-              ),
+              _logo(44),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -514,63 +567,101 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
                           style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 15,
-                              color: ExpressColors.text)),
-                      const SizedBox(height: 2),
-                      Row(children: [
-                        Icon(Icons.circle,
-                            size: 8,
-                            color: _open
-                                ? ExpressColors.mint
-                                : ExpressColors.coral),
-                        const SizedBox(width: 5),
-                        Text(_open ? 'Abierto' : 'Cerrado',
-                            style: const TextStyle(
-                                fontSize: 12,
-                                color: ExpressColors.textMuted)),
-                      ]),
+                              color: Colors.white)),
+                      const SizedBox(height: 4),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: (_open
+                                  ? const Color(0xFF22C55E)
+                                  : const Color(0xFFEF4444))
+                              .withValues(alpha: .16),
+                          borderRadius:
+                              BorderRadius.circular(ExpressRadii.pill),
+                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(Icons.circle,
+                              size: 7,
+                              color: _open
+                                  ? const Color(0xFF4ADE80)
+                                  : const Color(0xFFF87171)),
+                          const SizedBox(width: 5),
+                          Text(_open ? 'Abierto' : 'Cerrado',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: _open
+                                      ? const Color(0xFF86EFAC)
+                                      : const Color(0xFFFCA5A5))),
+                        ]),
+                      ),
                     ]),
               ),
             ]),
           ),
           if (widget.access.length > 1)
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-              child: DropdownButtonFormField<String>(
-                initialValue: _merchantId,
-                isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Restaurante'),
-                items: [
-                  for (final r in widget.access)
-                    DropdownMenuItem(
-                        value: r['merchant_id'].toString(),
-                        child: Text(r['merchant_name']?.toString() ?? 'Restaurante',
-                            overflow: TextOverflow.ellipsis)),
-                ],
-                onChanged: (v) {
-                  if (v != null) _selectMerchant(v);
-                },
+              padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
+              child: Theme(
+                data: ThemeData.dark(),
+                child: DropdownButtonFormField<String>(
+                  initialValue: _merchantId,
+                  isExpanded: true,
+                  dropdownColor: _navy,
+                  decoration: const InputDecoration(labelText: 'Restaurante'),
+                  items: [
+                    for (final r in widget.access)
+                      DropdownMenuItem(
+                          value: r['merchant_id'].toString(),
+                          child: Text(
+                              r['merchant_name']?.toString() ?? 'Restaurante',
+                              overflow: TextOverflow.ellipsis)),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) _selectMerchant(v);
+                  },
+                ),
               ),
             ),
-          const Divider(height: 1, color: ExpressColors.border),
+          const Divider(height: 1, color: _navyLine),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.all(12),
+              padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
               children: [
-                for (final s in _sections)
-                  _navItem(s,
-                      badge: s == RestaurantSection.orders ? _newCount : 0),
+                for (final (title, members) in _groups)
+                  if (_sections.any(members.contains)) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
+                      child: Text(title,
+                          style: const TextStyle(
+                              fontSize: 10.5,
+                              letterSpacing: 1.2,
+                              fontWeight: FontWeight.w800,
+                              color: _navyMuted)),
+                    ),
+                    for (final s in _sections)
+                      if (members.contains(s))
+                        _navItem(s,
+                            badge: s == RestaurantSection.orders
+                                ? _newCount
+                                : 0),
+                  ],
               ],
             ),
           ),
-          const Divider(height: 1, color: ExpressColors.border),
+          const Divider(height: 1, color: _navyLine),
           Padding(
             padding: const EdgeInsets.all(12),
             child: TextButton.icon(
               onPressed: widget.onLogout,
-              style: TextButton.styleFrom(foregroundColor: ExpressColors.coral),
-              icon: const Icon(Icons.logout),
+              style: TextButton.styleFrom(
+                  foregroundColor: const Color(0xFFFCA5A5),
+                  minimumSize: const Size.fromHeight(44)),
+              icon: const Icon(Icons.logout_rounded),
               label: const Align(
-                  alignment: Alignment.centerLeft, child: Text('Cerrar sesión')),
+                  alignment: Alignment.centerLeft,
+                  child: Text('Cerrar sesión')),
             ),
           ),
         ]),
@@ -579,21 +670,19 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
   Widget _navItem(RestaurantSection s, {int badge = 0}) {
     final selected = _current == s;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 4),
+      padding: const EdgeInsets.only(bottom: 2),
       child: Material(
-        color: selected ? ExpressColors.blueInk : Colors.transparent,
+        color: selected ? const Color(0xFF1E3A8A) : Colors.transparent,
         borderRadius: BorderRadius.circular(ExpressRadii.control),
         child: InkWell(
           borderRadius: BorderRadius.circular(ExpressRadii.control),
+          hoverColor: Colors.white.withValues(alpha: .06),
           onTap: () => _go(s),
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
             child: Row(children: [
               Icon(s.icon,
-                  size: 22,
-                  color: selected
-                      ? ExpressColors.blue
-                      : ExpressColors.textMuted),
+                  size: 20, color: selected ? Colors.white : _navyMuted),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(s.label,
@@ -602,21 +691,21 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
                         fontWeight:
                             selected ? FontWeight.w800 : FontWeight.w600,
                         color: selected
-                            ? ExpressColors.blue
-                            : ExpressColors.textSoft)),
+                            ? Colors.white
+                            : const Color(0xFFD5DDEE))),
               ),
               if (badge > 0)
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                      color: ExpressColors.coral,
+                      color: const Color(0xFFF59E0B),
                       borderRadius: BorderRadius.circular(ExpressRadii.pill)),
                   child: Text('$badge',
                       style: const TextStyle(
-                          color: Colors.white,
+                          color: Color(0xFF1F1300),
                           fontSize: 11,
-                          fontWeight: FontWeight.w800)),
+                          fontWeight: FontWeight.w900)),
                 ),
             ]),
           ),
@@ -740,56 +829,212 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
     };
   }
 
-  Widget _card(String title, String value, IconData icon, Color color) {
-    final screen = MediaQuery.sizeOf(context).width;
-    // En pantallas angostas cada tarjeta ocupa el ancho completo.
-    final width = screen < 900 ? screen - 40 : 220.0;
-    return SizedBox(
-        width: width,
-        child: Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: ExpressColors.surface,
-            border: Border.all(color: ExpressColors.border),
-            borderRadius: BorderRadius.circular(ExpressRadii.card),
-          ),
-          child: Row(children: [
-            Container(
-              width: 44,
-              height: 44,
-              decoration: BoxDecoration(
-                  color: color.withValues(alpha: .10),
-                  borderRadius: BorderRadius.circular(12)),
-              child: Icon(icon, color: color, size: 24),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(value,
-                        style: const TextStyle(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w800,
-                            color: ExpressColors.text)),
-                    Text(title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 12, color: ExpressColors.textMuted)),
-                  ]),
-            ),
-          ]),
-        ),
-      );
+  static const _prepStatuses = {'confirmed', 'preparing'};
+  static const _readyStatuses = {'ready', 'searching_driver', 'driver_assigned'};
+  static const _wayStatuses = {'picked_up', 'delivering'};
+
+  DateTime? _createdAt(Map<String, dynamic> o) =>
+      DateTime.tryParse(o['created_at']?.toString() ?? '')?.toLocal();
+
+  num _amount(Map<String, dynamic> o) =>
+      num.tryParse((o['total_amount'] ?? o['subtotal'] ?? 0).toString()) ?? 0;
+
+  String _ago(DateTime? t) {
+    if (t == null) return '';
+    final m = DateTime.now().difference(t).inMinutes;
+    if (m < 1) return 'recién';
+    if (m < 60) return 'hace $m min';
+    final h = m ~/ 60;
+    if (h < 24) return 'hace $h h';
+    return 'hace ${h ~/ 24} d';
   }
+
+  String _payLabel(String? m) => switch ((m ?? '').toLowerCase()) {
+        'cash' => 'Efectivo',
+        'transfer' => 'Transferencia',
+        'qr' || 'global_qr' => 'QR',
+        'online' || 'card' => 'En línea',
+        'wallet' => 'Billetera',
+        '' => '',
+        final other => other,
+      };
+
+  String get _greeting {
+    final h = DateTime.now().hour;
+    if (h < 12) return 'Buenos días';
+    if (h < 19) return 'Buenas tardes';
+    return 'Buenas noches';
+  }
+
+  String get _today {
+    const days = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];
+    const months = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio',
+      'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+    final d = DateTime.now();
+    return '${days[d.weekday - 1][0].toUpperCase()}${days[d.weekday - 1].substring(1)} ${d.day} de ${months[d.month - 1]}';
+  }
+
+  Widget _hero(int todayCount, num todaySales) {
+    final wide = MediaQuery.sizeOf(context).width >= 700;
+    final toggle = Material(
+      color: Colors.white.withValues(alpha: .12),
+      borderRadius: BorderRadius.circular(18),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+            Text(_open ? 'Recibiendo pedidos' : 'No recibes pedidos',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
+            Text(_open ? 'Tu local está abierto' : 'Tu local está cerrado',
+                style: TextStyle(color: Colors.white.withValues(alpha: .75), fontSize: 12)),
+          ]),
+          const SizedBox(width: 8),
+          Switch(
+            value: _open,
+            activeThumbColor: Colors.white,
+            activeTrackColor: const Color(0xFF22C55E),
+            inactiveThumbColor: Colors.white,
+            inactiveTrackColor: const Color(0xFFEF4444).withValues(alpha: .7),
+            onChanged: (_canEdit && !_saving) ? _setOpen : null,
+          ),
+        ]),
+      ),
+    );
+    final info = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(_today,
+          style: TextStyle(color: Colors.white.withValues(alpha: .75), fontSize: 13, fontWeight: FontWeight.w600)),
+      const SizedBox(height: 4),
+      Text('$_greeting, $_name',
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, height: 1.15)),
+      const SizedBox(height: 8),
+      Text(
+          todayCount == 0
+              ? 'Todavía no hay pedidos hoy.'
+              : 'Hoy llevas $todayCount pedido${todayCount == 1 ? '' : 's'} · ${expressMoney(todaySales, _currency)} en ventas',
+          style: TextStyle(color: Colors.white.withValues(alpha: .9), fontSize: 14)),
+    ]);
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0B2A7A), ExpressColors.blue, Color(0xFF2F6BFF)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(color: ExpressColors.blue.withValues(alpha: .18), blurRadius: 18, offset: const Offset(0, 6)),
+        ],
+      ),
+      child: wide
+          ? Row(children: [
+              _logo(64),
+              const SizedBox(width: 18),
+              Expanded(child: info),
+              const SizedBox(width: 16),
+              toggle,
+            ])
+          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [_logo(48), const SizedBox(width: 14), Expanded(child: info)]),
+              const SizedBox(height: 16),
+              toggle,
+            ]),
+    );
+  }
+
+  Widget _card(String title, String value, IconData icon, Color color, {String? hint}) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: ExpressColors.surface,
+        border: Border.all(color: ExpressColors.border),
+        borderRadius: BorderRadius.circular(16),
+        boxShadow: const [BoxShadow(color: Color(0x0A0F172A), blurRadius: 12, offset: Offset(0, 4))],
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: Text(title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ExpressColors.textMuted)),
+          ),
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(10)),
+            child: Icon(icon, color: color, size: 19),
+          ),
+        ]),
+        const SizedBox(height: 8),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(value,
+              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: ExpressColors.text)),
+        ),
+        const SizedBox(height: 2),
+        Text(hint ?? ' ',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: ExpressColors.textFaint)),
+      ]),
+    );
+  }
+
+  Widget _grid(List<Widget> children, {required double minWidth, double gap = 12}) =>
+      LayoutBuilder(builder: (context, c) {
+        final cols = (c.maxWidth / minWidth).floor().clamp(1, children.length);
+        final w = (c.maxWidth - gap * (cols - 1)) / cols;
+        return Wrap(spacing: gap, runSpacing: gap, children: [
+          for (final ch in children) SizedBox(width: w, child: ch),
+        ]);
+      });
+
+  Widget _sectionTitle(String text, {Widget? trailing}) => Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(children: [
+          Expanded(
+            child: Text(text,
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: ExpressColors.text)),
+          ),
+          if (trailing != null) trailing,
+        ]),
+      );
 
   Widget _home() {
     final rating = _profileData['rating'] ?? _merchant['rating'];
-    final ratingText = rating == null
-        ? '—'
-        : (double.tryParse(rating.toString()) ?? 0).toStringAsFixed(1);
-    final active = _orders.where((o) => _activeStatuses.contains(_status(o))).toList();
+    final ratingNum = double.tryParse(rating?.toString() ?? '');
+    final now = DateTime.now();
+    bool isToday(Map<String, dynamic> o) {
+      final t = _createdAt(o);
+      return t != null && t.year == now.year && t.month == now.month && t.day == now.day;
+    }
+
+    final todayOrders = _orders.where((o) => isToday(o) && !{'cancelled', 'rejected', 'expired'}.contains(_status(o))).toList();
+    final todaySales = todayOrders.fold<num>(0, (s, o) => s + _amount(o));
+    final orders30 = num.tryParse('${_stats['orders'] ?? 0}') ?? 0;
+    final sales30 = num.tryParse('${_stats['sales_products'] ?? 0}') ?? 0;
+    final avg = orders30 > 0 ? sales30 / orders30 : 0;
+
+    final columns = <(String, Set<String>, Color, IconData)>[
+      ('Nuevos', _newStatuses, const Color(0xFFD97706), Icons.notifications_active_rounded),
+      ('Preparando', _prepStatuses, ExpressColors.blue, Icons.soup_kitchen_rounded),
+      ('Listos', _readyStatuses, ExpressColors.mint, Icons.check_circle_rounded),
+      ('En camino', _wayStatuses, const Color(0xFF7C3AED), Icons.delivery_dining_rounded),
+    ];
+
+    final quick = <(String, String, IconData, RestaurantSection)>[
+      ('Agregar producto', 'Sube un plato nuevo', Icons.add_circle_outline_rounded, RestaurantSection.products),
+      if (_sections.contains(RestaurantSection.courier))
+        ('Pedir repartidor', 'Para un pedido propio', Icons.delivery_dining_outlined, RestaurantSection.courier),
+      ('Horarios', 'Cuándo abres y cierras', Icons.schedule_rounded, RestaurantSection.hours),
+      ('Reportes', 'Ventas y productos', Icons.insights_rounded, RestaurantSection.reports),
+      ('Balance', 'Lo que te corresponde', Icons.account_balance_wallet_outlined, RestaurantSection.balance),
+    ];
+
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
@@ -797,89 +1042,41 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
         children: [
           Center(
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1000),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(18),
-                      decoration: BoxDecoration(
-                        color: ExpressColors.surface,
-                        border: Border.all(color: ExpressColors.border),
-                        borderRadius: BorderRadius.circular(ExpressRadii.card),
-                      ),
-                      child: Row(children: [
-                        Expanded(
-                          child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text('Recibir pedidos',
-                                    style: TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w800)),
-                                const SizedBox(height: 4),
-                                Text(
-                                    _open
-                                        ? 'Tu restaurante está abierto y recibe pedidos nuevos.'
-                                        : 'Tu restaurante está cerrado: no recibirás pedidos nuevos.',
-                                    style: const TextStyle(
-                                        color: ExpressColors.textMuted)),
-                              ]),
-                        ),
-                        Switch(
-                            value: _open,
-                            onChanged:
-                                (_canEdit && !_saving) ? _setOpen : null),
-                      ]),
-                    ),
-                    const SizedBox(height: 14),
-                    Wrap(spacing: 12, runSpacing: 12, children: [
-                      _card('Pedidos activos', '$_activeCount',
-                          Icons.local_fire_department_outlined,
-                          ExpressColors.amber),
-                      _card('Pedidos (30 días)', '${_stats['orders'] ?? 0}',
-                          Icons.receipt_long_outlined, ExpressColors.blue),
-                      _card(
-                          'Ventas de productos',
-                          expressMoney(_stats['sales_products'] ?? 0, _currency),
-                          Icons.payments_outlined,
-                          ExpressColors.mint),
-                      _card('Calificación', ratingText, Icons.star_outline_rounded,
-                          ExpressColors.amber),
-                    ]),
-                    const SizedBox(height: 22),
-                    const Text('Pedidos activos',
-                        style: TextStyle(
-                            fontSize: 18, fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 10),
-                    if (active.isEmpty)
-                      Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.all(28),
-                        decoration: BoxDecoration(
-                          color: ExpressColors.surface,
-                          border: Border.all(color: ExpressColors.border),
-                          borderRadius:
-                              BorderRadius.circular(ExpressRadii.card),
-                        ),
-                        child: const Column(children: [
-                          Icon(Icons.restaurant_menu_rounded,
-                              size: 34, color: ExpressColors.blue),
-                          SizedBox(height: 10),
-                          Text('No hay pedidos activos',
-                              style: TextStyle(
-                                  fontSize: 16, fontWeight: FontWeight.w800)),
-                          SizedBox(height: 4),
-                          Text(
-                              'Los pedidos nuevos aparecerán aquí para que puedas aceptarlos y prepararlos.',
-                              textAlign: TextAlign.center,
-                              style:
-                                  TextStyle(color: ExpressColors.textMuted)),
-                        ]),
-                      )
-                    else
-                      for (final o in active) _orderTile(o),
-                  ]),
+              constraints: const BoxConstraints(maxWidth: 1180),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                _hero(todayOrders.length, todaySales),
+                const SizedBox(height: 18),
+                _grid(minWidth: 160, [
+                  _card('Pedidos hoy', '${todayOrders.length}', Icons.receipt_long_rounded, ExpressColors.blue,
+                      hint: '$_activeCount activo${_activeCount == 1 ? '' : 's'} ahora'),
+                  _card('Ventas hoy', expressMoney(todaySales, _currency), Icons.payments_rounded, ExpressColors.mint,
+                      hint: '${expressMoney(sales30, _currency)} en 30 días'),
+                  _card('Ticket promedio', expressMoney(avg.round(), _currency), Icons.shopping_bag_rounded,
+                      const Color(0xFF7C3AED),
+                      hint: '${orders30.toInt()} pedidos en 30 días'),
+                  _card('Calificación', ratingNum == null ? '—' : ratingNum.toStringAsFixed(1), Icons.star_rounded,
+                      const Color(0xFFD97706),
+                      hint: ratingNum == null ? 'Aún sin reseñas' : 'de 5 estrellas'),
+                ]),
+                const SizedBox(height: 26),
+                _sectionTitle('Tablero de pedidos',
+                    trailing: TextButton.icon(
+                      onPressed: () => _go(RestaurantSection.orders),
+                      icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                      label: const Text('Ver todos'),
+                    )),
+                _grid(minWidth: 210, [
+                  for (final (title, statuses, color, icon) in columns)
+                    _boardColumn(title, color, icon,
+                        _orders.where((o) => statuses.contains(_status(o))).toList()),
+                ]),
+                const SizedBox(height: 26),
+                _sectionTitle('Accesos rápidos'),
+                _grid(minWidth: 200, [
+                  for (final (title, sub, icon, section) in quick)
+                    if (_sections.contains(section)) _quickAction(title, sub, icon, section),
+                ]),
+              ]),
             ),
           ),
         ],
@@ -887,39 +1084,158 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
     );
   }
 
-  Widget _orderTile(Map<String, dynamic> o) {
-    final id = o['id']?.toString() ?? '';
-    final shown = id.length > 8 ? id.substring(0, 8).toUpperCase() : id;
-    final isNew = _newStatuses.contains(_status(o));
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Material(
+  Widget _boardColumn(String title, Color color, IconData icon, List<Map<String, dynamic>> list) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .05),
+        border: Border.all(color: color.withValues(alpha: .18)),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(icon, size: 18, color: color),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(title,
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: color)),
+          ),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
+            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(ExpressRadii.pill)),
+            child: Text('${list.length}',
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
+          ),
+        ]),
+        const SizedBox(height: 10),
+        if (list.isEmpty)
+          Container(
+            padding: const EdgeInsets.symmetric(vertical: 18),
+            alignment: Alignment.center,
+            child: const Text('Sin pedidos',
+                style: TextStyle(color: ExpressColors.textFaint, fontWeight: FontWeight.w600)),
+          )
+        else
+          for (final o in list.take(4)) _orderTile(o, color),
+        if (list.length > 4)
+          TextButton(
+            onPressed: () => _go(RestaurantSection.orders),
+            child: Text('+${list.length - 4} más'),
+          ),
+      ]),
+    );
+  }
+
+  Widget _quickAction(String title, String sub, IconData icon, RestaurantSection s) => Material(
         color: ExpressColors.surface,
         shape: RoundedRectangleBorder(
-          side: BorderSide(
-              color: isNew ? ExpressColors.amber : ExpressColors.border),
-          borderRadius: BorderRadius.circular(ExpressRadii.card),
+          side: const BorderSide(color: ExpressColors.border),
+          borderRadius: BorderRadius.circular(16),
         ),
-        child: ListTile(
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(ExpressRadii.card)),
-          title: Text('Pedido #$shown',
-              style: const TextStyle(fontWeight: FontWeight.w800)),
-          subtitle: Text(isNew ? 'Nuevo · por aceptar' : 'En curso'),
-          trailing: Text(
-              expressMoney(o['total_amount'] ?? o['subtotal'] ?? 0,
-                  o['currency_code'] ?? _currency),
-              style: const TextStyle(fontWeight: FontWeight.w800)),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: () => _go(s),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(color: ExpressColors.blueInk, borderRadius: BorderRadius.circular(12)),
+                child: Icon(icon, color: ExpressColors.blue, size: 22),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: ExpressColors.text)),
+                  Text(sub,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
+                ]),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: ExpressColors.textFaint),
+            ]),
+          ),
+        ),
+      );
+
+  Widget _orderTile(Map<String, dynamic> o, Color color) {
+    final id = o['id']?.toString() ?? '';
+    final shown = id.length > 6 ? id.substring(0, 6).toUpperCase() : id.toUpperCase();
+    final customer = o['customer_name']?.toString().trim() ?? '';
+    final pay = _payLabel(o['payment_method']?.toString());
+    final ago = _ago(_createdAt(o));
+    final priority = o['is_priority'] == true;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: ExpressColors.surface,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          side: const BorderSide(color: ExpressColors.border),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(12),
           onTap: id.isEmpty
               ? null
               : () async {
                   await Navigator.push(
                       context,
                       MaterialPageRoute(
-                          builder: (_) => MarketplaceMerchantOrderPage(
-                              service: widget.service, orderId: id)));
+                          builder: (_) => MarketplaceMerchantOrderPage(service: widget.service, orderId: id)));
                   if (mounted) _load(quiet: true);
                 },
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            decoration: BoxDecoration(
+              border: Border(left: BorderSide(color: color, width: 4)),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Text('#$shown',
+                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: ExpressColors.text)),
+                if (priority) ...[
+                  const SizedBox(width: 6),
+                  const Icon(Icons.bolt_rounded, size: 16, color: Color(0xFFD97706)),
+                ],
+                const Spacer(),
+                Text(expressMoney(_amount(o), o['currency_code'] ?? _currency),
+                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: ExpressColors.text)),
+              ]),
+              if (customer.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(customer,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13, color: ExpressColors.textSoft, fontWeight: FontWeight.w600)),
+              ],
+              if (ago.isNotEmpty || pay.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Row(children: [
+                  if (ago.isNotEmpty) ...[
+                    const Icon(Icons.schedule_rounded, size: 13, color: ExpressColors.textFaint),
+                    const SizedBox(width: 3),
+                    Text(ago, style: const TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
+                  ],
+                  const Spacer(),
+                  if (pay.isNotEmpty)
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                      decoration: BoxDecoration(
+                          color: ExpressColors.raised, borderRadius: BorderRadius.circular(ExpressRadii.pill)),
+                      child: Text(pay,
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: ExpressColors.textSoft)),
+                    ),
+                ]),
+              ],
+            ]),
+          ),
         ),
       ),
     );
