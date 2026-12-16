@@ -5,6 +5,7 @@ import 'design/express_tokens.dart';
 import 'marketplace_chat_attachments.dart';
 import 'marketplace_merchant_settlements.dart';
 import 'marketplace_merchant_catalogue.dart';
+import 'marketplace_settlement_cards.dart';
 import 'restaurant_ui.dart';
 import 'services/express_service.dart';
 
@@ -708,6 +709,9 @@ class MarketplaceMerchantOrderPage extends StatefulWidget {
   /// Solo para capturas/pruebas: respuesta de `marketplace_merchant_payments_get`.
   final Map<String, dynamic>? debugPayments;
 
+  /// Solo para capturas/pruebas: respuesta de `marketplace_order_settlement_view`.
+  final Map<String, dynamic>? debugSettlement;
+
   const MarketplaceMerchantOrderPage({
     super.key,
     required this.service,
@@ -717,6 +721,7 @@ class MarketplaceMerchantOrderPage extends StatefulWidget {
     this.onChanged,
     this.debugDetail,
     this.debugPayments,
+    this.debugSettlement,
   });
 
   @override
@@ -733,6 +738,9 @@ class _MarketplaceMerchantOrderPageState
   /// Pagos del local (cuentas, mensajes rápidos). Vacío o sin interruptor = chat como siempre.
   Map<String, dynamic> _pay = const {};
   bool _payRequested = false;
+
+  /// Cuenta con el local (comisión Express). Vacío = pedido con las reglas anteriores.
+  Map<String, dynamic> _settlement = const {};
 
   bool get _payOn => _pay['feature_enabled'] == true;
   List<Map<String, dynamic>> _payList(String key) => _pay[key] is List
@@ -755,6 +763,12 @@ class _MarketplaceMerchantOrderPageState
         final p = await widget.service.marketplaceMerchantPaymentsGet(mid);
         if (mounted) _pay = p;
       }
+    }
+    if (widget.debugSettlement != null) {
+      _settlement = widget.debugSettlement!;
+    } else if (widget.debugDetail == null) {
+      _settlement =
+          await widget.service.marketplaceOrderSettlementView(widget.orderId);
     }
     return detail;
   }
@@ -1170,6 +1184,20 @@ class _MarketplaceMerchantOrderPageState
         final driverOwesMerchant =
             _merchantNumber(financials['driver_owes_merchant']) > 0;
 
+        final settlementOn = _settlement['applies'] == true;
+        final settlementCard = settlementOn
+            ? MerchantSettlementCard(
+                view: _settlement,
+                onReceived: driverOwesMerchant && !busy
+                    ? () => _settle(
+                          'driver_owes_merchant',
+                          'Repartidor → comercio',
+                        )
+                    : null,
+                onPaidDriver: owesDriver && !busy ? _markDriverPaid : null,
+              )
+            : null;
+
         final group = _orderGroup(status);
         final color = _groupColor(group);
         final code = _orderCode(widget.orderId);
@@ -1231,13 +1259,13 @@ class _MarketplaceMerchantOrderPageState
               primary: true,
               onPressed: busy ? null : () => _setStatus('ready'),
             ),
-          if (owesDriver)
+          if (owesDriver && !settlementOn)
             _actionButton(
               label: 'Confirmar pago al repartidor',
               icon: Icons.payments_outlined,
               onPressed: busy ? null : _markDriverPaid,
             ),
-          if (driverOwesMerchant)
+          if (driverOwesMerchant && !settlementOn)
             _actionButton(
               label: 'Confirmar depósito del repartidor al comercio',
               icon: Icons.storefront_rounded,
@@ -1689,6 +1717,10 @@ class _MarketplaceMerchantOrderPageState
                           deliveryCard,
                           const SizedBox(height: 12),
                           moneyCard,
+                        ],
+                        if (settlementCard != null) ...[
+                          const SizedBox(height: 12),
+                          settlementCard,
                         ],
                         if (receiptCard) ...[
                           const SizedBox(height: 12),
