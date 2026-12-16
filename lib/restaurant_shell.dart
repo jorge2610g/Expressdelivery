@@ -804,7 +804,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
           embedded: true,
         ),
       RestaurantSection.products => MarketplaceMerchantCataloguePage(
-          key: key, merchantId: _merchantId, merchantName: _name),
+          key: key, merchantId: _merchantId, merchantName: _name, embedded: true),
       RestaurantSection.courier => RestaurantCourierPage(
           key: key,
           merchantId: _merchantId,
@@ -876,30 +876,6 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
 
   Widget _hero(int todayCount, num todaySales) {
     final wide = MediaQuery.sizeOf(context).width >= 700;
-    final toggle = Material(
-      color: Colors.white.withValues(alpha: .12),
-      borderRadius: BorderRadius.circular(18),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 10, 8, 10),
-        child: Row(mainAxisSize: MainAxisSize.min, children: [
-          Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text(_open ? 'Recibiendo pedidos' : 'No recibes pedidos',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14)),
-            Text(_open ? 'Tu local está abierto' : 'Tu local está cerrado',
-                style: TextStyle(color: Colors.white.withValues(alpha: .75), fontSize: 12)),
-          ]),
-          const SizedBox(width: 8),
-          Switch(
-            value: _open,
-            activeThumbColor: Colors.white,
-            activeTrackColor: const Color(0xFF22C55E),
-            inactiveThumbColor: Colors.white,
-            inactiveTrackColor: const Color(0xFFEF4444).withValues(alpha: .7),
-            onChanged: (_canEdit && !_saving) ? _setOpen : null,
-          ),
-        ]),
-      ),
-    );
     final info = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(_today,
           style: TextStyle(color: Colors.white.withValues(alpha: .75), fontSize: 13, fontWeight: FontWeight.w600)),
@@ -933,13 +909,9 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
               _logo(64),
               const SizedBox(width: 18),
               Expanded(child: info),
-              const SizedBox(width: 16),
-              toggle,
             ])
           : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [_logo(48), const SizedBox(width: 14), Expanded(child: info)]),
-              const SizedBox(height: 16),
-              toggle,
             ]),
     );
   }

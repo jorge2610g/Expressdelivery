@@ -9,8 +9,10 @@ import 'restaurant_ui.dart';
 
 class MarketplaceMerchantCataloguePage extends StatefulWidget {
  const MarketplaceMerchantCataloguePage({super.key,required this.merchantId,
- required this.merchantName,this.debugState});
+ required this.merchantName,this.debugState,this.embedded=false});
  final String merchantId,merchantName;
+ /// true dentro del portal: el interruptor Abierto/Cerrado vive en la barra superior.
+ final bool embedded;
  /// Solo para capturas sin red.
  final Map<String,dynamic>? debugState;
  @override State<MarketplaceMerchantCataloguePage> createState()=>
@@ -158,8 +160,10 @@ class _MarketplaceMerchantCataloguePageState
          return RPage(onRefresh:()async{setState(_refresh);},children:[
            _header(canEdit,currency),
            const SizedBox(height:16),
-           _statusCard(open,canEdit),
-           const SizedBox(height:12),
+           if(!widget.embedded)...[
+             _statusCard(open,canEdit),
+             const SizedBox(height:12),
+           ],
            _statsGrid(stats,currency),
            const SizedBox(height:16),
            _toolbar(products.length,products.length-soldOut,soldOut),
@@ -173,9 +177,16 @@ class _MarketplaceMerchantCataloguePageState
            else if(shown.isEmpty)const REmpty(
              icon:Icons.search_off,title:'Sin resultados',
              sub:'Prueba con otro nombre o cambia el filtro.')
-           else LayoutBuilder(builder:(context,c)=>RGrid(
-             minWidth:c.maxWidth<600?160:240,
-             children:[for(final item in shown)_card(item,currency,canEdit)])),
+           else LayoutBuilder(builder:(context,c){
+             // Ancho fijo por tarjeta: igual con 1 o con 20 productos.
+             final narrow=c.maxWidth<600;
+             final w=narrow?(c.maxWidth-12)/2:280.0;
+             return Wrap(spacing:12,runSpacing:12,
+               alignment:WrapAlignment.start,children:[
+                 for(final item in shown)SizedBox(width:w,
+                   child:_card(item,currency,canEdit,narrow?120:160)),
+               ]);
+           }),
            const SizedBox(height:16),
            const Text('Desactivar un producto lo retira del catálogo sin '
              'borrar sus ventas ni el historial de pedidos.',
@@ -250,7 +261,7 @@ class _MarketplaceMerchantCataloguePageState
      return Row(children:[Expanded(child:search),const SizedBox(width:14),pills]);
    });
  }
- Widget _card(Map<String,dynamic> item,String currency,bool canEdit){
+ Widget _card(Map<String,dynamic> item,String currency,bool canEdit,double photoH){
    final active=item['active']!=false;
    final img=item['image_url']?.toString().trim()??'';
    final sold=(item['sold_count'] is num)?(item['sold_count'] as num).toInt():0;
@@ -263,7 +274,7 @@ class _MarketplaceMerchantCataloguePageState
      child:InkWell(
        onTap:canEdit?()=>_edit(item,currency):null,
        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-         AspectRatio(aspectRatio:16/10,child:Stack(fit:StackFit.expand,children:[
+         SizedBox(height:photoH,width:double.infinity,child:Stack(fit:StackFit.expand,children:[
            img.isEmpty?placeholder:Image.network(img,fit:BoxFit.cover,
              errorBuilder:(_,__,___)=>placeholder),
            if(!active)const Positioned(left:10,top:10,

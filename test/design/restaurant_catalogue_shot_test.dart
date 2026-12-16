@@ -66,7 +66,7 @@ void main() {
     cut('c5', '2026-11-10', '2026-11-16', 120, 18, 'paid'),
   ];
   final pages = <(String, Widget)>[
-    ('productos', MarketplaceMerchantCataloguePage(merchantId: 'm1', merchantName: 'Go Pollos Rhosse', debugState: state)),
+    ('productos', MarketplaceMerchantCataloguePage(merchantId: 'm1', merchantName: 'Go Pollos Rhosse', debugState: state, embedded: true)),
     ('balance', MarketplaceMerchantSettlementsPage(merchantId: 'm1', merchantName: 'Go Pollos Rhosse', debugCuts: cuts)),
     ('balance_al_dia', MarketplaceMerchantSettlementsPage(merchantId: 'm1', merchantName: 'Go Pollos Rhosse', debugCuts: [cuts[3], cuts[4]])),
   ];
@@ -89,4 +89,23 @@ void main() {
       });
     }
   }
+  testWidgets('productos · un producto · escritorio', (tester) async {
+    tester.view.physicalSize = const Size(1280, 900) * 2;
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final one = {...state, 'products': [(state['products'] as List).first]};
+    await tester.pumpWidget(MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: ExpressTheme.light(),
+      home: Scaffold(
+          body: MarketplaceMerchantCataloguePage(
+              merchantId: 'm1', merchantName: 'Go Pollos Rhosse', debugState: one, embedded: true)),
+    ));
+    await tester.pump(const Duration(milliseconds: 500));
+    await expectLater(find.byType(MaterialApp),
+        matchesGoldenFile('goldens/restaurante_productos_un_producto_escritorio.png'));
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 30));
+  });
 }
