@@ -98,6 +98,10 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
   DateTime? _etaAt;
   List<LatLng> _toStore = const [];
   List<LatLng> _toCustomer = const [];
+  bool _toStoreStraight = false;
+  bool _toCustomerStraight = false;
+  Stream<List<Map<String, dynamic>>>? _msgStream;
+  String? _msgStreamTrip;
 
   @override
   void initState() {
@@ -195,19 +199,19 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
     });
   }
 
-  Future<List<LatLng>> _route(LatLng a, LatLng b) async {
+  /// Ruta por calles (Mapbox) con su duración; sin Mapbox, línea recta y sin duración.
+  Future<({List<LatLng> points, double? seconds, bool straight})> _route(
+      LatLng a, LatLng b) async {
     if (ExpressMapProvider.canUseMapboxDirections) {
       try {
         final r = await ExpressMapProvider.drivingRoute(from: a, to: b);
-        _lastSeconds = r.durationSeconds;
-        if (r.points.length > 1) return r.points;
+        if (r.points.length > 1) {
+          return (points: r.points, seconds: r.durationSeconds, straight: false);
+        }
       } catch (_) {}
     }
-    _lastSeconds = null;
-    return [a, b];
+    return (points: [a, b], seconds: null, straight: true);
   }
-
-  double? _lastSeconds;
 
   /// Ruta y tiempo estimado hasta el próximo punto (local o cliente), cada 30 s.
   Future<void> _updateRoute(Map<String, dynamic> d) async {
@@ -222,16 +226,20 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
     _etaAt = now;
     final straight = const Distance().as(LengthUnit.Meter, driver, target);
     final first = await _route(driver, target);
-    final seconds = _lastSeconds;
     var second = const <LatLng>[];
+    var secondStraight = false;
     if (!toCustomer && store != null && dest != null) {
-      second = await _route(store, dest);
+      final r = await _route(store, dest);
+      second = r.points;
+      secondStraight = r.straight;
     }
     if (!mounted) return;
     setState(() {
-      _etaMin = courierEtaMinutes(straight, routeSeconds: seconds);
-      _toStore = toCustomer ? const [] : first;
-      _toCustomer = toCustomer ? first : second;
+      _etaMin = courierEtaMinutes(straight, routeSeconds: first.seconds);
+      _toStore = toCustomer ? const [] : first.points;
+      _toCustomer = toCustomer ? first.points : second;
+      _toStoreStraight = first.straight;
+      _toCustomerStraight = toCustomer ? first.straight : secondStraight;
     });
   }
 
@@ -298,15 +306,31 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
           children: [
             const ExpressBaseTileLayer(),
             PolylineLayer(polylines: [
+              // Línea recta (sin ruta por calles): trazo discontinuo para no aparentar calles.
               if (_toCustomer.length > 1 && !toCustomer)
                 Polyline(
                     points: _toCustomer,
                     strokeWidth: 6,
+                    pattern: _toCustomerStraight
+                        ? const StrokePattern.dashed(segments: [10, 8])
+                        : const StrokePattern.solid(),
                     color: ExpressColors.blue.withValues(alpha: .35)),
               if (toCustomer && _toCustomer.length > 1)
-                Polyline(points: _toCustomer, strokeWidth: 6, color: ExpressColors.blue),
+                Polyline(
+                    points: _toCustomer,
+                    strokeWidth: 6,
+                    pattern: _toCustomerStraight
+                        ? const StrokePattern.dashed(segments: [10, 8])
+                        : const StrokePattern.solid(),
+                    color: ExpressColors.blue),
               if (_toStore.length > 1)
-                Polyline(points: _toStore, strokeWidth: 6, color: ExpressColors.blue),
+                Polyline(
+                    points: _toStore,
+                    strokeWidth: 6,
+                    pattern: _toStoreStraight
+                        ? const StrokePattern.dashed(segments: [10, 8])
+                        : const StrokePattern.solid(),
+                    color: ExpressColors.blue),
             ]),
             MarkerLayer(markers: [
               if (store != null)
@@ -380,11 +404,17 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
       );
     }
     final userId = ExpressService().userId;
-    final stream = supabase
-        .from('service_messages')
-        .stream(primaryKey: ['id'])
-        .eq('trip_id', tripId)
-        .order('created_at', ascending: true);
+    // El stream se crea una sola vez por viaje: el sondeo redibuja cada 5 s y no debe
+    // volver a suscribirse (la lista parpadearía).
+    if (_msgStreamTrip != tripId) {
+      _msgStreamTrip = tripId;
+      _msgStream = supabase
+          .from('service_messages')
+          .stream(primaryKey: ['id'])
+          .eq('trip_id', tripId)
+          .order('created_at', ascending: true);
+    }
+    final stream = _msgStream!;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const SizedBox(height: 10),
       Wrap(spacing: 6, runSpacing: 6, children: [
