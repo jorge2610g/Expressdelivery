@@ -1443,6 +1443,9 @@ class _CourierRequestsState extends State<_CourierRequests> {
     ]);
   }
 
+  void _showDetails(Map<String, dynamic> r) => showDialog<void>(
+      context: context, builder: (_) => CourierDetailsDialog(row: r));
+
   Widget _card(Map<String, dynamic> r) {
     final color = _color(r);
     final collects = r['service_type'] == 'collect';
@@ -1491,6 +1494,10 @@ class _CourierRequestsState extends State<_CourierRequests> {
                   _Pill('Delivery ${expressMoney(r['delivery_fee'], r['currency'])}',
                       icon: Icons.delivery_dining_rounded),
                 ]),
+                if (courierTrackStep(r) != null) ...[
+                  const SizedBox(height: 12),
+                  _TrackBar(step: courierTrackStep(r)!, who: courierDriverName(r)),
+                ],
                 if (_isSearching(r)) ...[
                   const SizedBox(height: 10),
                   _SearchCountdown(
@@ -1518,6 +1525,10 @@ class _CourierRequestsState extends State<_CourierRequests> {
                     TextButton(
                         onPressed: () => _cancel(r),
                         child: const Text('Cancelar solicitud')),
+                  if (courierRequestBucket(r) == CourierRequestFilter.done)
+                    TextButton(
+                        onPressed: () => _showDetails(r),
+                        child: const Text('Ver detalles')),
                 ]),
               ]),
             ),
@@ -1662,4 +1673,196 @@ class _SearchCountdownState extends State<_SearchCountdown> {
           style: const TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
     ]);
   }
+}
+
+
+/// Paso actual del seguimiento del repartidor (0 = va al local, 1 = llegó al local,
+/// 2 = en camino al cliente, 3 = entregó). Null si todavía no hay viaje o fue cancelado.
+@visibleForTesting
+int? courierTrackStep(Map<String, dynamic> r) {
+  switch (r['trip_status']?.toString()) {
+    case 'driver_waiting':
+      return 1;
+    case 'in_progress':
+      return 2;
+    case 'completed':
+      return 3;
+    case null:
+    case 'cancelled':
+      return null;
+    default:
+      return 0;
+  }
+}
+
+@visibleForTesting
+String courierDriverName(Map<String, dynamic> r) {
+  final d = r['driver_name']?.toString().trim() ?? '';
+  return d.isEmpty ? 'El repartidor' : d;
+}
+
+/// Frase del aviso bajo la barra de seguimiento.
+@visibleForTesting
+String courierTrackMessage(int step, String who) => switch (step) {
+      0 => '$who va hacia el local',
+      1 => '$who ya llegó al local',
+      2 => '$who ya está en camino',
+      _ => '$who ya entregó el pedido',
+    };
+
+/// Barra de seguimiento del repartidor: cuatro pasos; el actual parpadea.
+class _TrackBar extends StatefulWidget {
+  const _TrackBar({required this.step, required this.who});
+  final int step;
+  final String who;
+
+  @override
+  State<_TrackBar> createState() => _TrackBarState();
+}
+
+class _TrackBarState extends State<_TrackBar> with SingleTickerProviderStateMixin {
+  static const _labels = ['Va al local', 'Llegó al local', 'En camino', 'Entregó'];
+  late final AnimationController _pulse =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 900))
+        ..repeat(reverse: true);
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final finished = widget.step >= 3;
+    const green = Color(0xFF2E9E5B);
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (var i = 0; i < _labels.length; i++)
+          Expanded(
+            child: Column(children: [
+              Row(children: [
+                Expanded(
+                    child: Container(
+                        height: 3,
+                        color: i == 0
+                            ? Colors.transparent
+                            : (i <= widget.step ? green : ExpressColors.raised))),
+                _dot(i, finished, green),
+                Expanded(
+                    child: Container(
+                        height: 3,
+                        color: i == _labels.length - 1
+                            ? Colors.transparent
+                            : (i < widget.step ? green : ExpressColors.raised))),
+              ]),
+              const SizedBox(height: 4),
+              Text(_labels[i],
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: i == widget.step ? FontWeight.w800 : FontWeight.w500,
+                      color: i <= widget.step
+                          ? ExpressColors.textSoft
+                          : ExpressColors.textFaint)),
+            ]),
+          ),
+      ]),
+      const SizedBox(height: 8),
+      Container(
+        width: double.infinity,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+            color: (finished ? green : RUi.blue).withValues(alpha: .10),
+            borderRadius: BorderRadius.circular(10)),
+        child: Text(courierTrackMessage(widget.step, widget.who),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+      ),
+    ]);
+  }
+
+  Widget _dot(int i, bool finished, Color green) {
+    final done = i < widget.step || (finished && i == widget.step);
+    if (i == widget.step && !finished) {
+      return AnimatedBuilder(
+        animation: _pulse,
+        builder: (_, __) => Container(
+          width: 20,
+          height: 20,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: RUi.blue,
+            boxShadow: [
+              BoxShadow(
+                  color: RUi.blue.withValues(alpha: .5 * (1 - _pulse.value)),
+                  blurRadius: 2 + 10 * _pulse.value,
+                  spreadRadius: 1 + 4 * _pulse.value)
+            ],
+          ),
+        ),
+      );
+    }
+    return Container(
+      width: 20,
+      height: 20,
+      decoration: BoxDecoration(
+          shape: BoxShape.circle, color: done ? green : ExpressColors.raised),
+      child: done ? const Icon(Icons.check, size: 13, color: Colors.white) : null,
+    );
+  }
+}
+
+/// Pop-up con los detalles de un pedido ya entregado.
+class CourierDetailsDialog extends StatelessWidget {
+  const CourierDetailsDialog({super.key, required this.row});
+  final Map<String, dynamic> row;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = row;
+    final collects = r['service_type'] == 'collect';
+    final fee = num.tryParse('${r['delivery_fee']}') ?? 0;
+    final collect = num.tryParse('${r['collect_amount']}') ?? 0;
+    final when = courierLocalTime(r['created_at']);
+    Widget line(String k, String v) => Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(child: Text(k, style: const TextStyle(color: ExpressColors.textMuted))),
+            const SizedBox(width: 12),
+            Flexible(
+                child: Text(v,
+                    textAlign: TextAlign.right,
+                    style: const TextStyle(fontWeight: FontWeight.w800))),
+          ]),
+        );
+    return AlertDialog(
+      title: const Text('Detalles del pedido'),
+      content: SingleChildScrollView(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          line('Cliente', r['customer_name']?.toString() ?? ''),
+          if ((r['customer_phone']?.toString() ?? '').isNotEmpty)
+            line('Teléfono', r['customer_phone'].toString()),
+          line('Dirección', r['destination_address']?.toString() ?? ''),
+          line('Repartidor', courierDriverName(r)),
+          line('Tipo', collects ? 'Entregar y cobrar' : 'Solo entregar · sin cobro'),
+          if (collects) line('Cobrado al cliente', expressMoney(collect + fee, r['currency'])),
+          line('Delivery', expressMoney(fee, r['currency'])),
+          line('Pedido hecho', when),
+        ]),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cerrar')),
+      ],
+    );
+  }
+}
+
+/// Fecha y hora en la zona del dispositivo (no en UTC), como «2026-12-17 01:28».
+@visibleForTesting
+String courierLocalTime(Object? iso, {bool utcOut = false}) {
+  final d = DateTime.tryParse('${iso ?? ''}');
+  if (d == null) return '';
+  final t = utcOut ? d.toUtc() : d.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
 }
