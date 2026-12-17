@@ -379,17 +379,19 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
         'p_channel': ExpressRuntimeChannel.name,
       });
       final ordersFuture = widget.service.marketplaceMerchantOrders(id);
-      final raw = await rawFuture;
-      final orders = await ordersFuture;
-      if (_profileData.isEmpty) {
-        try {
-          final p = await supabase.rpc('marketplace_merchant_profile', params: {
-            'p_merchant_id': id,
-            'p_channel': ExpressRuntimeChannel.name,
-          });
-          if (p is Map) _profileData = Map<String, dynamic>.from(p);
-        } catch (_) {}
-      }
+      // El perfil define el menú (courier_mode) y la foto: se pide a la vez y el
+      // panel no se dibuja hasta tenerlo, para no mostrar el menú equivocado.
+      final profileFuture = _profileData.isEmpty
+          ? supabase.rpc('marketplace_merchant_profile', params: {
+              'p_merchant_id': id,
+              'p_channel': ExpressRuntimeChannel.name,
+            })
+          : Future<dynamic>.value(null);
+      final results = await Future.wait<dynamic>([rawFuture, ordersFuture, profileFuture]);
+      final raw = results[0];
+      final orders = results[1] as List<Map<String, dynamic>>;
+      final p = results[2];
+      if (p is Map && id == _merchantId) _profileData = Map<String, dynamic>.from(p);
       if (!mounted || id != _merchantId) return;
       setState(() {
         _state = raw is Map ? Map<String, dynamic>.from(raw) : {};
@@ -460,6 +462,24 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
+    if (widget.debugState == null && (_state.isEmpty || _profileData.isEmpty)) {
+      // Aún no se sabe qué ofrece el local: nada de menú genérico que luego cambia.
+      return Scaffold(
+        backgroundColor: ExpressColors.ground,
+        body: _error == null
+            ? const SizedBox.shrink()
+            : Center(
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text(_error!, textAlign: TextAlign.center),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                      onPressed: _load,
+                      icon: const Icon(Icons.refresh),
+                      label: const Text('Reintentar')),
+                ]),
+              ),
+      );
+    }
     final body = _content();
     if (wide) {
       return Scaffold(
