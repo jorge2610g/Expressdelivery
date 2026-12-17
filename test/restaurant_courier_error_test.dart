@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   countdownTests();
+  trackingTests();
+  localTimeTests();
   test('Envíos apagado se explica en lenguaje del local', () {
     expect(
       restaurantCourierError(
@@ -48,5 +50,30 @@ void countdownTests() {
     expect(courierCountdownText(const Duration(minutes: 3, seconds: 12)), '3:12');
     expect(courierCountdownText(const Duration(seconds: 5)), '0:05');
     expect(courierCountdownText(const Duration(seconds: -4)), '0:00');
+  });
+}
+
+void trackingTests() {
+  test('seguimiento: pasos según el estado del viaje', () {
+    expect(courierTrackStep({'trip_status': null}), isNull);
+    expect(courierTrackStep({'trip_status': 'cancelled'}), isNull);
+    expect(courierTrackStep({'trip_status': 'accepted'}), 0);
+    expect(courierTrackStep({'trip_status': 'driver_waiting'}), 1);
+    expect(courierTrackStep({'trip_status': 'in_progress'}), 2);
+    expect(courierTrackStep({'trip_status': 'completed'}), 3);
+  });
+  test('seguimiento: frases del aviso', () {
+    expect(courierTrackMessage(1, 'Jorge Luis'), 'Jorge Luis ya llegó al local');
+    expect(courierTrackMessage(2, 'Jorge Luis'), 'Jorge Luis ya está en camino');
+    expect(courierTrackMessage(3, 'Jorge Luis'), 'Jorge Luis ya entregó el pedido');
+    expect(courierDriverName({}), 'El repartidor');
+  });
+}
+
+void localTimeTests() {
+  test('hora: formato sin segundos ni desfase', () {
+    expect(courierLocalTime('2026-12-17T04:28:22+00:00', utcOut: true), '2026-12-17 04:28');
+    expect(courierLocalTime(null), '');
+    expect(courierLocalTime('2026-12-17T04:28:22Z').length, 16);
   });
 }
