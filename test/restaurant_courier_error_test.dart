@@ -1,3 +1,4 @@
+import 'package:expressdelivery/restaurant_courier_live_map.dart';
 import 'package:expressdelivery/restaurant_courier_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -5,6 +6,7 @@ void main() {
   countdownTests();
   trackingTests();
   localTimeTests();
+  liveMapTests();
   test('Envíos apagado se explica en lenguaje del local', () {
     expect(
       restaurantCourierError(
@@ -75,5 +77,20 @@ void localTimeTests() {
     expect(courierLocalTime('2026-12-17T04:28:22+00:00', utcOut: true), '2026-12-17 04:28');
     expect(courierLocalTime(null), '');
     expect(courierLocalTime('2026-12-17T04:28:22Z').length, 16);
+  });
+}
+
+void liveMapTests() {
+  test('mapa en vivo: botón solo con el viaje en curso', () {
+    expect(courierShowsLiveMap({'ride_request_id': 'x', 'trip_status': 'accepted'}), isTrue);
+    expect(courierShowsLiveMap({'ride_request_id': 'x', 'trip_status': 'in_progress'}), isTrue);
+    expect(courierShowsLiveMap({'ride_request_id': 'x', 'trip_status': 'completed'}), isFalse);
+    expect(courierShowsLiveMap({'ride_request_id': 'x', 'trip_status': 'cancelled'}), isFalse);
+    expect(courierShowsLiveMap({'ride_request_id': 'x', 'trip_status': null}), isFalse);
+  });
+  test('mapa en vivo: tiempo estimado', () {
+    expect(courierEtaMinutes(100), 1);
+    expect(courierEtaMinutes(1000, routeSeconds: 300), 5);
+    expect(courierEtaText(5), 'Llega en 5 min');
   });
 }
