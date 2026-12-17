@@ -1496,6 +1496,7 @@ class _CourierRequestsState extends State<_CourierRequests> {
                   _SearchCountdown(
                     createdAt: DateTime.tryParse('${r['created_at']}'),
                     expiresAt: DateTime.tryParse('${r['expires_at']}'),
+                    hasOffers: r['status'] == 'offers_received',
                   ),
                 ],
                 if (r['trip_status'] == null && r['status'] == 'expired') ...[
@@ -1572,9 +1573,11 @@ String courierCountdownText(Duration left) {
 /// Temporizador de «Buscando repartidor»: cuánto falta para que la solicitud se cancele
 /// sola, con barra que se vacía. En el último minuto se pone en rojo.
 class _SearchCountdown extends StatefulWidget {
-  const _SearchCountdown({required this.createdAt, required this.expiresAt});
+  const _SearchCountdown(
+      {required this.createdAt, required this.expiresAt, required this.hasOffers});
   final DateTime? createdAt;
   final DateTime? expiresAt;
+  final bool hasOffers;
 
   @override
   State<_SearchCountdown> createState() => _SearchCountdownState();
@@ -1602,18 +1605,18 @@ class _SearchCountdownState extends State<_SearchCountdown> {
     final end = widget.expiresAt;
     if (end == null) return const SizedBox.shrink();
     final left = end.difference(DateTime.now());
-    final total = widget.createdAt == null
-        ? const Duration(minutes: 4)
-        : end.difference(widget.createdAt!);
+    final created = widget.createdAt;
+    final total = created == null ? Duration.zero : end.difference(created);
     final fraction = total.inSeconds <= 0
         ? 0.0
         : (left.inSeconds / total.inSeconds).clamp(0.0, 1.0);
     final urgent = left.inSeconds <= 60;
-    final color = urgent ? const Color(0xFFB02727) : const Color(0xFFB9651A);
+    final color = urgent ? RUi.red : RUi.amber;
     final over = left.inSeconds <= 0;
+    final hasOffers = widget.hasOffers;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-        Text(over ? 'Terminando la búsqueda…' : 'Se cancela sola en',
+        Text(over ? 'Sin repartidor a tiempo. Cerrando la solicitud…' : 'Tiempo de búsqueda',
             style: const TextStyle(fontSize: 13, color: ExpressColors.textSoft)),
         if (!over)
           Text(courierCountdownText(left),
@@ -1624,20 +1627,25 @@ class _SearchCountdownState extends State<_SearchCountdown> {
                   fontFeatures: const [FontFeature.tabularFigures()])),
       ]),
       const SizedBox(height: 6),
-      ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: LinearProgressIndicator(
-          value: fraction,
-          minHeight: 8,
-          color: color,
-          backgroundColor: const Color(0xFFE6EAF1),
+      if (total.inSeconds > 0)
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: LinearProgressIndicator(
+            value: fraction,
+            minHeight: 8,
+            color: color,
+            backgroundColor: ExpressColors.raised,
+          ),
         ),
-      ),
       const SizedBox(height: 4),
       Text(
-          urgent
-              ? 'Aún no acepta nadie. Puedes cancelar o pedir de nuevo.'
-              : 'Ofreciendo a repartidores cercanos.',
+          over
+              ? 'Si no se actualiza sola, puedes cancelar y pedir de nuevo.'
+              : urgent
+                  ? (hasOffers
+                      ? 'Hay ofertas, pero aún falta que alguien acepte.'
+                      : 'Aún no acepta nadie. Puedes cancelar o pedir de nuevo.')
+                  : 'Ofreciendo a repartidores cercanos.',
           style: const TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
     ]);
   }
