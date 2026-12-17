@@ -7,6 +7,7 @@ void main() {
   trackingTests();
   localTimeTests();
   liveMapTests();
+  liveCardTests();
   test('Envíos apagado se explica en lenguaje del local', () {
     expect(
       restaurantCourierError(
@@ -92,5 +93,16 @@ void liveMapTests() {
     expect(courierEtaMinutes(100), 1);
     expect(courierEtaMinutes(1000, routeSeconds: 300), 5);
     expect(courierEtaText(5), 'Llega en 5 min');
+  });
+}
+
+void liveCardTests() {
+  test('mapa en vivo: ficha del repartidor', () {
+    expect(courierVehicleLabel('motorcycle'), 'Moto');
+    expect(courierVehicleLabel('car'), 'Auto');
+    expect(courierVehicleLabel(null), 'Vehículo');
+    expect(courierFirstName('Carlos Pérez Díaz'), 'Carlos');
+    expect(courierFirstName('  '), 'Repartidor');
+    expect(courierQuickReplies.length, 3);
   });
 }
