@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -312,7 +311,7 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
                     points: _toCustomer,
                     strokeWidth: 6,
                     pattern: _toCustomerStraight
-                        ? const StrokePattern.dashed(segments: [10, 8])
+                        ? StrokePattern.dashed(segments: const [10, 8])
                         : const StrokePattern.solid(),
                     color: ExpressColors.blue.withValues(alpha: .35)),
               if (toCustomer && _toCustomer.length > 1)
@@ -320,7 +319,7 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
                     points: _toCustomer,
                     strokeWidth: 6,
                     pattern: _toCustomerStraight
-                        ? const StrokePattern.dashed(segments: [10, 8])
+                        ? StrokePattern.dashed(segments: const [10, 8])
                         : const StrokePattern.solid(),
                     color: ExpressColors.blue),
               if (_toStore.length > 1)
@@ -328,7 +327,7 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
                     points: _toStore,
                     strokeWidth: 6,
                     pattern: _toStoreStraight
-                        ? const StrokePattern.dashed(segments: [10, 8])
+                        ? StrokePattern.dashed(segments: const [10, 8])
                         : const StrokePattern.solid(),
                     color: ExpressColors.blue),
             ]),
