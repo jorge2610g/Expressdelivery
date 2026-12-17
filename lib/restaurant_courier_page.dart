@@ -1,13 +1,14 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
+import 'friendly_app_error.dart';
 import 'design/express_tokens.dart';
 import 'map_provider.dart';
 import 'money_format.dart';
@@ -18,16 +19,17 @@ Future<dynamic> _rpc(String fn, Map<String, dynamic> params) => supabase.rpc(
       params: {...params, 'p_channel': ExpressRuntimeChannel.name},
     );
 
-String _err(Object e) {
-  // Los mensajes que el servidor escribe para el local (por ejemplo «Envíos no
-  // habilitado en esta zona y entorno») se muestran tal cual; solo se oculta el
-  // detalle técnico.
-  if (e is PostgrestException) {
-    final m = e.message.trim();
-    if (e.code == 'P0001' && m.isNotEmpty && m.length <= 200) return m;
+String _err(Object e) => restaurantCourierError(e);
+
+/// Texto para el local cuando falla «Solicitar repartidor». Muestra la frase clara del
+/// servidor y oculta los detalles técnicos; traduce el aviso interno de Envíos apagado.
+@visibleForTesting
+String restaurantCourierError(Object e) {
+  final raw = e.toString();
+  if (raw.contains('Envíos no habilitado')) {
+    return 'Envíos no está disponible en tu zona.';
   }
-  return ExpressRuntimeChannel.userSafeError(e,
-      fallback: 'No se pudo completar la acción. Intenta de nuevo.');
+  return friendlyActionError('No se pudo completar la acción', e);
 }
 
 /// «Solicitar repartidor»: el restaurante pide un repartidor para un cliente que pidió
