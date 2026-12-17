@@ -64,6 +64,7 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
   bool _ended = false;
   bool _loading = true;
   String? _error;
+  String? _fatal;
   bool _fitted = false;
   int? _etaMin;
   DateTime? _etaAt;
@@ -98,6 +99,14 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
       });
       if (!mounted) return;
       final d = Map<String, dynamic>.from(raw as Map);
+      if (d['feature_enabled'] == false) {
+        _poll?.cancel();
+        setState(() {
+          _loading = false;
+          _fatal = 'El mapa en vivo no está disponible en este momento.';
+        });
+        return;
+      }
       if (d['active'] != true) {
         _ended = true;
         _poll?.cancel();
@@ -118,13 +127,20 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
       });
       unawaited(_updateEta(d));
       _fitCamera(d);
-    } catch (_) {
-      if (mounted) {
+    } catch (e) {
+      if (!mounted) return;
+      if (e.toString().contains('No autorizado')) {
+        _poll?.cancel();
         setState(() {
           _loading = false;
-          _error = 'No se pudo actualizar el mapa. Reintentando…';
+          _fatal = 'No tienes permiso para ver este mapa.';
         });
+        return;
       }
+      setState(() {
+        _loading = false;
+        _error = 'No se pudo actualizar el mapa. Reintentando…';
+      });
     }
   }
 
@@ -230,6 +246,8 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
               height: 340,
               child: _loading
                   ? const Center(child: CircularProgressIndicator())
+                  : _fatal != null
+                      ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(_fatal!, textAlign: TextAlign.center)))
                   : ended
                       ? const Center(
                           child: Text('Esta vista en tiempo real ya terminó.',
@@ -281,7 +299,7 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
                   child: Text(_etaMin == null ? 'Calculando llegada…' : courierEtaText(_etaMin!),
                       style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                 ),
-                if (d['trip_id'] != null)
+                if (d['trip_id'] != null && d['can_chat'] == true)
                   FilledButton.icon(
                       onPressed: () => _openChat(d),
                       icon: const Icon(Icons.chat_bubble_outline, size: 18),

@@ -89,6 +89,7 @@ begin
   return jsonb_build_object(
     'feature_enabled', true, 'active', true,
     'trip_id', v_trip.id, 'trip_status', v_trip.status,
+    'can_chat', (v_trip.passenger_id = auth.uid()),
     'driver_name', nullif(trim(v_u.full_name), ''),
     'driver_latitude', v_drv.latitude, 'driver_longitude', v_drv.longitude,
     'driver_heading', v_drv.heading_degrees, 'driver_updated_at', v_drv.location_updated_at,
