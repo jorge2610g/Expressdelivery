@@ -13,6 +13,7 @@ import 'design/express_tokens.dart';
 import 'friendly_app_error.dart';
 import 'map_provider.dart';
 import 'money_format.dart';
+import 'restaurant_courier_live_map.dart';
 import 'restaurant_ui.dart';
 
 Future<dynamic> _rpc(String fn, Map<String, dynamic> params) => supabase.rpc(
@@ -1322,6 +1323,7 @@ class _CourierRequests extends StatefulWidget {
 class _CourierRequestsState extends State<_CourierRequests> {
   // Al abrir se muestran siempre las pendientes (en proceso).
   CourierRequestFilter _filter = CourierRequestFilter.active;
+  bool _liveMapOn = false;
   List<Map<String, dynamic>>? _rows;
   String? _error;
   Timer? _timer;
@@ -1334,6 +1336,9 @@ class _CourierRequestsState extends State<_CourierRequests> {
       return;
     }
     _load();
+    fetchCourierLiveEnabled(widget.merchantId).then((on) {
+      if (mounted && on != _liveMapOn) setState(() => _liveMapOn = on);
+    });
     _timer = Timer.periodic(const Duration(seconds: 10), (_) => _load(quiet: true));
   }
 
@@ -1525,6 +1530,18 @@ class _CourierRequestsState extends State<_CourierRequests> {
                     TextButton(
                         onPressed: () => _cancel(r),
                         child: const Text('Cancelar solicitud')),
+                  if (_liveMapOn && courierShowsLiveMap(r))
+                    TextButton.icon(
+                        onPressed: () => showDialog<void>(
+                            context: context,
+                            builder: (_) => CourierLiveMapDialog(
+                                  merchantId: widget.merchantId,
+                                  rideRequestId: '${r['ride_request_id']}',
+                                  fallbackName: courierDriverName(r),
+                                  onEnded: () => _load(quiet: true),
+                                )),
+                        icon: const Icon(Icons.map_outlined, size: 18),
+                        label: const Text('Ver en el mapa')),
                   if (courierRequestBucket(r) == CourierRequestFilter.done)
                     TextButton(
                         onPressed: () => _showDetails(r),
@@ -1865,4 +1882,11 @@ String courierLocalTime(Object? iso, {bool utcOut = false}) {
   final t = utcOut ? d.toUtc() : d.toLocal();
   String two(int n) => n.toString().padLeft(2, '0');
   return '${t.year}-${two(t.month)}-${two(t.day)} ${two(t.hour)}:${two(t.minute)}';
+}
+
+/// El botón «Ver en el mapa» solo existe mientras el viaje está en curso.
+@visibleForTesting
+bool courierShowsLiveMap(Map<String, dynamic> r) {
+  final step = courierTrackStep(r);
+  return step != null && step < 3 && r['ride_request_id'] != null;
 }
