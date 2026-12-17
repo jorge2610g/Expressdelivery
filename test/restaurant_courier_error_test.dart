@@ -106,6 +106,7 @@ void liveCardTests() {
     expect(courierFirstName('  '), 'Repartidor');
     expect(courierQuickReplies.length, 3);
   });
+}
 
 void sortTests() {
   test('courierSortedNewestFirst ordena por fecha, sin fecha al final', () {
