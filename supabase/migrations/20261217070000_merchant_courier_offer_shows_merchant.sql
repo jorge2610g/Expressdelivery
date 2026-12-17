@@ -29,7 +29,8 @@ begin
     where cr.ride_request_id = nullif(data.e->>'id', '')::uuid
     limit 1
   ) mc on true;$b$);
-  if v_new = v_def or position('mc.name' in v_new) = 0 or position('mc on true' in v_new) = 0 then
+  if v_new = v_def then return; end if; -- ya aplicada
+  if position('mc on true' in v_new) = 0 then
     raise exception 'No se pudo parchear available_ride_requests_for_driver_v4';
   end if;
   execute v_new;

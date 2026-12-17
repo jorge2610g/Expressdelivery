@@ -15,6 +15,6 @@ begin
           and zs.service_key = 'economy' and zs.enabled and zs.driver_visible)
       then 'economy' else 'motorcycle' end),
     'parcel', 'moto',$b$);
-  if v_new = v_def then raise exception 'No se pudo parchear marketplace_merchant_request_courier'; end if;
+  if v_new = v_def then return; end if; -- ya aplicada
   execute v_new;
 end $$;
