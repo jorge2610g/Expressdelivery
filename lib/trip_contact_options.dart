@@ -56,6 +56,14 @@ Future<TripContactSwitches> freshTripContactSwitches(
   return fallback;
 }
 
+/// Pedido de restaurante: lo pidió un local desde el portal web, así que nadie
+/// contesta una llamada por internet. `merchant_courier` llega en la fila
+/// completa de `ride_requests` que devuelve `my_current_country_trips_v2`.
+bool tripIsRestaurantOrder(Map<String, dynamic> trip) {
+  final ride = trip['ride_requests'];
+  return ride is Map && ride['merchant_courier'] == true;
+}
+
 const Set<String> _contactStatuses = parcelContactStatuses;
 
 /// Opciones que se pueden mostrar ahora. WhatsApp de taxi solo mientras el

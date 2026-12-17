@@ -90,7 +90,6 @@ import 'call_overlay_sync.dart';
 import 'call_presence.dart';
 import 'search_radar_marker.dart';
 import 'trip_contact_options.dart';
-import 'trip_whatsapp.dart' show tripIsRestaurantOrder;
 import 'queued_trip_ui.dart';
 import 'trip_payment_qr.dart';
 import 'rain_notice.dart';

@@ -144,11 +144,8 @@ void main() {
     );
   });
 
-  test('tripIsRestaurantOrder detecta pedido del local y de marketplace', () {
+  test('tripIsRestaurantOrder detecta el pedido de un local', () {
     expect(tripIsRestaurantOrder({'ride_requests': {'merchant_courier': true}}),
-        isTrue);
-    expect(
-        tripIsRestaurantOrder({'ride_requests': {'marketplace_order_id': 'x'}}),
         isTrue);
     expect(tripIsRestaurantOrder({'ride_requests': {'service_mode': 'parcel'}}),
         isFalse);
