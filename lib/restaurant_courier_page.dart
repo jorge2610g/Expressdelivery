@@ -1278,10 +1278,12 @@ List<Map<String, dynamic>> courierSortedNewestFirst(List<Map<String, dynamic>> r
   final sorted = [...rows];
   sorted.sort((a, b) {
     final x = at(a), y = at(b);
-    if (x == null && y == null) return 0;
+    if (x == null && y == null) return '${a['id']}'.compareTo('${b['id']}');
     if (x == null) return 1;
     if (y == null) return -1;
-    return y.compareTo(x);
+    final byDate = y.compareTo(x);
+    // Misma fecha: desempate por id para que el orden no cambie entre recargas.
+    return byDate != 0 ? byDate : '${a['id']}'.compareTo('${b['id']}');
   });
   return sorted;
 }
