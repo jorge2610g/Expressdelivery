@@ -2497,10 +2497,34 @@ class ExpressService {
       params: {'p_channel': runtimeChannel},
     );
     if (rows is! List) return const <Map<String, dynamic>>[];
-    return rows
+    final list = rows
         .whereType<Map>()
         .map((row) => Map<String, dynamic>.from(row))
         .toList();
+    // Nombre del local para las ofertas de restaurante (no bloquea si falla).
+    final orderIds = list
+        .where((d) => d['marketplace_order_id'] != null)
+        .map((d) => d['id'].toString())
+        .toList();
+    if (orderIds.isNotEmpty) {
+      try {
+        final info = await supabase.rpc('driver_delivery_merchants_v1',
+            params: {'p_delivery_ids': orderIds});
+        if (info is List) {
+          final byId = <String, Map>{
+            for (final r in info.whereType<Map>()) r['delivery_id'].toString(): r,
+          };
+          for (final d in list) {
+            final r = byId[d['id'].toString()];
+            if (r != null) {
+              d['merchant_name'] = r['merchant_name'];
+              d['merchant_image_url'] = r['merchant_image_url'];
+            }
+          }
+        }
+      } catch (_) {}
+    }
+    return list;
   }
 
   Future<void> claimDelivery(String deliveryId) async {

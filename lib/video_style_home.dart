@@ -14454,6 +14454,64 @@ class _DriverMapHomeState extends State<DriverMapHome>
             driverActiveRoadRouteKey = null;
             driverActiveRoadRoute = const [];
           }
+        } else if (driverPopupRide == null && data?.activeDelivery != null) {
+          // Pedido de restaurante / envío aceptado: mismo mapa que un viaje
+          // (punto A = local o retiro, punto B = cliente) y ruta azul.
+          final delivery = data!.activeDelivery!;
+          activeTripStatus = delivery['status']?.toString() ?? 'accepted';
+          activeTripBeforePickup = activeTripStatus == 'accepted';
+          final lat = asDouble(delivery[
+              activeTripBeforePickup ? 'pickup_latitude' : 'dropoff_latitude']);
+          final lng = asDouble(delivery[
+              activeTripBeforePickup ? 'pickup_longitude' : 'dropoff_longitude']);
+          if (lat != null && lng != null) {
+            activeTripTarget = LatLng(lat, lng);
+            markers.add(
+              mapPointMarker(
+                point: activeTripTarget,
+                width: 50,
+                height: 50,
+                color: activeTripBeforePickup
+                    ? expressBlue
+                    : const Color(0xFF12B76A),
+                label: activeTripBeforePickup ? 'A' : 'B',
+                stick: true,
+                classic: _MapPin(
+                  icon: activeTripBeforePickup
+                      ? Icons.trip_origin_rounded
+                      : Icons.location_on_rounded,
+                  dark: true,
+                ),
+              ),
+            );
+            if (current != null) {
+              _refreshDriverActiveRoadRoute(
+                'delivery-' + delivery['id'].toString(),
+                activeTripStatus,
+                current!,
+                activeTripTarget,
+              );
+              final stageKey = 'delivery-' +
+                  delivery['id'].toString() +
+                  ':' +
+                  activeTripStatus.toString();
+              if (driverMapTripStageKey != stageKey) {
+                driverMapTripStageKey = stageKey;
+                final origin = current!;
+                final target = activeTripTarget;
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!mounted) return;
+                  mapController.fitCamera(
+                    CameraFit.bounds(
+                      bounds: LatLngBounds.fromPoints([origin, target]),
+                      padding: const EdgeInsets.fromLTRB(46, 120, 46, 330),
+                      maxZoom: 16.5,
+                    ),
+                  );
+                });
+              }
+            }
+          }
         }
 
         final hasActiveDriverService =
@@ -15402,7 +15460,16 @@ class _DriverRequestPopup extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                passenger?.displayName ?? category,
+                                passenger?.displayName ??
+                                    ((ride['_express_delivery'] == true &&
+                                            ride['marketplace_order_id'] != null &&
+                                            (ride['merchant_name']
+                                                    ?.toString()
+                                                    .trim()
+                                                    .isNotEmpty ??
+                                                false))
+                                        ? ride['merchant_name'].toString().trim()
+                                        : category),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
