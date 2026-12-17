@@ -8169,6 +8169,7 @@ class _PassengerBottomPanel extends StatelessWidget {
               switches: TripContactSwitches.fromSettings(settings),
               status: data.activeTrip!['status']?.toString(),
               isParcel: _expressIsParcelTrip(data.activeTrip!),
+              isRestaurant: tripIsRestaurantOrder(data.activeTrip!),
             ),
             onCall: () => openTripContact(
               context: context,
@@ -16130,6 +16131,7 @@ class _DriverBottomPanel extends StatelessWidget {
               switches: contactSwitches,
               status: data.activeTrip!['status']?.toString(),
               isParcel: _expressIsParcelTrip(data.activeTrip!),
+              isRestaurant: tripIsRestaurantOrder(data.activeTrip!),
             ),
             onCall: () => openTripContact(
               context: context,
