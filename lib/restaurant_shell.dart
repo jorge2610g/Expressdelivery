@@ -301,6 +301,8 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
         ..showSnackBar(SnackBar(
           content: Text(changes.join('\n')),
           duration: const Duration(seconds: 8),
+          // Un SnackBar con botón se queda fijo si no se indica lo contrario.
+          persist: false,
           action: SnackBarAction(
               label: 'Ver', onPressed: () => _go(RestaurantSection.requests)),
         ));

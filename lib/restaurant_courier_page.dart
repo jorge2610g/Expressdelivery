@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:ui' show FontFeature;
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
@@ -8,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'design/express_tokens.dart';
+import 'friendly_app_error.dart';
 import 'map_provider.dart';
 import 'money_format.dart';
 import 'restaurant_ui.dart';
@@ -17,8 +20,18 @@ Future<dynamic> _rpc(String fn, Map<String, dynamic> params) => supabase.rpc(
       params: {...params, 'p_channel': ExpressRuntimeChannel.name},
     );
 
-String _err(Object e) => ExpressRuntimeChannel.userSafeError(e,
-    fallback: 'No se pudo completar la acción. Intenta de nuevo.');
+String _err(Object e) => restaurantCourierError(e);
+
+/// Texto para el local cuando falla «Solicitar repartidor». Muestra la frase clara del
+/// servidor y oculta los detalles técnicos; traduce el aviso interno de Envíos apagado.
+@visibleForTesting
+String restaurantCourierError(Object e) {
+  final raw = e.toString();
+  if (raw.contains('Envíos no habilitado')) {
+    return 'Envíos no está disponible en tu zona.';
+  }
+  return friendlyActionError('No se pudo completar la acción', e);
+}
 
 /// «Solicitar repartidor»: el restaurante pide un repartidor para un cliente que pidió
 /// por teléfono o WhatsApp. El sistema calcula la ruta y la tarifa; el repartidor ve las
@@ -1478,6 +1491,20 @@ class _CourierRequestsState extends State<_CourierRequests> {
                   _Pill('Delivery ${expressMoney(r['delivery_fee'], r['currency'])}',
                       icon: Icons.delivery_dining_rounded),
                 ]),
+                if (_isSearching(r)) ...[
+                  const SizedBox(height: 10),
+                  _SearchCountdown(
+                    createdAt: DateTime.tryParse('${r['created_at']}'),
+                    expiresAt: DateTime.tryParse('${r['expires_at']}'),
+                    hasOffers: r['status'] == 'offers_received',
+                    onExpired: () => _load(quiet: true),
+                  ),
+                ],
+                if (r['trip_status'] == null && r['status'] == 'expired') ...[
+                  const SizedBox(height: 8),
+                  const Text('No hubo repartidores disponibles a tiempo. Puedes pedir de nuevo.',
+                      style: TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
+                ],
                 const SizedBox(height: 8),
                 Row(children: [
                   const Icon(Icons.schedule, size: 14, color: ExpressColors.textFaint),
@@ -1487,7 +1514,7 @@ class _CourierRequestsState extends State<_CourierRequests> {
                         style: const TextStyle(
                             fontSize: 12, color: ExpressColors.textMuted)),
                   ),
-                  if (r['status'] == 'searching' || r['status'] == 'offers_received')
+                  if (_isSearching(r))
                     TextButton(
                         onPressed: () => _cancel(r),
                         child: const Text('Cancelar solicitud')),
@@ -1530,5 +1557,109 @@ class _Pill extends StatelessWidget {
         ),
       ]),
     );
+  }
+}
+
+bool _isSearching(Map<String, dynamic> r) =>
+    r['trip_status'] == null &&
+    (r['status'] == 'searching' || r['status'] == 'offers_received');
+
+/// Texto «m:ss» de una cuenta regresiva (nunca negativo).
+@visibleForTesting
+String courierCountdownText(Duration left) {
+  final s = left.isNegative ? 0 : left.inSeconds;
+  return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+}
+
+/// Temporizador de «Buscando repartidor»: cuánto falta para que la solicitud se cancele
+/// sola, con barra que se vacía. En el último minuto se pone en rojo.
+class _SearchCountdown extends StatefulWidget {
+  const _SearchCountdown(
+      {required this.createdAt,
+      required this.expiresAt,
+      required this.hasOffers,
+      this.onExpired});
+  final DateTime? createdAt;
+  /// Se llama una vez cuando la cuenta regresiva llega a cero (para recargar la lista).
+  final VoidCallback? onExpired;
+  final DateTime? expiresAt;
+  final bool hasOffers;
+
+  @override
+  State<_SearchCountdown> createState() => _SearchCountdownState();
+}
+
+class _SearchCountdownState extends State<_SearchCountdown> {
+  Timer? _tick;
+  bool _expiredFired = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final end = widget.expiresAt;
+      if (!_expiredFired && end != null && !end.isAfter(DateTime.now())) {
+        _expiredFired = true;
+        widget.onExpired?.call();
+      }
+      setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final end = widget.expiresAt;
+    if (end == null) return const SizedBox.shrink();
+    final left = end.difference(DateTime.now());
+    final created = widget.createdAt;
+    final total = created == null ? Duration.zero : end.difference(created);
+    final fraction = total.inSeconds <= 0
+        ? 0.0
+        : (left.inSeconds / total.inSeconds).clamp(0.0, 1.0);
+    final urgent = left.inSeconds <= 60;
+    final color = urgent ? RUi.red : RUi.amber;
+    final over = left.inSeconds <= 0;
+    final hasOffers = widget.hasOffers;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Text(over ? 'Sin repartidor a tiempo. Cerrando la solicitud…' : 'Tiempo de búsqueda',
+            style: const TextStyle(fontSize: 13, color: ExpressColors.textSoft)),
+        if (!over)
+          Text(courierCountdownText(left),
+              style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: color,
+                  fontFeatures: const [FontFeature.tabularFigures()])),
+      ]),
+      const SizedBox(height: 6),
+      if (total.inSeconds > 0)
+        ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: LinearProgressIndicator(
+            value: fraction,
+            minHeight: 8,
+            color: color,
+            backgroundColor: ExpressColors.raised,
+          ),
+        ),
+      const SizedBox(height: 4),
+      Text(
+          over
+              ? 'Si no se actualiza sola, puedes cancelar y pedir de nuevo.'
+              : urgent
+                  ? (hasOffers
+                      ? 'Hay ofertas, pero aún falta que alguien acepte.'
+                      : 'Aún no acepta nadie. Puedes cancelar o pedir de nuevo.')
+                  : 'Ofreciendo a repartidores cercanos.',
+          style: const TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
+    ]);
   }
 }
