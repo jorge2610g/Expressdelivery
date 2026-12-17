@@ -2497,10 +2497,43 @@ class ExpressService {
       params: {'p_channel': runtimeChannel},
     );
     if (rows is! List) return const <Map<String, dynamic>>[];
-    return rows
+    final list = rows
         .whereType<Map>()
         .map((row) => Map<String, dynamic>.from(row))
         .toList();
+    // Datos del local y del pedido para las ofertas de restaurante (no bloquea si falla).
+    final orderIds = list
+        .where((d) => d['marketplace_order_id'] != null)
+        .map((d) => d['id'].toString())
+        .toList();
+    if (orderIds.isNotEmpty) {
+      final info = await restaurantOrderInfo(orderIds);
+      for (final d in list) {
+        final r = info[d['id'].toString()];
+        if (r != null) {
+          d['merchant_name'] = r['merchant_name'];
+          d['merchant_image_url'] = r['merchant_image_url'];
+          d['restaurant_info'] = r;
+        }
+      }
+    }
+    return list;
+  }
+
+  /// Local, productos y montos de pedidos de restaurante, por id de entrega.
+  Future<Map<String, Map<String, dynamic>>> restaurantOrderInfo(
+      List<String> deliveryIds) async {
+    try {
+      final rows = await supabase.rpc('driver_delivery_merchants_v1',
+          params: {'p_delivery_ids': deliveryIds});
+      if (rows is! List) return const {};
+      return {
+        for (final r in rows.whereType<Map>())
+          r['delivery_id'].toString(): Map<String, dynamic>.from(r),
+      };
+    } catch (_) {
+      return const {};
+    }
   }
 
   Future<void> claimDelivery(String deliveryId) async {
