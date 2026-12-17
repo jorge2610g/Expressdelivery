@@ -127,4 +127,31 @@ void main() {
     expect(result.internet, isTrue);
     expect(result.phone, isFalse);
   });
+
+  test('pedido de restaurante: solo llamada normal y WhatsApp', () {
+    expect(
+      tripContactOptions(
+          switches: allOn,
+          status: 'in_progress',
+          isParcel: true,
+          isRestaurant: true),
+      [TripContactOption.phone, TripContactOption.whatsapp],
+    );
+    expect(
+      tripContactOptions(
+          switches: allOn, status: 'in_progress', isParcel: true),
+      TripContactOption.values,
+    );
+  });
+
+  test('tripIsRestaurantOrder detecta pedido del local y de marketplace', () {
+    expect(tripIsRestaurantOrder({'ride_requests': {'merchant_courier': true}}),
+        isTrue);
+    expect(
+        tripIsRestaurantOrder({'ride_requests': {'marketplace_order_id': 'x'}}),
+        isTrue);
+    expect(tripIsRestaurantOrder({'ride_requests': {'service_mode': 'parcel'}}),
+        isFalse);
+    expect(tripIsRestaurantOrder({}), isFalse);
+  });
 }

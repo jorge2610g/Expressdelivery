@@ -86,6 +86,14 @@ bool tripIsParcelForContact(Map<String, dynamic> trip) {
   return ride is Map && ride['service_mode'] == 'parcel';
 }
 
+/// Pedido de restaurante: lo pidió un local (portal web) o viene de un pedido
+/// del marketplace. Ahí nadie contesta una llamada por internet.
+bool tripIsRestaurantOrder(Map<String, dynamic> trip) {
+  final ride = trip['ride_requests'];
+  if (ride is! Map) return false;
+  return ride['merchant_courier'] == true || ride['marketplace_order_id'] != null;
+}
+
 String _firstName(String? full) {
   final text = (full ?? '').trim();
   if (text.isEmpty) return '';
