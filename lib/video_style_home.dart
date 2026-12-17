@@ -12924,6 +12924,18 @@ class _DriverMapHomeState extends State<DriverMapHome>
   // Pasos de pantalla del pedido de restaurante que no cambian el estado del
   // servidor: «Llegué al local» y «Llegué con el cliente».
   final Set<String> restaurantSteps = <String>{};
+  String? restaurantLegKey;
+  List<LatLng> restaurantLegRoute = const [];
+
+  void _refreshRestaurantLeg(String id, LatLng from, LatLng to) {
+    if (restaurantLegKey == id) return;
+    restaurantLegKey = id;
+    unawaited(() async {
+      final points = await _expressRoadRoute(from, to);
+      if (!mounted || restaurantLegKey != id) return;
+      setState(() => restaurantLegRoute = points);
+    }());
+  }
 
   /// 1 camino al local · 2 en el local · 3 camino al cliente · 4 entrega.
   int _restaurantStepOf(Map<String, dynamic> d) {
@@ -14553,15 +14565,21 @@ class _DriverMapHomeState extends State<DriverMapHome>
               activeTripBeforePickup ? 'pickup_longitude' : 'dropoff_longitude']);
           if (lat != null && lng != null) {
             activeTripTarget = LatLng(lat, lng);
+            final restaurant = _isRestaurantDelivery(delivery);
             markers.add(
               mapPointMarker(
                 point: activeTripTarget,
                 width: 50,
                 height: 50,
                 color: activeTripBeforePickup
-                    ? expressBlue
+                    ? (restaurant ? _rsOrange : expressBlue)
                     : const Color(0xFF12B76A),
-                label: activeTripBeforePickup ? 'A' : 'B',
+                label: (activeTripBeforePickup && restaurant)
+                    ? null
+                    : (activeTripBeforePickup ? 'A' : 'B'),
+                icon: (activeTripBeforePickup && restaurant)
+                    ? Icons.storefront_rounded
+                    : null,
                 stick: true,
                 classic: _MapPin(
                   icon: activeTripBeforePickup
@@ -14571,6 +14589,28 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 ),
               ),
             );
+            // Pedido de restaurante antes de entregar: el cliente se ve en gris
+            // y su tramo desde el local queda dibujado (como en la maqueta).
+            final dropLat = asDouble(delivery['dropoff_latitude']);
+            final dropLng = asDouble(delivery['dropoff_longitude']);
+            if (restaurant &&
+                activeTripBeforePickup &&
+                dropLat != null &&
+                dropLng != null) {
+              final drop = LatLng(dropLat, dropLng);
+              markers.add(
+                mapPointMarker(
+                  point: drop,
+                  width: 46,
+                  height: 46,
+                  color: const Color(0xFF3A476A),
+                  icon: Icons.location_on_rounded,
+                  classic: const _MapPin(
+                      icon: Icons.location_on_rounded, dark: true),
+                ),
+              );
+              _refreshRestaurantLeg(delivery['id'].toString(), activeTripTarget, drop);
+            }
             if (current != null) {
               _refreshDriverActiveRoadRoute(
                 'delivery-' + delivery['id'].toString(),
@@ -14689,6 +14729,19 @@ class _DriverMapHomeState extends State<DriverMapHome>
                               strokeWidth: 5,
                               color: expressBlue,
                             )
+                        ],
+                      ),
+                    if (driverPopupJob == null &&
+                        _isRestaurantDelivery(data?.activeDelivery) &&
+                        data?.activeDelivery?['status'] == 'accepted' &&
+                        restaurantLegRoute.length >= 2)
+                      PolylineLayer(
+                        polylines: [
+                          Polyline(
+                            points: restaurantLegRoute,
+                            strokeWidth: 4,
+                            color: const Color(0xFF6F7FA8),
+                          ),
                         ],
                       ),
                     if (driverPopupJob == null &&
@@ -27767,8 +27820,10 @@ class _RestaurantActiveSheetState extends State<_RestaurantActiveSheet> {
         : 'Restaurante';
     final orderRef = '#' +
         d['marketplace_order_id'].toString().substring(0, 6).toUpperCase();
-    final cash = _settlement['collector'] == 'driver';
-    final merchantPays = _settlement['collector'] == 'merchant';
+    final collector = _settlement['collector'];
+    final cash = collector == 'driver' ||
+        (collector == null && d['payment_method']?.toString() == 'cash');
+    final merchantPays = collector == 'merchant';
     final payMerchant = _settlement['merchant_receives_from_driver'] ??
         _info['products_amount'];
     final total = _settlement['total'] ?? d['customer_charge_amount'];
