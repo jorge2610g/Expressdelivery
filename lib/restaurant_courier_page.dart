@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
@@ -17,8 +18,17 @@ Future<dynamic> _rpc(String fn, Map<String, dynamic> params) => supabase.rpc(
       params: {...params, 'p_channel': ExpressRuntimeChannel.name},
     );
 
-String _err(Object e) => ExpressRuntimeChannel.userSafeError(e,
-    fallback: 'No se pudo completar la acción. Intenta de nuevo.');
+String _err(Object e) {
+  // Los mensajes que el servidor escribe para el local (por ejemplo «Envíos no
+  // habilitado en esta zona y entorno») se muestran tal cual; solo se oculta el
+  // detalle técnico.
+  if (e is PostgrestException) {
+    final m = e.message.trim();
+    if (e.code == 'P0001' && m.isNotEmpty && m.length <= 200) return m;
+  }
+  return ExpressRuntimeChannel.userSafeError(e,
+      fallback: 'No se pudo completar la acción. Intenta de nuevo.');
+}
 
 /// «Solicitar repartidor»: el restaurante pide un repartidor para un cliente que pidió
 /// por teléfono o WhatsApp. El sistema calcula la ruta y la tarifa; el repartidor ve las
