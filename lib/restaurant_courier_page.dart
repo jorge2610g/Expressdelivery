@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show FontFeature;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
@@ -1490,6 +1491,18 @@ class _CourierRequestsState extends State<_CourierRequests> {
                   _Pill('Delivery ${expressMoney(r['delivery_fee'], r['currency'])}',
                       icon: Icons.delivery_dining_rounded),
                 ]),
+                if (_isSearching(r)) ...[
+                  const SizedBox(height: 10),
+                  _SearchCountdown(
+                    createdAt: DateTime.tryParse('${r['created_at']}'),
+                    expiresAt: DateTime.tryParse('${r['expires_at']}'),
+                  ),
+                ],
+                if (r['trip_status'] == null && r['status'] == 'expired') ...[
+                  const SizedBox(height: 8),
+                  const Text('No hubo repartidores disponibles a tiempo. Puedes pedir de nuevo.',
+                      style: TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
+                ],
                 const SizedBox(height: 8),
                 Row(children: [
                   const Icon(Icons.schedule, size: 14, color: ExpressColors.textFaint),
@@ -1499,7 +1512,7 @@ class _CourierRequestsState extends State<_CourierRequests> {
                         style: const TextStyle(
                             fontSize: 12, color: ExpressColors.textMuted)),
                   ),
-                  if (r['status'] == 'searching' || r['status'] == 'offers_received')
+                  if (_isSearching(r))
                     TextButton(
                         onPressed: () => _cancel(r),
                         child: const Text('Cancelar solicitud')),
@@ -1542,5 +1555,90 @@ class _Pill extends StatelessWidget {
         ),
       ]),
     );
+  }
+}
+
+bool _isSearching(Map<String, dynamic> r) =>
+    r['trip_status'] == null &&
+    (r['status'] == 'searching' || r['status'] == 'offers_received');
+
+/// Texto «m:ss» de una cuenta regresiva (nunca negativo).
+@visibleForTesting
+String courierCountdownText(Duration left) {
+  final s = left.isNegative ? 0 : left.inSeconds;
+  return '${s ~/ 60}:${(s % 60).toString().padLeft(2, '0')}';
+}
+
+/// Temporizador de «Buscando repartidor»: cuánto falta para que la solicitud se cancele
+/// sola, con barra que se vacía. En el último minuto se pone en rojo.
+class _SearchCountdown extends StatefulWidget {
+  const _SearchCountdown({required this.createdAt, required this.expiresAt});
+  final DateTime? createdAt;
+  final DateTime? expiresAt;
+
+  @override
+  State<_SearchCountdown> createState() => _SearchCountdownState();
+}
+
+class _SearchCountdownState extends State<_SearchCountdown> {
+  Timer? _tick;
+
+  @override
+  void initState() {
+    super.initState();
+    _tick = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _tick?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final end = widget.expiresAt;
+    if (end == null) return const SizedBox.shrink();
+    final left = end.difference(DateTime.now());
+    final total = widget.createdAt == null
+        ? const Duration(minutes: 4)
+        : end.difference(widget.createdAt!);
+    final fraction = total.inSeconds <= 0
+        ? 0.0
+        : (left.inSeconds / total.inSeconds).clamp(0.0, 1.0);
+    final urgent = left.inSeconds <= 60;
+    final color = urgent ? const Color(0xFFB02727) : const Color(0xFFB9651A);
+    final over = left.inSeconds <= 0;
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
+        Text(over ? 'Terminando la búsqueda…' : 'Se cancela sola en',
+            style: const TextStyle(fontSize: 13, color: ExpressColors.textSoft)),
+        if (!over)
+          Text(courierCountdownText(left),
+              style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: color,
+                  fontFeatures: const [FontFeature.tabularFigures()])),
+      ]),
+      const SizedBox(height: 6),
+      ClipRRect(
+        borderRadius: BorderRadius.circular(8),
+        child: LinearProgressIndicator(
+          value: fraction,
+          minHeight: 8,
+          color: color,
+          backgroundColor: const Color(0xFFE6EAF1),
+        ),
+      ),
+      const SizedBox(height: 4),
+      Text(
+          urgent
+              ? 'Aún no acepta nadie. Puedes cancelar o pedir de nuevo.'
+              : 'Ofreciendo a repartidores cercanos.',
+          style: const TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
+    ]);
   }
 }

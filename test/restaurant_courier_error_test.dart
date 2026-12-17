@@ -2,6 +2,7 @@ import 'package:expressdelivery/restaurant_courier_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  countdownTests();
   test('Envíos apagado se explica en lenguaje del local', () {
     expect(
       restaurantCourierError(
@@ -39,5 +40,13 @@ void main() {
   test('excepción que no es de Postgrest usa el texto genérico', () {
     expect(restaurantCourierError(StateError('null check')),
         startsWith('No se pudo completar la acción.'));
+  });
+}
+
+void countdownTests() {
+  test('cuenta regresiva en m:ss y nunca negativa', () {
+    expect(courierCountdownText(const Duration(minutes: 3, seconds: 12)), '3:12');
+    expect(courierCountdownText(const Duration(seconds: 5)), '0:05');
+    expect(courierCountdownText(const Duration(seconds: -4)), '0:00');
   });
 }
