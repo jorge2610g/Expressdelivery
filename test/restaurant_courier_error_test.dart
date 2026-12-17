@@ -8,6 +8,7 @@ void main() {
   localTimeTests();
   liveMapTests();
   liveCardTests();
+  sortTests();
   test('Envíos apagado se explica en lenguaje del local', () {
     expect(
       restaurantCourierError(
@@ -104,5 +105,17 @@ void liveCardTests() {
     expect(courierFirstName('Carlos Pérez Díaz'), 'Carlos');
     expect(courierFirstName('  '), 'Repartidor');
     expect(courierQuickReplies.length, 3);
+  });
+
+void sortTests() {
+  test('courierSortedNewestFirst ordena por fecha, sin fecha al final', () {
+    final rows = [
+      {'id': 'a', 'created_at': '2026-12-17T04:00:00Z'},
+      {'id': 'x'},
+      {'id': 'c', 'created_at': '2026-12-17T06:00:00Z'},
+      {'id': 'b', 'created_at': '2026-12-17T05:00:00Z'},
+    ];
+    expect(courierSortedNewestFirst(rows).map((r) => r['id']).toList(),
+        ['c', 'b', 'a', 'x']);
   });
 }

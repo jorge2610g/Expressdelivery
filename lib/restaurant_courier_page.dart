@@ -1272,6 +1272,20 @@ Future<List<Map<String, dynamic>>> fetchCourierRequests(String merchantId) async
 }
 
 /// Estado de una solicitud para los filtros de «Mis solicitudes».
+/// Más reciente primero, por `created_at`; las filas sin fecha válida van al final.
+List<Map<String, dynamic>> courierSortedNewestFirst(List<Map<String, dynamic>> rows) {
+  DateTime? at(Map<String, dynamic> r) => DateTime.tryParse('${r['created_at']}');
+  final sorted = [...rows];
+  sorted.sort((a, b) {
+    final x = at(a), y = at(b);
+    if (x == null && y == null) return 0;
+    if (x == null) return 1;
+    if (y == null) return -1;
+    return y.compareTo(x);
+  });
+  return sorted;
+}
+
 enum CourierRequestFilter {
   all('Todas'),
   active('En proceso'),
@@ -1419,9 +1433,9 @@ class _CourierRequestsState extends State<_CourierRequests> {
     int count(CourierRequestFilter f) => f == CourierRequestFilter.all
         ? rows.length
         : rows.where((r) => courierRequestBucket(r) == f).length;
-    final shown = _filter == CourierRequestFilter.all
+    final shown = courierSortedNewestFirst(_filter == CourierRequestFilter.all
         ? rows
-        : rows.where((r) => courierRequestBucket(r) == _filter).toList();
+        : rows.where((r) => courierRequestBucket(r) == _filter).toList());
     return RPage(maxWidth: 1180, children: [
       const RSectionTitle('Mis solicitudes',
           sub: 'Repartidores que pediste y en qué estado están.'),
@@ -1444,7 +1458,20 @@ class _CourierRequestsState extends State<_CourierRequests> {
             title: _filter == CourierRequestFilter.active
                 ? 'No tienes solicitudes en proceso.'
                 : 'No hay solicitudes con este estado.'),
-      RGrid(minWidth: 420, children: [for (final r in shown) _card(r)]),
+      // Una sola columna, la más nueva arriba: las tarjetas tienen alturas
+      // distintas (barra de seguimiento) y en dos columnas se veían desalineadas.
+      Align(
+        alignment: Alignment.topLeft,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 760),
+          child: Column(children: [
+            for (var i = 0; i < shown.length; i++) ...[
+              if (i > 0) const SizedBox(height: 12),
+              _card(shown[i]),
+            ],
+          ]),
+        ),
+      ),
     ]);
   }
 
