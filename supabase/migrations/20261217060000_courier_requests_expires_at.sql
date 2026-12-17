@@ -7,6 +7,9 @@ declare
 begin
   v_def := pg_get_functiondef(v_oid);
   v_new := replace(v_def, $a$'status', r.status,$a$, $b$'status', r.status, 'expires_at', r.expires_at,$b$);
-  if v_new = v_def then return; end if; -- ya aplicada
+  if v_new = v_def then
+    if position($m$'expires_at', r.expires_at$m$ in v_def) > 0 then return; end if; -- ya aplicada
+    raise exception 'No se pudo parchear la función: el texto esperado cambió';
+  end if;
   execute v_new;
 end $$;

@@ -1497,6 +1497,7 @@ class _CourierRequestsState extends State<_CourierRequests> {
                     createdAt: DateTime.tryParse('${r['created_at']}'),
                     expiresAt: DateTime.tryParse('${r['expires_at']}'),
                     hasOffers: r['status'] == 'offers_received',
+                    onExpired: () => _load(quiet: true),
                   ),
                 ],
                 if (r['trip_status'] == null && r['status'] == 'expired') ...[
@@ -1574,8 +1575,13 @@ String courierCountdownText(Duration left) {
 /// sola, con barra que se vacía. En el último minuto se pone en rojo.
 class _SearchCountdown extends StatefulWidget {
   const _SearchCountdown(
-      {required this.createdAt, required this.expiresAt, required this.hasOffers});
+      {required this.createdAt,
+      required this.expiresAt,
+      required this.hasOffers,
+      this.onExpired});
   final DateTime? createdAt;
+  /// Se llama una vez cuando la cuenta regresiva llega a cero (para recargar la lista).
+  final VoidCallback? onExpired;
   final DateTime? expiresAt;
   final bool hasOffers;
 
@@ -1585,12 +1591,19 @@ class _SearchCountdown extends StatefulWidget {
 
 class _SearchCountdownState extends State<_SearchCountdown> {
   Timer? _tick;
+  bool _expiredFired = false;
 
   @override
   void initState() {
     super.initState();
     _tick = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) setState(() {});
+      if (!mounted) return;
+      final end = widget.expiresAt;
+      if (!_expiredFired && end != null && !end.isAfter(DateTime.now())) {
+        _expiredFired = true;
+        widget.onExpired?.call();
+      }
+      setState(() {});
     });
   }
 

@@ -15,6 +15,9 @@ begin
           and zs.service_key = 'economy' and zs.enabled and zs.driver_visible)
       then 'economy' else 'motorcycle' end),
     'parcel', 'moto',$b$);
-  if v_new = v_def then return; end if; -- ya aplicada
+  if v_new = v_def then
+    if position($m$zs.service_key = 'economy'$m$ in v_def) > 0 then return; end if; -- ya aplicada
+    raise exception 'No se pudo parchear la función: el texto esperado cambió';
+  end if;
   execute v_new;
 end $$;
