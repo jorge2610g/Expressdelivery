@@ -56,6 +56,14 @@ Future<TripContactSwitches> freshTripContactSwitches(
   return fallback;
 }
 
+/// Pedido de restaurante: lo pidió un local desde el portal web, así que nadie
+/// contesta una llamada por internet. `merchant_courier` llega en la fila
+/// completa de `ride_requests` que devuelve `my_current_country_trips_v2`.
+bool tripIsRestaurantOrder(Map<String, dynamic> trip) {
+  final ride = trip['ride_requests'];
+  return ride is Map && ride['merchant_courier'] == true;
+}
+
 const Set<String> _contactStatuses = parcelContactStatuses;
 
 /// Opciones que se pueden mostrar ahora. WhatsApp de taxi solo mientras el
@@ -65,10 +73,13 @@ List<TripContactOption> tripContactOptions({
   required String? status,
   required bool isParcel,
   bool toRecipient = false,
+  bool isRestaurant = false,
 }) {
   if (!_contactStatuses.contains(status)) return const [];
   return [
-    if (switches.internet && !toRecipient) TripContactOption.internet,
+    // Restaurante: solo llamada normal y WhatsApp (el local usa la web).
+    if (switches.internet && !toRecipient && !isRestaurant)
+      TripContactOption.internet,
     if (switches.phone) TripContactOption.phone,
     if (switches.whatsapp &&
         (isParcel || tripWhatsAppStatuses.contains(status)))
@@ -81,8 +92,13 @@ bool tripContactButtonVisible({
   required TripContactSwitches switches,
   required String? status,
   required bool isParcel,
+  bool isRestaurant = false,
 }) =>
-    tripContactOptions(switches: switches, status: status, isParcel: isParcel)
+    tripContactOptions(
+            switches: switches,
+            status: status,
+            isParcel: isParcel,
+            isRestaurant: isRestaurant)
         .isNotEmpty;
 
 Future<TripContactOption?> _showContactSheet(
@@ -211,6 +227,7 @@ Future<void> openTripContact({
     status: status,
     isParcel: isParcel,
     toRecipient: toRecipient,
+    isRestaurant: tripIsRestaurantOrder(trip),
   );
   if (options.isEmpty) return;
   final choice =
