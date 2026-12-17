@@ -389,9 +389,11 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
           : Future<dynamic>.value(null);
       final results = await Future.wait<dynamic>([rawFuture, ordersFuture, profileFuture]);
       final raw = results[0];
-      final orders = results[1] as List<Map<String, dynamic>>;
+      final orders = restaurantOrdersFrom(results[1]);
       final p = results[2];
-      if (p is Map && id == _merchantId) _profileData = Map<String, dynamic>.from(p);
+      if (id == _merchantId) {
+        _profileData = restaurantProfileFrom(p, current: _profileData);
+      }
       if (!mounted || id != _merchantId) return;
       setState(() {
         _state = raw is Map ? Map<String, dynamic>.from(raw) : {};
@@ -462,7 +464,8 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
-    if (widget.debugState == null && (_state.isEmpty || _profileData.isEmpty)) {
+    if (widget.debugState == null &&
+        !restaurantShellReady(state: _state, profile: _profileData)) {
       // Aún no se sabe qué ofrece el local: nada de menú genérico que luego cambia.
       return Scaffold(
         backgroundColor: ExpressColors.ground,
@@ -1255,3 +1258,27 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
     );
   }
 }
+
+/// El panel solo se dibuja con el estado y el perfil del local ya cargados;
+/// así nunca aparece el menú equivocado y luego cambia.
+bool restaurantShellReady({
+  required Map<String, dynamic> state,
+  required Map<String, dynamic> profile,
+}) =>
+    state.isNotEmpty && profile.isNotEmpty;
+
+/// Perfil recién pedido. Si ya había uno se conserva (`raw` puede ser null);
+/// si no había y no llega un mapa con datos, falla para mostrar el error con
+/// «Reintentar» en lugar de dejar la pantalla en blanco.
+Map<String, dynamic> restaurantProfileFrom(
+  Object? raw, {
+  required Map<String, dynamic> current,
+}) {
+  if (raw is Map && raw.isNotEmpty) return Map<String, dynamic>.from(raw);
+  if (current.isNotEmpty) return current;
+  throw const FormatException('perfil del restaurante no disponible');
+}
+
+List<Map<String, dynamic>> restaurantOrdersFrom(Object? raw) => raw is List
+    ? [for (final o in raw) if (o is Map) Map<String, dynamic>.from(o)]
+    : const <Map<String, dynamic>>[];
