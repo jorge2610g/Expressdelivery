@@ -8,8 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
-import 'friendly_app_error.dart';
 import 'design/express_tokens.dart';
+import 'friendly_app_error.dart';
 import 'map_provider.dart';
 import 'money_format.dart';
 import 'restaurant_ui.dart';
