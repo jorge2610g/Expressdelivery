@@ -2272,6 +2272,30 @@ class ExpressService {
     return result;
   }
 
+  /// Trae un viaje recién creado con la misma forma que `myTrips` (mismo RPC,
+  /// con `ride_requests` incrustado). Es el más reciente, así que basta una
+  /// ventana corta. El límite es 12 (>10) a propósito: evita la resolución de
+  /// direcciones por geocodificación, que la pantalla hidrata después.
+  /// Devuelve null si aún no aparece; los errores se propagan al llamador.
+  Future<Map<String, dynamic>?> findMyTrip({
+    String? tripId,
+    String? rideRequestId,
+  }) async {
+    if ((tripId == null || tripId.isEmpty) &&
+        (rideRequestId == null || rideRequestId.isEmpty)) {
+      return null;
+    }
+    final trips = await myTrips(limit: 12);
+    for (final trip in trips) {
+      if (tripId != null && tripId.isNotEmpty) {
+        if (trip['id']?.toString() == tripId) return trip;
+      } else if (trip['ride_request_id']?.toString() == rideRequestId) {
+        return trip;
+      }
+    }
+    return null;
+  }
+
   Future<void> advanceTrip(String tripId, String status) async {
     await supabase.rpc('advance_trip_v2', params: {
       'p_trip_id': tripId,
