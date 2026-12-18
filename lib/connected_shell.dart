@@ -271,8 +271,6 @@ class _ConnectedAppShellState extends State<ConnectedAppShell> {
   }
 
   Future<Map<String, dynamic>?> _bootstrap() async {
-    final started = DateTime.now();
-
     Map<String, dynamic>? account;
     try {
       account = await service.myUser();
@@ -314,11 +312,6 @@ class _ConnectedAppShellState extends State<ConnectedAppShell> {
       initialPassengerLongitude = null;
     }
 
-    final elapsed = DateTime.now().difference(started);
-    const minimumSplash = Duration(milliseconds: 1350);
-    if (elapsed < minimumSplash) {
-      await Future.delayed(minimumSplash - elapsed);
-    }
     return account;
   }
 

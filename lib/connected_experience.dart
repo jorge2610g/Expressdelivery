@@ -1,3 +1,4 @@
+import 'driver_profile_complete.dart';
 import 'profile_phone_save.dart';
 import 'whatsapp_verification_gate.dart';
 import 'dart:async';
@@ -643,40 +644,16 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
     }
   }
 
-  bool _driverProfileComplete(
-    Map<String, dynamic>? profile,
-    List<Map<String, dynamic>> vehicles,
-  ) {
-    if (profile == null) return false;
-    final onboardingCompleted =
-        profile['onboarding_completed_at']?.toString().trim().isNotEmpty ??
-            false;
-    final approved = profile['approval_status']?.toString() == 'approved';
-    // "approved" es el estado autoritativo del backend. Si el conductor ya
-    // fue aprobado, no debemos reabrir el onboarding por datos locales,
-    // caché o una migración antigua del vehículo.
-    if (approved) return true;
-
-    final activeVehicle = vehicles.any((vehicle) {
-      if (vehicle['is_active'] != true) return false;
-      return (vehicle['brand']?.toString().trim().isNotEmpty ?? false) &&
-          (vehicle['model']?.toString().trim().isNotEmpty ?? false) &&
-          (vehicle['plate']?.toString().trim().isNotEmpty ?? false);
-    });
-    // Para perfiles que todavía no están aprobados sí exigimos que el
-    // onboarding haya quedado completo y que exista un vehículo activo.
-    return onboardingCompleted && activeVehicle;
-  }
-
   Future<bool> _prepareDriverMode() async {
     var profile = await service.myDriverProfile(forceRefresh: true);
-    var vehicles = await service.myVehicles(forceRefresh: true);
-    var complete = _driverProfileComplete(profile, vehicles);
+    Future<List<Map<String, dynamic>>> loadVehicles() =>
+        service.myVehicles(forceRefresh: true);
+    var complete = await driverProfileComplete(profile, loadVehicles);
+    if (!mounted) return false;
 
     // Solo abrimos el onboarding cuando realmente falta completarlo. Un perfil
     // ya enviado y pendiente de aprobación no debe volver al formulario.
     if (profile == null || !complete) {
-      if (!mounted) return false;
       await Navigator.push(
         context,
         MaterialPageRoute(
@@ -686,8 +663,8 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
       if (!mounted) return false;
 
       profile = await service.myDriverProfile(forceRefresh: true);
-      vehicles = await service.myVehicles(forceRefresh: true);
-      complete = _driverProfileComplete(profile, vehicles);
+      complete = await driverProfileComplete(profile, loadVehicles);
+      if (!mounted) return false;
 
       if (!complete) {
         ScaffoldMessenger.of(context).showSnackBar(
