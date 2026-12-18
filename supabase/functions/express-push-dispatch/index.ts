@@ -556,25 +556,98 @@ Deno.serve(async (req: Request) => {
         ? "preview"
         : "production";
 
-    const [
-      { data: subscriptions, error: subscriptionError },
-      { data: nativeTokens, error: nativeTokenError },
-    ] = await Promise.all([
-      supabase
-        .from("push_subscriptions")
-        .select("id,endpoint,p256dh,auth")
+    // Seguimiento fijo del viaje: solo Android con build >= 203 (notificación
+    // nativa que se actualiza sola). Web y builds viejos no reciben nada.
+    const isTripTracking = type === "trip_tracking";
+    const tripTrackingMinBuild = 203;
+    // Avisos de estado del viaje que la notificación fija ya muestra al pasajero.
+    const passengerTripTypes = new Set(["ride_assigned", "trip_status", "trip_completed"]);
+    const needsAppBuild = isTripTracking || passengerTripTypes.has(type);
+    const nativeTokenQuery = needsAppBuild
+      ? supabase
+        .from("native_push_tokens")
+        .select("id,token,platform,channel,floating_offer_enabled,permission_checked_at,app_build")
         .eq("user_id", userId)
-        .eq("active", true),
-      supabase
+        .eq("channel", runtimeChannel)
+        .eq("active", true)
+      : supabase
         .from("native_push_tokens")
         .select("id,token,platform,channel,floating_offer_enabled,permission_checked_at")
         .eq("user_id", userId)
         .eq("channel", runtimeChannel)
-        .eq("active", true),
+        .eq("active", true);
+
+    const [
+      { data: subscriptionRows, error: subscriptionError },
+      { data: nativeTokenRows, error: nativeTokenError },
+    ] = await Promise.all([
+      isTripTracking
+        ? Promise.resolve({ data: [], error: null })
+        : supabase
+          .from("push_subscriptions")
+          .select("id,endpoint,p256dh,auth")
+          .eq("user_id", userId)
+          .eq("active", true),
+      nativeTokenQuery,
     ]);
 
     if (subscriptionError) throw subscriptionError;
     if (nativeTokenError) throw nativeTokenError;
+    const subscriptions = subscriptionRows as
+      | { id: string; endpoint: string; p256dh: string; auth: string }[]
+      | null;
+    const nativeTokens = (
+      (nativeTokenRows ?? []) as unknown as Array<
+        Record<string, unknown> & {
+          id: string;
+          token: string;
+          platform: string;
+          floating_offer_enabled?: boolean | null;
+          permission_checked_at?: string | null;
+          app_build?: number | null;
+        }
+      >
+    ).filter((device) =>
+      !isTripTracking || Number(device.app_build ?? 0) >= tripTrackingMinBuild
+    );
+
+    // ¿Este aviso de estado es para el pasajero de un viaje activo (o recién
+    // terminado)? Entonces la notificación fija ya lo cubre en builds >= 203.
+    let coveredByTracking = false;
+    if (
+      passengerTripTypes.has(type) &&
+      nativeTokens.some((d) => Number(d.app_build ?? 0) >= tripTrackingMinBuild)
+    ) {
+      const recent = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+      const { data: passengerTrip } = await supabase
+        .from("trips")
+        .select("id")
+        .eq("passenger_id", userId)
+        .or(
+          "status.in.(driver_assigned,driver_arriving,driver_waiting,in_progress)," +
+            "completed_at.gte." + recent,
+        )
+        .limit(1)
+        .maybeSingle();
+      coveredByTracking = Boolean(passengerTrip);
+    }
+
+    // Campos de la notificación fija del viaje (FCM solo datos, sin bloque notification).
+    const tripTrackingFields = (): Record<string, string> => {
+      const out: Record<string, string> = { type: "trip_tracking" };
+      for (
+        const key of [
+          "trip_id", "phase", "title", "text", "subtext", "progress",
+          "eta_minutes", "plate", "vehicle", "driver_name", "driver_rating",
+          "fare_label", "destination", "waiting_since_millis", "alert",
+          "service", "channel",
+        ]
+      ) {
+        const value = metadata[key];
+        out[key] = value === undefined || value === null ? "" : String(value);
+      }
+      return out;
+    };
 
     let webDelivered = 0;
     let webInvalid = 0;
@@ -733,6 +806,26 @@ Deno.serve(async (req: Request) => {
           .eq("id", rideRequestId)
           .maybeSingle();
         const extra = extraRow as Record<string, unknown> | null;
+        // Consultas independientes en paralelo para no retrasar la oferta.
+        const passengerIdForCard = String(extra?.passenger_id ?? "");
+        const [hereResult, passengerResult, scoresResult] = await Promise.all([
+          supabase
+            .from("driver_profiles")
+            .select("latitude,longitude,location_updated_at")
+            .eq("id", userId)
+            .maybeSingle(),
+          passengerIdForCard
+            ? supabase.from("users").select("full_name").eq("id", passengerIdForCard).maybeSingle()
+            : Promise.resolve({ data: null }),
+          passengerIdForCard
+            ? supabase
+              .from("ratings")
+              .select("score")
+              .eq("to_user_id", passengerIdForCard)
+              .eq("rated_role", "passenger")
+              .limit(500)
+            : Promise.resolve({ data: [] }),
+        ]);
         if (extra) {
           const parcel = String(ride?.service_mode ?? "taxi") === "parcel";
           const sequential = String(ride?.dispatch_style ?? "") === "sequential";
@@ -748,11 +841,7 @@ Deno.serve(async (req: Request) => {
           const pickupLng = Number(extra.pickup_longitude);
           if (Number.isFinite(pickupLat) && Number.isFinite(pickupLng) &&
               extra.pickup_latitude != null && extra.pickup_longitude != null) {
-            const { data: here } = await supabase
-              .from("driver_profiles")
-              .select("latitude,longitude,location_updated_at")
-              .eq("id", userId)
-              .maybeSingle();
+            const here = hereResult.data as Record<string, unknown> | null;
             const updatedAt = here?.location_updated_at ? Date.parse(String(here.location_updated_at)) : 0;
             const lat = Number(here?.latitude);
             const lng = Number(here?.longitude);
@@ -773,17 +862,8 @@ Deno.serve(async (req: Request) => {
           ];
           const passengerId = String(extra.passenger_id ?? "");
           if (passengerId) {
-            const { data: passenger } = await supabase
-              .from("users")
-              .select("full_name")
-              .eq("id", passengerId)
-              .maybeSingle();
-            const { data: scores } = await supabase
-              .from("ratings")
-              .select("score")
-              .eq("to_user_id", passengerId)
-              .eq("rated_role", "passenger")
-              .limit(500);
+            const passenger = passengerResult.data as { full_name?: unknown } | null;
+            const scores = scoresResult.data as Array<{ score: unknown }> | null;
             const values = (scores ?? [])
               .map((row: { score: unknown }) => Number(row.score))
               .filter((value: number) => Number.isFinite(value));
@@ -868,6 +948,61 @@ Deno.serve(async (req: Request) => {
 
       for (const device of nativeTokens) {
         if (device.platform !== "android") continue;
+
+        // Con la notificación fija (build >= 203) el aviso suelto de estado al
+        // pasajero sería un duplicado: se omite solo en ese teléfono.
+        if (
+          coveredByTracking &&
+          Number(device.app_build ?? 0) >= tripTrackingMinBuild
+        ) {
+          continue;
+        }
+
+        if (isTripTracking) {
+          const tripFields = tripTrackingFields();
+          const alert = tripFields.alert === "1";
+          const trackingResponse = await fetch(
+            "https://fcm.googleapis.com/v1/projects/" +
+              encodeURIComponent(projectId) +
+              "/messages:send",
+            {
+              method: "POST",
+              headers: {
+                Authorization: "Bearer " + accessToken,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                message: {
+                  token: device.token,
+                  data: tripFields,
+                  android: {
+                    priority: alert ? "HIGH" : "NORMAL",
+                    ttl: "60s",
+                  },
+                },
+              }),
+            },
+          );
+          if (trackingResponse.ok) {
+            nativeDelivered++;
+            continue;
+          }
+          const trackingDetail = await trackingResponse.text();
+          if (
+            trackingResponse.status === 404 ||
+            trackingDetail.includes("UNREGISTERED") ||
+            trackingDetail.includes("registration-token-not-registered")
+          ) {
+            nativeInvalid++;
+            await supabase
+              .from("native_push_tokens")
+              .update({ active: false, updated_at: new Date().toISOString() })
+              .eq("id", device.id);
+          } else {
+            console.error("FCM trip tracking failed", trackingResponse.status, trackingDetail);
+          }
+          continue;
+        }
 
         const dataOnly = overlayEligible(device);
         const deviceFields = dataOnly ? await buildOfferFields() : {};

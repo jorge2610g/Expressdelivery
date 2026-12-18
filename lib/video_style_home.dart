@@ -9735,12 +9735,18 @@ class _DriverMapHomeState extends State<DriverMapHome>
       _reportFloatingOfferBlock('not_foreground_or_wrong_account');
       return;
     }
+    // Aceptar/aumentar desde la tarjeta cuando la ventana ya muestra esa misma
+    // oferta: la acción se ejecuta igual (no se pierde el toque).
+    final samePopupAction = driverRequestPopupId == id &&
+        intent != null &&
+        (intent.action == 'accept' || intent.action == 'counter');
     var data = cachedData;
     if (data == null ||
         data.profile['online_status'] != 'online' ||
         data.profile['approval_status'] != 'approved' ||
         data.activeTrip != null || data.activeDelivery != null ||
-        driverRequestPopupId != null || driverDeliveryPopupId != null) {
+        (driverRequestPopupId != null && !samePopupAction) ||
+        driverDeliveryPopupId != null) {
       // Si el popup ya muestra esta misma oferta (llegó sola por tiempo real),
       // el toque solo la enfoca: no es un bloqueo ni debe mostrar error.
       if (driverRequestPopupId != id) {
@@ -9838,6 +9844,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
           return;
         }
         if (!mounted) return;
+        // La ventana de esta oferta ya está abierta: no se vuelve a abrir.
+        if (samePopupAction && driverRequestPopupId == id) return;
         _openRequestFromList(target.item);
         if (driverRequestPopupId != id) {
           _reportFloatingOfferBlock('taxi_popup_not_presented');

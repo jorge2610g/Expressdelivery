@@ -50,6 +50,11 @@ class ExpressMessagingService : FirebaseMessagingService() {
          */
         fun handleOffer(context: Context, data: Map<String, String>) {
             val eventType = data["type"]
+            // Seguimiento fijo del viaje del pasajero: también con la app abierta.
+            if (eventType == "trip_tracking") {
+                TripTrackingNotifier.handle(context, data)
+                return
+            }
             // Process invalidations even if Flutter is in the foreground.
             // A late cancellation must never dismiss a newer offer.
             if (eventType == "ride_request_cancelled" ||
