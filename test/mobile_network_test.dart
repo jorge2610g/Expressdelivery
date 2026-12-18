@@ -84,6 +84,55 @@ void main() {
     },
   );
 
+  testWidgets('Cambiar revision reabre la suscripcion sin perder el dato', (
+    tester,
+  ) async {
+    var opens = 0;
+    final controllers = <StreamController<String>>[];
+    final states = <ConnectionState>[];
+    Future<void> show(int rev) => tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: ViewRequest<String>(
+          key: const ValueKey('chat'),
+          revision: rev,
+          open: () {
+            opens++;
+            final c = StreamController<String>();
+            controllers.add(c);
+            return c.stream;
+          },
+          builder: (_, snap) {
+            states.add(snap.connectionState);
+            final spinner =
+                snap.connectionState == ConnectionState.waiting && !snap.hasData;
+            return Text(spinner ? 'spinner' : (snap.data ?? 'vacio'));
+          },
+        ),
+      ),
+    );
+    await show(0);
+    controllers[0].add('uno');
+    await tester.pumpAndSettle();
+    expect(find.text('uno'), findsOneWidget);
+    await show(0);
+    expect(opens, 1);
+    await show(1);
+    expect(opens, 2);
+    expect(controllers[0].hasListener, isFalse);
+    expect(controllers[1].hasListener, isTrue);
+    expect(find.text('uno'), findsOneWidget);
+    expect(find.text('spinner'), findsNothing);
+    controllers[1].add('dos');
+    await tester.pumpAndSettle();
+    expect(find.text('dos'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    expect(controllers[1].hasListener, isFalse);
+    for (final c in controllers) {
+      addTearDown(c.close);
+    }
+  });
+
   test(
     'Agrupa registros simultáneos solo con sesión, canal y token idénticos',
     () async {

@@ -164,7 +164,8 @@ class _ChatsTabState extends State<_ChatsTab> {
         ),
         Expanded(
           child: ViewRequest<List<Map<String, dynamic>>>(
-            key: ValueKey((account, widget.service.runtimeChannel, widget.revision, sentRevision)),
+            key: ValueKey((account, widget.service.runtimeChannel)),
+            revision: (widget.revision, sentRevision),
             open: () {
               return supabase
                   .from('support_messages')
@@ -360,7 +361,8 @@ class _ServiceChatPageState extends State<ServiceChatPage> {
           Expanded(
             child: ViewRequest<List<Map<String, dynamic>>>(
               key: ValueKey((widget.service.userId, widget.service.runtimeChannel,
-                  filterColumn, filterValue, refresh)),
+                  filterColumn, filterValue)),
+              revision: refresh,
               open: () {
                 return supabase
                     .from('service_messages')
@@ -537,10 +539,11 @@ class _RatingsTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ViewRequest<_RatingBundle>(
-      key: ValueKey((service.userId, service.runtimeChannel, revision)),
+      key: ValueKey((service.userId, service.runtimeChannel)),
+      revision: revision,
       open: () => _load().asStream(),
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
           return const Center(child: CircularProgressIndicator());
         }
         if (snapshot.hasError) {
