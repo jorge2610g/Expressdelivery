@@ -9819,9 +9819,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
     _pendingFloatingFocusAt = null;
     _pendingFocusFromNotification = false;
     _pendingFloatingIntent = null;
-    if (id == null || at == null ||
-        !driverFloatingActionIsRecent(at, DateTime.now().toUtc())) return;
     final consuming = isConsumingNativeAction(intent?.action);
+    if (id == null || at == null ||
+        !driverFloatingActionIsRecent(at, DateTime.now().toUtc())) {
+      // Acción vieja o inválida: la guarda encendida al recibirla se libera.
+      if (consuming && id != null) {
+        _acceptGuard.settle(id, DateTime.now().toUtc(), accepted: false);
+      }
+      return;
+    }
     if (consuming) _markOfferActionInProgress(id);
     unawaited(_revalidateFloatingOfferFocus(
       id,
@@ -10164,15 +10170,16 @@ class _DriverMapHomeState extends State<DriverMapHome>
       // Primero se lee la acción pendiente de la tarjeta nativa: si es aceptar
       // o contraofertar, ni el refresco completo ni la cola de solicitudes se
       // lanzan hasta resolverla (la aceptación pinta el viaje y reconcilia).
-      _nativeActionResolving = true;
+      _nativeActionResolvers++;
       final restoreDone = _restoreNativeFloatingOfferOpen()
           .catchError((Object _) {})
           .whenComplete(() {
-        _nativeActionResolving = false;
-        if (mounted &&
-            _appInForeground &&
-            !_acceptGuard.isActive(DateTime.now().toUtc())) {
-          _refreshDriverHome();
+        if (_nativeActionResolvers > 0) _nativeActionResolvers--;
+        // Con aceptación en curso también se refresca (forzado): lo pintado
+        // está protegido por `shouldKeepPaintedTrip`, y así nada queda sin leer.
+        if (mounted && _appInForeground && !_nativeActionResolving) {
+          _refreshDriverHome(
+              force: _acceptGuard.isActive(DateTime.now().toUtc()));
         }
       });
       unawaited(restoreDone);
@@ -11372,10 +11379,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
     unawaited(_loadFloatingOfferAdminFlag());
     driverFuture = _load();
     // Arranque en frío: la acción nativa se lee antes de mostrar anuncios.
-    _nativeActionResolving = true;
+    _nativeActionResolvers++;
     unawaited(_restoreNativeFloatingOfferOpen()
         .catchError((Object _) {})
-        .whenComplete(() => _nativeActionResolving = false));
+        .whenComplete(() {
+      if (_nativeActionResolvers > 0) _nativeActionResolvers--;
+    }));
     _locate();
     unawaited(_refreshDriverMapContext());
     driverHeatTimer = Timer.periodic(const Duration(seconds: 90), (_) {
@@ -11441,14 +11450,23 @@ class _DriverMapHomeState extends State<DriverMapHome>
             }
             // Aceptación en curso o recién resuelta: el cambio de estado de esa
             // solicitud es la propia aceptación; no se retira ni se recarga.
-            if (invalidated &&
+            final acceptingThis = invalidated &&
                 shouldIgnoreRideDrop(
                     guard: _acceptGuard,
                     rideId: changedId,
-                    now: DateTime.now().toUtc())) {
-              return;
+                    now: DateTime.now().toUtc());
+            if (acceptingThis) {
+              // Solo se omite la baja y el cierre del popup; la recarga sigue
+              // (siempre si la solicitud se canceló o venció) para que una
+              // cancelación justo después de aceptar se vea enseguida.
+              if (updatedStatus == 'cancelled' ||
+                  updatedStatus == 'canceled' ||
+                  updatedStatus == 'expired') {
+                if (mounted) _refreshDriverHome(force: true);
+                return;
+              }
             }
-            if (invalidated) {
+            if (invalidated && !acceptingThis) {
               // Un evento de otra zona no debe disparar lecturas innecesarias.
               // La barra nativa solo se cierra si coincide el ID.
               unawaited(_floatingOffers.invalidateOffer(changedId));
@@ -11738,7 +11756,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
   // antes no pueden pisarlo.
   int _driverLoadGeneration = 0;
   // True mientras se lee la acción pendiente de la tarjeta nativa al volver.
-  bool _nativeActionResolving = false;
+  int _nativeActionResolvers = 0;
+  bool get _nativeActionResolving => _nativeActionResolvers > 0;
 
   /// Abre cuanto antes el popup de una solicitud de precio fijo: pide solo
   /// las solicitudes disponibles y reutiliza el resto de la pantalla en caché.
@@ -11838,6 +11857,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     Map<String, dynamic>? fallbackProfile,
   }) {
     if (!mounted || trip == null) return false;
+    if (!isActiveTripForDriver(trip, widget.service.userId)) return false;
     final base = cachedData ??
         (fallbackProfile == null
             ? null

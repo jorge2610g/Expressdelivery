@@ -107,6 +107,15 @@ void main() {
     });
   });
 
+  group('viaje activo del conductor (filtro de _load)', () {
+    test('solo el viaje propio y abierto', () {
+      expect(isActiveTripForDriver({'driver_id': 'd', 'status': 'driver_assigned'}, 'd'), isTrue);
+      expect(isActiveTripForDriver({'driver_id': 'x', 'status': 'driver_assigned'}, 'd'), isFalse);
+      expect(isActiveTripForDriver({'driver_id': 'd', 'status': 'completed'}, 'd'), isFalse);
+      expect(isActiveTripForDriver({'driver_id': 'd', 'status': 'cancelled'}, 'd'), isFalse);
+    });
+  });
+
   group('caso B: oferta elegida por el pasajero', () {
     test('selected/accepted confirman el viaje', () {
       expect(driverOfferWaitConfirmed(offerStatus: 'selected'), isTrue);
@@ -193,7 +202,7 @@ void main() {
     test('al volver a primer plano la cola espera la acción nativa', () {
       final resumed = body(home, '// Primero se lee la acción pendiente',
           '} else if (state == AppLifecycleState.paused) {\n      ExpressCallPresence.stop();');
-      expect(resumed, contains('_nativeActionResolving = true;'));
+      expect(resumed, contains('_nativeActionResolvers++;'));
       expect(resumed, contains('shouldAdvanceRequestQueueOnResume('));
       expect(resumed, contains('Future.wait<void>(['));
     });
@@ -204,6 +213,25 @@ void main() {
       expect(reval, contains('!isConsumingNativeAction(intent?.action)'));
       expect(reval, contains('Future.wait<void>(['));
       expect(reval, contains('coldAccept'));
+    });
+
+    test('acción vieja libera la guarda; Realtime sigue refrescando', () {
+      final consume = body(home, 'void _consumePendingFloatingFocus() {',
+          '/// Acción de aceptar/contraofertar tomada');
+      expect(consume, contains('accepted: false'));
+      expect(consume.indexOf('accepted: false'),
+          lessThan(consume.indexOf('_markOfferActionInProgress(id)')));
+      expect(home, contains('final acceptingThis = invalidated &&'));
+      expect(home, contains('_refreshDriverHome(force: true);\n                return;'));
+    });
+
+    test('al volver con guarda activa se refresca forzado; contador de lecturas', () {
+      expect(home, contains('int _nativeActionResolvers = 0;'));
+      expect(home, contains('force: _acceptGuard.isActive(DateTime.now().toUtc())'));
+      final paint = body(home, 'bool _paintAcceptedTrip(',
+          'Future<void> _enterAcceptedTripDirect(');
+      expect(paint, contains('isActiveTripForDriver('));
+      expect(service, contains('isActiveTripForDriver(trip, userId)'));
     });
 
     test('sin anuncio de entrada con acción nativa o aceptación', () {

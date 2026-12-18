@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../driver_accept_entry_policy.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -2287,11 +2288,11 @@ class ExpressService {
     }
     final trips = await myTrips(limit: 12);
     for (final trip in trips) {
-      if (tripId != null && tripId.isNotEmpty) {
-        if (trip['id']?.toString() == tripId) return trip;
-      } else if (trip['ride_request_id']?.toString() == rideRequestId) {
-        return trip;
-      }
+      final matches = tripId != null && tripId.isNotEmpty
+          ? trip['id']?.toString() == tripId
+          : trip['ride_request_id']?.toString() == rideRequestId;
+      // Mismo criterio que `_load`: viaje del conductor y aún abierto.
+      if (matches && isActiveTripForDriver(trip, userId)) return trip;
     }
     return null;
   }

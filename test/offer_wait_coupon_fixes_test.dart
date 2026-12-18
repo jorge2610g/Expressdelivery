@@ -66,7 +66,7 @@ void main() {
       final i = home.indexOf('final restoreDone = _restoreNativeFloatingOfferOpen()');
       expect(i, greaterThan(0));
       final block = home.substring(i, i + 600);
-      expect(block, contains('_refreshDriverHome()'));
+      expect(block, contains('_refreshDriverHome('));
     });
     test('descartar en ofertado no quita la fila de la lista', () {
       final i = home.indexOf('void _declineFloatingOffer(');

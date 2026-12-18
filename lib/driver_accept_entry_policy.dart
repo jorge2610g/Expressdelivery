@@ -99,3 +99,11 @@ bool shouldKeepPaintedTrip({
     loadGeneration != currentGeneration &&
     paintedHasActiveTrip &&
     !loadedHasActiveTrip;
+
+/// Mismo criterio que `_load` para el viaje activo del conductor: es suyo y
+/// no está completado ni cancelado.
+bool isActiveTripForDriver(Map<String, dynamic> trip, String driverId) {
+  if (trip['driver_id']?.toString() != driverId) return false;
+  final status = trip['status']?.toString();
+  return status != 'completed' && status != 'cancelled';
+}
