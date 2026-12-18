@@ -63,7 +63,7 @@ class _ExpressAdPopup extends StatefulWidget {
   State<_ExpressAdPopup> createState() => _ExpressAdPopupState();
 }
 
-class _ExpressAdPopupState extends State<_ExpressAdPopup> {
+class _ExpressAdPopupState extends State<_ExpressAdPopup> with WidgetsBindingObserver {
   late List<Map<String, dynamic>> _ads = widget.ads;
   ExpressAdLiveUpdates? _live;
   final PageController _controller = PageController();
@@ -75,7 +75,13 @@ class _ExpressAdPopupState extends State<_ExpressAdPopup> {
     super.initState();
     _record('impression');
     _schedule();
+    WidgetsBinding.instance.addObserver(this);
     _live = ExpressAdLiveUpdates(widget.zoneId, _reload);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _reload();
   }
 
   Future<void> _reload() async {
@@ -143,6 +149,7 @@ class _ExpressAdPopupState extends State<_ExpressAdPopup> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _live?.dispose();
     _timer?.cancel();
     _controller.dispose();

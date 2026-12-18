@@ -1,3 +1,4 @@
+import 'startup_profile.dart';
 import 'driver_profile_complete.dart';
 import 'profile_phone_save.dart';
 import 'whatsapp_verification_gate.dart';
@@ -367,6 +368,7 @@ class _ExpressPhoneRequiredGateState
 class ConnectedExperience extends StatefulWidget {
   final VoidCallback onExit;
   final String initialMode;
+  final StartupProfile? startupProfile;
   final Map<String, dynamic>? initialPassengerState;
   final Map<String, dynamic>? initialPassengerLanding;
   final double? initialPassengerLatitude;
@@ -376,6 +378,7 @@ class ConnectedExperience extends StatefulWidget {
     super.key,
     required this.onExit,
     this.initialMode = 'passenger',
+    this.startupProfile,
     this.initialPassengerState,
     this.initialPassengerLanding,
     this.initialPassengerLatitude,
@@ -403,7 +406,7 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
   void initState() {
     super.initState();
     mode = widget.initialMode;
-    unawaited(_load());
+    unawaited(_load(startup: widget.startupProfile));
     _listenToPushEvents();
     _listenToAccountMode();
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -616,9 +619,10 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
     await enablePushNotifications(accessToken);
   }
 
-  Future<void> _load() async {
+  Future<void> _load({StartupProfile? startup}) async {
     try {
-      final user = await service.myUser();
+      final user = startup?.forAccount(service.userId, DateTime.now().toUtc()) ??
+          await service.myUser();
       if (!mounted) return;
       final savedPhone = user?['phone']?.toString().trim() ?? '';
       final phoneComplete =

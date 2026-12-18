@@ -52,3 +52,23 @@ bool shouldSyncDriverLocation({
   final turn = delta > 180 ? 360 - delta : delta;
   return turn >= (active ? 15 : 35) || distanceMeters() >= (active ? 5 : 20);
 }
+
+/// Only used when dispatch priority is disabled.
+void sortDriverRides(
+  DriverRows rides,
+  double? Function(Map<String, dynamic>) distance,
+) {
+  if (rides.length < 2) return;
+  final distances = Map<Map<String, dynamic>, double>.identity();
+  final times = Map<Map<String, dynamic>, DateTime>.identity();
+  DateTime created(Map<String, dynamic> row) => times[row] ??=
+      DateTime.tryParse(row['created_at']?.toString() ?? '') ??
+      DateTime.fromMillisecondsSinceEpoch(0);
+  for (final ride in rides) {
+    distances[ride] = distance(ride) ?? double.infinity;
+  }
+  rides.sort((a, b) {
+    final order = distances[a]!.compareTo(distances[b]!);
+    return order != 0 ? order : created(a).compareTo(created(b));
+  });
+}

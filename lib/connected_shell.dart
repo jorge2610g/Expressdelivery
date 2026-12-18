@@ -1,3 +1,5 @@
+import 'startup_profile.dart';
+import 'core/supabase_client.dart';
 import 'dart:async';
 import 'dart:convert';
 
@@ -25,6 +27,7 @@ class ConnectedAppShell extends StatefulWidget {
 class _ConnectedAppShellState extends State<ConnectedAppShell> {
   final service = ExpressService();
   int refresh = 0;
+  StartupProfile? _onlineProfile;
   late Future<Map<String, dynamic>?> bootstrapFuture;
   Map<String, dynamic>? initialPassengerState;
   Map<String, dynamic>? initialPassengerLanding;
@@ -273,8 +276,15 @@ class _ConnectedAppShellState extends State<ConnectedAppShell> {
   Future<Map<String, dynamic>?> _bootstrap() async {
     Map<String, dynamic>? account;
     try {
-      account = await service.myUser();
+      _onlineProfile = null;
+      final session = supabase.auth.currentSession;
+      account = await service.myUser(forceRefresh: true);
       if (account != null) {
+        _onlineProfile = StartupProfile(
+          account,
+          () => session != null && identical(supabase.auth.currentSession, session),
+          DateTime.now().toUtc(),
+        );
         await _cacheAccountBootstrap(account);
       }
     } catch (_) {
@@ -468,6 +478,9 @@ class _ConnectedAppShellState extends State<ConnectedAppShell> {
         return ConnectedExperience(
           onExit: widget.onExit,
           initialMode: activeMode,
+          startupProfile: identical(snapshot.data, _onlineProfile?.row)
+              ? _onlineProfile
+              : null,
           initialPassengerState: initialPassengerState,
           initialPassengerLanding: initialPassengerLanding,
           initialPassengerLatitude: initialPassengerLatitude,

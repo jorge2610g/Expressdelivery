@@ -11663,30 +11663,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
       // según nivel, cercanía, reputación del pasajero y valor relativo.
       // Cuando el filtro está apagado conservamos el comportamiento anterior.
       if (!driverPriorityEnforced) {
-        rides.sort((a, b) {
-          final aDistance = _pickupDistanceKm(
-                current,
-                asDouble(a['pickup_latitude']),
-                asDouble(a['pickup_longitude']),
-              ) ??
-              double.infinity;
-          final bDistance = _pickupDistanceKm(
-                current,
-                asDouble(b['pickup_latitude']),
-                asDouble(b['pickup_longitude']),
-              ) ??
-              double.infinity;
-          final distanceCompare = aDistance.compareTo(bDistance);
-          if (distanceCompare != 0) return distanceCompare;
-
-          final aCreated =
-              DateTime.tryParse(a['created_at']?.toString() ?? '') ??
-                  DateTime.fromMillisecondsSinceEpoch(0);
-          final bCreated =
-              DateTime.tryParse(b['created_at']?.toString() ?? '') ??
-                  DateTime.fromMillisecondsSinceEpoch(0);
-          return aCreated.compareTo(bCreated);
-        });
+        sortDriverRides(rides, (ride) => _pickupDistanceKm(
+          current,
+          asDouble(ride['pickup_latitude']),
+          asDouble(ride['pickup_longitude']),
+        ));
       }
       if (!viewedRideRequestIdsLoaded) {
         try {
