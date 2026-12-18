@@ -1,5 +1,5 @@
 {
-  "version_name": "1.6.15",
-  "build_number": 204,
-  "changelog": "Express 1.6.15 build 204 para Prueba interna. Arreglos tras probar el 203: la oferta al conductor es una sola dentro y fuera de la app (mismo contador y un solo sonido; en segundo plano ya no suena dentro de la app, al entrar sigue con el tiempo que quedaba y al salir pasa a la tarjeta de afuera con el tiempo restante). La tarjeta de afuera usa el mismo sonido de Express. La ✕ y deslizar la tarjeta ya no dejan que la oferta vuelva a salir al abrir la app. Los botones del seguimiento del pasajero (Contactar, Compartir, Ya voy, SOS, Calificar) hacen directamente su acción. QA manual en Android pendiente."
+  "version_name": "1.6.16",
+  "build_number": 205,
+  "changelog": "Express 1.6.16 build 205 para Prueba interna. Arreglos tras probar el 204: en ofertado, la ✕ de la tarjeta ya no esconde la oferta de Solicitudes al entrar a la app (se refresca al instante). Si el pasajero rechaza la oferta, el conductor ve «El pasajero rechazó tu oferta» y se cierra la espera (también si cancela, la toma otro conductor o vence). Pasajero: con billetera los cupones se ven marcados «solo efectivo» y al cambiar el método de pago se recargan al instante. QA manual en Android pendiente."
 }
