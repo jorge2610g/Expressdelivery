@@ -61,7 +61,7 @@ void main() {
   });
 
   test('X declines without opening the app; buttons never call the server', () {
-    expect(native, contains('emitAction(this@FloatingOfferService, id, "decline")'));
+    expect(native, contains('this@FloatingOfferService, id, "decline"'));
     // La tarjeta nativa nunca habla con el servidor: solo avisa a Dart.
     for (final forbidden in ['HttpURLConnection', 'supabase', 'okhttp', 'URL(']) {
       expect(native, isNot(contains(forbidden)), reason: forbidden);

@@ -74,6 +74,7 @@ import 'map_vehicle_marker.dart';
 import 'device_compass.dart';
 import 'map_vehicle_heading.dart';
 import 'passenger_trip_guard.dart';
+import 'passenger_trip_actions.dart';
 import 'ride_offer_error_messages.dart';
 import 'express_publish_loader.dart';
 import 'passenger_service_presentation.dart';
@@ -1547,6 +1548,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         if (mounted) setState(() => overlayAllowed = granted);
       }));
       // La sugerencia de sobreposición aparece al empezar un viaje, no al abrir la app.
+      // Botón de la notificación de seguimiento tocado con la app cerrada (arranque en frío).
+      unawaited(_consumeTripNotificationAction());
     });
     serviceType = widget.initialServiceType == 'delivery' ? 'delivery' : 'ride';
     final initialLat = widget.initialPickupLatitude;
@@ -6429,6 +6432,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
     passengerMapPositionSubscription?.cancel();
     passengerCompassSubscription?.cancel();
+    _tripActions.dispose();
     WidgetsBinding.instance.removeObserver(this);
     searchRenewalWatch?.cancel();
     _searchCameraTimer?.cancel();
@@ -6451,9 +6455,109 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     super.dispose();
   }
 
+  /// Botones de la notificación de seguimiento (Contactar, Compartir, Ya voy,
+  /// SOS, Calificar): acceso directo a la MISMA función que el botón de la app.
+  late final PassengerTripActionBridge _tripActions = PassengerTripActionBridge(
+    onAvailable: () => unawaited(_consumeTripNotificationAction()),
+  );
+  bool _tripActionRunning = false;
+
+  Future<void> _consumeTripNotificationAction() async {
+    if (_tripActionRunning) return;
+    _tripActionRunning = true;
+    try {
+      final item = await _tripActions.consume();
+      if (item == null) return;
+      // En arranque en frío los datos del viaje tardan: se espera un poco.
+      for (var attempt = 0; attempt < 10; attempt++) {
+        if (!mounted) return;
+        if (_runTripNotificationAction(item)) return;
+        await Future<void>.delayed(const Duration(milliseconds: 700));
+      }
+    } finally {
+      _tripActionRunning = false;
+    }
+  }
+
+  /// Devuelve true si ya se resolvió (ejecutada o descartada por no aplicar) y
+  /// false si aún faltan datos. Solo actúa si trip_id es el viaje activo del
+  /// pasajero (o, para «Calificar», el viaje recién terminado pendiente de calificar).
+  bool _runTripNotificationAction(TripNotificationAction item) {
+    final data = cachedData;
+    if (data == null) return false;
+    final trip = data.activeTrip;
+    final activeId = trip?['id']?.toString();
+    if (item.action == 'rate') {
+      final pending = data.pendingRating;
+      if (pending == null) return false;
+      if (pending['kind']?.toString() != 'trip' ||
+          pending['id']?.toString() != item.tripId) {
+        return true;
+      }
+      unawaited(_ratePending(pending));
+      return true;
+    }
+    if (trip == null || activeId != item.tripId) {
+      // Sin viaje coincidente solo se abre la app.
+      return data.activeTrip != null || data.activeDelivery != null ||
+          data.openRide != null;
+    }
+    switch (item.action) {
+      case 'contact':
+        // Igual que el botón del viaje: contacto si está visible, si no el chat.
+        final visible = tripContactButtonVisible(
+          switches: TripContactSwitches.fromSettings(runtimeSettings),
+          status: trip['status']?.toString(),
+          isParcel: _expressIsParcelTrip(trip),
+          isRestaurant: tripIsRestaurantOrder(trip),
+        );
+        if (visible) {
+          unawaited(openTripContact(
+            context: context,
+            service: data.service,
+            trip: trip,
+            asDriver: false,
+            switches: TripContactSwitches.fromSettings(runtimeSettings),
+          ));
+        } else {
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              builder: (_) => ServiceChatPage(
+                service: data.service,
+                title: _expressIsParcelTrip(trip)
+                    ? 'Chat del envío' : 'Chat del viaje',
+                tripId: activeId!,
+              ),
+            ),
+          );
+        }
+        return true;
+      case 'share':
+        unawaited(shareExpressTrip(
+          context, data.service, trip, data.counterpart, data.driverVehicle,
+        ));
+        return true;
+      case 'sos':
+        // raiseExpressTripEmergency pide su confirmación antes de registrar nada.
+        unawaited(raiseExpressTripEmergency(context, data.service, activeId!));
+        return true;
+      case 'coming':
+        if (trip['status']?.toString() == 'driver_waiting' &&
+            trip['passenger_on_way_at']?.toString().isNotEmpty != true) {
+          unawaited(data.service
+              .acknowledgeDriverWaiting(activeId!)
+              .catchError((Object _) => false));
+        }
+        return true;
+    }
+    return true;
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      unawaited(_consumeTripNotificationAction());
       ExpressConnectivityMonitor.instance.onAppResumed();
       ExpressCallPresence.start(widget.service);
       unawaited(syncDriverPushOverlayState(widget.service));
@@ -9404,9 +9508,19 @@ class _DriverMapHomeState extends State<DriverMapHome>
   FloatingOfferCard? _firstFloatingOfferCard() {
     final data = cachedData;
     if (data == null) return null;
-    return firstDriverFloatingCard(
-      rides: data.rides,
-      deliveries: data.deliveries,
+    // La oferta ya vista en la app (ventana cerrada, rechazada o descartada con ✕)
+    // no vuelve a salir afuera. Solo la entregada a la tarjeta al salir de la app
+    // se quita de «vistas» (ver _handOffAutomaticPopupToNativeCard).
+    final card = firstDriverFloatingCard(
+      rides: data.rides
+          .where((r) => !viewedRideRequestIds.contains(r['id']?.toString()) ||
+              r['id']?.toString() == driverRequestPopupId)
+          .toList(),
+      deliveries: data.deliveries
+          .where((d) =>
+              !viewedDeliveryRequestIds.contains(d['id']?.toString()) ||
+              d['id']?.toString() == driverDeliveryPopupId)
+          .toList(),
       now: DateTime.now().toUtc(),
       formatPrice: (amount, currency) => _rideMoney(amount, currency),
       pickupDistanceKmOf: (row) => _pickupDistanceKm(
@@ -9416,6 +9530,13 @@ class _DriverMapHomeState extends State<DriverMapHome>
       ),
       paymentLabel: _paymentLabel,
     );
+    final handoff = _nativeHandoffDeadline;
+    if (card != null &&
+        handoff != null &&
+        card.offerId == _nativeHandoffOfferId) {
+      return card.withSharedDeadline(handoff);
+    }
+    return card;
   }
 
   /// Centra al conductor en el área del mapa visible sobre su panel inferior compacto.
@@ -9558,9 +9679,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final intent = rawIntent != null && rawIntent.offerId == id
         ? rawIntent
         : FloatingOfferIntent(offerId: id);
-    if (intent.action == 'decline') {
-      // ✕ de la tarjeta: no abre la app; la tarjeta ya se cerró sola.
-      _declineFloatingOffer(id);
+    if (intent.action == 'decline' || intent.action == 'dismiss') {
+      // ✕ (decline) o deslizar (dismiss) en la tarjeta: no abre la app; la
+      // tarjeta ya se cerró sola. Ambos dejan la oferta como vista.
+      _declineFloatingOffer(
+        id,
+        dismissOnly: intent.action == 'dismiss',
+        sequential: intent.sequential,
+        service: intent.service,
+      );
       return;
     }
     unawaited(_floatingOffers.close());
@@ -9577,8 +9704,21 @@ class _DriverMapHomeState extends State<DriverMapHome>
   /// flotante es opcional y su ajuste no bloquea esta apertura; la oferta
   /// igual se revalida en el servidor antes de mostrarse.
   /// ✕ de la tarjeta nativa. Mismo efecto que el ✕ de la ventana de la app:
-  /// precio fijo uno a uno pasa al siguiente conductor; ofertado no escribe nada.
-  void _declineFloatingOffer(String id) {
+  /// precio fijo uno a uno pasa al siguiente conductor, y en cualquier caso la
+  /// oferta queda vista (viewedRideRequestIds + markRideRequestsViewed) para que
+  /// al volver a la app no salga de nuevo como recién llegada. Deslizar
+  /// ([dismissOnly]) solo marca vista: nunca rechaza el precio fijo.
+  /// Idempotente: el mismo id se procesa una sola vez (el aviso en vivo y la
+  /// lista guardada por la tarjeta pueden traer el mismo descarte).
+  final Set<String> _floatingDismissHandledIds = <String>{};
+
+  void _declineFloatingOffer(
+    String id, {
+    bool dismissOnly = false,
+    bool? sequential,
+    String? service,
+  }) {
+    if (!_floatingDismissHandledIds.add(id)) return;
     final rides = cachedData?.rides ?? const <Map<String, dynamic>>[];
     Map<String, dynamic>? ride;
     for (final row in rides) {
@@ -9587,13 +9727,27 @@ class _DriverMapHomeState extends State<DriverMapHome>
         break;
       }
     }
+    final isDelivery = service == 'delivery';
+    final isSequential = sequential ??
+        (ride != null && ride['dispatch_style'] == 'sequential');
     unawaited(AppErrorReporter.event(
       'FLOATING_OFFER_ACTION_SENT',
       source: 'driver_floating_offer_open',
       screen: 'driver_home',
-      context: {'action': 'decline'},
+      context: {'action': dismissOnly ? 'dismiss' : 'decline'},
     ));
-    if (ride != null && ride['dispatch_style'] == 'sequential') {
+    if (_nativeHandoffOfferId == id) _nativeHandoffOfferId = null;
+    if (isDelivery) {
+      viewedDeliveryRequestIds.add(id);
+    } else {
+      viewedRideRequestIds.add(id);
+      unawaited(() async {
+        try {
+          await widget.service.markRideRequestsViewed(<String>[id]);
+        } catch (_) {}
+      }());
+    }
+    if (!dismissOnly && !isDelivery && isSequential) {
       unawaited(widget.service
           .declineFixedDispatch(id)
           .catchError((Object _) {}));
@@ -9643,6 +9797,17 @@ class _DriverMapHomeState extends State<DriverMapHome>
     // Consume native intent independently of expensive Supabase initialization.
     // The offer itself is not opened until cachedData is ready and a fresh
     // authorized, unexpired row has been fetched from the backend.
+    // ✕ / deslizar que la tarjeta guardó mientras el motor no vivía.
+    final dismissals = await _floatingOffers.bridge.consumeDismissed();
+    if (!mounted) return;
+    for (final item in dismissals) {
+      _declineFloatingOffer(
+        item.offerId,
+        dismissOnly: item.action == 'dismiss',
+        sequential: item.sequential,
+        service: item.service,
+      );
+    }
     final pending = await _floatingOffers.bridge.consumePendingAction();
     final id = pending?.offerId;
     if (!mounted || id == null || id.isEmpty) return;
@@ -9906,8 +10071,18 @@ class _DriverMapHomeState extends State<DriverMapHome>
       unawaited(_checkIntegrityStatus());
       _consumePendingFloatingFocus();
       unawaited(_restoreNativeFloatingOfferOpen());
+      // Afuera → adentro: la ventana vuelve con lo que reste del reloj de la tarjeta.
+      _nativeHandoffOfferId = null;
+      _nativeHandoffDeadline = null;
+      Future<void>.delayed(const Duration(milliseconds: 900), () {
+        if (mounted && _appInForeground && _pendingFloatingFocusId == null) {
+          unawaited(_advanceDriverRequestQueue());
+        }
+      });
     } else if (state == AppLifecycleState.paused) {
       ExpressCallPresence.stop();
+      // Adentro → afuera: un solo reloj y un solo sonido.
+      _handOffAutomaticPopupToNativeCard();
       unawaited(_syncFloatingOffer());
     }
   }
@@ -13583,9 +13758,99 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
   }
 
+  /// Una sola oferta con un solo reloj y un solo sonido. La ventana AUTOMÁTICA
+  /// de la app (con contador y sonido) solo existe con la app en primer plano;
+  /// en segundo plano la señal es la tarjeta nativa (o el aviso de respaldo).
+  /// Al volver, si esa tarjeta ya mostró la oferta, la ventana usa SU reloj
+  /// (lo que le quedaba) y si ya terminó o se descartó, no se abre.
+  final Set<String> _automaticPopupGateIds = <String>{};
+
+  /// Oferta cuya ventana de la app pasó a la tarjeta nativa al salir a segundo
+  /// plano, con el mismo deadline (la tarjeta no calcula uno nuevo).
+  String? _nativeHandoffOfferId;
+  DateTime? _nativeHandoffDeadline;
+
   void _openDriverRequestPopup(
     Map<String, dynamic> ride, {
     bool automatic = true,
+  }) {
+    final id = ride['id']?.toString();
+    if (!mounted || id == null || id.isEmpty) return;
+    if (!automatic) {
+      _presentDriverRequestPopup(ride, automatic: false);
+      return;
+    }
+    if (!_appInForeground) return;
+    if (!_automaticPopupGateIds.add(id)) return;
+    unawaited(_openAutomaticDriverRequestPopup(ride, id));
+  }
+
+  Future<void> _openAutomaticDriverRequestPopup(
+    Map<String, dynamic> ride,
+    String id,
+  ) async {
+    try {
+      final native = await _floatingOffers.bridge.offerDisplayState(id);
+      if (!mounted || !_appInForeground || driverRequestPopupId != null) return;
+      if (native != null && native.isOverAt(DateTime.now().toUtc())) {
+        // Ya se vio (y terminó o se descartó) afuera: queda vista, sin ventana ni sonido.
+        viewedRideRequestIds.add(id);
+        unawaited(() async {
+          try {
+            await widget.service.markRideRequestsViewed(<String>[id]);
+          } catch (_) {}
+        }());
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) unawaited(_advanceDriverRequestQueue());
+        });
+        return;
+      }
+      _presentDriverRequestPopup(
+        ride,
+        automatic: true,
+        nativeDeadline: native?.deadline,
+      );
+    } finally {
+      _automaticPopupGateIds.remove(id);
+    }
+  }
+
+  /// Adentro → afuera: al pasar a segundo plano con la ventana automática
+  /// abierta, la app corta su sonido y su contador y entrega la oferta a la
+  /// tarjeta nativa con el MISMO deadline. Al volver, la ventana se reabre con
+  /// lo que reste (offerDisplayState). Funciona cuantas veces entre/salga.
+  void _handOffAutomaticPopupToNativeCard() {
+    final now = DateTime.now().toUtc();
+    final id = driverRequestPopupId;
+    final deadline = driverRequestPopupExpiresAt;
+    if (id != null &&
+        driverRequestPopupAutomatic &&
+        deadline != null &&
+        deadline.isAfter(now) &&
+        queuedOfferRide?['id']?.toString() != id) {
+      _nativeHandoffOfferId = id;
+      _nativeHandoffDeadline = deadline;
+      viewedRideRequestIds.remove(id);
+      _closeDriverRequestPopup(showNext: false, invalidateNative: false);
+      return;
+    }
+    final deliveryId = driverDeliveryPopupId;
+    final deliveryDeadline = driverDeliveryPopupExpiresAt;
+    if (deliveryId != null &&
+        driverDeliveryPopupAutomatic &&
+        deliveryDeadline != null &&
+        deliveryDeadline.isAfter(now)) {
+      _nativeHandoffOfferId = deliveryId;
+      _nativeHandoffDeadline = deliveryDeadline;
+      viewedDeliveryRequestIds.remove(deliveryId);
+      _closeDriverDeliveryPopup(showNext: false);
+    }
+  }
+
+  void _presentDriverRequestPopup(
+    Map<String, dynamic> ride, {
+    required bool automatic,
+    DateTime? nativeDeadline,
   }) {
     final id = ride['id']?.toString();
     if (!mounted || id == null || id.isEmpty) return;
@@ -13618,25 +13883,23 @@ class _DriverMapHomeState extends State<DriverMapHome>
       unawaited(_floatingOffers.invalidateOffer(id));
       return;
     }
-    final popupExpiresAt = automatic
-        ? (serverDeadline.isBefore(visualDeadline)
-            ? serverDeadline : visualDeadline)
-        : null;
+    var popupDeadline =
+        serverDeadline.isBefore(visualDeadline) ? serverDeadline : visualDeadline;
+    // Reloj compartido con la tarjeta nativa: lo que le quedaba a ella.
+    if (nativeDeadline != null && nativeDeadline.isBefore(popupDeadline)) {
+      popupDeadline = nativeDeadline;
+    }
+    final popupExpiresAt = automatic ? popupDeadline : null;
+    final popupSeconds = math.max(
+      1,
+      (popupDeadline.difference(DateTime.now().toUtc()).inMilliseconds + 999) ~/
+          1000,
+    );
     setState(() {
       driverRequestPopupId = id;
       driverRequestPopupAutomatic = automatic;
       driverRequestPopupExpiresAt = popupExpiresAt;
-      driverRequestPopupRemaining = automatic
-          ? (sequentialDispatch
-              ? math.max(
-                  1,
-                  (serverDeadline.difference(DateTime.now().toUtc())
-                              .inMilliseconds +
-                          999) ~/
-                      1000,
-                )
-              : _driverBiddingPopupSeconds)
-          : 0;
+      driverRequestPopupRemaining = automatic ? popupSeconds : 0;
       driverPopupRoadRoute = const [];
     });
     _syncDriverFocusNavigation();
@@ -13686,7 +13949,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
     if (!automatic) return;
 
     // Sonido de Express para el conductor: ofertado 30 s, precio fijo 15 s.
-    startExpressAlertSound(durationSeconds: sequentialDispatch ? 15 : 30);
+    // El sonido dura solo lo que queda del reloj (no reinicia 30 s).
+    startExpressAlertSound(durationSeconds: popupSeconds);
     driverRequestPopupTimer =
         Timer.periodic(const Duration(milliseconds: 250), (timer) {
       if (!mounted || driverRequestPopupId != id) {
@@ -13755,12 +14019,21 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
   }
 
-  void _closeDriverRequestPopup({bool showNext = true}) {
+  void _closeDriverRequestPopup({
+    bool showNext = true,
+    bool invalidateNative = true,
+  }) {
     if (queuedOfferRide != null &&
         queuedOfferRide!['id']?.toString() == driverRequestPopupId) {
       _queuedOfferDismissedId = driverRequestPopupId;
     }
+    final closedPopupId = driverRequestPopupId;
     stopExpressAlertSound();
+    // ✕, aceptar, rechazar o vencer: la tarjeta nativa de esta oferta (si
+    // hubiera) se oculta con la ventana. Solo el paso a segundo plano la conserva.
+    if (invalidateNative && closedPopupId != null) {
+      unawaited(_floatingOffers.invalidateOffer(closedPopupId));
+    }
     driverRequestPopupTimer?.cancel();
     driverRequestPopupTimer = null;
 
@@ -13889,6 +14162,38 @@ class _DriverMapHomeState extends State<DriverMapHome>
     Map<String, dynamic> delivery, {bool automatic = true}
   ) {
     final id = delivery['id']?.toString();
+    if (automatic && id != null && id.isNotEmpty) {
+      // Misma regla que Taxi: en segundo plano solo la tarjeta nativa señala.
+      if (!_appInForeground) return;
+      if (!_automaticPopupGateIds.add(id)) return;
+      unawaited(() async {
+        try {
+          final native = await _floatingOffers.bridge.offerDisplayState(id);
+          if (!mounted || !_appInForeground) return;
+          if (native != null && native.isOverAt(DateTime.now().toUtc())) {
+            viewedDeliveryRequestIds.add(id);
+            return;
+          }
+          _presentDeliveryRequestPopup(
+            delivery,
+            automatic: true,
+            nativeDeadline: native?.deadline,
+          );
+        } finally {
+          _automaticPopupGateIds.remove(id);
+        }
+      }());
+      return;
+    }
+    _presentDeliveryRequestPopup(delivery, automatic: automatic);
+  }
+
+  void _presentDeliveryRequestPopup(
+    Map<String, dynamic> delivery, {
+    required bool automatic,
+    DateTime? nativeDeadline,
+  }) {
+    final id = delivery['id']?.toString();
     // Defense in depth: no restaurant courier popup in Express principal.
     if (!expressPrimaryDriverMayReceiveDelivery(
       delivery, driverApprovedWorkKeys,
@@ -13901,14 +14206,21 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
     viewedDeliveryRequestIds.add(id);
     driverDeliveryPopupTimer?.cancel();
-    final expires = automatic
-        ? DateTime.now().toUtc().add(const Duration(seconds: _driverOfferPopupSeconds))
-        : null;
+    var expiresAt = DateTime.now().toUtc()
+        .add(const Duration(seconds: _driverOfferPopupSeconds));
+    if (nativeDeadline != null && nativeDeadline.isBefore(expiresAt)) {
+      expiresAt = nativeDeadline;
+    }
+    final expires = automatic ? expiresAt : null;
+    final deliverySeconds = math.max(
+      1,
+      (expiresAt.difference(DateTime.now().toUtc()).inMilliseconds + 999) ~/ 1000,
+    );
     setState(() {
       driverDeliveryPopupId = id;
       driverDeliveryPopupAutomatic = automatic;
       driverDeliveryPopupExpiresAt = expires;
-      driverDeliveryPopupRemaining = automatic ? _driverOfferPopupSeconds : 0;
+      driverDeliveryPopupRemaining = automatic ? deliverySeconds : 0;
       driverPopupRoadRoute = const [];
     });
     _syncDriverFocusNavigation();
@@ -13931,7 +14243,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
       }
     });
     if (!automatic) return;
-    startExpressAlertSound(durationSeconds: _driverOfferPopupSeconds);
+    startExpressAlertSound(durationSeconds: deliverySeconds);
     driverDeliveryPopupTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted || driverDeliveryPopupId != id) {
         timer.cancel();
