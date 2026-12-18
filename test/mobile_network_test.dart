@@ -89,7 +89,6 @@ void main() {
   ) async {
     var opens = 0;
     final controllers = <StreamController<String>>[];
-    final states = <ConnectionState>[];
     Future<void> show(int rev) => tester.pumpWidget(
       Directionality(
         textDirection: TextDirection.ltr,
@@ -103,7 +102,6 @@ void main() {
             return c.stream;
           },
           builder: (_, snap) {
-            states.add(snap.connectionState);
             final spinner =
                 snap.connectionState == ConnectionState.waiting && !snap.hasData;
             return Text(spinner ? 'spinner' : (snap.data ?? 'vacio'));

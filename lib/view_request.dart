@@ -1,7 +1,8 @@
 import 'package:flutter/widgets.dart';
 
 /// Keeps a single subscription while this keyed view remains mounted.
-/// Change the key when account, conversation or explicit refresh changes.
+/// Change the key when account or conversation changes; change [revision] to
+/// reopen the same query while keeping the last data on screen.
 class ViewRequest<T> extends StatefulWidget {
   const ViewRequest({
     required Key key,
