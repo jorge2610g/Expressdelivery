@@ -96,6 +96,7 @@ import 'trip_contact_options.dart';
 import 'queued_trip_ui.dart';
 import 'trip_payment_qr.dart';
 import 'rain_notice.dart';
+import 'driver_accept_entry_policy.dart';
 import 'marketplace_settlement_cards.dart';
 
 // Official Flutter panels reused by the public, backend-free presentation.
@@ -9500,6 +9501,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
   bool _pendingFocusFromNotification = false;
   // Acción elegida en la tarjeta nativa (null = abrir el detalle como siempre).
   FloatingOfferIntent? _pendingFloatingIntent;
+  // Perfil leído al aceptar en arranque en frío (antes de que cargue la pantalla).
+  Map<String, dynamic>? _coldAcceptProfile;
 
   bool _floatingAdminEnabled = false;
   // Error de consulta distinto de "deshabilitado": no se cachea y el modal lo dice.
@@ -9666,6 +9669,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final id = driverRequestPopupId;
     if (!mounted || !_appInForeground || id == null ||
         _driverPopupValidityCheckInFlight) return;
+    if (shouldIgnoreRideDrop(
+        guard: _acceptGuard, rideId: id, now: DateTime.now().toUtc())) return;
     _driverPopupValidityCheckInFlight = true;
     try {
       final ride = await supabase
@@ -9725,6 +9730,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     _pendingFloatingFocusAt = DateTime.now().toUtc();
     _pendingFocusFromNotification = false;
     _pendingFloatingIntent = intent;
+    if (isConsumingNativeAction(intent.action)) _markOfferActionInProgress(id);
     if (_appInForeground) _consumePendingFloatingFocus();
   }
 
@@ -9799,7 +9805,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
     // A cold Android launch can resume before the driver's first query
     // completes. Keep the user's tap pending until the screen has a usable
     // authenticated state, rather than silently discarding it.
-    if (!mounted || !_appInForeground || cachedData == null) return;
+    if (!mounted || !_appInForeground) return;
+    // Aceptar/contraofertar desde la tarjeta nativa no espera a la carga
+    // completa de la pantalla: basta la sesión; el servidor valida todo.
+    // Abrir el detalle sí necesita la pantalla lista.
+    if (cachedData == null &&
+        !isConsumingNativeAction(_pendingFloatingIntent?.action)) return;
     final id = _pendingFloatingFocusId;
     final at = _pendingFloatingFocusAt;
     final fromNotification = _pendingFocusFromNotification;
@@ -9808,13 +9819,36 @@ class _DriverMapHomeState extends State<DriverMapHome>
     _pendingFloatingFocusAt = null;
     _pendingFocusFromNotification = false;
     _pendingFloatingIntent = null;
+    final consuming = isConsumingNativeAction(intent?.action);
     if (id == null || at == null ||
-        !driverFloatingActionIsRecent(at, DateTime.now().toUtc())) return;
+        !driverFloatingActionIsRecent(at, DateTime.now().toUtc())) {
+      // Acción vieja o inválida: la guarda encendida al recibirla se libera.
+      if (consuming && id != null) {
+        _acceptGuard.settle(id, DateTime.now().toUtc(), accepted: false);
+      }
+      return;
+    }
+    if (consuming) _markOfferActionInProgress(id);
     unawaited(_revalidateFloatingOfferFocus(
       id,
       fromNotification: fromNotification,
       intent: intent,
-    ));
+    ).whenComplete(() {
+      // Si la acción no terminó en un viaje (oferta ya no disponible, error),
+      // se libera la guarda para que el flujo normal retire la solicitud.
+      if (consuming &&
+          cachedData?.activeTrip == null &&
+          driverOfferPendingRideId != id) {
+        _acceptGuard.settle(id, DateTime.now().toUtc(), accepted: false);
+      }
+    }));
+  }
+
+  /// Acción de aceptar/contraofertar tomada en la tarjeta nativa: la solicitud
+  /// queda como vista y protegida contra bajas/popups hasta resolverse.
+  void _markOfferActionInProgress(String id) {
+    viewedRideRequestIds.add(id);
+    _acceptGuard.begin(id, DateTime.now().toUtc());
   }
 
   /// When Android starts a fresh Flutter engine after tapping an overlay,
@@ -9842,6 +9876,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     _pendingFloatingFocusId = id;
     _pendingFloatingFocusAt = DateTime.now().toUtc();
     _pendingFloatingIntent = pending;
+    if (isConsumingNativeAction(pending?.action)) _markOfferActionInProgress(id);
     unawaited(AppErrorReporter.event(
       'FLOATING_OFFER_TAP_RECOVERED',
       source: 'driver_floating_offer_open',
@@ -9934,12 +9969,17 @@ class _DriverMapHomeState extends State<DriverMapHome>
         intent != null &&
         (intent.action == 'accept' || intent.action == 'counter');
     var data = cachedData;
-    if (data == null ||
+    // Arranque en frío con aceptar: la pantalla aún no cargó. Se lee solo el
+    // perfil (en paralelo con lo demás) y el servidor valida el resto.
+    final coldAccept = data == null && intent?.action == 'accept';
+    Map<String, dynamic>? coldProfile;
+    if (!coldAccept &&
+        (data == null ||
         data.profile['online_status'] != 'online' ||
         data.profile['approval_status'] != 'approved' ||
         data.activeTrip != null || data.activeDelivery != null ||
         (driverRequestPopupId != null && !samePopupAction) ||
-        driverDeliveryPopupId != null) {
+        driverDeliveryPopupId != null)) {
       // Si el popup ya muestra esta misma oferta (llegó sola por tiempo real),
       // el toque solo la enfoca: no es un bloqueo ni debe mostrar error.
       if (driverRequestPopupId != id) {
@@ -9950,9 +9990,51 @@ class _DriverMapHomeState extends State<DriverMapHome>
     try {
       // The driver or Admin may have disabled permission after the overlay
       // appeared. Never open a stale notification from an old authorization.
-      final adminEnabled = await _loadFloatingOfferAdminFlag(force: true);
-      final driverEnabled = await _floatingOffers.settings.isEnabled();
-      final androidGranted = await _floatingOffers.bridge.hasPermission();
+      // Las consultas independientes van en paralelo (antes en serie).
+      // Los envíos solo se piden si la acción no es aceptar un taxi.
+      final wantsDeliveries = !isConsumingNativeAction(intent?.action);
+      List<Map<String, dynamic>> rides = [];
+      List<Map<String, dynamic>> deliveries = [];
+      Future<List<Map<String, dynamic>>> guarded(
+        Future<List<Map<String, dynamic>>> Function() load,
+        String eventName,
+      ) async {
+        // Refetch each authorized service independently. One failing endpoint
+        // must never block a valid Taxi request from opening (or vice versa).
+        try {
+          return await load();
+        } catch (error, stack) {
+          unawaited(AppErrorReporter.capture(
+            error, stack,
+            source: 'driver_floating_offer_open',
+            screen: 'driver_home',
+            eventName: eventName,
+            fatal: false,
+          ));
+          return <Map<String, dynamic>>[];
+        }
+      }
+
+      late bool adminEnabled;
+      late bool driverEnabled;
+      late bool androidGranted;
+      await Future.wait<void>([
+        _loadFloatingOfferAdminFlag(force: true).then((v) => adminEnabled = v),
+        _floatingOffers.settings.isEnabled().then((v) => driverEnabled = v),
+        _floatingOffers.bridge.hasPermission().then((v) => androidGranted = v),
+        guarded(widget.service.availableRideRequests,
+                'FLOATING_RIDE_REFRESH_FAILED')
+            .then((v) => rides = v),
+        if (wantsDeliveries)
+          guarded(widget.service.availableDeliveries,
+                  'FLOATING_DELIVERY_REFRESH_FAILED')
+              .then((v) => deliveries = v),
+        if (coldAccept)
+          Future<void>(() async {
+            coldProfile = await widget.service.myDriverProfile();
+          }),
+        if (coldAccept) _loadDriverApprovedWork(),
+      ]);
       // Los avisos de Android no dependen del overlay; el permiso y el ajuste
       // solo bloquean los toques de la ventana flotante.
       if (!fromNotification &&
@@ -9964,42 +10046,25 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 : 'android_permission_disabled');
         return;
       }
-      if (!mounted || supabase.auth.currentUser?.id != account) return;
-      // Refetch each authorized service independently. One failing endpoint
-      // must never block a valid Taxi request from opening (or vice versa).
-      // Never open a cached offer without a successful fresh server response.
-      List<Map<String, dynamic>> rides = [];
-      List<Map<String, dynamic>> deliveries = [];
-      try {
-        rides = await widget.service.availableRideRequests();
-      } catch (error, stack) {
-        unawaited(AppErrorReporter.capture(
-          error, stack,
-          source: 'driver_floating_offer_open',
-          screen: 'driver_home',
-          eventName: 'FLOATING_RIDE_REFRESH_FAILED',
-          fatal: false,
-        ));
-      }
-      try {
-        deliveries = await widget.service.availableDeliveries();
-      } catch (error, stack) {
-        unawaited(AppErrorReporter.capture(
-          error, stack,
-          source: 'driver_floating_offer_open',
-          screen: 'driver_home',
-          eventName: 'FLOATING_DELIVERY_REFRESH_FAILED',
-          fatal: false,
-        ));
-      }
       if (!mounted || !_appInForeground ||
           widget.service.userId != account ||
           supabase.auth.currentUser?.id != account) return;
-      data = cachedData;
-      if (data == null ||
-          data.profile['online_status'] != 'online' ||
-          data.profile['approval_status'] != 'approved' ||
-          data.activeTrip != null || data.activeDelivery != null) return;
+      if (coldAccept) {
+        final p = coldProfile;
+        if (p == null ||
+            p['online_status'] != 'online' ||
+            p['approval_status'] != 'approved') {
+          _reportFloatingOfferBlock('driver_unavailable_or_popup_busy');
+          return;
+        }
+        _coldAcceptProfile = p;
+      } else {
+        data = cachedData;
+        if (data == null ||
+            data.profile['online_status'] != 'online' ||
+            data.profile['approval_status'] != 'approved' ||
+            data.activeTrip != null || data.activeDelivery != null) return;
+      }
       final target = resolveFloatingOfferFocus(
         offerId: id,
         rides: rides,
@@ -10102,19 +10167,41 @@ class _DriverMapHomeState extends State<DriverMapHome>
       // oferta como vista) y enseguida se refresca la lista: sin esto la oferta
       // llegada por push mientras la app dormía no estaba en memoria y
       // «Solicitudes» se quedaba en 0 hasta el siguiente sondeo (12-30 s).
-      unawaited(_restoreNativeFloatingOfferOpen()
+      // Primero se lee la acción pendiente de la tarjeta nativa: si es aceptar
+      // o contraofertar, ni el refresco completo ni la cola de solicitudes se
+      // lanzan hasta resolverla (la aceptación pinta el viaje y reconcilia).
+      _nativeActionResolvers++;
+      final restoreDone = _restoreNativeFloatingOfferOpen()
           .catchError((Object _) {})
           .whenComplete(() {
-        if (mounted && _appInForeground) _refreshDriverHome();
-      }));
+        if (_nativeActionResolvers > 0) _nativeActionResolvers--;
+        // Con aceptación en curso también se refresca (forzado): lo pintado
+        // está protegido por `shouldKeepPaintedTrip`, y así nada queda sin leer.
+        if (mounted && _appInForeground && !_nativeActionResolving) {
+          _refreshDriverHome(
+              force: _acceptGuard.isActive(DateTime.now().toUtc()));
+        }
+      });
+      unawaited(restoreDone);
       // Afuera → adentro: la ventana vuelve con lo que reste del reloj de la tarjeta.
       _nativeHandoffOfferId = null;
       _nativeHandoffDeadline = null;
-      Future<void>.delayed(const Duration(milliseconds: 900), () {
-        if (mounted && _appInForeground && _pendingFloatingFocusId == null) {
+      // Los 900 ms corren a la vez que la lectura nativa; la cola solo avanza
+      // cuando ambas terminaron y no hay acción ni aceptación en curso.
+      unawaited(Future.wait<void>([
+        restoreDone,
+        Future<void>.delayed(const Duration(milliseconds: 900)),
+      ]).then((_) {
+        if (mounted &&
+            _appInForeground &&
+            shouldAdvanceRequestQueueOnResume(
+              nativeActionResolving: _nativeActionResolving,
+              guardActive: _acceptGuard.isActive(DateTime.now().toUtc()),
+              pendingFocus: _pendingFloatingFocusId != null,
+            )) {
           unawaited(_advanceDriverRequestQueue());
         }
-      });
+      }));
     } else if (state == AppLifecycleState.paused) {
       ExpressCallPresence.stop();
       // Adentro → afuera: un solo reloj y un solo sonido.
@@ -11150,6 +11237,25 @@ class _DriverMapHomeState extends State<DriverMapHome>
         if (!mounted || driverOfferPendingOfferId != offerId) return;
         rideStatus = ride?['status']?.toString();
       }
+      // Caso B: el pasajero eligió esta oferta. El viaje ya existe: se entra
+      // directo, sin esperar a que el contador termine ni a la notificación.
+      if (!isDelivery &&
+          driverOfferWaitConfirmed(
+            offerStatus: offer?['status']?.toString(),
+            rideStatus: rideStatus,
+          )) {
+        _acceptGuard.begin(rideKey, DateTime.now().toUtc());
+        _clearDriverOfferWait();
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text('¡Viaje confirmado!')));
+        await _enterAcceptedTripDirect(
+          rideRequestId: rideKey,
+          fallbackProfile: cachedData?.profile,
+        );
+        _acceptGuard.settle(rideKey, DateTime.now().toUtc(), accepted: true);
+        return;
+      }
       final message = driverOfferWaitEndMessage(
         offerStatus: offer?['status']?.toString(),
         rideStatus: rideStatus,
@@ -11272,7 +11378,13 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
     unawaited(_loadFloatingOfferAdminFlag());
     driverFuture = _load();
-    unawaited(_restoreNativeFloatingOfferOpen());
+    // Arranque en frío: la acción nativa se lee antes de mostrar anuncios.
+    _nativeActionResolvers++;
+    unawaited(_restoreNativeFloatingOfferOpen()
+        .catchError((Object _) {})
+        .whenComplete(() {
+      if (_nativeActionResolvers > 0) _nativeActionResolvers--;
+    }));
     _locate();
     unawaited(_refreshDriverMapContext());
     driverHeatTimer = Timer.periodic(const Duration(seconds: 90), (_) {
@@ -11336,7 +11448,25 @@ class _DriverMapHomeState extends State<DriverMapHome>
             if (changedId != null && changedId == driverOfferPendingRideId) {
               unawaited(_checkDriverOfferStatus());
             }
-            if (invalidated) {
+            // Aceptación en curso o recién resuelta: el cambio de estado de esa
+            // solicitud es la propia aceptación; no se retira ni se recarga.
+            final acceptingThis = invalidated &&
+                shouldIgnoreRideDrop(
+                    guard: _acceptGuard,
+                    rideId: changedId,
+                    now: DateTime.now().toUtc());
+            if (acceptingThis) {
+              // Solo se omite la baja y el cierre del popup; la recarga sigue
+              // (siempre si la solicitud se canceló o venció) para que una
+              // cancelación justo después de aceptar se vea enseguida.
+              if (updatedStatus == 'cancelled' ||
+                  updatedStatus == 'canceled' ||
+                  updatedStatus == 'expired') {
+                if (mounted) _refreshDriverHome(force: true);
+                return;
+              }
+            }
+            if (invalidated && !acceptingThis) {
               // Un evento de otra zona no debe disparar lecturas innecesarias.
               // La barra nativa solo se cierra si coincide el ID.
               unawaited(_floatingOffers.invalidateOffer(changedId));
@@ -11620,6 +11750,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
   // repite una vez apenas termina el actual.
   bool driverRefreshQueued = false;
 
+  // Entrada directa al viaje tras aceptar: ver driver_accept_entry_policy.dart.
+  final AcceptEntryGuard _acceptGuard = AcceptEntryGuard();
+  // Sube cada vez que se pinta un viaje aceptado; las cargas que empezaron
+  // antes no pueden pisarlo.
+  int _driverLoadGeneration = 0;
+  // True mientras se lee la acción pendiente de la tarjeta nativa al volver.
+  int _nativeActionResolvers = 0;
+  bool get _nativeActionResolving => _nativeActionResolvers > 0;
+
   /// Abre cuanto antes el popup de una solicitud de precio fijo: pide solo
   /// las solicitudes disponibles y reutiliza el resto de la pantalla en caché.
   Future<void> _openFixedOfferFast() async {
@@ -11656,9 +11795,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
   }
 
-  void _refreshDriverHome() {
+  void _refreshDriverHome({bool force = false}) {
     if (!mounted) return;
-    if (driverRefreshInFlight) {
+    if (driverRefreshInFlight && !force) {
       driverRefreshQueued = true;
       return;
     }
@@ -11696,16 +11835,93 @@ class _DriverMapHomeState extends State<DriverMapHome>
     });
   }
 
-  /// Tras aceptar un viaje: refresca ya y vuelve a comprobar en 2 y 5 s hasta
-  /// que el viaje activo aparezca en la pantalla del conductor.
+  /// Respaldo cuando no se pudo pintar el viaje al instante: refresca ya (sin
+  /// quedar en cola detrás de una carga vieja) y vuelve a comprobar en 2 y 5 s
+  /// hasta que el viaje activo aparezca en la pantalla del conductor.
   void _refreshDriverHomeAfterAccept() {
-    _refreshDriverHome();
+    _driverLoadGeneration++;
+    _refreshDriverHome(force: true);
     for (final seconds in const [2, 5]) {
       Future<void>.delayed(Duration(seconds: seconds), () {
         if (!mounted) return;
         if (cachedData?.activeTrip != null) return;
-        _refreshDriverHome();
+        _refreshDriverHome(force: true);
       });
+    }
+  }
+
+  /// Pinta el viaje recién aceptado sin pasar por «Buscando viajes» ni recargas
+  /// completas. Devuelve false si no hay base de pantalla o viaje que pintar.
+  bool _paintAcceptedTrip(
+    Map<String, dynamic>? trip, {
+    Map<String, dynamic>? fallbackProfile,
+  }) {
+    if (!mounted || trip == null) return false;
+    if (!isActiveTripForDriver(trip, widget.service.userId)) return false;
+    final base = cachedData ??
+        (fallbackProfile == null
+            ? null
+            : _DriverStateData(
+                service: widget.service, profile: fallbackProfile));
+    if (base == null) return false;
+    var active = trip;
+    final rawRide = trip['ride_requests'];
+    if (rawRide is Map) {
+      final mutableRide = Map<String, dynamic>.from(rawRide);
+      active = <String, dynamic>{...trip, 'ride_requests': mutableRide};
+      unawaited(_hydrateDriverRideAddresses(mutableRide));
+    }
+    _driverLoadGeneration++;
+    final next = _DriverStateData(
+      service: base.service,
+      profile: base.profile,
+      rides: const [],
+      deliveries: const [],
+      activeTrip: active,
+      activeDelivery: null,
+      counterpart: base.counterpart,
+      pendingRating: base.pendingRating,
+    );
+    cachedData = next;
+    driverFuture = Future.value(next);
+    // Ya no hay solicitud que atender: espera de oferta y ventanas se cierran.
+    _clearDriverOfferWait();
+    _closeDriverRequestPopup(showNext: false);
+    unawaited(_syncFloatingOffer());
+    _maybePromptOverlayOnDriverTrip(next.activeTrip);
+    _observeDriverTripTransition(next);
+    _syncDriverFocusNavigation();
+    _startTracking(highFrequency: true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onRequestCountChanged?.call(0);
+    });
+    setState(() {});
+    return true;
+  }
+
+  /// Aceptación confirmada: trae ese viaje por id (misma forma que `_load`),
+  /// lo pinta y reconcilia en segundo plano. Nunca lanza; si falla, cae al
+  /// refresco completo de antes.
+  Future<void> _enterAcceptedTripDirect({
+    String? tripId,
+    String? rideRequestId,
+    Map<String, dynamic>? fallbackProfile,
+  }) async {
+    var painted = false;
+    try {
+      final trip = await widget.service.findMyTrip(
+        tripId: tripId,
+        rideRequestId: rideRequestId,
+      );
+      painted = _paintAcceptedTrip(trip, fallbackProfile: fallbackProfile);
+    } catch (error) {
+      debugPrint('[EXPRESS_DIAG] accept_direct_trip_failed error=$error');
+    }
+    if (!mounted) return;
+    if (painted) {
+      _reconcileDriverHomeInBackground();
+    } else {
+      _refreshDriverHomeAfterAccept();
     }
   }
 
@@ -11876,16 +12092,25 @@ class _DriverMapHomeState extends State<DriverMapHome>
   }
 
   Future<_DriverStateData> _load() async {
-    await _loadDriverApprovedWork();
-    final profile = await widget.service.myDriverProfile() ??
-        await widget.service.ensureDriverProfile();
-    // El tipo de vehículo solo cambia el icono del mapa y cambia pocas veces:
-    // se consulta cada 10 min, no en cada refresco de la pantalla.
-    final vehiclesNow = DateTime.now().toUtc();
-    final vehiclesStale = driverVehiclesLoadedAt == null ||
-        vehiclesNow.difference(driverVehiclesLoadedAt!) >
-            const Duration(minutes: 10);
-    if (vehiclesStale) {
+    // Generación al empezar: si mientras tanto se pintó un viaje recién
+    // aceptado, el resultado de esta carga no debe pisarlo (ver más abajo).
+    final loadGeneration = _driverLoadGeneration;
+    // Consultas independientes en paralelo (antes iban en serie).
+    Map<String, dynamic>? profileValue;
+    List<Map<String, dynamic>> trips = const [];
+    List<Map<String, dynamic>> mineDeliveries = const [];
+
+    Future<void> loadProfileAndVehicles() async {
+      final profile = await widget.service.myDriverProfile() ??
+          await widget.service.ensureDriverProfile();
+      profileValue = profile;
+      // El tipo de vehículo solo cambia el icono del mapa y cambia pocas veces:
+      // se consulta cada 10 min, no en cada refresco de la pantalla.
+      final vehiclesNow = DateTime.now().toUtc();
+      final vehiclesStale = driverVehiclesLoadedAt == null ||
+          vehiclesNow.difference(driverVehiclesLoadedAt!) >
+              const Duration(minutes: 10);
+      if (!vehiclesStale) return;
       try {
         final vehicles = await widget.service.myVehicles();
         final activeVehicles =
@@ -11904,12 +12129,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
       }
     }
 
-
-    final driverNow = DateTime.now().toUtc();
-    final priorityStale = driverPriorityLoadedAt == null ||
-        driverNow.difference(driverPriorityLoadedAt!) >
-            const Duration(minutes: 5);
-    if (priorityStale) {
+    Future<void> loadPriority() async {
+      final driverNow = DateTime.now().toUtc();
+      final priorityStale = driverPriorityLoadedAt == null ||
+          driverNow.difference(driverPriorityLoadedAt!) >
+              const Duration(minutes: 5);
+      if (!priorityStale) return;
       try {
         driverPrioritySummary =
             await widget.service.myDriverPrioritySummary();
@@ -11925,8 +12150,29 @@ class _DriverMapHomeState extends State<DriverMapHome>
         driverPriorityLoadedAt = driverNow;
       }
     }
-    final trips = await widget.service.myTrips();
-    final mineDeliveries = await widget.service.myDeliveries();
+
+    // La RPC ordena por fecha descendente y aquí solo se busca el viaje activo
+    // del conductor: 30 filas bastan y evitan descargar todo el historial.
+    await Future.wait<void>([
+      _loadDriverApprovedWork(),
+      loadProfileAndVehicles(),
+      loadPriority(),
+      widget.service.myTrips(limit: 30).then((v) => trips = v),
+      widget.service.myDeliveries().then((v) => mineDeliveries = v),
+    ]);
+    final profile = profileValue!;
+
+    // Independientes del resto: se piden ya y se esperan al final.
+    final pendingRatingNow = DateTime.now().toUtc();
+    final pendingRatingStale = driverPendingRatingLoadedAt == null ||
+        pendingRatingNow.difference(driverPendingRatingLoadedAt!) >
+            const Duration(minutes: 5);
+    final Future<Map<String, dynamic>?>? pendingRatingFuture =
+        pendingRatingStale ? widget.service.pendingRatingService() : null;
+    pendingRatingFuture?.ignore();
+    final reservationFuture = widget.service
+        .driverScheduledReservation()
+        .then<Map<String, dynamic>?>((v) => v, onError: (Object _) => null);
 
     Map<String, dynamic>? activeTrip;
     for (final row in trips) {
@@ -12002,6 +12248,13 @@ class _DriverMapHomeState extends State<DriverMapHome>
       _clearDriverOfferWait();
     }
 
+    // El pasajero/cliente se pide sin frenar el resto de la carga.
+    final counterpartId = activeTrip?['passenger_id']?.toString() ??
+        activeDelivery?['customer_id']?.toString();
+    final Future<Map<String, dynamic>?>? counterpartFuture =
+        counterpartId == null ? null : widget.service.userById(counterpartId);
+    counterpartFuture?.ignore();
+
     final driverStatus = profile['online_status']?.toString();
     final hasActiveDriverService =
         activeTrip != null || activeDelivery != null;
@@ -12064,26 +12317,28 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
 
     Map<String, dynamic>? counterpart;
-    final counterpartId = activeTrip?['passenger_id']?.toString() ??
-        activeDelivery?['customer_id']?.toString();
-    if (counterpartId != null) {
-      counterpart = await widget.service.userById(counterpartId);
-    }
+    if (counterpartFuture != null) counterpart = await counterpartFuture;
 
     Map<String, dynamic>? pendingRating = cachedData?.pendingRating;
-    final pendingRatingNow = DateTime.now().toUtc();
-    final pendingRatingStale = driverPendingRatingLoadedAt == null ||
-        pendingRatingNow.difference(driverPendingRatingLoadedAt!) >
-            const Duration(minutes: 5);
-    if (pendingRatingStale) {
-      pendingRating = await widget.service.pendingRatingService();
+    if (pendingRatingFuture != null) {
+      pendingRating = await pendingRatingFuture;
       driverPendingRatingLoadedAt = pendingRatingNow;
     }
 
-    try {
-      driverReservation = await widget.service.driverScheduledReservation();
-    } catch (_) {
-      driverReservation = null;
+    driverReservation = await reservationFuture;
+
+    // Una aceptación pintó el viaje mientras esta carga corría: si esta lectura
+    // es anterior y no lo trae, se conserva lo pintado (la siguiente carga lo
+    // confirma con datos del servidor).
+    final painted = cachedData;
+    if (painted != null &&
+        shouldKeepPaintedTrip(
+          loadGeneration: loadGeneration,
+          currentGeneration: _driverLoadGeneration,
+          loadedHasActiveTrip: activeTrip != null,
+          paintedHasActiveTrip: painted.activeTrip != null,
+        )) {
+      return painted;
     }
 
     final next = _DriverStateData(
@@ -12764,6 +13019,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
   void _dropUnavailableRide(String rideId) {
     final current = cachedData;
     if (current == null || rideId.isEmpty) return;
+    // Esta solicitud se está aceptando (o acaba de aceptarse): su cambio de
+    // estado es la propia aceptación, no una baja; no se tapa el viaje bueno.
+    if (shouldIgnoreRideDrop(
+        guard: _acceptGuard, rideId: rideId, now: DateTime.now().toUtc())) {
+      return;
+    }
     final rides = current.rides
         .where((ride) => ride['id']?.toString() != rideId)
         .toList();
@@ -12824,8 +13085,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
       return;
     }
 
+    final acceptRideId = ride['id']?.toString() ?? '';
     // Precio fijo con asignación uno a uno: aceptar confirma el viaje directo.
     if (ride['dispatch_style'] == 'sequential') {
+      _acceptGuard.begin(acceptRideId, DateTime.now().toUtc());
       try {
         await runExpressStateTransition<String>(
           context,
@@ -12845,10 +13108,19 @@ class _DriverMapHomeState extends State<DriverMapHome>
           action: () => widget.service.acceptFixedDispatch(
             ride['id'].toString(),
           ),
+          // Con el cartel de «Confirmando» aún visible se trae y pinta el
+          // viaje: al cerrarse ya se ve el viaje, sin pantallas intermedias.
+          onSuccess: (tripId) => _enterAcceptedTripDirect(
+            tripId: tripId,
+            rideRequestId: acceptRideId,
+            fallbackProfile: cachedData?.profile ?? _coldAcceptProfile,
+          ),
         );
-        if (!mounted) return;
-        _refreshDriverHomeAfterAccept();
+        _acceptGuard.settle(acceptRideId, DateTime.now().toUtc(),
+            accepted: true);
       } catch (e, stack) {
+        _acceptGuard.settle(acceptRideId, DateTime.now().toUtc(),
+            accepted: false);
         if (!mounted) return;
         unawaited(AppErrorReporter.capture(e, stack,
             source: 'offer_accept', screen: 'driver_offer',
@@ -12866,6 +13138,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     // Viaje con precio fijo por cupón: aceptar confirma el viaje directo, sin oferta.
     final couponDiscount = asDouble(ride['benefit_discount_amount']) ?? 0;
     if (ride['pricing_mode'] == 'fixed' && couponDiscount > 0) {
+      _acceptGuard.begin(acceptRideId, DateTime.now().toUtc());
       try {
         await runExpressStateTransition<String>(
           context,
@@ -12877,10 +13150,17 @@ class _DriverMapHomeState extends State<DriverMapHome>
           action: () => widget.service.acceptFixedPriceRide(
             ride['id'].toString(),
           ),
+          onSuccess: (tripId) => _enterAcceptedTripDirect(
+            tripId: tripId,
+            rideRequestId: acceptRideId,
+            fallbackProfile: cachedData?.profile ?? _coldAcceptProfile,
+          ),
         );
-        if (!mounted) return;
-        _refreshDriverHomeAfterAccept();
+        _acceptGuard.settle(acceptRideId, DateTime.now().toUtc(),
+            accepted: true);
       } catch (e, stack) {
+        _acceptGuard.settle(acceptRideId, DateTime.now().toUtc(),
+            accepted: false);
         if (!mounted) return;
         unawaited(AppErrorReporter.capture(e, stack,
             source: 'offer_accept', screen: 'driver_offer', eventName: 'FIXED_PRICE_ACCEPT_FAILED'));
@@ -12904,6 +13184,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final eta =
         (((distanceKm ?? 1.5) * 3).ceil()).clamp(2, 30).toInt();
 
+    _acceptGuard.begin(acceptRideId, DateTime.now().toUtc());
     try {
       final offer = await runExpressStateTransition<Map<String, dynamic>>(
         context,
@@ -12921,8 +13202,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
       );
       if (!mounted) return;
       _startDriverOfferWait(offer, ride['id'].toString());
+      _acceptGuard.settle(acceptRideId, DateTime.now().toUtc(),
+          accepted: true);
       _refreshDriverHome();
     } catch (e, stack) {
+      _acceptGuard.settle(acceptRideId, DateTime.now().toUtc(),
+          accepted: false);
       if (!mounted) return;
       unawaited(AppErrorReporter.capture(e, stack,
           source: 'offer_accept', screen: 'driver_offer', eventName: 'OFFER_ACCEPT_FAILED'));
@@ -13699,6 +13984,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
       return;
     }
     if (driverRequestQueueAdvancing) return;
+    // Aceptando: no se abre ninguna ventana (ni la misma oferta) hasta resolver.
+    if (_acceptGuard.isActive(DateTime.now().toUtc())) return;
     // Viaje en espera: la oferta llega justo cuando el conductor tiene un viaje
     // en curso y está «ocupado». Esta rutina cerraba cualquier ventana en ese
     // estado, por eso la oferta se cerraba al instante. Solo se cierra si el
@@ -14865,7 +15152,13 @@ class _DriverMapHomeState extends State<DriverMapHome>
             data != null &&
             data.profile['approval_status'] == 'approved' &&
             data.activeTrip == null &&
-            data.activeDelivery == null) {
+            data.activeDelivery == null &&
+            shouldShowDriverEntryAd(
+              nativeActionPending: _nativeActionResolving ||
+                  isConsumingNativeAction(_pendingFloatingIntent?.action),
+              guardActive: _acceptGuard.isActive(DateTime.now().toUtc()),
+              hasActiveService: false,
+            )) {
           _entryAdChecked = true;
           final entryZone = data.profile['zone_id']?.toString();
           WidgetsBinding.instance.addPostFrameCallback((_) {

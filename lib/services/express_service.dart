@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../driver_accept_entry_policy.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -2270,6 +2271,30 @@ class ExpressService {
       }));
     }
     return result;
+  }
+
+  /// Trae un viaje recién creado con la misma forma que `myTrips` (mismo RPC,
+  /// con `ride_requests` incrustado). Es el más reciente, así que basta una
+  /// ventana corta. El límite es 12 (>10) a propósito: evita la resolución de
+  /// direcciones por geocodificación, que la pantalla hidrata después.
+  /// Devuelve null si aún no aparece; los errores se propagan al llamador.
+  Future<Map<String, dynamic>?> findMyTrip({
+    String? tripId,
+    String? rideRequestId,
+  }) async {
+    if ((tripId == null || tripId.isEmpty) &&
+        (rideRequestId == null || rideRequestId.isEmpty)) {
+      return null;
+    }
+    final trips = await myTrips(limit: 12);
+    for (final trip in trips) {
+      final matches = tripId != null && tripId.isNotEmpty
+          ? trip['id']?.toString() == tripId
+          : trip['ride_request_id']?.toString() == rideRequestId;
+      // Mismo criterio que `_load`: viaje del conductor y aún abierto.
+      if (matches && isActiveTripForDriver(trip, userId)) return trip;
+    }
+    return null;
   }
 
   Future<void> advanceTrip(String tripId, String status) async {
