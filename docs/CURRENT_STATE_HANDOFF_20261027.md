@@ -1,6 +1,46 @@
-# Current operational handoff — Express (updated 2026-12-06)
+# Current operational handoff — Express (updated 2026-12-18)
 
-## Trabajo en curso — Beneficios Express (2026-11-24)
+This is the current operational snapshot for the next engineer or AI. Owner-approved architecture and security rules in `AGENTS.md` remain in force. **Only the section «Estado vigente — 2026-12-18» describes the current state;** every older section is historical.
+
+## Estado vigente — 2026-12-18
+
+Verificado el 2026-12-18 con consultas a GitHub, Supabase (`zgpijrznvaskgcmauwxx`) y los `version.json` públicos. Google Play no se vio en Play Console. Nada de esta sección es QA en teléfono.
+
+### Web y Android
+
+- **Web pasajero/conductor** `expressviajes.online`: commit `0e36373` (PR #944), 1.6.12+201, publicada el 2026-12-18 00:45 UTC. Igual a `main`.
+- **Panel** `admin.expressviajes.online`: commit `4b817a9` (Adminexpress #339), publicado el 2026-12-16. **`main` de Adminexpress va por `dad45c3`: #340 (interruptor del mapa en vivo del repartidor) y #342 (servicios de zona por entorno) están unidos pero sin publicar**, porque el despliegue solo corre con `[deploy-admin-central]` en el mensaje del commit o con el workflow manual. El servidor de #944 (migración `zone_service_catalog_per_environment`) sí está aplicado.
+- **Android:** último build 1.6.12+201 (`build_jobs` `91440ec5…`, `ready`, 2026-12-12; orden «genera APK» en PR #908). Builds 190–200 también `ready` (197 tiene además un intento `failed`). `app_releases`: 201 publicado como **actualización obligatoria** el 2026-12-12 (antes 198 el 12-10 y 194 el 12-08). `app_release_gate`: `production_store_build_number` = 201, `next_production_build_number` = 202. Confirmar en Play Console que la 201 está en Producción.
+
+### Base de datos
+
+- Última migración registrada: `20261218003953 zone_service_catalog_per_environment`. Del 12-09 al 12-18 se aplicaron 55 migraciones (WhatsApp, billetera mixta y con precio fijo, cupones de regalo en tanda, viajes programados con precio fijo, retiros del conductor, tutoriales obligatorios, banners de pantalla completa, cambio de correo del conductor, liquidación de referidos, métodos de cobro del conductor, lluvia METAR de Trinidad, pagos y Mercado Pago por restaurante, mapa en vivo del repartidor, servicios de zona por entorno).
+- **Migración B de WhatsApp APLICADA:** `20261206141000_whatsapp_verification_server_enforcement` figura como `20261210004232` (desajuste solo de registro) y el disparador `a1_whatsapp_verification_guard` existe. Se aplicó después de publicar la 198 como obligatoria.
+- **Sin aplicar:** `20261023120000_driver_web_registration_approval_email` (necesita el secreto de Vault `driver_approval_service_role_key`; sin él bloquea aprobaciones de conductores).
+- **Interruptores por alcance:** 36 claves en `feature_switch_scoped_keys_v1()`. `whatsapp_verification_enabled` ya es por alcance: Producción encendido, Prueba apagado; `whatsapp_verification_critical_enabled` apagado en ambos.
+- **Advisors de seguridad (2026-12-18):** sin nivel ERROR; avisos WARN de funciones `SECURITY DEFINER` ejecutables por `anon`/`authenticated`, `search_path` mutable y protección de contraseñas filtradas apagada; un INFO de RLS sin política. Sin cerrar.
+
+### Unido del 2026-12-09 al 2026-12-18 (Expressdelivery #893–#944, Adminexpress #317–#342)
+
+- Pagos y billetera: retiro de saldo del conductor con cuenta boliviana y QR (#893, #895; panel #327, #328), pago mixto billetera + efectivo, revisar saldo, billetera y viajes programados con precio fijo (panel #321, #324–#326), cupones de regalo en tanda con PDF (panel #322, #323), métodos de cobro del conductor respetados en todo (#920), liquidación de referidos conectada a los pagos (#917).
+- Conductor: tutoriales en video obligatorios por zona (#899, #903, #905, #913, #922; panel #329, #330, #332), cambio de número por WhatsApp y verificación solo por alcance (#906, #907), cambio de correo (#915; panel #336), finalizar viaje nunca bloqueado por guardas de en línea (#911), viajes sospechosos avisados solo al confirmar (#912; panel #335), registro base que respeta el interruptor de zona (#916).
+- Pasajero y general: banner de pantalla completa al entrar a cada servicio (#901, #902, #904; panel #331, #333), audio que no corta música/Bluetooth (#896), Llamar sin quedarse colgado con mala señal (#919), lluvia en Trinidad con METAR SLTR (#923; aviso del aeropuerto apagado en #933, arreglo en #934), Mis solicitudes en una columna (#942), servicios de zona independientes por entorno (#944; panel #342).
+- Restaurantes y repartidor: portal de restaurantes rediseñado (#924–#926), pagos por local con cuentas bancarias y comprobantes (#927), Mercado Pago por restaurante (#931), editor completo de producto (#930), comisión de Express al local (#932; panel #338, #339), despacho de Prueba que hereda el entorno (#929), solicitudes y mapa en vivo del repartidor (#935–#938, #940; panel #340), Llamar en pedidos de restaurante sin llamada por internet (#939), validación del panel de restaurantes (#941).
+- Panel: buscador por nombre, correo y teléfono en cualquier formato (#337), editor de secciones del inicio de Delivery (#320), interruptores de Didit y de llamadas (#317–#319).
+- Otros: agentes `programador` (Sonnet) y `explore` (Haiku) (#910; panel #334), `app-ads.txt` de AdMob solo en la web de Express.
+
+### Pendientes
+
+1. Publicar el panel con #340 y #342 (necesita orden; ver arriba).
+2. PRs abiertos de Expressdelivery: #909 (reserva solo por el servidor, código de WhatsApp y registro de conductor, 12-12), #880 (piloto nativo de WhatsApp directo, 12-11), #879 (bot de Prueba: Pedir mototaxi en WhatsApp, 12-11).
+3. Migración `20261023120000` sin aplicar (falta el secreto de Vault).
+4. Edge Functions temporales todavía activas: `didit-id-test`, `tmp-tutorial-upload` y `whatsapp-check` (stub; no está en el repositorio). Borrar solo con orden.
+5. Advisors de seguridad de Supabase sin cerrar (detalle arriba).
+6. QA en teléfono real de la 201: WhatsApp verificado (pedir viaje, ponerse en línea, cambio de número), tutoriales obligatorios, banner de pantalla completa, retiro de saldo, Llamar con tres opciones, llamadas Zego con dos teléfonos, piloto Luxand. GPS real sigue sin validar.
+7. Sin decidir o sin comprobar: el servidor aún no bloquea acciones de conductor a cuentas de Producción desde la web; la prioridad de conductores en Prueba copia la de Producción; ofertas pendientes al desconectarse.
+8. Ideas sin hacer: etiqueta «Envío en curso · Iquique», pantalla de llamada propia en Android, estilos Claro/Marca de llamada.
+
+## Histórico — Beneficios Express (2026-11-24; PR #515 y Adminexpress #216 unidos)
 
 - Código enviado a PR #515 (Expressdelivery) y PR #216 (Adminexpress), ramas `feat/benefits-express-owner-spec-20261124`.
 - Migraciones `benefits_delivery_coupon_funding`, `benefit_driver_commission_free_credits`, `benefit_referral_trip_rewards`, `benefit_driver_challenge_enrollment` y `admin_customer_list_dashboard` aplicadas a Supabase (registros `20261124234037`–`20261124234041`).
@@ -14,9 +54,7 @@
 - Adminexpress consume la lista/resumen de clientes aislada por canal y zona mediante la migración aplicada `admin_customer_list_dashboard`.
 - **Estado de esta revisión:** PR #515 y #216; checks corriendo; publicación web pendiente. Sin QA visual en navegador ni build APK. Se conserva una sola app oficial; no crear otro paquete.
 
-This is the current operational snapshot for the next engineer or AI. Owner-approved architecture and security rules in `AGENTS.md` remain in force. Sections dated before 2026-12-06 are **historical** and do not describe the current state.
-
-## WhatsApp verificado en el servidor — 2026-12-06
+## WhatsApp verificado en el servidor — 2026-12-06 (histórico; la parte B se aplicó el 2026-12-10)
 
 Orden del propietario. Verificado con consultas a Supabase el 2026-12-06; sin validar en teléfonos reales.
 
@@ -36,7 +74,7 @@ Orden del propietario. Verificado con consultas a Supabase el 2026-12-06; sin va
 - Las respuestas de Luxand no tienen ejemplos en su documentación pública: la lectura es defensiva y se guarda la respuesta cruda para ajustar.
 - Sin APK: la tarjeta «Probar verificación facial» está en «Permisos y servicios» y llegará a Android con el próximo APK. En la web ya existe. No validado en teléfonos. La migración B de WhatsApp sigue sin aplicar.
 
-## Estado vigente — 2026-12-08
+## Estado anterior (histórico) — 2026-12-08
 
 - **Candidata en curso: 1.6.9+190.** Commit `12c1110d83d23bfe9e589ff673c6b5787cc668f6` (PR #799), run 47980763321 en éxito, `build_jobs` `53adb31b-b56b-467b-b216-35747a6e42e8` en `ready`. Solo Prueba interna de Google Play (no confirmado en Play Console). Incluye mapa vectorial del conductor en Android, paleta azul oscuro y recorte de cara. Sin promoción a Producción, sin actualización crítica, sin avisos.
 - **Interruptores por alcance (regla del propietario, 2026-12-08):** ningún interruptor es global; se resuelven por entorno + país + zona con `feature_switch_scopes` y `feature_switch_enabled_v1`. Producción apagada por defecto; Prueba encendida; se mantiene encendido solo lo que ya funcionaba con usuarios reales. Migraciones `20261208150000`–`20261208190000` aplicadas.
@@ -44,7 +82,7 @@ Orden del propietario. Verificado con consultas a Supabase el 2026-12-06; sin va
 - **Edge Functions subidas el 2026-12-08:** `passenger-identity-run` v4 (borra la selfie diaria tras comparar) y `driver-wallet-gateway` v22 (viaje adicional usa `feature_switch_enabled_v1`). Sin prueba con datos reales.
 - **Pendiente:** QA en teléfono real del 190; encender por zona desde «Funciones de la app» cuando el propietario lo ordene; migración B de WhatsApp (`20261206141000`) sigue sin aplicar.
 
-## Estado vigente — 2026-12-06
+## Estado anterior (histórico) — 2026-12-06
 
 Verificado el 2026-12-06 con consultas a GitHub y Supabase. Lo de Google Play no se confirmó desde el repositorio.
 
@@ -191,7 +229,7 @@ The address/pin flow was reported as failing to show reverse-geocoded descriptio
 - Keep Preview and Production data isolated by authenticated account as specified in `AGENTS.md`.
 - Update this handoff after verified production releases or when one of the unresolved issues changes state. Preserve prior decisions as history; do not leave contradictory old status text presented as current.
 
-## Remaining work
+## Remaining work (histórico, 2026-10-30)
 
 - Real-phone test of build 154 remains pending: verify driver/passenger live markers, course changes, stationary-heading retention, reconnect behavior and driver-only location notification. Build 153 is superseded for this testing.
 - The corrected callback is included in Android 154 and uploaded to Internal. The owner previously verified Web live movement; new marker and Android phone QA remains pending.
@@ -199,7 +237,7 @@ The address/pin flow was reported as failing to show reverse-geocoded descriptio
 - Adminexpress PR #137 remains open as a draft. Module-specific operator permissions and delete behavior need review and verification.
 - Treat older PR backlog and any other unverified reports as open until reviewed; this release did not close them.
 
-## Pendientes trasladados desde CLAUDE.md (2026-12-09)
+## Pendientes trasladados desde CLAUDE.md (histórico, 2026-12-09)
 
 Estos puntos estaban solo en `CLAUDE.md` y se conservan aquí al acortarlo:
 
@@ -210,7 +248,7 @@ Estos puntos estaban solo en `CLAUDE.md` y se conservan aquí al acortarlo:
 - GPS, pruebas de cupones, redes sociales, grupos de suscripción, avisos programados y billetera: cerradas por el propietario el 2026-11-07 (confirmación del propietario, sin verificación técnica adicional).
 - Beneficios Express (2026-11-24): migraciones `20261124151000`–`20261124154000` aplicadas como registros `20261124234037`–`20261124234041`; ningún programa fue activado.
 
-## Llamadas por internet (ZEGOCLOUD) — estado al 2026-12-09
+## Llamadas por internet (ZEGOCLOUD) — estado al 2026-12-09 (histórico)
 
 **Alcance:** solo web (`https://expressviajes.online/`) y cuentas de Prueba; Android sigue con las pantallas propias de Zego. Interruptor por alcance `zego_calls_enabled`. Sin APK ni promoción.
 
