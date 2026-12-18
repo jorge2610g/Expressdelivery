@@ -236,4 +236,65 @@ void main() {
     expect(driverFloatingOfferFocus.value, 'o9');
     driverFloatingOfferFocus.value = null;
   });
+
+  test('counter and decline carry only a step index and the shown price', () {
+    driverFloatingOfferFocus.value = null;
+    driverFloatingOfferIntent.value = null;
+    applyFloatingOfferAction('o9', 'counter', stepIndex: 1, fareAmount: '15');
+    expect(driverFloatingOfferFocus.value, 'o9');
+    final intent = driverFloatingOfferIntent.value!;
+    expect(intent.action, 'counter');
+    expect(intent.stepIndex, 1);
+    expect(intent.fareAmount, '15');
+    applyFloatingOfferAction('o9', 'decline');
+    expect(driverFloatingOfferIntent.value!.action, 'decline');
+    driverFloatingOfferFocus.value = null;
+    driverFloatingOfferIntent.value = null;
+  });
+
+  test('consumePendingAction returns the full action once and rejects bad data', () async {
+    final bridge = DriverFloatingOfferBridge();
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    Object? reply = <String, Object?>{
+      'offerId': 'o1', 'action': 'counter', 'stepIndex': 2, 'fareAmount': '15',
+    };
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      if (call.method != 'consumePendingAction') return null;
+      final value = reply;
+      reply = null;
+      return value;
+    });
+    final first = await bridge.consumePendingAction();
+    expect(first!.offerId, 'o1');
+    expect(first.action, 'counter');
+    expect(first.stepIndex, 2);
+    expect(first.fareAmount, '15');
+    expect(await bridge.consumePendingAction(), isNull);
+    reply = <String, Object?>{'offerId': 'o1', 'action': 'explode'};
+    expect(await bridge.consumePendingAction(), isNull);
+    bridge.dispose();
+  });
+
+  test('native decline and counter are routed with their step', () async {
+    final actions = <String>[];
+    final bridge = DriverFloatingOfferBridge(
+      onAction: (id, action) => actions.add('$id:$action'),
+    );
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    Future<void> send(Map<String, Object> args) => messenger.handlePlatformMessage(
+          channel.name,
+          const StandardMethodCodec().encodeMethodCall(MethodCall('action', args)),
+          (_) {},
+        );
+    await send({'offerId': 'o1', 'action': 'decline'});
+    expect(driverFloatingOfferIntent.value!.action, 'decline');
+    await send({'offerId': 'o2', 'action': 'counter', 'stepIndex': 0, 'fareAmount': '9'});
+    expect(driverFloatingOfferIntent.value!.stepIndex, 0);
+    expect(actions, ['o1:decline', 'o2:counter']);
+    driverFloatingOfferFocus.value = null;
+    driverFloatingOfferIntent.value = null;
+    bridge.dispose();
+  });
 }

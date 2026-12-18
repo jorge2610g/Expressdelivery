@@ -3,6 +3,92 @@ import 'driver_floating_offers.dart';
 import 'driver_request_passenger.dart';
 import 'map_provider.dart';
 
+double? _floatingNumber(Object? value) {
+  if (value == null) return null;
+  if (value is num) return value.toDouble();
+  return double.tryParse(value.toString().trim().replaceAll(',', '.'));
+}
+
+/// Reglas de contraoferta de una solicitud, compartidas por la ventana de la
+/// app y la tarjeta nativa. Función pura: sin contexto ni red.
+class DriverCounterOfferRules {
+  const DriverCounterOfferRules({
+    required this.fare,
+    required this.steps,
+    required this.sequentialFixed,
+    required this.fixedCoupon,
+    required this.couponFree,
+    required this.marketplaceDelivery,
+  });
+
+  final double fare;
+
+  /// Tres incrementos (los de `quick_offer_steps` o los de respaldo).
+  final List<double> steps;
+  final bool sequentialFixed;
+  final bool fixedCoupon;
+  final bool couponFree;
+  final bool marketplaceDelivery;
+
+  /// Precio fijo (uno a uno, cupón fijo o cupón gratis): solo se acepta.
+  bool get fixedMode => sequentialFixed || fixedCoupon || couponFree;
+
+  /// La ventana muestra «Pedir más por este viaje».
+  bool get showCounter => !fixedMode;
+
+  /// El conductor puede contraofertar de verdad (no un pedido de restaurante).
+  bool get allowed => showCounter && !marketplaceDelivery;
+}
+
+DriverCounterOfferRules driverCounterOfferRules(Map<String, dynamic> ride) {
+  final fare = _floatingNumber(ride['proposed_fare']) ?? 0;
+  final discount = _floatingNumber(ride['benefit_discount_amount']) ?? 0;
+  final fixedCoupon = ride['pricing_mode'] == 'fixed' && discount > 0;
+  // Cupón del 100 %: el servidor deja el descuento en 0 y la tarifa completa.
+  final couponFree = ride['pricing_mode'] == 'fixed' &&
+      discount <= 0 &&
+      fare > 0 &&
+      (ride['benefit_user_coupon_id'] != null ||
+          ride['benefit_coupon_program_id'] != null);
+  final backend = ride['quick_offer_steps'];
+  final fallback = ride['currency']?.toString().toUpperCase() == 'CLP'
+      ? const <double>[250, 500, 750]
+      : const <double>[1, 2, 3];
+  final steps = backend is List && backend.length == 3
+      ? backend.map((v) => _floatingNumber(v) ?? 0).toList()
+      : fallback;
+  return DriverCounterOfferRules(
+    fare: fare,
+    steps: steps,
+    sequentialFixed: ride['dispatch_style'] == 'sequential',
+    fixedCoupon: fixedCoupon,
+    couponFree: couponFree,
+    marketplaceDelivery: ride['_express_delivery'] == true &&
+        ride['marketplace_order_id'] != null,
+  );
+}
+
+/// «6,8 km» (una decimal, coma decimal).
+String driverFloatingKmLabel(double km) =>
+    '${km.toStringAsFixed(1).replaceAll('.', ',')} km';
+
+/// «900 m» bajo 1 km; «1,2 km» desde 1 km.
+String driverFloatingPickupLabel(double km) => km < 1
+    ? '${(km * 1000).round()} m'
+    : driverFloatingKmLabel(km);
+
+String _floatingCategory(Map<String, dynamic> row, FloatingOfferService service) {
+  if (service == FloatingOfferService.delivery ||
+      row['service_mode'] == 'parcel') {
+    return 'ENVÍOS';
+  }
+  final category = row['category']?.toString().trim();
+  if (category == null || category.isEmpty) return 'TAXI';
+  if (category == 'motorcycle_comfort') return 'MOTO PLUS';
+  if (category == 'motorcycle') return 'MOTO EXPRESS';
+  return category.toUpperCase();
+}
+
 /// Converts only currently authorized and unexpired driver-list rows.
 /// Missing expiry or ID fails closed; do not fabricate a deadline.
 FloatingOfferCard? driverFloatingCardFromRow(
@@ -10,6 +96,9 @@ FloatingOfferCard? driverFloatingCardFromRow(
   FloatingOfferService service,
   DateTime now, {
   required String Function(Object amount, String currency) formatPrice,
+  double? pickupDistanceKm,
+  String Function(String)? paymentLabel,
+  bool? rideTable,
 }) {
   if (service == FloatingOfferService.delivery &&
       row['marketplace_order_id'] != null) return null;
@@ -77,6 +166,32 @@ FloatingOfferCard? driverFloatingCardFromRow(
           ? ''
           : '${passenger.floatingSummary} · ';
 
+  // Datos de la tarjeta inferior. Solo los viajes de ride_requests con precio
+  // válido actúan desde la tarjeta; envíos de delivery_requests solo abren.
+  final fixedPrice = row['dispatch_style'] == 'sequential';
+  final rules = driverCounterOfferRules(row);
+  final priceValid = priceLabel != 'Precio no disponible';
+  // rideTable: la fila viene de ride_requests (taxi o envío tipo parcel).
+  final full = (rideTable ?? service == FloatingOfferService.taxi) &&
+      row['_express_delivery'] != true &&
+      row['marketplace_order_id'] == null &&
+      priceValid &&
+      (_floatingNumber(amount) ?? 0) > 0;
+  final tripKm = _floatingNumber(row['route_distance_km']);
+  final payment = row['payment_method']?.toString().trim();
+  final chipParts = <String>[
+    fixedPrice ? 'PRECIO FIJO' : _floatingCategory(row, service),
+    if (passenger != null && passenger.hasRating)
+      '★ ${passenger.rating!.toStringAsFixed(1).replaceAll('.', ',')}',
+    if (passenger?.firstName != null) passenger!.firstName!.toUpperCase(),
+  ];
+  final counterLabels = full && rules.allowed
+      ? <String>[
+          for (final step in rules.steps)
+            '+ ${formatPrice(step, isoCurrency ?? 'BOB')}',
+        ]
+      : const <String>[];
+
   return FloatingOfferCard(
     offerId: id,
     service: service,
@@ -84,6 +199,21 @@ FloatingOfferCard? driverFloatingCardFromRow(
     routeLabel: '$passengerPrefix$pickup → $destination',
     expiresAt: expiry,
     passengerPhotoUrl: passengerPhotoFor(passenger),
+    pickupLabel: pickup,
+    destinationLabel: destination,
+    passengerChip: chipParts.join(' · '),
+    dispatchStyle: fixedPrice ? 'sequential' : 'bidding',
+    tripLabel: tripKm == null ? null : driverFloatingKmLabel(tripKm),
+    pickupDistanceLabel: pickupDistanceKm == null
+        ? null
+        : driverFloatingPickupLabel(pickupDistanceKm),
+    paymentLabel: payment == null || payment.isEmpty
+        ? null
+        : (paymentLabel ?? (value) => value)(payment),
+    fareAmount: amount?.toString(),
+    counterLabels: counterLabels,
+    acceptLabel: full ? 'ACEPTAR · $priceLabel' : null,
+    actions: full ? 'full' : 'open_only',
   );
 }
 
@@ -100,12 +230,16 @@ FloatingOfferCard? firstDriverFloatingCard({
   required List<Map<String, dynamic>> deliveries,
   required DateTime now,
   required String Function(Object amount, String currency) formatPrice,
+  double? Function(Map<String, dynamic> row)? pickupDistanceKmOf,
+  String Function(String)? paymentLabel,
 }) {
   for (final ride in rides) {
     final service = ride['service_mode'] == 'parcel'
         ? FloatingOfferService.delivery : FloatingOfferService.taxi;
     final card = driverFloatingCardFromRow(
-      ride, service, now, formatPrice: formatPrice);
+      ride, service, now, formatPrice: formatPrice,
+      pickupDistanceKm: pickupDistanceKmOf?.call(ride),
+      paymentLabel: paymentLabel, rideTable: true);
     if (card != null) return card;
   }
   for (final delivery in deliveries) {

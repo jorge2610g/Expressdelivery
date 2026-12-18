@@ -134,4 +134,114 @@ void main() {
         ride, 'r1', FloatingOfferService.taxi,
         now.add(const Duration(minutes: 3))), false);
   });
+
+  group('tarjeta inferior', () {
+    String payLabel(String v) => v == 'cash' ? 'Efectivo' : v;
+    final bidding = <String, dynamic>{
+      ...ride,
+      'currency': 'BOB',
+      'proposed_fare': 15,
+      'category': 'motorcycle',
+      'route_distance_km': 6.84,
+      'payment_method': 'cash',
+      'passenger_first_name': 'María',
+      'passenger_rating': 4.9,
+      'passenger_rating_count': 12,
+    };
+
+    test('ofertado: chip, casillas, contraofertas y aceptar', () {
+      final card = driverFloatingCardFromRow(
+        bidding, FloatingOfferService.taxi, now,
+        formatPrice: (a, c) => 'Bs $a',
+        pickupDistanceKm: 0.9,
+        paymentLabel: payLabel,
+      )!;
+      expect(card.pickupLabel, 'Centro');
+      expect(card.destinationLabel, 'Aeropuerto');
+      expect(card.passengerChip, 'MOTO EXPRESS · ★ 4,9 · MARÍA');
+      expect(card.dispatchStyle, 'bidding');
+      expect(card.tripLabel, '6,8 km');
+      expect(card.pickupDistanceLabel, '900 m');
+      expect(card.paymentLabel, 'Efectivo');
+      expect(card.fareAmount, '15');
+      expect(card.counterLabels, ['+ Bs 1.0', '+ Bs 2.0', '+ Bs 3.0']);
+      expect(card.acceptLabel, 'ACEPTAR · Bs 15');
+      expect(card.actions, 'full');
+      final map = card.toMap();
+      expect(map['actions'], 'full');
+      expect(map['counterLabels'], hasLength(3));
+    });
+
+    test('precio fijo uno a uno: sin contraoferta y chip PRECIO FIJO', () {
+      final card = driverFloatingCardFromRow(
+        {
+          ...bidding,
+          'dispatch_style': 'sequential',
+          'fixed_attempt_expires_at':
+              now.add(const Duration(seconds: 20)).toIso8601String(),
+        },
+        FloatingOfferService.taxi, now,
+        formatPrice: (a, c) => 'Bs $a',
+      )!;
+      expect(card.dispatchStyle, 'sequential');
+      expect(card.counterLabels, isEmpty);
+      expect(card.passengerChip, startsWith('PRECIO FIJO · '));
+      expect(card.actions, 'full');
+      expect(card.toMap().containsKey('counterLabels'), isFalse);
+    });
+
+    test('cupón fijo, cupón gratis y pasos del servidor', () {
+      final rules = driverCounterOfferRules({
+        ...bidding,
+        'quick_offer_steps': [2, 4, 6],
+      });
+      expect(rules.allowed, isTrue);
+      expect(rules.steps, [2, 4, 6]);
+      expect(driverCounterOfferRules({
+        ...bidding,
+        'pricing_mode': 'fixed',
+        'benefit_discount_amount': 3,
+      }).allowed, isFalse);
+      expect(driverCounterOfferRules({
+        ...bidding,
+        'pricing_mode': 'fixed',
+        'benefit_discount_amount': 0,
+        'benefit_user_coupon_id': 'c1',
+      }).couponFree, isTrue);
+      expect(driverCounterOfferRules({...bidding, 'currency': 'CLP'}).steps,
+          [250, 500, 750]);
+      expect(driverCounterOfferRules({
+        ...bidding,
+        'dispatch_style': 'sequential',
+      }).allowed, isFalse);
+    });
+
+    test('envío de delivery_requests y filas sin datos solo abren', () {
+      final card = driverFloatingCardFromRow(
+        delivery, FloatingOfferService.delivery, now, formatPrice: money)!;
+      expect(card.actions, 'open_only');
+      expect(card.counterLabels, isEmpty);
+      expect(card.acceptLabel, isNull);
+      expect(card.tripLabel, isNull);
+      expect(card.pickupDistanceLabel, isNull);
+      expect(card.paymentLabel, isNull);
+    });
+
+    test('distancias: km con coma y metros', () {
+      expect(driverFloatingPickupLabel(1.234), '1,2 km');
+      expect(driverFloatingPickupLabel(0.35), '350 m');
+      expect(driverFloatingKmLabel(10), '10,0 km');
+    });
+
+    test('firstDriverFloatingCard calcula la distancia por fila', () {
+      final card = firstDriverFloatingCard(
+        rides: [bidding], deliveries: const [], now: now,
+        formatPrice: (a, c) => 'Bs $a',
+        pickupDistanceKmOf: (row) => 1.5,
+        paymentLabel: payLabel,
+      )!;
+      expect(card.pickupDistanceLabel, '1,5 km');
+      expect(card.actions, 'full');
+    });
+  });
 }

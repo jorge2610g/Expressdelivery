@@ -9,6 +9,40 @@ import 'driver_floating_offer_policy.dart';
 /// esa oferta; la tarjeta nunca escribe en el servidor.
 final ValueNotifier<String?> driverFloatingOfferFocus = ValueNotifier<String?>(null);
 
+/// Acción que acompaña al foco: abrir el detalle, aceptar, contraofertar o
+/// rechazar desde la tarjeta nativa. Se escribe justo antes de
+/// [driverFloatingOfferFocus]; quien atiende el foco la consume.
+final ValueNotifier<FloatingOfferIntent?> driverFloatingOfferIntent =
+    ValueNotifier<FloatingOfferIntent?>(null);
+
+/// Acción elegida por el conductor en la tarjeta nativa. El conductor nunca
+/// envía montos: solo un [stepIndex] (0..2) que Dart recalcula con la fila
+/// fresca del servidor. [fareAmount] es el precio que vio, para detectar cambios.
+class FloatingOfferIntent {
+  const FloatingOfferIntent({
+    required this.offerId,
+    this.action = 'open',
+    this.stepIndex,
+    this.fareAmount,
+  });
+
+  final String offerId;
+
+  /// 'open', 'accept', 'counter' o 'decline'.
+  final String action;
+  final int? stepIndex;
+  final String? fareAmount;
+
+  @override
+  String toString() =>
+      'FloatingOfferIntent($offerId, $action, step=$stepIndex, fare=$fareAmount)';
+}
+
+/// Acciones nativas que Dart acepta. Cualquier otra se descarta.
+const Set<String> driverFloatingKnownActions = <String>{
+  'open', 'accept', 'counter', 'decline', 'reject',
+};
+
 /// Oferta abierta desde el aviso de Android. Es independiente de la ventana
 /// flotante: el ajuste del overlay no debe bloquear el detalle.
 final ValueNotifier<String?> driverNotificationOfferFocus = ValueNotifier<String?>(null);
@@ -76,6 +110,17 @@ class FloatingOfferCard {
     required this.expiresAt,
     this.displayDurationSeconds = 30,
     this.passengerPhotoUrl,
+    this.pickupLabel,
+    this.destinationLabel,
+    this.passengerChip,
+    this.dispatchStyle,
+    this.tripLabel,
+    this.pickupDistanceLabel,
+    this.paymentLabel,
+    this.fareAmount,
+    this.counterLabels = const <String>[],
+    this.acceptLabel,
+    this.actions = 'open_only',
   });
 
   final String offerId;
@@ -90,6 +135,27 @@ class FloatingOfferCard {
   /// Native display only. The server's offer expiry stays unchanged.
   final int displayDurationSeconds;
 
+  /// Textos de la tarjeta inferior (todos opcionales; sin dato se muestra «—»).
+  final String? pickupLabel;
+  final String? destinationLabel;
+  final String? passengerChip;
+
+  /// 'bidding' o 'sequential' (precio fijo uno a uno).
+  final String? dispatchStyle;
+  final String? tripLabel;
+  final String? pickupDistanceLabel;
+  final String? paymentLabel;
+
+  /// Precio tal como vino de la fila; Dart lo compara con el precio fresco.
+  final String? fareAmount;
+
+  /// «+ Bs 1»… (3 textos). Vacío = sin «Pedir más por este viaje».
+  final List<String> counterLabels;
+  final String? acceptLabel;
+
+  /// 'full' (aceptar/contraofertar desde la tarjeta) u 'open_only' (solo abre).
+  final String actions;
+
   Map<String, Object> toMap() => <String, Object>{
         'offerId': offerId,
         'service': service.name,
@@ -98,6 +164,18 @@ class FloatingOfferCard {
         'expiresAtMillis': expiresAt.millisecondsSinceEpoch,
         'displayDurationSeconds': displayDurationSeconds.clamp(10, 30).toInt(),
         if (passengerPhotoUrl != null) 'passengerPhotoUrl': passengerPhotoUrl!,
+        if (pickupLabel != null) 'pickupLabel': pickupLabel!,
+        if (destinationLabel != null) 'destinationLabel': destinationLabel!,
+        if (passengerChip != null) 'passengerChip': passengerChip!,
+        if (dispatchStyle != null) 'dispatchStyle': dispatchStyle!,
+        if (tripLabel != null) 'tripLabel': tripLabel!,
+        if (pickupDistanceLabel != null)
+          'pickupDistanceLabel': pickupDistanceLabel!,
+        if (paymentLabel != null) 'paymentLabel': paymentLabel!,
+        if (fareAmount != null) 'fareAmount': fareAmount!,
+        if (counterLabels.isNotEmpty) 'counterLabels': counterLabels,
+        if (acceptLabel != null) 'acceptLabel': acceptLabel!,
+        'actions': actions,
       };
 }
 
@@ -115,7 +193,8 @@ class DriverFloatingOfferBridge {
 
   final MethodChannel _channel;
 
-  /// Acción nativa: 'open' abre el detalle; nunca acepta la oferta.
+  /// Acción nativa ('open', 'accept', 'counter', 'decline'). Dart la ejecuta con
+  /// las mismas funciones del botón dentro de la app; el servidor valida.
   final void Function(String offerId, String action)? onAction;
 
   /// Eventos de la burbuja de acceso directo: 'open_app' o 'dismissed'.
@@ -132,8 +211,14 @@ class DriverFloatingOfferBridge {
       final args = Map<String, dynamic>.from(call.arguments as Map);
       final offerId = args['offerId']?.toString() ?? '';
       final action = args['action']?.toString() ?? '';
-      if (offerId.isNotEmpty && (action == 'open' || action == 'accept' || action == 'reject')) {
-        applyFloatingOfferAction(offerId, action);
+      if (offerId.isNotEmpty && driverFloatingKnownActions.contains(action)) {
+        final rawStep = args['stepIndex'];
+        applyFloatingOfferAction(
+          offerId,
+          action,
+          stepIndex: rawStep is num ? rawStep.toInt() : null,
+          fareAmount: args['fareAmount']?.toString(),
+        );
         onAction?.call(offerId, action);
       }
     }
@@ -146,6 +231,29 @@ class DriverFloatingOfferBridge {
   Future<String?> consumePendingOpen() async {
     try {
       return await _channel.invokeMethod<String>('consumePendingOpen');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Como [consumePendingOpen], pero con la acción completa elegida en la
+  /// tarjeta (open/accept/counter). Null si no hay toque reciente (> 120 s).
+  Future<FloatingOfferIntent?> consumePendingAction() async {
+    try {
+      final raw = await _channel.invokeMethod<Object?>('consumePendingAction');
+      if (raw is! Map) return null;
+      final id = raw['offerId']?.toString() ?? '';
+      final action = raw['action']?.toString() ?? 'open';
+      if (id.isEmpty || !driverFloatingKnownActions.contains(action)) {
+        return null;
+      }
+      final step = raw['stepIndex'];
+      return FloatingOfferIntent(
+        offerId: id,
+        action: action,
+        stepIndex: step is num && step >= 0 ? step.toInt() : null,
+        fareAmount: raw['fareAmount']?.toString(),
+      );
     } catch (_) {
       return null;
     }
@@ -231,11 +339,26 @@ class DriverFloatingOfferBridge {
   }
 }
 
-/// Tocar el aviso solo devuelve el foco a la oferta. El flujo existente
-/// valida la cuenta, el contexto de prueba, la vigencia y la autorización.
-/// Conservamos 'accept' únicamente para compatibilidad con avisos antiguos.
-void applyFloatingOfferAction(String offerId, String action) {
-  if (action == 'open' || action == 'accept') {
+/// La acción de la tarjeta devuelve el foco a la oferta junto con la acción
+/// elegida. El flujo existente valida la cuenta, el contexto de prueba, la
+/// vigencia, la autorización y el precio antes de ejecutar nada. 'decline' no
+/// abre la app: solo la tarjeta se cierra y Dart rechaza si procede.
+void applyFloatingOfferAction(
+  String offerId,
+  String action, {
+  int? stepIndex,
+  String? fareAmount,
+}) {
+  if (action == 'open' ||
+      action == 'accept' ||
+      action == 'counter' ||
+      action == 'decline') {
+    driverFloatingOfferIntent.value = FloatingOfferIntent(
+      offerId: offerId,
+      action: action,
+      stepIndex: stepIndex,
+      fareAmount: fareAmount,
+    );
     driverFloatingOfferFocus.value = offerId;
   }
 }
@@ -359,7 +482,8 @@ class DriverFloatingOfferController {
 
     if (allowed && offer != null) {
       final signature = '${offer.offerId}|${offer.priceLabel}|'
-          '${offer.routeLabel}|${offer.expiresAt.millisecondsSinceEpoch}';
+          '${offer.routeLabel}|${offer.expiresAt.millisecondsSinceEpoch}|'
+          '${offer.actions}|${offer.counterLabels.join(",")}';
       if (_shownSignature == signature) return;
       final shown = await bridge.show(offer);
       // [EXPRESS_DIAG] temporal: resultado nativo de la tarjeta (ventana confirmada o no).

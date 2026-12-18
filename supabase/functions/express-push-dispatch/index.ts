@@ -277,6 +277,47 @@ function formatOfferPrice(amount: number, currency: string): string {
   return "Bs " + value;
 }
 
+// Textos de la tarjeta inferior de oferta (mismos formatos que la app).
+function formatOfferKm(km: number): string {
+  return km.toFixed(1).replace(".", ",") + " km";
+}
+
+function formatOfferPickupDistance(km: number): string {
+  return km < 1 ? Math.round(km * 1000) + " m" : formatOfferKm(km);
+}
+
+// Mismo mapeo que _paymentLabel de la app del conductor.
+function offerPaymentLabel(value: string): string {
+  switch (value) {
+    case "driver_qr": return "QR del conductor";
+    case "pagorut": return "QR Bolivia";
+    case "mercado_pago": return "Mercado Pago";
+    case "santander": return "Banco Santander";
+    case "mach": return "MACH";
+    case "tenpo": return "Tenpo";
+    case "card": return "Tarjeta";
+    case "wallet": return "Billetera";
+    default: return "Efectivo";
+  }
+}
+
+function offerCategoryLabel(category: string, parcel: boolean): string {
+  if (parcel) return "ENVÍOS";
+  const value = category.trim();
+  if (!value) return "TAXI";
+  if (value === "motorcycle_comfort") return "MOTO PLUS";
+  if (value === "motorcycle") return "MOTO EXPRESS";
+  return value.toUpperCase();
+}
+
+// Distancia en línea recta (km) entre dos puntos.
+function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
+  const rad = (v: number) => (v * Math.PI) / 180;
+  const a = Math.sin(rad(lat2 - lat1) / 2) ** 2 +
+    Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(rad(lng2 - lng1) / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.min(1, Math.sqrt(a)));
+}
+
 function timingSafeEqual(a: string, b: string) {
   const left = new TextEncoder().encode(a);
   const right = new TextEncoder().encode(b);
@@ -682,7 +723,124 @@ Deno.serve(async (req: Request) => {
       };
       const pickupAddress = routeAddress(ride?.pickup_address);
       const destinationAddress = routeAddress(ride?.destination_address);
+      // Datos de la tarjeta inferior. Todo es opcional y de mejor esfuerzo: si una
+      // consulta falla, la tarjeta se muestra con «—» y solo abre la oferta.
+      const cardFields: Record<string, string> = {};
+      try {
+        const { data: extraRow } = await supabase
+          .from("ride_requests")
+          .select("route_distance_km,payment_method,pricing_mode,benefit_discount_amount,benefit_user_coupon_id,benefit_coupon_program_id,zone_id,category,channel,pickup_latitude,pickup_longitude,passenger_id")
+          .eq("id", rideRequestId)
+          .maybeSingle();
+        const extra = extraRow as Record<string, unknown> | null;
+        if (extra) {
+          const parcel = String(ride?.service_mode ?? "taxi") === "parcel";
+          const sequential = String(ride?.dispatch_style ?? "") === "sequential";
+          const tripKm = Number(extra.route_distance_km);
+          if (Number.isFinite(tripKm) && tripKm > 0) {
+            cardFields.trip_label = formatOfferKm(tripKm);
+          }
+          const payment = String(extra.payment_method ?? "").trim();
+          if (payment) cardFields.payment_label = offerPaymentLabel(payment);
+
+          // Distancia a recoger: última ubicación del conductor (driver_profiles), si es reciente.
+          const pickupLat = Number(extra.pickup_latitude);
+          const pickupLng = Number(extra.pickup_longitude);
+          if (Number.isFinite(pickupLat) && Number.isFinite(pickupLng) &&
+              extra.pickup_latitude != null && extra.pickup_longitude != null) {
+            const { data: here } = await supabase
+              .from("driver_profiles")
+              .select("latitude,longitude,location_updated_at")
+              .eq("id", userId)
+              .maybeSingle();
+            const updatedAt = here?.location_updated_at ? Date.parse(String(here.location_updated_at)) : 0;
+            const lat = Number(here?.latitude);
+            const lng = Number(here?.longitude);
+            if (here && here.latitude != null && here.longitude != null &&
+                Number.isFinite(lat) && Number.isFinite(lng) &&
+                updatedAt > 0 && Date.now() - updatedAt <= 10 * 60 * 1000) {
+              cardFields.pickup_distance_label = formatOfferPickupDistance(
+                haversineKm(lat, lng, pickupLat, pickupLng),
+              );
+            }
+          }
+
+          // Chip: categoría (o PRECIO FIJO) · ★ calificación · NOMBRE del pasajero.
+          const chip: string[] = [
+            sequential
+              ? "PRECIO FIJO"
+              : offerCategoryLabel(String(extra.category ?? ""), parcel),
+          ];
+          const passengerId = String(extra.passenger_id ?? "");
+          if (passengerId) {
+            const { data: passenger } = await supabase
+              .from("users")
+              .select("full_name")
+              .eq("id", passengerId)
+              .maybeSingle();
+            const { data: scores } = await supabase
+              .from("ratings")
+              .select("score")
+              .eq("to_user_id", passengerId)
+              .eq("rated_role", "passenger")
+              .limit(500);
+            const values = (scores ?? [])
+              .map((row: { score: unknown }) => Number(row.score))
+              .filter((value: number) => Number.isFinite(value));
+            if (values.length > 0) {
+              const average = values.reduce((a: number, b: number) => a + b, 0) / values.length;
+              chip.push("★ " + average.toFixed(1).replace(".", ","));
+            }
+            const firstName = String(passenger?.full_name ?? "").trim().split(/\s+/)[0] ?? "";
+            if (firstName) chip.push(firstName.toLocaleUpperCase("es"));
+          }
+          cardFields.passenger_chip = chip.join(" · ");
+          cardFields.dispatch_style = sequential ? "sequential" : "bidding";
+
+          // Contraoferta: mismas reglas que la ventana de la app.
+          const discount = Number(extra.benefit_discount_amount ?? 0) || 0;
+          const pricingFixed = String(extra.pricing_mode ?? "") === "fixed";
+          const fixedCoupon = pricingFixed && discount > 0;
+          const couponFree = pricingFixed && discount <= 0 && fare > 0 &&
+            (extra.benefit_user_coupon_id != null || extra.benefit_coupon_program_id != null);
+          const priceOk = Number.isFinite(fare) && fare > 0;
+          let counterLabels: string[] = [];
+          if (priceOk && !sequential && !fixedCoupon && !couponFree) {
+            let steps: number[] = currency === "CLP" ? [250, 500, 750] : [1, 2, 3];
+            let zoneId = extra.zone_id != null ? String(extra.zone_id) : null;
+            if (!zoneId && Number.isFinite(pickupLat) && Number.isFinite(pickupLng)) {
+              const { data: zone } = await supabase.rpc("service_zone_id_for_point", {
+                p_lat: pickupLat,
+                p_lng: pickupLng,
+              });
+              zoneId = zone ? String(zone) : null;
+            }
+            const { data: rpcSteps } = await supabase.rpc("driver_quick_offer_steps", {
+              p_zone_id: zoneId,
+              p_service_key: extra.category ?? null,
+              p_channel: extra.channel ?? null,
+              p_currency: currency,
+            });
+            if (Array.isArray(rpcSteps) && rpcSteps.length === 3) {
+              const parsed = rpcSteps.map((value: unknown) => Number(value));
+              if (parsed.every((value: number) => Number.isFinite(value) && value > 0)) {
+                steps = parsed;
+              }
+            }
+            counterLabels = steps.map((step) => "+ " + formatOfferPrice(step, currency));
+          }
+          if (counterLabels.length === 3) cardFields.counter_labels = counterLabels.join("|");
+          if (priceOk) {
+            cardFields.fare_amount = String(ride?.proposed_fare);
+            cardFields.accept_label = "ACEPTAR · " + formatOfferPrice(fare, currency);
+            cardFields.card_actions = "full";
+          }
+        }
+      } catch (_error) {
+        // La tarjeta sigue funcionando solo con los datos básicos y abre la oferta.
+      }
       offerDataFields = {
+        ...cardFields,
         presentation: "overlay",
         offer_id: rideRequestId,
         service:
