@@ -9,7 +9,7 @@ Verificado el 2026-12-18 con consultas a GitHub, Supabase (`zgpijrznvaskgcmauwxx
 ### Web y Android
 
 - **Web pasajero/conductor** `expressviajes.online`: commit `0e36373` (PR #944), 1.6.12+201, publicada el 2026-12-18 00:45 UTC. Igual a `main`.
-- **Panel** `admin.expressviajes.online`: commit `4b817a9` (Adminexpress #339), publicado el 2026-12-16. **`main` de Adminexpress va por `dad45c3`: #340 (interruptor del mapa en vivo del repartidor) y #342 (servicios de zona por entorno) están unidos pero sin publicar**, porque el despliegue solo corre con `[deploy-admin-central]` en el mensaje del commit o con el workflow manual. El servidor de #944 (migración `zone_service_catalog_per_environment`) sí está aplicado.
+- **Panel** `admin.expressviajes.online`: commit `bda07ec` (Adminexpress #343), publicado el 2026-12-18 01:16 UTC con el workflow manual (run 50199566009). Incluye #340 (interruptor del mapa en vivo del repartidor) y #342 (servicios de zona por entorno). El despliegue solo corre con `[deploy-admin-central]` en el mensaje del commit o con el workflow manual.
 - **Android:** último build 1.6.12+201 (`build_jobs` `91440ec5…`, `ready`, 2026-12-12; orden «genera APK» en PR #908). Builds 190–200 también `ready` (197 tiene además un intento `failed`). `app_releases`: 201 publicado como **actualización obligatoria** el 2026-12-12 (antes 198 el 12-10 y 194 el 12-08). `app_release_gate`: `production_store_build_number` = 201, `next_production_build_number` = 202. Confirmar en Play Console que la 201 está en Producción.
 
 ### Base de datos
@@ -31,14 +31,13 @@ Verificado el 2026-12-18 con consultas a GitHub, Supabase (`zgpijrznvaskgcmauwxx
 
 ### Pendientes
 
-1. Publicar el panel con #340 y #342 (necesita orden; ver arriba).
-2. PRs abiertos de Expressdelivery: #909 (reserva solo por el servidor, código de WhatsApp y registro de conductor, 12-12), #880 (piloto nativo de WhatsApp directo, 12-11), #879 (bot de Prueba: Pedir mototaxi en WhatsApp, 12-11).
-3. Migración `20261023120000` sin aplicar (falta el secreto de Vault).
-4. Edge Functions temporales todavía activas: `didit-id-test`, `tmp-tutorial-upload` y `whatsapp-check` (stub; no está en el repositorio). Borrar solo con orden.
-5. Advisors de seguridad de Supabase sin cerrar (detalle arriba).
-6. QA en teléfono real de la 201: WhatsApp verificado (pedir viaje, ponerse en línea, cambio de número), tutoriales obligatorios, banner de pantalla completa, retiro de saldo, Llamar con tres opciones, llamadas Zego con dos teléfonos, piloto Luxand. GPS real sigue sin validar.
-7. Sin decidir o sin comprobar: el servidor aún no bloquea acciones de conductor a cuentas de Producción desde la web; la prioridad de conductores en Prueba copia la de Producción; ofertas pendientes al desconectarse.
-8. Ideas sin hacer: etiqueta «Envío en curso · Iquique», pantalla de llamada propia en Android, estilos Claro/Marca de llamada.
+1. PRs abiertos de Expressdelivery: #909 (reserva solo por el servidor, código de WhatsApp y registro de conductor, 12-12), #880 (piloto nativo de WhatsApp directo, 12-11), #879 (bot de Prueba: Pedir mototaxi en WhatsApp, 12-11).
+2. Migración `20261023120000` sin aplicar (falta el secreto de Vault).
+3. Edge Functions temporales todavía activas: `didit-id-test`, `tmp-tutorial-upload` y `whatsapp-check` (stub; no está en el repositorio). Borrar solo con orden.
+4. Advisors de seguridad de Supabase sin cerrar (detalle arriba).
+5. QA en teléfono real de la 201: WhatsApp verificado (pedir viaje, ponerse en línea, cambio de número), tutoriales obligatorios, banner de pantalla completa, retiro de saldo, Llamar con tres opciones, llamadas Zego con dos teléfonos, piloto Luxand. GPS real sigue sin validar.
+6. Sin decidir o sin comprobar: el servidor aún no bloquea acciones de conductor a cuentas de Producción desde la web; la prioridad de conductores en Prueba copia la de Producción; ofertas pendientes al desconectarse.
+7. Ideas sin hacer: etiqueta «Envío en curso · Iquique», pantalla de llamada propia en Android, estilos Claro/Marca de llamada.
 
 ## Histórico — Beneficios Express (2026-11-24; PR #515 y Adminexpress #216 unidos)
 
