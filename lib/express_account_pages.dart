@@ -1,7 +1,6 @@
 import 'driver_work_permissions_page.dart';
 import 'friendly_app_error.dart';
 import 'driver_payment_qr.dart';
-import 'call_preferences_page.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -3146,24 +3145,6 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
     }
   }
 
-  void _notificationInfo() {
-    showDialog<void>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Notificaciones'),
-        content: const Text(
-          'Express usa notificaciones para solicitudes, ofertas, llegada del conductor, estados del viaje, seguridad y movimientos de billetera. Los permisos se administran en la configuración de tu dispositivo o navegador.',
-        ),
-        actions: [
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Entendido'),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return SafeArea(
@@ -3401,24 +3382,6 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
                         ),
                       ),
                     ),
-                  ),
-                  _ProfileAction(
-                    icon: Icons.call_outlined,
-                    title: 'Llamadas',
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => CallPreferencesPage(
-                          service: widget.service,
-                          isDriver: widget.driver,
-                        ),
-                      ),
-                    ),
-                  ),
-                  _ProfileAction(
-                    icon: Icons.notifications_none_rounded,
-                    title: 'Notificaciones',
-                    onTap: _notificationInfo,
                   ),
                 ],
               ),

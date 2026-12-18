@@ -85,7 +85,6 @@ import 'driver_online_sequence.dart';
 import 'services/express_service.dart';
 import 'passenger_search_fare_step.dart';
 
-import 'call_preferences_page.dart';
 import 'driver_permissions_page.dart';
 import 'call_overlay_sync.dart';
 import 'call_presence.dart';
@@ -6393,21 +6392,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                   );
                 },
               ),
-              if (overlayAllowed)
-                ListTile(
-                  leading: const Icon(Icons.call_outlined),
-                  title: const Text('Llamadas'),
-                  subtitle: const Text('Llamadas emergentes en cualquier momento'),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => CallPreferencesPage(service: widget.service),
-                      ),
-                    );
-                  },
-                ),
               if (!kIsWeb || ExpressRuntimeChannel.webDriverModeAllowed)
               ListTile(
                 leading: const Icon(Icons.swap_horiz_rounded),

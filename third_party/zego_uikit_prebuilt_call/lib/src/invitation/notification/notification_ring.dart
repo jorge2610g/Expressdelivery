@@ -613,8 +613,11 @@ class ZegoRingtone {
 
     audioPlayerVolume = audioPlayer.volume;
 
-    // Initialize as speaker mode (default)
-    _setGlobalAudioContext(defaultAudioContext, AudioContextType.speaker);
+    // Express: no tocar el audio del teléfono al iniciar. En Android el contexto
+    // global de audioplayers aplica el modo «llamada» y el altavoz al instante,
+    // y como init se llama dos veces (timbre de quien llama y de quien recibe),
+    // la música se pausaba, pasaba al altavoz y volvía al Bluetooth al abrir la
+    // app. El timbre fija su propio contexto en startRing.
   }
 
   bool isZero(double val) {
