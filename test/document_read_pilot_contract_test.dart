@@ -95,9 +95,8 @@ void main() {
     }
   });
 
-  test('la tarjeta del conductor tiene las mismas condiciones que la prueba facial', () {
-    final i = page.indexOf('if (facePilotVisible(');
-    expect(i, greaterThan(0));
-    expect(page.substring(i), contains('DocumentReadCard()'));
+  test('las tarjetas de prueba del carnet y de la cara ya no se muestran al conductor', () {
+    expect(page, isNot(contains('DocumentReadCard()')));
+    expect(page, isNot(contains('FacePilotCard()')));
   });
 }
