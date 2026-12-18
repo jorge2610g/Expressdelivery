@@ -1,3 +1,5 @@
+import 'coupon_payment_policy.dart';
+import 'driver_offer_wait_policy.dart';
 import 'driver_refresh.dart';
 import 'document_review_service.dart';
 import 'whatsapp_verification_gate.dart';
@@ -5262,10 +5264,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       return const [];
     }
     final applied = benefitCoupon.text.trim().toUpperCase();
-    return [
+    return markCouponsForPayment([
       for (final c in availableCoupons)
         if (c['code']?.toString().toUpperCase() != applied) c,
-    ];
+    ], payment);
   }
 
   Future<void> _loadAvailableCoupons() async {
@@ -5287,7 +5289,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         longitude: origin.longitude,
         category: category,
         fare: checkFare,
-        paymentMethod: payment,
+        // Con billetera el servidor no valida cupones: se consulta como efectivo
+        // y la lista se muestra marcada «solo efectivo».
+        paymentMethod: couponListingPayment(payment),
       );
       if (!mounted || epoch != _availableCouponsEpoch) return;
       setState(() => availableCoupons = list);
@@ -5296,8 +5300,31 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
   }
 
+  /// Al cambiar el método de pago los cupones se recalculan al instante: con
+  /// billetera el cupón puesto se quita (solo vale en efectivo/QR) y al volver a
+  /// efectivo se recarga la lista y se reintenta el cupón automático.
+  void _onPaymentChangedForCoupons() {
+    if (serviceType == 'delivery') return;
+    if (!couponAppliesToPayment(payment) &&
+        benefitCoupon.text.trim().isNotEmpty) {
+      setState(_clearBenefitCoupon);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('$couponCashOnlyNote. Se quitó de este viaje.')));
+    }
+    if (mounted) setState(() {});
+    unawaited(_loadAvailableCoupons());
+    if (couponAppliesToPayment(payment)) {
+      unawaited(_tryAutoFirstTripCoupon());
+    }
+  }
+
   /// «Tienes un cupón de 30%, agrégalo»: lo pone el pasajero con un toque.
   Future<void> _addAvailableCoupon(String code) async {
+    if (!couponAppliesToPayment(payment)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('$couponCashOnlyNote. Cambia el método de pago a efectivo.')));
+      return;
+    }
     benefitCouponAuto = false;
     _autoCouponDismissed = false;
     await _validateBenefitCoupon(code, announce: true);
@@ -6712,6 +6739,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                         if (value != 'wallet') walletFixedPrice = false;
                       });
                       if (value == 'wallet') unawaited(_refreshWalletFixedPrice());
+                      _onPaymentChangedForCoupons();
                     },
                     useWalletMixed: useWalletMixed,
                     onUseWalletMixed: (value) => setState(() => useWalletMixed = value),
@@ -10070,7 +10098,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
       unawaited(_checkDriverPopupValidity());
       unawaited(_checkIntegrityStatus());
       _consumePendingFloatingFocus();
-      unawaited(_restoreNativeFloatingOfferOpen());
+      // Al volver, primero se procesa el ✕/deslizar de la tarjeta (marca la
+      // oferta como vista) y enseguida se refresca la lista: sin esto la oferta
+      // llegada por push mientras la app dormía no estaba en memoria y
+      // «Solicitudes» se quedaba en 0 hasta el siguiente sondeo (12-30 s).
+      unawaited(_restoreNativeFloatingOfferOpen()
+          .catchError((Object _) {})
+          .whenComplete(() {
+        if (mounted && _appInForeground) _refreshDriverHome();
+      }));
       // Afuera → adentro: la ventana vuelve con lo que reste del reloj de la tarjeta.
       _nativeHandoffOfferId = null;
       _nativeHandoffDeadline = null;
@@ -10214,6 +10250,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
   int driverOfferPendingRemaining = 0;
   DateTime? driverOfferPendingExpiresAt;
   Timer? driverOfferPendingTimer;
+  // Oferta enviada que se espera: se vigila su estado en el servidor.
+  String? driverOfferPendingOfferId;
+  bool driverOfferStatusCheckInFlight = false;
   List<LatLng> driverPopupRoadRoute = const [];
   int driverPopupRouteSplit = 0;
   bool driverRequestQueueAdvancing = false;
@@ -11069,17 +11108,67 @@ class _DriverMapHomeState extends State<DriverMapHome>
     if (mounted && changed) {
       setState(() {
         driverOfferPendingRideId = null;
+        driverOfferPendingOfferId = null;
         driverOfferPendingRemaining = 0;
         driverOfferPendingExpiresAt = null;
       });
     } else {
       driverOfferPendingRideId = null;
+      driverOfferPendingOfferId = null;
       driverOfferPendingRemaining = 0;
       driverOfferPendingExpiresAt = null;
     }
 
     _syncDriverFocusNavigation();
     if (refresh && mounted) _refreshDriverHome();
+  }
+
+  /// Cierra la espera con su aviso cuando el pasajero rechaza la oferta, cancela
+  /// la solicitud o la toma otro conductor. Mientras la oferta siga pendiente
+  /// (o haya sido elegida) no hace nada.
+  Future<void> _checkDriverOfferStatus() async {
+    final rideKey = driverOfferPendingRideId;
+    final offerId = driverOfferPendingOfferId;
+    if (!mounted || rideKey == null || offerId == null ||
+        driverOfferStatusCheckInFlight) return;
+    driverOfferStatusCheckInFlight = true;
+    try {
+      final isDelivery = rideKey.startsWith('delivery:');
+      final offer = await supabase
+          .from(isDelivery ? 'delivery_driver_offers' : 'driver_offers')
+          .select('status,expires_at')
+          .eq('id', offerId)
+          .maybeSingle();
+      if (!mounted || driverOfferPendingOfferId != offerId) return;
+      String? rideStatus;
+      if (!isDelivery) {
+        final ride = await supabase
+            .from('ride_requests')
+            .select('status')
+            .eq('id', rideKey)
+            .maybeSingle();
+        if (!mounted || driverOfferPendingOfferId != offerId) return;
+        rideStatus = ride?['status']?.toString();
+      }
+      final message = driverOfferWaitEndMessage(
+        offerStatus: offer?['status']?.toString(),
+        rideStatus: rideStatus,
+        offerExpiresAt:
+            DateTime.tryParse(offer?['expires_at']?.toString() ?? ''),
+        now: DateTime.now().toUtc(),
+        delivery: isDelivery,
+      );
+      if (message == null) return;
+      _clearDriverOfferWait(refresh: true);
+      ScaffoldMessenger.maybeOf(context)
+        ?..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(message)));
+    } catch (error) {
+      // Una caída de red no cierra la espera; el contador sigue su curso.
+      debugPrint('[EXPRESS_DIAG] driver_offer_status_failed error=$error');
+    } finally {
+      driverOfferStatusCheckInFlight = false;
+    }
   }
 
   void _startDriverOfferWait(
@@ -11101,6 +11190,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     driverOfferPendingTimer?.cancel();
     setState(() {
       driverOfferPendingRideId = rideRequestId;
+      driverOfferPendingOfferId = offer['id']?.toString();
       driverOfferPendingExpiresAt = expiresAt;
       driverOfferPendingRemaining = remaining;
     });
@@ -11129,7 +11219,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
       if (next != driverOfferPendingRemaining) {
         setState(() => driverOfferPendingRemaining = next);
       }
+      // Respaldo del rechazo/cancelación: consulta cada 2 s la oferta.
+      if (next % 2 == 0) unawaited(_checkDriverOfferStatus());
     });
+    unawaited(_checkDriverOfferStatus());
   }
 
   @override
@@ -11198,7 +11291,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
         return;
       }
       if (type == 'ride_offer_declined') {
-        _clearDriverOfferWait(refresh: true);
+        if (driverOfferPendingRideId != null) {
+          unawaited(_checkDriverOfferStatus());
+        } else {
+          _refreshDriverHome();
+        }
         return;
       }
       if (type == 'ride_assigned' ||
@@ -11236,6 +11333,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     (updatedStatus != null &&
                         updatedStatus != 'searching' &&
                         updatedStatus != 'offers_received'));
+            if (changedId != null && changedId == driverOfferPendingRideId) {
+              unawaited(_checkDriverOfferStatus());
+            }
             if (invalidated) {
               // Un evento de otra zona no debe disparar lecturas innecesarias.
               // La barra nativa solo se cierra si coincide el ID.
@@ -11300,6 +11400,14 @@ class _DriverMapHomeState extends State<DriverMapHome>
             value: widget.service.userId,
           ),
           callback: (payload) {
+            // El rechazo del pasajero cierra la espera aunque haya otra
+            // ventana abierta o una acción en curso.
+            if (mounted &&
+                payload.newRecord['type']?.toString() ==
+                    'ride_offer_declined' &&
+                driverOfferPendingRideId != null) {
+              unawaited(_checkDriverOfferStatus());
+            }
             if (!mounted || busy || driverRequestPopupId != null) return;
             // Solicitudes nuevas y cambios del viaje (iniciar, completar,
             // cancelar, reasignar, también desde soporte): refresca al instante.
@@ -11846,6 +11954,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
         driverOfferPendingTimer?.cancel();
         driverOfferPendingTimer = null;
         driverOfferPendingRideId = null;
+        driverOfferPendingOfferId = null;
         driverOfferPendingRemaining = 0;
         _syncDriverFocusNavigation();
       }
@@ -18833,9 +18942,12 @@ class _CouponSheetState extends State<_CouponSheet> {
         : '${_availableCouponLabel(info, widget.currency)} de descuento';
     final origin = info == null ? null : _couponOriginLabel(info);
     final expiry = info == null ? '' : _couponExpiryLabel(info);
+    final cashOnly = !applied && info?['cash_only'] == true;
     final detail = applied && widget.appliedDiscount > 0
         ? 'Ahorras ${_rideMoney(widget.appliedDiscount, widget.currency)} en este viaje'
-        : expiry;
+        : (cashOnly
+            ? (expiry.isEmpty ? couponCashOnlyNote : '$couponCashOnlyNote · $expiry')
+            : expiry);
     return Material(
       color: applied
           ? green.withValues(alpha: .10)
@@ -19062,9 +19174,19 @@ class _CouponSheetState extends State<_CouponSheet> {
                         info: c,
                         code: c['code']?.toString() ?? '',
                         applied: false,
-                        actionLabel: hasApplied ? 'Cambiar' : 'Poner',
-                        onTap: () => Navigator.pop(
-                            context, c['code']?.toString() ?? ''),
+                        actionLabel: c['cash_only'] == true
+                            ? 'Efectivo'
+                            : (hasApplied ? 'Cambiar' : 'Poner'),
+                        onTap: () {
+                          if (c['cash_only'] == true) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                    content: Text(
+                                        '$couponCashOnlyNote. Cambia el método de pago a efectivo.')));
+                            return;
+                          }
+                          Navigator.pop(context, c['code']?.toString() ?? '');
+                        },
                       ),
                     ),
                 ],
@@ -20189,7 +20311,8 @@ class _RideListCardState extends State<_RideListCard>
     if (offered.length > 1 && p.onCoupon != null) {
       return _couponBanner(
         context,
-        'Tienes ${offered.length} cupones',
+        'Tienes ${offered.length} cupones' +
+            (offered.first['cash_only'] == true ? ' · solo efectivo' : ''),
         applied: false,
         actionLabel: 'Ver',
         onTap: busy ? null : p.onCoupon,
@@ -20200,10 +20323,15 @@ class _RideListCardState extends State<_RideListCard>
       return _couponBanner(
         context,
         'Tienes un cupón de ' +
-            _availableCouponLabel(c, p.currencyCode),
+            _availableCouponLabel(c, p.currencyCode) +
+            (c['cash_only'] == true ? ' · solo efectivo' : ''),
         applied: false,
-        actionLabel: 'Agregar',
-        onTap: busy ? null : () => p.onAddCoupon!(c['code'].toString()),
+        actionLabel: c['cash_only'] == true ? 'Ver' : 'Agregar',
+        onTap: busy
+            ? null
+            : (c['cash_only'] == true && p.onCoupon != null
+                ? p.onCoupon
+                : () => p.onAddCoupon!(c['code'].toString())),
       );
     }
     return _couponBanner(

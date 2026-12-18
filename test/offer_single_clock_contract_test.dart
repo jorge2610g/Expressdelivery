@@ -141,7 +141,7 @@ void main() {
     });
 
     test('al volver a primer plano se limpia el traspaso y se reabre la cola', () {
-      final resumed = body(home, 'unawaited(_restoreNativeFloatingOfferOpen());\n      // Afuera',
+      final resumed = body(home, 'unawaited(_restoreNativeFloatingOfferOpen()\n          .catchError',
           '} else if (state == AppLifecycleState.paused) {');
       expect(resumed, contains('_nativeHandoffOfferId = null;'));
       expect(resumed, contains('_advanceDriverRequestQueue()'));
