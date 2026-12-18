@@ -18,6 +18,7 @@ import 'app_error_reporter.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'push_deduplication.dart';
+import 'push_registration.dart';
 
 const _firebaseApiKey =
     String.fromEnvironment('EXPRESS_FIREBASE_API_KEY');
@@ -526,17 +527,30 @@ Future<void> _showForegroundSystemNotification(
   }
 }
 
-Future<void> _registerCurrentToken(String token) async {
-  if (token.isEmpty) return;
-  final session = Supabase.instance.client.auth.currentSession;
-  if (session == null) return;
+final _registrations = PushRegistrations();
 
+Future<bool> _registerCurrentToken(String token) async {
+  final session = Supabase.instance.client.auth.currentSession;
+  if (token.isEmpty || session == null) return false;
+  final channel = ExpressRuntimeChannel.name;
+  return _registrations.register(
+    session: session.accessToken,
+    channel: channel,
+    token: token,
+    send: () => _sendPushToken(token, () =>
+        Supabase.instance.client.auth.currentSession?.accessToken == session.accessToken &&
+        ExpressRuntimeChannel.name == channel),
+  );
+}
+
+Future<bool> _sendPushToken(String token, bool Function() stillCurrent) async {
   try {
     // Se informa la versión instalada para que el aviso de actualización solo llegue a quienes la necesitan.
     PackageInfo? info;
     try {
       info = await PackageInfo.fromPlatform();
     } catch (_) {}
+    if (!stillCurrent()) return false;
     try {
       await Supabase.instance.client.rpc(
         'register_native_push_token_v3',
@@ -550,6 +564,7 @@ Future<void> _registerCurrentToken(String token) async {
         },
       );
     } catch (_) {
+      if (!stillCurrent()) return false;
       await Supabase.instance.client.rpc(
         'register_native_push_token_v2',
         params: {
@@ -560,7 +575,7 @@ Future<void> _registerCurrentToken(String token) async {
         },
       );
     }
-    debugPrint('[EXPRESS_DIAG] push_token_registered channel=${ExpressRuntimeChannel.name} prefix=${token.substring(0, 6)}');
+    return stillCurrent();
   } catch (error, stack) {
     unawaited(
       AppErrorReporter.capture(
@@ -572,6 +587,7 @@ Future<void> _registerCurrentToken(String token) async {
       ),
     );
     // Se vuelve a intentar en el siguiente arranque/refresco de token.
+    return false;
   }
 }
 
@@ -868,7 +884,7 @@ Future<bool> enablePushNotifications(String accessToken) async {
       return false;
     }
 
-    await _registerCurrentToken(token);
+    if (!await _registerCurrentToken(token)) return false;
     unawaited(
       AppErrorReporter.event(
         'FCM_TOKEN_REGISTERED',

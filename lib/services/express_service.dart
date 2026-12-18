@@ -3355,7 +3355,7 @@ class ExpressService {
   Future<List<Map<String, dynamic>>> supportMessages() async {
     final rows = await supabase
         .from('support_messages')
-        .select()
+        .select('sender_role,body')
         .eq('user_id', userId)
         .order('created_at');
     return List<Map<String, dynamic>>.from(rows);

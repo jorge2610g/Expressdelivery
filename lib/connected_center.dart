@@ -1,3 +1,4 @@
+import 'view_request.dart';
 import 'package:flutter/material.dart';
 
 import 'friendly_app_error.dart';
@@ -78,6 +79,7 @@ class _ChatsTab extends StatefulWidget {
 
 class _ChatsTabState extends State<_ChatsTab> {
   final controller = TextEditingController();
+  int sentRevision = 0;
   bool sending = false;
 
   @override
@@ -92,7 +94,10 @@ class _ChatsTabState extends State<_ChatsTab> {
     setState(() => sending = true);
     try {
       await widget.service.sendSupportMessage(text);
+      if (!mounted) return;
       controller.clear();
+      // Keep one post-send reload even when Realtime is unavailable.
+      sentRevision++;
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -105,12 +110,7 @@ class _ChatsTabState extends State<_ChatsTab> {
 
   @override
   Widget build(BuildContext context) {
-    final stream = supabase
-        .from('support_messages')
-        .stream(primaryKey: ['id'])
-        .eq('user_id', widget.service.userId)
-        .order('created_at', ascending: true);
-
+    final account = widget.service.userId;
     return Column(
       children: [
         Container(
@@ -163,8 +163,15 @@ class _ChatsTabState extends State<_ChatsTab> {
           ),
         ),
         Expanded(
-          child: StreamBuilder<List<Map<String, dynamic>>>(
-            stream: stream,
+          child: ViewRequest<List<Map<String, dynamic>>>(
+            key: ValueKey((account, widget.service.runtimeChannel, widget.revision, sentRevision)),
+            open: () {
+              return supabase
+                  .from('support_messages')
+                  .stream(primaryKey: ['id'])
+                  .eq('user_id', account)
+                  .order('created_at', ascending: true);
+            },
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting &&
                   !snapshot.hasData) {
@@ -346,19 +353,21 @@ class _ServiceChatPageState extends State<ServiceChatPage> {
   Widget build(BuildContext context) {
     final filterColumn = widget.tripId != null ? 'trip_id' : 'delivery_id';
     final filterValue = widget.tripId ?? widget.deliveryId!;
-    final messageStream = supabase
-        .from('service_messages')
-        .stream(primaryKey: ['id'])
-        .eq(filterColumn, filterValue)
-        .order('created_at', ascending: true);
-
     return Scaffold(
       appBar: AppBar(title: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis)),
       body: Column(
         children: [
           Expanded(
-            child: StreamBuilder<List<Map<String, dynamic>>>(
-              stream: messageStream,
+            child: ViewRequest<List<Map<String, dynamic>>>(
+              key: ValueKey((widget.service.userId, widget.service.runtimeChannel,
+                  filterColumn, filterValue, refresh)),
+              open: () {
+                return supabase
+                    .from('service_messages')
+                    .stream(primaryKey: ['id'])
+                    .eq(filterColumn, filterValue)
+                    .order('created_at', ascending: true);
+              },
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
                   return const Center(child: CircularProgressIndicator());
@@ -527,9 +536,9 @@ class _RatingsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<_RatingBundle>(
-      key: ValueKey(revision),
-      future: _load(),
+    return ViewRequest<_RatingBundle>(
+      key: ValueKey((service.userId, service.runtimeChannel, revision)),
+      open: () => _load().asStream(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Center(child: CircularProgressIndicator());

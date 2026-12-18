@@ -1,3 +1,4 @@
+import 'view_request.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -550,8 +551,9 @@ class AvisosMenuTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FutureBuilder<int>(
-      future: service.unreadAnnouncementsCount(),
+    return ViewRequest<int>(
+      key: ValueKey((service.userId, service.runtimeChannel)),
+      open: () => service.unreadAnnouncementsCount().asStream(),
       builder: (context, snapshot) {
         final unread = snapshot.data ?? 0;
         return ListTile(
