@@ -9,22 +9,22 @@ Estado operativo, builds, hashes y pendientes: `docs/CURRENT_STATE_HANDOFF_20261
 3. **Unir y publicar sin volver a preguntar (2026-12-03).** Cuando el propietario pide un cambio: terminarlo, abrir PR, esperar CI verde, unir y publicar, comprobar `version.json` e informar. Solo cambios pedidos en esa conversación y solo web (Expressdelivery y Adminexpress). Nunca saltar una prueba. Sin «genera APK» literal no se genera APK; sin orden explícita no se promueve a Producción/Play, no se marca actualización crítica ni se envían avisos. Los cambios de base de datos son migraciones nuevas.
 4. **Preview y Producción aislados por cuenta.** Una sola web y una sola app (`com.express.usuario1`); el entorno lo decide la cuenta, no la URL ni el build.
 
-## WhatsApp verificado (2026-12-06)
+## WhatsApp verificado (2026-12-06, actualizado 2026-12-18)
 
-- Interruptor existente `app_settings.whatsapp_verification_enabled`; apagado = no se exige nada. No crear interruptores nuevos.
+- Interruptor por alcance `whatsapp_verification_enabled` (en `feature_switch_scoped_keys_v1()`): hoy encendido en Producción y apagado en Prueba. Apagado = no se exige nada. No crear interruptores nuevos.
 - Pasajero: teléfono actual verificado para pedir viaje. Conductor: para pasar a en línea. Cambio de número por Edge `whatsapp-verify` (código al número nuevo).
-- **Migración B `20261206141000_whatsapp_verification_server_enforcement` NO aplicada**: aplicarla solo con orden del propietario y después de que llegue el APK nuevo (el Android publicado no tiene la pantalla de verificación).
+- **Migración B `20261206141000_whatsapp_verification_server_enforcement` APLICADA** el 2026-12-10 (registrada como `20261210004232`; disparador `a1_whatsapp_verification_guard`). No volver a aplicarla.
 
 ## Android y web
 
 - Paquete `com.express.usuario1`, entrypoint `lib/mobile_main.dart`. Versión (`pubspec.yaml`) y build (`.github/build-requests/android-internal.json`) suben juntos. No reutilizar UUID de build ni cambiar la fuente de una candidata ya compilada.
-- Producción de Play: no confirmada; sin promoción autorizada. GPS sin validar en teléfonos reales.
+- Último build: 1.6.12+201, publicado en `app_releases` como actualización obligatoria el 2026-12-12; `app_release_gate` marca 201 como build de tienda y 202 como siguiente. Confirmar Play en Play Console; sin promoción nueva autorizada. GPS sin validar en teléfonos reales.
 - Web de pasajeros y conductores: `https://expressviajes.online/`; panel: `https://admin.expressviajes.online/`. Confirmar con `version.json`. Modo conductor web solo para cuentas de Prueba.
 
 ## Base de datos (Supabase `zgpijrznvaskgcmauwxx`)
 
 - Migraciones aplicadas no se editan; las nuevas son archivos nuevos. Algunos archivos tienen versión registrada distinta (desajuste solo de registro, no se renombra).
-- Sin aplicar: la migración B de WhatsApp (arriba) y `20261023120000_driver_web_registration_approval_email` (necesita el secreto de Vault `driver_approval_service_role_key`; sin él bloquea aprobaciones de conductores).
+- Sin aplicar: `20261023120000_driver_web_registration_approval_email` (necesita el secreto de Vault `driver_approval_service_role_key`; sin él bloquea aprobaciones de conductores).
 
 ## Pendientes y detalle
 

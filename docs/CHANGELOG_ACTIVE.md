@@ -1,3 +1,8 @@
+## 2026-12-18 · Este registro dejó de llevarse el 2026-11-25
+
+- Desde el 2026-11-26 los cambios no se anotaron aquí. El estado verificado y el resumen de lo unido del 2026-12-09 al 2026-12-18 (Expressdelivery #893–#944) están en `docs/CURRENT_STATE_HANDOFF_20261027.md`, sección «Estado vigente — 2026-12-18»; el historial completo está en los PR de GitHub.
+- Web `expressviajes.online` en `0e36373` (1.6.12+201). Android 1.6.12+201 publicado como actualización obligatoria el 2026-12-12. Migración B de WhatsApp aplicada el 2026-12-10.
+
 ## 2026-11-25 · Banners compactos para conservar el mapa visible
 
 - La creatividad dentro de una tarjeta ocupa como máximo 180 px lógicos o el 20 % del alto de pantalla, lo que sea menor. Las imágenes panorámicas siguen pudiendo ocupar menos alto; los diseños altos y cuadrados se ajustan completos dentro de ese espacio.
