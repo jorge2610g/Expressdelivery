@@ -22,8 +22,10 @@ permissions:
   pages: write
   id-token: write
 
+# Un comentario cualquiera (por ejemplo el de Vercel al abrir un PR) no puede
+# cancelar una publicación en curso: solo «/deploy-pages» en el #1 comparte grupo.
 concurrency:
-  group: pages
+  group: ${{ (github.event_name != 'issue_comment' || (github.event.issue.number == 1 && github.event.comment.body == '/deploy-pages')) && 'pages' || format('pages-ignored-{0}', github.run_id) }}
   cancel-in-progress: true
 
 jobs:

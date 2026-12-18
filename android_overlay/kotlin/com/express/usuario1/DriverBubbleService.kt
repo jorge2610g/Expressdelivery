@@ -16,6 +16,7 @@ import android.view.View
 import android.view.ViewConfiguration
 import android.view.ViewOutlineProvider
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.TextView
 import kotlin.math.abs
@@ -34,6 +35,7 @@ class DriverBubbleService : Service() {
     private var bubble: View? = null
     private var dismissTarget: View? = null
     private var dismissTargetParams: WindowManager.LayoutParams? = null
+    private var offerRing: OfferCountdownRing? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -55,10 +57,16 @@ class DriverBubbleService : Service() {
         }
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         windowManager = wm
-        val size = dp(56)
+        // 64 dp: círculo de 56 dp con el logo y, alrededor, el anillo verde que
+        // se vacía mientras hay una oferta en curso (sin oferta no se ve).
+        val size = dp(64)
         val metrics = resources.displayMetrics
 
-        val icon = ImageView(this).apply {
+        val ring = OfferCountdownRing(this).apply {
+            setColor(Color.rgb(34, 197, 94))
+            visibility = View.INVISIBLE
+        }
+        val logo = ImageView(this).apply {
             setImageResource(R.drawable.ic_express_notification_large)
             scaleType = ImageView.ScaleType.CENTER_CROP
             setPadding(dp(4), dp(4), dp(4), dp(4))
@@ -70,8 +78,14 @@ class DriverBubbleService : Service() {
             outlineProvider = ViewOutlineProvider.BACKGROUND
             clipToOutline = true
             elevation = dp(6).toFloat()
+        }
+        val icon = FrameLayout(this).apply {
+            addView(ring, FrameLayout.LayoutParams(size, size))
+            addView(logo, FrameLayout.LayoutParams(dp(56), dp(56), Gravity.CENTER))
             contentDescription = "Abrir Express"
         }
+        offerRing = ring
+        applyOffer()
 
         val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O)
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
@@ -151,6 +165,19 @@ class DriverBubbleService : Service() {
         }
         bubble = icon
         active = true
+        instance = this
+    }
+
+    /** Muestra u oculta el anillo de oferta con la fracción de tiempo que queda. */
+    private fun applyOffer() {
+        val ring = offerRing ?: return
+        val fraction = offerFraction
+        if (fraction == null || fraction <= 0f) {
+            ring.visibility = View.INVISIBLE
+        } else {
+            ring.fraction = fraction
+            ring.visibility = View.VISIBLE
+        }
     }
 
     private fun showDismissTarget() {
@@ -247,6 +274,8 @@ class DriverBubbleService : Service() {
     }
 
     private fun hide() {
+        if (instance === this) instance = null
+        offerRing = null
         removeDismissTarget()
         bubble?.let { runCatching { windowManager?.removeView(it) } }
         bubble = null
@@ -255,6 +284,8 @@ class DriverBubbleService : Service() {
     }
 
     override fun onDestroy() {
+        if (instance === this) instance = null
+        offerRing = null
         removeDismissTarget()
         bubble?.let { runCatching { windowManager?.removeView(it) } }
         bubble = null
@@ -269,5 +300,17 @@ class DriverBubbleService : Service() {
         @Volatile
         var active = false
             private set
+
+        private var instance: DriverBubbleService? = null
+        private var offerFraction: Float? = null
+
+        /**
+         * La barra de oferta informa aquí el tiempo que queda (0..1) o null al
+         * cerrarse, para que la burbuja muestre el mismo plazo. Hilo principal.
+         */
+        fun setOfferProgress(fraction: Float?) {
+            offerFraction = fraction
+            instance?.applyOffer()
+        }
     }
 }

@@ -629,7 +629,10 @@ Deno.serve(async (req: Request) => {
     // igual para Preview y Production. Estado desconocido, apagado o viejo = push.
     // Requiere push_token_overlay_state_20261018 (floating_offer_enabled,
     // permission_checked_at y set_push_token_overlay_state).
-    const overlayCheckMaxAgeMs = 24 * 3600 * 1000;
+    // 7 días: con la app abierta en segundo plano todo el turno, la comprobación
+    // de 24 h vencía y el conductor recibía el push normal ENCIMA de la barra.
+    // Si Android ya no deja dibujar, la app muestra el aviso normal de respaldo.
+    const overlayCheckMaxAgeMs = 7 * 24 * 3600 * 1000;
     const hasFreshOverlayCheck = (value?: string | null) => {
       const checkedAt = value ? Date.parse(value) : Number.NaN;
       const ageMs = Date.now() - checkedAt;
@@ -649,13 +652,26 @@ Deno.serve(async (req: Request) => {
       const rideRequestId = String(metadata["ride_request_id"] ?? "");
       const { data: rideRow } = await supabase
         .from("ride_requests")
-        .select("proposed_fare,currency,pickup_address,destination_address,expires_at,service_mode")
+        .select("proposed_fare,currency,pickup_address,destination_address,expires_at,service_mode,dispatch_style")
         .eq("id", rideRequestId)
         .maybeSingle();
       const ride = rideRow as Record<string, unknown> | null;
       const fare = Number(ride?.proposed_fare ?? 0);
       const currency = String(ride?.currency ?? "BOB").toUpperCase();
-      const expiresAt = ride?.expires_at ? Date.parse(String(ride.expires_at)) : 0;
+      let expiresAt = ride?.expires_at ? Date.parse(String(ride.expires_at)) : 0;
+      // Precio fijo uno a uno: la barra cuenta el turno de este conductor, igual
+      // que la oferta dentro de la app, no la vigencia total de la solicitud.
+      if (String(ride?.dispatch_style ?? "") === "sequential") {
+        const { data: attempt } = await supabase
+          .from("ride_dispatch_attempts")
+          .select("expires_at")
+          .eq("ride_request_id", rideRequestId)
+          .eq("driver_id", userId)
+          .eq("status", "pending")
+          .maybeSingle();
+        const turn = attempt?.expires_at ? Date.parse(String(attempt.expires_at)) : 0;
+        if (turn > 0 && (expiresAt <= 0 || turn < expiresAt)) expiresAt = turn;
+      }
       const routeAddress = (value: unknown) => {
         const label = String(value ?? "").trim();
         const normalized = label.toLocaleLowerCase("es");

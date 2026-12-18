@@ -83,6 +83,26 @@ void main() {
         'Ubicación de recogida → Ubicación de destino');
   });
 
+  test('el precio de la barra es el mismo texto que la oferta de la app', () {
+    final card = driverFloatingCardFromRow(
+        {...ride, 'currency': 'BOB', 'proposed_fare': 15},
+        FloatingOfferService.taxi, now,
+        formatPrice: (value, currency) => 'Bs $value')!;
+    expect(card.priceLabel, 'Bs 15');
+  });
+
+  test('precio fijo uno a uno usa el turno del conductor, como la app', () {
+    final turn = now.add(const Duration(seconds: 20));
+    final card = driverFloatingCardFromRow(
+        {...ride, 'dispatch_style': 'sequential',
+         'fixed_attempt_expires_at': turn.toIso8601String()},
+        FloatingOfferService.taxi, now, formatPrice: money)!;
+    expect(card.expiresAt, turn);
+    expect(driverFloatingCardFromRow(
+        {...ride, 'dispatch_style': 'sequential'},
+        FloatingOfferService.taxi, now, formatPrice: money), isNull);
+  });
+
   test('restaurant marketplace deliveries are excluded from Express conductor', () {
     expect(driverFloatingCardFromRow({...delivery, 'marketplace_order_id': 'm1'},
         FloatingOfferService.delivery, now, formatPrice: money), isNull);
