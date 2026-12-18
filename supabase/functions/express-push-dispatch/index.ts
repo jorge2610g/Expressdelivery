@@ -1,3 +1,4 @@
+import { campaignDelayMs, sharePending } from "./dispatch_policy.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import webpush from "npm:web-push@3.6.7";
 
@@ -296,14 +297,14 @@ function corsHeaders() {
   };
 }
 
+const readPushConfig = sharePending(getOrCreateConfig);
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders() });
   }
 
   try {
-    const config = await getOrCreateConfig();
-
     if (req.method === "GET") {
       const url = new URL(req.url);
       if (url.searchParams.get("client_config") === "android") {
@@ -375,6 +376,7 @@ Deno.serve(async (req: Request) => {
         );
       }
 
+      const config = await readPushConfig();
       return new Response(
         JSON.stringify({ publicKey: config.vapid_public_key }),
         {
@@ -397,7 +399,8 @@ Deno.serve(async (req: Request) => {
 
     const suppliedSecret =
       req.headers.get("x-express-push-secret") ?? "";
-    if (!suppliedSecret || !timingSafeEqual(suppliedSecret, config.webhook_secret ?? "")) {
+    const config = suppliedSecret ? await readPushConfig() : null;
+    if (!suppliedSecret || !config || !timingSafeEqual(suppliedSecret, config.webhook_secret ?? "")) {
       return new Response("Unauthorized", {
         status: 401,
         headers: corsHeaders(),
@@ -505,6 +508,8 @@ Deno.serve(async (req: Request) => {
       "emergency",
     ]);
     const urgent = urgentTypes.has(type);
+    const delay = campaignDelayMs(type, campaignId, urgent);
+    if (delay > 0) await new Promise((resolve) => setTimeout(resolve, delay));
     const runtimeChannel =
       String(metadata["channel"] ?? "production").toLowerCase() === "preview"
         ? "preview"

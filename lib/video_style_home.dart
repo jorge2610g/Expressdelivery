@@ -1,3 +1,4 @@
+import 'driver_refresh.dart';
 import 'document_review_service.dart';
 import 'whatsapp_verification_gate.dart';
 import 'express_offline_banner.dart';
@@ -10028,6 +10029,54 @@ class _DriverMapHomeState extends State<DriverMapHome>
   DateTime? driverPendingRatingLoadedAt;
   final Set<String> driverAddressHydrationInFlight = <String>{};
 
+  List<CircleMarker> driverHeatCircles = const [];
+  List<Marker> driverHeatMarkers = const [];
+
+  void _updateHeatCells(List<Map<String, dynamic>> cells) {
+    if (sameHeatCells(driverHeatCells, cells)) return;
+    final heatCircles = <CircleMarker>[];
+    final heatMarkers = <Marker>[];
+    for (final cell in cells) {
+      final latitude = asDouble(cell['latitude']);
+      final longitude = asDouble(cell['longitude']);
+      final multiplier = asDouble(cell['multiplier']);
+      if (latitude == null || longitude == null ||
+          multiplier == null || multiplier <= 1.05) continue;
+      final level = multiplier >= 4 ? const Color(0xFFEF4444)
+          : multiplier >= 3 ? const Color(0xFFF97316)
+          : const Color(0xFFF59E0B);
+      final point = LatLng(latitude, longitude);
+      heatCircles.add(CircleMarker(
+        point: point,
+        radius: asDouble(cell['radius_m']) ?? 230,
+        useRadiusInMeter: true,
+        color: level.withValues(alpha: .24),
+        borderColor: level.withValues(alpha: .48),
+        borderStrokeWidth: 1,
+      ));
+      final label = multiplier == multiplier.roundToDouble()
+          ? multiplier.toStringAsFixed(0)
+          : multiplier.toStringAsFixed(1);
+      heatMarkers.add(Marker(
+        point: point, width: 58, height: 34,
+        child: Container(
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: level, borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: Colors.white,width: 1.5),
+          ),
+          child: Text('x$label',style: const TextStyle(
+            color: Colors.white,fontWeight: FontWeight.w900)),
+        ),
+      ));
+    }
+    setState(() {
+      driverHeatCells = cells;
+      driverHeatCircles = heatCircles;
+      driverHeatMarkers = heatMarkers;
+    });
+  }
+
   // One scoped backend aggregation every ~90s, never per GPS point.
   Future<void> _refreshDriverMapContext() async {
     if (driverMapContextLoading || !mounted) return;
@@ -10039,7 +10088,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
       final cells = raw is List ? raw.whereType<Map>()
           .map((row) => Map<String,dynamic>.from(row)).toList()
           : <Map<String,dynamic>>[];
-      setState(() => driverHeatCells = cells);
+      _updateHeatCells(cells);
       // Demand-zone bounds must not override the driver's street-level zoom.
     } catch (_) {
       // Network outages keep the last valid map, never crash driver mode.
@@ -11383,44 +11432,23 @@ class _DriverMapHomeState extends State<DriverMapHome>
         final now = DateTime.now().toUtc();
         final hasActiveService =
             cachedData?.activeTrip != null || cachedData?.activeDelivery != null;
-        final minSyncInterval = hasActiveService
-            ? const Duration(seconds: 3)
-            : const Duration(seconds: 10);
-        // Sin viaje, el latido se escribe cada 20 s aunque el conductor esté parado:
-        // el panel marca «Sin señal» cuando no llega ninguno en 2 minutos.
-        final maxHeartbeat = hasActiveService
-            ? const Duration(seconds: 12)
-            : const Duration(seconds: 20);
-        final movementThresholdMeters = hasActiveService ? 5.0 : 20.0;
-        final headingThresholdDegrees = hasActiveService ? 15.0 : 35.0;
-
-        final elapsed = driverLastLocationSyncAt == null
-            ? maxHeartbeat
-            : now.difference(driverLastLocationSyncAt!);
-        final movedMeters = driverLastSyncedPoint == null
-            ? double.infinity
-            : locationService.distanceMeters(
-                fromLatitude: driverLastSyncedPoint!.latitude,
-                fromLongitude: driverLastSyncedPoint!.longitude,
-                toLatitude: point.latitude,
-                toLongitude: point.longitude,
-              );
-
-        final previousHeading = driverLastSyncedHeading;
-        final rawHeadingDelta = previousHeading == null
-            ? 360.0
-            : (heading - previousHeading).abs() % 360;
-        final headingDelta = rawHeadingDelta > 180
-            ? 360 - rawHeadingDelta
-            : rawHeadingDelta;
-
-        final meaningfulChange =
-            movedMeters >= movementThresholdMeters ||
-                headingDelta >= headingThresholdDegrees;
-        final shouldSync = !driverLocationSyncInFlight &&
-            (driverLastLocationSyncAt == null ||
-                elapsed >= maxHeartbeat ||
-                (elapsed >= minSyncInterval && meaningfulChange));
+        final shouldSync = shouldSyncDriverLocation(
+          inFlight: driverLocationSyncInFlight,
+          active: hasActiveService,
+          elapsed: driverLastLocationSyncAt == null
+              ? null
+              : now.difference(driverLastLocationSyncAt!),
+          heading: heading,
+          previousHeading: driverLastSyncedHeading,
+          distanceMeters: () => driverLastSyncedPoint == null
+              ? double.infinity
+              : locationService.distanceMeters(
+                  fromLatitude: driverLastSyncedPoint!.latitude,
+                  fromLongitude: driverLastSyncedPoint!.longitude,
+                  toLatitude: point.latitude,
+                  toLongitude: point.longitude,
+                ),
+        );
 
         if (shouldSync) {
           driverLocationSyncInFlight = true;
@@ -11620,50 +11648,26 @@ class _DriverMapHomeState extends State<DriverMapHome>
         profile['online_status'] == 'online' &&
         activeTrip == null &&
         activeDelivery == null) {
-      if (driverApprovedWorkKeys.contains('ride') ||
-          driverApprovedWorkKeys.contains('parcel')) {
-        final available = await widget.service.availableRideRequests();
-        rides = available.where((job) {
-          final key = job['service_mode'] == 'parcel' ? 'parcel' : 'ride';
-          return driverApprovedWorkKeys.contains(key);
-        }).toList();
-      }
-      if (driverApprovedWorkKeys.contains('parcel') ||
-          driverApprovedWorkKeys.contains('market')) {
-        final offered = await widget.service.availableDeliveries();
-        deliveries = offered
-            .where((d) =>
-                expressPrimaryDriverMayReceiveDelivery(d, driverApprovedWorkKeys))
-            .toList();
-      }
+      final offers = await loadDriverOffers(
+        approved: driverApprovedWorkKeys,
+        loadRides: widget.service.availableRideRequests,
+        loadDeliveries: widget.service.availableDeliveries,
+      );
+      rides = offers.rides.where((job) {
+        final key = job['service_mode'] == 'parcel' ? 'parcel' : 'ride';
+        return driverApprovedWorkKeys.contains(key);
+      }).toList();
+      deliveries = offers.deliveries.where((d) =>
+          expressPrimaryDriverMayReceiveDelivery(d, driverApprovedWorkKeys)).toList();
       // Con prioridad activa el backend ya entrega las solicitudes ordenadas
       // según nivel, cercanía, reputación del pasajero y valor relativo.
       // Cuando el filtro está apagado conservamos el comportamiento anterior.
       if (!driverPriorityEnforced) {
-        rides.sort((a, b) {
-          final aDistance = _pickupDistanceKm(
-                current,
-                asDouble(a['pickup_latitude']),
-                asDouble(a['pickup_longitude']),
-              ) ??
-              double.infinity;
-          final bDistance = _pickupDistanceKm(
-                current,
-                asDouble(b['pickup_latitude']),
-                asDouble(b['pickup_longitude']),
-              ) ??
-              double.infinity;
-          final distanceCompare = aDistance.compareTo(bDistance);
-          if (distanceCompare != 0) return distanceCompare;
-
-          final aCreated =
-              DateTime.tryParse(a['created_at']?.toString() ?? '') ??
-                  DateTime.fromMillisecondsSinceEpoch(0);
-          final bCreated =
-              DateTime.tryParse(b['created_at']?.toString() ?? '') ??
-                  DateTime.fromMillisecondsSinceEpoch(0);
-          return aCreated.compareTo(bCreated);
-        });
+        sortDriverRides(rides, (ride) => _pickupDistanceKm(
+          current,
+          asDouble(ride['pickup_latitude']),
+          asDouble(ride['pickup_longitude']),
+        ));
       }
       if (!viewedRideRequestIdsLoaded) {
         try {
@@ -14354,45 +14358,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
           });
         }
         final markers = <Marker>[];
-        // Small aggregated cells from authorized searching rides only.
-        final heatCircles = <CircleMarker>[];
-        final heatMarkers = <Marker>[];
-        if (data?.activeTrip == null && data?.activeDelivery == null) {
-          for (final cell in driverHeatCells) {
-            final latitude = asDouble(cell['latitude']);
-            final longitude = asDouble(cell['longitude']);
-            final multiplier = asDouble(cell['multiplier']);
-            if (latitude == null || longitude == null ||
-                multiplier == null || multiplier <= 1.05) continue;
-            final level = multiplier >= 4 ? const Color(0xFFEF4444)
-                : multiplier >= 3 ? const Color(0xFFF97316)
-                : const Color(0xFFF59E0B);
-            final point = LatLng(latitude, longitude);
-            heatCircles.add(CircleMarker(
-              point: point,
-              radius: asDouble(cell['radius_m']) ?? 230,
-              useRadiusInMeter: true,
-              color: level.withValues(alpha: .24),
-              borderColor: level.withValues(alpha: .48),
-              borderStrokeWidth: 1,
-            ));
-            final label = multiplier == multiplier.roundToDouble()
-                ? multiplier.toStringAsFixed(0)
-                : multiplier.toStringAsFixed(1);
-            heatMarkers.add(Marker(
-              point: point, width: 58, height: 34,
-              child: Container(
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: level, borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: Colors.white,width: 1.5),
-                ),
-                child: Text('x$label',style: const TextStyle(
-                  color: Colors.white,fontWeight: FontWeight.w900)),
-              ),
-            ));
-          }
-        }
+        final showHeat = data?.activeTrip == null && data?.activeDelivery == null;
+        final heatCircles = showHeat ? driverHeatCircles : const <CircleMarker>[];
+        final heatMarkers = showHeat ? driverHeatMarkers : const <Marker>[];
 
         Map<String, dynamic>? driverPopupRide;
         if (driverRequestPopupId != null && data != null) {

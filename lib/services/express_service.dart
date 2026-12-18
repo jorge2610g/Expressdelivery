@@ -1146,10 +1146,12 @@ class ExpressService {
 
       // Only query the trip for an outstanding rating. Avoid backend reads
       // in normal map refreshes and adapt the rating terminology by modality.
-      if (kind == 'trip' && id != null) {
+      if (kind == 'trip' &&
+          id != null &&
+          (pending['service_mode']?.toString().trim().isEmpty ?? true)) {
         try {
           final trip = await supabase.from('trips')
-              .select('ride_requests(service_mode)')
+              .select('ride_requests!trips_ride_request_id_fkey(service_mode)')
               .eq('id', id).maybeSingle();
           final ride = trip?['ride_requests'];
           if (ride is Map) pending['service_mode'] = ride['service_mode'];
@@ -2655,7 +2657,7 @@ class ExpressService {
       if (tripId != null && tripId.isNotEmpty) {
         final trip = await supabase
             .from('trips')
-            .select('ride_requests(currency)')
+            .select('ride_requests!trips_ride_request_id_fkey(currency)')
             .eq('id', tripId)
             .maybeSingle();
         final ride = trip?['ride_requests'];
@@ -3353,7 +3355,7 @@ class ExpressService {
   Future<List<Map<String, dynamic>>> supportMessages() async {
     final rows = await supabase
         .from('support_messages')
-        .select()
+        .select('sender_role,body')
         .eq('user_id', userId)
         .order('created_at');
     return List<Map<String, dynamic>>.from(rows);
