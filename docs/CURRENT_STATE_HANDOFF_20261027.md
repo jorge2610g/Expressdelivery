@@ -8,9 +8,9 @@ Verificado el 2026-12-18 con consultas a GitHub, Supabase (`zgpijrznvaskgcmauwxx
 
 ### Web y Android
 
-- **Web pasajero/conductor** `expressviajes.online`: commit `0e36373` (PR #944), 1.6.12+201, publicada el 2026-12-18 00:45 UTC. Igual a `main`.
+- **Web pasajero/conductor** `expressviajes.online`: commit `d527d5d` (PR #955), 1.6.16+205, publicada el 2026-12-18 15:41 UTC.
 - **Panel** `admin.expressviajes.online`: commit `bda07ec` (Adminexpress #343), publicado el 2026-12-18 01:16 UTC con el workflow manual (run 50199566009). Incluye #340 (interruptor del mapa en vivo del repartidor) y #342 (servicios de zona por entorno). El despliegue solo corre con `[deploy-admin-central]` en el mensaje del commit o con el workflow manual.
-- **Android:** último build 1.6.12+201 (`build_jobs` `91440ec5…`, `ready`, 2026-12-12; orden «genera APK» en PR #908). Builds 190–200 también `ready` (197 tiene además un intento `failed`). `app_releases`: 201 publicado como **actualización obligatoria** el 2026-12-12 (antes 198 el 12-10 y 194 el 12-08). `app_release_gate`: `production_store_build_number` = 201, `next_production_build_number` = 202. Confirmar en Play Console que la 201 está en Producción.
+- **Android:** último build 1.6.16+205 (`build_jobs` `b8cc393a…`, `ready`, 2026-12-18; PR #955). Verificado en Google Play Producción por `sync-play-production` y publicado en `app_releases` como **actualización obligatoria** el 2026-12-18 16:48 UTC (orden del propietario); aviso `app_update` enviado a 272 usuarios de Producción (campaña `4b4f0cc6…`). La 201 quedó desactivada. `app_release_gate`: siguiente build 206. **QA en teléfono real de la 205 aprobado por el propietario** (oferta única con un reloj y un sonido, ✕ de la tarjeta, rechazo del pasajero, cupones con billetera).
 
 ### Base de datos
 
