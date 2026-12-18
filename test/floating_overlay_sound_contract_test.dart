@@ -15,7 +15,7 @@ void main() {
 
   test('alert plays once per offer and never duplicates', () {
     expect(native, contains('if (alertOfferId == id) return'));
-    expect(native, contains('startAlert(id, seconds)'));
+    expect(native, contains('startAlert(id, (visualExpiresAt - System.currentTimeMillis())'));
   });
 
   test('alert stops when the card closes, on dismiss and on destroy', () {
@@ -29,7 +29,7 @@ void main() {
   });
 
   test('alert is capped at 30 seconds and loops only while visible', () {
-    expect(native, contains('minOf(seconds, 30) * 1000L'));
+    expect(native, contains('minOf(durationMillis, 30_000L)'));
     expect(native, contains('isLooping = true'));
   });
 
@@ -42,7 +42,14 @@ void main() {
       native,
       contains('currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL'),
     );
-    expect(native, contains('USAGE_NOTIFICATION_RINGTONE'));
+    // Mismo sonido y atributos que la app (video_player: uso multimedia/película).
+    expect(native, contains('USAGE_MEDIA'));
+    expect(native, contains('CONTENT_TYPE_MOVIE'));
+    expect(native,
+        contains('flutter_assets/assets/sounds/express_oferta.wav'));
+    expect(native, contains('assets.openFd(ALERT_ASSET_PATH)'));
+    // Respaldo: tono de notificación si el asset no se puede abrir.
+    expect(native, contains('RingtoneManager.TYPE_NOTIFICATION'));
   });
 
   test('swipe follows the finger and fling-out stops the sound first', () {

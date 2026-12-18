@@ -40,6 +40,8 @@ class FloatingOfferService : Service() {
     private var ticker: Runnable? = null
     private var offerId: String? = null
     private var serverExpiresAtMillis: Long = 0L
+    private var offerSequential: Boolean = false
+    private var offerService: String? = null
     // Alerta sonora: una reproducción por oferta; se detiene al cerrar la tarjeta.
     private var alertPlayer: MediaPlayer? = null
     private var alertFocus: AudioFocusRequest? = null
@@ -78,6 +80,14 @@ class FloatingOfferService : Service() {
         if (incoming != null && card != null && drawnOfferId == incoming) return
         removeCard()
         val id = incoming ?: run { stopSelf(); return }
+        // Deadline compartido: si la ventana de la app ya llevaba un reloj, la tarjeta
+        // lo usa tal cual (un solo contador) en vez de calcular otro con displaySeconds.
+        val sharedDeadline = intent.getLongExtra(EXTRA_SHARED_DEADLINE, 0L)
+        if (sharedDeadline > System.currentTimeMillis()) {
+            getSharedPreferences(DISMISSED_PREFS, Context.MODE_PRIVATE).edit()
+                .putLong("shown:$id", sharedDeadline)
+                .apply()
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
             !Settings.canDrawOverlays(this)) {
             fallbackOrRefuse(intent, id)
@@ -110,6 +120,8 @@ class FloatingOfferService : Service() {
 
         val service = intent.getStringExtra(EXTRA_SERVICE)
         val sequential = intent.getStringExtra(EXTRA_DISPATCH_STYLE) == "sequential"
+        offerSequential = sequential
+        offerService = service
         view.findViewById<TextView>(R.id.offer_title).text =
             when {
                 sequential -> "Viaje para ti"
@@ -240,7 +252,13 @@ class FloatingOfferService : Service() {
         view.findViewById<View>(R.id.offer_decline_button).apply {
             background = box(Color.argb(38, 180, 35, 24), 18, Color.rgb(180, 35, 24), 2)
             setOnClickListener {
-                FloatingOfferPlugin.emitAction(this@FloatingOfferService, id, "decline")
+                // Descarte explícito: Dart lo recuerda (aunque su motor esté muerto)
+                // para que al volver la oferta NO salga como recién llegada.
+                markUserDismissed()
+                FloatingOfferPlugin.emitAction(
+                    this@FloatingOfferService, id, "decline",
+                    sequential = sequential, service = service,
+                )
                 dismiss()
             }
         }
@@ -331,7 +349,8 @@ class FloatingOfferService : Service() {
         offerId = id
         // Confirmación real: la ventana quedó añadida, no solo el servicio arrancado.
         drawnOfferId = id
-        startAlert(id, seconds)
+        // El sonido dura solo lo que le queda al reloj visual de ESTA tarjeta.
+        startAlert(id, (visualExpiresAt - System.currentTimeMillis()).coerceIn(1000L, 30000L))
         // Solo aquí la barra existe de verdad: recién entonces Dart retira el
         // aviso local de respaldo. Antes de este punto la notificación sigue viva.
         FloatingOfferPlugin.completeShow(id, true)
@@ -427,7 +446,8 @@ class FloatingOfferService : Service() {
         val edit = prefs.edit()
         // Purge expired IDs; keep local preferences bounded across many offers.
         for ((key, value) in prefs.all) {
-            if (value is Long && value <= now) edit.remove(key)
+            // Se conserva un margen: Dart consulta `shown:<id>` y `user:<id>` al volver.
+            if (value is Long && value <= now - PURGE_GRACE_MS) edit.remove(key)
         }
         if (serverExpiresAtMillis > now) edit.putLong(id, serverExpiresAtMillis)
         edit.apply()
@@ -439,9 +459,19 @@ class FloatingOfferService : Service() {
         hide()
     }
 
+    // El conductor cerró la tarjeta con ✕ o deslizando. Se guarda hasta la vigencia
+    // real de la oferta; la app lo lee con offerDisplayState y no la reabre.
+    private fun markUserDismissed() {
+        val id = offerId ?: return
+        if (serverExpiresAtMillis <= System.currentTimeMillis()) return
+        getSharedPreferences(DISMISSED_PREFS, Context.MODE_PRIVATE).edit()
+            .putLong("user:$id", serverExpiresAtMillis)
+            .apply()
+    }
+
     // Una sola alerta por oferta. No suena en silencio/vibración ni con
-    // "No molestar"; se corta a los 30 s o al cerrar la tarjeta.
-    private fun startAlert(id: String, seconds: Int) {
+    // "No molestar"; se corta al terminar el reloj visual o al cerrar la tarjeta.
+    private fun startAlert(id: String, durationMillis: Long) {
         if (alertOfferId == id) return
         stopAlert()
         val audio = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
@@ -450,12 +480,14 @@ class FloatingOfferService : Service() {
         if (notifications != null &&
             notifications.currentInterruptionFilter != NotificationManager.INTERRUPTION_FILTER_ALL
         ) return
-        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return
-        alertOfferId = id
+        // Mismos atributos que usa la app al sonar la oferta (video_player: contenido
+        // de película, uso multimedia), para que se oiga igual que dentro de Express.
         val attrs = AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE)
             .build()
+        val player = buildAlertPlayer(attrs) ?: return
+        alertOfferId = id
         // Baja la música/Bluetooth del conductor mientras suena y se la
         // devuelve al terminar (antes la dejaba cortada).
         if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.O) {
@@ -466,16 +498,38 @@ class FloatingOfferService : Service() {
             runCatching { audio.requestAudioFocus(focus) }
             alertFocus = focus
         }
-        alertPlayer = runCatching {
-            MediaPlayer().apply {
-                setAudioAttributes(attrs)
-                setDataSource(this@FloatingOfferService, uri)
-                isLooping = true
-                prepare()
-                start()
+        alertPlayer = player
+        runCatching { player.start() }
+        handler.postDelayed(alertStopper, minOf(durationMillis, 30_000L))
+    }
+
+    // Sonido de Express desde los assets de Flutter; si no se puede abrir, el tono
+    // de notificación del sistema como respaldo. Devuelve un reproductor preparado.
+    private fun buildAlertPlayer(attrs: AudioAttributes): MediaPlayer? {
+        val own = MediaPlayer()
+        try {
+            own.setAudioAttributes(attrs)
+            assets.openFd(ALERT_ASSET_PATH).use { afd ->
+                own.setDataSource(afd.fileDescriptor, afd.startOffset, afd.length)
             }
-        }.getOrNull()
-        handler.postDelayed(alertStopper, minOf(seconds, 30) * 1000L)
+            own.isLooping = true
+            own.prepare()
+            return own
+        } catch (_: Exception) {
+            runCatching { own.release() }
+        }
+        val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION) ?: return null
+        val backup = MediaPlayer()
+        return try {
+            backup.setAudioAttributes(attrs)
+            backup.setDataSource(this, uri)
+            backup.isLooping = true
+            backup.prepare()
+            backup
+        } catch (_: Exception) {
+            runCatching { backup.release() }
+            null
+        }
     }
 
     private fun stopAlert() {
@@ -495,6 +549,15 @@ class FloatingOfferService : Service() {
     // El gesto sigue al dedo; al soltar, sale de pantalla o vuelve a su sitio.
     private fun flingOut(target: View, toX: Float, toY: Float) {
         stopAlert()
+        // Deslizar descarta: Dart la marca vista, pero NO rechaza precio fijo.
+        val swiped = offerId
+        if (swiped != null) {
+            markUserDismissed()
+            FloatingOfferPlugin.emitAction(
+                this, swiped, "dismiss",
+                sequential = offerSequential, service = offerService,
+            )
+        }
         target.animate().translationX(toX).translationY(toY).alpha(0f)
             .setDuration(160)
             .withEndAction { dismiss() }
@@ -530,8 +593,10 @@ class FloatingOfferService : Service() {
         refuse(id)
     }
 
+    // hide() NO recuerda un descarte: entrar a la app oculta la tarjeta y al volver
+    // a salir debe poder mostrarse otra vez con el mismo deadline. Los descartes
+    // reales (✕, deslizar, vencer, tocar) pasan por dismiss().
     private fun hide() {
-        rememberDismissal()
         removeCard()
         stopSelf()
     }
@@ -569,7 +634,11 @@ class FloatingOfferService : Service() {
             val active = activeInstance ?: return false
             if (drawnOfferId != offerId) return false
             active.handler.post {
-                if (active.offerId == offerId) active.hide()
+                if (active.offerId == offerId) {
+                    // El servidor retiró la oferta: no debe reaparecer.
+                    active.rememberDismissal()
+                    active.hide()
+                }
             }
             return true
         }
@@ -578,7 +647,10 @@ class FloatingOfferService : Service() {
         private val BLUE = Color.rgb(59, 130, 246)
         private val AMBER = Color.rgb(245, 158, 11)
         private const val DEFAULT_BANNER_SECONDS = 30
-        private const val DISMISSED_PREFS = "express_floating_offer_dismissed_v1"
+        private const val PURGE_GRACE_MS = 10L * 60L * 1000L
+        // Mismo sonido de Express que reproduce la app (assets/sounds/express_oferta.wav).
+        private const val ALERT_ASSET_PATH = "flutter_assets/assets/sounds/express_oferta.wav"
+        const val DISMISSED_PREFS = "express_floating_offer_dismissed_v1"
         const val ACTION_SHOW = "com.express.usuario1.floating_offer.SHOW"
         const val ACTION_HIDE = "com.express.usuario1.floating_offer.HIDE"
         const val EXTRA_FALLBACK_TITLE = "fallbackTitle"
@@ -605,6 +677,7 @@ class FloatingOfferService : Service() {
         const val EXTRA_ACCEPT_LABEL = "acceptLabel"
         const val EXTRA_ACTIONS = "actions"
         const val EXTRA_EXPIRES_AT = "expiresAtMillis"
+        const val EXTRA_SHARED_DEADLINE = "sharedDeadlineMillis"
         const val EXTRA_DISPLAY_DURATION = "displayDurationSeconds"
     }
 }

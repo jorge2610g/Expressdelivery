@@ -10,22 +10,57 @@ import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import io.flutter.embedding.engine.plugins.FlutterPlugin
+import io.flutter.embedding.engine.plugins.activity.ActivityAware
+import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.PluginRegistry
 import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Canal «express/floating_offers». Expone el permiso oficial de superposición
  * y arranca/detiene la tarjeta. Las acciones del conductor vuelven a Dart.
  */
-class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
+class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
+    ActivityAware, PluginRegistry.NewIntentListener {
     private var channel: MethodChannel? = null
+    // Canal aparte para los botones de la notificación de seguimiento del pasajero,
+    // así no compite con el manejador del canal de ofertas del conductor.
+    private var tripChannel: MethodChannel? = null
     private var context: Context? = null
+    private var activityBinding: ActivityPluginBinding? = null
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         context = binding.applicationContext
         channel = MethodChannel(binding.binaryMessenger, CHANNEL).also {
             it.setMethodCallHandler(this)
+        }
+        tripChannel = MethodChannel(binding.binaryMessenger, TRIP_CHANNEL).also { trip ->
+            trip.setMethodCallHandler { call, result ->
+                val ctx = context
+                if (call.method == "consumeTripAction" && ctx != null) {
+                    // Lectura única de la acción tocada en la notificación de seguimiento.
+                    // Dart debe comprobar que trip_id es el viaje del pasajero antes de ejecutar nada.
+                    val prefs = ctx.getSharedPreferences(TRIP_ACTION_PREFS, Context.MODE_PRIVATE)
+                    val action = prefs.getString("action", null)
+                    val tripId = prefs.getString("tripId", null)
+                    val at = prefs.getLong("atMillis", 0L)
+                    prefs.edit().clear().apply()
+                    val age = System.currentTimeMillis() - at
+                    if (action.isNullOrBlank() || tripId.isNullOrBlank() ||
+                        age !in 0L..TRIP_ACTION_MAX_AGE_MS
+                    ) {
+                        result.success(null)
+                    } else {
+                        val map = HashMap<String, Any?>()
+                        map["action"] = action
+                        map["tripId"] = tripId
+                        result.success(map)
+                    }
+                } else {
+                    result.notImplemented()
+                }
+            }
         }
         active = this
     }
@@ -33,8 +68,46 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
         channel?.setMethodCallHandler(null)
         channel = null
+        tripChannel?.setMethodCallHandler(null)
+        tripChannel = null
         context = null
         if (active === this) active = null
+    }
+
+    // Botones de la notificación de seguimiento del pasajero: llegan como extras
+    // `trip_action` y `trip_id` del Intent de la Activity (arranque en frío o nuevo Intent).
+    override fun onAttachedToActivity(binding: ActivityPluginBinding) {
+        attachActivity(binding)
+    }
+
+    override fun onDetachedFromActivityForConfigChanges() {
+        detachActivity()
+    }
+
+    override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
+        attachActivity(binding)
+    }
+
+    override fun onDetachedFromActivity() {
+        detachActivity()
+    }
+
+    override fun onNewIntent(intent: Intent): Boolean {
+        // false: otros oyentes de Intent siguen recibiéndolo.
+        captureTripAction(activityBinding?.activity ?: context, intent)
+        return false
+    }
+
+    private fun attachActivity(binding: ActivityPluginBinding) {
+        activityBinding?.removeOnNewIntentListener(this)
+        activityBinding = binding
+        binding.addOnNewIntentListener(this)
+        captureTripAction(binding.activity, binding.activity.intent)
+    }
+
+    private fun detachActivity() {
+        activityBinding?.removeOnNewIntentListener(this)
+        activityBinding = null
     }
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
@@ -88,6 +161,10 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     .putExtra(
                         FloatingOfferService.EXTRA_DISPLAY_DURATION,
                         (args["displayDurationSeconds"] as? Number)?.toInt() ?: 30
+                    )
+                    .putExtra(
+                        FloatingOfferService.EXTRA_SHARED_DEADLINE,
+                        (args["sharedDeadlineMillis"] as? Number)?.toLong() ?: 0L
                     )
                     .putExtra(
                         FloatingOfferService.EXTRA_EXPIRES_AT,
@@ -161,6 +238,44 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     result.success(map)
                 }
             }
+            "consumeDismissed" -> {
+                // ✕ o deslizar en la tarjeta cuando el motor de Flutter no estaba vivo.
+                // Lectura única; Dart la aplica de forma idempotente.
+                val prefs = ctx.getSharedPreferences(DISMISS_PREFS, Context.MODE_PRIVATE)
+                val raw = prefs.getStringSet("entries", null)?.toList() ?: emptyList<String>()
+                prefs.edit().clear().apply()
+                val now = System.currentTimeMillis()
+                val list = ArrayList<Map<String, Any?>>()
+                for (entry in raw) {
+                    val parts = entry.split("|")
+                    val at = parts.getOrNull(3)?.toLongOrNull() ?: continue
+                    if (parts.size < 4 || now - at !in 0L..DISMISS_MAX_AGE_MS) continue
+                    val map = HashMap<String, Any?>()
+                    map["offerId"] = parts[0]
+                    map["action"] = parts[1]
+                    map["sequential"] = parts[2] == "1"
+                    map["service"] = parts.getOrNull(4)?.takeIf { it.isNotBlank() }
+                    list.add(map)
+                }
+                result.success(list)
+            }
+            "offerDisplayState" -> {
+                // Reloj compartido: lo que le queda a la tarjeta nativa de ESTA oferta.
+                // deadlineMillis = 0 si la tarjeta nunca se mostró.
+                val offerId = call.argument<String>("offerId")
+                if (offerId.isNullOrBlank()) {
+                    result.success(null)
+                } else {
+                    val prefs = ctx.getSharedPreferences(
+                        FloatingOfferService.DISMISSED_PREFS, Context.MODE_PRIVATE
+                    )
+                    val now = System.currentTimeMillis()
+                    val map = HashMap<String, Any?>()
+                    map["deadlineMillis"] = prefs.getLong("shown:$offerId", 0L)
+                    map["dismissed"] = prefs.getLong("user:$offerId", 0L) > now
+                    result.success(map)
+                }
+            }
             "bubbleShow" -> {
                 // La burbuja es un acceso directo permanente en segundo plano, separado
                 // de la tarjeta de ofertas. Sin permiso de superposición no se muestra.
@@ -221,11 +336,16 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
 
     companion object {
         const val CHANNEL = "express/floating_offers"
+        const val TRIP_CHANNEL = "express/trip_actions"
         // Canal y título que usa el servidor para los avisos de nueva solicitud.
         private const val RIDE_OFFER_CHANNEL = "express_urgent"
         private const val RIDE_OFFER_TITLE = "Nueva solicitud disponible"
         private const val PENDING_OPEN_PREFS = "express_floating_offer_open_v1"
         private const val SHOW_CONFIRM_TIMEOUT_MS = 3000L
+        private const val TRIP_ACTION_PREFS = "express_trip_action_pending_v1"
+        private const val TRIP_ACTION_MAX_AGE_MS = 5L * 60L * 1000L
+        private const val DISMISS_PREFS = "express_floating_offer_dismissed_pending_v1"
+        private const val DISMISS_MAX_AGE_MS = 10L * 60L * 1000L
 
         @Volatile
         private var active: FloatingOfferPlugin? = null
@@ -268,8 +388,55 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
         }
 
         /**
+         * Guarda la acción de un botón de la notificación de seguimiento y avisa a
+         * Dart si su motor vive (Dart la lee con consumeTripAction). Quita los extras
+         * del Intent para que no se repitan al recrear la Activity.
+         */
+        fun captureTripAction(ctx: Context?, intent: Intent?): Boolean {
+            if (ctx == null || intent == null) return false
+            val action = intent.getStringExtra(TripTrackingNotifier.EXTRA_TRIP_ACTION)
+            val tripId = intent.getStringExtra(TripTrackingNotifier.EXTRA_TRIP_ID)
+            if (action.isNullOrBlank() && tripId.isNullOrBlank()) return false
+            intent.removeExtra(TripTrackingNotifier.EXTRA_TRIP_ACTION)
+            intent.removeExtra(TripTrackingNotifier.EXTRA_TRIP_ID)
+            // Tocar el cuerpo de la notificación (sin acción) solo abre la app.
+            if (action.isNullOrBlank() || tripId.isNullOrBlank()) return false
+            ctx.getSharedPreferences(TRIP_ACTION_PREFS, Context.MODE_PRIVATE).edit()
+                .putString("action", action)
+                .putString("tripId", tripId)
+                .putLong("atMillis", System.currentTimeMillis())
+                .apply()
+            mainHandler.post {
+                active?.tripChannel?.invokeMethod("tripActionAvailable", null)
+            }
+            return true
+        }
+
+        // ✕ / deslizar: se guarda para que Dart lo aplique al volver aunque el motor
+        // estuviera muerto cuando el conductor cerró la tarjeta.
+        private fun rememberDismissedAction(
+            context: Context,
+            offerId: String,
+            action: String,
+            sequential: Boolean,
+            service: String?,
+        ) {
+            val prefs = context.getSharedPreferences(DISMISS_PREFS, Context.MODE_PRIVATE)
+            val now = System.currentTimeMillis()
+            val entries = HashSet<String>()
+            for (raw in prefs.getStringSet("entries", null) ?: emptySet<String>()) {
+                val parts = raw.split("|")
+                val at = parts.getOrNull(3)?.toLongOrNull() ?: continue
+                if (parts[0] != offerId && now - at in 0L..DISMISS_MAX_AGE_MS) entries.add(raw)
+            }
+            entries.add("$offerId|$action|${if (sequential) 1 else 0}|$now|${service ?: ""}")
+            prefs.edit().putStringSet("entries", entries).apply()
+        }
+
+        /**
          * El conductor tocó la tarjeta. «open», «accept» y «counter» se guardan
-         * (y la app se abre); «decline» solo se avisa si el motor de Flutter vive.
+         * (y la app se abre); «decline» y «dismiss» (✕ y deslizar) se guardan en una
+         * lista aparte y además se avisan si el motor de Flutter vive.
          * Nunca viaja un monto: solo [stepIndex] (0..2) y el precio mostrado.
          */
         fun emitAction(
@@ -278,6 +445,8 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             action: String,
             stepIndex: Int = -1,
             fareAmount: String? = null,
+            sequential: Boolean = false,
+            service: String? = null,
         ) {
             if (action == "open" || action == "accept" || action == "counter") {
                 // Save the user's explicit tap before launching the Activity;
@@ -296,9 +465,17 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 // Activity startup or opening the same offer twice.
                 return
             }
+            if (action == "decline" || action == "dismiss") {
+                rememberDismissedAction(context, offerId, action, sequential, service)
+            }
             active?.channel?.invokeMethod(
                 "action",
-                mapOf("offerId" to offerId, "action" to action)
+                mapOf(
+                    "offerId" to offerId,
+                    "action" to action,
+                    "sequential" to sequential,
+                    "service" to service,
+                )
             )
         }
     }

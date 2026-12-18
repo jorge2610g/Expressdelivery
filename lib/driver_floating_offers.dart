@@ -24,14 +24,21 @@ class FloatingOfferIntent {
     this.action = 'open',
     this.stepIndex,
     this.fareAmount,
+    this.sequential,
+    this.service,
   });
 
   final String offerId;
 
-  /// 'open', 'accept', 'counter' o 'decline'.
+  /// 'open', 'accept', 'counter', 'decline' (✕) o 'dismiss' (deslizar).
   final String action;
   final int? stepIndex;
   final String? fareAmount;
+
+  /// Solo para 'decline'/'dismiss': si la tarjeta era de precio fijo uno a uno
+  /// y de qué servicio ('taxi' o 'delivery'). Null = Dart lo deduce de su caché.
+  final bool? sequential;
+  final String? service;
 
   @override
   String toString() =>
@@ -40,8 +47,37 @@ class FloatingOfferIntent {
 
 /// Acciones nativas que Dart acepta. Cualquier otra se descarta.
 const Set<String> driverFloatingKnownActions = <String>{
-  'open', 'accept', 'counter', 'decline', 'reject',
+  'open', 'accept', 'counter', 'decline', 'dismiss', 'reject',
 };
+
+/// Estado del reloj de la tarjeta nativa de una oferta. [deadline] es el fin
+/// visual que ya tenía la tarjeta (null si nunca se mostró afuera) y
+/// [dismissed] que el conductor la cerró con ✕ o deslizando.
+class FloatingOfferDisplayState {
+  const FloatingOfferDisplayState({this.deadline, this.dismissed = false});
+
+  final DateTime? deadline;
+  final bool dismissed;
+
+  /// La tarjeta ya no está vigente: fue descartada o su reloj terminó.
+  bool isOverAt(DateTime now) =>
+      dismissed || (deadline != null && !deadline!.isAfter(now));
+}
+
+/// Descartes (✕ o deslizar) que la tarjeta guardó mientras el motor no vivía.
+class FloatingOfferDismissal {
+  const FloatingOfferDismissal({
+    required this.offerId,
+    required this.action,
+    this.sequential,
+    this.service,
+  });
+
+  final String offerId;
+  final String action;
+  final bool? sequential;
+  final String? service;
+}
 
 /// Oferta abierta desde el aviso de Android. Es independiente de la ventana
 /// flotante: el ajuste del overlay no debe bloquear el detalle.
@@ -121,7 +157,34 @@ class FloatingOfferCard {
     this.counterLabels = const <String>[],
     this.acceptLabel,
     this.actions = 'open_only',
+    this.sharedDeadline,
   });
+
+  /// Deadline visual que ya llevaba la ventana de la app al pasar a segundo
+  /// plano. La tarjeta nativa lo usa tal cual en vez de calcular uno nuevo.
+  final DateTime? sharedDeadline;
+
+  FloatingOfferCard withSharedDeadline(DateTime deadline) => FloatingOfferCard(
+        offerId: offerId,
+        service: service,
+        priceLabel: priceLabel,
+        routeLabel: routeLabel,
+        expiresAt: expiresAt,
+        displayDurationSeconds: displayDurationSeconds,
+        passengerPhotoUrl: passengerPhotoUrl,
+        pickupLabel: pickupLabel,
+        destinationLabel: destinationLabel,
+        passengerChip: passengerChip,
+        dispatchStyle: dispatchStyle,
+        tripLabel: tripLabel,
+        pickupDistanceLabel: pickupDistanceLabel,
+        paymentLabel: paymentLabel,
+        fareAmount: fareAmount,
+        counterLabels: counterLabels,
+        acceptLabel: acceptLabel,
+        actions: actions,
+        sharedDeadline: deadline,
+      );
 
   final String offerId;
   final FloatingOfferService service;
@@ -176,6 +239,8 @@ class FloatingOfferCard {
         if (counterLabels.isNotEmpty) 'counterLabels': counterLabels,
         if (acceptLabel != null) 'acceptLabel': acceptLabel!,
         'actions': actions,
+        if (sharedDeadline != null)
+          'sharedDeadlineMillis': sharedDeadline!.millisecondsSinceEpoch,
       };
 }
 
@@ -213,11 +278,14 @@ class DriverFloatingOfferBridge {
       final action = args['action']?.toString() ?? '';
       if (offerId.isNotEmpty && driverFloatingKnownActions.contains(action)) {
         final rawStep = args['stepIndex'];
+        final rawSequential = args['sequential'];
         applyFloatingOfferAction(
           offerId,
           action,
           stepIndex: rawStep is num ? rawStep.toInt() : null,
           fareAmount: args['fareAmount']?.toString(),
+          sequential: rawSequential is bool ? rawSequential : null,
+          service: args['service']?.toString(),
         );
         onAction?.call(offerId, action);
       }
@@ -256,6 +324,54 @@ class DriverFloatingOfferBridge {
       );
     } catch (_) {
       return null;
+    }
+  }
+
+  /// Reloj compartido con la tarjeta nativa: deadline visual que ya tenía esa
+  /// oferta y si el conductor la descartó. Null si la tarjeta nunca se mostró
+  /// (o el canal no existe): entonces la app usa su reloj normal.
+  Future<FloatingOfferDisplayState?> offerDisplayState(String offerId) async {
+    try {
+      final raw = await _channel.invokeMethod<Object?>(
+        'offerDisplayState',
+        <String, String>{'offerId': offerId},
+      );
+      if (raw is! Map) return null;
+      final millis = raw['deadlineMillis'];
+      final deadline = millis is num && millis > 0
+          ? DateTime.fromMillisecondsSinceEpoch(millis.toInt(), isUtc: true)
+          : null;
+      final dismissed = raw['dismissed'] == true;
+      if (deadline == null && !dismissed) return null;
+      return FloatingOfferDisplayState(deadline: deadline, dismissed: dismissed);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// ✕ y deslizar guardados por la tarjeta mientras la app no estaba viva.
+  /// Lectura única; quien la use debe aplicarla de forma idempotente.
+  Future<List<FloatingOfferDismissal>> consumeDismissed() async {
+    try {
+      final raw = await _channel.invokeMethod<Object?>('consumeDismissed');
+      if (raw is! List) return const <FloatingOfferDismissal>[];
+      final out = <FloatingOfferDismissal>[];
+      for (final item in raw) {
+        if (item is! Map) continue;
+        final id = item['offerId']?.toString() ?? '';
+        final action = item['action']?.toString() ?? '';
+        if (id.isEmpty || (action != 'decline' && action != 'dismiss')) continue;
+        final seq = item['sequential'];
+        out.add(FloatingOfferDismissal(
+          offerId: id,
+          action: action,
+          sequential: seq is bool ? seq : null,
+          service: item['service']?.toString(),
+        ));
+      }
+      return out;
+    } catch (_) {
+      return const <FloatingOfferDismissal>[];
     }
   }
 
@@ -341,23 +457,29 @@ class DriverFloatingOfferBridge {
 
 /// La acción de la tarjeta devuelve el foco a la oferta junto con la acción
 /// elegida. El flujo existente valida la cuenta, el contexto de prueba, la
-/// vigencia, la autorización y el precio antes de ejecutar nada. 'decline' no
-/// abre la app: solo la tarjeta se cierra y Dart rechaza si procede.
+/// vigencia, la autorización y el precio antes de ejecutar nada. 'decline' (✕) y
+/// 'dismiss' (deslizar) no abren la app: la oferta queda vista, y solo ✕ rechaza
+/// el precio fijo.
 void applyFloatingOfferAction(
   String offerId,
   String action, {
   int? stepIndex,
   String? fareAmount,
+  bool? sequential,
+  String? service,
 }) {
   if (action == 'open' ||
       action == 'accept' ||
       action == 'counter' ||
-      action == 'decline') {
+      action == 'decline' ||
+      action == 'dismiss') {
     driverFloatingOfferIntent.value = FloatingOfferIntent(
       offerId: offerId,
       action: action,
       stepIndex: stepIndex,
       fareAmount: fareAmount,
+      sequential: sequential,
+      service: service,
     );
     driverFloatingOfferFocus.value = offerId;
   }

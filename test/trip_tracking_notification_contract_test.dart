@@ -43,7 +43,7 @@ void main() {
     expect(notifier, isNot(contains('okhttp')));
   });
 
-  test('las acciones solo abren Express con trip_action', () {
+  test('las acciones abren Express con trip_action y trip_id', () {
     for (final action in ['contact', 'share', 'sos', 'coming', 'rate']) {
       expect(notifier, contains('"$action"'));
     }

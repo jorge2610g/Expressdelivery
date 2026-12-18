@@ -9,13 +9,13 @@ void main() {
     expect(src, contains('const int _driverBiddingPopupSeconds = 30;'));
     expect(src, contains('Duration(seconds: _driverBiddingPopupSeconds)'));
     expect(src,
-        contains('startExpressAlertSound(durationSeconds: sequentialDispatch ? 15 : 30);'));
+        contains('startExpressAlertSound(durationSeconds: popupSeconds);'));
   });
 
   test('la ventana de envíos y pedidos dura 15 segundos, no 30', () {
     expect(src, contains('const int _driverOfferPopupSeconds = 15;'));
     expect(src, contains('Duration(seconds: _driverOfferPopupSeconds)'));
-    expect(src, contains('driverDeliveryPopupRemaining = automatic ? _driverOfferPopupSeconds : 0;'));
+    expect(src, contains('driverDeliveryPopupRemaining = automatic ? deliverySeconds : 0;'));
     expect(src, contains('windowDeadline: driverRequestPopupExpiresAt'));
   });
 }
