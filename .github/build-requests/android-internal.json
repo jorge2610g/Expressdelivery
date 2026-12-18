@@ -1,5 +1,5 @@
 {
-  "version_name": "1.6.13",
-  "build_number": 202,
-  "changelog": "Express 1.6.13 build 202 para Prueba interna. Una sola app para pasajeros y conductores. Mejoras en inicio, mapa, sincronización GPS, solicitudes, chat y anuncios. Incluye correcciones en calificaciones y registro de notificaciones. QA manual en Android pendiente."
+  "version_name": "1.6.14",
+  "build_number": 203,
+  "changelog": "Express 1.6.14 build 203 para Prueba interna. Nuevo: con la app cerrada, la oferta al conductor llega como tarjeta abajo con Aceptar y Pedir más (en precio fijo, solo Aceptar). El pasajero ve el seguimiento del conductor en una notificación fija que se actualiza sola (se acerca, esperando, en viaje, llegó). El seguimiento empieza a funcionar cuando se active en el servidor. QA manual en Android pendiente."
 }
