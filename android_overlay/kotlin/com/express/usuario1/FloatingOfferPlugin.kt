@@ -64,6 +64,27 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                     .putExtra(FloatingOfferService.EXTRA_PRICE, args["priceLabel"] as? String)
                     .putExtra(FloatingOfferService.EXTRA_ROUTE, args["routeLabel"] as? String)
                     .putExtra(FloatingOfferService.EXTRA_PASSENGER_PHOTO, args["passengerPhotoUrl"] as? String)
+                    .putExtra(FloatingOfferService.EXTRA_PICKUP_LABEL, args["pickupLabel"] as? String)
+                    .putExtra(FloatingOfferService.EXTRA_DESTINATION_LABEL, args["destinationLabel"] as? String)
+                    .putExtra(FloatingOfferService.EXTRA_PASSENGER_CHIP, args["passengerChip"] as? String)
+                    .putExtra(FloatingOfferService.EXTRA_DISPATCH_STYLE, args["dispatchStyle"] as? String)
+                    .putExtra(FloatingOfferService.EXTRA_TRIP_LABEL, args["tripLabel"] as? String)
+                    .putExtra(
+                        FloatingOfferService.EXTRA_PICKUP_DISTANCE_LABEL,
+                        args["pickupDistanceLabel"] as? String
+                    )
+                    .putExtra(FloatingOfferService.EXTRA_PAYMENT_LABEL, args["paymentLabel"] as? String)
+                    .putExtra(FloatingOfferService.EXTRA_FARE_AMOUNT, args["fareAmount"] as? String)
+                    .putExtra(
+                        FloatingOfferService.EXTRA_COUNTER_LABELS,
+                        ArrayList<String>(
+                            (args["counterLabels"] as? List<*>)
+                                ?.mapNotNull { it as? String }
+                                ?: emptyList<String>()
+                        )
+                    )
+                    .putExtra(FloatingOfferService.EXTRA_ACCEPT_LABEL, args["acceptLabel"] as? String)
+                    .putExtra(FloatingOfferService.EXTRA_ACTIONS, args["actions"] as? String)
                     .putExtra(
                         FloatingOfferService.EXTRA_DISPLAY_DURATION,
                         (args["displayDurationSeconds"] as? Number)?.toInt() ?: 30
@@ -111,9 +132,34 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
                 val prefs = ctx.getSharedPreferences(PENDING_OPEN_PREFS, Context.MODE_PRIVATE)
                 val id = prefs.getString("offerId", null)
                 val clickedAt = prefs.getLong("clickedAtMillis", 0L)
-                prefs.edit().remove("offerId").remove("clickedAtMillis").apply()
+                prefs.edit().remove("offerId").remove("action").remove("stepIndex")
+                    .remove("fareAmount").remove("clickedAtMillis").apply()
                 val age = System.currentTimeMillis() - clickedAt
                 result.success(if (!id.isNullOrBlank() && age in 0L..120000L) id else null)
+            }
+            "consumePendingAction" -> {
+                // Como consumePendingOpen, pero con la acción elegida en la tarjeta
+                // (open/accept/counter). Nunca lleva montos: solo stepIndex y el
+                // precio que el conductor vio, para que Dart detecte cambios.
+                val prefs = ctx.getSharedPreferences(PENDING_OPEN_PREFS, Context.MODE_PRIVATE)
+                val id = prefs.getString("offerId", null)
+                val action = prefs.getString("action", null) ?: "open"
+                val stepIndex = prefs.getInt("stepIndex", -1)
+                val fareAmount = prefs.getString("fareAmount", null)
+                val clickedAt = prefs.getLong("clickedAtMillis", 0L)
+                prefs.edit().remove("offerId").remove("action").remove("stepIndex")
+                    .remove("fareAmount").remove("clickedAtMillis").apply()
+                val age = System.currentTimeMillis() - clickedAt
+                if (id.isNullOrBlank() || age !in 0L..120000L) {
+                    result.success(null)
+                } else {
+                    val map = HashMap<String, Any?>()
+                    map["offerId"] = id
+                    map["action"] = action
+                    map["stepIndex"] = if (stepIndex >= 0) stepIndex else null
+                    map["fareAmount"] = fareAmount
+                    result.success(map)
+                }
             }
             "bubbleShow" -> {
                 // La burbuja es un acceso directo permanente en segundo plano, separado
@@ -221,15 +267,30 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler {
             return cancelled
         }
 
-        fun emitAction(context: Context, offerId: String, action: String) {
-            if (action == "open") {
+        /**
+         * El conductor tocó la tarjeta. «open», «accept» y «counter» se guardan
+         * (y la app se abre); «decline» solo se avisa si el motor de Flutter vive.
+         * Nunca viaja un monto: solo [stepIndex] (0..2) y el precio mostrado.
+         */
+        fun emitAction(
+            context: Context,
+            offerId: String,
+            action: String,
+            stepIndex: Int = -1,
+            fareAmount: String? = null,
+        ) {
+            if (action == "open" || action == "accept" || action == "counter") {
                 // Save the user's explicit tap before launching the Activity;
                 // MethodChannel delivery alone is lost after a cold start.
-                context.getSharedPreferences(PENDING_OPEN_PREFS, Context.MODE_PRIVATE)
+                val edit = context.getSharedPreferences(PENDING_OPEN_PREFS, Context.MODE_PRIVATE)
                     .edit()
                     .putString("offerId", offerId)
+                    .putString("action", action)
+                    .putInt("stepIndex", stepIndex)
                     .putLong("clickedAtMillis", System.currentTimeMillis())
-                    .apply()
+                if (fareAmount != null) edit.putString("fareAmount", fareAmount)
+                else edit.remove("fareAmount")
+                edit.apply()
                 // The main Activity reads this once after its Flutter driver
                 // screen is ready. Avoid racing an in-memory callback against
                 // Activity startup or opening the same offer twice.

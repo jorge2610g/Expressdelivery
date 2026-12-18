@@ -33,15 +33,15 @@ void main() {
     expect(File('android_overlay/res/layout/express_floating_offer.xml').existsSync(), isTrue);
   });
 
-  test('compact overlay opens original popup, never accepts or rejects outside the app', () {
+  test('bottom card reports taps to Dart and never calls the server', () {
     final xml = File('android_overlay/res/layout/express_floating_offer.xml')
         .readAsStringSync();
     final native = File('android_overlay/kotlin/com/express/usuario1/FloatingOfferService.kt')
         .readAsStringSync();
-    expect(xml, contains('offer_progress'));
     expect(xml, contains('offer_remaining'));
-    expect(xml, isNot(contains('offer_accept')));
-    expect(xml, isNot(contains('offer_reject')));
+    // Los botones solo avisan a Dart (accept/counter/decline); nunca hay llamada al servidor.
+    expect(xml, contains('offer_primary_button'));
+    expect(xml, contains('offer_decline_button'));
     expect(native, contains('emitAction(this, id, "open")'));
     expect(native, contains('handler.postDelayed(this, 250L)'));
     expect(native, contains('expiresAt - System.currentTimeMillis()'));
@@ -95,5 +95,16 @@ void main() {
     expect(hideCall, -1, reason: 'show() must not call hide(), which stops the service');
     expect(service.contains('removeCard()'), isTrue);
     expect(service.contains('catch (_: RuntimeException)'), isTrue);
+  });
+
+  test('card actions reuse the in-app button functions after revalidating price', () {
+    final flutter = File('lib/video_style_home.dart').readAsStringSync();
+    expect(flutter, contains('_runFloatingOfferAction(target.item, intent)'));
+    expect(flutter, contains('await _acceptRideAtPassengerFare(row);'));
+    expect(flutter, contains('await _quickOfferRide(row, fresh + rules.steps[index]);'));
+    expect(flutter, contains('El precio cambió, revisa la oferta.'));
+    expect(flutter, contains("source: 'driver_floating_offer_open'"));
+    expect(flutter, contains("'FLOATING_OFFER_ACTION_SENT'"));
+    expect(flutter, contains('declineFixedDispatch(id)'));
   });
 }

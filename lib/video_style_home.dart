@@ -9366,6 +9366,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
   String? _pendingFloatingFocusId;
   DateTime? _pendingFloatingFocusAt;
   bool _pendingFocusFromNotification = false;
+  // Acción elegida en la tarjeta nativa (null = abrir el detalle como siempre).
+  FloatingOfferIntent? _pendingFloatingIntent;
 
   bool _floatingAdminEnabled = false;
   // Error de consulta distinto de "deshabilitado": no se cachea y el modal lo dice.
@@ -9407,6 +9409,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
       deliveries: data.deliveries,
       now: DateTime.now().toUtc(),
       formatPrice: (amount, currency) => _rideMoney(amount, currency),
+      pickupDistanceKmOf: (row) => _pickupDistanceKm(
+        current,
+        asDouble(row['pickup_latitude']),
+        asDouble(row['pickup_longitude']),
+      ),
+      paymentLabel: _paymentLabel,
     );
   }
 
@@ -9545,22 +9553,60 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final id = driverFloatingOfferFocus.value;
     if (id == null || !mounted) return;
     driverFloatingOfferFocus.value = null;
+    final rawIntent = driverFloatingOfferIntent.value;
+    driverFloatingOfferIntent.value = null;
+    final intent = rawIntent != null && rawIntent.offerId == id
+        ? rawIntent
+        : FloatingOfferIntent(offerId: id);
+    if (intent.action == 'decline') {
+      // ✕ de la tarjeta: no abre la app; la tarjeta ya se cerró sola.
+      _declineFloatingOffer(id);
+      return;
+    }
     unawaited(_floatingOffers.close());
     // Android sends Accept before bringing its Activity to the foreground.
     // Keep the action only in this mounted driver's State, never globally.
     _pendingFloatingFocusId = id;
     _pendingFloatingFocusAt = DateTime.now().toUtc();
     _pendingFocusFromNotification = false;
+    _pendingFloatingIntent = intent;
     if (_appInForeground) _consumePendingFloatingFocus();
   }
 
   /// Tocar el aviso de Android abre el detalle directamente. La ventana
   /// flotante es opcional y su ajuste no bloquea esta apertura; la oferta
   /// igual se revalida en el servidor antes de mostrarse.
+  /// ✕ de la tarjeta nativa. Mismo efecto que el ✕ de la ventana de la app:
+  /// precio fijo uno a uno pasa al siguiente conductor; ofertado no escribe nada.
+  void _declineFloatingOffer(String id) {
+    final rides = cachedData?.rides ?? const <Map<String, dynamic>>[];
+    Map<String, dynamic>? ride;
+    for (final row in rides) {
+      if (row['id']?.toString() == id) {
+        ride = row;
+        break;
+      }
+    }
+    unawaited(AppErrorReporter.event(
+      'FLOATING_OFFER_ACTION_SENT',
+      source: 'driver_floating_offer_open',
+      screen: 'driver_home',
+      context: {'action': 'decline'},
+    ));
+    if (ride != null && ride['dispatch_style'] == 'sequential') {
+      unawaited(widget.service
+          .declineFixedDispatch(id)
+          .catchError((Object _) {}));
+      _dropUnavailableRide(id);
+    }
+    if (!_appInForeground) unawaited(_syncFloatingOffer());
+  }
+
   void _onNotificationOfferFocus() {
     final id = driverNotificationOfferFocus.value;
     if (id == null || !mounted) return;
     driverNotificationOfferFocus.value = null;
+    _pendingFloatingIntent = null;
     _pendingFloatingFocusId = id;
     _pendingFloatingFocusAt = DateTime.now().toUtc();
     _pendingFocusFromNotification = true;
@@ -9575,14 +9621,17 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final id = _pendingFloatingFocusId;
     final at = _pendingFloatingFocusAt;
     final fromNotification = _pendingFocusFromNotification;
+    final intent = _pendingFloatingIntent;
     _pendingFloatingFocusId = null;
     _pendingFloatingFocusAt = null;
     _pendingFocusFromNotification = false;
+    _pendingFloatingIntent = null;
     if (id == null || at == null ||
         !driverFloatingActionIsRecent(at, DateTime.now().toUtc())) return;
     unawaited(_revalidateFloatingOfferFocus(
       id,
       fromNotification: fromNotification,
+      intent: intent,
     ));
   }
 
@@ -9594,10 +9643,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
     // Consume native intent independently of expensive Supabase initialization.
     // The offer itself is not opened until cachedData is ready and a fresh
     // authorized, unexpired row has been fetched from the backend.
-    final id = await _floatingOffers.bridge.consumePendingOpen();
+    final pending = await _floatingOffers.bridge.consumePendingAction();
+    final id = pending?.offerId;
     if (!mounted || id == null || id.isEmpty) return;
     _pendingFloatingFocusId = id;
     _pendingFloatingFocusAt = DateTime.now().toUtc();
+    _pendingFloatingIntent = pending;
     unawaited(AppErrorReporter.event(
       'FLOATING_OFFER_TAP_RECOVERED',
       source: 'driver_floating_offer_open',
@@ -9623,9 +9674,60 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
   }
 
+  /// Ejecuta aceptar/contraofertar elegido en la tarjeta con las MISMAS
+  /// funciones de los botones de la ventana. El servidor sigue validando saldo,
+  /// verificación y turno. Devuelve false si debe abrirse el detalle en su lugar
+  /// (precio cambiado, contraoferta no permitida o índice inválido).
+  Future<bool> _runFloatingOfferAction(
+    Map<String, dynamic> row,
+    FloatingOfferIntent intent,
+  ) async {
+    if (driverOfferPendingRideId != null) return false;
+    final fresh = asDouble(row['proposed_fare']);
+    final shown = asDouble(intent.fareAmount);
+    if (fresh == null || shown == null || (fresh - shown).abs() > 0.0001) {
+      if (mounted && _appInForeground) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(content: Text('El precio cambió, revisa la oferta.')),
+        );
+      }
+      return false;
+    }
+    if (intent.action == 'accept') {
+      unawaited(AppErrorReporter.event(
+        'FLOATING_OFFER_ACTION_SENT',
+        source: 'driver_floating_offer_open',
+        screen: 'driver_home',
+        context: {'action': 'accept'},
+      ));
+      await _acceptRideAtPassengerFare(row);
+      return true;
+    }
+    if (intent.action == 'counter') {
+      final rules = driverCounterOfferRules(row);
+      final index = intent.stepIndex;
+      if (!rules.allowed ||
+          index == null ||
+          index < 0 ||
+          index >= rules.steps.length) {
+        return false;
+      }
+      unawaited(AppErrorReporter.event(
+        'FLOATING_OFFER_ACTION_SENT',
+        source: 'driver_floating_offer_open',
+        screen: 'driver_home',
+        context: {'action': 'counter', 'step_index': index},
+      ));
+      await _quickOfferRide(row, fresh + rules.steps[index]);
+      return true;
+    }
+    return false;
+  }
+
   Future<void> _revalidateFloatingOfferFocus(
     String id, {
     bool fromNotification = false,
+    FloatingOfferIntent? intent,
   }) async {
     final account = widget.service.userId;
     if (!mounted || !_appInForeground ||
@@ -9633,12 +9735,18 @@ class _DriverMapHomeState extends State<DriverMapHome>
       _reportFloatingOfferBlock('not_foreground_or_wrong_account');
       return;
     }
+    // Aceptar/aumentar desde la tarjeta cuando la ventana ya muestra esa misma
+    // oferta: la acción se ejecuta igual (no se pierde el toque).
+    final samePopupAction = driverRequestPopupId == id &&
+        intent != null &&
+        (intent.action == 'accept' || intent.action == 'counter');
     var data = cachedData;
     if (data == null ||
         data.profile['online_status'] != 'online' ||
         data.profile['approval_status'] != 'approved' ||
         data.activeTrip != null || data.activeDelivery != null ||
-        driverRequestPopupId != null || driverDeliveryPopupId != null) {
+        (driverRequestPopupId != null && !samePopupAction) ||
+        driverDeliveryPopupId != null) {
       // Si el popup ya muestra esta misma oferta (llegó sola por tiempo real),
       // el toque solo la enfoca: no es un bloqueo ni debe mostrar error.
       if (driverRequestPopupId != id) {
@@ -9730,6 +9838,14 @@ class _DriverMapHomeState extends State<DriverMapHome>
           _reportFloatingOfferBlock('taxi_or_parcel_not_authorized');
           return;
         }
+        if (intent != null &&
+            (intent.action == 'accept' || intent.action == 'counter') &&
+            await _runFloatingOfferAction(target.item, intent)) {
+          return;
+        }
+        if (!mounted) return;
+        // La ventana de esta oferta ya está abierta: no se vuelve a abrir.
+        if (samePopupAction && driverRequestPopupId == id) return;
         _openRequestFromList(target.item);
         if (driverRequestPopupId != id) {
           _reportFloatingOfferBlock('taxi_popup_not_presented');
@@ -14305,6 +14421,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     driverNotificationOfferFocus.value = null;
     _pendingFloatingFocusId = null;
     _pendingFloatingFocusAt = null;
+    _pendingFloatingIntent = null;
     driverFloatingOfferFocus.value = null;
     unawaited(_floatingOffers.close());
     _floatingOffers.bridge.dispose();
@@ -15425,17 +15542,14 @@ class _DriverRequestPopup extends StatelessWidget {
     final fare = asDouble(ride['proposed_fare']) ?? 0;
     final rainExtra = asDouble(ride['rain_surcharge']) ?? 0;
     // Cupón con precio fijo: el conductor solo acepta o rechaza, sin ofertas.
-    final couponDiscount = asDouble(ride['benefit_discount_amount']) ?? 0;
-    final sequentialFixed = ride['dispatch_style'] == 'sequential';
-    final fixedCoupon =
-        ride['pricing_mode'] == 'fixed' && couponDiscount > 0;
+    // Las mismas reglas que la tarjeta nativa (driverCounterOfferRules).
     // Cupón del 100 %: el servidor deja el descuento en 0 y la tarifa completa;
     // el pasajero no paga y Express acredita todo al conductor.
-    final couponFree = ride['pricing_mode'] == 'fixed' &&
-        couponDiscount <= 0 &&
-        fare > 0 &&
-        (ride['benefit_user_coupon_id'] != null ||
-            ride['benefit_coupon_program_id'] != null);
+    final counterRules = driverCounterOfferRules(ride);
+    final sequentialFixed = counterRules.sequentialFixed;
+    final fixedCoupon = counterRules.fixedCoupon;
+    final couponFree = counterRules.couponFree;
+    final couponDiscount = asDouble(ride['benefit_discount_amount']) ?? 0;
     final tripKm = asDouble(ride['route_distance_km']);
     final category = ride['service_mode'] == 'parcel' ? 'Envíos'
         : _rideCategoryLabel(ride['category']?.toString());
@@ -15448,13 +15562,7 @@ class _DriverRequestPopup extends StatelessWidget {
     final dark = _riderHomeDark(context);
     final panel = dark ? const Color(0xFF161616) : Colors.white;
     final soft = dark ? const Color(0xFF232323) : const Color(0xFFF5F7FA);
-    final backendSteps = ride['quick_offer_steps'];
-    final fallback = ride['currency']?.toString().toUpperCase() == 'CLP'
-        ? <num>[250, 500, 750]
-        : <num>[1, 2, 3];
-    final steps = backendSteps is List && backendSteps.length == 3
-        ? backendSteps.map((v) => asDouble(v) ?? 0).toList()
-        : fallback.map((v) => v.toDouble()).toList();
+    final steps = counterRules.steps;
 
     // Pasajero visible antes de aceptar u ofertar. Restaurante/marketplace no lo muestra.
     final passenger = ride['marketplace_order_id'] == null &&

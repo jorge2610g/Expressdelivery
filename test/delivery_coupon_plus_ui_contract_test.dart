@@ -102,7 +102,10 @@ void giftCouponClaimContract() {
 
   test('el conductor ve el aviso de viaje gratis antes de aceptar', () {
     final src = File('lib/video_style_home.dart').readAsStringSync();
-    expect(src, contains('final couponFree = ride[\'pricing_mode\'] == \'fixed\''));
+    // La regla del cupón gratis vive ahora en una función pura compartida con la tarjeta nativa.
+    final rules = File('lib/driver_floating_offer_data.dart').readAsStringSync();
+    expect(rules, contains('final couponFree = ride[\'pricing_mode\'] == \'fixed\''));
+    expect(src, contains('final couponFree = counterRules.couponFree;'));
     expect(src, contains("'EXPRESS TE PAGA'"));
     expect(src, contains("'VIAJE GRATIS'"));
     expect(src, contains('free-coupon-offer-line'));

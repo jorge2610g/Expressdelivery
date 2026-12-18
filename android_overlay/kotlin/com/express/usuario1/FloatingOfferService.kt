@@ -23,14 +23,14 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
-import android.widget.ProgressBar
 import android.widget.TextView
 import kotlin.math.abs
 
 /**
- * Preview-only of a currently authorized Taxi/Envíos offer. This component
- * never submits bids, accepts or rejects rides. Tap opens the original offer
- * popup in Flutter, which rechecks account, channel and expiry on the server.
+ * Tarjeta inferior de una oferta Taxi/Envíos ya autorizada. Este componente
+ * NUNCA llama al servidor: Aceptar, «+ Bs N» y ✕ solo avisan a Dart, que ejecuta
+ * las mismas funciones del botón dentro de la app tras revalidar cuenta, canal,
+ * vigencia y precio en el servidor. Tocar el resto de la tarjeta abre el detalle.
  * Permission is always user-controlled; no bypass of Android restricted settings.
  */
 class FloatingOfferService : Service() {
@@ -61,34 +61,16 @@ class FloatingOfferService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun loadPassengerPhoto(target: android.widget.ImageView, url: String?) {
-        if (url.isNullOrBlank() || !url.startsWith("https://")) return
-        target.clipToOutline = true
-        target.outlineProvider = object : android.view.ViewOutlineProvider() {
-            override fun getOutline(view: View, outline: android.graphics.Outline) {
-                outline.setOval(0, 0, view.width, view.height)
-            }
-        }
-        Thread {
-            val bitmap = try {
-                val connection = java.net.URL(url).openConnection() as java.net.HttpURLConnection
-                connection.connectTimeout = 4000
-                connection.readTimeout = 4000
-                connection.inputStream.use { android.graphics.BitmapFactory.decodeStream(it) }
-            } catch (e: Exception) {
-                null
-            }
-            if (bitmap != null) {
-                Handler(Looper.getMainLooper()).post {
-                    target.setImageBitmap(bitmap)
-                    target.visibility = View.VISIBLE
-                }
-            }
-        }.start()
-    }
-
     private fun dp(value: Int): Int =
         (resources.displayMetrics.density * value + 0.5f).toInt()
+
+    // Fondo redondeado con borde opcional (sin drawables XML: el script no los copia).
+    private fun box(fill: Int, radiusDp: Int, stroke: Int?, strokeDp: Int): GradientDrawable =
+        GradientDrawable().apply {
+            setColor(fill)
+            cornerRadius = dp(radiusDp).toFloat()
+            if (stroke != null && strokeDp > 0) setStroke(dp(strokeDp), stroke)
+        }
 
     private fun show(intent: Intent) {
         val incoming = intent.getStringExtra(EXTRA_OFFER_ID)?.takeIf { it.isNotBlank() }
@@ -119,45 +101,104 @@ class FloatingOfferService : Service() {
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         val view = LayoutInflater.from(this).inflate(R.layout.express_floating_offer, null)
         val header = view.findViewById<View>(R.id.offer_card_root)
-        // Fondo oscuro translúcido como el aviso del sistema, esquinas de 22 dp.
-        header.background = GradientDrawable().apply {
-            setColor(Color.argb(240, 16, 22, 32))
-            cornerRadius = dp(22).toFloat()
-            setStroke(dp(1), Color.argb(20, 255, 255, 255))
-        }
+        // Fondo #141A24, esquinas de 26 dp y borde blanco al 8 %. Se pinta aquí porque
+        // el script del overlay no copia drawables.
+        header.background = box(Color.rgb(20, 26, 36), 26, Color.argb(20, 255, 255, 255), 1)
         header.clipToOutline = true
+        view.findViewById<View>(R.id.offer_handle).background =
+            box(Color.argb(90, 148, 163, 184), 2, null, 0)
+
         val service = intent.getStringExtra(EXTRA_SERVICE)
+        val sequential = intent.getStringExtra(EXTRA_DISPATCH_STYLE) == "sequential"
         view.findViewById<TextView>(R.id.offer_title).text =
-            when (service) {
-                "taxi" -> "Express · Nuevo viaje"
-                "delivery" -> "Express · Nuevo envío"
-                else -> "Express · Nueva solicitud"
+            when {
+                sequential -> "Viaje para ti"
+                service == "taxi" -> "Nuevo viaje"
+                service == "delivery" -> "Nuevo envío"
+                else -> "Nueva solicitud"
             }
         // El precio es el mismo texto que la oferta dentro de la app.
         val price = intent.getStringExtra(EXTRA_PRICE)
             ?.takeIf { it.isNotBlank() && it != "Precio no disponible" }
-        val kind = if (service == "delivery") "envío" else "viaje"
-        view.findViewById<TextView>(R.id.offer_price).text =
-            if (price != null) "Solicitud de $kind: $price" else "Solicitud de $kind"
-        view.findViewById<TextView>(R.id.offer_route).text =
-            intent.getStringExtra(EXTRA_ROUTE) ?: "Toca para ver los detalles"
+        view.findViewById<TextView>(R.id.offer_price).text = price ?: "—"
+        val priceColor = if (sequential) AMBER else BLUE
+        view.findViewById<View>(R.id.offer_price_box).background =
+            box(Color.TRANSPARENT, 14, priceColor, 2)
         // Logo oficial de Express en cuadro blanco redondeado.
         view.findViewById<android.widget.ImageView>(R.id.offer_service_icon).apply {
             setImageResource(R.drawable.ic_express_notification_large)
-            background = GradientDrawable().apply {
-                setColor(Color.WHITE)
-                cornerRadius = dp(13).toFloat()
-            }
+            background = box(Color.WHITE, 7, null, 0)
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
             clipToOutline = true
         }
-        // Foto del pasajero: solo https, en segundo plano; si falla, no se muestra.
-        loadPassengerPhoto(
-            view.findViewById(R.id.offer_passenger_photo),
-            intent.getStringExtra(EXTRA_PASSENGER_PHOTO),
-        )
+        // Chip «TAXI · ★ 4,9 MARÍA» (o «PRECIO FIJO · …» en ámbar). Sin texto, oculto.
+        view.findViewById<TextView>(R.id.offer_chip).apply {
+            val chip = intent.getStringExtra(EXTRA_PASSENGER_CHIP)?.trim()
+            if (chip.isNullOrEmpty()) {
+                visibility = View.GONE
+            } else {
+                text = chip
+                setTextColor(if (sequential) AMBER else Color.rgb(147, 197, 253))
+                background = box(Color.TRANSPARENT, 10, priceColor, 1)
+                visibility = View.VISIBLE
+            }
+        }
 
-        // The overlay only opens the original in-app offer. It never accepts.
+        // Ruta A / B. Sin campos propios se parte «A → B» del texto de ruta antiguo.
+        val routeParts = (intent.getStringExtra(EXTRA_ROUTE) ?: "").split(" → ", limit = 2)
+        val pickupText = intent.getStringExtra(EXTRA_PICKUP_LABEL)?.takeIf { it.isNotBlank() }
+            ?: routeParts.firstOrNull()?.takeIf { it.isNotBlank() }
+            ?: "Toca para ver los detalles"
+        val destinationText = intent.getStringExtra(EXTRA_DESTINATION_LABEL)
+            ?.takeIf { it.isNotBlank() }
+            ?: routeParts.getOrNull(1)?.takeIf { it.isNotBlank() }
+        view.findViewById<View>(R.id.offer_route_box).background =
+            box(PANEL, 16, null, 0)
+        view.findViewById<TextView>(R.id.offer_route_a).text = "A · $pickupText"
+        view.findViewById<TextView>(R.id.offer_route_b).apply {
+            if (destinationText == null) {
+                visibility = View.GONE
+            } else {
+                text = "B · $destinationText"
+                visibility = View.VISIBLE
+            }
+        }
+
+        // Tres casillas: VIAJE · A RECOGER · PAGO. «—» si falta el dato; si faltan las tres, fila oculta.
+        val tripText = intent.getStringExtra(EXTRA_TRIP_LABEL)?.takeIf { it.isNotBlank() }
+        val pickupDistanceText =
+            intent.getStringExtra(EXTRA_PICKUP_DISTANCE_LABEL)?.takeIf { it.isNotBlank() }
+        val paymentText = intent.getStringExtra(EXTRA_PAYMENT_LABEL)?.takeIf { it.isNotBlank() }
+        view.findViewById<View>(R.id.offer_tiles).visibility =
+            if (tripText == null && pickupDistanceText == null && paymentText == null)
+                View.GONE else View.VISIBLE
+        for (tile in intArrayOf(R.id.offer_tile_trip, R.id.offer_tile_pickup, R.id.offer_tile_pay)) {
+            view.findViewById<View>(tile).background = box(PANEL, 14, null, 0)
+        }
+        view.findViewById<TextView>(R.id.offer_tile_trip_value).text = tripText ?: "—"
+        view.findViewById<TextView>(R.id.offer_tile_pickup_value).text = pickupDistanceText ?: "—"
+        view.findViewById<TextView>(R.id.offer_tile_pay_value).text = paymentText ?: "—"
+
+        // Acciones desde la tarjeta solo si el emisor las marcó «full» y mandó el precio
+        // mostrado (Dart lo compara con el precio fresco). Cualquier otro caso solo abre.
+        val fareAmount = intent.getStringExtra(EXTRA_FARE_AMOUNT)?.takeIf { it.isNotBlank() }
+        val full = intent.getStringExtra(EXTRA_ACTIONS) == "full" && fareAmount != null
+        val counterLabels = intent.getStringArrayListExtra(EXTRA_COUNTER_LABELS)
+            ?.filter { it.isNotBlank() }
+            ?.take(3)
+            ?: emptyList<String>()
+
+        // The overlay only reports the tap. Dart revalidates and executes it.
+        fun act(action: String, stepIndex: Int = -1) {
+            FloatingOfferPlugin.emitAction(
+                this, id, action,
+                stepIndex = stepIndex,
+                fareAmount = if (action == "accept" || action == "counter") fareAmount else null,
+            )
+            // The native overlay must disappear as soon as Express opens.
+            dismiss()
+            openApp()
+        }
         val openOffer = View.OnClickListener {
             FloatingOfferPlugin.emitAction(this, id, "open")
             // The native overlay must disappear as soon as Express opens.
@@ -165,9 +206,46 @@ class FloatingOfferService : Service() {
             openApp()
         }
         header.setOnClickListener(openOffer)
-        view.findViewById<View>(R.id.offer_close).setOnClickListener { dismiss() }
 
-        // Left, right or upward swipe dismisses the WHOLE overlay. Short taps
+        val counterSection = view.findViewById<View>(R.id.offer_counter_section)
+        val counterIds = intArrayOf(R.id.offer_counter_0, R.id.offer_counter_1, R.id.offer_counter_2)
+        if (full && counterLabels.isNotEmpty()) {
+            counterSection.visibility = View.VISIBLE
+            for ((index, buttonId) in counterIds.withIndex()) {
+                val button = view.findViewById<TextView>(buttonId)
+                if (index >= counterLabels.size) {
+                    button.visibility = View.GONE
+                    continue
+                }
+                button.text = counterLabels[index]
+                button.background = box(Color.TRANSPARENT, 14, Color.argb(60, 255, 255, 255), 1)
+                button.setOnClickListener { act("counter", index) }
+            }
+        } else {
+            counterSection.visibility = View.GONE
+        }
+
+        val primary = view.findViewById<TextView>(R.id.offer_primary_button)
+        primary.background = box(Color.rgb(22, 163, 74), 18, null, 0)
+        if (full) {
+            primary.text = intent.getStringExtra(EXTRA_ACCEPT_LABEL)?.takeIf { it.isNotBlank() }
+                ?: if (price != null) "ACEPTAR · $price" else "ACEPTAR"
+            primary.setOnClickListener { act("accept") }
+        } else {
+            primary.text = "VER OFERTA"
+            primary.setOnClickListener(openOffer)
+        }
+
+        // ✕ rechaza: cierra la tarjeta y avisa a Dart (si la app sigue viva) sin abrirla.
+        view.findViewById<View>(R.id.offer_decline_button).apply {
+            background = box(Color.argb(38, 180, 35, 24), 18, Color.rgb(180, 35, 24), 2)
+            setOnClickListener {
+                FloatingOfferPlugin.emitAction(this@FloatingOfferService, id, "decline")
+                dismiss()
+            }
+        }
+
+        // Left, right or downward swipe dismisses the WHOLE overlay. Short taps
         // open the native Express task and its existing offer popup.
         var downX = 0f
         var downY = 0f
@@ -184,13 +262,13 @@ class FloatingOfferService : Service() {
                     val dx = event.rawX - downX
                     val dy = event.rawY - downY
                     if (!dragging && (abs(dx) > dp(8) || abs(dy) > dp(8))) dragging = true
-                    // Sigue el dedo en horizontal o hacia arriba, con desvanecimiento.
+                    // Sigue el dedo en horizontal o hacia abajo, con desvanecimiento.
                     if (dragging && abs(dx) >= abs(dy)) {
                         view.translationX = dx
                         view.alpha = (1f - abs(dx) / (view.width * 1.2f)).coerceIn(0.4f, 1f)
-                    } else if (dragging && dy < 0f) {
+                    } else if (dragging && dy > 0f) {
                         view.translationY = dy
-                        view.alpha = (1f + dy / dp(220).toFloat()).coerceIn(0.4f, 1f)
+                        view.alpha = (1f - dy / dp(220).toFloat()).coerceIn(0.4f, 1f)
                     }
                     true
                 }
@@ -198,14 +276,14 @@ class FloatingOfferService : Service() {
                     val dx = event.rawX - downX
                     val dy = event.rawY - downY
                     val sideways = abs(dx) > dp(40) && abs(dx) > abs(dy) * 0.7f
-                    val upwards = dy < -dp(40) && abs(dy) > abs(dx) * 0.7f
+                    val downwards = dy > dp(40) && abs(dy) > abs(dx) * 0.7f
                     when {
                         sideways -> flingOut(
                             view,
                             if (dx > 0f) view.width.toFloat() else -view.width.toFloat(),
                             0f,
                         )
-                        upwards -> flingOut(view, 0f, -dp(260).toFloat())
+                        downwards -> flingOut(view, 0f, dp(260).toFloat())
                         else -> {
                             settleBack(view)
                             if (!dragging) touched.performClick()
@@ -228,7 +306,7 @@ class FloatingOfferService : Service() {
 
         val flagsOverlay = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
             WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
-        val width = resources.displayMetrics.widthPixels - dp(24)
+        val width = resources.displayMetrics.widthPixels - dp(16)
         val params = WindowManager.LayoutParams(
             width.coerceAtLeast(dp(260)),
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -236,7 +314,8 @@ class FloatingOfferService : Service() {
             flagsOverlay,
             PixelFormat.TRANSLUCENT,
         ).apply {
-            gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            // Tarjeta inferior: margen de 8 dp a los lados y abajo.
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
             y = dp(8)
         }
 
@@ -262,7 +341,6 @@ class FloatingOfferService : Service() {
         serverExpiresAtMillis = expiresAt
         val remainingText = view.findViewById<TextView>(R.id.offer_remaining)
         val ring = view.findViewById<OfferCountdownRing>(R.id.offer_ring)
-        val progress = view.findViewById<ProgressBar>(R.id.offer_progress)
         val life = (visualExpiresAt - System.currentTimeMillis()).coerceAtLeast(1L)
         val update = object : Runnable {
             override fun run() {
@@ -273,8 +351,7 @@ class FloatingOfferService : Service() {
                     return
                 }
                 val seconds = (left + 999L) / 1000L
-                remainingText.text = "${seconds}s"
-                progress.progress = (1000L * left / life).coerceIn(0L, 1000L).toInt()
+                remainingText.text = "$seconds"
                 ring.fraction = left.toFloat() / life.toFloat()
                 DriverBubbleService.setOfferProgress(ring.fraction)
                 handler.postDelayed(this, 250L)
@@ -497,6 +574,9 @@ class FloatingOfferService : Service() {
             return true
         }
 
+        private val PANEL = Color.rgb(28, 36, 49)
+        private val BLUE = Color.rgb(59, 130, 246)
+        private val AMBER = Color.rgb(245, 158, 11)
         private const val DEFAULT_BANNER_SECONDS = 30
         private const val DISMISSED_PREFS = "express_floating_offer_dismissed_v1"
         const val ACTION_SHOW = "com.express.usuario1.floating_offer.SHOW"
@@ -513,6 +593,17 @@ class FloatingOfferService : Service() {
         const val EXTRA_PRICE = "priceLabel"
         const val EXTRA_ROUTE = "routeLabel"
         const val EXTRA_PASSENGER_PHOTO = "passengerPhotoUrl"
+        const val EXTRA_PICKUP_LABEL = "pickupLabel"
+        const val EXTRA_DESTINATION_LABEL = "destinationLabel"
+        const val EXTRA_PASSENGER_CHIP = "passengerChip"
+        const val EXTRA_DISPATCH_STYLE = "dispatchStyle"
+        const val EXTRA_TRIP_LABEL = "tripLabel"
+        const val EXTRA_PICKUP_DISTANCE_LABEL = "pickupDistanceLabel"
+        const val EXTRA_PAYMENT_LABEL = "paymentLabel"
+        const val EXTRA_FARE_AMOUNT = "fareAmount"
+        const val EXTRA_COUNTER_LABELS = "counterLabels"
+        const val EXTRA_ACCEPT_LABEL = "acceptLabel"
+        const val EXTRA_ACTIONS = "actions"
         const val EXTRA_EXPIRES_AT = "expiresAtMillis"
         const val EXTRA_DISPLAY_DURATION = "displayDurationSeconds"
     }
