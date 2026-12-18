@@ -119,26 +119,38 @@ class FloatingOfferService : Service() {
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         val view = LayoutInflater.from(this).inflate(R.layout.express_floating_offer, null)
         val header = view.findViewById<View>(R.id.offer_card_root)
-        header.background = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(Color.rgb(23, 43, 67), Color.rgb(11, 24, 42))
-        ).apply {
-            cornerRadius = dp(16).toFloat()
-            setStroke(dp(1), Color.rgb(56, 103, 140))
+        // Fondo oscuro translúcido como el aviso del sistema, esquinas de 22 dp.
+        header.background = GradientDrawable().apply {
+            setColor(Color.argb(240, 16, 22, 32))
+            cornerRadius = dp(22).toFloat()
+            setStroke(dp(1), Color.argb(20, 255, 255, 255))
         }
+        header.clipToOutline = true
+        val service = intent.getStringExtra(EXTRA_SERVICE)
         view.findViewById<TextView>(R.id.offer_title).text =
-            when (intent.getStringExtra(EXTRA_SERVICE)) {
-                "taxi" -> "EXPRESS · NUEVO VIAJE"
-                "delivery" -> "EXPRESS · NUEVO ENVÍO"
-                else -> "EXPRESS · NUEVA SOLICITUD"
+            when (service) {
+                "taxi" -> "Express · Nuevo viaje"
+                "delivery" -> "Express · Nuevo envío"
+                else -> "Express · Nueva solicitud"
             }
+        // El precio es el mismo texto que la oferta dentro de la app.
+        val price = intent.getStringExtra(EXTRA_PRICE)
+            ?.takeIf { it.isNotBlank() && it != "Precio no disponible" }
+        val kind = if (service == "delivery") "envío" else "viaje"
         view.findViewById<TextView>(R.id.offer_price).text =
-            intent.getStringExtra(EXTRA_PRICE) ?: "Precio no disponible"
+            if (price != null) "Solicitud de $kind: $price" else "Solicitud de $kind"
         view.findViewById<TextView>(R.id.offer_route).text =
             intent.getStringExtra(EXTRA_ROUTE) ?: "Toca para ver los detalles"
-        // Logo oficial de Express para Taxi y Envíos: el servicio se distingue en el título.
-        view.findViewById<android.widget.ImageView>(R.id.offer_service_icon)
-            .setImageResource(R.drawable.ic_express_notification_large)
+        // Logo oficial de Express en cuadro blanco redondeado.
+        view.findViewById<android.widget.ImageView>(R.id.offer_service_icon).apply {
+            setImageResource(R.drawable.ic_express_notification_large)
+            background = GradientDrawable().apply {
+                setColor(Color.WHITE)
+                cornerRadius = dp(13).toFloat()
+            }
+            outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
+            clipToOutline = true
+        }
         // Foto del pasajero: solo https, en segundo plano; si falla, no se muestra.
         loadPassengerPhoto(
             view.findViewById(R.id.offer_passenger_photo),
@@ -249,15 +261,7 @@ class FloatingOfferService : Service() {
         // La cancelación/adjudicación requiere invalidación activa desde backend.
         serverExpiresAtMillis = expiresAt
         val remainingText = view.findViewById<TextView>(R.id.offer_remaining)
-        remainingText.background = GradientDrawable().apply {
-            setColor(Color.rgb(21, 64, 60))
-            cornerRadius = dp(8).toFloat()
-        }
-        view.findViewById<TextView>(R.id.offer_close).background =
-            GradientDrawable().apply {
-                setColor(Color.rgb(44, 63, 84))
-                cornerRadius = dp(8).toFloat()
-            }
+        val ring = view.findViewById<OfferCountdownRing>(R.id.offer_ring)
         val progress = view.findViewById<ProgressBar>(R.id.offer_progress)
         val life = (visualExpiresAt - System.currentTimeMillis()).coerceAtLeast(1L)
         val update = object : Runnable {
@@ -271,6 +275,8 @@ class FloatingOfferService : Service() {
                 val seconds = (left + 999L) / 1000L
                 remainingText.text = "${seconds}s"
                 progress.progress = (1000L * left / life).coerceIn(0L, 1000L).toInt()
+                ring.fraction = left.toFloat() / life.toFloat()
+                DriverBubbleService.setOfferProgress(ring.fraction)
                 handler.postDelayed(this, 250L)
             }
         }
@@ -426,6 +432,8 @@ class FloatingOfferService : Service() {
 
     private fun removeCard() {
         stopAlert()
+        // La burbuja deja de mostrar el anillo cuando la barra se va.
+        handler.post { DriverBubbleService.setOfferProgress(null) }
         ticker?.let { handler.removeCallbacks(it) }
         ticker = null
         card?.let { runCatching { windowManager?.removeView(it) } }

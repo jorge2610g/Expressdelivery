@@ -64,11 +64,13 @@ void main() {
     for (final id in [
       'offer_card_root', 'offer_title', 'offer_remaining',
       'offer_close', 'offer_service_icon', 'offer_price',
-      'offer_route', 'offer_progress',
+      'offer_route', 'offer_progress', 'offer_ring',
     ]) {
       expect(layout, contains('android:id="@+id/$id"'), reason: id);
     }
-    expect(layout, contains('Ver oferta'));
-    expect(layout, contains('#FF51C9FF'));
+    // Diseño 2026-12-18: tocar abre la oferta; anillo y línea azul Express.
+    expect(layout, contains('Ver nueva oferta Express'));
+    expect(layout, contains('#FF3B82F6'));
+    expect(layout, contains('com.express.usuario1.OfferCountdownRing'));
   });
 }

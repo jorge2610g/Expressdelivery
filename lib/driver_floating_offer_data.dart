@@ -25,6 +25,15 @@ FloatingOfferCard? driverFloatingCardFromRow(
       expiry = created.add(const Duration(minutes: 3));
     }
   }
+  // Precio fijo uno a uno: el plazo real es el turno de ESTE conductor, el mismo
+  // que usa la ventana de la oferta dentro de la app. Sin turno, la app no la
+  // muestra, así que la barra tampoco.
+  if (row['dispatch_style'] == 'sequential') {
+    final turn = DateTime.tryParse(
+        row['fixed_attempt_expires_at']?.toString() ?? '')?.toUtc();
+    if (turn == null) return null;
+    if (expiry == null || turn.isBefore(expiry)) expiry = turn;
+  }
   if (id.isEmpty || expiry == null || !expiry.isAfter(now.toUtc())) return null;
   const terminal = <String>{
     'cancelled', 'canceled', 'completed', 'delivered', 'expired',
@@ -44,9 +53,9 @@ FloatingOfferCard? driverFloatingCardFromRow(
           : row['destination_address']) ?? 'Ubicación de destino';
   final currency = label(row['currency']);
   final amount = row['proposed_fare'];
-  // The request's ISO-4217 currency is authoritative, not the driver's
-  // phone location. Prefix it when the UI formatter uses a local symbol
-  // (CLP $, BOB Bs, etc.) so the amount stays unambiguous across countries.
+  // La moneda ISO-4217 de la solicitud manda, no la ubicación del teléfono.
+  // El texto es el mismo formateador de la oferta dentro de la app (Bs 15,
+  // $ 2.570), para que la barra y la app digan lo mismo.
   String priceLabel = 'Precio no disponible';
   final isoCurrency = currency?.toUpperCase();
   if (isoCurrency != null &&
@@ -54,10 +63,7 @@ FloatingOfferCard? driverFloatingCardFromRow(
       isoCurrency.codeUnits.every((unit) => unit >= 65 && unit <= 90) &&
       amount != null &&
       double.tryParse(amount.toString()) != null) {
-    final formatted = formatPrice(amount, isoCurrency);
-    priceLabel = formatted.toUpperCase().startsWith(isoCurrency)
-        ? formatted
-        : isoCurrency + ' ' + formatted;
+    priceLabel = formatPrice(amount, isoCurrency);
   }
 
   // Pasajero solo en viajes y envíos propios; restaurante/marketplace no lo muestra.
