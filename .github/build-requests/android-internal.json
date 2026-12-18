@@ -1,5 +1,5 @@
 {
-  "version_name": "1.6.12",
-  "build_number": 201,
-  "changelog": "Express 1.6.12 build 201 para Prueba interna. Nuevo: tutoriales en video para conductores (obligatorios para quien nunca completó un servicio; se marcan vistos solo al terminar el video), banners de pantalla completa al entrar a Taxi, Envíos, Delivery y al modo conductor, portada de los videos, tarjetas en modo oscuro, y el conductor cambia su número con código de WhatsApp igual que el pasajero (directo donde la verificación está apagada). Incluye la 200. Solo Prueba interna; QA manual de dispositivo pendiente."
+  "version_name": "1.6.13",
+  "build_number": 202,
+  "changelog": "Express 1.6.13 build 202 para Prueba interna. Una sola app para pasajeros y conductores. Mejoras en inicio, mapa, sincronización GPS, solicitudes, chat y anuncios. Incluye correcciones en calificaciones y registro de notificaciones. QA manual en Android pendiente."
 }
