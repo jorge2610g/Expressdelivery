@@ -1691,7 +1691,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
-          table: 'zone_service_catalog',
+          table: 'zone_service_catalog_base',
           callback: (_) => _scheduleZoneServiceCatalogRefresh(),
         )
         .subscribe();
@@ -11023,7 +11023,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
-          table: 'zone_service_catalog',
+          table: 'zone_service_catalog_base',
           callback: (payload) {
             if (!expressDriverRealtimeShouldRefresh(
               record: payload.newRecord.isNotEmpty

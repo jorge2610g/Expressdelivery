@@ -54,7 +54,17 @@ alter view public.zone_service_catalog alter column channel set default public.z
 
 grant select on public.zone_service_catalog to anon, authenticated;
 grant select, insert, update, delete on public.zone_service_catalog to service_role;
-grant insert, update, delete on public.zone_service_catalog to authenticated;
+
+-- Lectura directa de la tabla base: solo las filas del entorno de quien consulta
+-- (y se mantiene la regla de servicios solo-Prueba). Sin escrituras desde clientes:
+-- se guardan únicamente con las funciones admin (security definer).
+drop policy if exists zone_service_catalog_read_authenticated on public.zone_service_catalog_base;
+create policy zone_service_catalog_base_read on public.zone_service_catalog_base
+  for select to authenticated, anon
+  using (channel = public.zone_catalog_channel_v1()
+         and ((not preview_only) or public.caller_is_preview_account_v1()));
+revoke insert, update, delete on public.zone_service_catalog_base from anon, authenticated;
+revoke insert, update, delete on public.zone_service_catalog from anon, authenticated;
 
 -- Zonas nuevas: se siembran en ambos entornos.
 create or replace function public.seed_service_zone_rows()
