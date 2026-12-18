@@ -8,6 +8,7 @@ Estado operativo, builds, hashes y pendientes: `docs/CURRENT_STATE_HANDOFF_20261
 2. **Interruptor solo en funciones grandes (2026-12-04).** Grande = servicio o modo nuevo, dinero (pagos, billetera, cupones), cambio de asignación o pago de viajes, o prueba para el equipo. Los cambios pequeños (tarjeta, botón, texto, banner, diseño) se publican directo. Nunca crear un interruptor por iniciativa propia; si hay duda, preguntar. No borrar interruptores existentes sin orden.
 3. **Unir y publicar sin volver a preguntar (2026-12-03).** Cuando el propietario pide un cambio: terminarlo, abrir PR, esperar CI verde, unir y publicar, comprobar `version.json` e informar. Solo cambios pedidos en esa conversación y solo web (Expressdelivery y Adminexpress). Nunca saltar una prueba. Sin «genera APK» literal no se genera APK; sin orden explícita no se promueve a Producción/Play, no se marca actualización crítica ni se envían avisos. Los cambios de base de datos son migraciones nuevas.
 4. **Preview y Producción aislados por cuenta.** Una sola web y una sola app (`com.express.usuario1`); el entorno lo decide la cuenta, no la URL ni el build.
+5. **Hablar siempre en español (2026-12-18).** Toda respuesta, mensaje, informe o pregunta al propietario va en español, nunca en inglés. Vale también para los agentes (`programador`, `explore`) y para textos de PR y commits.
 
 ## WhatsApp verificado (2026-12-06, actualizado 2026-12-18)
 
