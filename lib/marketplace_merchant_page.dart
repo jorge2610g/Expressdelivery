@@ -1582,7 +1582,8 @@ class _MarketplaceMerchantOrderPageState
               );
 
         final payChips = <Widget>[
-          if (_payOn && canSendBankDetails)
+          // Con «Pagos», enviar la cuenta guardada también acepta el pedido.
+          if (_payOn && (canSendBankDetails || awaitingMerchant))
             for (final a in _payList('bank_accounts'))
               if (a['active'] != false)
                 ActionChip(
