@@ -116,6 +116,11 @@ class ExpressTripCard extends StatefulWidget {
   /// Detalle que sube y baja con la tarjeta.
   final Widget? details;
 
+  /// Desplazamiento del panel que contiene la tarjeta, si lo hay. Con la
+  /// tarjeta abierta del todo, el arrastre sobre ella mueve este panel para
+  /// llegar al final del detalle cuando no cabe en pantalla.
+  final ScrollController? scrollController;
+
   const ExpressTripCard({
     super.key,
     required this.leading,
@@ -127,6 +132,7 @@ class ExpressTripCard extends StatefulWidget {
     this.actions = const [],
     this.belowActions,
     this.details,
+    this.scrollController,
   });
 
   @override
@@ -141,6 +147,8 @@ class _ExpressTripCardState extends State<ExpressTripCard>
     duration: const Duration(milliseconds: 260),
   );
   final GlobalKey _detailsKey = GlobalKey();
+  // El arrastre en curso desplaza el panel en vez de abrir o cerrar.
+  bool _scrollingPanel = false;
 
   double get _detailsHeight {
     final h = (_detailsKey.currentContext?.size?.height) ?? 0;
@@ -152,6 +160,29 @@ class _ExpressTripCardState extends State<ExpressTripCard>
         ? (velocity < 0 ? 1.0 : 0.0)
         : (_open.value > .5 ? 1.0 : 0.0);
     _open.animateTo(target, curve: Curves.easeOutCubic);
+  }
+
+  /// Con la tarjeta abierta, mueve el panel que la contiene mientras quede
+  /// detalle por ver (hacia arriba) o el panel no esté al inicio (hacia
+  /// abajo). Devuelve true si el arrastre se usó para eso.
+  bool _scrollPanel(double dy) {
+    final controller = widget.scrollController;
+    if (controller == null || !controller.hasClients || _open.value < 1) {
+      return false;
+    }
+    final position = controller.position;
+    final canMove = dy < 0
+        ? position.pixels < position.maxScrollExtent
+        : position.pixels > position.minScrollExtent;
+    if (!canMove && !_scrollingPanel) return false;
+    _scrollingPanel = true;
+    controller.jumpTo(
+      (position.pixels - dy).clamp(
+        position.minScrollExtent,
+        position.maxScrollExtent,
+      ),
+    );
+    return true;
   }
 
   @override
@@ -167,13 +198,21 @@ class _ExpressTripCardState extends State<ExpressTripCard>
     final actions = widget.actions;
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
+      onVerticalDragStart: (_) => _scrollingPanel = false,
       onVerticalDragUpdate: (d) {
+        if (_scrollPanel(d.delta.dy)) return;
         _open.value = (_open.value - d.delta.dy / _detailsHeight).clamp(
           0.0,
           1.0,
         );
       },
-      onVerticalDragEnd: (d) => _settle(velocity: d.primaryVelocity ?? 0),
+      onVerticalDragEnd: (d) {
+        if (_scrollingPanel) {
+          _scrollingPanel = false;
+          return;
+        }
+        _settle(velocity: d.primaryVelocity ?? 0);
+      },
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(

@@ -67,10 +67,13 @@ void main() {
     expect(src, contains("routeStage = 'to_store'"));
     expect(src, contains("routeStage = 'to_customer'"));
     expect(src, contains('moved < 0.08'));
-    // Botón de pantalla completa y hoja inferior como el taxi.
+    // Botón de pantalla completa y panel inferior montado como el taxi
+    // (Align abajo, sin hoja deslizable que le robe el gesto a la tarjeta).
     expect(src, contains('Icons.fullscreen_rounded'));
     expect(src, contains('Mapa a pantalla completa'));
-    expect(src, contains('DraggableScrollableSheet('));
+    expect(src, contains('ExpressTripPanel('));
+    expect(src, isNot(contains('DraggableScrollableSheet(')));
+    expect(src, contains('extraDetails: orderInfo'));
   });
 
   test('llamada del pedido: misma llamada del taxi, cliente <-> repartidor', () {

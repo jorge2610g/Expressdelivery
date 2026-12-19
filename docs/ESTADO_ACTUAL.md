@@ -28,6 +28,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
   - `passenger_home_sin_pedidos_restaurante`
   - `market_datos_bancarios_como_local`
 - **Interruptores por alcance:** 36 claves en `feature_switch_scoped_keys_v1()`. `whatsapp_verification_enabled` está encendido en Producción y apagado en Prueba.
+- **Verificación de carnet del pasajero** (`passenger_identity_verification_enabled`): **apagada en Prueba** (regla de entorno `preview`, cambiada el 2026-12-19 16:55 UTC). En Producción sigue igual: Iquique la pide y Trinidad no (reglas por zona; la regla general de Producción está apagada). Comprobado en `feature_switch_scopes` el 2026-12-19.
 - **Tareas programadas (cron) activas: 20.** La más nueva es `market-auto-dispatch-prepared`, que corre cada minuto: a los 15 min en `preparing` busca repartidor.
 - **Migración B de WhatsApp:** `20261206141000` está aplicada (registrada como `20261210004232`). No volver a aplicarla.
 - **Sin aplicar:** `20261023120000_driver_web_registration_approval_email`. Necesita el secreto de Vault `driver_approval_service_role_key`; sin él bloquearía las aprobaciones de conductores.
