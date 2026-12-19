@@ -9,7 +9,10 @@ class ExpressActiveCard extends StatelessWidget {
   final String subtitle;
   final String? detail;
   final String? rating;
-  final VoidCallback onMap;
+  final VoidCallback? onMap;
+
+  /// Contenido opcional debajo de los datos (p. ej. etapas del pedido).
+  final Widget? footer;
   final VoidCallback? onChat;
   final VoidCallback? onCall;
   final String? primaryLabel;
@@ -24,7 +27,8 @@ class ExpressActiveCard extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.subtitle,
-    required this.onMap,
+    this.onMap,
+    this.footer,
     this.detail,
     this.rating,
     this.onChat,
@@ -100,38 +104,49 @@ class ExpressActiveCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 13),
-          Row(
-            children: [
-              Expanded(
-                child: _ExpressActiveAction(
-                  icon: Icons.navigation_rounded,
-                  label: 'Waze',
-                  onTap: onMap,
-                ),
-              ),
-              if (!hideUnavailableActions || onChat != null) ...[
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _ExpressActiveAction(
-                    icon: Icons.chat_bubble_outline_rounded,
-                    label: 'Chat',
-                    onTap: onChat,
+          if (footer != null) ...[const SizedBox(height: 14), footer!],
+          if (!hideUnavailableActions ||
+              onMap != null ||
+              onChat != null ||
+              onCall != null) ...[
+            const SizedBox(height: 13),
+            Row(
+              children: [
+                if (!hideUnavailableActions || onMap != null)
+                  Expanded(
+                    child: _ExpressActiveAction(
+                      icon: Icons.navigation_rounded,
+                      label: 'Waze',
+                      onTap: onMap,
+                    ),
                   ),
-                ),
-              ],
-              if (!hideUnavailableActions || onCall != null) ...[
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _ExpressActiveAction(
-                    icon: Icons.phone_outlined,
-                    label: 'Llamar',
-                    onTap: onCall,
+                if (!hideUnavailableActions || onChat != null) ...[
+                  if (!hideUnavailableActions || onMap != null)
+                    const SizedBox(width: 8),
+                  Expanded(
+                    child: _ExpressActiveAction(
+                      icon: Icons.chat_bubble_outline_rounded,
+                      label: 'Chat',
+                      onTap: onChat,
+                    ),
                   ),
-                ),
+                ],
+                if (!hideUnavailableActions || onCall != null) ...[
+                  if (!hideUnavailableActions ||
+                      onMap != null ||
+                      onChat != null)
+                    const SizedBox(width: 8),
+                  Expanded(
+                    child: _ExpressActiveAction(
+                      icon: Icons.phone_outlined,
+                      label: 'Llamar',
+                      onTap: onCall,
+                    ),
+                  ),
+                ],
               ],
-            ],
-          ),
+            ),
+          ],
           if (primaryLabel != null || dangerLabel != null) ...[
             const SizedBox(height: 10),
             Row(

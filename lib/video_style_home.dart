@@ -1,4 +1,5 @@
 import 'coupon_payment_policy.dart';
+import 'tracked_market_order.dart';
 import 'driver_offer_wait_policy.dart';
 import 'driver_refresh.dart';
 import 'document_review_service.dart';
@@ -2291,7 +2292,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       service: widget.service,
       openRide: mapOrNull(state['open_ride']),
       activeTrip: mapOrNull(state['active_trip']),
-      activeDelivery: mapOrNull(state['active_delivery']),
+      activeDelivery: passengerActiveDeliveryOrNull(state['active_delivery']),
       offers: activeOffers,
       saved: listOfMaps(state['saved']),
       counterpart: mapOrNull(state['counterpart']),
@@ -2452,7 +2453,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
       final openRide = mapOrNull(state['open_ride']);
       final activeTrip = mapOrNull(state['active_trip']);
-      final activeDelivery = mapOrNull(state['active_delivery']);
+      final activeDelivery = passengerActiveDeliveryOrNull(state['active_delivery']);
       final now = DateTime.now().toUtc();
 
       final activeOffers = listOfMaps(state['offers']).where((offer) {
@@ -4497,7 +4498,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     final pendingRating = cachedData?.pendingRating;
     final rawOpenRide = mapOrNull(state['open_ride']);
     final rawActiveTrip = mapOrNull(state['active_trip']);
-    final rawActiveDelivery = mapOrNull(state['active_delivery']);
+    final rawActiveDelivery = passengerActiveDeliveryOrNull(state['active_delivery']);
 
     var openRide = rawOpenRide;
     var activeTrip = passengerFinishedTrips.visibleActiveTrip(rawActiveTrip);
@@ -6047,8 +6048,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       final state = await widget.service
           .passengerHomeState()
           .timeout(const Duration(seconds: 6));
-      final raw = state['active_delivery'];
-      return raw is Map && raw['id']?.toString() == deliveryId;
+      final raw = passengerActiveDeliveryOrNull(state['active_delivery']);
+      return raw != null && raw['id']?.toString() == deliveryId;
     } catch (_) {
       return true;
     }

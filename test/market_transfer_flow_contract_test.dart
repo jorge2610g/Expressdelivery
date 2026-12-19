@@ -39,6 +39,9 @@ void main() {
     expect(src, contains('ExpressActiveCard('));
     expect(src, contains('Repartidor camino al local'));
     expect(src, contains('Pedido en camino'));
+    // Sin botón de mapa (Waze) para el cliente; en su lugar, las etapas.
+    expect(src, contains('footer: _orderStagesStrip(status)'));
+    expect(src, isNot(contains('_openMapsTo')));
     expect(File('lib/widgets/express_active_card.dart').existsSync(), isTrue);
     expect(File('lib/video_style_home.dart').readAsStringSync(),
         isNot(contains('class _ActiveCard')));

@@ -27,6 +27,7 @@ import 'driver_subscription_page.dart';
 import 'express_account_pages.dart';
 import 'express_branding.dart';
 import 'express_delivery_v2_page.dart';
+import 'tracked_market_order.dart';
 import 'location_picker.dart';
 import 'saved_addresses_page.dart';
 import 'location_service.dart';
@@ -942,6 +943,7 @@ class _CustomerShellState extends State<_CustomerShell> {
   int passengerLandingModuleCount = 0;
   bool passengerTripNavigationLocked = false;
   String? selectedHomeModule;
+  String? restoreMarketOrderId;
   String? _directEntryAdShownFor;
   bool quickDestinationOnEntry = false;
   Map<String, dynamic>? repeatTripRoute;
@@ -967,7 +969,7 @@ class _CustomerShellState extends State<_CustomerShell> {
     }
 
     final initial = widget.initialPassengerState;
-    if (initial?['active_delivery'] is Map) {
+    if (passengerActiveDeliveryOrNull(initial?['active_delivery']) != null) {
       selectedHomeModule = 'delivery_tracking';
     } else if (initial?['open_ride'] is Map ||
         initial?['active_trip'] is Map ||
@@ -976,12 +978,25 @@ class _CustomerShellState extends State<_CustomerShell> {
       selectedHomeModule = 'ride';
     }
 
+    unawaited(_restoreTrackedMarketOrder());
+
     final initialLanding = widget.initialPassengerLanding;
     passengerLandingFuture = initialLanding == null
         ? _loadPassengerLanding()
         : Future<Map<String, dynamic>>.value(
             Map<String, dynamic>.from(initialLanding),
           );
+  }
+
+  /// Si el cliente estaba viendo el seguimiento de un pedido de restaurante,
+  /// vuelve a la sección Delivery y reabre ese seguimiento.
+  Future<void> _restoreTrackedMarketOrder() async {
+    final id = await restorableTrackedMarketOrder(widget.service);
+    if (id == null || !mounted || selectedHomeModule != null) return;
+    setState(() {
+      restoreMarketOrderId = id;
+      selectedHomeModule = 'market';
+    });
   }
 
   @override
@@ -1322,8 +1337,11 @@ class _CustomerShellState extends State<_CustomerShell> {
           if (mounted) setState(() {});
         });
       }
+      final restoreId = restoreMarketOrderId;
+      restoreMarketOrderId = null;
       return ExpressDeliveryV2Page(
         service: widget.service,
+        restoreOrderId: restoreId,
         latitude: passengerLandingLatitude,
         longitude: passengerLandingLongitude,
         onOpenRide: () {
