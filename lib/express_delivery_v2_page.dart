@@ -4115,16 +4115,16 @@ class _DeliveryCheckoutV2PageState
                   if (quote?['transfer_enabled'] != false) ...[
                     _PaymentChoiceCard(
                       value: 'transfer',
+                      // En Bolivia el servidor convierte la transferencia en
+                      // QR automático (VeriPagos; en Prueba, QR de prueba).
                       label: zone['country_code']?.toString().toUpperCase() ==
-                                  'BO' &&
-                              widget.service.runtimeChannel == 'production'
-                          ? 'QR Global'
+                              'BO'
+                          ? 'QR'
                           : 'Transferencia',
                       subtitle: zone['country_code']?.toString().toUpperCase() ==
-                                  'BO' &&
-                              widget.service.runtimeChannel == 'production'
-                          ? 'VeriPagos · QR Express'
-                          : 'Banco / QR',
+                              'BO'
+                          ? 'Pago automático con QR'
+                          : 'Al local · Banco',
                       icon: Icons.qr_code_2_rounded,
                       selected: paymentMethod == 'transfer',
                       onTap: () =>
