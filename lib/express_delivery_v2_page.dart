@@ -24,6 +24,7 @@ import 'map_provider.dart';
 import 'connected_center.dart' show ServiceChatPage;
 import 'driver_portrait.dart' show ExpressDriverPortrait;
 import 'widgets/express_trip_card.dart';
+import 'widgets/express_trip_panel.dart';
 import 'marketplace_checkout_page.dart';
 import 'marketplace_chat_attachments.dart';
 import 'delivery_customer_coupons_page.dart';
@@ -4950,12 +4951,17 @@ class _DeliveryOrderTrackingPageState
 
   /// Misma tarjeta del viaje de taxi del pasajero (`ExpressTripCard`); solo
   /// cambian los datos: aquí vienen del pedido del restaurante.
+  ///
+  /// [extraDetails] se añade al detalle que sube y baja con la tarjeta, y
+  /// [scrollController] es el del panel que la contiene (ver ExpressTripCard).
   Widget _trackingActiveCard(
     Map<String, dynamic> order,
     Map<String, dynamic> merchant,
     Map<String, dynamic> driver,
-    String status,
-  ) {
+    String status, {
+    List<Widget> extraDetails = const [],
+    ScrollController? scrollController,
+  }) {
     final hasDriver = driver.isNotEmpty;
     final stage = _stageText(status);
     final merchantName =
@@ -5012,6 +5018,7 @@ class _DeliveryOrderTrackingPageState
             ),
           );
     return ExpressTripCard(
+      scrollController: scrollController,
       leading: leading,
       title: stage,
       subtitle: subtitle,
@@ -5107,6 +5114,11 @@ class _DeliveryOrderTrackingPageState
               ),
             ),
           ],
+          if (extraDetails.isNotEmpty)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: extraDetails,
+            ),
         ],
       ),
     );
@@ -5319,8 +5331,8 @@ class _DeliveryOrderTrackingPageState
             final currency = order['currency_code']?.toString() ?? 'CLP';
             final done = status == 'delivered' || status == 'cancelled';
 
-            final sheetChildren = <Widget>[
-              _trackingActiveCard(order, merchant, driver, status),
+            // Pagos que piden algo al cliente: siempre a la vista.
+            final paymentActions = <Widget>[
               if (order['payment_method'] == 'transfer')
                 _transferCard(
                   context,
@@ -5361,6 +5373,9 @@ class _DeliveryOrderTrackingPageState
                   onChanged: _reload,
                 ),
               ],
+            ];
+            // Local, dirección, productos y pago.
+            final orderInfo = <Widget>[
               const SizedBox(height: 10),
               Container(
                 padding: const EdgeInsets.all(13),
@@ -5508,6 +5523,11 @@ class _DeliveryOrderTrackingPageState
               ),
             ];
             if (done) {
+              final sheetChildren = <Widget>[
+                _trackingActiveCard(order, merchant, driver, status),
+                ...paymentActions,
+                ...orderInfo,
+              ];
               return RefreshIndicator(
                 onRefresh: () async {
                   final next = await _load();
@@ -5524,11 +5544,13 @@ class _DeliveryOrderTrackingPageState
                 ),
               );
             }
-            // Igual que el viaje de taxi: mapa a pantalla completa y hoja
-            // inferior (tarjeta + información del pedido) que se desliza.
+            // Igual que el viaje de taxi: mapa a pantalla completa y, abajo,
+            // la tarjeta en un panel fijo (Align), no en una hoja deslizable.
+            // La tarjeta sube y baja con el dedo desde cualquier parte, también
+            // desde las etapas, y la información del pedido va en su detalle.
             return LayoutBuilder(
               builder: (context, box) {
-                const initialSheet = 0.46;
+                const mapInset = 0.46;
                 return Stack(
                   children: [
                     Positioned.fill(
@@ -5539,38 +5561,27 @@ class _DeliveryOrderTrackingPageState
                         status: status,
                         bottomInset: _mapFullscreen
                             ? 0
-                            : box.maxHeight * initialSheet,
+                            : box.maxHeight * mapInset,
                         fullscreen: _mapFullscreen,
                         onToggleFullscreen: () =>
                             setState(() => _mapFullscreen = !_mapFullscreen),
                       ),
                     ),
                     if (!_mapFullscreen)
-                      DraggableScrollableSheet(
-                        initialChildSize: initialSheet,
-                        minChildSize: 0.24,
-                        maxChildSize: 0.92,
-                        snap: true,
-                        builder: (context, controller) => Container(
-                          decoration: BoxDecoration(
-                            color: _dCanvas(context),
-                            borderRadius: const BorderRadius.vertical(
-                              top: Radius.circular(24),
-                            ),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x33000000),
-                                blurRadius: 16,
-                              ),
-                            ],
+                      ExpressTripPanel(
+                        maxHeight: box.maxHeight * 0.92,
+                        color: _dCanvas(context),
+                        builder: (context, scroll) => [
+                          _trackingActiveCard(
+                            order,
+                            merchant,
+                            driver,
+                            status,
+                            extraDetails: orderInfo,
+                            scrollController: scroll,
                           ),
-                          child: ListView(
-                            controller: controller,
-                            physics: const AlwaysScrollableScrollPhysics(),
-                            padding: const EdgeInsets.fromLTRB(14, 10, 14, 22),
-                            children: sheetChildren,
-                          ),
-                        ),
+                          ...paymentActions,
+                        ],
                       ),
                   ],
                 );
