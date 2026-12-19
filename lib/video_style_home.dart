@@ -78,6 +78,7 @@ import 'map_vehicle_marker.dart';
 import 'device_compass.dart';
 import 'map_vehicle_heading.dart';
 import 'driver_heading_camera.dart';
+import 'market_delivery_code_dialog.dart';
 import 'passenger_trip_guard.dart';
 import 'passenger_trip_actions.dart';
 import 'ride_offer_error_messages.dart';
@@ -13746,20 +13747,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
     widget.onChanged();
   }
 
+  /// Se llama cuando el servidor ya confirmó la entrega con el código del
+  /// cliente (`marketplace_driver_deliver_with_code_v1`, desde la tarjeta).
   Future<void> _restaurantDelivered(Map<String, dynamic> delivery) async {
     final id = delivery['id'].toString();
-    try {
-      if (delivery['status']?.toString() == 'picked_up') {
-        await widget.service.advanceDelivery(id, 'in_transit');
-      }
-      await widget.service.advanceDelivery(id, 'delivered');
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyActionError('No se pudo entregar', e))),
-      );
-      return;
-    }
     if (!mounted) return;
     restaurantSteps.removeWhere((k) => k.startsWith('$id:'));
     _refreshDriverHome();
@@ -28131,6 +28122,10 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
     final VoidCallback onPrimary = switch (step) {
       1 => widget.onArrivedLocal,
       2 => () => _run(() async {
+            // Pregunta antes de retirar para no hacerlo por error.
+            final sure = await confirmRestaurantOrderStep(context,
+                orderLabel: restaurantOrderLabel(d), pickup: true);
+            if (!sure || !context.mounted) return;
             if (cash || merchantPays) {
               await _settle(cash ? 'paid_merchant' : 'merchant_paid_me');
             }
@@ -28138,7 +28133,25 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
           }),
       3 => widget.onArrivedCustomer,
       _ => () => _run(() async {
-            if (cash) await _settle('collected_customer');
+            // Pregunta antes de entregar y después pide el código del cliente.
+            final label = restaurantOrderLabel(d);
+            final sure = await confirmRestaurantOrderStep(context,
+                orderLabel: label, pickup: false);
+            if (!sure || !context.mounted) return;
+            final delivered = await showMarketDeliveryCodeDialog(
+              context,
+              orderLabel: label,
+              submit: (code) async {
+                if (cash) await _settle('collected_customer');
+                final result = await widget.service
+                    .marketplaceDriverDeliverWithCode(
+                  deliveryId: d['id'].toString(),
+                  code: code,
+                );
+                return marketDeliveryCodeMessage(result);
+              },
+            );
+            if (!delivered || !context.mounted) return;
             await widget.onDelivered();
           }),
     };
@@ -28173,13 +28186,7 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
           ),
           child: Column(
             children: [
-              _OrderDetailLine(
-                  'Pedido',
-                  '#' +
-                      d['marketplace_order_id']
-                          .toString()
-                          .substring(0, 6)
-                          .toUpperCase()),
+              _OrderDetailLine('Pedido', restaurantOrderLabel(d)),
               const SizedBox(height: 6),
               if (atLocal) ...[
                 _OrderDetailLine(

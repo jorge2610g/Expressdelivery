@@ -3901,6 +3901,26 @@ class ExpressService {
         : <String, dynamic>{};
   }
 
+  /// El repartidor entrega el pedido de restaurante con el código del cliente.
+  /// Devuelve `ok: true` si quedó entregado, o `ok: false` y `reason`
+  /// (`wrong_code`, `no_code`, `too_many`) sin entregar.
+  Future<Map<String, dynamic>> marketplaceDriverDeliverWithCode({
+    required String deliveryId,
+    required String code,
+  }) async {
+    final row = await supabase.rpc(
+      'marketplace_driver_deliver_with_code_v1',
+      params: {
+        'p_delivery_id': deliveryId,
+        'p_code': code,
+        'p_channel': runtimeChannel,
+      },
+    );
+    return row is Map
+        ? Map<String, dynamic>.from(row)
+        : <String, dynamic>{};
+  }
+
   Future<Map<String, dynamic>> marketplaceVerifyOrderCode({
     required String orderId,
     required String kind,

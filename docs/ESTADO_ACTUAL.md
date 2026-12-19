@@ -17,7 +17,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## Base de datos (Supabase `zgpijrznvaskgcmauwxx`)
 
-- **736 migraciones registradas.** La última es `20261219184732 market_pedidos_precio_fijo_uno_a_uno` (archivo `20261219200000`).
+- **737 migraciones registradas.** La última es `20261219232533 market_codigo_entrega_repartidor` (archivo `20261219210000`).
 - **Del 2026-12-18 al 2026-12-19 se aplicaron:**
   - `preview_sin_bloqueo_de_zona`
   - `auto_cupon_personal_primer_viaje`
@@ -28,6 +28,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
   - `passenger_home_sin_pedidos_restaurante`
   - `market_datos_bancarios_como_local`
   - `market_pedidos_precio_fijo_uno_a_uno`
+  - `market_codigo_entrega_repartidor`
 - **Interruptores por alcance:** 37 claves en `feature_switch_scoped_keys_v1()`. La nueva `marketplace_fixed_dispatch_enabled` (pedidos de restaurante a precio fijo uno a uno) está encendida en Prueba y apagada en Producción. `whatsapp_verification_enabled` está encendido en Producción y apagado en Prueba.
 - **Verificación de carnet del pasajero** (`passenger_identity_verification_enabled`): **apagada en Prueba** (regla de entorno `preview`, cambiada el 2026-12-19 16:55 UTC). En Producción sigue igual: Iquique la pide y Trinidad no (reglas por zona; la regla general de Producción está apagada). Comprobado en `feature_switch_scopes` el 2026-12-19.
 - **Tareas programadas (cron) activas: 21.** La más nueva es `delivery-fixed-dispatch-tick` (cada 5 s): vence los turnos de 30 s de los pedidos de restaurante uno a uno y pasa al siguiente repartidor. `market-auto-dispatch-prepared` corre cada minuto: a los 15 min en `preparing` busca repartidor.
@@ -46,6 +47,8 @@ El seguimiento del pedido del cliente ya es igual al taxi (#968) y, con la migra
 - Probado en la base con un pedido real de Prueba (revertido). Migración aplicada y Edge `zego-call` v87 desplegada el 2026-12-19. Sin probar todavía en teléfonos.
 
 Pedidos de restaurante a precio fijo uno a uno (2026-12-19, migración `market_pedidos_precio_fijo_uno_a_uno`): con `marketplace_fixed_dispatch_enabled` encendido (solo Prueba) el pedido se ofrece a un repartidor a la vez durante 30 s y no queda en «Solicitudes». La tarjeta de restaurante ya no muestra «Pedir más» en ningún entorno. Probado en la base con rollback; sin probar todavía en teléfonos.
+
+Código de entrega y confirmaciones del repartidor (2026-12-19, migración `market_codigo_entrega_repartidor`, aplicada): la tarjeta de restaurante pregunta antes de retirar y de entregar, y entrega solo con el código de 6 dígitos del cliente (RPC `marketplace_driver_deliver_with_code_v1`). El cliente ve siempre el mismo código. Android 205 sigue entregando sin código (`advance_delivery` sin cambios) hasta la 206. Probado en la base con rollback; sin probar todavía en teléfonos.
 
 Detalle del módulo: `docs/modulos/MARKET_EXPRESS_DELIVERY.md`.
 
