@@ -97,6 +97,7 @@ import 'queued_trip_ui.dart';
 import 'trip_payment_qr.dart';
 import 'rain_notice.dart';
 import 'driver_accept_entry_policy.dart';
+import 'widgets/express_active_card.dart';
 import 'marketplace_settlement_cards.dart';
 
 // Official Flutter panels reused by the public, backend-free presentation.
@@ -8318,7 +8319,7 @@ class _PassengerBottomPanel extends StatelessWidget {
           )
         else if (data.activeDelivery != null &&
             data.activeDelivery!['courier_id'] != null)
-          _ActiveCard(
+          ExpressActiveCard(
             icon: Icons.local_shipping_rounded,
             title: data.counterpart?['full_name']?.toString().trim().isNotEmpty == true
                 ? data.counterpart!['full_name'].toString()
@@ -17234,7 +17235,7 @@ class _DriverBottomPanel extends StatelessWidget {
                 : null,
           )
         else if (data.activeDelivery != null) ...[
-          _ActiveCard(
+          ExpressActiveCard(
             icon: Icons.local_shipping_rounded,
             title: data.counterpart?['full_name']?.toString().trim().isNotEmpty == true
                 ? data.counterpart!['full_name'].toString()
@@ -26108,190 +26109,6 @@ class _PassengerPickupWaitNoticeState
           ),
         ],
       ),
-    );
-  }
-}
-
-class _ActiveCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String? detail;
-  final String? rating;
-  final VoidCallback onMap;
-  final VoidCallback? onChat;
-  final VoidCallback? onCall;
-  final String? primaryLabel;
-  final VoidCallback? onPrimary;
-  final String? dangerLabel;
-  final VoidCallback? onDanger;
-
-  const _ActiveCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onMap,
-    this.detail,
-    this.rating,
-    this.onChat,
-    this.onCall,
-    this.primaryLabel,
-    this.onPrimary,
-    this.dangerLabel,
-    this.onDanger,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final extra = <String>[
-      if (rating != null && rating!.trim().isNotEmpty) '★ ' + rating!,
-      if (detail != null && detail!.trim().isNotEmpty) detail!,
-    ];
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0B1739), expressBlue],
-        ),
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: Colors.white,
-                child: Icon(icon, color: expressBlue),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        color: Color(0xFFDCEAFF),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (extra.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        extra.join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFFBFD8FF),
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 13),
-          Row(
-            children: [
-              Expanded(
-                child: _ActiveAction(
-                  icon: Icons.navigation_rounded,
-                  label: 'Waze',
-                  onTap: onMap,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _ActiveAction(
-                  icon: Icons.chat_bubble_outline_rounded,
-                  label: 'Chat',
-                  onTap: onChat,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _ActiveAction(
-                  icon: Icons.phone_outlined,
-                  label: 'Llamar',
-                  onTap: onCall,
-                ),
-              ),
-            ],
-          ),
-          if (primaryLabel != null || dangerLabel != null) ...[
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                if (primaryLabel != null)
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: onPrimary,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: expressBlue,
-                      ),
-                      child: Text(primaryLabel!),
-                    ),
-                  ),
-                if (primaryLabel != null && dangerLabel != null)
-                  const SizedBox(width: 8),
-                if (dangerLabel != null)
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: onDanger,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: const BorderSide(color: Color(0x99FFFFFF)),
-                      ),
-                      child: Text(dangerLabel!),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _ActiveAction extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  const _ActiveAction({
-    required this.icon,
-    required this.label,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      onPressed: onTap,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: Colors.white,
-        side: const BorderSide(color: Color(0x66FFFFFF)),
-        padding: const EdgeInsets.symmetric(vertical: 11),
-      ),
-      icon: Icon(icon, size: 18),
-      label: Text(label),
     );
   }
 }

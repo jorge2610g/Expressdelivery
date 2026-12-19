@@ -777,7 +777,6 @@ class MarketplaceMerchantOrderPage extends StatefulWidget {
 
 class _MarketplaceMerchantOrderPageState
     extends State<MarketplaceMerchantOrderPage> {
-  final message = TextEditingController();
   late Future<Map<String, dynamic>> future;
   bool busy = false;
 
@@ -853,7 +852,6 @@ class _MarketplaceMerchantOrderPageState
   void dispose() {
     final channel = _liveChannel;
     if (channel != null) unawaited(supabase.removeChannel(channel));
-    message.dispose();
     _manualBank.dispose();
     super.dispose();
   }
@@ -897,31 +895,6 @@ class _MarketplaceMerchantOrderPageState
     }
   }
 
-  Future<void> _sendChatImage() async {
-    await _action(() async {
-      final path = await marketplacePickAndUploadChatImage(widget.orderId);
-      if (path == null) return;
-      await widget.service.marketplaceSendOrderMessage(
-        orderId: widget.orderId,
-        attachmentUrl: path,
-        messageType: 'image',
-      );
-    });
-  }
-
-  Future<void> _sendBankDetails() async {
-    final text = message.text.trim();
-    if (text.isEmpty) return;
-    await _action(() async {
-      await widget.service.marketplaceSendOrderMessage(
-        orderId: widget.orderId,
-        body: text,
-        messageType: 'bank_details',
-      );
-      message.clear();
-    });
-  }
-
   Future<void> _sendBankAccount(String accountId) async {
     await _action(() async {
       await widget.service.marketplaceMerchantSendBankAccount(
@@ -946,6 +919,55 @@ class _MarketplaceMerchantOrderPageState
     });
   }
 
+  String _autoSearchRemaining(Object? preparingAt) {
+    final at = DateTime.tryParse(preparingAt?.toString() ?? '');
+    if (at == null) return '.';
+    final left = 15 - DateTime.now().difference(at).inMinutes;
+    return left > 0 ? ' · faltan $left min.' : ' · ya es momento de buscar.';
+  }
+
+  /// Frases claras del sistema según el estado (sin mensajes crudos).
+  List<(bool, String)> _orderStatusLines({
+    required String status,
+    required String paymentStatus,
+    required String paymentMethod,
+    required bool hasBank,
+    required bool hasReceipt,
+  }) {
+    final transfer = paymentMethod == 'transfer';
+    final lines = <(bool, String)>[(true, 'Pedido recibido')];
+    if (transfer) {
+      lines.add((hasBank, hasBank
+          ? 'Datos bancarios enviados al cliente'
+          : 'Datos bancarios pendientes de enviar'));
+      lines.add((
+        hasReceipt,
+        hasReceipt
+            ? (paymentStatus == 'paid'
+                ? 'Comprobante recibido y aprobado'
+                : 'Comprobante recibido · revísalo arriba')
+            : 'Esperando el comprobante del cliente'
+      ));
+    }
+    final paid = paymentStatus == 'paid' || (!transfer && status != 'pending');
+    final prep = {'preparing', 'ready', 'searching_driver', 'driver_assigned',
+      'picked_up', 'delivering', 'delivered'}.contains(status);
+    if (transfer) lines.add((paid, paid ? 'Pago aprobado' : 'Pago por aprobar'));
+    lines.add((prep, prep ? 'Preparando el pedido' : 'Por preparar'));
+    if (status == 'ready' || status == 'searching_driver') {
+      lines.add((false, 'Buscando repartidor'));
+    } else if (status == 'driver_assigned') {
+      lines.add((true, 'Repartidor asignado · va camino al local'));
+    } else if (status == 'picked_up' || status == 'delivering') {
+      lines.add((true, 'Pedido en camino al cliente'));
+    } else if (status == 'delivered') {
+      lines.add((true, 'Pedido entregado'));
+    } else if (status == 'cancelled' || status == 'rejected') {
+      lines.add((true, 'Pedido cancelado'));
+    }
+    return lines;
+  }
+
   /// Tarjeta por pasos del pago con transferencia.
   Widget _transferStepCard({
     required String status,
@@ -954,6 +976,7 @@ class _MarketplaceMerchantOrderPageState
     required Object? total,
     required String currency,
     required List<Map<String, dynamic>> messages,
+    Object? preparingAt,
   }) {
     Widget banner(String text, Color bg, Color fg) => Container(
           width: double.infinity,
@@ -1157,6 +1180,12 @@ class _MarketplaceMerchantOrderPageState
         const SizedBox(height: 8),
         const Text('No cobres al repartidor ni al cliente.',
             style: TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Text(
+          'Se buscará repartidor automáticamente a los 15 min de empezar a preparar'
+          '${_autoSearchRemaining(preparingAt)}',
+          style: const TextStyle(color: ExpressColors.textMuted),
+        ),
       ]);
     } else {
       return const SizedBox.shrink();
@@ -1168,16 +1197,6 @@ class _MarketplaceMerchantOrderPageState
         children: children,
       ),
     );
-  }
-
-  Future<void> _sendQuickReply(String body) async {
-    await _action(() async {
-      await widget.service.marketplaceSendOrderMessage(
-        orderId: widget.orderId,
-        body: body,
-        messageType: 'text',
-      );
-    });
   }
 
   Future<void> _setStatus(String status) async {
@@ -1221,20 +1240,6 @@ class _MarketplaceMerchantOrderPageState
         balanceKey: balanceKey,
         note: 'Liquidación confirmada: ' + label + '.',
       );
-    });
-  }
-
-  Future<void> _send() async {
-    final text = message.text.trim();
-    if (text.isEmpty) return;
-
-    await _action(() async {
-      await widget.service.marketplaceSendOrderMessage(
-        orderId: widget.orderId,
-        body: text,
-        messageType: 'text',
-      );
-      message.clear();
     });
   }
 
@@ -1476,9 +1481,6 @@ class _MarketplaceMerchantOrderPageState
         final paymentMethod = order['payment_method']?.toString() ?? '';
         final currency = order['currency_code']?.toString() ?? 'CLP';
 
-        final canSendBankDetails =
-            paymentMethod == 'transfer' &&
-            (status == 'awaiting_transfer' || status == 'payment_review');
         final receiptPath = order['transfer_receipt_url']?.toString() ?? '';
         final canConfirm = status == 'pending' &&
             (paymentMethod == 'cash' ||
@@ -1808,104 +1810,46 @@ class _MarketplaceMerchantOrderPageState
                 total: total,
                 currency: currency,
                 messages: messages,
+                preparingAt: order['preparing_at'],
               )
             : const SizedBox.shrink();
 
-        final payChips = <Widget>[
-          if (_payOn)
-            for (final q in _payList('quick_replies'))
-              ActionChip(
-                avatar: const Icon(Icons.bolt_rounded, size: 18),
-                label: Text(
-                  (q['body']?.toString() ?? '').length > 40
-                      ? '${q['body'].toString().substring(0, 40)}…'
-                      : q['body']?.toString() ?? '',
-                ),
-                tooltip: q['body']?.toString(),
-                onPressed:
-                    busy ? null : () => _sendQuickReply(q['body'].toString()),
-              ),
-        ];
-
-        final chatCard = _section(
+        final statusLines = _orderStatusLines(
+          status: status,
+          paymentStatus: paymentStatusKey,
+          paymentMethod: paymentMethod,
+          hasBank: messages.any((m) => m['message_type'] == 'bank_details'),
+          hasReceipt: receiptPath.isNotEmpty,
+        );
+        final statusCard = _section(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Chat con el cliente',
+                'Estado del pedido',
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
               ),
               const SizedBox(height: 8),
-              if (messages.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    'Aún no hay mensajes.',
-                    style: TextStyle(color: ExpressColors.textMuted),
+              for (final line in statusLines)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        line.$1
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        size: 18,
+                        color: line.$1
+                            ? const Color(0xFF16A34A)
+                            : ExpressColors.textMuted,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(line.$2)),
+                    ],
                   ),
                 ),
-              ...messages.map(
-                (row) => Card(
-                  elevation: 0,
-                  color: ExpressColors.ground,
-                  child: ListTile(
-                    leading: Icon(
-                      row['sender_role'] == 'customer'
-                          ? Icons.person_outline_rounded
-                          : row['sender_role'] == 'system'
-                              ? Icons.info_outline_rounded
-                              : Icons.storefront_rounded,
-                    ),
-                    title: Text(
-                      row['body']?.toString() ??
-                          row['attachment_url']?.toString() ??
-                          '',
-                    ),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(row['message_type']?.toString() ?? 'mensaje'),
-                        if ((row['attachment_url']?.toString() ?? '')
-                            .isNotEmpty)
-                          MarketplaceChatAttachment(
-                            objectPath: row['attachment_url'].toString(),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              if (canSendBankDetails)
-                OutlinedButton.icon(
-                  onPressed: busy ? null : _sendBankDetails,
-                  icon: const Icon(Icons.account_balance_outlined),
-                  label: const Text(
-                    'Enviar datos bancarios escritos en el chat',
-                  ),
-                ),
-              OutlinedButton.icon(
-                onPressed: busy ? null : _sendChatImage,
-                icon: const Icon(Icons.add_photo_alternate_outlined),
-                label: const Text('Adjuntar imagen al chat'),
-              ),
-              const SizedBox(height: 8),
-              if (payChips.isNotEmpty) ...[
-                Wrap(spacing: 8, runSpacing: 8, children: payChips),
-                const SizedBox(height: 8),
-              ],
-              TextField(
-                controller: message,
-                decoration: InputDecoration(
-                  hintText:
-                      'Escribe al cliente o envía datos de transferencia…',
-                  filled: true,
-                  fillColor: Colors.white,
-                  suffixIcon: IconButton(
-                    onPressed: busy ? null : _send,
-                    icon: const Icon(Icons.send_rounded),
-                  ),
-                ),
-              ),
             ],
           ),
         );
@@ -1948,7 +1892,7 @@ class _MarketplaceMerchantOrderPageState
                           settlementCard,
                         ],
                         const SizedBox(height: 12),
-                        chatCard,
+                        statusCard,
                       ],
                     ),
                   ),

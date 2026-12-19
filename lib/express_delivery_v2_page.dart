@@ -21,6 +21,7 @@ import 'marketplace_checkout_page.dart';
 import 'marketplace_chat_attachments.dart';
 import 'delivery_customer_coupons_page.dart';
 import 'passenger_ads.dart';
+import 'widgets/express_active_card.dart';
 import 'content_sized_collections.dart';
 import 'services/express_service.dart';
 
@@ -4798,62 +4799,115 @@ class _DeliveryOrderTrackingPageState
     }));
   }
 
-  int _progress(String status) {
+  /// Título por etapa (mismo estilo que taxi y envíos).
+  String _stageText(String status) {
     switch (status) {
-      case 'pending':
-      case 'awaiting_merchant':
-      case 'awaiting_transfer':
-      case 'payment_review':
-        return 0;
-      case 'confirmed':
       case 'preparing':
-        return 1;
+        return 'El local está preparando tu pedido';
       case 'ready':
       case 'searching_driver':
+        return 'Buscando repartidor…';
       case 'driver_assigned':
-        return 2;
+        return 'Repartidor camino al local';
       case 'picked_up':
       case 'delivering':
-        return 3;
+        return 'Pedido en camino';
       case 'delivered':
-        return 4;
+        return 'Pedido entregado';
       case 'cancelled':
-        return -1;
+        return 'Pedido cancelado';
       default:
-        return 0;
+        return 'Esperando al local';
     }
   }
 
-  String _subtitle(String status) {
+  String _waitingSubtitle(String status, Map<String, dynamic> order) {
     switch (status) {
       case 'awaiting_payment':
-        return 'Esperando tu pago con QR Global.';
+        return 'Esperando tu pago con QR Global';
       case 'awaiting_merchant':
+        return order['payment_method'] == 'transfer'
+            ? 'Esperando datos bancarios'
+            : 'Esperando que el local acepte';
       case 'awaiting_transfer':
-        return 'Esperando tu transferencia.';
+        return 'Sube tu comprobante';
       case 'payment_review':
-        return 'Estamos verificando tu pago.';
+        return 'Verificando tu pago';
       case 'confirmed':
-        return 'El local confirmó tu pedido.';
+        return 'El local confirmó tu pedido';
       case 'preparing':
-        return 'El local está preparando tus productos.';
+        return 'Te avisaremos cuando salga';
       case 'ready':
-        return 'Tu pedido está listo para salir.';
       case 'searching_driver':
-        return 'Buscando un repartidor cerca del local.';
-      case 'driver_assigned':
-        return 'Ya asignamos un repartidor.';
-      case 'picked_up':
-        return 'El repartidor retiró tu pedido.';
-      case 'delivering':
-        return 'Tu pedido va hacia tu dirección.';
-      case 'delivered':
-        return 'Entrega completada.';
+        return 'Buscando un repartidor cerca del local';
       case 'cancelled':
-        return 'El pedido fue cancelado.';
+        return 'El pedido fue cancelado';
+      case 'delivered':
+        return 'Entrega completada';
       default:
-        return 'Recibimos tu pedido.';
+        return 'Recibimos tu pedido';
     }
+  }
+
+  Future<void> _openMapsTo(double lat, double lng) async {
+    final uri = Uri.parse(
+        'https://www.google.com/maps/dir/?api=1&destination=$lat,$lng');
+    try {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+  }
+
+  /// Misma tarjeta que taxi y envíos; solo cambian los textos del pedido.
+  Widget _trackingActiveCard(
+    Map<String, dynamic> order,
+    Map<String, dynamic> merchant,
+    Map<String, dynamic> driver,
+    String status,
+  ) {
+    final hasDriver = driver.isNotEmpty;
+    final stage = _stageText(status);
+    final driverName = (driver['full_name'] ??
+            driver['display_name'] ??
+            driver['name'] ??
+            '')
+        .toString()
+        .trim();
+    final phone = (driver['phone'] ?? '').toString().trim();
+    final beforePickup = status != 'picked_up' && status != 'delivering';
+    final lat = beforePickup
+        ? _dNumber(merchant['latitude'])
+        : _dNumber(order['dropoff_latitude']);
+    final lng = beforePickup
+        ? _dNumber(merchant['longitude'])
+        : _dNumber(order['dropoff_longitude']);
+    final codeStage = status == 'driver_assigned' ||
+        status == 'picked_up' ||
+        status == 'delivering';
+    final showDriver = hasDriver && status != 'delivered' && status != 'cancelled';
+    return ExpressActiveCard(
+      icon: status == 'delivered'
+          ? Icons.check_rounded
+          : status == 'cancelled'
+              ? Icons.close_rounded
+              : Icons.delivery_dining_rounded,
+      title: showDriver
+          ? (driverName.isNotEmpty ? driverName : 'Tu repartidor')
+          : stage,
+      subtitle: showDriver ? stage : _waitingSubtitle(status, order),
+      detail: showDriver
+          ? (driver['vehicle_summary']?.toString() ??
+              'Ubicación en tiempo real')
+          : null,
+      hideUnavailableActions: true,
+      onMap: () {
+        if (lat != 0 && lng != 0) _openMapsTo(lat, lng);
+      },
+      onCall: phone.isEmpty
+          ? null
+          : () => launchUrl(Uri.parse('tel:$phone')),
+      primaryLabel: codeStage ? 'Código' : null,
+      onPrimary: codeStage ? _showDeliveryCode : null,
+    );
   }
 
   Future<void> _showDeliveryCode() async {
@@ -4958,14 +5012,6 @@ class _DeliveryOrderTrackingPageState
             final status = order['status']?.toString() ?? 'pending';
             final currency = order['currency_code']?.toString() ?? 'CLP';
             final done = status == 'delivered' || status == 'cancelled';
-            final progress = _progress(status);
-            const stages = [
-              'Pedido',
-              'Preparando',
-              'Repartidor',
-              'En camino',
-              'Entregado',
-            ];
 
             return RefreshIndicator(
               onRefresh: () async {
@@ -4985,150 +5031,7 @@ class _DeliveryOrderTrackingPageState
                     ),
                     const SizedBox(height: 10),
                   ],
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: _dSurface(context),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: _dBorderColor(context)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            CircleAvatar(
-                              backgroundColor: status == 'cancelled'
-                                  ? const Color(0xFFFEE4E2)
-                                  : _dSoftBlue(context),
-                              child: Icon(
-                                status == 'delivered'
-                                    ? Icons.check_rounded
-                                    : status == 'cancelled'
-                                        ? Icons.close_rounded
-                                        : Icons.delivery_dining_rounded,
-                                color: status == 'cancelled'
-                                    ? const Color(0xFFD92D20)
-                                    : _dBlue,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _orderStatusLabel(status),
-                                    style: TextStyle(
-                                      color: _dText(context),
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    _subtitle(status),
-                                    style: TextStyle(
-                                      color: _dMutedText(context),
-                                      fontSize: 11,
-                                      height: 1.3,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 16),
-                        for (var i = 0; i < stages.length; i++)
-                          IntrinsicHeight(
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                SizedBox(
-                                  width: 28,
-                                  child: Column(
-                                    children: [
-                                      AnimatedContainer(
-                                        duration:
-                                            const Duration(milliseconds: 180),
-                                        width: 26,
-                                        height: 26,
-                                        decoration: BoxDecoration(
-                                          color: status == 'cancelled'
-                                              ? _dSurfaceAlt(context)
-                                              : (i < progress ||
-                                                      status == 'delivered'
-                                                  ? const Color(0xFF15803D)
-                                                  : (i == progress
-                                                      ? _dBrandSoft(context)
-                                                      : _dSurfaceAlt(context))),
-                                          shape: BoxShape.circle,
-                                          border: i == progress &&
-                                                  status != 'cancelled' &&
-                                                  status != 'delivered'
-                                              ? Border.all(
-                                                  color: _dBrand(context),
-                                                  width: 2,
-                                                )
-                                              : null,
-                                        ),
-                                        child: Icon(
-                                          i < progress || status == 'delivered'
-                                              ? Icons.check_rounded
-                                              : Icons.circle_outlined,
-                                          color: (i < progress ||
-                                                      status == 'delivered') &&
-                                                  status != 'cancelled'
-                                              ? Colors.white
-                                              : (i == progress
-                                                  ? _dBrand(context)
-                                                  : _dMutedText(context)),
-                                          size: 14,
-                                        ),
-                                      ),
-                                      if (i < stages.length - 1)
-                                        Expanded(
-                                          child: Container(
-                                            width: 2,
-                                            color: i < progress &&
-                                                    status != 'cancelled'
-                                                ? const Color(0xFF15803D)
-                                                : _dBorderColor(context),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Padding(
-                                    padding: EdgeInsets.only(
-                                      top: 3,
-                                      bottom: i < stages.length - 1 ? 18 : 0,
-                                    ),
-                                    child: Text(
-                                      stages[i],
-                                      style: TextStyle(
-                                        color: i <= progress &&
-                                                status != 'cancelled'
-                                            ? _dText(context)
-                                            : _dMutedText(context),
-                                        fontSize: 14,
-                                        fontWeight: i <= progress
-                                            ? FontWeight.w800
-                                            : FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
+                  _trackingActiveCard(order, merchant, driver, status),
                   if (order['payment_method'] == 'transfer')
                     _transferCard(context, order, merchant,
                         _dRows(data['messages']), currency),
@@ -5210,70 +5113,6 @@ class _DeliveryOrderTrackingPageState
                       ],
                     ),
                   ),
-                  if (driver.isNotEmpty && !done) ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: _dSurface(context),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: _dBorderColor(context)),
-                      ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: _dBrandSoft(context),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.two_wheeler_rounded,
-                              color: _dBrand(context),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  (driver['full_name'] ??
-                                          driver['display_name'] ??
-                                          driver['name'] ??
-                                          'Tu repartidor')
-                                      .toString(),
-                                  style: TextStyle(
-                                    color: _dText(context),
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  driver['vehicle_summary']?.toString() ??
-                                      'Ubicación en tiempo real',
-                                  style: TextStyle(
-                                    color: _dMutedText(context),
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (status == 'driver_assigned' ||
-                              status == 'picked_up' ||
-                              status == 'delivering')
-                            FilledButton.tonalIcon(
-                              onPressed: _showDeliveryCode,
-                              icon: const Icon(Icons.pin_rounded, size: 18),
-                              label: const Text('Código'),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
                   if (items.isNotEmpty) ...[
                     const SizedBox(height: 10),
                     Container(
@@ -5365,16 +5204,6 @@ class _DeliveryOrderTrackingPageState
                       ],
                     ),
                   ),
-                  if (status == 'driver_assigned' ||
-                      status == 'picked_up' ||
-                      status == 'delivering') ...[
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      onPressed: _showDeliveryCode,
-                      icon: const Icon(Icons.pin_rounded),
-                      label: const Text('Ver código de entrega'),
-                    ),
-                  ],
                 ],
               ),
             );
@@ -5845,7 +5674,8 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
           customer != null) {
         route.addAll([driverPoint, customer]);
       }
-    } else if (store != null && customer != null) {
+    }
+    if (route.isEmpty && store != null && customer != null) {
       route.addAll([store, customer]);
     }
 
