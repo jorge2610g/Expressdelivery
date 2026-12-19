@@ -6,6 +6,7 @@ El registro anterior, que va hasta el 2026-11-25 y tiene 166 KB, está en `docs/
 
 ## 2026-12-19
 
+- Conductor: el mapa gira con la marcha («rumbo arriba») en línea, en viaje, en pedido y en Navegar. El vehículo va en la parte baja, mantiene el rumbo parado, al arrastrar pausa 10 s y una brújula alterna norte/rumbo arriba (`lib/driver_heading_camera.dart`). Prueba: se apagó `passenger_identity_verification_enabled` para el entorno Prueba (dato, sin migración).
 - #972: Market (conductor). El repartidor ve el pedido de restaurante con la misma tarjeta blanca del taxi en curso (`_DriverActiveTripCard`, arrastrable). Tiene Waze, Chat, Llamar y el botón azul del paso siguiente. La oferta sale por el popup del taxi y al entregar vuelve al mapa. Se quitaron la barra superior oscura y las tarjetas oscuras. «Califica al repartidor» se oculta durante un servicio activo.
 - Market: llamada por internet (ZEGO, con plan B de llamada normal) entre cliente y repartidor en ambos sentidos, igual que el taxi; nombre real del repartidor en la tarjeta; posición del repartidor en vivo (cada 4 s) con ruta recalculada. Migración `llamada_y_datos_repartidor_pedidos` (`private_voice_calls.delivery_id`, `call_route_for_counterpart` acepta envíos activos, nueva `delivery_counterpart_phone`, `full_name` en `driver_profile_for_viewer` solo con servicio activo) y Edge `zego-call` con `deliveryId`. La llamada por internet sigue el interruptor `zego_calls_enabled`.
 - Documentación reorganizada:
