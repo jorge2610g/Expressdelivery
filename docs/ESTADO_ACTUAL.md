@@ -8,7 +8,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 | Qué | Versión | Comprobación |
 |---|---|---|
-| Web pasajero/conductor `https://expressviajes.online/` | 1.6.16+205, commit `8a30565` (PR #968) | `version.json`, desplegada el 2026-12-19 15:23 UTC |
+| Web pasajero/conductor `https://expressviajes.online/` | 1.6.16+205, commit `aed061a` (PR #970) | `version.json`, desplegada el 2026-12-19 15:54 UTC |
 | Panel `https://admin.expressviajes.online/` | Adminexpress 1.0.2+47, commit `ca34981` | `version.json`, desplegado el 2026-12-19 04:24 UTC |
 | Android `com.express.usuario1` | 1.6.16+205 (`build_jobs` `b8cc393a…`) | En Play Producción según `sync-play-production`. Publicada en `app_releases` como **actualización obligatoria** el 2026-12-18 16:48 UTC; se avisó a 272 usuarios. El propietario aprobó la prueba en teléfono |
 
@@ -41,7 +41,7 @@ El seguimiento del pedido del cliente ya es igual al taxi (#968) y, con la migra
 - Cliente y repartidor se llaman con la misma llamada del taxi (internet con plan B de llamada normal, en ambos sentidos). La llamada por internet depende del interruptor `zego_calls_enabled` (apagado en Producción); sin él se ofrece la llamada normal.
 - La tarjeta muestra el nombre real del repartidor (solo mientras el pedido está activo).
 - La posición del repartidor se actualiza cada 4 s en el mapa (también a pantalla completa) y la ruta se recalcula al moverse más de 80 m.
-- Probado en la base con un pedido real de Prueba (revertido). Sin probar todavía en teléfonos.
+- Probado en la base con un pedido real de Prueba (revertido). Migración aplicada y Edge `zego-call` v87 desplegada el 2026-12-19. Sin probar todavía en teléfonos.
 
 Detalle del módulo: `docs/modulos/MARKET_EXPRESS_DELIVERY.md`.
 
