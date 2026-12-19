@@ -1,140 +1,33 @@
-# Política oficial de documentación — Expressdelivery
+# Política de documentación: Expressdelivery
 
-> **Estado:** obligatoria  
-> **Aplica a:** humanos, IA, agentes de código, CI/CD y cambios manuales  
-> **Regla base:** ningún cambio está terminado si no está documentado.
+Regla base: **si cambia el código o la base de datos, cambia la documentación en el mismo PR.**
 
-## 1. Regla universal
+## Qué archivo se actualiza
 
-**CODE CHANGED = DOCS MUST CHANGE**
+| Cuándo | Archivo |
+|---|---|
+| Siempre que se une un PR | `docs/CHANGELOG.md`: una línea con fecha, número de PR, qué cambia para el usuario y la migración si la hay |
+| Cambia lo publicado (web, panel, build, `app_releases`), se aplica una migración, se abre o se cierra un pendiente | `docs/ESTADO_ACTUAL.md`, cambiando también la fecha del título |
+| Cambia cómo funciona un módulo | La guía del módulo en `docs/modulos/`. Si el módulo es grande y no tiene guía, se crea una |
+| Cambia la forma de trabajar, la arquitectura o una regla | `docs/START_HERE.md` y `AGENTS.md` |
+| El propietario da una regla permanente | `CLAUDE.md` |
 
-Toda modificación al proyecto exige documentación asociada, sin excepciones por tamaño.
+## Cómo escribir
 
-Incluye:
+- En español, en frases cortas.
+- Separar lo **comprobado en CI o en la base de datos** de lo **comprobado en un teléfono real**.
+- No anotar como hecho algo que no se verificó. Un workflow verde sin artefacto real no es un build publicado.
+- Nunca escribir secretos, tokens ni contraseñas.
 
-- código Dart/Flutter;
-- UI/UX;
-- assets;
-- dependencias;
-- Android/iOS;
-- Supabase;
-- SQL/migraciones;
-- Edge Functions;
-- workflows;
-- QA;
-- scripts;
-- versiones/builds;
-- configuración;
-- feature flags;
-- permisos;
-- releases;
-- fixes;
-- eliminaciones;
-- rollbacks;
-- cambios de comportamiento;
-- cambios de reglas de negocio.
+## Documentos viejos
 
-## 2. Cuándo documentar
+- No se reescribe la historia. Un documento que deja de ser cierto se mueve a `docs/historico/` y se quita de los índices.
+- No mover `docs/ci/` ni `docs/pending_migrations/`, porque los usan el CI y algunas pruebas.
 
-La documentación debe quedar:
+## Antes de dar una tarea por terminada
 
-1. idealmente en el mismo commit del cambio; o
-2. en un commit documental inmediatamente asociado.
-
-Pero siempre **antes** de:
-
-- declarar la tarea terminada;
-- compartir un build como válido;
-- promover a Preview;
-- aprobar Preview;
-- promover a Producción;
-- entregar el trabajo a otra IA/desarrollador.
-
-## 3. Archivos obligatorios
-
-Como mínimo:
-
-- `docs/CHANGELOG_ACTIVE.md`: cada cambio;
-- `docs/AI_HANDOFF_2026-10-06_MASTER.md`: cambios que afecten estado, release, QA, versión, arquitectura o reglas;
-- `docs/START_HERE_EXPRESS.md`: cuando cambie el estado general o punto de continuación;
-- documentación específica del módulo cuando exista.
-
-`AGENTS.md` debe señalar siempre cuál es el handoff maestro autoritativo vigente.
-
-## 4. Contenido mínimo de una entrada
-
-Registrar:
-
-- fecha;
-- objetivo;
-- qué se modificó;
-- qué se eliminó;
-- archivos/módulos afectados;
-- versión/build;
-- SHA cuando exista;
-- entorno: Preview/Producción/backend/web;
-- si requiere nueva base, patch o no requiere APK;
-- estado de QA;
-- riesgos o pendientes;
-- instrucciones para continuar;
-- prohibiciones relevantes.
-
-## 5. Eliminaciones
-
-Toda eliminación debe indicar:
-
-- qué se borró;
-- por qué;
-- qué lo reemplaza;
-- desde qué versión/build;
-- si queda legado/compatibilidad.
-
-Una IA futura no debe poder confundir una eliminación intencional con “código faltante”.
-
-## 6. Releases
-
-Todo release o intento de release debe documentar:
-
-- versión;
-- build;
-- SHA;
-- workflow/run;
-- artefactos realmente creados;
-- tag/release;
-- gate;
-- QA;
-- resultado final.
-
-Un workflow verde sin artefacto real NO se documenta como release exitoso.
-
-## 7. Bloqueo de cierre
-
-Antes de cerrar una tarea, comprobar:
-
-- [ ] implementación terminada;
-- [ ] documentación actualizada;
-- [ ] changelog actualizado;
-- [ ] versión/build/SHA registrados si aplica;
-- [ ] estado de QA registrado;
-- [ ] pendientes registrados;
-- [ ] instrucciones de continuidad actualizadas.
-
-Si falta documentación aplicable, la tarea permanece **abierta**.
-
-## 8. Obligación de cualquier IA
-
-Antes de editar, toda IA debe leer:
-
-1. `AGENTS.md`
-2. `docs/AI_HANDOFF_2026-10-06_MASTER.md`
-3. este archivo
-4. `docs/CHANGELOG_ACTIVE.md`
-5. documentación específica del módulo
-
-La IA debe comprobar que la documentación coincide con el repositorio y con los workflows reales. Si encuentra desfase, debe corregirlo como parte de la tarea y documentar la corrección.
-
-## 9. No usar memoria como única fuente
-
-Memorias de chat o contexto previo pueden ayudar, pero el repositorio es la referencia persistente para continuidad.
-
-Una decisión operativa importante que solo exista en conversación y no en el repo se considera **no documentada** hasta incorporarla.
+- [ ] Código, pruebas y CI en verde.
+- [ ] `docs/CHANGELOG.md` actualizado.
+- [ ] `docs/ESTADO_ACTUAL.md` actualizado, si cambió el estado.
+- [ ] La guía del módulo está al día.
+- [ ] Los pendientes nuevos están anotados.

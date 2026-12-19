@@ -1,0 +1,79 @@
+# Estado actual de Express — 2026-12-19
+
+Foto del estado del proyecto. Datos comprobados el 2026-12-19 en GitHub, en Supabase (`zgpijrznvaskgcmauwxx`) y en los `version.json` públicos. Google Play no se revisó en Play Console. Salvo que se diga, **nada de esto es prueba en teléfono real**.
+
+Cuando cambie el estado (unión, publicación, build, migración), actualizar este archivo en el mismo PR y cambiar la fecha del título.
+
+## Publicado
+
+| Qué | Versión | Comprobación |
+|---|---|---|
+| Web pasajero/conductor `https://expressviajes.online/` | 1.6.16+205, commit `8a30565` (PR #968) | `version.json`, desplegada el 2026-12-19 15:23 UTC |
+| Panel `https://admin.expressviajes.online/` | Adminexpress 1.0.2+47, commit `ca34981` | `version.json`, desplegado el 2026-12-19 04:24 UTC |
+| Android `com.express.usuario1` | 1.6.16+205 (`build_jobs` `b8cc393a…`) | En Play Producción según `sync-play-production`. Publicada en `app_releases` como **actualización obligatoria** el 2026-12-18 16:48 UTC; se avisó a 272 usuarios. El propietario aprobó la prueba en teléfono |
+
+- **Siguiente build Android: 206.** Solo se genera cuando el propietario escribe «genera APK».
+- Todo lo unido después de la 205 (#956 en adelante: Market, portada por entorno, cupón automático y conductores de Prueba sin bloqueo de zona) está **solo en la web**. Llegará a Android con el próximo APK.
+
+## Base de datos (Supabase `zgpijrznvaskgcmauwxx`)
+
+- **734 migraciones registradas.** La última es `20261219145208 market_datos_bancarios_como_local`.
+- **Del 2026-12-18 al 2026-12-19 se aplicaron:**
+  - `preview_sin_bloqueo_de_zona`
+  - `auto_cupon_personal_primer_viaje`
+  - `portada_zona_por_entorno`
+  - `market_transferencia_flujo_local`
+  - `market_pedido_en_vivo`
+  - `market_entrega_transferencia_y_auto_repartidor`
+  - `passenger_home_sin_pedidos_restaurante`
+  - `market_datos_bancarios_como_local`
+- **Interruptores por alcance:** 36 claves en `feature_switch_scoped_keys_v1()`. `whatsapp_verification_enabled` está encendido en Producción y apagado en Prueba.
+- **Tareas programadas (cron) activas: 20.** La más nueva es `market-auto-dispatch-prepared`, que corre cada minuto: a los 15 min en `preparing` busca repartidor.
+- **Migración B de WhatsApp:** `20261206141000` está aplicada (registrada como `20261210004232`). No volver a aplicarla.
+- **Sin aplicar:** `20261023120000_driver_web_registration_approval_email`. Necesita el secreto de Vault `driver_approval_service_role_key`; sin él bloquearía las aprobaciones de conductores.
+- **No aplicar nunca:** las migraciones listadas en `docs/modulos/MIGRACIONES_CERRADAS.md`.
+- **Desajustes de registro:** algunos archivos de `supabase/migrations/` tienen en Supabase una versión distinta de la de su nombre. El problema es solo de registro y los archivos no se renombran.
+
+## Trabajo en curso (2026-12-19)
+
+Pedidos de restaurante (Market): el seguimiento del cliente ya usa la misma pantalla y tarjeta que el taxi (#968). Falta, en preparación:
+
+1. Llamada por internet usuario a usuario entre cliente y repartidor, igual que en el taxi. Hoy la llamada del taxi exige una fila activa en `trips`, y los pedidos usan `delivery_requests`.
+2. Nombre real del repartidor en la tarjeta. Hoy dice «Tu repartidor», porque `driver_profile_for_viewer` no devuelve el nombre.
+3. Posición del repartidor en tiempo real en el mapa del cliente. Hoy solo se actualiza al recargar el pedido o cada 20 s.
+
+Detalle del módulo: `docs/modulos/MARKET_EXPRESS_DELIVERY.md`.
+
+## Pendientes
+
+1. **PRs abiertos de Expressdelivery** (todos de antes del 2026-12-13; revisar con el propietario antes de tocarlos):
+   - #909: reserva solo por el servidor, código de WhatsApp y registro de conductor.
+   - #880: piloto nativo de WhatsApp directo.
+   - #879: bot de Prueba con «Pedir mototaxi» en WhatsApp.
+2. **Sin respuesta del propietario:**
+   - Activar Market en Trinidad y la configuración de pagos de Antojos (no se sabe en qué entorno).
+   - Si se crea otro cupón del 30 %.
+3. **Pizza Tattu** (Iquique, Prueba) debe conectar su propio Mercado Pago. Eso lo hace el local.
+4. **Edge Functions temporales todavía desplegadas:** `didit-id-test`, `tmp-tutorial-upload` y `whatsapp-check` (esta última es un stub que responde 410 y no está en el repositorio). Borrarlas solo con orden del propietario.
+5. **Advisors de seguridad de Supabase:** no hay ningún ERROR, pero quedan avisos WARN:
+   - funciones `SECURITY DEFINER` ejecutables por `anon`/`authenticated`;
+   - `search_path` mutable;
+   - protección de contraseñas filtradas apagada.
+6. **Sin validar en teléfonos reales:**
+   - GPS real.
+   - Llamadas Zego entre dos teléfonos.
+   - El flujo Market completo. El propietario solo lo probó en la web.
+7. **Sin decidir:**
+   - El servidor todavía no bloquea las acciones de conductor de cuentas de Producción desde la web.
+   - La prioridad de conductores en Prueba copia la de Producción.
+   - Qué pasa con las ofertas pendientes cuando el conductor se desconecta.
+8. **CI:** el workflow programado «Express Runtime Monitor» falla desde antes de los cambios de diciembre. No bloquea los PRs.
+
+## Cuentas de Prueba conocidas
+
+| Cuenta | Uso |
+|---|---|
+| `pasajero@gmail.com` (uid `c787db2e-b81d-473f-af55-c9044cb62d32`) | Cliente de Prueba. También es encargado (`manager`) del local **Pizza Tattu** (`merchant_id 8fdf5840-2bf3-43fc-b7d5-09ba541c9cc4`, Iquique). Al ser cliente y local a la vez, las funciones que eligen el rol deben preferir el que corresponde a la acción |
+| Repartidor de Prueba (uid `f1c8b3cf-880e-4675-aca8-58ee3ae2fd9f`) | Conductor de Prueba con servicio «Express Moto» |
+
+Nunca usar cuentas ni datos de Producción para probar.

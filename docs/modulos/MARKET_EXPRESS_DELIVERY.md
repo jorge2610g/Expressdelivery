@@ -1,0 +1,114 @@
+# Market / Express Delivery: pedidos de restaurante
+
+Guía del módulo de pedidos a restaurantes y locales. Está vigente al 2026-12-19. Si el código dice otra cosa, manda el código y hay que corregir este archivo.
+
+## Idea del producto (palabras del propietario)
+
+Un pedido de restaurante es **el mismo flujo y las mismas pantallas que un viaje de taxi**, con otros datos:
+
+| | Taxi | Restaurante |
+|---|---|---|
+| Quién | Conductor | Repartidor (el mismo conductor, con el permiso `market`) |
+| Recoge | Al pasajero | El pedido en el local |
+| Lleva a | El destino | La casa del cliente |
+| Precio | Ofertas | Precio fijo, sin ofertas |
+
+- «No quiero que te inventes tarjetas ni módulos»: se reutilizan las tarjetas, el mapa, la llamada y el chat del taxi.
+- El repartidor usa la app Express de siempre. No existe una app «Express_Repartidor».
+- El local opera desde el portal `/restaurantes/` (y la app separada Express Restaurante, repo `jorge2610g/Express_Restaurante`).
+
+## Archivos principales
+
+| Archivo | Qué hace |
+|---|---|
+| `lib/express_delivery_v2_page.dart` | Inicio de Delivery, locales, carrito y seguimiento del cliente (`_DeliveryOrderTrackingPage`) |
+| `lib/marketplace_checkout_page.dart` | Pago: efectivo, Mercado Pago, transferencia y QR |
+| `lib/marketplace_merchant_page.dart` | Panel del pedido para el local: pasos de la transferencia y «Estado del pedido» |
+| `lib/restaurant_portal_pages.dart`, `lib/restaurant_shell.dart`, `lib/restaurant_product_editor.dart` | Portal del restaurante |
+| `lib/restaurant_courier_page.dart` | «Solicitar repartidor» y el mapa en vivo del repartidor para el local |
+| `lib/tracked_market_order.dart` | Recuerda el pedido en seguimiento (SharedPreferences `tracked_market_order_id_v1`). Al recargar, el cliente vuelve a su pedido y no al mapa de taxi |
+| `lib/widgets/express_trip_card.dart` | `ExpressTripCard`: la tarjeta del viaje de taxi del pasajero, compartida con el seguimiento del pedido |
+| `lib/widgets/express_active_card.dart` | `ExpressActiveCard`: la tarjeta activa del inicio para envíos |
+| `test/market_transfer_flow_contract_test.dart`, `test/tracked_market_order_test.dart` | Pruebas de contrato del flujo |
+
+## Estados del pedido (`marketplace_orders`)
+
+- **`status`:** `pending`, `awaiting_payment`, `awaiting_merchant`, `awaiting_transfer`, `payment_review`, `confirmed`, `preparing`, `ready`, `searching_driver`, `driver_assigned`, `picked_up`, `delivering`, `delivered`, `cancelled`.
+- **`payment_status`:** `pending`, `awaiting_merchant`, `awaiting_receipt`, `under_review`, `paid`, `rejected`, `qr_pending`.
+
+La entrega la hace un `delivery_requests` con `marketplace_order_id`. El repartidor está en `courier_id`, el cliente en `customer_id`, y las transiciones van con `advance_delivery_v2`: `accepted` → `picked_up` → `in_transit` → `delivered`.
+
+## Métodos de pago por país
+
+| País / zona | Métodos |
+|---|---|
+| Chile / Iquique | Mercado Pago (cuenta propia de cada local), transferencia y efectivo |
+| Bolivia / Trinidad | QR automático (VeriPagos `global_qr`) y efectivo. Sin transferencia manual: el disparador `marketplace_prepare_global_qr_order` convierte la transferencia en QR |
+
+Cada local configura sus métodos y sus cuentas bancarias (`marketplace_merchant_bank_accounts`). La comisión de Express al local está en el PR #932.
+
+## Flujo de transferencia (Iquique)
+
+1. El cliente elige transferencia y el pedido queda en `awaiting_merchant` / `awaiting_merchant`.
+2. El local toca «Enviar estos datos al cliente» (`marketplace_merchant_send_bank_account`). El pedido pasa a `awaiting_transfer` / `awaiting_receipt` y se guarda un mensaje `bank_details` con `sender_role = 'merchant'`.
+3. El cliente ve los datos (botón «Copiar») y sube la foto del comprobante (`marketplace_send_order_message`, tipo `receipt`). El pedido pasa a `payment_review` / `under_review`.
+4. El local revisa con `marketplace_review_transfer`:
+   - Si aprueba, el pedido pasa a `preparing` (pagado) y se guarda `preparing_at`.
+   - Si rechaza, se vuelve a pedir el comprobante.
+5. **A los 15 min en `preparing`**, la tarea cron `market-auto-dispatch-prepared` (función `marketplace_auto_dispatch_prepared()`) lo pasa a `searching_driver` y crea su `delivery_request`. El local también puede marcarlo listo antes.
+6. El repartidor acepta, recoge y entrega. Al entregar se inserta un `payment_transactions` con `method = 'transfer'`.
+
+El local **no tiene chat con el cliente**: se quitó en el PR #965. Solo ve el comprobante, «Sí, recibí el pago» / «No llegó» y la tarjeta «Estado del pedido».
+
+## Tiempo real
+
+- La tabla `marketplace_order_live` está en la publicación `supabase_realtime`. La llenan los disparadores `zz_marketplace_order_live` sobre pedidos y mensajes.
+- El cliente escucha el canal `market-order-{id}`. El local filtra por `merchant_id`.
+- La posición del repartidor en el mapa del cliente es un trabajo en curso al 2026-12-19 (ver `docs/ESTADO_ACTUAL.md`).
+
+## Seguimiento del cliente (PR #968)
+
+- Mapa a pantalla completa con hoja deslizable, igual que el taxi. Botón de pantalla completa arriba a la derecha y botón para recentrar.
+- Ruta por calles con `ExpressMapProvider.drivingRoute`. Se recalcula al cambiar de etapa o cuando el repartidor se mueve más de 80 m. Si falla, dibuja una línea recta.
+- Tarjeta `ExpressTripCard` con:
+  - Chat: `ServiceChatPage(deliveryId: …)`.
+  - Llamar.
+  - Código de entrega.
+  - Tira de etapas: Pedido → Preparando → Repartidor → En camino → Entregado.
+- Para el cliente **no hay Waze**. El repartidor sí tiene Waze.
+- Debajo, en la misma hoja, van el local, los productos, el pago y los datos bancarios.
+- `passenger_home_state_v2` no devuelve los envíos que tienen `marketplace_order_id`. Por eso un pedido de restaurante no abre la tarjeta de envío en el mapa de taxi.
+
+## Pantalla del repartidor
+
+La pantalla del repartidor para pedidos de restaurante ya sigue el flujo del taxi:
+
+- barra «Al local · Recoger · En camino · Entrega»;
+- Waze, Llamar y Chat;
+- «Llegué con el cliente».
+
+El propietario la usa como referencia. No cambiarla sin pedido.
+
+## Diseños aprobados
+
+- Lienzo «Métodos de pago Express Delivery»: https://claude.ai/artifact/75Xk2g47TACfqdpkBrerQv
+- Prototipo «Pago con transferencia», aprobado con «Listo así mismo y que los cambios de estado se hagan en tiempo real»: https://claude.ai/artifact/QC6jDCd1RMtHzXeAhbJd5u
+
+## Historial de PRs del módulo (diciembre)
+
+| PRs | Cambio |
+|---|---|
+| #924–#928 | Portal de restaurantes rediseñado |
+| #927 | Métodos de pago por local, cuentas bancarias y comprobantes |
+| #929 | El despacho de Prueba hereda el entorno del pedido |
+| #930 | Editor de producto |
+| #931 | Mercado Pago por restaurante |
+| #932 | Comisión de Express |
+| #935–#940 | Solicitar repartidor, mapa en vivo para el local y ruta del repartidor |
+| #939 | Llamar sin llamada por internet |
+| #961 | Ícono del carrito |
+| #962–#964 | Transferencia por pasos, tiempo real, arreglo de la entrega y repartidor automático |
+| #965 | Sin chat en el local |
+| #966 | Volver al pedido al recargar |
+| #967 | Datos bancarios con cuenta cliente y local |
+| #968 | Seguimiento igual al taxi |
