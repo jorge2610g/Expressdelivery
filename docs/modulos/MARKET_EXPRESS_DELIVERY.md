@@ -92,6 +92,7 @@ La pantalla del repartidor para pedidos de restaurante ya sigue el flujo del tax
 
 - barra «Al local · Recoger · En camino · Entrega»;
 - Waze, Llamar y Chat;
+- «Navegar» dentro de la app: al local mientras está aceptado y al cliente después de recoger; se oculta al tocar «Llegué al local» o «Llegué con el cliente»;
 - «Llegué con el cliente».
 
 El propietario la usa como referencia. No cambiarla sin pedido.
