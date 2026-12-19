@@ -1695,6 +1695,7 @@ class _ExpressVectorLayerState extends State<_ExpressVectorLayer> {
       camera.center.latitude,
       camera.center.longitude,
       camera.zoom,
+      rotation: camera.rotation,
     );
     return ExpressVectorBasemap(
       controller: _controller,
@@ -1703,6 +1704,7 @@ class _ExpressVectorLayerState extends State<_ExpressVectorLayer> {
       latitude: camera.center.latitude,
       longitude: camera.center.longitude,
       zoom: camera.zoom,
+      rotation: camera.rotation,
     );
   }
 }
