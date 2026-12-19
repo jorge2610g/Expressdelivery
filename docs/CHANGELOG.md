@@ -6,6 +6,7 @@ El registro anterior, que va hasta el 2026-11-25 y tiene 166 KB, está en `docs/
 
 ## 2026-12-19
 
+- Market: llamada por internet (ZEGO, con plan B de llamada normal) entre cliente y repartidor en ambos sentidos, igual que el taxi; nombre real del repartidor en la tarjeta; posición del repartidor en vivo (cada 4 s) con ruta recalculada. Migración `llamada_y_datos_repartidor_pedidos` (`private_voice_calls.delivery_id`, `call_route_for_counterpart` acepta envíos activos, nueva `delivery_counterpart_phone`, `full_name` en `driver_profile_for_viewer` solo con servicio activo) y Edge `zego-call` con `deliveryId`. La llamada por internet sigue el interruptor `zego_calls_enabled`.
 - Documentación reorganizada:
   - Nuevo punto de entrada `docs/START_HERE.md`.
   - Nuevo estado actual `docs/ESTADO_ACTUAL.md`.

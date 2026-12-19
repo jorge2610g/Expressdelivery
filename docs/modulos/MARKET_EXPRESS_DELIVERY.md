@@ -64,7 +64,7 @@ El local **no tiene chat con el cliente**: se quitó en el PR #965. Solo ve el c
 
 - La tabla `marketplace_order_live` está en la publicación `supabase_realtime`. La llenan los disparadores `zz_marketplace_order_live` sobre pedidos y mensajes.
 - El cliente escucha el canal `market-order-{id}`. El local filtra por `merchant_id`.
-- La posición del repartidor en el mapa del cliente es un trabajo en curso al 2026-12-19 (ver `docs/ESTADO_ACTUAL.md`).
+- La posición del repartidor en el mapa del cliente se vuelve a leer cada 4 s con `driverProfileById` (mismo mecanismo de sondeo que el taxi). `can_read_driver_profile` ya da la ubicación al cliente de un envío no entregado ni cancelado.
 
 ## Seguimiento del cliente (PR #968)
 
@@ -78,6 +78,13 @@ El local **no tiene chat con el cliente**: se quitó en el PR #965. Solo ve el c
 - Para el cliente **no hay Waze**. El repartidor sí tiene Waze.
 - Debajo, en la misma hoja, van el local, los productos, el pago y los datos bancarios.
 - `passenger_home_state_v2` no devuelve los envíos que tienen `marketplace_order_id`. Por eso un pedido de restaurante no abre la tarjeta de envío en el mapa de taxi.
+
+## Llamada y datos del repartidor
+
+- Misma llamada del taxi en ambos sentidos: `openDeliveryContact` (`lib/trip_contact_options.dart`) arma un objetivo con `deliveryCallTarget` y reutiliza `startTripCall` / `callCounterpartByPhone` de `lib/private_voice_call.dart`. Sin WhatsApp.
+- Backend: `call_route_for_counterpart` acepta un `delivery_requests` activo entre `customer_id` y `courier_id`; `delivery_counterpart_phone(p_delivery_id)` da nombre y teléfono solo a participantes de un envío activo; `private_voice_calls` admite `delivery_id` (con `trip_id` nulo); la Edge `zego-call` acepta `deliveryId` en `prepare`.
+- `driver_profile_for_viewer` devuelve `full_name` solo si el que mira tiene un viaje o envío activo con ese conductor.
+- La llamada por internet sigue el interruptor `zego_calls_enabled`.
 
 ## Pantalla del repartidor
 

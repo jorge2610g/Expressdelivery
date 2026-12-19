@@ -31,6 +31,7 @@ import 'passenger_ads.dart';
 import 'content_sized_collections.dart';
 import 'services/express_service.dart';
 import 'tracked_market_order.dart';
+import 'trip_contact_options.dart' show openDeliveryContact;
 
 const _dBlue = Color(0xFF1769E0);
 
@@ -4563,11 +4564,23 @@ class _DeliveryOrderTrackingPageState
   bool _uploadingReceipt = false;
   bool _mapFullscreen = false;
 
+  // Ubicación en vivo del repartidor: igual que el taxi, se vuelve a leer su
+  // perfil cada pocos segundos (sin recargar todo el pedido) y se mueve el marcador.
+  Timer? _driverTimer;
+  bool _driverPolling = false;
+  String _driverId = '';
+  bool _orderDone = false;
+  Map<String, dynamic>? _driverLive;
+
   @override
   void initState() {
     super.initState();
     unawaited(saveTrackedMarketOrder(widget.orderId));
     future = _load();
+    _driverTimer = Timer.periodic(
+      const Duration(seconds: 4),
+      (_) => unawaited(_pollDriver()),
+    );
     // Respaldo: el tiempo real avisa al instante; el timer solo cubre cortes.
     timer = Timer.periodic(const Duration(seconds: 20), (_) => _reload());
     _liveChannel = supabase
@@ -4589,10 +4602,26 @@ class _DeliveryOrderTrackingPageState
   @override
   void dispose() {
     timer?.cancel();
+    _driverTimer?.cancel();
     unawaited(clearTrackedMarketOrder(onlyIfOrderId: widget.orderId));
     final channel = _liveChannel;
     if (channel != null) unawaited(supabase.removeChannel(channel));
     super.dispose();
+  }
+
+  Future<void> _pollDriver() async {
+    final id = _driverId;
+    if (!mounted || _driverPolling || _orderDone || id.isEmpty) return;
+    _driverPolling = true;
+    try {
+      final driver = await widget.service.driverProfileById(id);
+      if (!mounted || id != _driverId || driver == null) return;
+      setState(() => _driverLive = driver);
+    } catch (_) {
+      // Sin señal: se conserva la última posición hasta el siguiente intento.
+    } finally {
+      _driverPolling = false;
+    }
   }
 
   /// Elige la foto del comprobante, la sube y la envía como 'receipt'.
@@ -4835,11 +4864,20 @@ class _DeliveryOrderTrackingPageState
     }
     final driverId = order['assigned_driver_id']?.toString();
     if (driverId != null && driverId.isNotEmpty) {
+      if (driverId != _driverId) _driverLive = null;
+      _driverId = driverId;
       try {
         final driver = await widget.service.driverProfileById(driverId);
-        if (driver != null) result['driver_live'] = driver;
+        if (driver != null) {
+          result['driver_live'] = driver;
+          _driverLive = driver;
+        }
       } catch (_) {}
+    } else {
+      _driverId = '';
+      _driverLive = null;
     }
+    _orderDone = marketOrderStatusIsDone(order['status']?.toString());
     if (marketOrderStatusIsDone(order['status']?.toString())) {
       unawaited(clearTrackedMarketOrder(onlyIfOrderId: widget.orderId));
     }
@@ -4928,7 +4966,9 @@ class _DeliveryOrderTrackingPageState
         (driver['full_name'] ?? driver['display_name'] ?? driver['name'] ?? '')
             .toString()
             .trim();
-    final phone = (driver['phone'] ?? '').toString().trim();
+    final courierId = (order['assigned_driver_id'] ?? driver['id'] ?? '')
+        .toString()
+        .trim();
     final deliveryId = (order['delivery_request_id'] ?? '').toString().trim();
     final codeStage =
         status == 'driver_assigned' ||
@@ -4991,11 +5031,19 @@ class _DeliveryOrderTrackingPageState
               ),
             ),
           ),
-        if (showDriver && phone.isNotEmpty)
+        // Misma llamada del taxi (internet con plan B de llamada normal).
+        if (showDriver && deliveryId.isNotEmpty && courierId.isNotEmpty)
           ExpressTripQuickAction(
             icon: Icons.phone_outlined,
             label: 'Llamar',
-            onTap: () => launchUrl(Uri.parse('tel:$phone')),
+            onTap: () => openDeliveryContact(
+              context: context,
+              service: widget.service,
+              deliveryId: deliveryId,
+              customerId: (order['customer_id'] ?? widget.service.userId)
+                  .toString(),
+              courierId: courierId,
+            ),
           ),
         if (codeStage)
           ExpressTripQuickAction(
@@ -5261,8 +5309,10 @@ class _DeliveryOrderTrackingPageState
             final merchant = data['merchant'] is Map
                 ? Map<String, dynamic>.from(data['merchant'] as Map)
                 : <String, dynamic>{};
-            final driver = data['driver_live'] is Map
-                ? Map<String, dynamic>.from(data['driver_live'] as Map)
+            // La lectura en vivo (cada 4 s) manda sobre la de la última carga.
+            final liveDriver = _driverLive ?? data['driver_live'];
+            final driver = liveDriver is Map
+                ? Map<String, dynamic>.from(liveDriver)
                 : <String, dynamic>{};
             final items = _dRows(data['items']);
             final status = order['status']?.toString() ?? 'pending';
