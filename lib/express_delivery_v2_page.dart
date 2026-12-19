@@ -24,6 +24,7 @@ import 'passenger_ads.dart';
 import 'widgets/express_active_card.dart';
 import 'content_sized_collections.dart';
 import 'services/express_service.dart';
+import 'tracked_market_order.dart';
 
 const _dBlue = Color(0xFF1769E0);
 
@@ -171,8 +172,12 @@ class ExpressDeliveryV2Page extends StatefulWidget {
   final VoidCallback? onOpenDriver;
   final VoidCallback? onOpenServices;
 
+  /// Pedido cuyo seguimiento se reabre al restaurar la sección tras recargar.
+  final String? restoreOrderId;
+
   const ExpressDeliveryV2Page({
     super.key,
+    this.restoreOrderId,
     required this.service,
     this.latitude,
     this.longitude,
@@ -191,6 +196,26 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
   String? addressId;
   int revision = 0;
   final List<DeliveryCartItem> cart = [];
+
+  @override
+  void initState() {
+    super.initState();
+    final restoreId = widget.restoreOrderId;
+    if (restoreId != null && restoreId.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => _DeliveryOrderTrackingPage(
+              service: widget.service,
+              orderId: restoreId,
+            ),
+          ),
+        );
+      });
+    }
+  }
 
   Future<Map<String, dynamic>> _home() {
     return widget.service.marketplaceHomeV2(
@@ -4540,6 +4565,7 @@ class _DeliveryOrderTrackingPageState
   @override
   void initState() {
     super.initState();
+    unawaited(saveTrackedMarketOrder(widget.orderId));
     future = _load();
     // Respaldo: el tiempo real avisa al instante; el timer solo cubre cortes.
     timer = Timer.periodic(
@@ -4565,6 +4591,7 @@ class _DeliveryOrderTrackingPageState
   @override
   void dispose() {
     timer?.cancel();
+    unawaited(clearTrackedMarketOrder(onlyIfOrderId: widget.orderId));
     final channel = _liveChannel;
     if (channel != null) unawaited(supabase.removeChannel(channel));
     super.dispose();
@@ -4785,6 +4812,9 @@ class _DeliveryOrderTrackingPageState
         final driver = await widget.service.driverProfileById(driverId);
         if (driver != null) result['driver_live'] = driver;
       } catch (_) {}
+    }
+    if (marketOrderStatusIsDone(order['status']?.toString())) {
+      unawaited(clearTrackedMarketOrder(onlyIfOrderId: widget.orderId));
     }
     return result;
   }
