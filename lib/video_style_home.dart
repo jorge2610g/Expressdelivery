@@ -14,6 +14,7 @@ import 'trip_photo_viewer.dart';
 import 'driver_tutorials_page.dart';
 import 'driver_backup_policy.dart';
 import 'driver_navigation.dart';
+import 'driver_nav_target.dart';
 import 'driver_navigation_core.dart' show NavRoute, routeAhead;
 import 'driver_navigation_tour.dart';
 import 'driver_floating_offers.dart';
@@ -10746,21 +10747,21 @@ class _DriverMapHomeState extends State<DriverMapHome>
     } catch (_) {}
   }
 
-  /// Destino de la navegación: A antes de recoger, B en viaje. En espera del
-  /// pasajero (driver_waiting) no hay ruta que navegar.
-  LatLng? _driverNavTarget(Map<String, dynamic>? trip) {
-    final status = trip?['status']?.toString() ?? '';
-    const navigable = {'driver_assigned', 'driver_arriving', 'in_progress', 'emergency'};
-    if (!navigable.contains(status)) return null;
-    return _driverTripTarget(trip);
-  }
-
-  /// Navegación dentro de la app (interruptor del panel
-  /// app_settings.driver_in_app_navigation_enabled). Waze sigue disponible.
-  String? _driverNavKey(Map<String, dynamic>? trip, LatLng? target) {
-    if (trip == null || target == null) return null;
-    return '${trip['id']}:${target.latitude.toStringAsFixed(5)},'
-        '${target.longitude.toStringAsFixed(5)}';
+  /// Tramo que se puede navegar ahora (interruptor del panel
+  /// driver_in_app_navigation_enabled; Waze sigue disponible):
+  /// - viaje: A antes de recoger, B en viaje; esperando al pasajero, nada;
+  /// - pedido de restaurante o envío: el local o el retiro mientras está
+  ///   aceptado y el cliente después de recoger; al tocar «Llegué», nada.
+  DriverNavJob? _driverNavJob(_DriverStateData? data) {
+    final trip = data?.activeTrip;
+    if (trip != null) return driverTripNavJob(trip);
+    final delivery = data?.activeDelivery;
+    if (delivery == null) return null;
+    return driverDeliveryNavJob(
+      delivery,
+      restaurantStep:
+          _isRestaurantDelivery(delivery) ? _restaurantStepOf(delivery) : null,
+    );
   }
 
   void _driverNavSnack(String message) {
@@ -10784,20 +10785,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
     unawaited(markDriverNavigationTourSeen());
   }
 
-  Future<void> _startDriverNavigation(Map<String, dynamic> trip) async {
+  Future<void> _startDriverNavigation(DriverNavJob job) async {
     if (driverNavStarting) return;
-    final target = _driverNavTarget(trip);
     final from = driverPosition.value ?? current;
-    if (target == null) {
-      _driverNavSnack('Este viaje todavía no tiene coordenadas de navegación.');
-      return;
-    }
     if (from == null) {
       _driverNavSnack('Aún no tenemos tu ubicación. Espera un momento.');
       return;
     }
     setState(() => driverNavStarting = true);
-    final ok = await driverNav.start(from, target, key: _driverNavKey(trip, target));
+    final ok = await driverNav.start(from, job.target, key: job.key);
     if (!mounted) return;
     setState(() => driverNavStarting = false);
     if (!ok) {
@@ -15513,8 +15509,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
             data?.activeTrip != null || data?.activeDelivery != null;
         final hasPendingDriverRating = data?.pendingRating != null;
         if (driverNav.active && !driverNavStarting) {
-          final navTrip = data?.activeTrip;
-          final navKey = _driverNavKey(navTrip, _driverNavTarget(navTrip));
+          final navKey = _driverNavJob(data)?.key;
           // Llegué al punto A (o cambió el destino a B): la navegación se cierra y
           // el mapa vuelve a mostrar solo mi ubicación y el punto, sin ruta azul.
           // La ruta azul solo vuelve cuando el conductor toca Navegar otra vez.
@@ -15609,6 +15604,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     if (driverPopupJob == null &&
                         _isRestaurantDelivery(data?.activeDelivery) &&
                         data?.activeDelivery?['status'] == 'accepted' &&
+                        !driverNav.active &&
                         restaurantLegRoute.length >= 2)
                       PolylineLayer(
                         polylines: [
@@ -16000,18 +15996,17 @@ class _DriverMapHomeState extends State<DriverMapHome>
                         child: ListenableBuilder(
                           listenable: driverNav,
                           builder: (context, _) {
-                            final navTrip = data?.activeTrip;
+                            final navJob = _driverNavJob(data);
                             final showNavigate = driverInAppNavigationEnabled &&
                                 !driverNav.active &&
-                                navTrip != null &&
-                                _driverNavTarget(navTrip) != null;
+                                navJob != null;
                             return Row(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 if (showNavigate)
                                   DriverNavFloatingButton(
                                     busy: driverNavStarting,
-                                    onTap: () => unawaited(_startDriverNavigation(navTrip)),
+                                    onTap: () => unawaited(_startDriverNavigation(navJob)),
                                   )
                                 else if (driverNav.active)
                                   KeyedSubtree(
