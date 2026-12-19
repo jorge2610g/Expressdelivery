@@ -87,16 +87,16 @@
         } catch (e) {}
       }
       return {
-        create: function (el, token, dark, lat, lng, zoom, onLoaded) {
+        create: function (el, token, dark, lat, lng, zoom, onLoaded, bearing) {
           var t0 = performance.now();
-          var entry = { map: null, cam: [lng, lat, zoom] };
+          var entry = { map: null, cam: [lng, lat, zoom, typeof bearing === 'number' ? bearing : 0] };
           maps.set(el, entry);
           load().then(function () {
             if (maps.get(el) !== entry) return;
             mapboxgl.accessToken = token;
             var map = new mapboxgl.Map({
               container: el, style: style(dark), center: [entry.cam[0], entry.cam[1]],
-              zoom: entry.cam[2], interactive: false, attributionControl: false,
+              zoom: entry.cam[2], bearing: entry.cam[3], interactive: false, attributionControl: false,
               fadeDuration: 0, trackResize: true
             });
             entry.map = map;
@@ -119,10 +119,13 @@
             });
           });
         },
-        move: function (el, lat, lng, zoom) {
+        // bearing: giro del mapa (flutter_map lo pasa ya convertido). Sin él,
+        // la ruta y los marcadores giran y el fondo queda con el norte arriba.
+        move: function (el, lat, lng, zoom, bearing) {
           var entry = maps.get(el); if (!entry) return;
-          entry.cam = [lng, lat, zoom];
-          if (entry.map) entry.map.jumpTo({ center: [lng, lat], zoom: zoom });
+          var b = typeof bearing === 'number' ? bearing : 0;
+          entry.cam = [lng, lat, zoom, b];
+          if (entry.map) entry.map.jumpTo({ center: [lng, lat], zoom: zoom, bearing: b });
         },
         setDark: function (el, dark) {
           var entry = maps.get(el);

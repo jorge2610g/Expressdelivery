@@ -15554,7 +15554,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     onPositionChanged: (camera, hasGesture) {
                       if (driverVectorMapTest) {
                         driverVectorMap.move(camera.center.latitude,
-                            camera.center.longitude, camera.zoom);
+                            camera.center.longitude, camera.zoom,
+                            rotation: camera.rotation);
                       }
                       if (driverMapRotation.value != camera.rotation) {
                         driverMapRotation.value = camera.rotation;

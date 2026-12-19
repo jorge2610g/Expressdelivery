@@ -5,6 +5,8 @@ import 'dart:ui_web' as ui_web;
 
 import 'package:flutter/widgets.dart';
 
+import 'vector_basemap_bearing.dart';
+
 const bool vectorBasemapSupported = true;
 
 JSObject? get _glue {
@@ -14,11 +16,14 @@ JSObject? get _glue {
 
 /// Mueve el mapa vectorial para que siga la cámara de flutter_map.
 /// flutter_map mide el mundo en teselas de 256 px y Mapbox GL en 512 px:
-/// el zoom de GL es el de flutter_map menos 1.
+/// el zoom de GL es el de flutter_map menos 1. La rotación también se pasa
+/// (como `bearing`): sin ella, cuando el mapa gira, la ruta y los marcadores
+/// giran y el fondo se queda con el norte arriba.
 class VectorBasemapController {
   html.Element? _element;
 
-  void move(double latitude, double longitude, double flutterMapZoom) {
+  void move(double latitude, double longitude, double flutterMapZoom,
+      {double rotation = 0}) {
     final element = _element;
     final glue = _glue;
     if (element == null || glue == null) return;
@@ -27,6 +32,7 @@ class VectorBasemapController {
       latitude.toJS,
       longitude.toJS,
       (flutterMapZoom - 1).toJS,
+      vectorBasemapBearing(rotation).toJS,
     ]);
   }
 }
@@ -40,6 +46,7 @@ class ExpressVectorBasemap extends StatefulWidget {
     required this.latitude,
     required this.longitude,
     required this.zoom,
+    this.rotation = 0,
     this.onLoaded,
   });
 
@@ -49,6 +56,7 @@ class ExpressVectorBasemap extends StatefulWidget {
   final double latitude;
   final double longitude;
   final double zoom;
+  final double rotation;
   final void Function(int milliseconds)? onLoaded;
 
   @override
@@ -86,6 +94,7 @@ class _ExpressVectorBasemapState extends State<ExpressVectorBasemap> {
         final cb = widget.onLoaded;
         if (cb != null) cb(ms.toDartInt);
       }).toJS,
+      vectorBasemapBearing(widget.rotation).toJS,
     ]);
   }
 
