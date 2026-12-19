@@ -99,6 +99,7 @@ import 'trip_payment_qr.dart';
 import 'rain_notice.dart';
 import 'driver_accept_entry_policy.dart';
 import 'widgets/express_active_card.dart';
+import 'widgets/express_trip_card.dart';
 import 'marketplace_settlement_cards.dart';
 
 // Official Flutter panels reused by the public, backend-free presentation.
@@ -25082,35 +25083,7 @@ class _PassengerActiveTripCard extends StatefulWidget {
   State<_PassengerActiveTripCard> createState() => _PassengerActiveTripCardState();
 }
 
-class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
-    with SingleTickerProviderStateMixin {
-  // La tarjeta arranca cerrada para no tapar el mapa; se abre al tocar o
-  // arrastrar la barra de arriba.
-  // 0 = cerrada (compacta), 1 = abierta. Sigue al dedo al arrastrar.
-  late final AnimationController _open = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 260),
-  );
-  final GlobalKey _detailsKey = GlobalKey();
-
-  double get _detailsHeight {
-    final h = (_detailsKey.currentContext?.size?.height) ?? 0;
-    return h > 40 ? h : 280;
-  }
-
-  void _settle({double velocity = 0}) {
-    final target = velocity.abs() > 300
-        ? (velocity < 0 ? 1.0 : 0.0)
-        : (_open.value > .5 ? 1.0 : 0.0);
-    _open.animateTo(target, curve: Curves.easeOutCubic);
-  }
-
-  @override
-  void dispose() {
-    _open.dispose();
-    super.dispose();
-  }
-
+class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
   Map<String, dynamic>? partnerIdentity;
   Map<String, dynamic> get trip => widget.trip;
   Map<String, dynamic>? get driver => widget.driver;
@@ -25341,7 +25314,6 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
       }
     }
 
-    final surface = dark ? const Color(0xFF141414) : Colors.white;
     final soft = dark ? const Color(0xFF1E1E1E) : const Color(0xFFF7F9FC);
     final vehicleLine = _vehicleLabel() +
         (plate == null || plate.isEmpty ? '' : ' · $plate');
@@ -25358,86 +25330,8 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
           child: child,
         );
 
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onVerticalDragUpdate: (d) {
-        _open.value = (_open.value - d.delta.dy / _detailsHeight).clamp(0.0, 1.0);
-      },
-      onVerticalDragEnd: (d) => _settle(velocity: d.primaryVelocity ?? 0),
-      child: Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: _riderBorder(context)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1A000000),
-            blurRadius: 22,
-            offset: Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => _settle(velocity: _open.value > .5 ? 400 : -400),
-            child: SizedBox(
-              width: double.infinity,
-              height: 34,
-              child: Center(
-                child: AnimatedBuilder(
-                  animation: _open,
-                  builder: (_, __) {
-                    final open = _open.value > .5;
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 38,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: _riderBorder(context),
-                            borderRadius: BorderRadius.circular(9),
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              open
-                                  ? Icons.keyboard_arrow_down_rounded
-                                  : Icons.keyboard_arrow_up_rounded,
-                              size: 15,
-                              color: _riderMuted(context),
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              open
-                                  ? 'Desliza hacia abajo para ocultar'
-                                  : 'Desliza hacia arriba para ver más',
-                              style: TextStyle(
-                                color: _riderMuted(context),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-          // Vista compacta: siempre visible y deja ver el mapa.
-          Row(
-            children: [
-              TripTappablePhoto(
+    return ExpressTripCard(
+      leading: TripTappablePhoto(
                 onTap: () {
                   final driverId = trip['driver_id']?.toString() ?? '';
                   if (driverId.isEmpty) return;
@@ -25461,37 +25355,10 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
                   fallbackUrl: avatar,
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      compactTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: status == 'emergency'
-                            ? const Color(0xFFD92D20)
-                            : _riderText(context),
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      vehicleLine,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: _riderMuted(context),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+      title: compactTitle,
+      titleColor: status == 'emergency' ? const Color(0xFFD92D20) : null,
+      subtitle: vehicleLine,
+      trailing: [
               if ((trip['driver_id']?.toString() ?? '').isNotEmpty)
                 TripVehicleThumb(
                   driverId: trip['driver_id'].toString(),
@@ -25537,57 +25404,29 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
                   ),
                 ),
               ],
-            ],
-          ),
-          if (rainExtra > 0 &&
-              !(fare != null && fare > 0 && (showPin || promotionCredit > 0 || walletPaid > 0))) ...[
-            const SizedBox(height: 8),
-            RainSurchargeLine(
-              key: const ValueKey('rain-surcharge-passenger-trip-line'),
-              compact: true,
-              text: 'Incluye adicional por lluvia + ' +
-                  _rideMoney(rainExtra, currency),
-            ),
-          ],
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _TripQuickAction(
-                  icon: Icons.chat_bubble_outline_rounded,
-                  label: 'Chat',
-                  onTap: onChat,
-                ),
+      ],
+      afterHeader: (rainExtra > 0 &&
+              !(fare != null && fare > 0 && (showPin || promotionCredit > 0 || walletPaid > 0)))
+          ? Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: RainSurchargeLine(
+                key: const ValueKey('rain-surcharge-passenger-trip-line'),
+                compact: true,
+                text: 'Incluye adicional por lluvia + ' +
+                    _rideMoney(rainExtra, currency),
               ),
-              const SizedBox(width: 7),
-              if (widget.contactVisible) ...[
-                Expanded(
-                  child: _TripQuickAction(
-                    icon: Icons.phone_outlined,
-                    label: 'Llamar',
-                    onTap: onCall,
-                  ),
-                ),
-                const SizedBox(width: 7),
-              ],
-              Expanded(
-                child: _TripQuickAction(
-                  icon: Icons.share_outlined,
-                  label: 'Compartir',
-                  onTap: onShare,
-                ),
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: _TripQuickAction(
-                  icon: Icons.warning_amber_rounded,
-                  label: 'SOS',
-                  danger: true,
-                  onTap: onEmergency,
-                ),
-              ),
-            ],
-          ),
+            )
+          : null,
+      actions: [
+        _TripQuickAction(icon: Icons.chat_bubble_outline_rounded, label: 'Chat', onTap: onChat),
+        if (widget.contactVisible)
+          _TripQuickAction(icon: Icons.phone_outlined, label: 'Llamar', onTap: onCall),
+        _TripQuickAction(icon: Icons.share_outlined, label: 'Compartir', onTap: onShare),
+        _TripQuickAction(icon: Icons.warning_amber_rounded, label: 'SOS', danger: true, onTap: onEmergency),
+      ],
+      belowActions: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           if (!isParcel && status == 'driver_waiting') ...[
             const SizedBox(height: 11),
             _PassengerPickupWaitNotice(
@@ -25606,20 +25445,11 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
                 'comenzará la ruta de entrega.',
                 style: TextStyle(color: _riderMuted(context))),
             ),
-          // Detalle: sube y baja con la tarjeta (sin repetir lo de arriba).
-          AnimatedBuilder(
-            animation: _open,
-            builder: (context, child) => ClipRect(
-              child: Align(
-                alignment: Alignment.topCenter,
-                heightFactor: _open.value,
-                child: Opacity(opacity: _open.value, child: child),
-              ),
-            ),
-            child: Column(
-              key: _detailsKey,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+        ],
+      ),
+      details: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           if (!showEta) ...[
             const SizedBox(height: 12),
             Text(
@@ -25872,12 +25702,8 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
               ),
             ),
           ],
-              ],
-            ),
-          ),
         ],
       ),
-    ),
     );
   }
 }
