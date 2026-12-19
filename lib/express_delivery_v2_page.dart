@@ -8,6 +8,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show PostgresChangeEvent, PostgresChangeFilter, PostgresChangeFilterType, RealtimeChannel;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'business_hours.dart';
@@ -16,6 +18,7 @@ import 'core/supabase_client.dart' show supabase;
 import 'location_picker.dart';
 import 'map_provider.dart';
 import 'marketplace_checkout_page.dart';
+import 'marketplace_chat_attachments.dart';
 import 'delivery_customer_coupons_page.dart';
 import 'passenger_ads.dart';
 import 'content_sized_collections.dart';
@@ -4529,21 +4532,211 @@ class _DeliveryOrderTrackingPageState
     extends State<_DeliveryOrderTrackingPage> {
   late Future<Map<String, dynamic>> future;
   Timer? timer;
+  RealtimeChannel? _liveChannel;
+  bool _reloading = false;
+  bool _uploadingReceipt = false;
 
   @override
   void initState() {
     super.initState();
     future = _load();
+    // Respaldo: el tiempo real avisa al instante; el timer solo cubre cortes.
     timer = Timer.periodic(
-      const Duration(seconds: 12),
+      const Duration(seconds: 20),
       (_) => _reload(),
     );
+    _liveChannel = supabase
+        .channel('market-order-${widget.orderId}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'marketplace_order_live',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'order_id',
+            value: widget.orderId,
+          ),
+          callback: (_) => _reload(),
+        )
+        .subscribe();
   }
 
   @override
   void dispose() {
     timer?.cancel();
+    final channel = _liveChannel;
+    if (channel != null) unawaited(supabase.removeChannel(channel));
     super.dispose();
+  }
+
+  /// Elige la foto del comprobante, la sube y la envía como 'receipt'.
+  Future<void> _uploadReceipt() async {
+    if (_uploadingReceipt) return;
+    setState(() => _uploadingReceipt = true);
+    try {
+      final path = await marketplacePickAndUploadChatImage(widget.orderId);
+      if (path != null) {
+        await widget.service.marketplaceSendOrderMessage(
+          orderId: widget.orderId,
+          attachmentUrl: path,
+          messageType: 'receipt',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(friendlyAppError(e))),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingReceipt = false);
+    }
+    _reload();
+  }
+
+  Widget _transferCard(
+    BuildContext context,
+    Map<String, dynamic> order,
+    Map<String, dynamic> merchant,
+    List<Map<String, dynamic>> messages,
+    String currency,
+  ) {
+    final status = order['status']?.toString() ?? '';
+    final payStatus = order['payment_status']?.toString() ?? '';
+    final merchantName = merchant['name']?.toString() ??
+        order['merchant_name']?.toString() ??
+        'El restaurante';
+    final total = _dMoney(order['total_amount'], currency);
+    String? bankBody;
+    for (final m in messages) {
+      if (m['message_type'] == 'bank_details' &&
+          (m['body']?.toString() ?? '').trim().isNotEmpty) {
+        bankBody = m['body'].toString();
+      }
+    }
+    Widget notice(String text, Color bg, Color fg) => Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(11),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Text(
+            text,
+            style: TextStyle(
+                color: fg, fontWeight: FontWeight.w800, fontSize: 13),
+          ),
+        );
+    Widget totalRow() => Row(
+          children: [
+            Expanded(
+              child: Text('Total a transferir',
+                  style: TextStyle(
+                      color: _dMutedText(context),
+                      fontWeight: FontWeight.w700)),
+            ),
+            Text(total,
+                style: TextStyle(
+                    color: _dText(context),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 18)),
+          ],
+        );
+    final children = <Widget>[];
+    if (status == 'awaiting_merchant') {
+      children.addAll([
+        notice('Todavía no transfieras', const Color(0xFFFEF0C7),
+            const Color(0xFF93370D)),
+        const SizedBox(height: 8),
+        Text(
+          '$merchantName revisa tu pedido y te enviará su cuenta aquí mismo.',
+          style: TextStyle(color: _dText(context), height: 1.3),
+        ),
+        const SizedBox(height: 8),
+        totalRow(),
+      ]);
+    } else if (status == 'awaiting_transfer') {
+      children.addAll([
+        Text('Transfiere y sube tu comprobante',
+            style: TextStyle(
+                color: _dText(context),
+                fontWeight: FontWeight.w900,
+                fontSize: 16)),
+        const SizedBox(height: 8),
+        if (payStatus == 'rejected') ...[
+          notice(
+              'Tu comprobante no fue aprobado. Revisa el monto y sube otro comprobante.',
+              const Color(0xFFFEE4E2),
+              const Color(0xFFB42318)),
+          const SizedBox(height: 8),
+        ],
+        if (bankBody != null)
+          MarketplaceBankDetailsCard(body: bankBody)
+        else
+          Text('El restaurante te enviará sus datos aquí.',
+              style: TextStyle(color: _dMutedText(context))),
+        const SizedBox(height: 8),
+        totalRow(),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: _uploadingReceipt ? null : _uploadReceipt,
+            icon: _uploadingReceipt
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.photo_camera_rounded),
+            label: Text(_uploadingReceipt
+                ? 'Subiendo comprobante...'
+                : 'Subir foto del comprobante'),
+            style: FilledButton.styleFrom(
+                padding: const EdgeInsets.symmetric(vertical: 14)),
+          ),
+        ),
+      ]);
+    } else if (status == 'payment_review') {
+      final receipt = order['transfer_receipt_url']?.toString() ?? '';
+      children.addAll([
+        Text('Verificando tu pago',
+            style: TextStyle(
+                color: _dText(context),
+                fontWeight: FontWeight.w900,
+                fontSize: 16)),
+        const SizedBox(height: 2),
+        Text('El restaurante revisa tu comprobante',
+            style: TextStyle(color: _dMutedText(context))),
+        if (receipt.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Center(
+            child: MarketplaceChatAttachment(
+                objectPath: receipt, zoomable: true),
+          ),
+        ],
+        const SizedBox(height: 8),
+        Text('Enviado ✓ · Te avisamos cuando lo aprueben.',
+            style: TextStyle(
+                color: _dText(context), fontWeight: FontWeight.w800)),
+        // Sin botón «Cambiar comprobante»: el servidor solo admite comprobantes
+        // en estado awaiting_transfer.
+      ]);
+    } else {
+      return const SizedBox.shrink();
+    }
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _dSurface(context),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _dBorderColor(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      ),
+    );
   }
 
   Future<Map<String, dynamic>> _load() async {
@@ -4596,8 +4789,13 @@ class _DeliveryOrderTrackingPageState
   }
 
   void _reload() {
-    if (!mounted) return;
-    setState(() { future = _load(); });
+    if (!mounted || _reloading) return;
+    _reloading = true;
+    final next = _load();
+    setState(() { future = next; });
+    unawaited(next.then<void>((_) {}, onError: (_) {}).whenComplete(() {
+      _reloading = false;
+    }));
   }
 
   int _progress(String status) {
@@ -4931,6 +5129,9 @@ class _DeliveryOrderTrackingPageState
                       ],
                     ),
                   ),
+                  if (order['payment_method'] == 'transfer')
+                    _transferCard(context, order, merchant,
+                        _dRows(data['messages']), currency),
                   if (order['payment_method'] == 'mercado_pago' &&
                       order['payment_status'] != 'paid') ...[
                     const SizedBox(height: 10),
