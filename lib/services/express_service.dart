@@ -2528,6 +2528,19 @@ class ExpressService {
         .whereType<Map>()
         .map((row) => Map<String, dynamic>.from(row))
         .toList();
+    // Pedido de restaurante a precio fijo uno a uno: el servidor solo lo entrega
+    // al repartidor de turno; el plazo de su turno viene aparte.
+    if (list.any((d) => d['dispatch_style'] == 'sequential')) {
+      final turns = await myDeliveryFixedAttempts();
+      for (final d in list) {
+        if (d['dispatch_style'] != 'sequential') continue;
+        d['fixed_attempt_expires_at'] = turns[d['id'].toString()];
+      }
+      // Sin turno vigente no se muestra (fallo de red o turno recién vencido).
+      list.removeWhere((d) =>
+          d['dispatch_style'] == 'sequential' &&
+          d['fixed_attempt_expires_at'] == null);
+    }
     // Datos del local y del pedido para las ofertas de restaurante (no bloquea si falla).
     final orderIds = list
         .where((d) => d['marketplace_order_id'] != null)
@@ -2545,6 +2558,31 @@ class ExpressService {
       }
     }
     return list;
+  }
+
+  /// Turnos vigentes del repartidor en pedidos de restaurante uno a uno:
+  /// id de la entrega -> fin del turno (ISO-8601). Vacío si falla.
+  Future<Map<String, String>> myDeliveryFixedAttempts() async {
+    try {
+      final rows = await supabase.rpc('my_delivery_fixed_attempts_v1',
+          params: {'p_channel': runtimeChannel});
+      if (rows is! List) return const {};
+      return {
+        for (final r in rows.whereType<Map>())
+          if (r['delivery_request_id'] != null && r['expires_at'] != null)
+            r['delivery_request_id'].toString(): r['expires_at'].toString(),
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// El repartidor rechaza su turno: el pedido pasa al siguiente en el acto.
+  Future<void> declineDeliveryFixedDispatch(String deliveryId) async {
+    await supabase.rpc('driver_decline_delivery_fixed_dispatch_v1', params: {
+      'p_delivery_id': deliveryId,
+      'p_channel': runtimeChannel,
+    });
   }
 
   /// Local, productos y montos de pedidos de restaurante, por id de entrega.

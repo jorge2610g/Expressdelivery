@@ -97,6 +97,16 @@ La pantalla del repartidor para pedidos de restaurante ya sigue el flujo del tax
 
 El propietario la usa como referencia. No cambiarla sin pedido.
 
+## Reparto del pedido: precio fijo, un repartidor a la vez (2026-12-19)
+
+Pedido del propietario: la solicitud de restaurante es de precio fijo, sin «Pedir más por este viaje», se ofrece a un repartidor cada 30 segundos y, si no contesta o rechaza, pasa al siguiente. No debe quedarse en la bandeja.
+
+- Interruptor por alcance `marketplace_fixed_dispatch_enabled`: Prueba encendido, Producción apagado. Apagado = como antes (el pedido se muestra a todos y gana el primero).
+- Encendido: al crear la entrega, `delivery_requests.dispatch_style = 'sequential'`. `delivery_fixed_dispatch_advance_v1` ofrece el turno al repartidor libre más cercano con permiso `market` durante `app_settings.fixed_dispatch_seconds` (30 s). Turnos en `delivery_dispatch_attempts`; el cron `delivery-fixed-dispatch-tick` (cada 5 s) vence turnos y pasa al siguiente. Si nadie acepta en una vuelta, a los 30 s empieza otra desde el más cercano. El pedido no se cancela solo.
+- `available_deliveries_for_driver_v2` solo devuelve el pedido al repartidor de turno; `claim_delivery` exige el turno vigente. La app toma el plazo de `my_delivery_fixed_attempts_v1` y la X llama a `driver_decline_delivery_fixed_dispatch_v1`.
+- La tarjeta de restaurante nunca muestra «Pedir más» (con o sin interruptor) y conserva «TARIFA DEL PEDIDO». Los pedidos uno a uno no se listan en «Solicitudes».
+- «Solicitar repartidor» del portal del local ya era precio fijo uno a uno (va por `ride_requests`) y no cambia.
+
 ## Diseños aprobados
 
 - Lienzo «Métodos de pago Express Delivery»: https://claude.ai/artifact/75Xk2g47TACfqdpkBrerQv
