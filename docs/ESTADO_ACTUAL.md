@@ -44,13 +44,25 @@ El seguimiento del pedido del cliente ya es igual al taxi (#968) y, con la migra
 - Cliente y repartidor se llaman con la misma llamada del taxi (internet con plan B de llamada normal, en ambos sentidos). La llamada por internet depende del interruptor `zego_calls_enabled` (apagado en Producción); sin él se ofrece la llamada normal.
 - La tarjeta muestra el nombre real del repartidor (solo mientras el pedido está activo).
 - La posición del repartidor se actualiza cada 4 s en el mapa (también a pantalla completa) y la ruta se recalcula al moverse más de 80 m.
-- Probado en la base con un pedido real de Prueba (revertido). Migración aplicada y Edge `zego-call` v87 desplegada el 2026-12-19. Sin probar todavía en teléfonos.
+- Probado en la base con un pedido real de Prueba (revertido). Migración aplicada y Edge `zego-call` v87 desplegada el 2026-12-19. Probado por el propietario el 2026-12-19.
 
-Pedidos de restaurante a precio fijo uno a uno (2026-12-19, migración `market_pedidos_precio_fijo_uno_a_uno`): con `marketplace_fixed_dispatch_enabled` encendido (solo Prueba) el pedido se ofrece a un repartidor a la vez durante 30 s y no queda en «Solicitudes». La tarjeta de restaurante ya no muestra «Pedir más» en ningún entorno. Probado en la base con rollback; sin probar todavía en teléfonos.
+Pedidos de restaurante a precio fijo uno a uno (2026-12-19, migración `market_pedidos_precio_fijo_uno_a_uno`): con `marketplace_fixed_dispatch_enabled` encendido (solo Prueba) el pedido se ofrece a un repartidor a la vez durante 30 s y no queda en «Solicitudes». La tarjeta de restaurante ya no muestra «Pedir más» en ningún entorno. Probado en la base con rollback y por el propietario el 2026-12-19.
 
 Código de entrega y confirmaciones del repartidor (2026-12-19, migración `market_codigo_entrega_repartidor`, aplicada): la tarjeta de restaurante pregunta antes de retirar y de entregar, y entrega solo con el código de 6 dígitos del cliente (RPC `marketplace_driver_deliver_with_code_v1`). El cliente ve siempre el mismo código. Android 205 sigue entregando sin código (`advance_delivery` sin cambios) hasta la 206. Probado en la base con rollback; sin probar todavía en teléfonos.
 
 Detalle del módulo: `docs/modulos/MARKET_EXPRESS_DELIVERY.md`.
+
+### Probado por el propietario (2026-12-19)
+
+El propietario confirmó como probado todo lo publicado hasta #978:
+
+- **Market, cliente:** pago con transferencia (datos, copiar, comprobante, rechazo, «Verificando tu pago») (#962, #963); estados en tiempo real (#963); al recargar vuelve al seguimiento (#966); seguimiento igual al taxi con mapa a pantalla completa y ruta por calles (#968); tarjeta arrastrable desde las etapas (#975); nombre y posición en vivo del repartidor (#970); llamada con el repartidor en ambos sentidos (#970); cupón automático del primer viaje (#959).
+- **Market, local:** «Enviar estos datos al cliente» con cuenta cliente y local (#967); pasos 1 a 3 en tiempo real, «Sí, recibí el pago» y «No llegó» (#963, #965); aviso y búsqueda automática de repartidor a los 15 min (#964, #965).
+- **Market, repartidor:** misma tarjeta del taxi (#972); «Navegar» en restaurante y envíos (#978); precio fijo uno a uno en Prueba (#977); sin «Pedir más» (#977); entrega de pedidos pagados con transferencia (#964).
+- **Mapa:** el mapa del conductor gira con la marcha (#974); el fondo de la web gira con la ruta (#976); portada por zona según el entorno (#960, Adminexpress #345).
+- **Teléfonos reales:** GPS real y llamadas Zego entre dos teléfonos.
+
+Sin probar todavía: #979 (confirmar retiro y entrega con código de entrega).
 
 ## Pendientes
 
@@ -67,10 +79,7 @@ Detalle del módulo: `docs/modulos/MARKET_EXPRESS_DELIVERY.md`.
    - funciones `SECURITY DEFINER` ejecutables por `anon`/`authenticated`;
    - `search_path` mutable;
    - protección de contraseñas filtradas apagada.
-6. **Sin validar en teléfonos reales:**
-   - GPS real.
-   - Llamadas Zego entre dos teléfonos.
-   - El flujo Market completo. El propietario solo lo probó en la web.
+6. **Sin probar:** #979 (confirmar retiro y entrega con código de entrega). El GPS real, las llamadas Zego entre dos teléfonos y el flujo Market hasta #978 los confirmó el propietario el 2026-12-19 (ver «Probado por el propietario»).
 7. **Sin decidir:**
    - El servidor todavía no bloquea las acciones de conductor de cuentas de Producción desde la web.
    - La prioridad de conductores en Prueba copia la de Producción.
