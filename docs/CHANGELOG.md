@@ -1,0 +1,75 @@
+# Registro de cambios de Express
+
+Lo más nuevo va arriba. Cada PR unido añade una línea: fecha, número de PR y qué cambió para el usuario. Si hubo migración, también su nombre. El estado general de cada momento vive en `docs/ESTADO_ACTUAL.md`.
+
+El registro anterior, que va hasta el 2026-11-25 y tiene 166 KB, está en `docs/historico/CHANGELOG_ACTIVE.md`. Lo que se unió del 2026-11-26 al 2026-12-10 está resumido en `docs/historico/CURRENT_STATE_HANDOFF_20261027.md`.
+
+## 2026-12-19
+
+- Documentación reorganizada:
+  - Nuevo punto de entrada `docs/START_HERE.md`.
+  - Nuevo estado actual `docs/ESTADO_ACTUAL.md`.
+  - Nueva guía `docs/modulos/MARKET_EXPRESS_DELIVERY.md`.
+  - Los documentos viejos pasaron a `docs/historico/`.
+- #968: Market. El seguimiento del pedido del cliente usa la misma pantalla y la misma tarjeta que el viaje de taxi (`ExpressTripCard`). Tiene mapa a pantalla completa, ruta por calles y botón de pantalla completa.
+- #967: Market. «Enviar datos al cliente» funciona aunque la cuenta sea cliente y local a la vez. Migración `market_datos_bancarios_como_local`.
+- #966: Market. Al recargar, el cliente vuelve al seguimiento de su pedido. Se quitó Waze del cliente y se agregaron las etapas dentro de la tarjeta. Migración `passenger_home_sin_pedidos_restaurante`.
+- #965: Market. El panel del local ya no tiene chat. Muestra la tarjeta «Estado del pedido» y el aviso de los 15 minutos.
+- #964: Market. Se arregló «Entregar pedido» con pago por transferencia y se agregó el repartidor automático a los 15 min en preparación (cron `market-auto-dispatch-prepared`). Migración `market_entrega_transferencia_y_auto_repartidor`.
+- #963: Market. Pago con transferencia por pasos y en tiempo real (`marketplace_order_live`). Migración `market_pedido_en_vivo`.
+- #962: Market. Flujo de transferencia al local y QR automático en Bolivia. Migración `market_transferencia_flujo_local`.
+- #961: Market. El ícono del carrito quedó centrado.
+- #960: La portada de pasajeros se arma por entorno: Prueba tiene su propia lista de servicios. Panel #345. Migración `portada_zona_por_entorno`.
+- #959: El cupón personal de primer viaje se aplica solo. Migración `auto_cupon_personal_primer_viaje`.
+
+## 2026-12-18
+
+- #958: Los conductores de Prueba no tienen bloqueo de zona ni de distancia. Migración `preview_sin_bloqueo_de_zona`.
+- #957: Moto plus. Descartar el reporte de sombrilla levanta la suspensión del día.
+- #956: Al aceptar, el conductor entra directo al viaje.
+- #955: Build **1.6.16+205** para Prueba interna. Ese mismo día quedó publicada como actualización obligatoria. También se agregó la regla de hablar siempre en español.
+- #954: La ✕ ya no esconde la oferta, el rechazo del pasajero cierra la espera y los cupones se recargan al cambiar el pago.
+- #952: Oferta única dentro y fuera de la app, una ✕ que recuerda la decisión y botones de seguimiento directos.
+- #951: Oferta en segundo plano con aceptar o pedir más. Seguimiento del conductor en la notificación del pasajero.
+- #950: Nuevo diseño de la barra de oferta y de la burbuja.
+- #949: Se quitaron Llamadas, Notificaciones y las tarjetas de prueba. La app ya no corta la música al abrir.
+- #948: El chat ya no parpadea al enviar.
+- #947: Build 1.6.13+202 para Prueba interna.
+
+## 2026-12-17
+
+- #944: Los servicios de zona son independientes por entorno. Panel #342.
+- #940–#935: Pedidos de restaurante:
+  - ruta y local en el pedido;
+  - mapa en vivo del repartidor para el local (panel #340);
+  - motivo real del rechazo al solicitar repartidor;
+  - barra de seguimiento.
+- #942: Mis solicitudes se ven en una sola columna.
+- #941: El panel de restaurantes valida antes de mostrar.
+- #939: Llamar en pedidos de restaurante, sin llamada por internet.
+
+## 2026-12-11 al 2026-12-16
+
+Resumen. El detalle por PR está en `docs/historico/CURRENT_STATE_HANDOFF_20261027.md`.
+
+- **Restaurantes (#924–#932):**
+  - portal rediseñado;
+  - pagos y cuentas bancarias por local;
+  - Mercado Pago por local;
+  - editor de producto;
+  - comisión de Express;
+  - el despacho de Prueba hereda el entorno.
+- **Lluvia en Trinidad** con el METAR del aeropuerto SLTR (#923). El aviso del aeropuerto se apagó en #933 y se arregló en #934.
+- **Conductor:**
+  - métodos de cobro respetados en todo (#920);
+  - tutoriales obligatorios (#899–#922);
+  - cambio de número y de correo (#906, #907, #915);
+  - finalizar un viaje nunca se bloquea (#911);
+  - viajes sospechosos (#912);
+  - retiro de saldo (#893, #895).
+- **General:**
+  - Llamar sin quedarse colgado (#919);
+  - audio que no corta la música (#896);
+  - banner de pantalla completa (#901–#904);
+  - agentes `programador` y `explore` (#910).
+- **Builds:** 1.6.11+200 (#897) y 1.6.12+201 (#908). La 201 fue obligatoria el 2026-12-12.

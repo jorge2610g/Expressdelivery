@@ -1,59 +1,41 @@
 # AGENTS.md — Expressdelivery
 
-## Current status source for new work (2026-10-27)
-- Before changing a release, update notice, or passenger location behavior, read `docs/CURRENT_STATE_HANDOFF_20261027.md`. It is the current operational snapshot and supersedes older chat progress/counter claims, not owner policy or security rules.
-- Verify current Play/Admin state again before acting; update the handoff after verified releases or issue resolution. Keep older design docs as history and label any superseded status rather than treating it as active instruction.
+Reglas de arquitectura y publicación para cualquier agente de IA o persona. Las reglas permanentes del propietario están en `CLAUDE.md` y mandan sobre este archivo. La guía completa está en `docs/START_HERE.md` y el estado del proyecto en `docs/ESTADO_ACTUAL.md`.
 
-## ACLARACIÓN PRIORITARIA DEL PROPIETARIO (26-10-2026): UNA CONFIGURACIÓN, CONTEXTOS POR CUENTA
-- Express, Restaurante, Express Web y Admin usan el mismo backend y la misma configuración canónica de ciudades, zonas, cobertura, tarifas y servicios. No crear un catálogo paralelo ni requerir una zona de prueba duplicada.
-- El backend determina `preview` o `production` por la cuenta autenticada y etiqueta cada viaje, envío, pedido, pago y registro relacionado. Pasajeros, conductores y comercios de un entorno solo interactúan con registros del mismo entorno; RLS/RPC deben hacer cumplir el aislamiento.
-- Admin es un solo panel. Las secciones de operaciones pueden filtrar registros de Prueba o Producción para usuarios autorizados; ese filtro nunca cambia la configuración compartida ni concede permisos. Mantener los controles existentes de rol, zona, módulo y autorización de producción.
-- No retirar el contexto de Prueba ni convertir operaciones de QA en reales. No modificar datos reales al migrar; preservar historial, pagos y trazabilidad.
-- Esta instrucción actualiza las reglas anteriores que describen sesiones limitadas a un contexto único o que dicen que no existe filtro interno en Admin. Esas frases quedan históricas solo para esa parte; el resto de controles de seguridad sigue vigente.
-- Para el estado y el proceso acordados, leer `docs/UNIFIED_ACCOUNT_ENVIRONMENT_HANDOFF_20261026.md` antes de cambiar flujos de entorno, Admin o releases Android.
+Todo se escribe en español, incluidos los PRs, los commits y los informes.
 
-## DIRECTIVA VIGENTE DEL PROPIETARIO (24-10-2026)
-- Android Express Principal conserva `com.express.usuario1` y `lib/mobile_main.dart`.
-- Los conductores de Taxi, Envíos y pedidos de restaurantes usan esa misma app, las mismas pantallas y el mismo flujo. Para pedidos comerciales cambia únicamente la etiqueta visible del servicio; se conservan permisos y validaciones backend.
-- Express Restaurante sí es una app Android separada para la operación del comercio, construida en `jorge2610g/Express_Restaurante` y basada en el portal existente `/restaurantes/`. No incluye cliente, Taxi ni administración global.
-- No crear una app separada `Express_Repartidor` ni duplicar pantallas de conductor.
-- Admin Express sigue en su repositorio y producto existentes.
+## Arquitectura vigente
 
-La instrucción de 24-10-2026 actualiza las propuestas de arquitectura del 14-10-2026. Los registros históricos se conservan como historia, no como especificación vigente.
-
-## Contextos y despliegue
-- Android único: `com.express.usuario1`, Flutter entrypoint `lib/mobile_main.dart`.
-- Web única de clientes: https://expressviajes.online/ desde `lib/web_main.dart`.
-- Panel administrativo único: https://admin.expressviajes.online/ en el repositorio `jorge2610g/Adminexpress`.
-- Preview y Producción son contextos internos por cuenta, no otros binarios o URLs. La app de restaurante es un producto operativo separado y no un binario para Preview.
-- **Preview y Producción son contextos internos de CUENTA**, no otros binarios ni URLs. La identidad autenticada determina el contexto mediante el backend y se conserva estrictamente el aislamiento de zonas, tarifas, usuarios, conductores, viajes, pedidos, liquidaciones, documentos, cuentas, permisos, notificaciones y pagos con reglas de RLS/RPC.
-- Nunca permitir que pruebas cambien datos reales ni que modificaciones a la web de ambos contextos activen módulos comerciales por zona automáticamente.
+- **Una sola app Android:** `com.express.usuario1`, entrypoint `lib/mobile_main.dart`.
+- **Una sola web de pasajeros y conductores:** `https://expressviajes.online/`, entrypoint `lib/web_main.dart`. El modo conductor en la web es solo para cuentas de Prueba.
+- **Un solo panel:** `https://admin.expressviajes.online/` (repositorio `jorge2610g/Adminexpress`).
+- **Express Restaurante** es la única app aparte: es para el comercio y vive en el repositorio `jorge2610g/Express_Restaurante`.
+- No hay app de repartidor: los repartidores usan Express con las mismas pantallas del conductor.
+- **Prueba y Producción** son contextos de **cuenta** (`account_runtime_bindings.environment`), no binarios ni URLs.
+  - Comparten la configuración de ciudades, zonas, tarifas y servicios.
+  - Cada registro lleva su entorno, y RLS y las RPC impiden que se mezclen.
+  - El panel puede filtrar por entorno sin cambiar permisos.
+- **Interruptores:** van por alcance (entorno + país + zona) con `feature_switch_enabled_v1`. Nunca son globales. Solo se crean en funciones grandes y por orden del propietario.
 
 ## Ciclo obligatorio
-1. Implementar cambios una sola vez en el código y Web compartidos.
-2. Correr análisis, tests, verificación de aislación de Preview/Producción interna y QA.
-3. Cuando se solicite desplegar para prueba, publicar solo en el dominio oficial. Probar con una cuenta de pruebas en ese mismo sitio.
-4. Solo producir Android si el propietario solicita expresamente **la APK única oficial**, firmada y con el mismo identificador `com.express.usuario1`. Verificar permisos, hashes, versión y Google Play release gate. Promoción a Play Store requiere aprobación separada; no deducirla de una prueba.
-5. Mantener separadas las funciones del comercio en Express Restaurante, sin duplicar los flujos de conductor Express.
-6. Ninguna modificación puede interrumpir Taxi/Envíos ni desactivar servicios en Producción sin autorización expresa.
 
-## Arquitectura de productos
-Express Principal conserva los flujos de cliente y conductor, incluidos los pedidos comerciales aceptados por conductores autorizados. Express Restaurante atiende pedidos, catálogo y liquidaciones del comercio. No suprimir tablas de comercios, backend de delivery ni liquidaciones hasta comprobar migración completa y QA E2E.
+1. Implementar una sola vez en el código compartido.
+2. Correr `flutter analyze`, `flutter test` y el CI. Nunca saltar una prueba.
+3. Para la base de datos, crear una migración nueva y probarla antes con rollback. Las migraciones aplicadas no se editan ni se borran.
+4. Unir en `main`. La web se publica sola. Después, comprobar `version.json`.
+5. Android solo cuando el propietario escribe «genera APK». Se sube la versión en `pubspec.yaml` y en `.github/build-requests/android-internal.json` y se usa el workflow oficial `build-android.yml`.
+6. Pasar a Producción o Play, marcar una actualización como obligatoria o enviar avisos requiere una orden aparte.
+7. Ningún cambio puede cortar Taxi ni Envíos en Producción.
+8. Actualizar `docs/CHANGELOG.md` y `docs/ESTADO_ACTUAL.md` en el mismo PR.
 
 ## Compilación y seguridad
-- `.github/workflows/build-android.yml` admite únicamente el paquete oficial y artefactos candidatos oficiales.
-- `.github/workflows/deploy-web.yml` compila únicamente `lib/web_main.dart` para el dominio real.
-- `.github/scripts/check_single_app_contract.py` debe impedir que se reintroduzcan paquetes y pipelines paralelos.
-- En Android, las llamadas privadas de ZEGO requieren `RECORD_AUDIO`, `MODIFY_AUDIO_SETTINGS` y solicitud de permiso de micrófono antes de llamar. Si se deniega, no enviar la invitación.
-- No guardar secretos/keystore en Git. No recrear credenciales antiguas de un segundo paquete.
-- Conservar siempre las migraciones históricas ya aplicadas: no volver a ejecutarlas, editarlas o borrarlas para eliminar huellas de un APK. Crear nuevas migraciones para cambios de esquema.
 
-## Documentación vigente
-- `README.md`
-- `docs/EXPRESS_DELIVERY_PRODUCT_DECISIONS_20261024.md`
-- `docs/MIGRATION_PROVENANCE_20261024.md`
-- `docs/SINGLE_APP_WEB_FIRST_2026-10-08.md`
-- `docs/EXPRESS_CODE_AUDIT_AND_FOUR_APP_PLAN_20261014.md`
-- `docs/PRIVATE_VOICE_CALLS.md`
+- `.github/scripts/check_single_app_contract.py` impide reintroducir paquetes o pipelines paralelos.
+- Las llamadas ZEGO en Android necesitan `RECORD_AUDIO` y `MODIFY_AUDIO_SETTINGS`. Si el usuario niega el micrófono, no se envía la invitación.
+- No guardar secretos ni keystores en Git.
+- `docs/ci/` y `docs/pending_migrations/` los usan el CI y algunas pruebas. No moverlos.
 
-Cualquier instrucción histórica acerca de una aplicación o web de Preview separada queda revocada y no tiene autoridad para agentes, asistentes ni compiladores.
+## Documentación
+
+- Vigente: `docs/START_HERE.md`, `docs/ESTADO_ACTUAL.md`, `docs/CHANGELOG.md`, `docs/DOCUMENTATION_POLICY.md` y `docs/modulos/`.
+- Histórica: `docs/historico/`. No da instrucciones. Allí quedan revocadas las ideas de apps o webs de Preview separadas, Shorebird y «Express_Repartidor».
