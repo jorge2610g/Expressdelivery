@@ -27,7 +27,7 @@ import 'dart:math' as math;
 import 'dart:ui' as dui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart' show Geolocator, Position;
 import 'package:image_picker/image_picker.dart';
@@ -76,6 +76,7 @@ import 'map_visible_camera.dart';
 import 'map_vehicle_marker.dart';
 import 'device_compass.dart';
 import 'map_vehicle_heading.dart';
+import 'driver_heading_camera.dart';
 import 'passenger_trip_guard.dart';
 import 'passenger_trip_actions.dart';
 import 'ride_offer_error_messages.dart';
@@ -10419,6 +10420,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
   DateTime? driverLastCameraAt;
   DateTime? driverMapUserMovedAt;
   static const Duration _mapUserPause = Duration(seconds: 30);
+  // Rumbo arriba (como Waze): el mapa gira con la marcha. La preferencia dura
+  // solo la sesión (memoria), no se guarda en el teléfono.
+  static bool _driverHeadingUpPref = true;
+  final ValueNotifier<double> driverMapRotation = ValueNotifier<double>(0);
+  double? driverSpeedMps;
+  Timer? driverHeadingResumeTimer;
   bool driverFollowLocation = true;
   bool driverMapContextLoading = false;
   List<Map<String, dynamic>> driverHeatCells = const [];
@@ -10545,48 +10552,138 @@ class _DriverMapHomeState extends State<DriverMapHome>
     return LatLng(lat, lng);
   }
 
+  /// Viaje de taxi o pedido/envío activo: la cámara sigue al vehículo con zoom
+  /// de manejo (ya no encuadra conductor + destino; el destino se ve por la
+  /// ruta dibujada). Con «rumbo arriba» el mapa gira con la marcha.
   void _followActiveDriverTrip(LatLng point) {
     if (driverNav.active) return;
-    final trip = cachedData?.activeTrip;
-    final target = _driverTripTarget(trip);
-    if (target == null) return;
-
+    if (cachedData?.activeTrip == null && cachedData?.activeDelivery == null) {
+      return;
+    }
     final now = DateTime.now();
-    final last = driverLastCameraPoint;
+    if (!DriverHeadingCamera.shouldFollow(
+        userMovedAt: driverMapUserMovedAt, now: now)) {
+      return;
+    }
     final elapsed = driverLastCameraAt == null
         ? const Duration(days: 1)
         : now.difference(driverLastCameraAt!);
-    final movedKm = last == null
-        ? double.infinity
-        : (_pickupDistanceKm(last, point.latitude, point.longitude) ??
-            double.infinity);
-    // Keep GPS markers live without repeatedly refitting the viewport. Small
-    // GPS jitter used to cancel map tile downloads before they could paint.
-    final userMovedAt = driverMapUserMovedAt;
-    if (userMovedAt != null && now.difference(userMovedAt) < _mapUserPause) {
-      return;
-    }
-    if (last != null &&
-        (movedKm < .025 || elapsed < const Duration(seconds: 5))) {
-      return;
-    }
-
+    if (elapsed < const Duration(seconds: 1)) return;
     driverLastCameraPoint = point;
     driverLastCameraAt = now;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      try {
-        mapController.fitCamera(
-          CameraFit.bounds(
-            bounds: LatLngBounds.fromPoints([point, target]),
-            padding: const EdgeInsets.fromLTRB(46, 118, 46, 330),
-            maxZoom: 16.5,
-          ),
+    _followDriverCamera(point, zoom: DriverHeadingCamera.drivingZoom);
+  }
+
+  /// Mueve la cámara al vehículo. «Rumbo arriba»: gira el mapa a `-rumbo` por
+  /// el camino más corto y deja el vehículo abajo (~68 % de la altura visible)
+  /// corriendo el centro hacia adelante. «Norte arriba» (o sin rumbo todavía):
+  /// centra en el área visible como siempre y, si venía girado, vuelve al norte.
+  void _followDriverCamera(LatLng point, {required double zoom}) {
+    if (!mounted || driverNav.active) return;
+    final MapCamera cam;
+    try {
+      cam = mapController.camera;
+    } catch (_) {
+      return;
+    }
+    final headingUp = _driverHeadingUpPref;
+    if (!headingUp) {
+      if (cam.rotation.abs() > .5) {
+        _animateMap(
+          toCenter: point,
+          toZoom: zoom,
+          toRotation: MapVehicleHeading.shortestTurn(cam.rotation, 0),
+          duration: const Duration(milliseconds: 500),
         );
-      } catch (_) {
-        // El siguiente evento GPS volverá a centrar la ruta.
+      } else {
+        _centerDriverMap(point, zoom);
       }
-    });
+      return;
+    }
+    if (!driverMapHeading.hasCourse) {
+      _centerDriverMap(point, zoom);
+      return;
+    }
+    final rotation = DriverHeadingCamera.nextRotation(
+      currentRotation: cam.rotation,
+      courseDegrees: driverMapHeading.degrees,
+      hasCourse: true,
+      speedMps: driverSpeedMps,
+    );
+    final size = MediaQuery.sizeOf(context);
+    final active =
+        cachedData?.activeTrip != null || cachedData?.activeDelivery != null;
+    final vehicleY = DriverHeadingCamera.vehicleScreenY(
+      viewportHeight: size.height,
+      topInset: MediaQuery.paddingOf(context).top + 72,
+      bottomOccludedHeight: active ? 330 : .36 * size.height,
+    );
+    // Arriba de la pantalla = -rotación (el rumbo que queda hacia arriba).
+    final center = DriverHeadingCamera.forwardCenter(
+      vehicle: point,
+      courseDegrees: DriverHeadingCamera.normalize(-rotation),
+      viewportHeight: size.height,
+      vehicleY: vehicleY,
+      zoom: zoom,
+    );
+    _animateMap(
+      toCenter: center,
+      toZoom: zoom,
+      toRotation: rotation,
+      duration: const Duration(milliseconds: 900),
+      curve: Curves.easeOut,
+    );
+  }
+
+  /// Rotación del mapa para Navegar: mismo criterio que el seguimiento normal.
+  double _navMapRotation() {
+    final current = mapController.camera.rotation;
+    if (!_driverHeadingUpPref) {
+      return MapVehicleHeading.shortestTurn(current, 0);
+    }
+    return DriverHeadingCamera.nextRotation(
+      currentRotation: current,
+      courseDegrees: driverMapHeading.degrees,
+      hasCourse: driverMapHeading.hasCourse,
+      speedMps: driverSpeedMps,
+    );
+  }
+
+  /// Brújula: alterna «norte arriba» y «rumbo arriba» (solo en la sesión).
+  void _toggleDriverHeadingUp() {
+    setState(() => _driverHeadingUpPref = !_driverHeadingUpPref);
+    driverFollowLocation = true;
+    driverMapUserMovedAt = null;
+    driverHeadingResumeTimer?.cancel();
+    final p = driverPosition.value ?? current;
+    if (p == null) return;
+    final active =
+        cachedData?.activeTrip != null || cachedData?.activeDelivery != null;
+    driverLastCameraAt = DateTime.now();
+    _followDriverCamera(p,
+        zoom: active ? DriverHeadingCamera.drivingZoom : driverMapZoom);
+  }
+
+  /// Si el conductor movió el mapa, a los 10 s sin tocar vuelve solo a seguir.
+  void _scheduleDriverFollowResume() {
+    driverHeadingResumeTimer?.cancel();
+    driverHeadingResumeTimer = Timer(
+      DriverHeadingCamera.resumeAfter + const Duration(milliseconds: 200),
+      () {
+        final p = driverPosition.value;
+        if (!mounted || p == null || driverNav.active) return;
+        if (!driverFollowLocation) return;
+        if (!DriverHeadingCamera.shouldFollow(
+            userMovedAt: driverMapUserMovedAt, now: DateTime.now())) {
+          return;
+        }
+        final active = cachedData?.activeTrip != null ||
+            cachedData?.activeDelivery != null;
+        driverLastCameraAt = DateTime.now();
+        _followDriverCamera(p,
+            zoom: active ? DriverHeadingCamera.drivingZoom : driverMapZoom);
+      },
+    );
   }
 
   Future<void> _hydrateDriverRideAddresses(
@@ -10743,6 +10840,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     required LatLng toCenter,
     required double toZoom,
     Offset toOffset = Offset.zero,
+    double? toRotation,
     Duration duration = const Duration(milliseconds: 900),
     Curve curve = Curves.easeInOutCubic,
   }) {
@@ -10755,6 +10853,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
     final fromCenter = cam.center;
     final fromZoom = cam.zoom;
+    final fromRotation = cam.rotation;
     final startedAt = DateTime.now();
     final userAtStart = driverMapUserMovedAt;
     _cameraAnim = Timer.periodic(const Duration(milliseconds: 16), (timer) {
@@ -10775,6 +10874,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
         fromCenter.longitude + (toCenter.longitude - fromCenter.longitude) * t,
       );
       try {
+        if (toRotation != null) {
+          mapController.rotate(fromRotation + (toRotation - fromRotation) * t);
+        }
         mapController.move(
           center,
           fromZoom + (toZoom - fromZoom) * t,
@@ -10810,22 +10912,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
   DateTime? driverNavLastFitAt;
   LatLng? driverNavLastFitPoint;
 
-  /// Sin Navegar: el mapa muestra solo mi ubicación y el punto A o B, centrado.
-  void _fitDriverTripPoints() {
-    final p = driverPosition.value;
-    final target = _driverTripTarget(cachedData?.activeTrip);
-    if (!mounted || p == null || target == null) return;
-    try {
-      _animateToFit(
-        CameraFit.bounds(
-          bounds: LatLngBounds.fromPoints([p, target]),
-          padding: const EdgeInsets.fromLTRB(46, 118, 46, 330),
-          maxZoom: 16.5,
-        ),
-      );
-    } catch (_) {}
-  }
-
   void _onDriverNavChanged() {
     if (!mounted) return;
     final active = driverNav.active;
@@ -10838,7 +10924,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
         driverMapUserMovedAt = null;
         driverLastCameraPoint = null;
         driverLastCameraAt = null;
-        WidgetsBinding.instance.addPostFrameCallback((_) => _fitDriverTripPoints());
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final p = driverPosition.value;
+          if (mounted && p != null) {
+            _followDriverCamera(p, zoom: DriverHeadingCamera.drivingZoom);
+          }
+        });
       }
     }
     if (!active) {
@@ -10910,6 +11001,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
             toCenter: point,
             toZoom: 17.2,
             toOffset: offset,
+            toRotation: _navMapRotation(),
             duration: driverNavLastOverview || driverNavJustStarted
                 ? const Duration(milliseconds: 1100)
                 : const Duration(milliseconds: 600),
@@ -11958,16 +12050,20 @@ class _DriverMapHomeState extends State<DriverMapHome>
       final point = LatLng(position.latitude, position.longitude);
       if (!mounted) return;
       current = point;
+      driverSpeedMps = kIsWeb ? null : position.speed;
       driverMapHeading.update(point, reportedDegrees: kIsWeb ? null : position.heading,
           speedMps: kIsWeb ? null : position.speed);
       driverPosition.value = point;
       // Keep a close driver camera on reload; recenter resets the zoom.
       if (recenter) {
-        driverMapZoom = 15.2;
         driverMapUserMovedAt = null;
         driverLastCameraAt = null;
       }
-      _centerDriverMap(point, driverMapZoom);
+      final active =
+          cachedData?.activeTrip != null || cachedData?.activeDelivery != null;
+      if (recenter && !active) driverMapZoom = 15.2;
+      _followDriverCamera(point,
+          zoom: active ? DriverHeadingCamera.drivingZoom : driverMapZoom);
     } catch (_) {}
   }
 
@@ -11985,11 +12081,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
           toLatitude: point.latitude,
           toLongitude: point.longitude,
         );
+    if (!DriverHeadingCamera.shouldFollow(
+        userMovedAt: driverMapUserMovedAt, now: now)) {
+      return;
+    }
     if (distance < 12 && elapsed < const Duration(seconds: 12)) return;
-    if (elapsed < const Duration(seconds: 2)) return;
+    if (elapsed < const Duration(seconds: 1)) return;
     driverLastCameraPoint = point;
     driverLastCameraAt = now;
-    _centerDriverMap(point, driverMapZoom);
+    _followDriverCamera(point, zoom: driverMapZoom);
   }
 
   void _startTracking({required bool highFrequency}) {
@@ -12014,6 +12114,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
         final point = LatLng(position.latitude, position.longitude);
         current = point;
 
+        driverSpeedMps = kIsWeb ? null : position.speed;
         final heading = driverMapHeading.update(
           point, reportedDegrees: kIsWeb ? null : position.heading,
           speedMps: kIsWeb ? null : position.speed,
@@ -12022,10 +12123,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
         if (mounted) {
           driverPosition.value = point;
           _followDriverWhenIdle(point);
-          if (cachedData?.activeTrip != null) {
+          if (cachedData?.activeTrip != null ||
+              cachedData?.activeDelivery != null) {
             _followActiveDriverTrip(point);
-            setState(() {});
           }
+          if (cachedData?.activeTrip != null) setState(() {});
         }
 
         // The device GPS remains live for every emitted tracking point. Backend
@@ -15119,6 +15221,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
     driverPosition.removeListener(_onDriverPositionForNav);
     driverNav.removeListener(_onDriverNavChanged);
     driverNav.dispose();
+    driverHeadingResumeTimer?.cancel();
+    _cameraAnim?.cancel();
+    driverMapRotation.dispose();
     driverPosition.dispose();
     mapController.dispose();
     super.dispose();
@@ -15302,16 +15407,14 @@ class _DriverMapHomeState extends State<DriverMapHome>
               if (driverMapTripStageKey != stageKey) {
                 driverMapTripStageKey = stageKey;
                 final origin = current!;
-                final target = activeTripTarget;
+                // Cambio de etapa: la cámara vuelve a seguir al vehículo (ya no
+                // encuadra los dos puntos; el destino se ve por la ruta dibujada).
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (!mounted) return;
-                  mapController.fitCamera(
-                    CameraFit.bounds(
-                      bounds: LatLngBounds.fromPoints([origin, target]),
-                      padding: const EdgeInsets.fromLTRB(46, 120, 46, 330),
-                      maxZoom: 16.5,
-                    ),
-                  );
+                  driverMapUserMovedAt = null;
+                  driverLastCameraAt = DateTime.now();
+                  _followDriverCamera(origin,
+                      zoom: DriverHeadingCamera.drivingZoom);
                 });
               }
             }
@@ -15392,16 +15495,14 @@ class _DriverMapHomeState extends State<DriverMapHome>
               if (driverMapTripStageKey != stageKey) {
                 driverMapTripStageKey = stageKey;
                 final origin = current!;
-                final target = activeTripTarget;
+                // Cambio de etapa: la cámara vuelve a seguir al vehículo (ya no
+                // encuadra los dos puntos; el destino se ve por la ruta dibujada).
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (!mounted) return;
-                  mapController.fitCamera(
-                    CameraFit.bounds(
-                      bounds: LatLngBounds.fromPoints([origin, target]),
-                      padding: const EdgeInsets.fromLTRB(46, 120, 46, 330),
-                      maxZoom: 16.5,
-                    ),
-                  );
+                  driverMapUserMovedAt = null;
+                  driverLastCameraAt = DateTime.now();
+                  _followDriverCamera(origin,
+                      zoom: DriverHeadingCamera.drivingZoom);
                 });
               }
             }
@@ -15460,7 +15561,13 @@ class _DriverMapHomeState extends State<DriverMapHome>
                         driverVectorMap.move(camera.center.latitude,
                             camera.center.longitude, camera.zoom);
                       }
-                      if (hasGesture) driverMapUserMovedAt = DateTime.now();
+                      if (driverMapRotation.value != camera.rotation) {
+                        driverMapRotation.value = camera.rotation;
+                      }
+                      if (hasGesture) {
+                        driverMapUserMovedAt = DateTime.now();
+                        _scheduleDriverFollowResume();
+                      }
                       if ((camera.zoom - driverMapZoom).abs() < .15) return;
                       setState(() => driverMapZoom = camera.zoom);
                     },
@@ -15470,7 +15577,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     if (driverPopupJob == null && heatCircles.isNotEmpty)
                       CircleLayer(circles: heatCircles),
                     if (driverPopupJob == null && heatMarkers.isNotEmpty)
-                      MarkerLayer(markers: heatMarkers),
+                      MarkerLayer(markers: heatMarkers, rotate: true),
                     if (driverPopupJob != null)
                       PolylineLayer(
                         polylines: [
@@ -15578,32 +15685,47 @@ class _DriverMapHomeState extends State<DriverMapHome>
                       valueListenable: driverPosition,
                       builder: (context, point, _) => ValueListenableBuilder<double?>(
                       valueListenable: driverCompass,
-                      builder: (context, compass, __) {
+                      builder: (context, compass, __) =>
+                          ValueListenableBuilder<double>(
+                      valueListenable: driverMapRotation,
+                      builder: (context, mapRotation, ___) {
                         if (point == null) return const SizedBox.shrink();
+                        // El marcador se mantiene derecho en pantalla
+                        // (rotate: true) y el rumbo se le suma la rotación del
+                        // mapa una sola vez: con rumbo arriba apunta arriba.
+                        final course = driverMapHeading.hasCourse
+                            ? DriverHeadingCamera.normalize(
+                                driverMapHeading.degrees + mapRotation)
+                            : null;
                         return MarkerLayer(
+                          rotate: true,
                           markers: [
                             // El conductor se ve como punto azul con franja hacia
                             // donde mira (brújula; si no hay, el rumbo del GPS).
                             if (driverNav.active)
                               driverNavArrowMarker(
                                 point: point,
-                                degrees: driverMapHeading.hasCourse
-                                    ? driverMapHeading.degrees
-                                    : (compass ?? 0),
+                                degrees: course ??
+                                    DriverHeadingCamera.normalize(
+                                        (compass ?? 0) + mapRotation),
                               )
                             else
                               mapMeDotMarker(
                                 point: point,
-                                headingDegrees: driverMapHeading.hasCourse
-                                    ? driverMapHeading.degrees
-                                    : compass,
+                                headingDegrees: course ??
+                                    (compass == null
+                                        ? null
+                                        : DriverHeadingCamera.normalize(
+                                            compass + mapRotation)),
                               ),
                           ],
                         );
                       },
                       ),
+                      ),
                     ),
-                    if (markers.isNotEmpty) MarkerLayer(markers: markers),
+                    if (markers.isNotEmpty)
+                      MarkerLayer(markers: markers, rotate: true),
                     const ExpressMapAttribution(),
                   ],
                 ),
@@ -15926,12 +16048,19 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                       ),
                                       const SizedBox(height: 10),
                                     ],
+                                    _DriverCompassButton(
+                                      rotation: driverMapRotation,
+                                      headingUp: _driverHeadingUpPref,
+                                      onPressed: _toggleDriverHeadingUp,
+                                    ),
+                                    const SizedBox(height: 10),
                                     KeyedSubtree(
                                       key: DriverTourKeys.locate,
                                       child: _CircleButton(
                                       icon: Icons.my_location_rounded,
                                       onPressed: () async {
                                         driverFollowLocation = true;
+                                        driverHeadingResumeTimer?.cancel();
                                         if (driverNav.active) {
                                           driverNav.setOverview(false);
                                           driverMapUserMovedAt = null;
@@ -25990,6 +26119,87 @@ class _NoticeCard extends StatelessWidget {
   }
 }
 
+
+/// Brújula del mapa del conductor: mismo botón redondo blanco que el de
+/// ubicación; la aguja señala el norte y gira con el mapa. Toque: alterna
+/// «norte arriba» y «rumbo arriba».
+class _DriverCompassButton extends StatelessWidget {
+  final ValueListenable<double> rotation;
+  final bool headingUp;
+  final VoidCallback onPressed;
+
+  const _DriverCompassButton({
+    required this.rotation,
+    required this.headingUp,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = _riderHomeDark(context);
+    return Semantics(
+      button: true,
+      label: headingUp
+          ? 'Brújula: cambiar a norte arriba'
+          : 'Brújula: cambiar a rumbo arriba',
+      child: Material(
+        elevation: 5,
+        color: dark ? const Color(0xFF151515) : Colors.white,
+        shape: const CircleBorder(),
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Center(
+              child: ValueListenableBuilder<double>(
+                valueListenable: rotation,
+                builder: (context, degrees, _) => Transform.rotate(
+                  // El norte del mapa gira igual que el mapa.
+                  angle: degrees * math.pi / 180,
+                  child: CustomPaint(
+                    size: const Size(22, 28),
+                    painter: _CompassNeedlePainter(
+                      southColor: dark ? Colors.white54 : Colors.black38,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CompassNeedlePainter extends CustomPainter {
+  final Color southColor;
+
+  const _CompassNeedlePainter({required this.southColor});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final north = dui.Path()
+      ..moveTo(cx, 0)
+      ..lineTo(size.width, size.height / 2)
+      ..lineTo(0, size.height / 2)
+      ..close();
+    final south = dui.Path()
+      ..moveTo(cx, size.height)
+      ..lineTo(size.width, size.height / 2)
+      ..lineTo(0, size.height / 2)
+      ..close();
+    canvas.drawPath(south, Paint()..color = southColor);
+    canvas.drawPath(north, Paint()..color = const Color(0xFFE5483B));
+  }
+
+  @override
+  bool shouldRepaint(_CompassNeedlePainter old) =>
+      old.southColor != southColor;
+}
 
 class _CircleButton extends StatelessWidget {
   final IconData icon;
