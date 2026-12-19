@@ -85,8 +85,9 @@ void main() {
     // Cliente: el botón Llamar usa el flujo del taxi y ya no abre `tel:` directo.
     expect(src, contains('openDeliveryContact('));
     expect(src, isNot(contains("launchUrl(Uri.parse('tel:\$phone'))")));
-    // Repartidor: «Llamar» al cliente usa lo mismo en ambas etapas.
-    expect('_callCustomer'.allMatches(home).length, greaterThanOrEqualTo(3));
+    // Repartidor: «Llamar» al cliente (tarjeta del taxi, etapas de entrega) usa lo mismo.
+    expect('_callCustomer'.allMatches(home).length, greaterThanOrEqualTo(2));
+    expect(home, contains('openDeliveryContact('));
     expect(home, isNot(contains("widget.customer?['phone']?.toString())),")));
     // Reutiliza startTripCall con ZEGO y plan B de llamada normal.
     expect(options, contains('Future<void> openDeliveryContact('));

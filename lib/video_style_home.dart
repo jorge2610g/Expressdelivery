@@ -13623,25 +13623,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
     return restaurantSteps.contains('$id:customer') ? 4 : 3;
   }
 
-  String _restaurantTopTrailing(Map<String, dynamic> d, LatLng? here) {
-    switch (_restaurantStepOf(d)) {
-      case 1:
-        final km = _pickupDistanceKm(here, asDouble(d['pickup_latitude']),
-            asDouble(d['pickup_longitude']));
-        return km == null ? 'Rumbo al local' : 'A ${_restaurantEta(km)} del local';
-      case 2:
-        return 'En el local';
-      case 3:
-        final km = _pickupDistanceKm(here, asDouble(d['dropoff_latitude']),
-            asDouble(d['dropoff_longitude']));
-        return km == null
-            ? 'Rumbo al cliente'
-            : 'A ${_restaurantEta(km)} del cliente';
-      default:
-        return 'En el destino';
-    }
-  }
-
   void _restaurantMarkStep(Map<String, dynamic> d, String step) {
     setState(() => restaurantSteps.add('${d['id']}:$step'));
   }
@@ -13684,10 +13665,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
     restaurantSteps.removeWhere((k) => k.startsWith('$id:'));
     _refreshDriverHome();
     widget.onChanged();
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) =>
-          _RestaurantDeliveredPage(service: widget.service, delivery: delivery),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Pedido entregado')),
+    );
   }
 
   Future<void> _advanceDelivery(Map<String, dynamic> delivery) async {
@@ -15233,7 +15213,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 point: popupPickup,
                 width: 46,
                 height: 46,
-                color: restaurantJob ? _rsOrange : expressBlue,
+                color: expressBlue,
                 label: restaurantJob ? null : 'A',
                 icon: restaurantJob ? Icons.storefront_rounded : null,
                 classic: const _RoutePointMapPin(
@@ -15359,7 +15339,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 width: 50,
                 height: 50,
                 color: activeTripBeforePickup
-                    ? (restaurant ? _rsOrange : expressBlue)
+                    ? expressBlue
                     : const Color(0xFF12B76A),
                 label: (activeTripBeforePickup && restaurant)
                     ? null
@@ -15508,7 +15488,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                               points: driverPopupRoadRoute
                                   .sublist(driverPopupRouteSplit - 1),
                               strokeWidth: 5,
-                              color: _rsGreen,
+                              color: const Color(0xFF12B76A),
                             ),
                           ] else if (driverPopupRoadRoute.length > 1)
                             Polyline(
@@ -15810,19 +15790,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   ),
                 ),
               ),
-              if (driverPopupJob == null &&
-                  _isRestaurantDelivery(data?.activeDelivery) &&
-                  data?.activeTrip == null)
-                Positioned(
-                  top: MediaQuery.paddingOf(context).top + 66,
-                  left: 12,
-                  right: 12,
-                  child: _RestaurantTopBar(
-                    step: _restaurantStepOf(data!.activeDelivery!),
-                    trailing: _restaurantTopTrailing(
-                        data.activeDelivery!, current),
-                  ),
-                ),
               if (driverNav.active)
                 Positioned(
                   top: MediaQuery.paddingOf(context).top + 8,
@@ -16227,21 +16194,6 @@ class _DriverRequestPopup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (ride['_express_delivery'] == true &&
-        ride['marketplace_order_id'] != null) {
-      return _RestaurantOfferView(
-        ride: ride,
-        current: current,
-        automatic: automatic,
-        deadline: (automatic && windowDeadline != null)
-            ? windowDeadline
-            : DateTime.tryParse(ride['expires_at']?.toString() ?? ''),
-        fixedTurn: false,
-        onClose: onClose,
-        onAccept: onAccept,
-        onExpired: onExpired,
-      );
-    }
     final pickup = _expressDriverRouteLabel(
       ride,
       addressKey: 'pickup_address',
@@ -17126,7 +17078,10 @@ class _DriverBottomPanel extends StatelessWidget {
           ),
           const SizedBox(height: 8),
         ],
-        if (data.pendingRating != null) ...[
+        // Con un viaje o pedido en curso no se muestra la calificación pendiente.
+        if (data.pendingRating != null &&
+            data.activeTrip == null &&
+            data.activeDelivery == null) ...[
           _PendingRatingCard(
             pending: data.pendingRating!,
             onTap: () => onRatePending(data.pendingRating!),
@@ -17207,14 +17162,16 @@ class _DriverBottomPanel extends StatelessWidget {
             onRestaurantStep != null &&
             onRestaurantPickedUp != null &&
             onRestaurantDelivered != null)
-          _RestaurantActiveSheet(
+          _DriverOrderTripCard(
             key: ValueKey('restaurant-sheet-${data.activeDelivery!['id']}-'
                 '${restaurantStepOf!(data.activeDelivery!)}'),
             service: data.service,
             delivery: data.activeDelivery!,
             customer: data.counterpart,
             step: restaurantStepOf!(data.activeDelivery!),
-            current: current,
+            navigating: navigating,
+            navSummary: navSummary,
+            onExitNavigation: onExitNavigation,
             onWaze: () => onDeliveryTracking(data.activeDelivery!),
             onChat: () => Navigator.push(
               context,
@@ -24194,6 +24151,16 @@ class _DriverActiveTripCard extends StatefulWidget {
   final VoidCallback? onPrimary;
   final VoidCallback? onCancel;
 
+  /// Pedido de restaurante: la misma tarjeta del taxi con otros datos.
+  final String? titleText;
+  final String? subtitleText;
+  final String? priceText;
+  final String? photoUrl;
+  final String? pickupText;
+  final String? destinationText;
+  final List<Widget> extraDetails;
+  final bool primaryBusy;
+
   const _DriverActiveTripCard({
     required this.trip,
     required this.passenger,
@@ -24208,6 +24175,14 @@ class _DriverActiveTripCard extends StatefulWidget {
     this.primaryLabel,
     this.onPrimary,
     this.onCancel,
+    this.titleText,
+    this.subtitleText,
+    this.priceText,
+    this.photoUrl,
+    this.pickupText,
+    this.destinationText,
+    this.extraDetails = const [],
+    this.primaryBusy = false,
   });
 
   @override
@@ -24255,20 +24230,23 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
     final recipient = ride['parcel_recipient_name']?.toString().trim() ?? '';
     final recipientPhone =
         ride['parcel_recipient_phone']?.toString().trim() ?? '';
-    final pickup = _expressDriverRouteLabel(
-      ride,
-      addressKey: 'pickup_address',
-      latitudeKey: 'pickup_latitude',
-      longitudeKey: 'pickup_longitude',
-      fallback: 'Resolviendo ubicación…',
-    );
-    final destination = _expressDriverRouteLabel(
-      ride,
-      addressKey: 'destination_address',
-      latitudeKey: 'destination_latitude',
-      longitudeKey: 'destination_longitude',
-      fallback: 'Resolviendo ubicación…',
-    );
+    final isOrder = widget.titleText != null;
+    final pickup = widget.pickupText ??
+        _expressDriverRouteLabel(
+          ride,
+          addressKey: 'pickup_address',
+          latitudeKey: 'pickup_latitude',
+          longitudeKey: 'pickup_longitude',
+          fallback: 'Resolviendo ubicación…',
+        );
+    final destination = widget.destinationText ??
+        _expressDriverRouteLabel(
+          ride,
+          addressKey: 'destination_address',
+          latitudeKey: 'destination_latitude',
+          longitudeKey: 'destination_longitude',
+          fallback: 'Resolviendo ubicación…',
+        );
     final fare = asDouble(trip['final_fare']) ?? asDouble(ride['proposed_fare']);
     final passengerDue = asDouble(trip['passenger_due_amount']);
     final promotionCredit = asDouble(trip['promotion_credit_amount']) ?? 0;
@@ -24281,7 +24259,8 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
     final onCancel = widget.onCancel;
     final onEmergency = widget.onEmergency;
 
-    final title = switch (status) {
+    final title = widget.titleText ??
+        switch (status) {
       'driver_assigned' || 'driver_arriving' =>
         isParcel ? 'Voy a recoger el paquete' : 'En camino al pasajero',
       'driver_waiting' =>
@@ -24289,18 +24268,25 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
       'in_progress' => isParcel ? 'Paquete en camino' : 'Viaje en curso',
       _ => isParcel ? _parcelTripStatus(status) : _tripStatus(status),
     };
-    final subtitle = isParcel
+    final subtitle = widget.subtitleText ?? (isParcel
         ? (status == 'in_progress'
             ? 'Destinatario: ${recipient.isEmpty ? 'Por confirmar' : recipient}'
             : 'Remitente: ${sender.isEmpty ? 'Cliente' : sender}')
         : (passengerName == null || passengerName.isEmpty
             ? 'Pasajero del viaje'
-            : passengerName);
-    final passengerPhotoUrl =
-        isParcel ? '' : (passenger?['avatar_url']?.toString().trim() ?? '');
-    final initial = (!isParcel && passengerName != null && passengerName.isNotEmpty)
-        ? passengerName.characters.first.toUpperCase()
-        : null;
+            : passengerName));
+    final passengerPhotoUrl = isOrder
+        ? (widget.photoUrl?.trim() ?? '')
+        : isParcel
+            ? ''
+            : (passenger?['avatar_url']?.toString().trim() ?? '');
+    final initial = isOrder
+        ? (subtitle.trim().isEmpty
+            ? null
+            : subtitle.trim().characters.first.toUpperCase())
+        : (!isParcel && passengerName != null && passengerName.isNotEmpty)
+            ? passengerName.characters.first.toUpperCase()
+            : null;
 
     // La cuarta casilla de la fila: Cancelar antes de abordar, SOS en viaje.
     Widget? fourth;
@@ -24355,12 +24341,14 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                       ? null
                       : () => showTripPhotoViewer(
                             context,
-                            title: 'Pasajero',
+                            title: isOrder ? 'Pedido' : 'Pasajero',
                             icon: Icons.person_rounded,
-                            caption: (passengerName == null ||
-                                    passengerName.isEmpty)
-                                ? 'Pasajero del viaje'
-                                : passengerName,
+                            caption: isOrder
+                                ? subtitle
+                                : (passengerName == null ||
+                                        passengerName.isEmpty)
+                                    ? 'Pasajero del viaje'
+                                    : passengerName,
                             networkUrl: passengerPhotoUrl,
                           ),
                   child: Container(
@@ -24435,7 +24423,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                     ],
                   ),
                 ),
-                if (fare != null) ...[
+                if (fare != null || widget.priceText != null) ...[
                   const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -24447,9 +24435,10 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      _rideMoney(
-                          rainExtra > 0 && (passengerDue ?? fare) > rainExtra
-                              ? (passengerDue ?? fare) - rainExtra
+                      widget.priceText ??
+                          _rideMoney(
+                          rainExtra > 0 && (passengerDue ?? fare)! > rainExtra
+                              ? (passengerDue ?? fare)! - rainExtra
                               : (passengerDue ?? fare),
                           currency),
                       style: const TextStyle(
@@ -24553,7 +24542,8 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                       child: SizedBox(
                         height: 46,
                         child: FilledButton(
-                          onPressed: widget.onPrimary,
+                          onPressed:
+                              widget.primaryBusy ? null : widget.onPrimary,
                           style: FilledButton.styleFrom(
                             backgroundColor: expressBlue,
                             foregroundColor: Colors.white,
@@ -24593,7 +24583,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                 width: double.infinity,
                 height: 48,
                 child: FilledButton(
-                  onPressed: widget.onPrimary,
+                  onPressed: widget.primaryBusy ? null : widget.onPrimary,
                   style: FilledButton.styleFrom(
                     backgroundColor: expressBlue,
                     foregroundColor: Colors.white,
@@ -24661,6 +24651,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                       ),
                     ),
                   if (!isParcel &&
+                      !isOrder &&
                       promotionCredit <= 0 &&
                       _driverWalletNote(
                               ride,
@@ -24681,6 +24672,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                         key: const ValueKey('driver-wallet-full-line'),
                       ),
                     ),
+                  ...widget.extraDetails,
                   if ((promotionCredit > 0 || walletPaid > 0) && passengerDue != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 9),
@@ -27677,510 +27669,64 @@ Widget _driverWalletBanner(String text, {Key? key}) {
 }
 
 // ---------------------------------------------------------------------------
-// Pedido de restaurante en la app del conductor (maqueta de 6 pantallas):
-// 1 oferta · 2 camino al local · 3 en el local · 4 camino al cliente · 5 entrega
-// · 6 resumen. Colores y textos iguales a la maqueta aprobada.
+// Pedido de restaurante en la app del conductor: usa la MISMA tarjeta del taxi
+// (_DriverActiveTripCard) y la misma oferta (_DriverRequestPopup); solo cambian
+// los datos (local, cliente, ganancia, productos y liquidación en efectivo).
 // ---------------------------------------------------------------------------
-const Color _rsBg = Color(0xFF0E1626);
-const Color _rsPanel = Color(0xFF161F33);
-const Color _rsSoft = Color(0xFF1F2A44);
-const Color _rsLine = Color(0xFF33415F);
-const Color _rsTxt = Color(0xFFF3F6FC);
-const Color _rsMuted = Color(0xFFA9B4CC);
-const Color _rsBlue = Color(0xFF2D5BFF);
-const Color _rsOrange = Color(0xFFF5A524);
-const Color _rsGreen = Color(0xFF12B76A);
-
 bool _isRestaurantDelivery(Map<String, dynamic>? d) =>
     d != null && d['marketplace_order_id'] != null;
-
-Map<String, dynamic> _restaurantInfoOf(Map<String, dynamic> d) {
-  final raw = d['restaurant_info'];
-  return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
-}
-
-String _restaurantNameOf(Map<String, dynamic> d) {
-  final name = (d['merchant_name'] ?? _restaurantInfoOf(d)['merchant_name'])
-      ?.toString()
-      .trim();
-  return (name == null || name.isEmpty) ? 'Restaurante' : name;
-}
 
 String _restaurantKm(double? km) =>
     km == null ? '—' : km.toStringAsFixed(1).replaceAll('.', ',') + ' km';
 
-/// Minutos estimados en moto por ciudad (~18 km/h con paradas).
-String _restaurantEta(double? km) {
-  if (km == null) return '';
-  final min = math.max(1, (km / 18 * 60).round());
-  return '$min min';
-}
 
-Widget _rsTag(String label, Color color) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .15),
-        borderRadius: BorderRadius.circular(99),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          letterSpacing: .4,
-        ),
-      ),
-    );
+/// Fila de detalle de un pedido, con el estilo de las filas del taxi.
+class _OrderDetailLine extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool strong;
 
-Widget _rsInfoRow(IconData icon, Color color, String title, String sub) => Row(
+  const _OrderDetailLine(this.label, this.value, {this.strong = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: .17),
-            borderRadius: BorderRadius.circular(11),
+        Flexible(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: strong ? _riderText(context) : _riderMuted(context),
+              fontSize: 12,
+              fontWeight: strong ? FontWeight.w900 : FontWeight.w700,
+            ),
           ),
-          child: Icon(icon, color: color, size: 18),
         ),
-        const SizedBox(width: 11),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      color: _rsTxt, fontSize: 14, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 1),
-              Text(sub,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: _rsMuted, fontSize: 12)),
-            ],
+        const SizedBox(width: 10),
+        Text(
+          value,
+          style: TextStyle(
+            color: strong ? expressBlue : _riderText(context),
+            fontSize: strong ? 14 : 12,
+            fontWeight: FontWeight.w900,
           ),
         ),
       ],
     );
-
-Widget _rsMoneyRow(String label, String value,
-    {bool strong = false, Color color = _rsTxt}) {
-  return Row(
-    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    children: [
-      Text(label,
-          style: TextStyle(
-              color: strong ? color : _rsMuted,
-              fontSize: strong ? 15 : 13,
-              fontWeight: strong ? FontWeight.w800 : FontWeight.w600)),
-      Text(value,
-          style: TextStyle(
-              color: color,
-              fontSize: strong ? 15 : 13,
-              fontWeight: strong ? FontWeight.w800 : FontWeight.w600)),
-    ],
-  );
-}
-
-Widget _rsButton(String label, VoidCallback? onTap,
-    {Color color = _rsBlue, bool primary = true, double height = 52}) {
-  return SizedBox(
-    height: height,
-    child: FilledButton(
-      onPressed: onTap,
-      style: FilledButton.styleFrom(
-        backgroundColor: primary ? color : _rsSoft,
-        foregroundColor: primary ? Colors.white : _rsMuted,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(label,
-            maxLines: 1,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-      ),
-    ),
-  );
-}
-
-Widget _rsSmallAction(IconData icon, String label, VoidCallback? onTap) {
-  return Expanded(
-    child: SizedBox(
-      height: 46,
-      child: FilledButton.icon(
-        onPressed: onTap,
-        style: FilledButton.styleFrom(
-          backgroundColor: _rsSoft,
-          foregroundColor: _rsTxt,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        ),
-        icon: Icon(icon, size: 18),
-        label: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(label,
-              maxLines: 1,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-        ),
-      ),
-    ),
-  );
-}
-
-Widget _rsNote(IconData icon, Color color, List<InlineSpan> spans) => Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 22),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                style: const TextStyle(
-                    color: _rsTxt, fontSize: 13, fontWeight: FontWeight.w700),
-                children: spans,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-
-/// Barra superior con los 4 pasos (Al local · Recoger · En camino · Entrega).
-class _RestaurantTopBar extends StatelessWidget {
-  final int step; // 1..4
-  final String trailing;
-  const _RestaurantTopBar({required this.step, required this.trailing});
-
-  @override
-  Widget build(BuildContext context) {
-    const names = ['Al local', 'Recoger', 'En camino', 'Entrega'];
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 11, 14, 9),
-      decoration: BoxDecoration(
-        color: _rsPanel.withValues(alpha: .93),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Pedido de restaurante',
-                  style: TextStyle(
-                      color: _rsTxt, fontSize: 14, fontWeight: FontWeight.w800)),
-              Flexible(
-                child: Text(trailing,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        color: _rsOrange,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 7),
-          Row(
-            children: [
-              for (var i = 0; i < names.length; i++) ...[
-                if (i > 0) const SizedBox(width: 6),
-                Expanded(
-                  child: Column(
-                    children: [
-                      Container(
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: i < step ? _rsBlue : const Color(0xFF3A476A),
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(names[i],
-                          style: TextStyle(
-                              color: i == step - 1 ? _rsTxt : _rsMuted,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700)),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ],
-      ),
-    );
   }
 }
 
-/// Pantalla 1: oferta de un pedido de restaurante.
-class _RestaurantOfferView extends StatelessWidget {
-  final Map<String, dynamic> ride;
-  final LatLng? current;
-  final bool automatic;
-  final DateTime? deadline;
-  final bool fixedTurn;
-  final VoidCallback onClose;
-  final VoidCallback onAccept;
-  final VoidCallback? onExpired;
-
-  const _RestaurantOfferView({
-    required this.ride,
-    required this.current,
-    required this.automatic,
-    required this.deadline,
-    required this.fixedTurn,
-    required this.onClose,
-    required this.onAccept,
-    this.onExpired,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final info = _restaurantInfoOf(ride);
-    final name = _restaurantNameOf(ride);
-    final fare = asDouble(ride['proposed_fare']) ?? 0;
-    final currency = ride['currency'];
-    final pickupKm = _pickupDistanceKm(
-      current,
-      asDouble(ride['pickup_latitude']),
-      asDouble(ride['pickup_longitude']),
-    );
-    final legKm = asDouble(ride['route_distance_km']);
-    final totalKm = (pickupKm ?? 0) + (legKm ?? 0);
-    final cash = ride['payment_method']?.toString() == 'cash';
-    final items = info['items'] is List
-        ? (info['items'] as List)
-            .whereType<Map>()
-            .map((i) => '${i['quantity'] ?? 1}× ${i['name'] ?? ''}')
-            .join(', ')
-        : '';
-
-    return Material(
-      type: MaterialType.transparency,
-      child: SafeArea(
-        child: Stack(
-          children: [
-            Positioned(
-              left: 14,
-              top: 14,
-              child: Container(
-                width: 46,
-                height: 46,
-                decoration:
-                    const BoxDecoration(color: _rsPanel, shape: BoxShape.circle),
-                child: IconButton(
-                  onPressed: onClose,
-                  tooltip: 'Cerrar',
-                  icon: const Icon(Icons.close_rounded, color: _rsTxt),
-                ),
-              ),
-            ),
-            Positioned(
-              left: 70,
-              right: 14,
-              top: 14,
-              child: Container(
-                height: 46,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: _rsPanel,
-                  borderRadius: BorderRadius.circular(23),
-                ),
-                child: const Text('Nuevo pedido de restaurante',
-                    style: TextStyle(
-                        color: _rsTxt,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800)),
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 22),
-                decoration: const BoxDecoration(
-                  color: _rsPanel,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-                  boxShadow: [
-                    BoxShadow(
-                        color: Color(0x73000000),
-                        blurRadius: 30,
-                        offset: Offset(0, -8)),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 38,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF3A476A),
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        _RequestCountdownRing(
-                          deadline: deadline,
-                          fixedTurn: fixedTurn,
-                          shortWindow: automatic && deadline != null,
-                          onExpired: onExpired,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                      color: _rsTxt,
-                                      fontSize: 19,
-                                      fontWeight: FontWeight.w800)),
-                              const SizedBox(height: 5),
-                              Wrap(spacing: 6, children: [
-                                _rsTag('RESTAURANTE', _rsOrange),
-                                _rsTag(cash ? 'EFECTIVO' : 'PAGADO', _rsBlue),
-                              ]),
-                            ],
-                          ),
-                        ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            const Text('GANAS',
-                                style: TextStyle(
-                                    color: _rsMuted,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: .6)),
-                            Text(_rideMoney(fare, currency),
-                                style: const TextStyle(
-                                    color: _rsGreen,
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.w800)),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 13),
-                    _rsInfoRow(
-                      Icons.storefront_rounded,
-                      _rsOrange,
-                      'Retirar en el local · ${_restaurantKm(pickupKm)}',
-                      '${ride['pickup_address'] ?? ''}'
-                          '${pickupKm == null ? '' : ' · ${_restaurantEta(pickupKm)}'}',
-                    ),
-                    const SizedBox(height: 13),
-                    _rsInfoRow(
-                      Icons.location_on_rounded,
-                      _rsGreen,
-                      'Entregar al cliente · ${_restaurantKm(legKm)}',
-                      '${ride['dropoff_address'] ?? ''}'
-                          '${legKm == null ? '' : ' · ${_restaurantEta(legKm)}'}',
-                    ),
-                    const SizedBox(height: 13),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _rsTile('PRODUCTOS',
-                              items.isEmpty ? 'Pedido del local' : items),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _rsTile(
-                              'TOTAL RUTA',
-                              pickupKm == null && legKm == null
-                                  ? '—'
-                                  : '${_restaurantKm(totalKm)} · ${_restaurantEta(totalKm)}'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 13),
-                    Row(
-                      children: [
-                        SizedBox(
-                          width: 52,
-                          height: 52,
-                          child: FilledButton(
-                            onPressed: onClose,
-                            style: FilledButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              backgroundColor: const Color(0xFF3A1D22),
-                              foregroundColor: const Color(0xFFFF6B6B),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16)),
-                            ),
-                            child: const Icon(Icons.close_rounded, size: 22),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _rsButton(
-                            'ACEPTAR · ${_rideMoney(fare, currency)}',
-                            onAccept,
-                            color: _rsGreen,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-Widget _rsTile(String label, String value) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      decoration: BoxDecoration(
-        color: _rsSoft,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label,
-              style: const TextStyle(
-                  color: _rsMuted, fontSize: 10, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 2),
-          Text(value,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  color: _rsTxt, fontSize: 14, fontWeight: FontWeight.w800)),
-        ],
-      ),
-    );
-
-/// Pantallas 2 a 5: pedido aceptado, según el paso del conductor.
+/// Pedido de restaurante aceptado, según el paso del conductor.
 /// [step]: 1 camino al local · 2 en el local · 3 camino al cliente · 4 entrega.
-class _RestaurantActiveSheet extends StatefulWidget {
+class _DriverOrderTripCard extends StatefulWidget {
   final ExpressService service;
   final Map<String, dynamic> delivery;
   final Map<String, dynamic>? customer;
   final int step;
-  final LatLng? current;
+  final bool navigating;
+  final String? navSummary;
+  final VoidCallback? onExitNavigation;
   final VoidCallback onWaze;
   final VoidCallback onChat;
   final VoidCallback onArrivedLocal;
@@ -28189,13 +27735,15 @@ class _RestaurantActiveSheet extends StatefulWidget {
   final Future<void> Function() onDelivered;
   final VoidCallback? onCancel;
 
-  const _RestaurantActiveSheet({
+  const _DriverOrderTripCard({
     super.key,
     required this.service,
     required this.delivery,
     required this.customer,
     required this.step,
-    required this.current,
+    this.navigating = false,
+    this.navSummary,
+    this.onExitNavigation,
     required this.onWaze,
     required this.onChat,
     required this.onArrivedLocal,
@@ -28206,10 +27754,10 @@ class _RestaurantActiveSheet extends StatefulWidget {
   });
 
   @override
-  State<_RestaurantActiveSheet> createState() => _RestaurantActiveSheetState();
+  State<_DriverOrderTripCard> createState() => _DriverOrderTripCardState();
 }
 
-class _RestaurantActiveSheetState extends State<_RestaurantActiveSheet> {
+class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
   Map<String, dynamic> _info = const {};
   Map<String, dynamic> _settlement = const {};
   Timer? _poll;
@@ -28264,15 +27812,24 @@ class _RestaurantActiveSheetState extends State<_RestaurantActiveSheet> {
     }
   }
 
+  Future<void> _settle(String kind) async {
+    try {
+      await widget.service.marketplaceDriverSettlementCheck(
+        orderId: widget.delivery['marketplace_order_id'].toString(),
+        kind: kind,
+        ok: true,
+      );
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = widget.delivery;
+    final step = widget.step;
     final currency = _settlement['currency'] ?? d['currency'] ?? 'CLP';
     final name = (_info['merchant_name']?.toString().trim().isNotEmpty ?? false)
         ? _info['merchant_name'].toString().trim()
         : 'Restaurante';
-    final orderRef = '#' +
-        d['marketplace_order_id'].toString().substring(0, 6).toUpperCase();
     final collector = _settlement['collector'];
     final cash = collector == 'driver' ||
         (collector == null && d['payment_method']?.toString() == 'cash');
@@ -28282,552 +27839,166 @@ class _RestaurantActiveSheetState extends State<_RestaurantActiveSheet> {
     final total = _settlement['total'] ?? d['customer_charge_amount'];
     final customerName =
         widget.customer?['full_name']?.toString().trim().isNotEmpty == true
-            ? widget.customer!['full_name'].toString()
+            ? widget.customer!['full_name'].toString().trim()
             : 'Cliente';
     final phone = _info['merchant_phone']?.toString();
     final ready = _info['order_status']?.toString() == 'ready';
     final km = asDouble(d['route_distance_km']);
-
-    final Widget body;
-    switch (widget.step) {
-      case 1:
-        body = _sheetToLocal(name, orderRef, d, ready, phone);
-        break;
-      case 2:
-        body = _sheetAtLocal(name, orderRef, ready, cash, payMerchant, total,
-            currency, phone, merchantPays, _settlement['merchant_pays_driver']);
-        break;
-      case 3:
-        body = _sheetToCustomer(customerName, d, km, cash, total, currency);
-        break;
-      default:
-        body = _sheetAtCustomer(
-            customerName, d, cash, total, payMerchant, currency);
-    }
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
-      decoration: BoxDecoration(
-        color: _rsPanel,
-        borderRadius: BorderRadius.circular(26),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 38,
-              height: 4,
-              decoration: BoxDecoration(
-                color: const Color(0xFF3A476A),
-                borderRadius: BorderRadius.circular(9),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          body,
-        ],
-      ),
-    );
-  }
-
-  Widget _head(String kicker, Color color, String title, String sub,
-      {String? tag, Color tagColor = _rsBlue}) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(kicker,
-                  style: TextStyle(
-                      color: color,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: .5)),
-              const SizedBox(height: 3),
-              Text(title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      color: _rsTxt, fontSize: 21, fontWeight: FontWeight.w800)),
-              if (sub.isNotEmpty) ...[
-                const SizedBox(height: 3),
-                Text(sub,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: _rsMuted, fontSize: 13)),
-              ],
-            ],
-          ),
-        ),
-        if (tag != null) ...[const SizedBox(width: 8), _rsTag(tag, tagColor)],
-      ],
-    );
-  }
-
-  Widget _sheetToLocal(String name, String ref, Map<String, dynamic> d,
-      bool ready, String? phone) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _head('VE AL LOCAL', _rsOrange, name, '${d['pickup_address'] ?? ''}',
-            tag: ref),
-        const SizedBox(height: 13),
-        Row(children: [
-          _rsSmallAction(Icons.navigation_rounded, 'Waze', widget.onWaze),
-          const SizedBox(width: 8),
-          _rsSmallAction(Icons.phone_rounded, 'Llamar al local',
-              phone == null ? null : () => callExpressNumber(context, phone)),
-          const SizedBox(width: 8),
-          _rsSmallAction(Icons.chat_bubble_outline_rounded, 'Chat', widget.onChat),
-        ]),
-        const SizedBox(height: 13),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-              color: _rsSoft, borderRadius: BorderRadius.circular(14)),
-          child: Text.rich(TextSpan(
-            style: const TextStyle(color: _rsMuted, fontSize: 13),
-            children: [
-              const TextSpan(text: 'Estado del local: '),
-              TextSpan(
-                text: ready ? 'Pedido listo' : 'Preparando',
-                style: const TextStyle(
-                    color: _rsTxt, fontWeight: FontWeight.w800),
-              ),
-            ],
-          )),
-        ),
-        const SizedBox(height: 13),
-        Row(children: [
-          if (widget.onCancel != null) ...[
-            SizedBox(
-              width: 96,
-              height: 52,
-              child: FilledButton(
-                onPressed: widget.onCancel,
-                style: FilledButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  backgroundColor: _rsSoft,
-                  foregroundColor: _rsMuted,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16)),
-                ),
-                child: const Text('Cancelar',
-                    style:
-                        TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-              ),
-            ),
-            const SizedBox(width: 10),
-          ],
-          Expanded(child: _rsButton('Llegué al local', widget.onArrivedLocal)),
-        ]),
-      ],
-    );
-  }
-
-  Widget _sheetAtLocal(String name, String ref, bool ready, bool cash,
-      Object? payMerchant, Object? total, Object? currency, String? phone,
-      bool merchantPays, Object? merchantPaysAmount) {
-    final items = _info['items'] is List
-        ? (_info['items'] as List).whereType<Map>().toList()
-        : <Map>[];
-    final productsAmount = _info['products_amount'];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _head('RECOGE EL PEDIDO', _rsOrange, 'Pedido $ref · $name', ''),
-        const SizedBox(height: 13),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-              color: _rsSoft, borderRadius: BorderRadius.circular(16)),
-          child: Column(
-            children: [
-              for (final i in items)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 9),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Text('${i['quantity'] ?? 1}× ${i['name'] ?? ''}',
-                            style: const TextStyle(
-                                color: _rsTxt,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700)),
-                      ),
-                    ],
-                  ),
-                ),
-              if (items.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 9),
-                  child: Text('Pedido del local',
-                      style: TextStyle(
-                          color: _rsTxt,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700)),
-                ),
-              if (productsAmount != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 9),
-                  child: _rsMoneyRow(
-                      'Productos', _rideMoney(productsAmount, currency)),
-                ),
-              Container(height: 1, color: _rsLine),
-              const SizedBox(height: 9),
-              Row(
-                children: [
-                  Icon(ready ? Icons.check_rounded : Icons.hourglass_top_rounded,
-                      color: ready ? _rsGreen : _rsOrange, size: 16),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      ready
-                          ? 'El local marcó «Pedido listo»'
-                          : 'El local sigue preparando el pedido',
-                      style: TextStyle(
-                          color: ready ? _rsGreen : _rsOrange,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        if (cash) ...[
-          const SizedBox(height: 13),
-          _rsNote(Icons.payments_outlined, _rsOrange, [
-            const TextSpan(text: 'Pago en efectivo: al recoger pagas '),
-            TextSpan(
-                text: _rideMoney(payMerchant, currency),
-                style: const TextStyle(color: _rsOrange)),
-            const TextSpan(text: ' al local y cobras '),
-            TextSpan(
-                text: _rideMoney(total, currency),
-                style: const TextStyle(color: _rsOrange)),
-            const TextSpan(text: ' al cliente.'),
-          ]),
-        ],
-        if (merchantPays) ...[
-          const SizedBox(height: 13),
-          _rsNote(Icons.payments_outlined, _rsOrange, [
-            const TextSpan(text: 'No cobres al cliente. El local te paga '),
-            TextSpan(
-                text: _rideMoney(merchantPaysAmount, currency),
-                style: const TextStyle(color: _rsOrange)),
-            const TextSpan(text: ' por el envío.'),
-          ]),
-        ],
-        const SizedBox(height: 13),
-        Row(children: [
-          _rsSmallAction(Icons.phone_rounded, 'Llamar al local',
-              phone == null ? null : () => callExpressNumber(context, phone)),
-          const SizedBox(width: 8),
-          _rsSmallAction(Icons.chat_bubble_outline_rounded, 'Chat', widget.onChat),
-        ]),
-        const SizedBox(height: 13),
-        _rsButton(
-          cash
-              ? 'Pedido recogido · pagué ${_rideMoney(payMerchant, currency)}'
-              : merchantPays
-                  ? 'Pedido recogido · el local me pagó'
-                  : 'Pedido recogido',
-          _busy
-              ? null
-              : () => _run(() async {
-                    if (cash || merchantPays) {
-                      try {
-                        await widget.service.marketplaceDriverSettlementCheck(
-                          orderId:
-                              widget.delivery['marketplace_order_id'].toString(),
-                          kind: cash ? 'paid_merchant' : 'merchant_paid_me',
-                          ok: true,
-                        );
-                      } catch (_) {}
-                    }
-                    await widget.onPickedUp();
-                  }),
-        ),
-      ],
-    );
-  }
-
-  Widget _sheetToCustomer(String customer, Map<String, dynamic> d, double? km,
-      bool cash, Object? total, Object? currency) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _head('LLEVA EL PEDIDO', _rsGreen, customer,
-            '${d['dropoff_address'] ?? ''}${km == null ? '' : ' · ${_restaurantKm(km)}'}',
-            tag: 'EN CAMINO', tagColor: _rsGreen),
-        const SizedBox(height: 13),
-        Row(children: [
-          _rsSmallAction(Icons.navigation_rounded, 'Waze', widget.onWaze),
-          const SizedBox(width: 8),
-          _rsSmallAction(
-              Icons.phone_rounded,
-              'Llamar',
-              _callCustomer),
-          const SizedBox(width: 8),
-          _rsSmallAction(Icons.chat_bubble_outline_rounded, 'Chat', widget.onChat),
-        ]),
-        if (cash) ...[
-          const SizedBox(height: 13),
-          _rsNote(Icons.payments_outlined, _rsOrange, [
-            const TextSpan(text: 'Cobra al cliente '),
-            TextSpan(
-                text: _rideMoney(total, currency),
-                style: const TextStyle(color: _rsOrange)),
-            const TextSpan(text: ' en efectivo.'),
-          ]),
-        ],
-        const SizedBox(height: 13),
-        _rsButton('Llegué con el cliente', widget.onArrivedCustomer,
-            color: _rsGreen),
-      ],
-    );
-  }
-
-  Widget _sheetAtCustomer(String customer, Map<String, dynamic> d, bool cash,
-      Object? total, Object? payMerchant, Object? currency) {
     final payout = asDouble(_info['driver_payout']) ?? 0;
     final tip = asDouble(_info['driver_tip']) ?? 0;
     final earn = asDouble(d['proposed_fare']) ?? (payout + tip);
     final totalNum = asDouble(total) ?? 0;
     final merchantNum = asDouble(payMerchant) ?? 0;
     final expressDue = cash ? math.max(0.0, totalNum - merchantNum - earn) : 0.0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _head('ENTREGA EL PEDIDO', _rsGreen, customer,
-            '${d['dropoff_address'] ?? ''}'),
-        const SizedBox(height: 13),
-        Container(
+    final atLocal = step <= 2;
+    final items = _info['items'] is List
+        ? (_info['items'] as List).whereType<Map>().toList()
+        : <Map>[];
+
+    final title = switch (step) {
+      1 => 'Ve al local',
+      2 => 'En el local',
+      3 => 'Llevando el pedido',
+      _ => 'En el destino',
+    };
+    final primaryLabel = switch (step) {
+      1 => 'Llegué al local',
+      2 => cash
+          ? 'Pedido recogido · pagué ${_rideMoney(payMerchant, currency)}'
+          : merchantPays
+              ? 'Pedido recogido · el local me pagó'
+              : 'Pedido recogido',
+      3 => 'Llegué con el cliente',
+      _ => cash
+          ? 'Entregar pedido · cobré ${_rideMoney(total, currency)}'
+          : 'Entregar pedido',
+    };
+    final VoidCallback onPrimary = switch (step) {
+      1 => widget.onArrivedLocal,
+      2 => () => _run(() async {
+            if (cash || merchantPays) {
+              await _settle(cash ? 'paid_merchant' : 'merchant_paid_me');
+            }
+            await widget.onPickedUp();
+          }),
+      3 => widget.onArrivedCustomer,
+      _ => () => _run(() async {
+            if (cash) await _settle('collected_customer');
+            await widget.onDelivered();
+          }),
+    };
+
+    final noteStyle = TextStyle(
+      color: _riderMuted(context),
+      fontSize: 11,
+      fontWeight: FontWeight.w700,
+    );
+    final cashNote = switch (step) {
+      2 when cash =>
+        'Pago en efectivo: al recoger pagas ${_rideMoney(payMerchant, currency)} al local y cobras ${_rideMoney(total, currency)} al cliente.',
+      2 when merchantPays =>
+        'No cobres al cliente. El local te paga ${_rideMoney(_settlement['merchant_pays_driver'], currency)} por el envío.',
+      3 when cash =>
+        'Cobra al cliente ${_rideMoney(total, currency)} en efectivo.',
+      4 when cash =>
+        'Confirma que cobraste ${_rideMoney(total, currency)} antes de entregar.',
+      _ => null,
+    };
+
+    final extra = <Widget>[
+      Padding(
+        padding: const EdgeInsets.only(top: 9),
+        child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-              color: _rsSoft, borderRadius: BorderRadius.circular(16)),
+            color: _riderSoftSurface(context),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: _riderBorder(context)),
+          ),
           child: Column(
             children: [
-              _rsMoneyRow('Total pedido', _rideMoney(total, currency),
-                  strong: true),
-              if (cash) ...[
-                const SizedBox(height: 8),
-                _rsMoneyRow('Entregas al local',
-                    '− ${_rideMoney(payMerchant, currency)}'),
-                if (expressDue > 0) ...[
-                  const SizedBox(height: 8),
-                  _rsMoneyRow(
-                      'A Express', '− ${_rideMoney(expressDue, currency)}'),
+              _OrderDetailLine(
+                  'Pedido',
+                  '#' +
+                      d['marketplace_order_id']
+                          .toString()
+                          .substring(0, 6)
+                          .toUpperCase()),
+              const SizedBox(height: 6),
+              if (atLocal) ...[
+                _OrderDetailLine(
+                    'Estado del local', ready ? 'Pedido listo' : 'Preparando'),
+                const SizedBox(height: 6),
+              ],
+              for (final i in items) ...[
+                _OrderDetailLine('${i['quantity'] ?? 1}× ${i['name'] ?? ''}', ''),
+                const SizedBox(height: 6),
+              ],
+              if (items.isEmpty) ...[
+                const _OrderDetailLine('Pedido del local', ''),
+                const SizedBox(height: 6),
+              ],
+              if (_info['products_amount'] != null) ...[
+                _OrderDetailLine('Productos',
+                    _rideMoney(_info['products_amount'], currency)),
+                const SizedBox(height: 6),
+              ],
+              if (step >= 3 && km != null) ...[
+                _OrderDetailLine('Distancia', _restaurantKm(km)),
+                const SizedBox(height: 6),
+              ],
+              if (step >= 3) ...[
+                _OrderDetailLine('Total pedido', _rideMoney(total, currency)),
+                const SizedBox(height: 6),
+                if (cash) ...[
+                  _OrderDetailLine('Entregas al local',
+                      '− ${_rideMoney(payMerchant, currency)}'),
+                  const SizedBox(height: 6),
+                  if (expressDue > 0) ...[
+                    _OrderDetailLine(
+                        'A Express', '− ${_rideMoney(expressDue, currency)}'),
+                    const SizedBox(height: 6),
+                  ],
                 ],
               ],
-              const SizedBox(height: 8),
-              _rsMoneyRow('Te quedas (tu pago + propina)',
+              _OrderDetailLine('Te quedas (tu pago + propina)',
                   _rideMoney(earn, currency),
-                  strong: true, color: _rsGreen),
-            ],
-          ),
-        ),
-        if (cash) ...[
-          const SizedBox(height: 13),
-          _rsNote(Icons.payments_outlined, _rsOrange, [
-            const TextSpan(text: 'Confirma que cobraste '),
-            TextSpan(
-                text: _rideMoney(total, currency),
-                style: const TextStyle(color: _rsOrange)),
-            const TextSpan(text: ' antes de entregar.'),
-          ]),
-        ],
-        const SizedBox(height: 13),
-        Row(children: [
-          _rsSmallAction(
-              Icons.phone_rounded,
-              'Llamar',
-              _callCustomer),
-          const SizedBox(width: 8),
-          _rsSmallAction(Icons.chat_bubble_outline_rounded, 'Chat', widget.onChat),
-        ]),
-        const SizedBox(height: 13),
-        _rsButton(
-          cash
-              ? 'Entregar pedido · cobré ${_rideMoney(total, currency)}'
-              : 'Entregar pedido',
-          _busy
-              ? null
-              : () => _run(() async {
-                    if (cash) {
-                      try {
-                        await widget.service.marketplaceDriverSettlementCheck(
-                          orderId:
-                              widget.delivery['marketplace_order_id'].toString(),
-                          kind: 'collected_customer',
-                          ok: true,
-                        );
-                      } catch (_) {}
-                    }
-                    await widget.onDelivered();
-                  }),
-          color: _rsGreen,
-        ),
-      ],
-    );
-  }
-}
-
-/// Pantalla 6: pedido entregado y resumen.
-class _RestaurantDeliveredPage extends StatefulWidget {
-  final ExpressService service;
-  final Map<String, dynamic> delivery;
-  const _RestaurantDeliveredPage(
-      {required this.service, required this.delivery});
-
-  @override
-  State<_RestaurantDeliveredPage> createState() =>
-      _RestaurantDeliveredPageState();
-}
-
-class _RestaurantDeliveredPageState extends State<_RestaurantDeliveredPage> {
-  Map<String, dynamic> _info = const {};
-
-  @override
-  void initState() {
-    super.initState();
-    () async {
-      final id = widget.delivery['id'].toString();
-      final r = await widget.service.restaurantOrderInfo([id]);
-      if (mounted) setState(() => _info = r[id] ?? const {});
-    }();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final d = widget.delivery;
-    final currency = d['currency'] ?? 'CLP';
-    final payout = asDouble(_info['driver_payout']);
-    final tip = asDouble(_info['driver_tip']);
-    final earn = asDouble(d['proposed_fare']) ?? ((payout ?? 0) + (tip ?? 0));
-    final total = asDouble(d['customer_charge_amount']) ?? 0;
-    final merchant = asDouble(_info['products_amount']) ?? 0;
-    final cash = d['payment_method']?.toString() == 'cash';
-    final km = asDouble(d['route_distance_km']);
-    final name = _restaurantNameOf({..._info, ...d});
-    final ref = '#' +
-        d['marketplace_order_id'].toString().substring(0, 6).toUpperCase();
-    final expressDue = cash ? math.max(0.0, total - merchant - earn) : 0.0;
-
-    return Scaffold(
-      backgroundColor: _rsBg,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 40, 22, 26),
-          child: Column(
-            children: [
-              Container(
-                width: 84,
-                height: 84,
-                decoration:
-                    const BoxDecoration(color: _rsGreen, shape: BoxShape.circle),
-                child: const Icon(Icons.check_rounded,
-                    color: Colors.white, size: 44),
-              ),
-              const SizedBox(height: 18),
-              const Text('Pedido entregado',
-                  style: TextStyle(
-                      color: _rsTxt, fontSize: 26, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 6),
-              Text('$ref · $name',
-                  style: const TextStyle(color: _rsMuted, fontSize: 14)),
-              const SizedBox(height: 18),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                    color: _rsPanel, borderRadius: BorderRadius.circular(20)),
-                child: Column(
-                  children: [
-                    const Text('GANASTE',
-                        style: TextStyle(
-                            color: _rsMuted,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: .6)),
-                    Text(_rideMoney(earn, currency),
-                        style: const TextStyle(
-                            color: _rsGreen,
-                            fontSize: 42,
-                            fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 8),
-                    Container(height: 1, color: _rsLine),
-                    const SizedBox(height: 11),
-                    if (payout != null) ...[
-                      _rsMoneyRow(
-                          'Pago por el reparto', _rideMoney(payout, currency)),
-                      const SizedBox(height: 11),
-                    ],
-                    if (tip != null) ...[
-                      _rsMoneyRow(
-                          'Propina del cliente', _rideMoney(tip, currency)),
-                      const SizedBox(height: 11),
-                    ],
-                    _rsMoneyRow('Distancia total', _restaurantKm(km)),
-                  ],
-                ),
-              ),
-              if (cash) ...[
-                const SizedBox(height: 14),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 18, vertical: 16),
-                  decoration: BoxDecoration(
-                      color: _rsPanel, borderRadius: BorderRadius.circular(20)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('LIQUIDACIÓN EN EFECTIVO',
-                          style: TextStyle(
-                              color: _rsOrange,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: .5)),
-                      const SizedBox(height: 10),
-                      _rsMoneyRow('Cobrado al cliente',
-                          _rideMoney(total, currency)),
-                      const SizedBox(height: 10),
-                      _rsMoneyRow(
-                          'Pagado al local', _rideMoney(merchant, currency)),
-                      if (expressDue > 0) ...[
-                        const SizedBox(height: 10),
-                        _rsMoneyRow('A Express (corte semanal)',
-                            _rideMoney(expressDue, currency)),
-                      ],
-                      const SizedBox(height: 10),
-                      _rsMoneyRow('Quedas con', _rideMoney(earn, currency),
-                          strong: true, color: _rsGreen),
-                    ],
-                  ),
-                ),
-              ],
-              const Spacer(),
-              SizedBox(
-                width: double.infinity,
-                child: _rsButton(
-                    'Volver al mapa', () => Navigator.of(context).pop()),
-              ),
+                  strong: true),
             ],
           ),
         ),
       ),
+      if (cashNote != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 9),
+          child: Text(cashNote, style: noteStyle),
+        ),
+    ];
+
+    return _DriverActiveTripCard(
+      trip: const <String, dynamic>{'status': 'in_progress'},
+      passenger: widget.customer,
+      onMap: widget.onWaze,
+      navigating: widget.navigating,
+      navSummary: widget.navSummary,
+      onExitNavigation: widget.onExitNavigation,
+      onChat: widget.onChat,
+      contactVisible: atLocal ? (phone != null && phone.isNotEmpty) : true,
+      onCall: atLocal
+          ? () => callExpressNumber(context, phone)
+          : () => unawaited(_callCustomer()),
+      primaryLabel: primaryLabel,
+      onPrimary: onPrimary,
+      primaryBusy: _busy,
+      onCancel: step == 1 ? widget.onCancel : null,
+      titleText: title,
+      subtitleText: atLocal ? name : customerName,
+      priceText: _rideMoney(earn, currency),
+      photoUrl: atLocal ? null : widget.customer?['avatar_url']?.toString(),
+      pickupText: '${d['pickup_address'] ?? name}',
+      destinationText: '${d['dropoff_address'] ?? ''}',
+      extraDetails: extra,
     );
   }
 }
