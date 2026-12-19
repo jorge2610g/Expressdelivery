@@ -21,11 +21,13 @@ import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart' show supabase;
 import 'location_picker.dart';
 import 'map_provider.dart';
+import 'connected_center.dart' show ServiceChatPage;
+import 'driver_portrait.dart' show ExpressDriverPortrait;
+import 'widgets/express_trip_card.dart';
 import 'marketplace_checkout_page.dart';
 import 'marketplace_chat_attachments.dart';
 import 'delivery_customer_coupons_page.dart';
 import 'passenger_ads.dart';
-import 'widgets/express_active_card.dart';
 import 'content_sized_collections.dart';
 import 'services/express_service.dart';
 import 'tracked_market_order.dart';
@@ -4559,6 +4561,7 @@ class _DeliveryOrderTrackingPageState
   RealtimeChannel? _liveChannel;
   bool _reloading = false;
   bool _uploadingReceipt = false;
+  bool _mapFullscreen = false;
 
   @override
   void initState() {
@@ -4907,7 +4910,8 @@ class _DeliveryOrderTrackingPageState
     }
   }
 
-  /// Misma tarjeta que taxi y envíos; solo cambian los textos del pedido.
+  /// Misma tarjeta del viaje de taxi del pasajero (`ExpressTripCard`); solo
+  /// cambian los datos: aquí vienen del pedido del restaurante.
   Widget _trackingActiveCard(
     Map<String, dynamic> order,
     Map<String, dynamic> merchant,
@@ -4916,41 +4920,152 @@ class _DeliveryOrderTrackingPageState
   ) {
     final hasDriver = driver.isNotEmpty;
     final stage = _stageText(status);
+    final merchantName =
+        (merchant['name'] ?? order['merchant_name'] ?? 'El local')
+            .toString()
+            .trim();
     final driverName =
         (driver['full_name'] ?? driver['display_name'] ?? driver['name'] ?? '')
             .toString()
             .trim();
     final phone = (driver['phone'] ?? '').toString().trim();
+    final deliveryId = (order['delivery_request_id'] ?? '').toString().trim();
     final codeStage =
         status == 'driver_assigned' ||
         status == 'picked_up' ||
         status == 'delivering';
     final showDriver =
         hasDriver && status != 'delivered' && status != 'cancelled';
-    return ExpressActiveCard(
-      icon: status == 'delivered'
-          ? Icons.check_rounded
-          : status == 'cancelled'
-          ? Icons.close_rounded
-          : Icons.delivery_dining_rounded,
-      title: showDriver
-          ? (driverName.isNotEmpty ? driverName : 'Tu repartidor')
-          : stage,
-      subtitle: showDriver ? stage : _waitingSubtitle(status, order),
-      detail: showDriver
-          ? (driver['vehicle_summary']?.toString() ??
-                'Ubicación en tiempo real')
-          : null,
-      hideUnavailableActions: true,
-      footer: _orderStagesStrip(status),
-      onCall: phone.isEmpty ? null : () => launchUrl(Uri.parse('tel:$phone')),
-      primaryLabel: codeStage ? 'Código' : null,
-      onPrimary: codeStage ? _showDeliveryCode : null,
+    final vehicle = (driver['vehicle_summary'] ?? '').toString().trim();
+    final plate = (driver['plate'] ?? driver['vehicle_plate'] ?? '')
+        .toString()
+        .trim();
+    final vehicleLine = vehicle.isEmpty
+        ? 'Ubicación en tiempo real'
+        : vehicle + (plate.isEmpty ? '' : ' · ' + plate);
+    final rating = (driver['rating'] ?? '').toString().trim();
+    final completed = (driver['completed_trips'] as num?)?.toInt() ?? 0;
+    final payNote = order['payment_method'] == 'transfer'
+        ? ' · ' +
+              _deliveryPaymentStatusLabel(
+                order['payment_status']?.toString() ?? '',
+              )
+        : '';
+    final subtitle = showDriver ? vehicleLine : merchantName + payNote;
+    final soft = ExpressTripColors.soft(context);
+    final leading = showDriver
+        ? ExpressDriverPortrait(
+            driverId: driver['id']?.toString(),
+            approvedPath: driver['profile_photo_path']?.toString(),
+            fallbackUrl: driver['avatar_url']?.toString(),
+          )
+        : CircleAvatar(
+            radius: 25,
+            backgroundColor: _dBlue.withValues(alpha: .12),
+            child: Icon(
+              status == 'delivered'
+                  ? Icons.check_rounded
+                  : status == 'cancelled'
+                  ? Icons.close_rounded
+                  : Icons.storefront_rounded,
+              color: _dBlue,
+            ),
+          );
+    return ExpressTripCard(
+      leading: leading,
+      title: stage,
+      subtitle: subtitle,
+      actions: [
+        if (showDriver && deliveryId.isNotEmpty)
+          ExpressTripQuickAction(
+            icon: Icons.chat_bubble_outline_rounded,
+            label: 'Chat',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ServiceChatPage(
+                  service: widget.service,
+                  title: 'Chat del pedido',
+                  deliveryId: deliveryId,
+                ),
+              ),
+            ),
+          ),
+        if (showDriver && phone.isNotEmpty)
+          ExpressTripQuickAction(
+            icon: Icons.phone_outlined,
+            label: 'Llamar',
+            onTap: () => launchUrl(Uri.parse('tel:$phone')),
+          ),
+        if (codeStage)
+          ExpressTripQuickAction(
+            icon: Icons.pin_outlined,
+            label: 'Código',
+            accent: _dBlue,
+            onTap: _showDeliveryCode,
+          ),
+      ],
+      belowActions: Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: _orderStagesStrip(context, status),
+      ),
+      details: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 12),
+          Text(
+            _waitingSubtitle(status, order),
+            style: TextStyle(
+              color: ExpressTripColors.muted(context),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (showDriver) ...[
+            const SizedBox(height: 13),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: soft,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: ExpressTripColors.border(context)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    driverName.isNotEmpty ? driverName : 'Tu repartidor',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: ExpressTripColors.text(context),
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '★ ${rating.isEmpty ? '5.0' : rating}' +
+                        (completed > 0 ? ' · $completed entregas' : '') +
+                        ' · ' +
+                        vehicleLine,
+                    style: TextStyle(
+                      color: ExpressTripColors.muted(context),
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
-  // Etapas del pedido dentro de la tarjeta (en lugar del botón de mapa).
-  Widget _orderStagesStrip(String status) {
+  // Etapas del pedido dentro de la tarjeta (colores de la tarjeta del taxi).
+  Widget _orderStagesStrip(BuildContext context, String status) {
     const stages = [
       'Pedido',
       'Preparando',
@@ -4966,12 +5081,18 @@ class _DeliveryOrderTrackingPageState
       'cancelled' => -1,
       _ => 0,
     };
+    final on = _dBlue;
+    final off = ExpressTripColors.border(context);
+    final muted = ExpressTripColors.muted(context);
     if (current < 0) {
-      return const Align(
+      return Align(
         alignment: Alignment.centerLeft,
         child: Text(
           'Pedido cancelado',
-          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+          style: TextStyle(
+            color: ExpressTripColors.text(context),
+            fontWeight: FontWeight.w800,
+          ),
         ),
       );
     }
@@ -4988,9 +5109,7 @@ class _DeliveryOrderTrackingPageState
                         height: 3,
                         color: i == 0
                             ? Colors.transparent
-                            : (i <= current
-                                  ? Colors.white
-                                  : const Color(0x44FFFFFF)),
+                            : (i <= current ? on : off),
                       ),
                     ),
                     Container(
@@ -4998,21 +5117,19 @@ class _DeliveryOrderTrackingPageState
                       height: 20,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: i <= current
-                            ? Colors.white
-                            : const Color(0x33FFFFFF),
+                        color: i <= current ? on : off,
                       ),
                       child: i < current
                           ? const Icon(
                               Icons.check_rounded,
                               size: 14,
-                              color: Color(0xFF0B57D0),
+                              color: Colors.white,
                             )
                           : i == current
                           ? const Icon(
                               Icons.circle,
                               size: 9,
-                              color: Color(0xFF0B57D0),
+                              color: Colors.white,
                             )
                           : null,
                     ),
@@ -5021,9 +5138,7 @@ class _DeliveryOrderTrackingPageState
                         height: 3,
                         color: i == stages.length - 1
                             ? Colors.transparent
-                            : (i < current
-                                  ? Colors.white
-                                  : const Color(0x44FFFFFF)),
+                            : (i < current ? on : off),
                       ),
                     ),
                   ],
@@ -5036,8 +5151,8 @@ class _DeliveryOrderTrackingPageState
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: i <= current
-                        ? Colors.white
-                        : const Color(0x99FFFFFF),
+                        ? ExpressTripColors.text(context)
+                        : muted,
                     fontSize: 11,
                     fontWeight: i == current
                         ? FontWeight.w900
@@ -5154,216 +5269,262 @@ class _DeliveryOrderTrackingPageState
             final currency = order['currency_code']?.toString() ?? 'CLP';
             final done = status == 'delivered' || status == 'cancelled';
 
-            return RefreshIndicator(
-              onRefresh: () async {
-                final next = await _load();
-                if (mounted)
-                  setState(() {
-                    future = Future.value(next);
-                  });
-              },
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 22),
-                children: [
-                  if (!done) ...[
-                    _DeliveryOrderLiveMap(
-                      merchant: merchant,
-                      order: order,
-                      driver: driver,
-                      status: status,
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  _trackingActiveCard(order, merchant, driver, status),
-                  if (order['payment_method'] == 'transfer')
-                    _transferCard(
-                      context,
-                      order,
-                      merchant,
-                      _dRows(data['messages']),
-                      currency,
-                    ),
-                  if (order['payment_method'] == 'mercado_pago' &&
-                      order['payment_status'] != 'paid') ...[
-                    const SizedBox(height: 10),
-                    FilledButton.icon(
-                      onPressed: () async {
-                        try {
-                          final pay = await widget.service
-                              .marketplaceCreateOnlinePayment(widget.orderId);
-                          final uri = Uri.tryParse(
-                            pay['checkout_url']?.toString() ?? '',
-                          );
-                          if (uri != null) {
-                            await launchUrl(
-                              uri,
-                              mode: LaunchMode.externalApplication,
-                            );
-                          }
-                        } catch (_) {}
-                        _reload();
-                      },
-                      icon: const Icon(Icons.credit_card_rounded),
-                      label: const Text('Pagar con Mercado Pago'),
-                    ),
-                  ],
-                  if (order['payment_method'] == 'global_qr') ...[
-                    const SizedBox(height: 10),
-                    _GlobalQrPaymentCard(
-                      service: widget.service,
-                      order: order,
-                      onChanged: _reload,
-                    ),
-                  ],
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      color: _dSurface(context),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: _dBorderColor(context)),
-                    ),
-                    child: Column(
-                      children: [
-                        Material(
-                          type: MaterialType.transparency,
-                          child: ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: const Icon(
-                              Icons.storefront_rounded,
-                              color: _dBlue,
-                            ),
-                            title: Text(
-                              merchant['name']?.toString() ??
-                                  order['merchant_name']?.toString() ??
-                                  'Express Delivery',
-                              style: TextStyle(
-                                color: _dText(context),
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                            subtitle: Text(
-                              merchant['address']?.toString() ??
-                                  'Local del pedido',
-                              style: TextStyle(
-                                color: _dMutedText(context),
-                                fontSize: 11,
-                              ),
-                            ),
+            final sheetChildren = <Widget>[
+              _trackingActiveCard(order, merchant, driver, status),
+              if (order['payment_method'] == 'transfer')
+                _transferCard(
+                  context,
+                  order,
+                  merchant,
+                  _dRows(data['messages']),
+                  currency,
+                ),
+              if (order['payment_method'] == 'mercado_pago' &&
+                  order['payment_status'] != 'paid') ...[
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  onPressed: () async {
+                    try {
+                      final pay = await widget.service
+                          .marketplaceCreateOnlinePayment(widget.orderId);
+                      final uri = Uri.tryParse(
+                        pay['checkout_url']?.toString() ?? '',
+                      );
+                      if (uri != null) {
+                        await launchUrl(
+                          uri,
+                          mode: LaunchMode.externalApplication,
+                        );
+                      }
+                    } catch (_) {}
+                    _reload();
+                  },
+                  icon: const Icon(Icons.credit_card_rounded),
+                  label: const Text('Pagar con Mercado Pago'),
+                ),
+              ],
+              if (order['payment_method'] == 'global_qr') ...[
+                const SizedBox(height: 10),
+                _GlobalQrPaymentCard(
+                  service: widget.service,
+                  order: order,
+                  onChanged: _reload,
+                ),
+              ],
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: _dSurface(context),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: _dBorderColor(context)),
+                ),
+                child: Column(
+                  children: [
+                    Material(
+                      type: MaterialType.transparency,
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(
+                          Icons.storefront_rounded,
+                          color: _dBlue,
+                        ),
+                        title: Text(
+                          merchant['name']?.toString() ??
+                              order['merchant_name']?.toString() ??
+                              'Express Delivery',
+                          style: TextStyle(
+                            color: _dText(context),
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
-                        const Divider(height: 1),
-                        Material(
-                          type: MaterialType.transparency,
-                          child: ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            leading: const Icon(
-                              Icons.location_on_rounded,
-                              color: _dBlue,
-                            ),
-                            title: const Text('Dirección de entrega'),
-                            subtitle: Text(
-                              order['dropoff_address']?.toString() ?? '—',
-                            ),
+                        subtitle: Text(
+                          merchant['address']?.toString() ?? 'Local del pedido',
+                          style: TextStyle(
+                            color: _dMutedText(context),
+                            fontSize: 11,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  if (items.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.all(13),
-                      decoration: BoxDecoration(
-                        color: _dSurface(context),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: _dBorderColor(context)),
                       ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Tu pedido',
-                            style: TextStyle(
-                              color: _dText(context),
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          for (final item in items)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Row(
-                                children: [
-                                  Text(
-                                    (item['quantity'] ?? 1).toString() + '×',
-                                    style: const TextStyle(
-                                      color: _dBlue,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 7),
-                                  Expanded(
-                                    child: Text(
-                                      item['product_name']?.toString() ??
-                                          'Producto',
-                                      style: TextStyle(
-                                        color: _dText(context),
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                  Text(
-                                    _dMoney(item['line_total'], currency),
-                                    style: TextStyle(
-                                      color: _dText(context),
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                        ],
+                    ),
+                    const Divider(height: 1),
+                    Material(
+                      type: MaterialType.transparency,
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(
+                          Icons.location_on_rounded,
+                          color: _dBlue,
+                        ),
+                        title: const Text('Dirección de entrega'),
+                        subtitle: Text(
+                          order['dropoff_address']?.toString() ?? '—',
+                        ),
                       ),
                     ),
                   ],
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      color: _dSurface(context),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: _dBorderColor(context)),
-                    ),
-                    child: Column(
-                      children: [
-                        _trackingInfoRow(
-                          context,
-                          'Pago',
-                          _deliveryPaymentMethodLabel(
-                            order['payment_method']?.toString() ?? '',
-                          ),
-                        ),
-                        _trackingInfoRow(
-                          context,
-                          'Estado de pago',
-                          _deliveryPaymentStatusLabel(
-                            order['payment_status']?.toString() ?? '',
-                          ),
-                        ),
-                        const Divider(height: 14),
-                        _trackingInfoRow(
-                          context,
-                          'Total',
-                          _dMoney(order['total_amount'], currency),
-                          strong: true,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+                ),
               ),
+              if (items.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(13),
+                  decoration: BoxDecoration(
+                    color: _dSurface(context),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: _dBorderColor(context)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Tu pedido',
+                        style: TextStyle(
+                          color: _dText(context),
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      for (final item in items)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            children: [
+                              Text(
+                                (item['quantity'] ?? 1).toString() + '×',
+                                style: const TextStyle(
+                                  color: _dBlue,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              Expanded(
+                                child: Text(
+                                  item['product_name']?.toString() ??
+                                      'Producto',
+                                  style: TextStyle(
+                                    color: _dText(context),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                _dMoney(item['line_total'], currency),
+                                style: TextStyle(
+                                  color: _dText(context),
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: _dSurface(context),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: _dBorderColor(context)),
+                ),
+                child: Column(
+                  children: [
+                    _trackingInfoRow(
+                      context,
+                      'Pago',
+                      _deliveryPaymentMethodLabel(
+                        order['payment_method']?.toString() ?? '',
+                      ),
+                    ),
+                    _trackingInfoRow(
+                      context,
+                      'Estado de pago',
+                      _deliveryPaymentStatusLabel(
+                        order['payment_status']?.toString() ?? '',
+                      ),
+                    ),
+                    const Divider(height: 14),
+                    _trackingInfoRow(
+                      context,
+                      'Total',
+                      _dMoney(order['total_amount'], currency),
+                      strong: true,
+                    ),
+                  ],
+                ),
+              ),
+            ];
+            if (done) {
+              return RefreshIndicator(
+                onRefresh: () async {
+                  final next = await _load();
+                  if (mounted) {
+                    setState(() {
+                      future = Future.value(next);
+                    });
+                  }
+                },
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 22),
+                  children: sheetChildren,
+                ),
+              );
+            }
+            // Igual que el viaje de taxi: mapa a pantalla completa y hoja
+            // inferior (tarjeta + información del pedido) que se desliza.
+            return LayoutBuilder(
+              builder: (context, box) {
+                const initialSheet = 0.46;
+                return Stack(
+                  children: [
+                    Positioned.fill(
+                      child: _DeliveryOrderLiveMap(
+                        merchant: merchant,
+                        order: order,
+                        driver: driver,
+                        status: status,
+                        bottomInset: _mapFullscreen
+                            ? 0
+                            : box.maxHeight * initialSheet,
+                        fullscreen: _mapFullscreen,
+                        onToggleFullscreen: () =>
+                            setState(() => _mapFullscreen = !_mapFullscreen),
+                      ),
+                    ),
+                    if (!_mapFullscreen)
+                      DraggableScrollableSheet(
+                        initialChildSize: initialSheet,
+                        minChildSize: 0.24,
+                        maxChildSize: 0.92,
+                        snap: true,
+                        builder: (context, controller) => Container(
+                          decoration: BoxDecoration(
+                            color: _dCanvas(context),
+                            borderRadius: const BorderRadius.vertical(
+                              top: Radius.circular(24),
+                            ),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x33000000),
+                                blurRadius: 16,
+                              ),
+                            ],
+                          ),
+                          child: ListView(
+                            controller: controller,
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            padding: const EdgeInsets.fromLTRB(14, 10, 14, 22),
+                            children: sheetChildren,
+                          ),
+                        ),
+                      ),
+                  ],
+                );
+              },
             );
           },
         ),
@@ -5718,17 +5879,39 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
   }
 }
 
+/// Ruta por calles (mismo proveedor que el viaje de taxi: `ExpressMapProvider.
+/// drivingRoute`, el que envuelve `_expressRoadRoute` en video_style_home.dart).
+/// Si falla o solo hay línea recta, devuelve vacío y el mapa dibuja recta.
+Future<List<LatLng>> _dRoadRoute(LatLng from, LatLng to) async {
+  try {
+    final route = await ExpressMapProvider.drivingRoute(from: from, to: to);
+    return route.provider == 'direct' || route.points.length < 2
+        ? const <LatLng>[]
+        : route.points;
+  } catch (_) {
+    return const <LatLng>[];
+  }
+}
+
 class _DeliveryOrderLiveMap extends StatefulWidget {
   final Map<String, dynamic> merchant;
   final Map<String, dynamic> order;
   final Map<String, dynamic> driver;
   final String status;
 
+  /// Alto de la hoja inferior que tapa el mapa (para encuadrar la ruta).
+  final double bottomInset;
+  final bool fullscreen;
+  final VoidCallback? onToggleFullscreen;
+
   const _DeliveryOrderLiveMap({
     required this.merchant,
     required this.order,
     required this.driver,
     required this.status,
+    this.bottomInset = 0,
+    this.fullscreen = false,
+    this.onToggleFullscreen,
   });
 
   @override
@@ -5740,8 +5923,15 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
   // conductor y las teselas volvían a cargarse desde cero (parpadeo en negro).
   final MapController _mapController = MapController();
   bool _userMoved = false;
-  LatLng? _lastCenter;
-  double? _lastZoom;
+  String? _fitKey;
+  double? _fitInset;
+
+  // Ruta por calles: se recalcula solo al cambiar de etapa o si el repartidor
+  // se mueve más de ~80 m desde el último cálculo.
+  List<LatLng> _road = const [];
+  String? _roadStage;
+  LatLng? _roadFrom;
+  bool _roadLoading = false;
 
   @override
   void dispose() {
@@ -5749,42 +5939,87 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
     super.dispose();
   }
 
-  void _followCamera(LatLng center, double zoom) {
-    final changed =
-        _lastCenter == null ||
-        _lastZoom != zoom ||
-        (_lastCenter!.latitude - center.latitude).abs() > 0.00002 ||
-        (_lastCenter!.longitude - center.longitude).abs() > 0.00002;
-    final first = _lastCenter == null;
-    _lastCenter = center;
-    _lastZoom = zoom;
-    if (first || !changed || _userMoved) return;
+  LatLng? _point(Object? latRaw, Object? lngRaw) {
+    final lat = _dNumber(latRaw);
+    final lng = _dNumber(lngRaw);
+    if (lat == 0 || lng == 0) return null;
+    return LatLng(lat, lng);
+  }
+
+  void _syncRoad(String stage, LatLng from, LatLng to) {
+    final moved = _roadFrom == null
+        ? 1.0
+        : _distanceKm(
+            _roadFrom!.latitude,
+            _roadFrom!.longitude,
+            from.latitude,
+            from.longitude,
+          );
+    if (_roadLoading || (_roadStage == stage && moved < 0.08)) return;
+    _roadLoading = true;
+    final stageChanged = _roadStage != stage;
+    _roadStage = stage;
+    _roadFrom = from;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final points = await _dRoadRoute(from, to);
+      _roadLoading = false;
+      if (!mounted || _roadStage != stage) return;
+      setState(() {
+        _road = points;
+        if (stageChanged) _fitKey = null;
+      });
+    });
+  }
+
+  void _fit(List<LatLng> points, {bool force = false}) {
+    if (points.length < 2) return;
+    if (force) _userMoved = false;
+    final key =
+        '$_roadStage:${points.length}:${_road.length}:${widget.bottomInset.round()}';
+    if (!force &&
+        (_userMoved || (_fitKey == key && _fitInset == widget.bottomInset))) {
+      return;
+    }
+    _fitKey = key;
+    _fitInset = widget.bottomInset;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _userMoved) return;
+      if (!mounted) return;
       try {
-        _mapController.move(center, zoom);
+        _mapController.fitCamera(
+          CameraFit.coordinates(
+            coordinates: points,
+            padding: EdgeInsets.fromLTRB(48, 90, 48, widget.bottomInset + 40),
+            maxZoom: 17,
+          ),
+        );
       } catch (_) {}
     });
   }
 
+  Widget _mapButton(IconData icon, String tooltip, VoidCallback? onTap) {
+    return Material(
+      color: Colors.white,
+      elevation: 3,
+      shape: const CircleBorder(),
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onTap,
+        icon: Icon(icon, color: const Color(0xFF101828)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    LatLng? point(Object? latRaw, Object? lngRaw) {
-      final lat = _dNumber(latRaw);
-      final lng = _dNumber(lngRaw);
-      if (lat == 0 || lng == 0) return null;
-      return LatLng(lat, lng);
-    }
-
-    final store = point(
+    final store = _point(
       widget.merchant['latitude'],
       widget.merchant['longitude'],
     );
-    final customer = point(
+    final customer = _point(
       widget.order['dropoff_latitude'],
       widget.order['dropoff_longitude'],
     );
-    final driverPoint = point(
+    final driverPoint = _point(
       widget.driver['latitude'],
       widget.driver['longitude'],
     );
@@ -5796,13 +6031,8 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
 
     if (available.isEmpty) {
       return Container(
-        height: 150,
         alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: _dSurface(context),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: _dBorderColor(context)),
-        ),
+        color: _dSurface(context),
         child: Text(
           'Esperando coordenadas para mostrar el seguimiento.',
           textAlign: TextAlign.center,
@@ -5811,111 +6041,132 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
       );
     }
 
+    // Objetivo de la ruta: repartidor → local antes de recoger; repartidor →
+    // cliente después; sin repartidor, local → cliente.
+    LatLng? routeFrom;
+    LatLng? routeTo;
+    String routeStage = 'none';
+    if (driverPoint != null &&
+        widget.status == 'driver_assigned' &&
+        store != null) {
+      routeFrom = driverPoint;
+      routeTo = store;
+      routeStage = 'to_store';
+    } else if (driverPoint != null &&
+        (widget.status == 'picked_up' || widget.status == 'delivering') &&
+        customer != null) {
+      routeFrom = driverPoint;
+      routeTo = customer;
+      routeStage = 'to_customer';
+    } else if (store != null && customer != null) {
+      routeFrom = store;
+      routeTo = customer;
+      routeStage = 'store_to_customer';
+    }
+    if (routeFrom != null && routeTo != null) {
+      _syncRoad(routeStage, routeFrom, routeTo);
+    }
+    // Si el enrutamiento falla (o aún no responde), línea recta.
+    final straight = <LatLng>[
+      if (routeFrom != null) routeFrom,
+      if (routeTo != null) routeTo,
+    ];
+    final route = _road.length >= 2 && _roadStage == routeStage
+        ? _road
+        : straight;
+    final fitPoints = route.length >= 2 ? route : available;
+    _fit(fitPoints);
+
     final center = LatLng(
       available.map((p) => p.latitude).reduce((a, b) => a + b) /
           available.length,
       available.map((p) => p.longitude).reduce((a, b) => a + b) /
           available.length,
     );
-    var maxKm = 0.0;
-    for (var i = 0; i < available.length; i++) {
-      for (var j = i + 1; j < available.length; j++) {
-        maxKm = math.max(
-          maxKm,
-          _distanceKm(
-            available[i].latitude,
-            available[i].longitude,
-            available[j].latitude,
-            available[j].longitude,
-          ),
-        );
-      }
-    }
-    final zoom = maxKm > 20
-        ? 9.5
-        : maxKm > 10
-        ? 10.5
-        : maxKm > 5
-        ? 11.5
-        : maxKm > 2
-        ? 12.5
-        : 13.5;
 
-    _followCamera(center, zoom);
-
-    final route = <LatLng>[];
-    if (driverPoint != null) {
-      if (widget.status == 'driver_assigned' && store != null) {
-        route.addAll([driverPoint, store]);
-      } else if ((widget.status == 'picked_up' ||
-              widget.status == 'delivering') &&
-          customer != null) {
-        route.addAll([driverPoint, customer]);
-      }
-    }
-    if (route.isEmpty && store != null && customer != null) {
-      route.addAll([store, customer]);
-    }
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: SizedBox(
-        height: 235,
-        child: FlutterMap(
-          mapController: _mapController,
-          options: MapOptions(
-            initialCenter: center,
-            initialZoom: zoom,
-            onPositionChanged: (camera, hasGesture) {
-              if (hasGesture) _userMoved = true;
-            },
-          ),
-          children: [
-            const ExpressBaseTileLayer(),
-            if (route.length >= 2)
-              PolylineLayer(
-                polylines: [
-                  Polyline(points: route, color: _dBlue, strokeWidth: 4),
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: FlutterMap(
+            mapController: _mapController,
+            options: MapOptions(
+              initialCenter: center,
+              initialZoom: 14,
+              onPositionChanged: (camera, hasGesture) {
+                if (hasGesture) _userMoved = true;
+              },
+            ),
+            children: [
+              const ExpressBaseTileLayer(),
+              if (route.length >= 2)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(points: route, color: _dBlue, strokeWidth: 5),
+                  ],
+                ),
+              MarkerLayer(
+                markers: [
+                  if (store != null)
+                    Marker(
+                      point: store,
+                      width: 42,
+                      height: 42,
+                      child: _DeliveryMapBubble(
+                        icon: Icons.storefront_rounded,
+                        color: _dBlue,
+                      ),
+                    ),
+                  if (customer != null)
+                    Marker(
+                      point: customer,
+                      width: 42,
+                      height: 42,
+                      child: const _DeliveryMapBubble(
+                        icon: Icons.home_rounded,
+                        color: Color(0xFF14804A),
+                      ),
+                    ),
+                  if (driverPoint != null)
+                    Marker(
+                      point: driverPoint,
+                      width: 46,
+                      height: 46,
+                      child: const _DeliveryMapBubble(
+                        icon: Icons.two_wheeler_rounded,
+                        color: Color(0xFFFF8A00),
+                      ),
+                    ),
                 ],
               ),
-            MarkerLayer(
-              markers: [
-                if (store != null)
-                  Marker(
-                    point: store,
-                    width: 42,
-                    height: 42,
-                    child: _DeliveryMapBubble(
-                      icon: Icons.storefront_rounded,
-                      color: _dBlue,
-                    ),
-                  ),
-                if (customer != null)
-                  Marker(
-                    point: customer,
-                    width: 42,
-                    height: 42,
-                    child: const _DeliveryMapBubble(
-                      icon: Icons.home_rounded,
-                      color: Color(0xFF14804A),
-                    ),
-                  ),
-                if (driverPoint != null)
-                  Marker(
-                    point: driverPoint,
-                    width: 46,
-                    height: 46,
-                    child: const _DeliveryMapBubble(
-                      icon: Icons.two_wheeler_rounded,
-                      color: Color(0xFFFF8A00),
-                    ),
-                  ),
-              ],
-            ),
-            const ExpressMapAttribution(),
-          ],
+              const ExpressMapAttribution(),
+            ],
+          ),
         ),
-      ),
+        Positioned(
+          top: 12,
+          right: 12,
+          child: Column(
+            children: [
+              if (widget.onToggleFullscreen != null)
+                _mapButton(
+                  widget.fullscreen
+                      ? Icons.fullscreen_exit_rounded
+                      : Icons.fullscreen_rounded,
+                  widget.fullscreen
+                      ? 'Salir de pantalla completa'
+                      : 'Mapa a pantalla completa',
+                  widget.onToggleFullscreen,
+                ),
+              const SizedBox(height: 8),
+              _mapButton(
+                Icons.my_location_rounded,
+                'Centrar ruta',
+                () => _fit(fitPoints, force: true),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
