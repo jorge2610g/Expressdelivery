@@ -11488,7 +11488,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     driverForegroundPushSubscription =
         expressForegroundPushEvents().listen((type) {
       if (!mounted) return;
-      if (type == 'ride_request') {
+      if (type == 'ride_request' || type == 'delivery_request') {
         if (driverOfferPendingRideId == null &&
             driverDeliveryPopupId == null) _refreshDriverHome();
         return;
@@ -11634,6 +11634,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
             // cancelar, reasignar, también desde soporte): refresca al instante.
             const refreshTypes = {
               'ride_request',
+              'delivery_request',
               'trip_status',
               'trip_completed',
               'trip_cancelled',
@@ -12466,7 +12467,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     _syncDriverFocusNavigation();
     _observeDriverTripTransition(next);
     final requestCount =
-        _listableRides(next.rides).length + next.deliveries.length;
+        _listableRides(next.rides).length + _listableDeliveries(next.deliveries).length;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         widget.onRequestCountChanged?.call(requestCount);
@@ -14130,7 +14131,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
       for (final delivery in data.deliveries) {
         final id = delivery['id']?.toString();
         if (id != null && id.isNotEmpty &&
-            !viewedDeliveryRequestIds.contains(id)) {
+            !viewedDeliveryRequestIds.contains(_deliveryViewKey(delivery))) {
           _openDeliveryRequestPopup(delivery);
           break;
         }
@@ -14617,7 +14618,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
               expressPrimaryDriverMayReceiveDelivery(
                 delivery, driverApprovedWorkKeys,
               ) &&
-              !viewedDeliveryRequestIds.contains(id)) {
+              !viewedDeliveryRequestIds.contains(_deliveryViewKey(delivery))) {
             _openDeliveryRequestPopup(delivery);
             break;
           }
@@ -14681,23 +14682,37 @@ class _DriverMapHomeState extends State<DriverMapHome>
         cachedData?.activeTrip != null || cachedData?.activeDelivery != null) {
       return;
     }
-    viewedDeliveryRequestIds.add(id);
+    viewedDeliveryRequestIds.add(_deliveryViewKey(delivery));
+    // Pedido de restaurante uno a uno: la ventana dura el turno del servidor.
+    final sequentialDelivery = delivery['dispatch_style'] == 'sequential';
+    final turnDeadline = sequentialDelivery
+        ? DateTime.tryParse(
+                delivery['fixed_attempt_expires_at']?.toString() ?? '')
+            ?.toUtc()
+        : null;
+    if (sequentialDelivery &&
+        (turnDeadline == null ||
+            !turnDeadline.isAfter(DateTime.now().toUtc()))) {
+      return;
+    }
     driverDeliveryPopupTimer?.cancel();
-    var expiresAt = DateTime.now().toUtc()
-        .add(const Duration(seconds: _driverOfferPopupSeconds));
+    var expiresAt = turnDeadline ??
+        DateTime.now().toUtc()
+            .add(const Duration(seconds: _driverOfferPopupSeconds));
     if (nativeDeadline != null && nativeDeadline.isBefore(expiresAt)) {
       expiresAt = nativeDeadline;
     }
-    final expires = automatic ? expiresAt : null;
+    final isAutomatic = automatic || sequentialDelivery;
+    final expires = isAutomatic ? expiresAt : null;
     final deliverySeconds = math.max(
       1,
       (expiresAt.difference(DateTime.now().toUtc()).inMilliseconds + 999) ~/ 1000,
     );
     setState(() {
       driverDeliveryPopupId = id;
-      driverDeliveryPopupAutomatic = automatic;
+      driverDeliveryPopupAutomatic = isAutomatic;
       driverDeliveryPopupExpiresAt = expires;
-      driverDeliveryPopupRemaining = automatic ? deliverySeconds : 0;
+      driverDeliveryPopupRemaining = isAutomatic ? deliverySeconds : 0;
       driverPopupRoadRoute = const [];
     });
     _syncDriverFocusNavigation();
@@ -14719,7 +14734,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
         ));
       }
     });
-    if (!automatic) return;
+    if (!isAutomatic) return;
     startExpressAlertSound(durationSeconds: deliverySeconds);
     driverDeliveryPopupTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted || driverDeliveryPopupId != id) {
@@ -15968,9 +15983,18 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     automatic: driverDeliveryPopupAutomatic,
                     remainingSeconds: driverDeliveryPopupRemaining,
                     windowDeadline: driverDeliveryPopupExpiresAt,
-                    onClose: () => _closeDriverDeliveryPopup(
-                      showNext: driverDeliveryPopupAutomatic,
-                    ),
+                    onClose: () {
+                      // Precio fijo uno a uno: rechazar pasa el pedido al siguiente repartidor.
+                      if (driverPopupDelivery!['dispatch_style'] == 'sequential') {
+                        unawaited(widget.service
+                            .declineDeliveryFixedDispatch(
+                                driverPopupDelivery['id'].toString())
+                            .catchError((Object _) {}));
+                      }
+                      _closeDriverDeliveryPopup(
+                        showNext: driverDeliveryPopupAutomatic,
+                      );
+                    },
                     onAccept: () => _submitDriverDeliveryOffer(
                       driverPopupDelivery!, asDouble(
                         driverPopupDelivery['proposed_fare']) ?? 0,
@@ -16123,7 +16147,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                             transitionBusy: busy,
                             current: current,
                             onToggle: () => _toggleOnline(data.profile),
-                            onRequests: () => _showDriverRequests(_listableRides(data.rides), data.deliveries),
+                            onRequests: () => _showDriverRequests(
+                                _listableRides(data.rides), _listableDeliveries(data.deliveries)),
                             onDelivery: _claimDelivery,
                             onTripTracking: _openTripInWaze,
                             navigating: driverNav.active,
@@ -16343,6 +16368,8 @@ class _DriverRequestPopup extends StatelessWidget {
     final sequentialFixed = counterRules.sequentialFixed;
     final fixedCoupon = counterRules.fixedCoupon;
     final couponFree = counterRules.couponFree;
+    // Pedido de restaurante: siempre precio fijo (nunca «Pedir más»).
+    final marketplaceOrder = counterRules.marketplaceDelivery;
     final couponDiscount = asDouble(ride['benefit_discount_amount']) ?? 0;
     final tripKm = asDouble(ride['route_distance_km']);
     final category = ride['service_mode'] == 'parcel' ? 'Envíos'
@@ -16557,19 +16584,19 @@ class _DriverRequestPopup extends StatelessWidget {
                               ? 'PAGA EL PASAJERO'
                               : couponFree
                                   ? 'EXPRESS TE PAGA'
+                                  : marketplaceOrder
+                                  ? 'TARIFA DEL PEDIDO'
                                   : sequentialFixed
                                   ? 'PRECIO FIJO'
                                   : ride['_express_delivery'] == true
-                                      ? ride['marketplace_order_id'] != null
-                                          ? 'TARIFA DEL PEDIDO'
-                                          : 'TARIFA DEL ENVÍO'
+                                      ? 'TARIFA DEL ENVÍO'
                                       : ride['service_mode'] == 'parcel'
                                           ? 'TARIFA DEL ENVÍO'
                                           : 'OFRECE',
                           amount: _rideMoney(
                               rainExtra > 0 && rainExtra < fare ? fare - rainExtra : fare,
                               ride['currency']),
-                          fixed: fixedCoupon || couponFree || sequentialFixed,
+                          fixed: fixedCoupon || couponFree || sequentialFixed || marketplaceOrder,
                         ),
                       ],
                     ),
@@ -16748,10 +16775,14 @@ class _DriverRequestPopup extends StatelessWidget {
                       fare: fare,
                       steps: steps,
                       currency: ride['currency'],
-                      showCounter: !fixedCoupon && !couponFree && !sequentialFixed,
-                      counterEnabled: !(ride['_express_delivery'] == true &&
-                          ride['marketplace_order_id'] != null),
-                      fixedMode: fixedCoupon || couponFree || sequentialFixed,
+                      showCounter: !fixedCoupon && !couponFree && !sequentialFixed && !marketplaceOrder,
+                      counterEnabled: !marketplaceOrder,
+                      fixedMode: fixedCoupon || couponFree || sequentialFixed || marketplaceOrder,
+                      fixedNote: marketplaceOrder
+                          ? sequentialFixed
+                              ? 'Precio fijo: no se negocia. Si no respondes a tiempo, pasa al siguiente repartidor.'
+                              : 'Precio fijo del pedido: no se negocia.'
+                          : null,
                       scheduleLabel: _driverScheduledAt(ride) == null
                           ? null
                           : _driverScheduleLabel(_driverScheduledAt(ride)!),
@@ -16781,6 +16812,20 @@ const int _driverBiddingPopupSeconds = 30;
 /// turno; nunca se listan para volver a abrirlas.
 List<Map<String, dynamic>> _listableRides(List<Map<String, dynamic>> rides) =>
     rides.where((ride) => ride['dispatch_style'] != 'sequential').toList();
+/// Lo mismo para pedidos de restaurante a precio fijo uno a uno: solo llegan como
+/// ventana al repartidor de turno; nunca quedan en «Solicitudes».
+List<Map<String, dynamic>> _listableDeliveries(
+        List<Map<String, dynamic>> deliveries) =>
+    deliveries
+        .where((delivery) => delivery['dispatch_style'] != 'sequential')
+        .toList();
+/// Clave de «vista» de una entrega: en precio fijo uno a uno cada turno cuenta
+/// aparte (una vuelta nueva vuelve a abrir la ventana al mismo repartidor).
+String _deliveryViewKey(Map<String, dynamic> delivery) {
+  final id = delivery['id']?.toString() ?? '';
+  if (delivery['dispatch_style'] != 'sequential') return id;
+  return '$id@${delivery['fixed_attempt_expires_at'] ?? ''}';
+}
 
 /// Anillo con la cuenta atrás de una solicitud. En precio fijo es el turno del
 /// conductor (rojo); en ofertas es el tiempo que queda a la solicitud (ámbar,
@@ -16992,6 +17037,8 @@ class _RequestActions extends StatefulWidget {
   final bool showCounter;
   final bool counterEnabled;
   final bool fixedMode;
+  /// Texto bajo los botones en precio fijo (null = el de viajes).
+  final String? fixedNote;
   final String? scheduleLabel;
   final VoidCallback onAccept;
   final ValueChanged<num> onQuickOffer;
@@ -17004,6 +17051,7 @@ class _RequestActions extends StatefulWidget {
     required this.showCounter,
     required this.counterEnabled,
     required this.fixedMode,
+    this.fixedNote,
     this.scheduleLabel,
     required this.onAccept,
     required this.onQuickOffer,
@@ -17112,7 +17160,8 @@ class _RequestActionsState extends State<_RequestActions> {
         const SizedBox(height: 6),
         Text(
           widget.fixedMode
-              ? 'Precio fijo: no se negocia. Si no respondes a tiempo, pasa al siguiente conductor.'
+              ? widget.fixedNote ??
+                  'Precio fijo: no se negocia. Si no respondes a tiempo, pasa al siguiente conductor.'
               : counter
                   ? 'Le enviaremos tu contraoferta al pasajero. Puede aceptarla o no.'
                   : 'Acepta el precio del pasajero o pide más con un monto.',
@@ -17448,11 +17497,11 @@ class _DriverBottomPanel extends StatelessWidget {
           ),
         ] else ...[
           _DriverRequestsButton(
-            count: _listableRides(data.rides).length + data.deliveries.length,
+            count: _listableRides(data.rides).length + _listableDeliveries(data.deliveries).length,
             onTap: onRequests,
           ),
           const SizedBox(height: 10),
-          if (_listableRides(data.rides).isEmpty && data.deliveries.isEmpty)
+          if (_listableRides(data.rides).isEmpty && _listableDeliveries(data.deliveries).isEmpty)
             const _NoticeCard(
               icon: Icons.radar_rounded,
               title: 'Esperando solicitudes…',
@@ -17469,7 +17518,7 @@ class _DriverBottomPanel extends StatelessWidget {
           else
             _NoticeCard(
               icon: Icons.local_shipping_outlined,
-              title: data.deliveries.any(
+              title: _listableDeliveries(data.deliveries).any(
                       (delivery) => delivery['marketplace_order_id'] != null)
                   ? 'Pedido de restaurante disponible'
                   : 'Envío disponible',
