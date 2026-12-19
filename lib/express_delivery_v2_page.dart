@@ -2744,13 +2744,16 @@ class _DRoundButton extends StatelessWidget {
           child: SizedBox(
             width: 42,
             height: 42,
-            child: Badge(
-              isLabelVisible: badge > 0,
-              label: Text(badge.toString()),
-              child: Icon(
-                icon,
-                color: onTap == null ? _dMutedText(context) : _dText(context),
-                size: 21,
+            // Centrado: con la insignia visible, Badge no centra el ícono solo.
+            child: Center(
+              child: Badge(
+                isLabelVisible: badge > 0,
+                label: Text(badge.toString()),
+                child: Icon(
+                  icon,
+                  color: onTap == null ? _dMutedText(context) : _dText(context),
+                  size: 21,
+                ),
               ),
             ),
           ),
