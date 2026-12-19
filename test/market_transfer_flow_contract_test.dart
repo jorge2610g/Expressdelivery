@@ -72,4 +72,52 @@ void main() {
     expect(src, contains('Mapa a pantalla completa'));
     expect(src, contains('DraggableScrollableSheet('));
   });
+
+  test('llamada del pedido: misma llamada del taxi, cliente <-> repartidor', () {
+    final src = File('lib/express_delivery_v2_page.dart').readAsStringSync();
+    final voice = File('lib/private_voice_call.dart').readAsStringSync();
+    final options = File('lib/trip_contact_options.dart').readAsStringSync();
+    final home = File('lib/video_style_home.dart').readAsStringSync();
+    final edge = File('supabase/functions/zego-call/index.ts').readAsStringSync();
+    final sql = File(
+      'supabase/migrations/20261219190000_llamada_y_datos_repartidor_pedidos.sql',
+    ).readAsStringSync();
+    // Cliente: el botón Llamar usa el flujo del taxi y ya no abre `tel:` directo.
+    expect(src, contains('openDeliveryContact('));
+    expect(src, isNot(contains("launchUrl(Uri.parse('tel:\$phone'))")));
+    // Repartidor: «Llamar» al cliente usa lo mismo en ambas etapas.
+    expect('_callCustomer'.allMatches(home).length, greaterThanOrEqualTo(3));
+    expect(home, isNot(contains("widget.customer?['phone']?.toString())),")));
+    // Reutiliza startTripCall con ZEGO y plan B de llamada normal.
+    expect(options, contains('Future<void> openDeliveryContact('));
+    expect(options, contains('voice.startTripCall('));
+    expect(voice, contains("'delivery_counterpart_phone'"));
+    expect(voice, contains("'deliveryId': tripID"));
+    // Backend: ruta, teléfono y Edge aceptan un pedido activo.
+    expect(sql, contains('function public.call_route_for_counterpart'));
+    expect(sql, contains('delivery_requests d'));
+    expect(sql, contains('function public.delivery_counterpart_phone'));
+    expect(edge, contains('resolveActiveDelivery('));
+    expect(edge, contains('deliveryId'));
+    expect(edge, contains("'delivery_id'"));
+  });
+
+  test('seguimiento del cliente: nombre real y ubicación del repartidor en vivo', () {
+    final src = File('lib/express_delivery_v2_page.dart').readAsStringSync();
+    final sql = File(
+      'supabase/migrations/20261219190000_llamada_y_datos_repartidor_pedidos.sql',
+    ).readAsStringSync();
+    // Nombre: la RPC lo entrega solo con servicio activo con ese conductor.
+    expect(sql, contains("'full_name',case when v_name"));
+    expect(sql, contains("d.status not in ('delivered','cancelled')"));
+    expect(src, contains("driver['full_name']"));
+    // Posición en vivo: se vuelve a leer el perfil cada pocos segundos y la
+    // ruta se recalcula con el umbral de 80 m ya existente.
+    expect(src, contains('Timer.periodic(\n      const Duration(seconds: 4)'));
+    expect(src, contains('_pollDriver'));
+    expect(src, contains('_driverLive ?? data'));
+    expect(src, contains('moved < 0.08'));
+    // La lectura de ubicación ya cubría al cliente de un envío activo: no se amplía.
+    expect(sql, isNot(contains('create or replace function public.can_read_driver_profile')));
+  });
 }

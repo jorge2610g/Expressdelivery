@@ -28240,6 +28240,20 @@ class _RestaurantActiveSheetState extends State<_RestaurantActiveSheet> {
     });
   }
 
+  /// Llamar al cliente con la misma llamada del taxi (internet con plan B de
+  /// llamada normal); solo cambian los datos: cliente y repartidor del pedido.
+  Future<void> _callCustomer() => openDeliveryContact(
+        context: context,
+        service: widget.service,
+        deliveryId: widget.delivery['id']?.toString() ?? '',
+        customerId: (widget.delivery['customer_id'] ??
+                widget.customer?['id'] ??
+                '')
+            .toString(),
+        courierId: (widget.delivery['courier_id'] ?? widget.service.userId)
+            .toString(),
+      );
+
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -28563,8 +28577,7 @@ class _RestaurantActiveSheetState extends State<_RestaurantActiveSheet> {
           _rsSmallAction(
               Icons.phone_rounded,
               'Llamar',
-              () => callExpressNumber(
-                  context, widget.customer?['phone']?.toString())),
+              _callCustomer),
           const SizedBox(width: 8),
           _rsSmallAction(Icons.chat_bubble_outline_rounded, 'Chat', widget.onChat),
         ]),
@@ -28640,8 +28653,7 @@ class _RestaurantActiveSheetState extends State<_RestaurantActiveSheet> {
           _rsSmallAction(
               Icons.phone_rounded,
               'Llamar',
-              () => callExpressNumber(
-                  context, widget.customer?['phone']?.toString())),
+              _callCustomer),
           const SizedBox(width: 8),
           _rsSmallAction(Icons.chat_bubble_outline_rounded, 'Chat', widget.onChat),
         ]),

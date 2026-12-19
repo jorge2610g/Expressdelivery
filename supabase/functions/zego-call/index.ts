@@ -14,6 +14,9 @@ const activeTripStatuses = new Set([
   'in_progress',
 ]);
 
+// Envíos / pedidos de restaurante: el cliente y el repartidor se llaman igual que en un viaje.
+const activeDeliveryStatuses = new Set(['accepted', 'picked_up', 'in_transit']);
+
 const tokenTtlSeconds = 6 * 60 * 60;
 const callInviteTimeoutSeconds = 30;
 const maxCallSeconds = 5 * 60;
@@ -250,10 +253,56 @@ async function resolveActiveTrip(
   return trip;
 }
 
+async function resolveActiveDelivery(
+  admin: ReturnType<typeof adminClient>,
+  deliveryId: string,
+  userId: string,
+  channel: string,
+) {
+  const {data: delivery, error} = await admin
+    .from('delivery_requests')
+    .select('id,customer_id,courier_id,status,channel')
+    .eq('id', deliveryId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!delivery) {
+    const e = new Error('Pedido no encontrado');
+    (e as any).status = 404;
+    (e as any).code = 'delivery_not_found';
+    throw e;
+  }
+  if (delivery.channel !== channel) {
+    const e = new Error('El pedido pertenece a otro entorno');
+    (e as any).status = 409;
+    (e as any).code = 'channel_mismatch';
+    throw e;
+  }
+  if (!activeDeliveryStatuses.has(String(delivery.status))) {
+    const e = new Error('Las llamadas solo están disponibles durante un pedido activo');
+    (e as any).status = 409;
+    (e as any).code = 'delivery_not_active';
+    throw e;
+  }
+  if (delivery.customer_id !== userId && delivery.courier_id !== userId) {
+    const e = new Error('No perteneces a este pedido');
+    (e as any).status = 403;
+    (e as any).code = 'not_delivery_participant';
+    throw e;
+  }
+  if (!delivery.customer_id || !delivery.courier_id) {
+    const e = new Error('El pedido todavía no tiene repartidor asignado');
+    (e as any).status = 409;
+    (e as any).code = 'delivery_participants_incomplete';
+    throw e;
+  }
+  return delivery;
+}
+
 async function enforceCallCooldown(
   admin: ReturnType<typeof adminClient>,
   tripId: string,
   callerId: string,
+  column: 'trip_id' | 'delivery_id' = 'trip_id',
 ) {
   // Only attempts that could have reached the other participant may
   // throttle a retry. 'failed' includes SDK/bootstrap errors
@@ -266,7 +315,7 @@ async function enforceCallCooldown(
   const {count, error} = await admin
     .from('private_voice_calls')
     .select('id', {count: 'exact', head: true})
-    .eq('trip_id', tripId)
+    .eq(column, tripId)
     .eq('caller_id', callerId)
     .eq('status', 'initiated')
     .gte('initiated_at', since);
@@ -356,16 +405,32 @@ Deno.serve(async (req: Request) => {
         .in('status', [...activeTripStatuses])
         .or(`and(passenger_id.eq.${user.id},driver_id.eq.${peerId}),and(passenger_id.eq.${peerId},driver_id.eq.${user.id})`)
         .limit(1);
-      if (!shared || shared.length === 0) {
-        return json({ok: true, name: ''});
+      let peerIsPassenger = false;
+      let isDeliveryPair = false;
+      if (shared && shared.length > 0) {
+        peerIsPassenger = shared[0].passenger_id === peerId;
+      } else {
+        const {data: sharedDelivery} = await admin
+          .from('delivery_requests')
+          .select('id,customer_id,courier_id')
+          .eq('channel', channel)
+          .in('status', [...activeDeliveryStatuses])
+          .or(`and(customer_id.eq.${user.id},courier_id.eq.${peerId}),and(customer_id.eq.${peerId},courier_id.eq.${user.id})`)
+          .limit(1);
+        if (!sharedDelivery || sharedDelivery.length === 0) {
+          return json({ok: true, name: ''});
+        }
+        peerIsPassenger = sharedDelivery[0].customer_id === peerId;
+        isDeliveryPair = true;
       }
       const peer = await userSummary(admin, peerId);
-      const peerIsPassenger = shared[0].passenger_id === peerId;
       return json({
         ok: true,
         name: String(peer.full_name ?? '').trim()
           ? safeDisplayName(peer.full_name)
-          : (peerIsPassenger ? 'Pasajero' : 'Conductor'),
+          : (peerIsPassenger
+              ? (isDeliveryPair ? 'Cliente' : 'Pasajero')
+              : (isDeliveryPair ? 'Repartidor' : 'Conductor')),
       });
     }
 
@@ -378,21 +443,38 @@ Deno.serve(async (req: Request) => {
           ...publicConfig(),
         }, 503);
       }
+      const deliveryId = String(body?.deliveryId ?? '').trim();
+      const isDelivery = deliveryId !== '';
       const tripId = String(body?.tripId ?? '').trim();
-      if (!/^[0-9a-f-]{36}$/i.test(tripId)) {
-        return json({ok: false, code: 'invalid_trip_id'}, 400);
+      if (isDelivery
+        ? !/^[0-9a-f-]{36}$/i.test(deliveryId)
+        : !/^[0-9a-f-]{36}$/i.test(tripId)) {
+        return json({ok: false, code: isDelivery ? 'invalid_delivery_id' : 'invalid_trip_id'}, 400);
       }
 
-      const trip = await resolveActiveTrip(admin, tripId, user.id, channel);
-      const callerIsPassenger = trip.passenger_id === user.id;
-      const peerId = callerIsPassenger ? trip.driver_id : trip.passenger_id;
+      // Un pedido/envío activo funciona como un viaje: cliente = «pasajero», repartidor = «conductor».
+      let serviceId: string;
+      let callerIsPassenger: boolean;
+      let peerId: string;
+      if (isDelivery) {
+        const delivery = await resolveActiveDelivery(admin, deliveryId, user.id, channel);
+        serviceId = delivery.id;
+        callerIsPassenger = delivery.customer_id === user.id;
+        peerId = callerIsPassenger ? delivery.courier_id : delivery.customer_id;
+        await enforceCallCooldown(admin, delivery.id, user.id, 'delivery_id');
+      } else {
+        const trip = await resolveActiveTrip(admin, tripId, user.id, channel);
+        serviceId = trip.id;
+        callerIsPassenger = trip.passenger_id === user.id;
+        peerId = callerIsPassenger ? trip.driver_id : trip.passenger_id;
+        await enforceCallCooldown(admin, trip.id, user.id);
+      }
       const callerRole = callerIsPassenger ? 'passenger' : 'driver';
       const [peer, freshMe] = await Promise.all([
         userSummary(admin, peerId),
         userSummary(admin, user.id),
       ]);
 
-      await enforceCallCooldown(admin, trip.id, user.id);
       // Validate ZEGO token generation BEFORE logging a new call. Token
       // failures must not create a phantom call or block a user's retry.
       const token = await issueToken(user.id);
@@ -400,7 +482,8 @@ Deno.serve(async (req: Request) => {
       const {data: callRow, error: callError} = await admin
         .from('private_voice_calls')
         .insert({
-          trip_id: trip.id,
+          trip_id: isDelivery ? null : serviceId,
+          delivery_id: isDelivery ? serviceId : null,
           channel,
           call_id: zCallId,
           caller_id: user.id,
@@ -427,11 +510,15 @@ Deno.serve(async (req: Request) => {
         userName: safeDisplayName(freshMe.full_name),
         callerLabel: String(freshMe.full_name ?? '').trim()
           ? safeDisplayName(freshMe.full_name)
-          : (callerIsPassenger ? 'Pasajero' : 'Conductor'),
+          : (callerIsPassenger
+            ? (isDelivery ? 'Cliente' : 'Pasajero')
+            : (isDelivery ? 'Repartidor' : 'Conductor')),
         peerUserID: zegoUserId(peerId),
         peerUserName: String(peer.full_name ?? '').trim()
           ? safeDisplayName(peer.full_name)
-          : (callerIsPassenger ? 'Conductor Express' : 'Pasajero Express'),
+          : (callerIsPassenger
+            ? (isDelivery ? 'Repartidor Express' : 'Conductor Express')
+            : (isDelivery ? 'Cliente Express' : 'Pasajero Express')),
         token,
         tokenExpiresInSeconds: tokenTtlSeconds,
         privacy: {

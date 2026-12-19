@@ -34,13 +34,14 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 - **No aplicar nunca:** las migraciones listadas en `docs/modulos/MIGRACIONES_CERRADAS.md`.
 - **Desajustes de registro:** algunos archivos de `supabase/migrations/` tienen en Supabase una versión distinta de la de su nombre. El problema es solo de registro y los archivos no se renombran.
 
-## Trabajo en curso (2026-12-19)
+## Último cambio del Market (2026-12-19)
 
-Pedidos de restaurante (Market): el seguimiento del cliente ya usa la misma pantalla y tarjeta que el taxi (#968). Falta, en preparación:
+El seguimiento del pedido del cliente ya es igual al taxi (#968) y, con la migración `llamada_y_datos_repartidor_pedidos` y la Edge `zego-call` actualizada:
 
-1. Llamada por internet usuario a usuario entre cliente y repartidor, igual que en el taxi. Hoy la llamada del taxi exige una fila activa en `trips`, y los pedidos usan `delivery_requests`.
-2. Nombre real del repartidor en la tarjeta. Hoy dice «Tu repartidor», porque `driver_profile_for_viewer` no devuelve el nombre.
-3. Posición del repartidor en tiempo real en el mapa del cliente. Hoy solo se actualiza al recargar el pedido o cada 20 s.
+- Cliente y repartidor se llaman con la misma llamada del taxi (internet con plan B de llamada normal, en ambos sentidos). La llamada por internet depende del interruptor `zego_calls_enabled` (apagado en Producción); sin él se ofrece la llamada normal.
+- La tarjeta muestra el nombre real del repartidor (solo mientras el pedido está activo).
+- La posición del repartidor se actualiza cada 4 s en el mapa (también a pantalla completa) y la ruta se recalcula al moverse más de 80 m.
+- Probado en la base con un pedido real de Prueba (revertido). Sin probar todavía en teléfonos.
 
 Detalle del módulo: `docs/modulos/MARKET_EXPRESS_DELIVERY.md`.
 

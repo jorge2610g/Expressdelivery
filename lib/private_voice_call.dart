@@ -27,6 +27,25 @@ class _CounterpartContact {
   const _CounterpartContact({required this.name, this.phone});
 }
 
+/// Marca del mapa que describe un pedido/envío (no un viaje) para `startTripCall`.
+const String deliveryCallMarker = 'is_delivery_call';
+
+/// Describe un pedido de restaurante / envío activo con la forma de un viaje:
+/// el cliente hace de «pasajero» y el repartidor de «conductor». Así la llamada
+/// por internet (ZEGO), el plan B de llamada normal y la pantalla de llamada son
+/// los mismos del taxi; solo cambian los datos.
+Map<String, dynamic> deliveryCallTarget({
+  required String deliveryId,
+  required String customerId,
+  required String courierId,
+}) =>
+    <String, dynamic>{
+      'id': deliveryId,
+      'passenger_id': customerId,
+      'driver_id': courierId,
+      deliveryCallMarker: true,
+    };
+
 class ExpressPrivateVoiceCall {
   ExpressPrivateVoiceCall._();
 
@@ -711,11 +730,16 @@ class ExpressPrivateVoiceCall {
   }
 
   /// Número y nombre de la otra persona del viaje (solo participantes, viaje activo).
-  Future<_CounterpartContact?> _counterpartContact(String tripID) async {
+  Future<_CounterpartContact?> _counterpartContact(
+    String tripID, {
+    bool delivery = false,
+  }) async {
     try {
       final row = await supabase.rpc(
-        'trip_counterpart_phone',
-        params: {'p_trip_id': tripID},
+        delivery ? 'delivery_counterpart_phone' : 'trip_counterpart_phone',
+        params: delivery
+            ? {'p_delivery_id': tripID}
+            : {'p_trip_id': tripID},
       );
       if (row is! Map) return null;
       final phone = row['phone']?.toString().trim() ?? '';
@@ -800,7 +824,10 @@ class ExpressPrivateVoiceCall {
       _message(context, 'No encontramos el viaje para iniciar la llamada.');
       return;
     }
-    final counterpart = await _counterpartContact(tripID);
+    final counterpart = await _counterpartContact(
+      tripID,
+      delivery: trip[deliveryCallMarker] == true,
+    );
     if (!context.mounted) return;
     await _offerPhoneCall(context, counterpart: counterpart);
   }
@@ -875,7 +902,8 @@ class ExpressPrivateVoiceCall {
     }
     if (!context.mounted) return;
     final zegoAvailable = route['route'] == 'internet';
-    final counterpart = await _counterpartContact(tripID);
+    final isDelivery = trip[deliveryCallMarker] == true;
+    final counterpart = await _counterpartContact(tripID, delivery: isDelivery);
     if (!context.mounted) return;
     if (!zegoAvailable) {
       // ZEGO apagado, o la otra persona no está disponible por internet:
@@ -993,7 +1021,7 @@ class ExpressPrivateVoiceCall {
 
       final result = await _invoke({
         'action': 'prepare',
-        'tripId': tripID,
+        if (isDelivery) 'deliveryId': tripID else 'tripId': tripID,
       }).timeout(_tripCallStepTimeout);
       if (!_isTripCallAttemptActive(attempt)) return;
 
