@@ -4,6 +4,10 @@ Lo más nuevo va arriba. Cada PR unido añade una línea: fecha, número de PR y
 
 El registro anterior, que va hasta el 2026-11-25 y tiene 166 KB, está en `docs/historico/CHANGELOG_ACTIVE.md`. Lo que se unió del 2026-11-26 al 2026-12-10 está resumido en `docs/historico/CURRENT_STATE_HANDOFF_20261027.md`.
 
+## 2026-12-20
+
+- #981: Market (local). La web del restaurante recibe en tiempo real los cambios del cliente y del repartidor sin recargar. La regla de lectura de `marketplace_order_live` consultaba `marketplace_merchant_users`, que el encargado no puede leer, y Realtime no le entregaba nada; ahora usa `marketplace_is_merchant_member` (security definer). Los cambios del repartidor en `delivery_requests` (status, courier_id) también avisan (disparador `zz_marketplace_order_live`). Si llega un aviso durante una recarga, la página recarga una vez más al terminar. Migración `market_pedido_en_vivo_local`. Sin interruptor.
+
 ## 2026-12-19
 
 - Android 206 (sin publicar): una oferta que llega con el teléfono bloqueado o con la pantalla apagada enciende la pantalla y muestra la misma barra encima del bloqueo (`LockOfferActivity`). Rechazar y deslizar funcionan sin desbloquear; Aceptar, «Pedir más» y abrir piden huella o PIN antes. En Android 14 o más el conductor permite «Ofertas con el teléfono bloqueado» en «Ventana flotante». Sin cambio de servidor ni interruptor. La web no cambia.
