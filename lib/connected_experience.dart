@@ -1684,12 +1684,14 @@ class _CustomerShellState extends State<_CustomerShell> {
   }
 
   Widget _passengerEntryPage() {
-    final selected = selectedHomeModule;
-    if (selected != null) return _passengerModulePage(selected);
-
+    // Siempre el mismo FutureBuilder como padre: si con un módulo elegido se
+    // devolviera la página directamente, al pasar de Viajes a Envíos el mapa
+    // cambiaría de padre en el árbol y se recrearía (teselas desde cero).
     return FutureBuilder<Map<String, dynamic>>(
       future: passengerLandingFuture,
       builder: (context, snapshot) {
+        final selected = selectedHomeModule;
+        if (selected != null) return _passengerModulePage(selected);
         // Con la barra encendida (o aún sin saberlo) no se pinta la portada
         // clásica ni su esqueleto: fondo neutro hasta resolver.
         if (serviceBarOn != false &&
@@ -1979,9 +1981,11 @@ class _CustomerShellState extends State<_CustomerShell> {
                   onSelect: (key) => _selectServiceBarKey(key, zoneKey, barSoon),
                 )
               : null;
-        } else if (serviceBarOn != false && landingData == null) {
-          // Con la barra encendida y el aterrizaje sin resolver todavía: sin
-          // barra, para no mostrar la de siempre un instante.
+        } else if (serviceBarOn == null ||
+            (serviceBarOn == true && landingData == null)) {
+          // Con la barra encendida, o sin saber aún si lo está (valor en
+          // espera), y el aterrizaje sin resolver: sin barra, para no mostrar
+          // la clásica (Inicio / Historial / Pagos / Perfil) un instante.
           bottom = null;
         } else {
           bottom = passengerTripNavigationLocked ||

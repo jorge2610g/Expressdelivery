@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   _driverMapContract();
+  _entryParentContract();
   test('la llave del mapa del pasajero no incluye el módulo', () {
     final src = File('lib/connected_experience.dart').readAsStringSync();
     expect(src, contains("ValueKey('passenger-home-\$passengerHomeEpoch')"));
@@ -42,5 +43,20 @@ void _driverMapContract() {
       'lib/mapbox_native_basemap_native.dart',
     ).readAsStringSync();
     expect(native, contains('Timer(const Duration(seconds: 12), _fail)'));
+  });
+}
+
+void _entryParentContract() {
+  test('el mapa conserva padre al cambiar de módulo y no pinta la barra clásica en espera', () {
+    final src = File('lib/connected_experience.dart').readAsStringSync();
+    final start = src.indexOf('Widget _passengerEntryPage()');
+    final end = src.indexOf('void _startTripFromHistory');
+    final body = src.substring(start, end);
+    // Sin retorno directo previo al FutureBuilder: mismo padre en el árbol.
+    final fb = body.indexOf('FutureBuilder<Map<String, dynamic>>');
+    final direct = body.indexOf('return _passengerModulePage(selected)');
+    expect(fb, greaterThanOrEqualTo(0));
+    expect(direct, greaterThan(fb));
+    expect(src, contains('serviceBarOn == null ||'));
   });
 }
