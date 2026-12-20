@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR pendiente) Cupón de viaje gratis: el aviso solo sale en Viajes y solo si la zona tiene activo un servicio de viaje donde valga; el cupón ganado respeta el tipo de vehículo del programa; los programas de fidelidad de Iquique (Prueba) y Trinidad (Producción) pasan a solo moto.
 - (PR pendiente) Inicio nuevo: al tocar Envíos el mapa ya no se recarga (mismo padre en el árbol entre Viajes y Envíos) y, mientras se confirma la barra de servicios, no se pinta la barra clásica Inicio / Historial / Pagos / Perfil. Sin interruptor.
 - (PR pendiente) Inicio nuevo: sin destello del inicio clásico, mapa conservado al volver de Restaurante/Supermercado, «Mis pedidos» en pantalla propia y título/buscador de Envíos.
 - (PR pendiente): Pasajero. El botón redondo de perfil del inicio abre directamente la pantalla Perfil; se elimina la hoja «Mi cuenta». «Mis pedidos de comida y súper» pasa a ser una fila de Perfil (sección Cuenta); Historial y Pagos siguen en Perfil. Sin interruptor.
