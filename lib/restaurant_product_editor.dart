@@ -55,6 +55,8 @@ class _RestaurantProductEditorPageState
       TextEditingController(text: _plain(_product['price']));
   late final TextEditingController _promo =
       TextEditingController(text: _plain(_product['promo_price']));
+  late final TextEditingController _promoLabel =
+      TextEditingController(text: _product['promo_label']?.toString() ?? '');
   late final TextEditingController _image =
       TextEditingController(text: _product['image_url']?.toString() ?? '');
   late bool _active = _product['active'] != false;
@@ -88,6 +90,7 @@ class _RestaurantProductEditorPageState
     _desc.dispose();
     _price.dispose();
     _promo.dispose();
+    _promoLabel.dispose();
     _image.dispose();
     super.dispose();
   }
@@ -154,6 +157,11 @@ class _RestaurantProductEditorPageState
         promoPrice: promo,
         promoStart: _from,
         promoEnd: _to,
+        // Solo se envía si hay etiqueta o había una que quitar.
+        promoLabel: (_promoLabel.text.trim().isNotEmpty ||
+                (_product['promo_label']?.toString() ?? '').isNotEmpty)
+            ? _promoLabel.text.trim()
+            : null,
       );
       await _service.marketplaceProductEditorSetRecommended(
           widget.merchantId, _productId, _recommended.toList());
@@ -333,6 +341,7 @@ class _RestaurantProductEditorPageState
     final priceRow = [
       _field(_price, 'Precio normal $_currency', number: true),
       _discountField(),
+      _promoLabelField(),
       _validityField(),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -418,6 +427,17 @@ class _RestaurantProductEditorPageState
                   child: RChip('-$_percent%', color: RUi.red, solid: true))
               : null,
         ),
+      );
+
+  /// Texto de la insignia de la oferta (ej. «2x1», «Oferta»); vacío = «-X%».
+  Widget _promoLabelField() => TextField(
+        controller: _promoLabel,
+        maxLength: 30,
+        onChanged: (_) => setState(() {}),
+        decoration: const InputDecoration(
+            labelText: 'Etiqueta de la oferta',
+            hintText: 'Ej. 2x1, Oferta',
+            counterText: ''),
       );
 
   Widget _validityField() => InputDecorator(

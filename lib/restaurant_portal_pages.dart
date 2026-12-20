@@ -77,6 +77,10 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
   final _image = TextEditingController();
   final _cover = TextEditingController();
   final _transfer = TextEditingController();
+  final _bannerTitle = TextEditingController();
+  final _bannerSubtitle = TextEditingController();
+  final _bannerImage = TextEditingController();
+  bool _bannerActive = false;
 
   @override
   void initState() {
@@ -97,7 +101,8 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
   @override
   void dispose() {
     for (final c in [
-      _description, _minimum, _etaMin, _etaMax, _image, _cover, _transfer
+      _description, _minimum, _etaMin, _etaMax, _image, _cover, _transfer,
+      _bannerTitle, _bannerSubtitle, _bannerImage
     ]) {
       c.dispose();
     }
@@ -121,6 +126,10 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
     _image.text = t('image_url');
     _cover.text = t('cover_image_url');
     _transfer.text = t('transfer_instructions');
+    _bannerTitle.text = t('store_banner_title');
+    _bannerSubtitle.text = t('store_banner_subtitle');
+    _bannerImage.text = t('store_banner_image_url');
+    _bannerActive = p['store_banner_active'] == true;
   }
 
   Future<void> _load() async {
@@ -154,6 +163,14 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
         'p_eta_min': int.tryParse(_etaMin.text.trim()),
         'p_eta_max': int.tryParse(_etaMax.text.trim()),
         'p_transfer_instructions': _transfer.text,
+        // Banner de ofertas de la tienda (solo lo muestran los comercios de
+        // supermercado). Vacío quita el texto o la imagen.
+        if (_isMarket(_p ?? const {})) ...{
+          'p_store_banner_title': _bannerTitle.text,
+          'p_store_banner_subtitle': _bannerSubtitle.text,
+          'p_store_banner_image_url': _bannerImage.text,
+          'p_store_banner_active': _bannerActive,
+        },
       });
       _snack(context, 'Perfil guardado.');
     } catch (e) {
@@ -326,6 +343,41 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
         ]),
       );
 
+  /// El banner solo lo usa la tienda estilo supermercado.
+  bool _isMarket(Map<String, dynamic> p) => p['category_key'] == 'markets';
+
+  /// Banner de ofertas que el cliente ve en la tienda estilo supermercado.
+  Widget _bannerCard() => RCard(
+        padding: const EdgeInsets.all(20),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          const RSectionTitle('Banner de ofertas de la tienda'),
+          const Text(
+              'Se muestra entre las categorías y las filas de productos. Al tocarlo el cliente ve las ofertas del día.',
+              style: TextStyle(color: ExpressColors.textMuted, fontSize: 13)),
+          const SizedBox(height: 10),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Mostrar banner'),
+            value: _bannerActive,
+            onChanged:
+                _canEdit ? (v) => setState(() => _bannerActive = v) : null,
+          ),
+          const SizedBox(height: 8),
+          _field('Título', _bannerTitle, hint: 'Ej. Ofertas de la semana'),
+          const SizedBox(height: 14),
+          _field('Subtítulo', _bannerSubtitle, hint: 'Ej. Hasta 30% menos'),
+          const SizedBox(height: 14),
+          RestaurantImageUploadField(
+              controller: _bannerImage,
+              label: 'Imagen del banner',
+              enabled: _canEdit),
+          if (_canEdit) ...[
+            const SizedBox(height: 16),
+            Align(alignment: Alignment.centerRight, child: _saveButton()),
+          ],
+        ]),
+      );
+
   Widget _locationCard(Map<String, dynamic> p) => RCard(
         padding: const EdgeInsets.all(20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -439,6 +491,10 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
               flex: 3,
               child: Column(children: [
                 _form(currency),
+                if (_isMarket(p)) ...[
+                  const SizedBox(height: 16),
+                  _bannerCard(),
+                ],
                 const SizedBox(height: 16),
                 _locationCard(p),
               ])),
@@ -447,6 +503,10 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
         ])
       else ...[
         _form(currency),
+        if (_isMarket(p)) ...[
+          const SizedBox(height: 16),
+          _bannerCard(),
+        ],
         const SizedBox(height: 16),
         _locationCard(p),
         const SizedBox(height: 16),
@@ -939,15 +999,28 @@ class _RestaurantCategoriesPageState extends State<RestaurantCategoriesPage> {
 
   Future<void> _edit(Map<String, dynamic>? cat) async {
     final controller = TextEditingController(text: cat?['name']?.toString() ?? '');
+    final imageController =
+        TextEditingController(text: cat?['image_url']?.toString() ?? '');
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(cat == null ? 'Nueva categoría' : 'Renombrar categoría'),
-        content: TextField(
-            controller: controller,
-            autofocus: true,
-            maxLength: 60,
-            decoration: const InputDecoration(labelText: 'Nombre')),
+        title: Text(cat == null ? 'Nueva categoría' : 'Editar categoría'),
+        content: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            TextField(
+                controller: controller,
+                autofocus: true,
+                maxLength: 60,
+                decoration: const InputDecoration(labelText: 'Nombre')),
+            const SizedBox(height: 10),
+            // La foto se ve en la cuadrícula de categorías de la tienda estilo
+            // supermercado; sin foto se muestra la inicial.
+            RestaurantImageUploadField(
+                controller: imageController,
+                label: 'Foto de la categoría (opcional)',
+                enabled: true),
+          ]),
+        ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -959,13 +1032,19 @@ class _RestaurantCategoriesPageState extends State<RestaurantCategoriesPage> {
       ),
     );
     final name = controller.text.trim();
+    final image = imageController.text.trim();
     controller.dispose();
+    imageController.dispose();
     if (ok != true) return;
     try {
       await _rpc('marketplace_merchant_upsert_category', {
         'p_merchant_id': widget.merchantId,
         'p_category_id': cat?['id'],
         'p_name': name,
+        // Vacío quita la foto; no enviarlo la deja como está. Solo se envía si hay
+        // foto nueva o había una que quitar.
+        if (image.isNotEmpty || (cat?['image_url']?.toString() ?? '').isNotEmpty)
+          'p_image_url': image,
       });
       await _load();
     } catch (e) {
@@ -1026,12 +1105,20 @@ class _RestaurantCategoriesPageState extends State<RestaurantCategoriesPage> {
           Container(
             width: 46,
             height: 46,
+            clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               gradient: RUi.foodGradient,
               borderRadius: BorderRadius.circular(13),
             ),
-            child: const Icon(Icons.restaurant_menu_rounded,
-                color: RUi.amber, size: 24),
+            child: (c['image_url']?.toString() ?? '').isEmpty
+                ? const Icon(Icons.restaurant_menu_rounded,
+                    color: RUi.amber, size: 24)
+                : Image.network(c['image_url'].toString(),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => const Icon(
+                        Icons.restaurant_menu_rounded,
+                        color: RUi.amber,
+                        size: 24)),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -1053,7 +1140,7 @@ class _RestaurantCategoriesPageState extends State<RestaurantCategoriesPage> {
             const SizedBox(width: 4),
             Switch(value: active, onChanged: (v) => _toggle(c, v)),
             IconButton(
-                tooltip: 'Renombrar',
+                tooltip: 'Editar',
                 onPressed: () => _edit(c),
                 icon: const Icon(Icons.edit_outlined)),
           ],

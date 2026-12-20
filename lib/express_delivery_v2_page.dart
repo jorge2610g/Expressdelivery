@@ -18,6 +18,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'business_hours.dart';
 import 'market_merchant_open.dart';
+import 'market_store_logic.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart' show supabase;
 import 'location_picker.dart';
@@ -34,6 +35,8 @@ import 'content_sized_collections.dart';
 import 'services/express_service.dart';
 import 'tracked_market_order.dart';
 import 'trip_contact_options.dart' show openDeliveryContact;
+
+part 'market_store_page.dart';
 
 const _dBlue = Color(0xFF1769E0);
 
@@ -381,9 +384,25 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
           cartCount: () => cartCount,
           onAdd: _addCartItem,
           onCart: () => _openCart(home),
+          cartItems: () => cart,
+          onDecrement: _decrementCartProduct,
         ),
       ),
     ).then((_) => setState(() {}));
+  }
+
+  /// Quita una unidad del producto (la última línea del carrito que lo tenga).
+  void _decrementCartProduct(String productId) {
+    final index = cart.lastIndexWhere((row) => row.productId == productId);
+    if (index < 0) return;
+    setState(() {
+      if (cart[index].quantity > 1) {
+        cart[index].quantity -= 1;
+      } else {
+        cart.removeAt(index);
+      }
+    });
+    widget.sharedCart?.changed();
   }
 
   @override
@@ -2410,12 +2429,18 @@ class _DeliveryMerchantPageV2 extends StatefulWidget {
   final VoidCallback onCart;
   final int Function() cartCount;
 
+  /// Carrito vivo y quitar una unidad: los usa la tienda estilo supermercado.
+  final List<DeliveryCartItem> Function()? cartItems;
+  final ValueChanged<String>? onDecrement;
+
   const _DeliveryMerchantPageV2({
     required this.service,
     required this.merchant,
     required this.onAdd,
     required this.onCart,
     required this.cartCount,
+    this.cartItems,
+    this.onDecrement,
   });
 
   @override
@@ -2427,15 +2452,111 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
   int tab = 0;
   String? sectionId;
 
+  // Detalle del local. Los demás locales lo piden en cada reconstrucción (como
+  // siempre); la tienda de supermercado lo guarda para no volver a pedir miles
+  // de productos con cada cambio del carrito.
+  Future<Map<String, dynamic>>? _marketFuture;
+
+  Future<Map<String, dynamic>> _fetchDetail() => widget.service
+      .marketplaceMerchantDetailV2(widget.merchant['id'].toString());
+
+  Future<Map<String, dynamic>> _detailFuture() {
+    if (_marketFuture != null) return _marketFuture!;
+    if (isMarketStoreMerchant(widget.merchant)) {
+      return _marketFuture = _fetchDetail();
+    }
+    return _fetchDetail();
+  }
+
+  // Productos y categorías ya convertidos para la tienda de supermercado.
+  Object? _marketSource;
+  List<Map<String, dynamic>> _marketProducts = const [];
+  List<Map<String, dynamic>> _marketCategories = const [];
+
   @override
   Widget build(BuildContext context) =>
       _DTheme(child: Builder(builder: _buildThemed));
 
+  Widget _marketStore(
+    Map<String, dynamic> data,
+    Map<String, dynamic> merchant,
+  ) {
+    if (!identical(_marketSource, data)) {
+      _marketSource = data;
+      _marketProducts = _dRows(data['products']);
+      _marketCategories = _dRows(data['categories']);
+    }
+    final items = widget.cartItems?.call() ?? const <DeliveryCartItem>[];
+    final total = items.fold<double>(0, (sum, item) => sum + item.total);
+    return MarketStoreView(
+      merchant: merchant,
+      products: _marketProducts,
+      categories: _marketCategories,
+      qtyOf: (id) => items
+          .where((item) => item.productId == id)
+          .fold<int>(0, (sum, item) => sum + item.quantity),
+      cartCount: widget.cartCount(),
+      cartTotal: total,
+      onCart: widget.onCart,
+      onOpenProduct: (product) => _openMarketProduct(product),
+      onAdd: (product) => _marketAdd(product, merchant),
+      onRemove: (product) {
+        widget.onDecrement?.call(product['id'].toString());
+        setState(() {});
+      },
+    );
+  }
+
+  void _openMarketProduct(Map<String, dynamic> product) {
+    Navigator.push(
+      context,
+      _ProductSheetRoute(
+        builder: (_) => _DeliveryProductPage(
+          service: widget.service,
+          productId: product['id'].toString(),
+          onAdd: widget.onAdd,
+          onCart: widget.onCart,
+          cartCount: widget.cartCount,
+        ),
+      ),
+    ).then((_) => setState(() {}));
+  }
+
+  /// Suma una unidad con el botón +. Si el producto tiene opciones por elegir
+  /// se abre su hoja; si el local está cerrado no se agrega.
+  void _marketAdd(Map<String, dynamic> product, Map<String, dynamic> merchant) {
+    if (marketMerchantClosed(merchant, MarketMerchantLive.notifier.value)) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text(kMarketClosedButton)));
+      return;
+    }
+    final hasOptions = _dRows(
+      product['modifier_groups'],
+    ).any((group) => _dRows(group['options']).isNotEmpty);
+    if (hasOptions) {
+      _openMarketProduct(product);
+      return;
+    }
+    final unit = _dNumber(
+      product['effective_price'] ?? marketPriceInfo(product).current,
+    );
+    widget.onAdd(
+      DeliveryCartItem(
+        product: {...product, 'merchant_name': merchant['name']},
+        modifierIds: const [],
+        modifiers: const [],
+        note: '',
+        quantity: 1,
+        unitPrice: unit,
+      ),
+    );
+    setState(() {});
+  }
+
   Widget _buildThemed(BuildContext context) {
     return FutureBuilder<Map<String, dynamic>>(
-      future: widget.service.marketplaceMerchantDetailV2(
-        widget.merchant['id'].toString(),
-      ),
+      future: _detailFuture(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
@@ -2452,6 +2573,10 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
         final merchant = data['merchant'] is Map
             ? Map<String, dynamic>.from(data['merchant'] as Map)
             : widget.merchant;
+        if (isMarketStoreMerchant(merchant)) {
+          _marketFuture ??= Future.value(data);
+          return _marketStore(data, merchant);
+        }
         final products = _dRows(data['products']);
         final sections = _dRows(data['menu_sections']);
         final reviews = _dRows(data['reviews']);
