@@ -226,6 +226,24 @@ function normalizedValidity(raw: string) {
   return `0/00:${String(minutes).padStart(2,'0')}`;
 }
 
+// Prueba real (Iquique): pedido de una cuenta de Prueba en moneda distinta de BOB
+// que se cobra de verdad con Veripagos por un monto fijo y chico en bolivianos.
+function isRealPreviewQr(order: any) {
+  return order?.channel === 'preview' &&
+    order?.provider_data?.preview_real_qr === true;
+}
+
+// Monto que se envía y se compara con Veripagos. Para la prueba real es
+// `real_test_amount_bob` (1 Bs); para todo lo demás, el total del pedido.
+function veripagosAmount(order: any) {
+  if (!isRealPreviewQr(order)) return Number(order.total_amount);
+  const amount = Number(order.provider_data?.real_test_amount_bob);
+  if (!Number.isFinite(amount) || amount <= 0 || amount > 10) {
+    throw new Error('Monto de prueba de Veripagos no válido');
+  }
+  return amount;
+}
+
 function veripagosHeaders(cfg: any) {
   const headers: Record<string,string> = {
     'Content-Type':'application/json',
@@ -252,18 +270,19 @@ async function createVeripagosQr(cfg: any, settings: any, order: any) {
     headers:veripagosHeaders(cfg),
     body:JSON.stringify({
       secret_key:String(cfg.secret_key),
-      monto:Number(order.total_amount),
+      monto:veripagosAmount(order),
       data:[{
         source:'express',
         type:'marketplace_order',
         order_id:String(order.id),
         customer_id:String(order.customer_id),
         merchant_id:String(order.merchant_id),
-        channel:'production',
+        channel:isRealPreviewQr(order) ? 'preview' : 'production',
       }],
       vigencia:normalizedValidity(String(settings.qr_validity || '0/00:15')),
       uso_unico:true,
-      detalle:'Express Delivery · Pedido ' + String(order.id).slice(0,8),
+      detalle:(isRealPreviewQr(order) ? 'Express PRUEBA · Pedido '
+        : 'Express Delivery · Pedido ') + String(order.id).slice(0,8),
     }),
   });
   const raw = await res.text();
@@ -317,7 +336,7 @@ async function verifyVeripagosQr(cfg: any, order: any) {
   const paid = state === 'completado';
   if (paid && (
     String(payment?.movimiento_id || '') !== String(order.provider_reference) ||
-    Math.abs(Number(payment?.monto) - Number(order.total_amount)) >= 0.001
+    Math.abs(Number(payment?.monto) - veripagosAmount(order)) >= 0.001
   )) {
     throw new Error('VeriPagos devolvió un pago que no coincide con el pedido');
   }
@@ -342,7 +361,7 @@ async function getOwnedGlobalQrOrder(admin: any, orderId: string, userId: string
   if (order.customer_id !== userId) throw new Error('No autorizado');
   if (order.payment_method !== 'global_qr' ||
       !['production','preview'].includes(order.channel) ||
-      order.currency_code !== 'BOB') {
+      (order.currency_code !== 'BOB' && !isRealPreviewQr(order))) {
     throw new Error('Este pedido no usa QR Global');
   }
   const {data:binding,error:bindingError} = await admin
@@ -352,7 +371,7 @@ async function getOwnedGlobalQrOrder(admin: any, orderId: string, userId: string
   if (binding?.environment !== order.channel) {
     throw new Error('El pedido no pertenece al entorno activo de la cuenta');
   }
-  if (order.channel === 'preview') return order;
+  if (order.channel === 'preview') return order; // simulador o prueba real
 
   if (binding?.environment !== 'production') {
     throw new Error('Los pagos reales requieren una cuenta de Producción');
@@ -408,7 +427,8 @@ Deno.serve(async (req: Request) => {
 
       // Preview orders use a synthetic QR code and a manual test confirmation.
       // This branch never calls VeriPagos or changes Production payments.
-      if (order.channel === 'preview') {
+      // Los pedidos con `preview_real_qr` NO usan el simulador: van por Veripagos.
+      if (order.channel === 'preview' && !isRealPreviewQr(order)) {
         if (order.provider_data?.preview_test_qr !== true) {
           throw new Error('Este pedido no tiene habilitado el QR de prueba');
         }
@@ -517,6 +537,34 @@ Deno.serve(async (req: Request) => {
         return json({ok:true,status:order.payment_status,
           order_id:order.id,expires_at:order.payment_expires_at,
           qr:order.online_checkout_url,preview_test:true});
+      }
+
+      if (isRealPreviewQr(order)) {
+        if (action === 'global_qr_simulate') {
+          return json({ok:false,
+            error:'Este pedido se paga con el QR real de Veripagos; no se puede simular'},409);
+        }
+        if (action === 'global_qr_create' && order.payment_status !== 'paid') {
+          // Antes de cobrar: el interruptor debe seguir encendido para el alcance del pedido.
+          const {data:enabled,error:switchError} = await admin.rpc(
+            'feature_switch_enabled_v1',
+            {
+              p_key:'marketplace_veripagos_real_test_enabled',
+              p_user:order.customer_id,
+              p_zone:order.zone_id,
+              p_env:'preview',
+            },
+          );
+          if (switchError) throw switchError;
+          if (enabled !== true) {
+            return json({ok:false,
+              error:'La prueba real de Veripagos no está habilitada para esta zona'},403);
+          }
+        }
+      }
+
+      if (action === 'global_qr_simulate') {
+        return json({ok:false,error:'Acción no disponible para este pedido'},409);
       }
 
       if (action === 'global_qr_create') {

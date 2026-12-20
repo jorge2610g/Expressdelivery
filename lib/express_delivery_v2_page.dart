@@ -6008,6 +6008,12 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
       widget.order['provider_data'] is Map &&
       (widget.order['provider_data'] as Map)['preview_test_qr'] == true;
 
+  /// Prueba real: QR de Veripagos real por un monto fijo en Bs (no se simula).
+  bool get _realTest =>
+      widget.order['channel']?.toString() == 'preview' &&
+      widget.order['provider_data'] is Map &&
+      (widget.order['provider_data'] as Map)['preview_real_qr'] == true;
+
   @override
   void initState() {
     super.initState();
@@ -6209,6 +6215,25 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
             const SizedBox(height: 12),
             _qrImage(),
             const SizedBox(height: 10),
+            if (_realTest) ...[
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF4D6),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Text(
+                  'Prueba real: este QR cobra 1 Bs con Veripagos.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Color(0xFF7A5200),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             Text(
               '${_dMoney(widget.order['total_amount'], currency)} · vence en ${_timeLeft()}',
               textAlign: TextAlign.center,
