@@ -15,22 +15,31 @@ import 'restaurant_shell.dart';
 import 'restaurant_application_page.dart';
 import 'restaurant_password.dart';
 import 'restaurant_portal_flags.dart';
+import 'restaurant_url_error.dart';
 
 /// Independent responsive web entrypoint at /restaurantes/
 /// No taxi routes, customer screens or privileged role bypass.
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Se lee antes de Supabase.initialize, que limpia la dirección si el enlace es válido.
+  restaurantInitialLinkNotice = restaurantLinkErrorNotice(Uri.base);
   await Supabase.initialize(
     url: supabaseUrl,
     publishableKey: supabasePublishableKey,
     // Sesión y code verifier PKCE propios: la web principal (mismo origen) no los comparte.
     authOptions: FlutterAuthClientOptions(
+      // Implícito: el enlace de «¿Olvidaste tu contraseña?» funciona aunque el correo se abra
+      // en otro navegador o dispositivo (PKCE exige el code verifier del navegador que lo pidió).
+      authFlowType: AuthFlowType.implicit,
       localStorage: SharedPreferencesLocalStorage(
         persistSessionKey: restaurantPortalSessionKey,
       ),
       pkceAsyncStorage: const RestaurantPortalPkceStorage(),
     ),
   );
+  // Si el enlace volvió con error, supabase_flutter no limpia la dirección y el fragmento
+  // (estrategia de URL por hash de Flutter) se tomaría como ruta inicial: se limpia aquí.
+  if (restaurantInitialLinkNotice != null) restaurantCleanUrl();
   // Ya estamos en el portal: la marca de acceso de restaurante ya cumplió su función.
   consumeRestaurantLoginIntent();
   await _enterWithAdminAccess();
@@ -113,7 +122,7 @@ class RestaurantPortalLogin extends StatefulWidget {
 class _RestaurantLoginState extends State<RestaurantPortalLogin> {
   final email = TextEditingController(), password = TextEditingController();
   bool register = false, busy = false, hidePassword = true;
-  String? feedback;
+  String? feedback = restaurantInitialLinkNotice;
   @override
   void dispose() {
     email.dispose();
