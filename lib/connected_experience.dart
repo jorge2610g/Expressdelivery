@@ -944,7 +944,13 @@ class _CustomerShellState extends State<_CustomerShell> {
   bool passengerFlowActive = false;
   int passengerLandingModuleCount = 0;
   bool passengerTripNavigationLocked = false;
-  String? selectedHomeModule;
+  String? _selectedHomeModule;
+  String? get selectedHomeModule => _selectedHomeModule;
+  set selectedHomeModule(String? value) {
+    _selectedHomeModule = value;
+    if (value == 'ride' || value == 'delivery') _lastMapModule = value!;
+  }
+
   String? restoreMarketOrderId;
   String? _directEntryAdShownFor;
   bool quickDestinationOnEntry = false;
@@ -991,8 +997,10 @@ class _CustomerShellState extends State<_CustomerShell> {
       final last = LocalJsonCache.peek(_serviceBarLastKey)?.value;
       if (last is bool) serviceBarOn = last;
     }
-    if (serviceBarOn == null) unawaited(_restoreServiceBarLast());
-    unawaited(_loadServiceBarSwitch());
+    final restored = serviceBarOn == null
+        ? _restoreServiceBarLast()
+        : Future<void>.value();
+    unawaited(_loadServiceBarSwitch(restored));
 
     passengerLandingLatitude = widget.initialPassengerLatitude;
     passengerLandingLongitude = widget.initialPassengerLongitude;
@@ -1035,16 +1043,21 @@ class _CustomerShellState extends State<_CustomerShell> {
     } catch (_) {}
   }
 
-  Future<void> _loadServiceBarSwitch() async {
+  Future<void> _loadServiceBarSwitch(Future<void> restored) async {
     var on = false;
     var resolved = true;
     try {
-      final config = await widget.service.runtimeConfig();
+      final config = await widget.service
+          .runtimeConfig()
+          .timeout(const Duration(seconds: 6));
       final settings = config['settings'];
       on = settings is Map &&
           settings['passenger_service_bar_enabled'] == true;
     } catch (_) {
       resolved = false;
+      // Primero termina de leer el valor guardado: sin red y con barra
+      // encendida no se debe caer al inicio clásico.
+      await restored;
       on = serviceBarOn ?? false;
     }
     if (resolved) {
@@ -1529,7 +1542,6 @@ class _CustomerShellState extends State<_CustomerShell> {
       );
     }
 
-    _lastMapModule = module;
     final mapHome = _passengerMapHome(module);
     if (serviceBarOn != true) return mapHome;
     return IndexedStack(
@@ -1826,6 +1838,7 @@ class _CustomerShellState extends State<_CustomerShell> {
           ).initial!;
           serviceBarInitial = initialKey;
           final target = passengerServiceBarModule(initialKey);
+          if (target != 'market') _lastMapModule = target;
           if (target == 'market') marketCategoryKey = initialKey;
           if (_directEntryAdShownFor != target) {
             _directEntryAdShownFor = target;
