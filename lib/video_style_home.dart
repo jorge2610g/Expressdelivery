@@ -28042,6 +28042,10 @@ class _DriverOrderTripCard extends StatefulWidget {
 class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
   Map<String, dynamic> _info = const {};
   Map<String, dynamic> _settlement = const {};
+
+  /// «El local libera el pedido» (interruptor por alcance). Vacío = como antes.
+  Map<String, dynamic> _release = const {};
+  RealtimeChannel? _liveChannel;
   Timer? _poll;
   bool _busy = false;
 
@@ -28050,23 +28054,47 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
     super.initState();
     _load();
     _poll = Timer.periodic(const Duration(seconds: 10), (_) => _load());
+    final orderId = widget.delivery['marketplace_order_id']?.toString();
+    if (orderId != null && orderId.isNotEmpty) {
+      // Aviso en vivo: cuando el local libera, se habilita el botón de recogido.
+      _liveChannel = supabase
+          .channel('driver-market-order-$orderId')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'marketplace_order_live',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'order_id',
+              value: orderId,
+            ),
+            callback: (_) {
+              if (mounted) unawaited(_load());
+            },
+          )
+          .subscribe();
+    }
   }
 
   @override
   void dispose() {
     _poll?.cancel();
+    final channel = _liveChannel;
+    if (channel != null) unawaited(supabase.removeChannel(channel));
     super.dispose();
   }
 
   Future<void> _load() async {
     final id = widget.delivery['id'].toString();
     final info = await widget.service.restaurantOrderInfo([id]);
-    final settle = await widget.service.marketplaceOrderSettlementView(
-        widget.delivery['marketplace_order_id'].toString());
+    final orderId = widget.delivery['marketplace_order_id'].toString();
+    final settle = await widget.service.marketplaceOrderSettlementView(orderId);
+    final release = await widget.service.marketplaceOrderReleaseState(orderId);
     if (!mounted) return;
     setState(() {
       _info = info[id] ?? _info;
       _settlement = settle;
+      _release = release;
     });
   }
 
@@ -28133,6 +28161,9 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
     final merchantNum = asDouble(payMerchant) ?? 0;
     final expressDue = cash ? math.max(0.0, totalNum - merchantNum - earn) : 0.0;
     final atLocal = step <= 2;
+    // Con el interruptor encendido, el local debe liberar el pedido antes del retiro.
+    final waitingRelease =
+        _release['applies'] == true && _release['released'] != true;
     final items = _info['items'] is List
         ? (_info['items'] as List).whereType<Map>().toList()
         : <Map>[];
@@ -28145,6 +28176,7 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
     };
     final primaryLabel = switch (step) {
       1 => 'Llegué al local',
+      2 when waitingRelease => 'Esperando que el local libere el pedido',
       2 => cash
           ? 'Pedido recogido · pagué ${_rideMoney(payMerchant, currency)}'
           : merchantPays
@@ -28155,8 +28187,9 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
           ? 'Entregar pedido · cobré ${_rideMoney(total, currency)}'
           : 'Entregar pedido',
     };
-    final VoidCallback onPrimary = switch (step) {
+    final VoidCallback? onPrimary = switch (step) {
       1 => widget.onArrivedLocal,
+      2 when waitingRelease => null,
       2 => () => _run(() async {
             // Pregunta antes de retirar para no hacerlo por error.
             final sure = await confirmRestaurantOrderStep(context,
@@ -28198,6 +28231,13 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
       fontWeight: FontWeight.w700,
     );
     final cashNote = switch (step) {
+      2 when waitingRelease =>
+        'Esperando que el local libere el pedido. Se habilita solo cuando lo libere.',
+      2 when _release['applies'] == true &&
+          _release['release_mode'] == 'paid_driver' =>
+        'El local ya te pagó el envío. No cobres al cliente.',
+      2 when _release['applies'] == true && cash =>
+        'Cobra ${_rideMoney(total, currency)} en efectivo al cliente y paga ${_rideMoney(payMerchant, currency)} al local.',
       2 when cash =>
         'Pago en efectivo: al recoger pagas ${_rideMoney(payMerchant, currency)} al local y cobras ${_rideMoney(total, currency)} al cliente.',
       2 when merchantPays =>

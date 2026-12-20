@@ -154,6 +154,114 @@ class MerchantSettlementCard extends StatelessWidget {
   }
 }
 
+/// Tarjeta «Liberar pedido al repartidor» del local (interruptor
+/// `marketplace_pickup_release_enabled`). El repartidor no puede recoger el
+/// pedido hasta que el local lo libera.
+class MerchantReleaseCard extends StatelessWidget {
+  const MerchantReleaseCard({
+    super.key,
+    required this.state,
+    this.busy = false,
+    this.onPaidDriver,
+    this.onCash,
+    this.onRelease,
+    this.onChangePayment,
+  });
+
+  /// Respuesta de `marketplace_order_release_state_v1`.
+  final Map<String, dynamic> state;
+  final bool busy;
+
+  /// «Ya le pagué el envío» (cobró el local).
+  final VoidCallback? onPaidDriver;
+
+  /// «El cliente paga en efectivo» (cobró el local).
+  final VoidCallback? onCash;
+
+  /// «Liberar pedido» (pedido en efectivo).
+  final VoidCallback? onRelease;
+
+  /// Cambiar a efectivo / transferencia. Recibe el método nuevo.
+  final void Function(String method)? onChangePayment;
+
+  @override
+  Widget build(BuildContext context) {
+    if (state['applies'] != true) return const SizedBox.shrink();
+    final currency = state['currency']?.toString() ?? 'CLP';
+    final released = state['released'] == true;
+    final merchantCollects = state['collector'] == 'merchant';
+    final owes = _n(state['owes_driver_amount']);
+    final canRelease = state['can_release'] == true;
+    final canChange = state['can_change_payment'] == true;
+    final method = state['payment_method']?.toString();
+    return Container(
+      key: const ValueKey('merchant-release-card'),
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: ExpressColors.surface,
+        border: Border.all(color: ExpressColors.border),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Liberar pedido al repartidor',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            released
+                ? 'Pedido liberado: el repartidor ya puede retirarlo.'
+                : 'El repartidor no puede retirar el pedido hasta que lo liberes.',
+            style: const TextStyle(color: ExpressColors.textMuted),
+          ),
+          if (!released && canRelease) ...[
+            const SizedBox(height: 12),
+            if (merchantCollects) ...[
+              FilledButton.icon(
+                key: const ValueKey('release-paid-driver'),
+                onPressed: busy ? null : onPaidDriver,
+                icon: const Icon(Icons.payments_outlined),
+                label: Text(owes > 0
+                    ? 'Ya le pagué el envío (${settlementMoney(owes, currency)})'
+                    : 'Liberar pedido'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                key: const ValueKey('release-cash'),
+                onPressed: busy ? null : onCash,
+                icon: const Icon(Icons.attach_money_rounded),
+                label: const Text('El cliente paga en efectivo'),
+              ),
+            ] else
+              FilledButton.icon(
+                key: const ValueKey('release-order'),
+                onPressed: busy ? null : onRelease,
+                icon: const Icon(Icons.lock_open_rounded),
+                label: const Text('Liberar pedido'),
+              ),
+          ],
+          if (canChange && onChangePayment != null) ...[
+            const SizedBox(height: 8),
+            TextButton(
+              key: const ValueKey('release-change-payment'),
+              onPressed: busy
+                  ? null
+                  : () => onChangePayment!(method == 'cash' ? 'transfer' : 'cash'),
+              child: Text(method == 'cash'
+                  ? 'Cambiar a transferencia'
+                  : 'Cambiar a efectivo'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 /// Tarjeta del repartidor con las preguntas Sí/No.
 class DriverSettlementCard extends StatefulWidget {
   const DriverSettlementCard({

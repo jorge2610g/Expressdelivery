@@ -629,6 +629,53 @@ class ExpressService {
     }
   }
 
+  /// Estado de «el local libera el pedido» para el local o el repartidor
+  /// asignado. Falla en abierto: ante cualquier error devuelve `applies: false`
+  /// (interruptor apagado o migración aún sin aplicar).
+  Future<Map<String, dynamic>> marketplaceOrderReleaseState(
+      String orderId) async {
+    try {
+      final row = await supabase.rpc(
+        'marketplace_order_release_state_v1',
+        params: {'p_order_id': orderId},
+      );
+      return row is Map
+          ? Map<String, dynamic>.from(row)
+          : <String, dynamic>{'applies': false};
+    } catch (_) {
+      return <String, dynamic>{'applies': false};
+    }
+  }
+
+  /// El local libera el pedido. [mode]: `paid_driver` (ya pagó el envío) o
+  /// `cash` (el cliente paga en efectivo / liberar un pedido en efectivo).
+  Future<Map<String, dynamic>> marketplaceMerchantReleaseOrder({
+    required String orderId,
+    required String mode,
+  }) async {
+    final row = await supabase.rpc(
+      'marketplace_merchant_release_order_v1',
+      params: {'p_order_id': orderId, 'p_mode': mode},
+    );
+    return row is Map
+        ? Map<String, dynamic>.from(row)
+        : <String, dynamic>{};
+  }
+
+  /// Cambia el pago del pedido antes del retiro: `cash` o `transfer`.
+  Future<Map<String, dynamic>> marketplaceMerchantChangePayment({
+    required String orderId,
+    required String method,
+  }) async {
+    final row = await supabase.rpc(
+      'marketplace_merchant_change_payment_v1',
+      params: {'p_order_id': orderId, 'p_method': method},
+    );
+    return row is Map
+        ? Map<String, dynamic>.from(row)
+        : <String, dynamic>{};
+  }
+
   Future<Map<String, dynamic>> marketplaceDriverSettlementCheck({
     required String orderId,
     required String kind,
