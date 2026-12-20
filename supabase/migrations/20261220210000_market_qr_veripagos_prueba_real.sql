@@ -102,6 +102,9 @@ begin
   elsif new.payment_method='transfer'
      and new.channel='preview'
      and upper(coalesce(v_country,''))<>'BO'
+     and exists (
+       select 1 from public.account_runtime_bindings b
+       where b.user_id=new.customer_id and b.environment='preview')
      and public.feature_switch_enabled_v1(
        'marketplace_veripagos_real_test_enabled',
        new.customer_id,new.zone_id,'preview') then
