@@ -550,7 +550,7 @@ class _MarketStoreViewState extends State<MarketStoreView> {
           ),
         ),
         SizedBox(
-          height: 262,
+          height: 240,
           child: ListView.builder(
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -657,7 +657,7 @@ class _MarketStoreViewState extends State<MarketStoreView> {
     sliver: SliverGrid.builder(
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 2,
-        mainAxisExtent: 262,
+        mainAxisExtent: 236,
         mainAxisSpacing: 10,
         crossAxisSpacing: 10,
       ),
@@ -734,17 +734,12 @@ class _CategoryTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
               child: url.isEmpty
                   ? fallback
-                  : ColoredBox(
-                      color: _dSurfaceAlt(context),
-                      child: Padding(
-                        padding: const EdgeInsets.all(4),
-                        child: Image.network(
-                          url,
-                          fit: BoxFit.contain,
-                          alignment: Alignment.center,
-                          errorBuilder: (_, __, ___) => fallback,
-                        ),
-                      ),
+                  : Image.network(
+                      url,
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      height: double.infinity,
+                      errorBuilder: (_, __, ___) => fallback,
                     ),
             ),
           ),
@@ -815,59 +810,57 @@ class _MarketProductCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                height: 120,
-                width: double.infinity,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ClipRRect(
-                      borderRadius: const BorderRadius.vertical(
-                        top: Radius.circular(15),
-                      ),
-                      child: url.isEmpty
-                          ? fallback
-                          : ColoredBox(
-                              color: _dSurfaceAlt(context),
-                              child: Padding(
-                                padding: const EdgeInsets.all(4),
-                                child: Image.network(
-                                  url,
-                                  fit: BoxFit.contain,
-                                  alignment: Alignment.center,
-                                  errorBuilder: (_, __, ___) => fallback,
-                                ),
+              // La foto toma todo el alto libre (casi cuadrada): sin hueco entre
+              // el nombre y el precio.
+              Expanded(
+                child: SizedBox(
+                  width: double.infinity,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ClipRRect(
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(15),
+                        ),
+                        child: url.isEmpty
+                            ? fallback
+                            : Image.network(
+                                url,
+                                fit: BoxFit.cover,
+                                width: double.infinity,
+                                height: double.infinity,
+                                errorBuilder: (_, __, ___) => fallback,
                               ),
+                      ),
+                      if (info.label.isNotEmpty)
+                        Positioned(
+                          left: 8,
+                          top: 8,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
                             ),
-                    ),
-                    if (info.label.isNotEmpty)
-                      Positioned(
-                        left: 8,
-                        top: 8,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 7,
-                            vertical: 3,
-                          ),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFD92D20),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            info.label,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.w900,
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFD92D20),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              info.label,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w900,
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 0),
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 6),
                 child: Text(
                   product['name']?.toString() ?? 'Producto',
                   maxLines: 2,
@@ -880,7 +873,6 @@ class _MarketProductCard extends StatelessWidget {
                   ),
                 ),
               ),
-              const Spacer(),
               Padding(
                 padding: const EdgeInsets.fromLTRB(10, 0, 8, 10),
                 child: Row(
