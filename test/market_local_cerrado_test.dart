@@ -94,7 +94,7 @@ void main() {
         expect(page, contains('closed ? null : _checkout'));
       },
     );
-  })
+  });
 
   test('el canal recarga al (re)conectar y no pisa eventos nuevos', () {
     final src = File('lib/market_merchant_open.dart').readAsStringSync();
