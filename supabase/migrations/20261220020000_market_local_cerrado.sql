@@ -38,6 +38,21 @@ begin
   execute patched;
 end $patch$;
 
+-- 2b. Detalle de producto: devuelve merchant_open_override (alias m = marketplace_merchants).
+do $patch$
+declare d text; patched text;
+begin
+  d := pg_get_functiondef('public.marketplace_product_detail_v2'::regproc);
+  if position('merchant_open_override' in d) > 0 then return; end if;
+  patched := regexp_replace(
+    d,
+    '(''zone_key'',\s*z\.zone_key)(\s*\)\s*into\s+v_product)',
+    E'\\1,''merchant_open_override'',m.open_override\\2'
+  );
+  if patched = d then raise exception 'No se pudo añadir merchant_open_override al detalle de producto'; end if;
+  execute patched;
+end $patch$;
+
 -- 3. Tabla espejo para Realtime. marketplace_merchants no tiene política de
 -- lectura (RLS) ni está en la publicación; esta tabla solo expone si el local
 -- está abierto, dato que cualquier cliente autenticado ya ve en la lista.

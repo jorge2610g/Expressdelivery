@@ -15,6 +15,7 @@ import 'package:geolocator/geolocator.dart' show Position;
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'core/local_cache.dart';
 import 'core/runtime_channel.dart';
 import 'cancellation_debt_messages.dart';
 import 'core/supabase_client.dart';
@@ -963,10 +964,24 @@ class _CustomerShellState extends State<_CustomerShell> {
   String? serviceBarInitial;
   final Map<String, bool> _marketsKnown = <String, bool>{};
   final Set<String> _marketsLoading = <String>{};
+  // Reintento tras un fallo de la consulta (no se cachea el fallo).
+  final Map<String, DateTime> _marketsFailedAt = <String, DateTime>{};
+  // Anuncio de entrada: solo la primera vez por servicio en la sesión.
+  final Set<String> _barAdShown = <String>{};
+  // Carrito de restaurante/súper: sobrevive a cambiar de servicio o categoría.
+  final List<DeliveryCartItem> _marketCart = <DeliveryCartItem>[];
 
   @override
   void initState() {
     super.initState();
+    // Si la configuración ya está en memoria se decide de inmediato, sin
+    // mostrar un instante la portada clásica. Apagado = nada cambia.
+    final cachedConfig = LocalJsonCache.peek('runtime_config_v1')?.value;
+    if (cachedConfig is Map && cachedConfig['settings'] is Map) {
+      serviceBarOn =
+          (cachedConfig['settings'] as Map)['passenger_service_bar_enabled'] ==
+              true;
+    }
     unawaited(_loadServiceBarSwitch());
 
     passengerLandingLatitude = widget.initialPassengerLatitude;
@@ -1041,9 +1056,15 @@ class _CustomerShellState extends State<_CustomerShell> {
   /// ¿La zona tiene locales de supermercado? Una sola consulta por zona.
   void _warmMarkets(String? zoneKey) {
     final key = zoneKey ?? '';
-    if (_marketsKnown.containsKey(key) || !_marketsLoading.add(key)) return;
+    if (_marketsKnown.containsKey(key)) return;
+    final failedAt = _marketsFailedAt[key];
+    if (failedAt != null &&
+        DateTime.now().difference(failedAt) < const Duration(seconds: 30)) {
+      return;
+    }
+    if (!_marketsLoading.add(key)) return;
     () async {
-      var has = false;
+      bool? has;
       try {
         final feed = await widget.service.marketplaceCategoryFeedV2(
           categoryKey: 'markets',
@@ -1052,11 +1073,16 @@ class _CustomerShellState extends State<_CustomerShell> {
         final merchants = feed['merchants'];
         has = merchants is List && merchants.isNotEmpty;
       } catch (_) {
-        has = false;
+        has = null; // falló: no se guarda, se reintenta más tarde
       }
       _marketsLoading.remove(key);
       if (!mounted) return;
-      setState(() => _marketsKnown[key] = has);
+      if (has == null) {
+        _marketsFailedAt[key] = DateTime.now();
+        return;
+      }
+      _marketsFailedAt.remove(key);
+      setState(() => _marketsKnown[key] = has!);
     }();
   }
 
@@ -1074,8 +1100,12 @@ class _CustomerShellState extends State<_CustomerShell> {
     }
   }
 
-  void _selectServiceBarKey(String key, String? zoneId) {
+  void _selectServiceBarKey(String key, String? zoneId, Set<String> soon) {
     if (passengerTripNavigationLocked) return;
+    if (soon.contains(key)) return; // «Muy pronto»: no se entra
+    // Al elegir un servicio se reintenta saber si hay supermercados.
+    _marketsFailedAt.remove(zoneId ?? '');
+    _warmMarkets(zoneId);
     if (key == _currentServiceKey()) {
       if (index != 0) setState(() => index = 0);
       return;
@@ -1088,7 +1118,7 @@ class _CustomerShellState extends State<_CustomerShell> {
       selectedHomeModule = adTarget;
       if (adTarget == 'market') marketCategoryKey = key;
     });
-    _showServiceEntryAd(adTarget, zoneId);
+    if (_barAdShown.add(key)) _showServiceEntryAd(adTarget, zoneId);
   }
 
   void _openAccountSheet() {
@@ -1115,6 +1145,7 @@ class _CustomerShellState extends State<_CustomerShell> {
               title: const Text('Historial'),
               onTap: () {
                 Navigator.pop(sheetContext);
+                if (!mounted || passengerTripNavigationLocked) return;
                 setState(() {
                   historyEpoch++;
                   historyInitialFilter = 'all';
@@ -1127,6 +1158,7 @@ class _CustomerShellState extends State<_CustomerShell> {
               title: const Text('Pagos'),
               onTap: () {
                 Navigator.pop(sheetContext);
+                if (!mounted || passengerTripNavigationLocked) return;
                 setState(() => index = 2);
               },
             ),
@@ -1135,7 +1167,29 @@ class _CustomerShellState extends State<_CustomerShell> {
               title: const Text('Perfil'),
               onTap: () {
                 Navigator.pop(sheetContext);
+                if (!mounted || passengerTripNavigationLocked) return;
                 setState(() => index = 3);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.shopping_bag_rounded),
+              title: const Text('Mis pedidos de comida y súper'),
+              onTap: () {
+                Navigator.pop(sheetContext);
+                if (!mounted || passengerTripNavigationLocked) return;
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (routeContext) => ExpressDeliveryV2Page(
+                      service: widget.service,
+                      initialTab: 3,
+                      sharedCart: _marketCart,
+                      latitude: passengerLandingLatitude,
+                      longitude: passengerLandingLongitude,
+                      onOpenServices: () => Navigator.pop(routeContext),
+                    ),
+                  ),
+                );
               },
             ),
           ],
@@ -1147,11 +1201,13 @@ class _CustomerShellState extends State<_CustomerShell> {
   /// Si el cliente estaba viendo el seguimiento de un pedido de restaurante,
   /// vuelve a la sección Delivery y reabre ese seguimiento.
   Future<void> _restoreTrackedMarketOrder() async {
-    final id = await restorableTrackedMarketOrder(widget.service);
-    if (id == null || !mounted || selectedHomeModule != null) return;
+    final info = await restorableTrackedMarketOrderInfo(widget.service);
+    if (info == null || !mounted || selectedHomeModule != null) return;
     setState(() {
-      restoreMarketOrderId = id;
+      restoreMarketOrderId = info.id;
       selectedHomeModule = 'market';
+      // Supermercado si el local del pedido es de esa categoría; si no, Restaurante.
+      marketCategoryKey = info.categoryKey == 'markets' ? 'markets' : 'restaurants';
     });
   }
 
@@ -1502,6 +1558,7 @@ class _CustomerShellState extends State<_CustomerShell> {
         restoreOrderId: restoreId,
         initialCategoryKey: inBar ? marketCategoryKey : null,
         embeddedInServiceBar: inBar,
+        sharedCart: inBar ? _marketCart : null,
         trailingAction: inBar && !passengerTripNavigationLocked
             ? PassengerAccountButton(onPressed: _openAccountSheet)
             : null,
@@ -1564,8 +1621,11 @@ class _CustomerShellState extends State<_CustomerShell> {
           ? null
           : replayTrip['destination_address']?.toString(),
       initialServiceType: module == 'delivery' ? 'delivery' : 'ride',
-      topRightReserve:
-          serviceBarOn == true && !passengerTripNavigationLocked ? 52 : 0,
+      topRightAction: serviceBarOn == true &&
+              !passengerTripNavigationLocked &&
+              !passengerFlowActive
+          ? PassengerAccountButton(onPressed: _openAccountSheet)
+          : null,
       openDestinationPickerOnStart: quickDestinationOnEntry,
       onDestinationPickerOpened: () {
         if (mounted && quickDestinationOnEntry) {
@@ -1809,7 +1869,9 @@ class _CustomerShellState extends State<_CustomerShell> {
           if (target == 'market') marketCategoryKey = initialKey;
           if (_directEntryAdShownFor != target) {
             _directEntryAdShownFor = target;
-            _showServiceEntryAd(target, barZoneKey);
+            if (_barAdShown.add(initialKey)) {
+              _showServiceEntryAd(target, barZoneKey);
+            }
           }
           return _passengerModulePage(target);
         }
@@ -1927,20 +1989,21 @@ class _CustomerShellState extends State<_CustomerShell> {
             !(index == 0 &&
                 passengerFlowActive &&
                 selectedHomeModule != 'market');
-        final accountVisible = barVisible &&
-            index == 0 &&
-            selectedHomeModule != 'market';
+
+        final barSoon = useBar
+            ? passengerServiceBarState(
+                barModules,
+                _marketsKnown[zoneKey ?? ''],
+              ).soon
+            : const <String>{};
 
         Widget? bottom;
         if (useBar) {
           bottom = barVisible
               ? PassengerServiceBar(
                   selectedKey: _currentServiceKey(),
-                  soon: passengerServiceBarState(
-                    barModules,
-                    _marketsKnown[zoneKey ?? ''],
-                  ).soon,
-                  onSelect: (key) => _selectServiceBarKey(key, zoneKey),
+                  soon: barSoon,
+                  onSelect: (key) => _selectServiceBarKey(key, zoneKey, barSoon),
                 )
               : null;
         } else if (serviceBarOn == true && landingData == null) {
@@ -1987,13 +2050,6 @@ class _CustomerShellState extends State<_CustomerShell> {
               fit: StackFit.expand,
               children: [
                 IndexedStack(index: index, children: pages),
-                if (accountVisible)
-                  Positioned(
-                    top: MediaQuery.paddingOf(context).top + 10,
-                    right: 14,
-                    child:
-                        PassengerAccountButton(onPressed: _openAccountSheet),
-                  ),
               ],
             ),
             bottomNavigationBar: bottom,

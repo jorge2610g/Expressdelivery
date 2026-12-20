@@ -36,6 +36,7 @@ as $function$
     'marketplace_pickup_release_enabled',
     'passenger_service_bar_enabled'
   ]::text[];
+$function$;
 
 insert into public.feature_switch_scopes(switch_key, environment, enabled)
 values ('passenger_service_bar_enabled','preview',true)

@@ -192,8 +192,17 @@ class ExpressDeliveryV2Page extends StatefulWidget {
   /// Botón extra al final de la barra superior (cuenta del pasajero).
   final Widget? trailingAction;
 
+  /// Pestaña con la que abre (0 Inicio, 3 Pedidos). Por defecto Inicio.
+  final int initialTab;
+
+  /// Carrito que sobrevive a cambiar de servicio o categoría en la barra de
+  /// servicios. Null = la página usa el suyo.
+  final List<DeliveryCartItem>? sharedCart;
+
   const ExpressDeliveryV2Page({
     super.key,
+    this.initialTab = 0,
+    this.sharedCart,
     this.restoreOrderId,
     this.initialCategoryKey,
     this.embeddedInServiceBar = false,
@@ -211,11 +220,11 @@ class ExpressDeliveryV2Page extends StatefulWidget {
 }
 
 class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
-  int tab = 0;
+  late int tab = widget.initialTab;
   String? zoneId;
   String? addressId;
   int revision = 0;
-  final List<DeliveryCartItem> cart = [];
+  late final List<DeliveryCartItem> cart = widget.sharedCart ?? [];
 
   @override
   void dispose() {
@@ -3015,7 +3024,9 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
                       final closed = marketMerchantIdClosed(
                         product['merchant_id']?.toString(),
                         live,
-                        openOverride: product['open_override'],
+                        openOverride:
+                            product['merchant_open_override'] ??
+                            product['open_override'],
                       );
                       return FilledButton(
                         onPressed: closed
@@ -3804,11 +3815,12 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
 
   // Se guardan al abrir: el carrito se vacía al confirmar y `items.first` fallaría.
   late final String _merchantId = widget.items.first.merchantId;
-  late final Map<String, dynamic> _firstProduct = widget.items.first.product;
+  late final Map<String, dynamic> _firstProduct;
 
   @override
   void initState() {
     super.initState();
+    _firstProduct = widget.items.first.product;
     if (widget.home['selected_address'] is Map) {
       selectedCheckoutAddress = Map<String, dynamic>.from(
         widget.home['selected_address'] as Map,

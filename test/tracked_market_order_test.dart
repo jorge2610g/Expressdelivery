@@ -36,10 +36,22 @@ void main() {
     expect(page, contains('clearTrackedMarketOrder(onlyIfOrderId: widget.orderId)'));
     expect(page, contains('marketOrderStatusIsDone'));
     expect(page, contains('restoreOrderId'));
-    expect(shell, contains('restorableTrackedMarketOrder(widget.service)'));
+    expect(shell, contains('restorableTrackedMarketOrderInfo(widget.service)'));
     expect(shell, contains("selectedHomeModule = 'market'"));
     expect(marketOrderStatusIsDone('delivered'), isTrue);
     expect(marketOrderStatusIsDone('cancelled'), isTrue);
     expect(marketOrderStatusIsDone('preparing'), isFalse);
+  });
+
+  test('categoría del local del pedido rastreado', () {
+    expect(
+      marketOrderCategoryKey({'order': {'status': 'x', 'category_key': 'markets'}}),
+      'markets',
+    );
+    expect(
+      marketOrderCategoryKey({'order': {'status': 'x'}, 'merchant': {'category_key': 'restaurants'}}),
+      'restaurants',
+    );
+    expect(marketOrderCategoryKey({'order': {'status': 'x'}}), isNull);
   });
 }

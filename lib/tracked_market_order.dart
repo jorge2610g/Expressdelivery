@@ -38,9 +38,22 @@ Future<void> clearTrackedMarketOrder({String? onlyIfOrderId}) async {
   } catch (_) {}
 }
 
+/// Pedido restaurable: id y, si el servidor la devuelve, la categoría del
+/// local (`restaurants`, `markets`).
+class RestorableMarketOrder {
+  final String id;
+  final String? categoryKey;
+  const RestorableMarketOrder(this.id, this.categoryKey);
+}
+
 /// Devuelve el id guardado si el pedido sigue activo; si falló o terminó, lo
 /// borra y devuelve null.
-Future<String?> restorableTrackedMarketOrder(ExpressService service) async {
+Future<String?> restorableTrackedMarketOrder(ExpressService service) async =>
+    (await restorableTrackedMarketOrderInfo(service))?.id;
+
+Future<RestorableMarketOrder?> restorableTrackedMarketOrderInfo(
+  ExpressService service,
+) async {
   String? id;
   try {
     final prefs = await SharedPreferences.getInstance();
@@ -53,9 +66,23 @@ Future<String?> restorableTrackedMarketOrder(ExpressService service) async {
       await clearTrackedMarketOrder();
       return null;
     }
-    return id;
+    return RestorableMarketOrder(id, marketOrderCategoryKey(detail));
   } catch (_) {
     await clearTrackedMarketOrder();
     return null;
   }
+}
+
+/// Categoría del local del pedido si el detalle la trae; si no, null.
+String? marketOrderCategoryKey(Map<String, dynamic> detail) {
+  String? pick(Object? map) {
+    if (map is! Map) return null;
+    for (final key in const ['category_key', 'merchant_category_key']) {
+      final value = map[key]?.toString();
+      if (value != null && value.isNotEmpty) return value;
+    }
+    return null;
+  }
+
+  return pick(detail['order']) ?? pick(detail['merchant']) ?? pick(detail);
 }

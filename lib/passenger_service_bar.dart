@@ -57,12 +57,12 @@ PassengerServiceBarState passengerServiceBarState(
     return row == null || row['coming_soon'] == true;
   }
 
-  final marketRow = find('market');
+  final marketSoon = moduleSoon('market');
   final soon = <String>{
     if (moduleSoon('ride')) 'ride',
-    if (marketRow == null) 'restaurants',
+    if (marketSoon) 'restaurants',
     if (moduleSoon('delivery')) 'delivery',
-    if (marketRow == null || hasMarkets != true) 'markets',
+    if (marketSoon || hasMarkets != true) 'markets',
   };
   String? initial;
   for (final key in passengerServiceBarOrder) {

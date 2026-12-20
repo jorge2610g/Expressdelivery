@@ -73,7 +73,9 @@ class MarketMerchantLive {
   }
 
   static Future<void> _load(SupabaseClient client) async {
-    final generation = _generation;
+    // Cada carga invalida a la anterior; los eventos en vivo llegados después
+    // del inicio de ESTA carga (más nuevos que su respuesta) son los que ganan.
+    final generation = ++_generation;
     _eventIds.clear();
     try {
       final rows = await client
@@ -115,10 +117,14 @@ class MarketMerchantLive {
         )
         .subscribe((status, _) {
           // Al conectar y al reconectar se vuelve a leer el estado completo.
-          if (status == RealtimeSubscribeStatus.subscribed) {
+          if (status == RealtimeSubscribeStatus.subscribed ||
+              status == RealtimeSubscribeStatus.channelError ||
+              status == RealtimeSubscribeStatus.timedOut) {
             unawaited(_load(client));
           }
         });
+    // Aunque Realtime nunca conecte, el estado se carga una vez al empezar.
+    unawaited(_load(client));
   }
 
   static void stop() {

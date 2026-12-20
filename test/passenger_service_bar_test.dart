@@ -40,6 +40,15 @@ void main() {
       expect(passengerServiceBarState(modules, false).initial, 'restaurants');
     });
 
+    test('módulo market con coming_soon: Restaurante y Supermercado en Muy pronto', () {
+      final s = passengerServiceBarState(
+        [_m('ride'), _m('market', soon: true)],
+        true,
+      );
+      expect(s.soon, {'restaurants', 'markets', 'delivery'});
+      expect(s.initial, 'ride');
+    });
+
     test('inicial sigue el orden Viajes, Restaurante, Envíos, Supermercado', () {
       expect(
         passengerServiceBarState(
@@ -132,6 +141,27 @@ void main() {
           "values ('passenger_service_bar_enabled','preview',true)",
         ),
       );
+    });
+  });
+
+  group('migraciones nuevas', () {
+    test('cantidad de \$function\$ par (cada cuerpo se cierra)', () {
+      for (final f in [
+        '20261220020000_market_local_cerrado.sql',
+        '20261220030000_market_local_libera_pedido.sql',
+        '20261220040000_inicio_barra_servicios.sql',
+      ]) {
+        final sql = File('supabase/migrations/$f').readAsStringSync();
+        expect('\$function\$'.allMatches(sql).length % 2, 0, reason: f);
+      }
+    });
+
+    test('el detalle de producto devuelve merchant_open_override', () {
+      final sql = File(
+        'supabase/migrations/20261220020000_market_local_cerrado.sql',
+      ).readAsStringSync();
+      expect(sql, contains('marketplace_product_detail_v2'));
+      expect(sql, contains("''merchant_open_override'',m.open_override"));
     });
   });
 }
