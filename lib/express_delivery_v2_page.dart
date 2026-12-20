@@ -37,6 +37,7 @@ import 'tracked_market_order.dart';
 import 'trip_contact_options.dart' show openDeliveryContact;
 
 part 'market_store_page.dart';
+part 'market_service_home.dart';
 
 const _dBlue = Color(0xFF1769E0);
 
@@ -884,65 +885,7 @@ class _DeliveryHomeTab extends StatelessWidget {
           ),
           if (banners.isNotEmpty) ...[
             const SizedBox(height: 14),
-            SizedBox(
-              height: 118,
-              child: PageView.builder(
-                controller: PageController(viewportFraction: .94),
-                itemCount: banners.length,
-                itemBuilder: (context, index) {
-                  final banner = banners[index];
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 10),
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: _dBrandSoft(context),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: _dBorderColor(context)),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  banner['title']?.toString() ??
-                                      'Promo Express',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: _dText(context),
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  banner['subtitle']?.toString() ?? '',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: _dMutedText(context),
-                                    fontSize: 12.5,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            Icons.delivery_dining_rounded,
-                            color: _dBrand(context),
-                            size: 44,
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
+            _DBannerCarousel(banners: banners),
           ],
           if (restaurantCategory != null || marketCategory != null) ...[
             const SizedBox(height: 16),
@@ -1046,159 +989,281 @@ class _DeliveryHomeTab extends StatelessWidget {
               ),
             ),
           ],
-          ...sections.map((section) {
-            final type = section['section_type']?.toString() ?? 'merchants';
-            final rule = section['source_rule']?.toString() ?? 'popular';
-            if (type == 'merchants') {
-              var rows = [...merchants];
-              if (rule == 'trusted') {
-                rows.sort(
-                  (a, b) =>
-                      _dNumber(b['rating']).compareTo(_dNumber(a['rating'])),
-                );
-              } else if (rule == 'manual') {
-                final config = section['config'] is Map
-                    ? Map<String, dynamic>.from(section['config'] as Map)
-                    : <String, dynamic>{};
-                final ids = config['merchant_ids'] is List
-                    ? (config['merchant_ids'] as List)
-                          .map((e) => e.toString())
-                          .toList()
-                    : <String>[];
-                if (ids.isNotEmpty) {
-                  rows =
-                      rows
-                          .where((e) => ids.contains(e['id']?.toString()))
-                          .toList()
-                        ..sort(
-                          (a, b) => ids
-                              .indexOf(a['id']?.toString() ?? '')
-                              .compareTo(
-                                ids.indexOf(b['id']?.toString() ?? ''),
-                              ),
-                        );
-                }
-              } else if (rule == 'sponsored') {
-                rows = rows.where((e) => e['is_sponsored'] == true).toList();
-              }
-              if (rows.isEmpty) return const SizedBox.shrink();
-              return Padding(
-                padding: const EdgeInsets.only(top: 22),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          ..._dHomeSectionWidgets(
+            sections: sections,
+            merchants: merchants,
+            products: products,
+            preferenceTags: preferenceTags,
+            onMerchant: onMerchant,
+            onProduct: onProduct,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Secciones del inicio (carruseles de locales o productos) ya ordenadas y
+/// filtradas por su regla. Las usa el inicio general y el inicio de cada
+/// servicio (Restaurantes, Supermercado).
+List<Widget> _dHomeSectionWidgets({
+  required List<Map<String, dynamic>> sections,
+  required List<Map<String, dynamic>> merchants,
+  required List<Map<String, dynamic>> products,
+  required Set<String> preferenceTags,
+  required ValueChanged<Map<String, dynamic>> onMerchant,
+  required ValueChanged<Map<String, dynamic>> onProduct,
+}) {
+  return sections.map<Widget>((section) {
+    final type = section['section_type']?.toString() ?? 'merchants';
+    final rule = section['source_rule']?.toString() ?? 'popular';
+    if (type == 'merchants') {
+      var rows = [...merchants];
+      if (rule == 'trusted') {
+        rows.sort(
+          (a, b) => _dNumber(b['rating']).compareTo(_dNumber(a['rating'])),
+        );
+      } else if (rule == 'manual') {
+        final config = section['config'] is Map
+            ? Map<String, dynamic>.from(section['config'] as Map)
+            : <String, dynamic>{};
+        final ids = config['merchant_ids'] is List
+            ? (config['merchant_ids'] as List).map((e) => e.toString()).toList()
+            : <String>[];
+        if (ids.isNotEmpty) {
+          rows = rows.where((e) => ids.contains(e['id']?.toString())).toList()
+            ..sort(
+              (a, b) => ids
+                  .indexOf(a['id']?.toString() ?? '')
+                  .compareTo(ids.indexOf(b['id']?.toString() ?? '')),
+            );
+        }
+      } else if (rule == 'sponsored') {
+        rows = rows.where((e) => e['is_sponsored'] == true).toList();
+      }
+      if (rows.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(top: 22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _SectionTitle(
+              title: section['title']?.toString() ?? 'Recomendados',
+              subtitle: section['subtitle']?.toString(),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 206,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: math.min(rows.length, 10),
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                itemBuilder: (context, index) => _DMiniMerchantCard(
+                  merchant: rows[index],
+                  onTap: () => onMerchant(rows[index]),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    var rows = [...products];
+    if (rule == 'deals') {
+      rows = rows.where((e) => _dNumber(e['discount_percent']) > 0).toList();
+    } else if (rule == 'lowest_price') {
+      rows.sort(
+        (a, b) => _dNumber(
+          a['effective_price'],
+        ).compareTo(_dNumber(b['effective_price'])),
+      );
+    } else if (rule == 'popular') {
+      rows.sort(
+        (a, b) =>
+            _dNumber(b['sold_count']).compareTo(_dNumber(a['sold_count'])),
+      );
+    } else if (rule == 'preferences') {
+      int score(Map<String, dynamic> row) {
+        final tags = row['tags'] is List
+            ? (row['tags'] as List)
+                  .map((e) => e.toString().toLowerCase())
+                  .toSet()
+            : <String>{};
+        final category = row['category_key']?.toString().toLowerCase();
+        var value = tags.intersection(preferenceTags).length * 10;
+        if (category != null && preferenceTags.contains(category)) {
+          value += 5;
+        }
+        return value;
+      }
+
+      rows.sort((a, b) {
+        final byPreference = score(b).compareTo(score(a));
+        if (byPreference != 0) return byPreference;
+        return _dNumber(b['sold_count']).compareTo(_dNumber(a['sold_count']));
+      });
+    } else if (rule == 'manual') {
+      final config = section['config'] is Map
+          ? Map<String, dynamic>.from(section['config'] as Map)
+          : <String, dynamic>{};
+      final ids = config['product_ids'] is List
+          ? (config['product_ids'] as List).map((e) => e.toString()).toList()
+          : <String>[];
+      if (ids.isNotEmpty) {
+        rows = rows.where((e) => ids.contains(e['id']?.toString())).toList()
+          ..sort(
+            (a, b) => ids
+                .indexOf(a['id']?.toString() ?? '')
+                .compareTo(ids.indexOf(b['id']?.toString() ?? '')),
+          );
+      }
+    } else if (rule == 'sponsored') {
+      rows = rows.where((e) => e['is_sponsored'] == true).toList();
+    }
+    if (rows.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _SectionTitle(
+            title: section['title']?.toString() ?? 'Para ti',
+            subtitle: section['subtitle']?.toString(),
+          ),
+          const SizedBox(height: 10),
+          ContentSizedHorizontalList(
+            itemCount: math.min(rows.length, 12),
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (context, index) => SizedBox(
+              width: 180,
+              child: _ProductCard(
+                product: rows[index],
+                onTap: () => onProduct(rows[index]),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }).toList();
+}
+
+/// Carrusel de banners del inicio. Muestra la foto (`image_url`) si el banner
+/// la tiene; si no, el diseño de siempre con título, subtítulo e ícono.
+class _DBannerCarousel extends StatefulWidget {
+  final List<Map<String, dynamic>> banners;
+
+  const _DBannerCarousel({required this.banners});
+
+  @override
+  State<_DBannerCarousel> createState() => _DBannerCarouselState();
+}
+
+class _DBannerCarouselState extends State<_DBannerCarousel> {
+  final PageController _controller = PageController(viewportFraction: .94);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final banners = widget.banners;
+    return SizedBox(
+      height: 118,
+      child: PageView.builder(
+        controller: _controller,
+        itemCount: banners.length,
+        itemBuilder: (context, index) {
+          final banner = banners[index];
+          final imageUrl = banner['image_url']?.toString().trim() ?? '';
+          final hasImage = imageUrl.isNotEmpty;
+          final title = banner['title']?.toString() ?? 'Promo Express';
+          final subtitle = banner['subtitle']?.toString() ?? '';
+          final textColor = hasImage ? Colors.white : _dText(context);
+          final mutedColor = hasImage ? Colors.white70 : _dMutedText(context);
+          return Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: _dBrandSoft(context),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: _dBorderColor(context)),
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    _SectionTitle(
-                      title: section['title']?.toString() ?? 'Recomendados',
-                      subtitle: section['subtitle']?.toString(),
-                    ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      height: 206,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: math.min(rows.length, 10),
-                        separatorBuilder: (_, __) => const SizedBox(width: 12),
-                        itemBuilder: (context, index) => _DMiniMerchantCard(
-                          merchant: rows[index],
-                          onTap: () => onMerchant(rows[index]),
+                    if (hasImage) ...[
+                      Image.network(
+                        imageUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      ),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                            colors: [Color(0xB3000000), Color(0x1A000000)],
+                          ),
                         ),
+                      ),
+                    ],
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: textColor,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                                if (subtitle.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    subtitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: mutedColor,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          if (!hasImage)
+                            Icon(
+                              Icons.delivery_dining_rounded,
+                              color: _dBrand(context),
+                              size: 44,
+                            ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              );
-            }
-
-            var rows = [...products];
-            if (rule == 'deals') {
-              rows = rows
-                  .where((e) => _dNumber(e['discount_percent']) > 0)
-                  .toList();
-            } else if (rule == 'lowest_price') {
-              rows.sort(
-                (a, b) => _dNumber(
-                  a['effective_price'],
-                ).compareTo(_dNumber(b['effective_price'])),
-              );
-            } else if (rule == 'popular') {
-              rows.sort(
-                (a, b) => _dNumber(
-                  b['sold_count'],
-                ).compareTo(_dNumber(a['sold_count'])),
-              );
-            } else if (rule == 'preferences') {
-              int score(Map<String, dynamic> row) {
-                final tags = row['tags'] is List
-                    ? (row['tags'] as List)
-                          .map((e) => e.toString().toLowerCase())
-                          .toSet()
-                    : <String>{};
-                final category = row['category_key']?.toString().toLowerCase();
-                var value = tags.intersection(preferenceTags).length * 10;
-                if (category != null && preferenceTags.contains(category)) {
-                  value += 5;
-                }
-                return value;
-              }
-
-              rows.sort((a, b) {
-                final byPreference = score(b).compareTo(score(a));
-                if (byPreference != 0) return byPreference;
-                return _dNumber(
-                  b['sold_count'],
-                ).compareTo(_dNumber(a['sold_count']));
-              });
-            } else if (rule == 'manual') {
-              final config = section['config'] is Map
-                  ? Map<String, dynamic>.from(section['config'] as Map)
-                  : <String, dynamic>{};
-              final ids = config['product_ids'] is List
-                  ? (config['product_ids'] as List)
-                        .map((e) => e.toString())
-                        .toList()
-                  : <String>[];
-              if (ids.isNotEmpty) {
-                rows =
-                    rows
-                        .where((e) => ids.contains(e['id']?.toString()))
-                        .toList()
-                      ..sort(
-                        (a, b) => ids
-                            .indexOf(a['id']?.toString() ?? '')
-                            .compareTo(ids.indexOf(b['id']?.toString() ?? '')),
-                      );
-              }
-            } else if (rule == 'sponsored') {
-              rows = rows.where((e) => e['is_sponsored'] == true).toList();
-            }
-            if (rows.isEmpty) return const SizedBox.shrink();
-
-            return Padding(
-              padding: const EdgeInsets.only(top: 22),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _SectionTitle(
-                    title: section['title']?.toString() ?? 'Para ti',
-                    subtitle: section['subtitle']?.toString(),
-                  ),
-                  const SizedBox(height: 10),
-                  ContentSizedHorizontalList(
-                    itemCount: math.min(rows.length, 12),
-                    separatorBuilder: (_, __) => const SizedBox(width: 12),
-                    itemBuilder: (context, index) => SizedBox(
-                      width: 180,
-                      child: _ProductCard(
-                        product: rows[index],
-                        onTap: () => onProduct(rows[index]),
-                      ),
-                    ),
-                  ),
-                ],
               ),
-            );
-          }),
-        ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -1226,7 +1291,10 @@ class _DeliveryRestaurantsPage extends StatelessWidget {
       _DTheme(child: Builder(builder: _buildThemed));
 
   Widget _buildThemed(BuildContext context) {
-    final categories = _dRows(home['categories']);
+    // El supermercado tiene su propio inicio: no se mezcla con restaurantes.
+    final categories = _dRows(
+      home['categories'],
+    ).where((row) => row['category_key']?.toString() != 'markets').toList();
     final merchants = _dRows(home['merchants']);
     final products = _dRows(home['featured_products']);
     return Scaffold(
@@ -2173,6 +2241,28 @@ class _DeliveryCategoryPageV2State extends State<_DeliveryCategoryPageV2> {
   void initState() {
     super.initState();
     marketOrderCategoryHint = widget.category['category_key']?.toString();
+    _loadServiceHome();
+  }
+
+  /// Inicio propio del servicio (banners, categorías con foto y secciones).
+  /// Si falla o no hay nada configurado, la pantalla queda como la lista de
+  /// locales de siempre.
+  Map<String, dynamic> serviceHome = const <String, dynamic>{};
+  String? serviceTag;
+
+  Future<void> _loadServiceHome() async {
+    final categoryKey = widget.category['category_key']?.toString().trim();
+    if (categoryKey == null || categoryKey.isEmpty) return;
+    try {
+      final data = await widget.service.marketplaceServiceHomeV1(
+        categoryKey: categoryKey,
+        zoneId: widget.zoneId,
+      );
+      if (!mounted) return;
+      setState(() => serviceHome = data);
+    } catch (_) {
+      // Sin inicio propio: se ve la lista de locales como antes.
+    }
   }
 
   String sort = 'recommended';
@@ -2244,19 +2334,64 @@ class _DeliveryCategoryPageV2State extends State<_DeliveryCategoryPageV2> {
                     .map((product) => product['merchant_id']?.toString())
                     .whereType<String>()
                     .toSet();
-          final merchants = selectedTag == null
-              ? baseMerchants
-              : baseMerchants
-                    .where(
-                      (merchant) => taggedMerchantIds.contains(
-                        merchant['id']?.toString(),
-                      ),
-                    )
-                    .toList();
+          final merchants = marketFilterMerchantsByTag(
+            selectedTag == null
+                ? baseMerchants
+                : baseMerchants
+                      .where(
+                        (merchant) => taggedMerchantIds.contains(
+                          merchant['id']?.toString(),
+                        ),
+                      )
+                      .toList(),
+            serviceTag,
+          );
+          final homeBanners = _dRows(serviceHome['banners']);
+          final homeCategories = _dRows(serviceHome['categories']);
+          final homeSections = _dRows(serviceHome['sections']);
+          final homeMerchants = _dRows(serviceHome['merchants']);
+          final homeProducts = _dRows(serviceHome['featured_products']);
+          final preferenceTags = serviceHome['preference_tags'] is List
+              ? (serviceHome['preference_tags'] as List)
+                    .map((e) => e.toString().toLowerCase())
+                    .toSet()
+              : <String>{};
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
             children: [
+              MarketServiceHomeHeader(
+                showSearch:
+                    serviceHome['enabled'] == true &&
+                    (homeBanners.isNotEmpty ||
+                        homeCategories.isNotEmpty ||
+                        homeSections.isNotEmpty),
+                searchHint: marketServiceSearchHint(
+                  widget.category['category_key']?.toString(),
+                  widget.category['name']?.toString(),
+                ),
+                banners: homeBanners,
+                categories: homeCategories,
+                selectedTag: serviceTag,
+                onTag: (tag) => setState(() => serviceTag = tag),
+                searchMerchants: homeMerchants.isNotEmpty
+                    ? homeMerchants
+                    : baseMerchants,
+                searchProducts: homeProducts.isNotEmpty
+                    ? homeProducts
+                    : baseProducts,
+                onMerchant: widget.onMerchant,
+                onProduct: widget.onProduct,
+              ),
+              ..._dHomeSectionWidgets(
+                sections: homeSections,
+                merchants: homeMerchants,
+                products: homeProducts,
+                preferenceTags: preferenceTags,
+                onMerchant: widget.onMerchant,
+                onProduct: widget.onProduct,
+              ),
+              const SizedBox(height: 14),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -4020,6 +4155,8 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
   Map<String, dynamic> merchantDetail = <String, dynamic>{};
   Map<String, dynamic> selectedCheckoutAddress = <String, dynamic>{};
   String? billingProfileId;
+  // Prueba real de Veripagos (cuentas de Prueba en zonas con el interruptor).
+  bool realQrTest = false;
 
   // Se guardan al abrir: el carrito se vacía al confirmar y `items.first` fallaría.
   late final String _merchantId = widget.items.first.merchantId;
@@ -4035,6 +4172,15 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
       );
     }
     _loadBillingAndQuote();
+    _loadRealQrTest();
+  }
+
+  Future<void> _loadRealQrTest() async {
+    if (widget.home['channel']?.toString() != 'preview') return;
+    final on = await widget.service.marketplaceVeripagosRealTestEnabled(
+      zoneId: zone['id']?.toString(),
+    );
+    if (mounted && on != realQrTest) setState(() => realQrTest = on);
   }
 
   @override
@@ -4525,10 +4671,14 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
                       label:
                           zone['country_code']?.toString().toUpperCase() == 'BO'
                           ? 'QR'
+                          : realQrTest
+                          ? 'QR Veripagos'
                           : 'Transferencia',
                       subtitle:
                           zone['country_code']?.toString().toUpperCase() == 'BO'
                           ? 'Pago automático con QR'
+                          : realQrTest
+                          ? 'Prueba real · 1 Bs'
                           : 'Al local · Banco',
                       icon: Icons.qr_code_2_rounded,
                       selected: paymentMethod == 'transfer',

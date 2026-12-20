@@ -3778,6 +3778,40 @@ class ExpressService {
         : <String, dynamic>{};
   }
 
+  /// Inicio propio de un servicio (`restaurants`, `markets`): banners,
+  /// categorías con foto, secciones, locales y productos de ese servicio.
+  Future<Map<String, dynamic>> marketplaceServiceHomeV1({
+    required String categoryKey,
+    String? zoneId,
+  }) async {
+    final row = await supabase.rpc(
+      'marketplace_service_home_v1',
+      params: {
+        'p_category_key': categoryKey,
+        'p_channel': runtimeChannel,
+        'p_zone_id': zoneId,
+      },
+    );
+    final result = row is Map
+        ? Map<String, dynamic>.from(row)
+        : <String, dynamic>{};
+    final resolvedZone = result['zone_id']?.toString() ?? zoneId;
+    if (result['enabled'] == true && resolvedZone != null) {
+      try {
+        final extras = await supabase.rpc(
+          'marketplace_delivery_extras_v2',
+          params: {'p_zone_id': resolvedZone, 'p_channel': runtimeChannel},
+        );
+        if (extras is Map) {
+          result['preference_tags'] = extras['preference_tags'];
+        }
+      } catch (_) {
+        // Sin preferencias: las secciones «preferences» quedan vacías.
+      }
+    }
+    return result;
+  }
+
   Future<Map<String, dynamic>> marketplaceMerchantDetailV2(
     String merchantId,
   ) async {
