@@ -31,6 +31,7 @@ Map<String, dynamic> product(
   'sold_count': sold,
   'category_id': categoryId,
   'currency_code': 'BOB',
+  'image_url': 'https://example.com/producto.png',
 };
 
 void main() {
@@ -351,6 +352,31 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('1 resultado'), findsOneWidget);
+    });
+
+    testWidgets('las fotos de producto usan BoxFit.contain', (tester) async {
+      tester.view.physicalSize = const Size(900, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(harness());
+      final imgs = tester
+          .widgetList<Image>(find.byType(Image))
+          .where(
+            (i) =>
+                i.image is NetworkImage &&
+                (i.image as NetworkImage).url.contains('producto.png'),
+          )
+          .toList();
+      expect(imgs, isNotEmpty);
+      for (final i in imgs) {
+        expect(i.fit, BoxFit.contain);
+        expect(i.alignment, Alignment.center);
+      }
+      // La tarjeta de la portada del Market comparte el mismo ajuste.
+      final v2 = File('lib/express_delivery_v2_page.dart').readAsStringSync();
+      final hero = v2.substring(v2.indexOf('class _NetworkHero'));
+      expect(hero.substring(0, 1200), contains('BoxFit.contain'));
+      expect(hero.substring(0, 1200), isNot(contains('BoxFit.cover')));
     });
 
     testWidgets('la fila horizontal se limita a 12 productos', (tester) async {

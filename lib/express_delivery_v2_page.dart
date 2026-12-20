@@ -8985,13 +8985,20 @@ class _NetworkHero extends StatelessWidget {
     return SizedBox(
       height: height,
       width: double.infinity,
-      child: Image.network(
-        value,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => Container(
-          color: _dSoftBlue(context),
-          alignment: Alignment.center,
-          child: Icon(icon, color: _dBlue, size: 42),
+      child: ColoredBox(
+        color: const Color(0xFFF4F6FA),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Image.network(
+            value,
+            fit: BoxFit.contain,
+            alignment: Alignment.center,
+            errorBuilder: (_, __, ___) => Container(
+              color: _dSoftBlue(context),
+              alignment: Alignment.center,
+              child: Icon(icon, color: _dBlue, size: 42),
+            ),
+          ),
         ),
       ),
     );
