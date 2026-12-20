@@ -77,14 +77,23 @@ class _MerchantPasswordDialogState extends State<MerchantPasswordDialog> {
     try {
       await widget.onSave(_password.text);
       if (mounted) Navigator.of(context).pop(true);
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() {
           _busy = false;
-          _error = 'No se pudo cambiar la contraseña. Inténtalo de nuevo.';
+          _error = e is AuthException && e.message.isNotEmpty
+              ? e.message
+              : 'No se pudo cambiar la contraseña. Inténtalo de nuevo.';
         });
       }
     }
+  }
+
+  Future<void> _signOut() async {
+    try {
+      await supabase.auth.signOut(scope: SignOutScope.local);
+    } catch (_) {}
+    if (mounted) Navigator.of(context).pop(false);
   }
 
   @override
@@ -131,6 +140,11 @@ class _MerchantPasswordDialogState extends State<MerchantPasswordDialog> {
         TextButton(
           onPressed: _busy ? null : () => Navigator.of(context).pop(false),
           child: const Text('Cancelar'),
+        ),
+      if (widget.recovery)
+        TextButton(
+          onPressed: _busy ? null : _signOut,
+          child: const Text('Cerrar sesión'),
         ),
       FilledButton(
         onPressed: _busy ? null : _save,
