@@ -767,6 +767,9 @@ class MarketplaceMerchantOrderPage extends StatefulWidget {
   /// Solo para capturas/pruebas: respuesta de `marketplace_order_settlement_view`.
   final Map<String, dynamic>? debugSettlement;
 
+  /// Solo para capturas/pruebas: respuesta de `marketplace_order_release_state_v1`.
+  final Map<String, dynamic>? debugRelease;
+
   const MarketplaceMerchantOrderPage({
     super.key,
     required this.service,
@@ -777,6 +780,7 @@ class MarketplaceMerchantOrderPage extends StatefulWidget {
     this.debugDetail,
     this.debugPayments,
     this.debugSettlement,
+    this.debugRelease,
   });
 
   @override
@@ -795,6 +799,9 @@ class _MarketplaceMerchantOrderPageState
 
   /// Cuenta con el local (comisión Express). Vacío = pedido con las reglas anteriores.
   Map<String, dynamic> _settlement = const {};
+
+  /// «Liberar pedido» (interruptor por alcance). Vacío = todo como antes.
+  Map<String, dynamic> _release = const {};
 
   bool get _payOn => _pay['feature_enabled'] == true;
   List<Map<String, dynamic>> _payList(String key) => _pay[key] is List
@@ -823,6 +830,12 @@ class _MarketplaceMerchantOrderPageState
     } else if (widget.debugDetail == null) {
       _settlement =
           await widget.service.marketplaceOrderSettlementView(widget.orderId);
+    }
+    if (widget.debugRelease != null) {
+      _release = widget.debugRelease!;
+    } else if (widget.debugDetail == null) {
+      _release =
+          await widget.service.marketplaceOrderReleaseState(widget.orderId);
     }
     return detail;
   }
@@ -1247,6 +1260,93 @@ class _MarketplaceMerchantOrderPageState
     });
   }
 
+  static const String _cashWarning =
+      ' Úsalo solo si el cliente no transfirió o si ya le devolviste la '
+      'transferencia: el repartidor le cobrará el total en efectivo.';
+
+  bool _dialogOpen = false;
+
+  Future<bool> _confirmRelease(String title, String body) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Confirmar'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  /// [mode]: `paid_driver` o `cash`.
+  Future<void> _releaseOrder(String mode) async {
+    if (busy || _dialogOpen) return;
+    _dialogOpen = true;
+    try {
+      await _releaseOrderConfirmed(mode);
+    } finally {
+      _dialogOpen = false;
+    }
+  }
+
+  Future<void> _releaseOrderConfirmed(String mode) async {
+    final cur = _release['currency']?.toString() ?? 'CLP';
+    final owes = _merchantNumber(_release['owes_driver_amount']);
+    final cashFromTransfer = mode == 'cash' && _release['collector'] == 'merchant';
+    final sure = await _confirmRelease(
+      'Liberar pedido',
+      mode == 'paid_driver'
+          ? (owes > 0
+              ? '¿Ya le pagaste el envío al repartidor (${settlementMoney(owes, cur)})? '
+                  'Al confirmar, el repartidor podrá retirar el pedido.'
+              : 'Al confirmar, el repartidor podrá retirar el pedido.')
+          : (cashFromTransfer
+              ? 'El pedido pasará a efectivo: el repartidor te paga la comida y '
+                  'cobra el total al cliente.$_cashWarning ¿Liberar el pedido?'
+              : 'El repartidor te paga la comida y cobra el total al cliente. '
+                  '¿Liberar el pedido?'),
+    );
+    if (!sure || !mounted) return;
+    await _action(() async {
+      await widget.service
+          .marketplaceMerchantReleaseOrder(orderId: widget.orderId, mode: mode);
+    });
+  }
+
+  Future<void> _changePayment(String method) async {
+    if (busy || _dialogOpen) return;
+    _dialogOpen = true;
+    try {
+      await _changePaymentConfirmed(method);
+    } finally {
+      _dialogOpen = false;
+    }
+  }
+
+  Future<void> _changePaymentConfirmed(String method) async {
+    final toCash = method == 'cash';
+    final sure = await _confirmRelease(
+      toCash ? 'Cambiar a efectivo' : 'Cambiar a transferencia',
+      toCash
+          ? 'El cliente pagará en efectivo al repartidor. Tendrás que liberar el pedido de nuevo.$_cashWarning'
+          : 'El cliente pagará por transferencia al local. Tendrás que liberar el pedido de nuevo.',
+    );
+    if (!sure || !mounted) return;
+    await _action(() async {
+      await widget.service.marketplaceMerchantChangePayment(
+          orderId: widget.orderId, method: method);
+    });
+  }
+
   Future<void> _settle(
     String balanceKey,
     String label,
@@ -1511,6 +1611,10 @@ class _MarketplaceMerchantOrderPageState
             _merchantNumber(financials['driver_owes_merchant']) > 0;
 
         final settlementOn = _settlement['applies'] == true;
+        // Con la liberación activa solo se oculta el botón viejo si aún se puede
+        // liberar; un pedido ya retirado sin liberar conserva «Ya le pagué».
+        final releaseOn = _release['applies'] == true &&
+            (_release['can_release'] == true || _release['released'] == true);
         final settlementCard = settlementOn
             ? MerchantSettlementCard(
                 view: _settlement,
@@ -1520,7 +1624,18 @@ class _MarketplaceMerchantOrderPageState
                           'Repartidor → comercio',
                         )
                     : null,
-                onPaidDriver: owesDriver && !busy ? _markDriverPaid : null,
+                onPaidDriver:
+                    owesDriver && !busy && !releaseOn ? _markDriverPaid : null,
+              )
+            : null;
+        final releaseCard = releaseOn
+            ? MerchantReleaseCard(
+                state: _release,
+                busy: busy,
+                onPaidDriver: () => _releaseOrder('paid_driver'),
+                onCash: () => _releaseOrder('cash'),
+                onRelease: () => _releaseOrder('cash'),
+                onChangePayment: _changePayment,
               )
             : null;
 
@@ -1557,7 +1672,7 @@ class _MarketplaceMerchantOrderPageState
               primary: true,
               onPressed: busy ? null : () => _setStatus('ready'),
             ),
-          if (owesDriver && !settlementOn)
+          if (owesDriver && !settlementOn && !releaseOn)
             _actionButton(
               label: 'Confirmar pago al repartidor',
               icon: Icons.payments_outlined,
@@ -1907,6 +2022,10 @@ class _MarketplaceMerchantOrderPageState
                         if (settlementCard != null) ...[
                           const SizedBox(height: 12),
                           settlementCard,
+                        ],
+                        if (releaseCard != null) ...[
+                          const SizedBox(height: 12),
+                          releaseCard,
                         ],
                         const SizedBox(height: 12),
                         statusCard,

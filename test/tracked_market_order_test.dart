@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:expressdelivery/tracked_market_order.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   test('una entrega de pedido de restaurante no es envío activo de taxi', () {
@@ -32,14 +33,40 @@ void main() {
   test('persistencia y restauración del seguimiento del pedido', () {
     final page = File('lib/express_delivery_v2_page.dart').readAsStringSync();
     final shell = File('lib/connected_experience.dart').readAsStringSync();
-    expect(page, contains('saveTrackedMarketOrder(widget.orderId)'));
+    expect(page, contains('saveTrackedMarketOrder('));
     expect(page, contains('clearTrackedMarketOrder(onlyIfOrderId: widget.orderId)'));
     expect(page, contains('marketOrderStatusIsDone'));
     expect(page, contains('restoreOrderId'));
-    expect(shell, contains('restorableTrackedMarketOrder(widget.service)'));
+    expect(shell, contains('restorableTrackedMarketOrderInfo(widget.service)'));
     expect(shell, contains("selectedHomeModule = 'market'"));
     expect(marketOrderStatusIsDone('delivered'), isTrue);
     expect(marketOrderStatusIsDone('cancelled'), isTrue);
     expect(marketOrderStatusIsDone('preparing'), isFalse);
+  });
+
+  test('categoría del local del pedido rastreado', () {
+    expect(
+      marketOrderCategoryKey({'order': {'status': 'x', 'category_key': 'markets'}}),
+      'markets',
+    );
+    expect(
+      marketOrderCategoryKey({'order': {'status': 'x'}, 'merchant': {'category_key': 'restaurants'}}),
+      'restaurants',
+    );
+    expect(marketOrderCategoryKey({'order': {'status': 'x'}}), isNull);
+  });
+
+  test('la categoría se guarda con el pedido y se conserva solo para el mismo', () async {
+    SharedPreferences.setMockInitialValues({});
+    await saveTrackedMarketOrder('o1', categoryKey: 'markets');
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getString(trackedMarketOrderCategoryKey), 'markets');
+    await saveTrackedMarketOrder('o1');
+    expect(prefs.getString(trackedMarketOrderCategoryKey), 'markets');
+    await saveTrackedMarketOrder('o2');
+    expect(prefs.getString(trackedMarketOrderCategoryKey), isNull);
+    await saveTrackedMarketOrder('o3', categoryKey: 'markets');
+    await clearTrackedMarketOrder();
+    expect(prefs.getString(trackedMarketOrderCategoryKey), isNull);
   });
 }

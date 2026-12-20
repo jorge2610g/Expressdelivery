@@ -1193,6 +1193,11 @@ class PassengerMapHome extends StatefulWidget {
   final ValueChanged<bool>? onFlowStateChanged;
   final ValueChanged<bool>? onTripNavigationLockChanged;
 
+  /// Botón extra arriba a la derecha (p. ej. «Mi cuenta» de la barra de
+  /// servicios). Nunca se superpone al banner superior: si hay banner va
+  /// debajo de él, alineado a la derecha.
+  final Widget? topRightAction;
+
   const PassengerMapHome({
     super.key,
     required this.service,
@@ -1221,6 +1226,7 @@ class PassengerMapHome extends StatefulWidget {
     required this.onSafety,
     this.onFlowStateChanged,
     this.onTripNavigationLockChanged,
+    this.topRightAction,
   });
 
   @override
@@ -7865,6 +7871,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     ),
                   ),
                 ),
+              if (homeTopBanner && widget.topRightAction != null)
+                Positioned(
+                  top: _homeHasBanner
+                      ? _homeBannerBottom + 4
+                      : MediaQuery.paddingOf(context).top + 10,
+                  right: 14,
+                  child: widget.topRightAction!,
+                ),
               if (homeTopBanner && !_homeHasBanner)
                 Positioned(
                   top: 0,
@@ -7924,6 +7938,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                             : () => _locate(resetPickupToGps: true),
                         busy: (locating || routing) && data?.activeTrip == null,
                       ),
+                      if (widget.topRightAction != null) ...[
+                        const SizedBox(width: 8),
+                        widget.topRightAction!,
+                      ],
                     ],
                   ),
                 ),
@@ -13727,24 +13745,26 @@ class _DriverMapHomeState extends State<DriverMapHome>
     setState(() => restaurantSteps.add('${d['id']}:$step'));
   }
 
-  Future<void> _restaurantPickedUp(Map<String, dynamic> delivery) async {
+  /// Devuelve `true` solo si el servidor aceptó el retiro.
+  Future<bool> _restaurantPickedUp(Map<String, dynamic> delivery) async {
     final id = delivery['id'].toString();
     try {
       await widget.service.advanceDelivery(id, 'picked_up');
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) return false;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(friendlyActionError('No se pudo avanzar', e))),
       );
-      return;
+      return false;
     }
     // Al recoger ya sale hacia el cliente: el cliente ve «En camino».
     try {
       await widget.service.advanceDelivery(id, 'in_transit');
     } catch (_) {}
-    if (!mounted) return;
+    if (!mounted) return true;
     _refreshDriverHome();
     widget.onChanged();
+    return true;
   }
 
   /// Se llama cuando el servidor ya confirmó la entrega con el código del
@@ -17211,7 +17231,7 @@ class _DriverBottomPanel extends StatelessWidget {
   final ValueChanged<Map<String, dynamic>> onAdvanceDelivery;
   final int Function(Map<String, dynamic>)? restaurantStepOf;
   final void Function(Map<String, dynamic>, String)? onRestaurantStep;
-  final Future<void> Function(Map<String, dynamic>)? onRestaurantPickedUp;
+  final Future<bool> Function(Map<String, dynamic>)? onRestaurantPickedUp;
   final Future<void> Function(Map<String, dynamic>)? onRestaurantDelivered;
   final ValueChanged<Map<String, dynamic>> onCancelTrip;
   final ValueChanged<Map<String, dynamic>> onCancelDelivery;
@@ -28006,7 +28026,7 @@ class _DriverOrderTripCard extends StatefulWidget {
   final VoidCallback onChat;
   final VoidCallback onArrivedLocal;
   final VoidCallback onArrivedCustomer;
-  final Future<void> Function() onPickedUp;
+  final Future<bool> Function() onPickedUp;
   final Future<void> Function() onDelivered;
   final VoidCallback? onCancel;
 
@@ -28035,6 +28055,10 @@ class _DriverOrderTripCard extends StatefulWidget {
 class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
   Map<String, dynamic> _info = const {};
   Map<String, dynamic> _settlement = const {};
+
+  /// «El local libera el pedido» (interruptor por alcance). Vacío = como antes.
+  Map<String, dynamic> _release = const {};
+  RealtimeChannel? _liveChannel;
   Timer? _poll;
   bool _busy = false;
 
@@ -28043,24 +28067,58 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
     super.initState();
     _load();
     _poll = Timer.periodic(const Duration(seconds: 10), (_) => _load());
+    final orderId = widget.delivery['marketplace_order_id']?.toString();
+    if (orderId != null && orderId.isNotEmpty) {
+      // Aviso en vivo: cuando el local libera, se habilita el botón de recogido.
+      _liveChannel = supabase
+          .channel('driver-market-order-$orderId-${identityHashCode(this)}')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'marketplace_order_live',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'order_id',
+              value: orderId,
+            ),
+            callback: (_) {
+              if (mounted) unawaited(_load());
+            },
+          )
+          .subscribe();
+    }
   }
 
   @override
   void dispose() {
     _poll?.cancel();
+    final channel = _liveChannel;
+    if (channel != null) unawaited(supabase.removeChannel(channel));
     super.dispose();
   }
 
+  int _loadGen = 0;
+
   Future<void> _load() async {
-    final id = widget.delivery['id'].toString();
-    final info = await widget.service.restaurantOrderInfo([id]);
-    final settle = await widget.service.marketplaceOrderSettlementView(
-        widget.delivery['marketplace_order_id'].toString());
-    if (!mounted) return;
-    setState(() {
-      _info = info[id] ?? _info;
-      _settlement = settle;
-    });
+    final gen = ++_loadGen;
+    try {
+      final id = widget.delivery['id'].toString();
+      final info = await widget.service.restaurantOrderInfo([id]);
+      final orderId = widget.delivery['marketplace_order_id'].toString();
+      final settle =
+          await widget.service.marketplaceOrderSettlementView(orderId);
+      final release =
+          await widget.service.marketplaceOrderReleaseState(orderId);
+      // Una respuesta vieja no pisa a una más reciente.
+      if (!mounted || gen != _loadGen) return;
+      setState(() {
+        _info = info[id] ?? _info;
+        _settlement = settle;
+        _release = release;
+      });
+    } catch (_) {
+      // Se conserva lo último que se mostró; el sondeo reintenta.
+    }
   }
 
   /// Llamar al cliente con la misma llamada del taxi (internet con plan B de
@@ -28126,6 +28184,9 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
     final merchantNum = asDouble(payMerchant) ?? 0;
     final expressDue = cash ? math.max(0.0, totalNum - merchantNum - earn) : 0.0;
     final atLocal = step <= 2;
+    // Con el interruptor encendido, el local debe liberar el pedido antes del retiro.
+    final waitingRelease =
+        _release['applies'] == true && _release['released'] != true;
     final items = _info['items'] is List
         ? (_info['items'] as List).whereType<Map>().toList()
         : <Map>[];
@@ -28138,6 +28199,7 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
     };
     final primaryLabel = switch (step) {
       1 => 'Llegué al local',
+      2 when waitingRelease => 'Esperando al local',
       2 => cash
           ? 'Pedido recogido · pagué ${_rideMoney(payMerchant, currency)}'
           : merchantPays
@@ -28148,17 +28210,20 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
           ? 'Entregar pedido · cobré ${_rideMoney(total, currency)}'
           : 'Entregar pedido',
     };
-    final VoidCallback onPrimary = switch (step) {
+    final VoidCallback? onPrimary = switch (step) {
       1 => widget.onArrivedLocal,
+      2 when waitingRelease => null,
       2 => () => _run(() async {
             // Pregunta antes de retirar para no hacerlo por error.
             final sure = await confirmRestaurantOrderStep(context,
                 orderLabel: restaurantOrderLabel(d), pickup: true);
             if (!sure || !context.mounted) return;
-            if (cash || merchantPays) {
+            final pickedUp = await widget.onPickedUp();
+            // La confirmación se registra solo si el retiro funcionó (el
+            // servidor puede rechazarlo, p. ej. si el local no liberó).
+            if (pickedUp && (cash || merchantPays)) {
               await _settle(cash ? 'paid_merchant' : 'merchant_paid_me');
             }
-            await widget.onPickedUp();
           }),
       3 => widget.onArrivedCustomer,
       _ => () => _run(() async {
@@ -28191,6 +28256,13 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
       fontWeight: FontWeight.w700,
     );
     final cashNote = switch (step) {
+      2 when waitingRelease =>
+        'Esperando que el local libere el pedido. Se habilita solo cuando lo libere.',
+      2 when _release['applies'] == true &&
+          _release['release_mode'] == 'paid_driver' =>
+        'El local ya te pagó el envío. No cobres al cliente.',
+      2 when _release['applies'] == true && cash =>
+        'Cobra ${_rideMoney(total, currency)} en efectivo al cliente y paga ${_rideMoney(payMerchant, currency)} al local.',
       2 when cash =>
         'Pago en efectivo: al recoger pagas ${_rideMoney(payMerchant, currency)} al local y cobras ${_rideMoney(total, currency)} al cliente.',
       2 when merchantPays =>
