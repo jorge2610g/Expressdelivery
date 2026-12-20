@@ -1260,6 +1260,12 @@ class _MarketplaceMerchantOrderPageState
     });
   }
 
+  static const String _cashWarning =
+      ' Úsalo solo si el cliente no transfirió o si ya le devolviste la '
+      'transferencia: el repartidor le cobrará el total en efectivo.';
+
+  bool _dialogOpen = false;
+
   Future<bool> _confirmRelease(String title, String body) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -1283,6 +1289,16 @@ class _MarketplaceMerchantOrderPageState
 
   /// [mode]: `paid_driver` o `cash`.
   Future<void> _releaseOrder(String mode) async {
+    if (busy || _dialogOpen) return;
+    _dialogOpen = true;
+    try {
+      await _releaseOrderConfirmed(mode);
+    } finally {
+      _dialogOpen = false;
+    }
+  }
+
+  Future<void> _releaseOrderConfirmed(String mode) async {
     final cur = _release['currency']?.toString() ?? 'CLP';
     final owes = _merchantNumber(_release['owes_driver_amount']);
     final cashFromTransfer = mode == 'cash' && _release['collector'] == 'merchant';
@@ -1295,7 +1311,7 @@ class _MarketplaceMerchantOrderPageState
               : 'Al confirmar, el repartidor podrá retirar el pedido.')
           : (cashFromTransfer
               ? 'El pedido pasará a efectivo: el repartidor te paga la comida y '
-                  'cobra el total al cliente. ¿Liberar el pedido?'
+                  'cobra el total al cliente.$_cashWarning ¿Liberar el pedido?'
               : 'El repartidor te paga la comida y cobra el total al cliente. '
                   '¿Liberar el pedido?'),
     );
@@ -1307,11 +1323,21 @@ class _MarketplaceMerchantOrderPageState
   }
 
   Future<void> _changePayment(String method) async {
+    if (busy || _dialogOpen) return;
+    _dialogOpen = true;
+    try {
+      await _changePaymentConfirmed(method);
+    } finally {
+      _dialogOpen = false;
+    }
+  }
+
+  Future<void> _changePaymentConfirmed(String method) async {
     final toCash = method == 'cash';
     final sure = await _confirmRelease(
       toCash ? 'Cambiar a efectivo' : 'Cambiar a transferencia',
       toCash
-          ? 'El cliente pagará en efectivo al repartidor. Tendrás que liberar el pedido de nuevo.'
+          ? 'El cliente pagará en efectivo al repartidor. Tendrás que liberar el pedido de nuevo.$_cashWarning'
           : 'El cliente pagará por transferencia al local. Tendrás que liberar el pedido de nuevo.',
     );
     if (!sure || !mounted) return;
@@ -1585,7 +1611,10 @@ class _MarketplaceMerchantOrderPageState
             _merchantNumber(financials['driver_owes_merchant']) > 0;
 
         final settlementOn = _settlement['applies'] == true;
-        final releaseOn = _release['applies'] == true;
+        // Con la liberación activa solo se oculta el botón viejo si aún se puede
+        // liberar; un pedido ya retirado sin liberar conserva «Ya le pagué».
+        final releaseOn = _release['applies'] == true &&
+            (_release['can_release'] == true || _release['released'] == true);
         final settlementCard = settlementOn
             ? MerchantSettlementCard(
                 view: _settlement,

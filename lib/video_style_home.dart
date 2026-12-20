@@ -13734,24 +13734,26 @@ class _DriverMapHomeState extends State<DriverMapHome>
     setState(() => restaurantSteps.add('${d['id']}:$step'));
   }
 
-  Future<void> _restaurantPickedUp(Map<String, dynamic> delivery) async {
+  /// Devuelve `true` solo si el servidor aceptó el retiro.
+  Future<bool> _restaurantPickedUp(Map<String, dynamic> delivery) async {
     final id = delivery['id'].toString();
     try {
       await widget.service.advanceDelivery(id, 'picked_up');
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) return false;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(friendlyActionError('No se pudo avanzar', e))),
       );
-      return;
+      return false;
     }
     // Al recoger ya sale hacia el cliente: el cliente ve «En camino».
     try {
       await widget.service.advanceDelivery(id, 'in_transit');
     } catch (_) {}
-    if (!mounted) return;
+    if (!mounted) return true;
     _refreshDriverHome();
     widget.onChanged();
+    return true;
   }
 
   /// Se llama cuando el servidor ya confirmó la entrega con el código del
@@ -17218,7 +17220,7 @@ class _DriverBottomPanel extends StatelessWidget {
   final ValueChanged<Map<String, dynamic>> onAdvanceDelivery;
   final int Function(Map<String, dynamic>)? restaurantStepOf;
   final void Function(Map<String, dynamic>, String)? onRestaurantStep;
-  final Future<void> Function(Map<String, dynamic>)? onRestaurantPickedUp;
+  final Future<bool> Function(Map<String, dynamic>)? onRestaurantPickedUp;
   final Future<void> Function(Map<String, dynamic>)? onRestaurantDelivered;
   final ValueChanged<Map<String, dynamic>> onCancelTrip;
   final ValueChanged<Map<String, dynamic>> onCancelDelivery;
@@ -28013,7 +28015,7 @@ class _DriverOrderTripCard extends StatefulWidget {
   final VoidCallback onChat;
   final VoidCallback onArrivedLocal;
   final VoidCallback onArrivedCustomer;
-  final Future<void> Function() onPickedUp;
+  final Future<bool> Function() onPickedUp;
   final Future<void> Function() onDelivered;
   final VoidCallback? onCancel;
 
@@ -28058,7 +28060,7 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
     if (orderId != null && orderId.isNotEmpty) {
       // Aviso en vivo: cuando el local libera, se habilita el botón de recogido.
       _liveChannel = supabase
-          .channel('driver-market-order-$orderId')
+          .channel('driver-market-order-$orderId-${identityHashCode(this)}')
           .onPostgresChanges(
             event: PostgresChangeEvent.all,
             schema: 'public',
@@ -28084,18 +28086,28 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
     super.dispose();
   }
 
+  int _loadGen = 0;
+
   Future<void> _load() async {
-    final id = widget.delivery['id'].toString();
-    final info = await widget.service.restaurantOrderInfo([id]);
-    final orderId = widget.delivery['marketplace_order_id'].toString();
-    final settle = await widget.service.marketplaceOrderSettlementView(orderId);
-    final release = await widget.service.marketplaceOrderReleaseState(orderId);
-    if (!mounted) return;
-    setState(() {
-      _info = info[id] ?? _info;
-      _settlement = settle;
-      _release = release;
-    });
+    final gen = ++_loadGen;
+    try {
+      final id = widget.delivery['id'].toString();
+      final info = await widget.service.restaurantOrderInfo([id]);
+      final orderId = widget.delivery['marketplace_order_id'].toString();
+      final settle =
+          await widget.service.marketplaceOrderSettlementView(orderId);
+      final release =
+          await widget.service.marketplaceOrderReleaseState(orderId);
+      // Una respuesta vieja no pisa a una más reciente.
+      if (!mounted || gen != _loadGen) return;
+      setState(() {
+        _info = info[id] ?? _info;
+        _settlement = settle;
+        _release = release;
+      });
+    } catch (_) {
+      // Se conserva lo último que se mostró; el sondeo reintenta.
+    }
   }
 
   /// Llamar al cliente con la misma llamada del taxi (internet con plan B de
@@ -28176,7 +28188,7 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
     };
     final primaryLabel = switch (step) {
       1 => 'Llegué al local',
-      2 when waitingRelease => 'Esperando que el local libere el pedido',
+      2 when waitingRelease => 'Esperando al local',
       2 => cash
           ? 'Pedido recogido · pagué ${_rideMoney(payMerchant, currency)}'
           : merchantPays
@@ -28195,10 +28207,12 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
             final sure = await confirmRestaurantOrderStep(context,
                 orderLabel: restaurantOrderLabel(d), pickup: true);
             if (!sure || !context.mounted) return;
-            if (cash || merchantPays) {
+            final pickedUp = await widget.onPickedUp();
+            // La confirmación se registra solo si el retiro funcionó (el
+            // servidor puede rechazarlo, p. ej. si el local no liberó).
+            if (pickedUp && (cash || merchantPays)) {
               await _settle(cash ? 'paid_merchant' : 'merchant_paid_me');
             }
-            await widget.onPickedUp();
           }),
       3 => widget.onArrivedCustomer,
       _ => () => _run(() async {

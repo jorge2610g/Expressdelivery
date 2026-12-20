@@ -109,7 +109,7 @@ begin
     end if;
   end if;
   if v_released is null and public.marketplace_pickup_release_applies(v_order_id) then
-    raise exception 'El local todavía no libera el pedido. Pídele que lo libere en su panel.';
+    raise exception 'El local todavía no libera el pedido: debe liberarlo desde su panel antes del retiro.';
   end if;
   return new;
 end $$;
@@ -243,6 +243,9 @@ begin
   where id = p_order_id;
 
   perform public.marketplace_release_recalc_financials(p_order_id);
+
+  -- Las confirmaciones del repartidor quedan desfasadas con el cobrador nuevo.
+  delete from public.marketplace_order_driver_checks where order_id = p_order_id;
 
   -- Entrega ya creada: método de pago y texto para el repartidor.
   select * into o from public.marketplace_orders where id = p_order_id;

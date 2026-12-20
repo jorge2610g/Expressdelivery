@@ -40,7 +40,7 @@ void main() {
     expect(mig, contains('before update of status on public.delivery_requests'));
     expect(mig, contains('before update of status on public.marketplace_orders'));
     expect(mig, contains("new.status = 'picked_up'"));
-    expect(mig, contains('El local todavía no libera el pedido. Pídele que lo libere en su panel.'));
+    expect(mig, contains('El local todavía no libera el pedido: debe liberarlo desde su panel antes del retiro.'));
     expect(mig, isNot(contains('create or replace function public.advance_delivery')));
   });
 
@@ -70,6 +70,7 @@ void main() {
     expect(mig, contains('released_at = null, released_by = null, release_mode = null'));
     expect(mig, contains('marketplace_release_recalc_financials'));
     expect(mig, contains('update public.delivery_requests'));
+    expect(mig, contains('delete from public.marketplace_order_driver_checks where order_id = p_order_id'));
     expect(mig, contains('marketplace_settlement_amount_text'));
   });
 
@@ -98,6 +99,16 @@ void main() {
     expect(page, contains('if (owesDriver && !settlementOn && !releaseOn)'));
     final home = File('lib/video_style_home.dart').readAsStringSync();
     expect(home, contains('Esperando que el local libere el pedido'));
+    expect(home, contains("2 when waitingRelease => 'Esperando al local'"));
+    expect(home, contains('final pickedUp = await widget.onPickedUp();'));
+    expect(home, contains('if (pickedUp && (cash || merchantPays))'));
+    expect(home, contains('identityHashCode(this)'));
+    expect(home, contains('gen != _loadGen'));
+    expect(page, contains('_dialogOpen'));
+    expect(page, contains('Úsalo solo si el cliente no transfirió'));
+    expect(page, contains("_release['can_release'] == true"));
+    expect(cards, contains("method == 'transfer'"));
+    expect(cards, contains('!released && !canRelease'));
     expect(home, contains('2 when waitingRelease => null'));
     expect(home, contains("table: 'marketplace_order_live'"));
   });

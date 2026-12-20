@@ -194,6 +194,8 @@ class MerchantReleaseCard extends StatelessWidget {
     final canRelease = state['can_release'] == true;
     final canChange = state['can_change_payment'] == true;
     final method = state['payment_method']?.toString();
+    // Ya no se puede liberar (p. ej. el pedido ya fue retirado): sin tarjeta.
+    if (!released && !canRelease) return const SizedBox.shrink();
     return Container(
       key: const ValueKey('merchant-release-card'),
       width: double.infinity,
@@ -229,13 +231,15 @@ class MerchantReleaseCard extends StatelessWidget {
                     ? 'Ya le pagué el envío (${settlementMoney(owes, currency)})'
                     : 'Liberar pedido'),
               ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                key: const ValueKey('release-cash'),
-                onPressed: busy ? null : onCash,
-                icon: const Icon(Icons.attach_money_rounded),
-                label: const Text('El cliente paga en efectivo'),
-              ),
+              if (method == 'transfer') ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  key: const ValueKey('release-cash'),
+                  onPressed: busy ? null : onCash,
+                  icon: const Icon(Icons.attach_money_rounded),
+                  label: const Text('El cliente paga en efectivo'),
+                ),
+              ],
             ] else
               FilledButton.icon(
                 key: const ValueKey('release-order'),
