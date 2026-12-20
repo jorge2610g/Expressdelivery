@@ -51,6 +51,16 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('mode-passenger')));
     await tester.pump();
     expect(passenger, 1);
+    // Doble toque: la guarda evita repetir el callback.
+    await tester.tap(find.byKey(const ValueKey('mode-passenger')));
+    await tester.pump();
+    expect(passenger, 1);
+    await tester.pumpWidget(MaterialApp(
+      home: ModeChooserPage(
+        onPassenger: () => passenger++,
+        onDriver: () async => driver++,
+      ),
+    ));
     await tester.tap(find.byKey(const ValueKey('mode-driver')));
     await tester.pump();
     expect(driver, 1);

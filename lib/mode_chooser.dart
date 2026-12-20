@@ -40,6 +40,12 @@ class ModeChooserPage extends StatefulWidget {
 class _ModeChooserPageState extends State<ModeChooserPage> {
   bool _busy = false;
 
+  void _passenger() {
+    if (_busy) return;
+    setState(() => _busy = true);
+    widget.onPassenger();
+  }
+
   Future<void> _driver() async {
     if (_busy) return;
     setState(() => _busy = true);
@@ -80,7 +86,7 @@ class _ModeChooserPageState extends State<ModeChooserPage> {
                       current: widget.currentMode == 'passenger',
                       color: ExpressColors.blue,
                       ink: ExpressColors.blueInk,
-                      onTap: _busy ? null : widget.onPassenger,
+                      onTap: _busy ? null : _passenger,
                     ),
                     const SizedBox(height: ExpressSpace.lg),
                     _ModeCard(

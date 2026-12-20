@@ -69,6 +69,39 @@ class _ConnectedAppShellState extends State<ConnectedAppShell> {
     } catch (_) {}
   }
 
+  String get _localModeChosenKey => 'mode_chosen_v1_' + service.userId;
+
+  Future<bool> _hasLocalModeMark() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getBool(_localModeChosenKey) == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Marca local por usuario + parche del caché de cuenta, para que la pantalla
+  /// no se repita aunque el servidor tarde o falle al marcar.
+  Future<void> _setLocalModeMark() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_localModeChosenKey, true);
+      final raw = prefs.getString(_accountBootstrapCacheKey);
+      if (raw != null) {
+        final data = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+        final account = Map<String, dynamic>.from(data['account'] as Map);
+        account['mode_chosen_at'] = DateTime.now().toUtc().toIso8601String();
+        data['account'] = account;
+        await prefs.setString(_accountBootstrapCacheKey, jsonEncode(data));
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _recordModeChosen() async {
+    await _setLocalModeMark();
+    unawaited(service.markModeChosen());
+  }
+
   Future<Map<String, dynamic>?> _readCachedAccountBootstrap() async {
     try {
       await awaitAccountDeviceCacheReady();
@@ -310,12 +343,15 @@ class _ConnectedAppShellState extends State<ConnectedAppShell> {
     modeChoiceRequired = false;
     if (account != null) {
       try {
-        if (modeChooserCandidate(account)) {
+        if (modeChooserCandidate(account) && await _hasLocalModeMark()) {
+          // Marca local sin marca en el servidor: reintento en segundo plano.
+          unawaited(service.markModeChosen());
+        } else if (modeChooserCandidate(account)) {
           final profile = await service.myDriverProfile();
           if (shouldShowModeChooser(account, hasDriverProfile: profile != null)) {
             modeChoiceRequired = true;
           } else {
-            unawaited(service.markModeChosen());
+            unawaited(_recordModeChosen());
           }
         }
       } catch (_) {
@@ -348,6 +384,7 @@ class _ConnectedAppShellState extends State<ConnectedAppShell> {
   }
 
   void _retryBootstrap() {
+    startAsDriverRequest = false;
     setState(() {
       refresh++;
       bootstrapFuture = _bootstrap();
@@ -501,11 +538,12 @@ class _ConnectedAppShellState extends State<ConnectedAppShell> {
             snapshot.data!['account_status']?.toString() == 'active') {
           return ModeChooserPage(
             onPassenger: () {
-              unawaited(service.markModeChosen());
+              unawaited(_recordModeChosen());
               setState(() => modeChoiceRequired = false);
             },
             onDriver: () async {
-              await service.markModeChosen();
+              await _setLocalModeMark();
+              unawaited(service.markModeChosen());
               if (kIsWeb && !ExpressRuntimeChannel.webDriverModeAllowed) {
                 if (!mounted) return;
                 await Navigator.of(context).push(MaterialPageRoute<void>(
@@ -524,9 +562,12 @@ class _ConnectedAppShellState extends State<ConnectedAppShell> {
           );
         }
 
+        // Se consume una sola vez: ConnectedExperience lo lee en initState.
+        final startDriver = startAsDriverRequest;
+        startAsDriverRequest = false;
         return ConnectedExperience(
           onExit: widget.onExit,
-          startAsDriverRequest: startAsDriverRequest,
+          startAsDriverRequest: startDriver,
           initialMode: activeMode,
           startupProfile: identical(snapshot.data, _onlineProfile?.row)
               ? _onlineProfile
