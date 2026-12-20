@@ -8964,15 +8964,15 @@ class _NetworkHero extends StatelessWidget {
   final IconData icon;
   final double height;
 
-  /// true (por defecto): foto de producto completa y centrada. false: portada
-  /// o banner a pantalla completa (BoxFit.cover, sin padding ni fondo).
+  /// false (por defecto): la foto llena todo el recuadro (BoxFit.cover, sin
+  /// padding ni fondo). true: foto completa y centrada (solo si se pide).
   final bool contain;
 
   const _NetworkHero({
     required this.url,
     required this.icon,
     required this.height,
-    this.contain = true,
+    this.contain = false,
   });
 
   @override

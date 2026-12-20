@@ -354,7 +354,9 @@ void main() {
       expect(find.text('1 resultado'), findsOneWidget);
     });
 
-    testWidgets('las fotos de producto usan BoxFit.contain', (tester) async {
+    testWidgets('las fotos de producto llenan el recuadro (BoxFit.cover)', (
+      tester,
+    ) async {
       tester.view.physicalSize = const Size(900, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
@@ -369,8 +371,7 @@ void main() {
           .toList();
       expect(imgs, isNotEmpty);
       for (final i in imgs) {
-        expect(i.fit, BoxFit.contain);
-        expect(i.alignment, Alignment.center);
+        expect(i.fit, BoxFit.cover);
       }
       // La tarjeta de la portada del Market comparte el mismo ajuste.
       final v2 = File('lib/express_delivery_v2_page.dart').readAsStringSync();
@@ -382,12 +383,14 @@ void main() {
       }
 
       final hero = body('_NetworkHero');
-      expect(hero, contains('BoxFit.contain'));
-      expect(hero, contains('this.contain = true'));
-      expect(hero, contains('_dSurfaceAlt(context)'));
-      expect(hero, isNot(contains('0xFFF4F6FA')));
-      // Las portadas de comercio siguen en cover.
-      expect(body('_MerchantCoverHero'), contains('contain: false'));
+      expect(hero, contains('this.contain = false'));
+      expect(hero, contains('BoxFit.cover'));
+      // Ficha, tarjetas, filas y carrito ya no piden contain.
+      expect(v2, isNot(contains('contain: true')));
+      // Tarjeta del supermercado: la foto ocupa el alto libre, sin Spacer.
+      final market = File('lib/market_store_page.dart').readAsStringSync();
+      expect(market, isNot(contains('BoxFit.contain')));
+      expect(market, isNot(contains('const Spacer()')));
     });
 
     testWidgets('la fila horizontal se limita a 12 productos', (tester) async {
