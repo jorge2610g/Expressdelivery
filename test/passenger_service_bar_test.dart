@@ -8,6 +8,7 @@ Map<String, dynamic> _m(String key, {bool soon = false}) =>
     {'module_key': key, if (soon) 'coming_soon': true};
 
 void main() {
+  passengerAccountButtonContract();
   group('passengerServiceBarState', () {
     test('todo activo: inicial Viajes y nada en Muy pronto', () {
       final s = passengerServiceBarState(
@@ -180,5 +181,17 @@ void main() {
       expect(sql, contains('marketplace_product_detail_v2'));
       expect(sql, contains("''merchant_open_override'',m.open_override"));
     });
+  });
+}
+
+// El botón de cuenta abre Perfil directo (sin hoja «Mi cuenta»).
+void passengerAccountButtonContract() {
+  test('el botón de cuenta abre Perfil directamente', () {
+    final src = File('lib/connected_experience.dart').readAsStringSync();
+    expect(src, isNot(contains('_openAccountSheet')));
+    expect(src, isNot(contains("'Mi cuenta'")));
+    expect(src, contains('PassengerAccountButton(onPressed: _openProfile)'));
+    final hub = File('lib/express_account_pages.dart').readAsStringSync();
+    expect(hub, contains('Mis pedidos de comida y súper'));
   });
 }
