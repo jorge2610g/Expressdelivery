@@ -1481,6 +1481,16 @@ class ExpressService {
     }).eq('id', userId);
     _myUserMemory = null;
     _myUserMemoryAt = null;
+    await markModeChosen();
+  }
+
+  /// Marca que la persona ya eligió modo. Nunca bloquea: si falla, sigue.
+  Future<void> markModeChosen() async {
+    try {
+      await supabase.rpc('mark_mode_chosen_v1');
+      _myUserMemory = null;
+      _myUserMemoryAt = null;
+    } catch (_) {}
   }
 
   Future<Map<String, dynamic>?> myDriverProfile({

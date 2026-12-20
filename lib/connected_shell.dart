@@ -2,6 +2,7 @@ import 'startup_profile.dart';
 import 'core/supabase_client.dart';
 import 'dart:async';
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
 
 import 'package:flutter/material.dart';
 
@@ -10,9 +11,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'connected_experience.dart';
 import 'core/runtime_channel.dart';
+import 'driver_registration_web_portal.dart';
 import 'express_splash.dart';
 import 'location_service.dart';
 import 'map_provider.dart';
+import 'mode_chooser.dart';
 import 'phone_verification_page.dart';
 import 'services/express_service.dart';
 
@@ -37,6 +40,9 @@ class _ConnectedAppShellState extends State<ConnectedAppShell> {
   // Verificación por SMS (solo cuentas nuevas de Bolivia, si el servidor la pide).
   bool phoneVerificationRequired = false;
   String? phoneVerificationPhone;
+  // Usuario nuevo sin modo elegido: se muestra «¿Cómo quieres usar Express?».
+  bool modeChoiceRequired = false;
+  bool startAsDriverRequest = false;
 
   @override
   void initState() {
@@ -301,6 +307,22 @@ class _ConnectedAppShellState extends State<ConnectedAppShell> {
       phoneVerificationPhone = sms['phone']?.toString();
     }
 
+    modeChoiceRequired = false;
+    if (account != null) {
+      try {
+        if (modeChooserCandidate(account)) {
+          final profile = await service.myDriverProfile();
+          if (shouldShowModeChooser(account, hasDriverProfile: profile != null)) {
+            modeChoiceRequired = true;
+          } else {
+            unawaited(service.markModeChosen());
+          }
+        }
+      } catch (_) {
+        modeChoiceRequired = false; // sin red no se bloquea a nadie
+      }
+    }
+
     if (account != null &&
         account['account_status']?.toString() == 'active' &&
         account['active_mode']?.toString() != 'driver') {
@@ -475,8 +497,36 @@ class _ConnectedAppShellState extends State<ConnectedAppShell> {
           );
         }
 
+        if (modeChoiceRequired &&
+            snapshot.data!['account_status']?.toString() == 'active') {
+          return ModeChooserPage(
+            onPassenger: () {
+              unawaited(service.markModeChosen());
+              setState(() => modeChoiceRequired = false);
+            },
+            onDriver: () async {
+              await service.markModeChosen();
+              if (kIsWeb && !ExpressRuntimeChannel.webDriverModeAllowed) {
+                if (!mounted) return;
+                await Navigator.of(context).push(MaterialPageRoute<void>(
+                  builder: (_) => const ExpressDriverRegistrationWebPortal(),
+                ));
+                if (mounted) setState(() => modeChoiceRequired = false);
+                return;
+              }
+              if (mounted) {
+                setState(() {
+                  modeChoiceRequired = false;
+                  startAsDriverRequest = true;
+                });
+              }
+            },
+          );
+        }
+
         return ConnectedExperience(
           onExit: widget.onExit,
+          startAsDriverRequest: startAsDriverRequest,
           initialMode: activeMode,
           startupProfile: identical(snapshot.data, _onlineProfile?.row)
               ? _onlineProfile

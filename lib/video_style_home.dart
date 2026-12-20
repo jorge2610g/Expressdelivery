@@ -6496,7 +6496,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
               if (!kIsWeb || ExpressRuntimeChannel.webDriverModeAllowed)
               ListTile(
                 leading: const Icon(Icons.swap_horiz_rounded),
-                title: const Text('Cambiar a modo Conductor'),
+                title: const Text('Cambiar de modo'),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   widget.onSwitchMode();
@@ -14192,7 +14192,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
               ),
               ListTile(
                 leading: const Icon(Icons.swap_horiz_rounded),
-                title: const Text('Cambiar a modo Pasajero'),
+                title: const Text('Cambiar de modo'),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   widget.onSwitchMode();
