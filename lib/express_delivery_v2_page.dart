@@ -1476,7 +1476,11 @@ class MyMarketOrdersPage extends StatelessWidget {
   final ExpressService service;
   final String? countryCode;
 
-  const MyMarketOrdersPage({super.key, required this.service, this.countryCode});
+  const MyMarketOrdersPage({
+    super.key,
+    required this.service,
+    this.countryCode,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -2493,10 +2497,10 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
               ),
               Stack(
                 children: [
-                  _NetworkHero(
-                    url: merchant['image_url']?.toString(),
-                    icon: Icons.storefront_rounded,
+                  _MerchantCoverHero(
+                    merchant: merchant,
                     height: 200,
+                    logoFallback: false,
                   ),
                   Positioned(
                     left: 16,
@@ -2535,51 +2539,73 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
                     ),
                   ],
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Stack(
+                  clipBehavior: Clip.none,
                   children: [
-                    Text(
-                      merchant['name']?.toString() ?? 'Local',
-                      style: TextStyle(
-                        color: _dText(context),
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
+                    Padding(
+                      padding: const EdgeInsets.only(top: 34),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            merchant['name']?.toString() ?? 'Local',
+                            style: TextStyle(
+                              color: _dText(context),
+                              fontSize: 20,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            merchant['description']?.toString() ?? '',
+                            style: TextStyle(color: _dMutedText(context)),
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 7,
+                            runSpacing: 7,
+                            children: [
+                              _MiniPill(
+                                icon: Icons.star_rounded,
+                                label:
+                                    '★ ' +
+                                    (merchant['rating'] ?? '5.0').toString(),
+                              ),
+                              _MiniPill(
+                                icon: Icons.schedule_rounded,
+                                label:
+                                    (merchant['eta_min_minutes'] ?? 15)
+                                        .toString() +
+                                    '-' +
+                                    (merchant['eta_max_minutes'] ?? 40)
+                                        .toString() +
+                                    ' min',
+                              ),
+                              _MiniPill(
+                                icon: Icons.delivery_dining_rounded,
+                                label: _dMoney(
+                                  merchant['delivery_fee'],
+                                  currency,
+                                ),
+                              ),
+                              if (merchant['plus_enabled'] == true)
+                                const _MiniPill(
+                                  icon: Icons.bolt_rounded,
+                                  label: 'Express Plus',
+                                  highlighted: true,
+                                ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 5),
-                    Text(
-                      merchant['description']?.toString() ?? '',
-                      style: TextStyle(color: _dMutedText(context)),
-                    ),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 7,
-                      runSpacing: 7,
-                      children: [
-                        _MiniPill(
-                          icon: Icons.star_rounded,
-                          label:
-                              '★ ' + (merchant['rating'] ?? '5.0').toString(),
-                        ),
-                        _MiniPill(
-                          icon: Icons.schedule_rounded,
-                          label:
-                              (merchant['eta_min_minutes'] ?? 15).toString() +
-                              '-' +
-                              (merchant['eta_max_minutes'] ?? 40).toString() +
-                              ' min',
-                        ),
-                        _MiniPill(
-                          icon: Icons.delivery_dining_rounded,
-                          label: _dMoney(merchant['delivery_fee'], currency),
-                        ),
-                        if (merchant['plus_enabled'] == true)
-                          const _MiniPill(
-                            icon: Icons.bolt_rounded,
-                            label: 'Express Plus',
-                            highlighted: true,
-                          ),
-                      ],
+                    Positioned(
+                      left: 0,
+                      top: -64,
+                      child: _MerchantLogoBox(
+                        url: merchant['image_url']?.toString(),
+                        size: 80,
+                      ),
                     ),
                   ],
                 ),
@@ -4774,10 +4800,9 @@ class _DeliveryOrderTrackingPageState
   @override
   void initState() {
     super.initState();
-    unawaited(saveTrackedMarketOrder(
-      widget.orderId,
-      categoryKey: widget.categoryKey,
-    ));
+    unawaited(
+      saveTrackedMarketOrder(widget.orderId, categoryKey: widget.categoryKey),
+    );
     future = _load();
     _driverTimer = Timer.periodic(
       const Duration(seconds: 4),
@@ -7209,11 +7234,7 @@ class _DMiniMerchantCard extends StatelessWidget {
             children: [
               Stack(
                 children: [
-                  _NetworkHero(
-                    url: merchant['image_url']?.toString(),
-                    icon: Icons.storefront_rounded,
-                    height: 104,
-                  ),
+                  _MerchantCoverHero(merchant: merchant, height: 104),
                   if (merchant['has_deals'] == true)
                     Positioned(
                       left: 8,
@@ -7597,11 +7618,7 @@ class _MerchantCard extends StatelessWidget {
           children: [
             Stack(
               children: [
-                _NetworkHero(
-                  url: merchant['image_url']?.toString(),
-                  icon: Icons.storefront_rounded,
-                  height: 108,
-                ),
+                _MerchantCoverHero(merchant: merchant, height: 108),
                 if (merchant['is_sponsored'] == true)
                   const Positioned(
                     left: 8,
@@ -7708,10 +7725,10 @@ class _MerchantCompactRow extends StatelessWidget {
                 child: SizedBox(
                   width: 56,
                   height: 56,
-                  child: _NetworkHero(
+                  child: _MerchantLogoBox(
                     url: merchant['image_url']?.toString(),
-                    icon: Icons.storefront_rounded,
-                    height: 56,
+                    size: 56,
+                    radius: 14,
                   ),
                 ),
               ),
@@ -8842,6 +8859,107 @@ class _NetworkHero extends StatelessWidget {
           child: Icon(icon, color: _dBlue, size: 42),
         ),
       ),
+    );
+  }
+}
+
+/// Cabecera/imagen de un local: portada (`cover_image_url`) con cover; si no
+/// hay portada, con [logoFallback] el logo entero (contain) sobre blanco y,
+/// si no, un fondo neutro del tema.
+class _MerchantCoverHero extends StatelessWidget {
+  final Map<String, dynamic> merchant;
+  final double height;
+  final bool logoFallback;
+
+  const _MerchantCoverHero({
+    required this.merchant,
+    required this.height,
+    this.logoFallback = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cover = merchant['cover_image_url']?.toString().trim() ?? '';
+    final logo = merchant['image_url']?.toString().trim() ?? '';
+    if (cover.isNotEmpty) {
+      return _NetworkHero(
+        url: cover,
+        icon: Icons.storefront_rounded,
+        height: height,
+      );
+    }
+    if (logoFallback && logo.isNotEmpty) {
+      return Container(
+        height: height,
+        width: double.infinity,
+        color: Colors.white,
+        padding: const EdgeInsets.all(10),
+        child: Image.network(
+          logo,
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) =>
+              Icon(Icons.storefront_rounded, color: _dBlue, size: 42),
+        ),
+      );
+    }
+    return Container(
+      height: height,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [_dSoftBlue(context), _dSurfaceAlt(context)],
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Icon(Icons.storefront_rounded, color: _dBlue, size: 42),
+    );
+  }
+}
+
+/// Logo del local en recuadro blanco con esquinas redondeadas (contain).
+class _MerchantLogoBox extends StatelessWidget {
+  final String? url;
+  final double size;
+  final double radius;
+
+  const _MerchantLogoBox({this.url, this.size = 80, this.radius = 18});
+
+  @override
+  Widget build(BuildContext context) {
+    final value = url?.trim() ?? '';
+    final fallback = Icon(
+      Icons.storefront_rounded,
+      color: _dBlue,
+      size: size * 0.45,
+    );
+    return Container(
+      width: size,
+      height: size,
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: _dBorderColor(context)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1F000000),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: value.isEmpty
+          ? fallback
+          : ClipRRect(
+              borderRadius: BorderRadius.circular(radius * 0.6),
+              child: Image.network(
+                value,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => fallback,
+              ),
+            ),
     );
   }
 }
