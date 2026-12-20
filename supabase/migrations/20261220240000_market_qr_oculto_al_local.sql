@@ -46,7 +46,7 @@ begin
       where o.merchant_id=p_merchant_id
         and exists(select 1 from public.account_runtime_bindings arb
           where arb.user_id=v_uid and arb.environment=o.channel)
-        and not (o.payment_method='global_qr' and o.payment_status<>'paid')
+        and not (o.payment_method='global_qr' and o.status='awaiting_payment')
       order by o.created_at desc
       limit greatest(least(coalesce(p_limit,50),100),1)
     ) x

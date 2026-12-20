@@ -4941,6 +4941,7 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
         service: widget.service,
         orderId: orderId,
         onPaid: onPaid,
+        fromCheckout: true,
         trackingBuilder: (id) => _DeliveryOrderTrackingPage(
           service: widget.service,
           orderId: id,
@@ -5063,14 +5064,16 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
     if (orderId == null || orderId.isEmpty) return false;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Tienes un QR pendiente. Te llevo a ese pedido.'),
+        content: Text(
+          'Tienes un pago con QR pendiente. Págalo o cancélalo para hacer otro pedido.',
+        ),
       ),
     );
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) =>
-            _qrPaymentPage(orderId, onPaid: widget.onOrderPlaced),
+        // Reanudación: no se vacía el carrito (puede ser otro distinto del QR).
+        builder: (_) => _qrPaymentPage(orderId),
       ),
     );
     return true;

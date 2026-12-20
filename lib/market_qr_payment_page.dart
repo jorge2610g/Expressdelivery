@@ -69,12 +69,16 @@ class MarketQrPaymentPage extends StatefulWidget {
   /// Se llama una vez cuando el pago se confirma (p. ej. para vaciar el carrito).
   final VoidCallback? onPaid;
 
+  /// true si se abrió desde el checkout (al fallar se vuelve a él).
+  final bool fromCheckout;
+
   const MarketQrPaymentPage({
     super.key,
     required this.service,
     required this.orderId,
     required this.trackingBuilder,
     this.onPaid,
+    this.fromCheckout = false,
   });
 
   @override
@@ -104,9 +108,6 @@ class _MarketQrPaymentPageState extends State<MarketQrPaymentPage> {
   @override
   void initState() {
     super.initState();
-    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && !_done) setState(() {});
-    });
     unawaited(_start());
   }
 
@@ -129,8 +130,17 @@ class _MarketQrPaymentPageState extends State<MarketQrPaymentPage> {
     }
   }
 
+  void _startClock() {
+    _clock?.cancel();
+    _clock = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted && !_done) setState(() {});
+    });
+  }
+
   Future<void> _start() async {
     if (!mounted) return;
+    _clock?.cancel();
+    _poll?.cancel();
     setState(() {
       _loading = true;
       _error = null;
@@ -152,6 +162,7 @@ class _MarketQrPaymentPageState extends State<MarketQrPaymentPage> {
         }
       }
       setState(() => _loading = false);
+      _startClock();
       _poll?.cancel();
       _poll = Timer.periodic(
         const Duration(seconds: 5),
@@ -167,7 +178,7 @@ class _MarketQrPaymentPageState extends State<MarketQrPaymentPage> {
   }
 
   /// Navega si el pago ya tiene resultado. Devuelve true si salió de la pantalla.
-  bool _resolve() {
+  bool _resolve({bool unverified = false}) {
     if (_done || !mounted) return true;
     final outcome = marketQrOutcome(_order);
     if (outcome == MarketQrOutcome.pending) return false;
@@ -194,6 +205,8 @@ class _MarketQrPaymentPageState extends State<MarketQrPaymentPage> {
         MaterialPageRoute(
           builder: (_) => MarketQrFailedPage(
             cancelled: outcome == MarketQrOutcome.cancelled,
+            unverified: unverified,
+            fromCheckout: widget.fromCheckout,
           ),
         ),
       );
@@ -247,18 +260,38 @@ class _MarketQrPaymentPageState extends State<MarketQrPaymentPage> {
     );
     if (ok != true || !mounted) return;
     setState(() => _busy = true);
+    var unverified = false;
     try {
-      await widget.service.marketplaceGlobalQrAction(
+      final result = await widget.service.marketplaceGlobalQrAction(
         orderId: widget.orderId,
         action: 'cancel',
       );
+      unverified = result['provider_status_unchecked'] == true;
+      // Confirma el estado final con el servidor antes de prometer nada.
+      try {
+        final check = await widget.service.marketplaceGlobalQrAction(
+          orderId: widget.orderId,
+          action: 'verify',
+        );
+        if (check['approved'] == true || check['late_after_close'] == true) {
+          unverified = true;
+        }
+      } catch (_) {
+        unverified = true;
+      }
       if (!mounted) return;
-      await _readOrder();
+      try {
+        await _readOrder();
+      } catch (_) {
+        unverified = true;
+      }
       if (!mounted) return;
       if (marketQrOutcome(_order) == MarketQrOutcome.pending) {
+        // El servidor no confirmó el cierre: se cierra la pantalla sin afirmarlo.
+        unverified = true;
         _order['payment_status'] = 'disabled';
       }
-      _resolve();
+      _resolve(unverified: unverified);
     } catch (_) {
       if (mounted) {
         setState(() {
@@ -596,15 +629,33 @@ class _MarketQrPaidPageState extends State<MarketQrPaidPage> {
   }
 }
 
-/// «El QR venció» / «Pago cancelado»: el pedido no se envió y no se cobró nada.
+/// Texto de la pantalla de fallo según lo que el servidor confirmó.
+String marketQrFailedMessage({required bool unverified}) => unverified
+    ? 'Cancelamos tu pedido. Si ya habías pagado, escríbenos por soporte.'
+    : 'No recibimos el pago, así que no enviamos tu pedido al local. '
+          'No se te cobró nada.';
+
+/// «El QR venció» / «Pago cancelado»: el pedido no se envió al local.
 class MarketQrFailedPage extends StatelessWidget {
   final bool cancelled;
-  const MarketQrFailedPage({super.key, required this.cancelled});
 
-  void _backToCheckout(BuildContext context) {
-    // La pantalla de pago ya se reemplazó por esta: al cerrarla se vuelve al checkout.
-    Navigator.of(context).pop();
-  }
+  /// El servidor no confirmó que no hubo pago (no se afirma que no se cobró).
+  final bool unverified;
+
+  /// true si se llegó desde el checkout; si no, un solo botón vuelve al Market.
+  final bool fromCheckout;
+
+  const MarketQrFailedPage({
+    super.key,
+    required this.cancelled,
+    this.unverified = false,
+    this.fromCheckout = true,
+  });
+
+  void _backToCheckout(BuildContext context) => Navigator.of(context).pop();
+
+  void _backToMarket(BuildContext context) =>
+      Navigator.of(context).popUntil((route) => route.isFirst);
 
   @override
   Widget build(BuildContext context) {
@@ -634,23 +685,29 @@ class MarketQrFailedPage extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               Text(
-                'No recibimos el pago, así que no enviamos tu pedido al local. '
-                'No se te cobró nada.',
+                marketQrFailedMessage(unverified: unverified),
                 textAlign: TextAlign.center,
                 style: TextStyle(color: scheme.onSurfaceVariant),
               ),
               const Spacer(),
-              FilledButton(
-                style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                onPressed: () => _backToCheckout(context),
-                child: const Text('Volver a intentar'),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                onPressed: () => _backToCheckout(context),
-                child: const Text('Cambiar forma de pago'),
-              ),
+              if (fromCheckout) ...[
+                FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                  onPressed: () => _backToCheckout(context),
+                  child: const Text('Volver a intentar'),
+                ),
+                const SizedBox(height: 8),
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                  onPressed: () => _backToCheckout(context),
+                  child: const Text('Cambiar forma de pago'),
+                ),
+              ] else
+                FilledButton(
+                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
+                  onPressed: () => _backToMarket(context),
+                  child: const Text('Volver al Market'),
+                ),
             ],
           ),
         ),

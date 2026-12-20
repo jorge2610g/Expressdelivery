@@ -84,4 +84,30 @@ void main() {
     await tester.pump();
     expect(opened, 1); // no se abre dos veces
   });
+
+  test('texto de cancelado según lo que confirmó el servidor', () {
+    expect(
+      marketQrFailedMessage(unverified: false),
+      contains('No se te cobró nada'),
+    );
+    final dudoso = marketQrFailedMessage(unverified: true);
+    expect(dudoso, isNot(contains('No se te cobró nada')));
+    expect(dudoso, contains('escríbenos por soporte'));
+  });
+
+  testWidgets('fallo sin verificar y fuera del checkout', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: MarketQrFailedPage(
+          cancelled: true,
+          unverified: true,
+          fromCheckout: false,
+        ),
+      ),
+    );
+    expect(find.textContaining('escríbenos por soporte'), findsOneWidget);
+    expect(find.textContaining('No se te cobró nada'), findsNothing);
+    expect(find.text('Volver al Market'), findsOneWidget);
+    expect(find.text('Volver a intentar'), findsNothing);
+  });
 }
