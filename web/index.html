@@ -52,7 +52,14 @@
           l.rel = 'stylesheet'; l.href = GL + 'mapbox-gl.css';
           document.head.appendChild(l);
           var s = document.createElement('script');
-          s.src = GL + 'mapbox-gl.js'; s.onload = resolve; s.onerror = reject;
+          s.src = GL + 'mapbox-gl.js'; s.onload = resolve;
+          // Si la descarga falla no se queda una promesa rota para siempre:
+          // se limpian los nodos y se permite reintentar.
+          s.onerror = function (e) {
+            loading = null;
+            try { s.remove(); l.remove(); } catch (x) {}
+            reject(e);
+          };
           document.head.appendChild(s);
         });
         return loading;
@@ -96,10 +103,11 @@
       // app en el almacenamiento local), se baja Mapbox GL desde el arranque.
       // Con el interruptor apagado no se descarga nada.
       try {
-        if (localStorage.getItem('flutter.express_vector_map_enabled_v1') === 'true') load();
+        if (localStorage.getItem('flutter.express_vector_map_enabled_v1') === 'true') load().catch(function () {});
       } catch (e) {}
       return {
-        create: function (el, token, dark, lat, lng, zoom, onLoaded, bearing) {
+        create: function (el, token, dark, lat, lng, zoom, onLoaded, bearing, onFailed) {
+          function fail() { try { if (onFailed) onFailed(); } catch (e) {} }
           var t0 = performance.now();
           var entry = { map: null, cam: [lng, lat, zoom, typeof bearing === 'number' ? bearing : 0] };
           maps.set(el, entry);
@@ -108,10 +116,19 @@
           load().then(function () {
             if (maps.get(el) !== entry) return;
             mapboxgl.accessToken = token;
-            var map = new mapboxgl.Map({
-              container: el, style: style(dark), center: [entry.cam[0], entry.cam[1]],
-              zoom: entry.cam[2], bearing: entry.cam[3], interactive: false, attributionControl: false,
-              fadeDuration: 0, trackResize: true
+            var map;
+            try {
+              map = new mapboxgl.Map({
+                container: el, style: style(dark), center: [entry.cam[0], entry.cam[1]],
+                zoom: entry.cam[2], bearing: entry.cam[3], interactive: false, attributionControl: false,
+                fadeDuration: 0, trackResize: true
+              });
+            } catch (e) { fail(); return; }
+            // Error de estilo/token/WebGL antes de pintar: la app cae al raster.
+            map.on('error', function (ev) {
+              if (entry.ready) return;
+              var st = ev && ev.error && ev.error.status;
+              if (st === 401 || st === 403 || st === 404 || (ev && ev.error && !ev.sourceId && !ev.tile)) fail();
             });
             entry.map = map;
             entry.dark = dark;
@@ -126,12 +143,12 @@
             }
             var done = false;
             map.on('idle', function () {
-              if (done) return; done = true;
+              if (done) return; done = true; entry.ready = true;
               var ms = Math.round(performance.now() - t0);
               console.log('[EXPRESS_VECTOR] listo en ' + ms + ' ms');
               try { onLoaded(ms); } catch (e) {}
             });
-          });
+          }, function () { fail(); });
         },
         // bearing: giro del mapa (flutter_map lo pasa ya convertido). Sin él,
         // la ruta y los marcadores giran y el fondo queda con el norte arriba.

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
@@ -25,6 +27,7 @@ class ExpressMapboxNativeBasemap extends StatefulWidget {
     required this.zoom,
     this.rotation = 0,
     this.onLoaded,
+    this.onFailed,
   });
 
   final String token;
@@ -37,6 +40,9 @@ class ExpressMapboxNativeBasemap extends StatefulWidget {
   final double rotation;
   final void Function(int milliseconds)? onLoaded;
 
+  /// El mapa no cargó (error de estilo/token o demasiado lento).
+  final VoidCallback? onFailed;
+
   @override
   State<ExpressMapboxNativeBasemap> createState() =>
       _ExpressMapboxNativeBasemapState();
@@ -47,10 +53,25 @@ class _ExpressMapboxNativeBasemapState
   MapboxMap? _map;
   late final Stopwatch _clock = Stopwatch()..start();
   bool _loadedReported = false;
+  bool _failedReported = false;
+  Timer? _watchdog;
+
+  void _fail() {
+    if (_loadedReported || _failedReported || !mounted) return;
+    _failedReported = true;
+    widget.onFailed?.call();
+  }
+
+  @override
+  void dispose() {
+    _watchdog?.cancel();
+    super.dispose();
+  }
 
   @override
   void initState() {
     super.initState();
+    _watchdog = Timer(const Duration(seconds: 12), _fail);
     // El token debe estar puesto antes de crear el mapa.
     MapboxOptions.setAccessToken(widget.token);
   }
@@ -198,6 +219,7 @@ class _ExpressMapboxNativeBasemapState
         onMapLoadedListener: (_) {
           if (_loadedReported) return;
           _loadedReported = true;
+          _watchdog?.cancel();
           widget.onLoaded?.call(_clock.elapsedMilliseconds);
         },
       ),

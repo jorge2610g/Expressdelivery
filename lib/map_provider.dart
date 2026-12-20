@@ -874,10 +874,31 @@ class ExpressMapProvider {
   static final ValueNotifier<bool> vectorMapEnabled =
       ValueNotifier<bool>(false);
 
+  /// Verdadero si el mapa vectorial no cargó (error o demasiado lento): todas
+  /// las capas caen al raster en vez de quedar en blanco.
+  static final ValueNotifier<bool> vectorMapFailed = ValueNotifier<bool>(false);
+
+  static void noteVectorMapFailed() {
+    if (!vectorMapFailed.value) vectorMapFailed.value = true;
+  }
+
+  /// Color de fondo del estilo vigente (claro, oscuro raster u oscuro vectorial).
+  static Color mapBackground(bool dark) {
+    if (!dark) return const Color(0xFFF2EFE9);
+    final vector = vectorMapEnabled.value &&
+        !vectorMapFailed.value &&
+        publicTokenForVectorMap.isNotEmpty;
+    return vector ? const Color(0xFF17233A) : const Color(0xFF14161A);
+  }
+
   /// Lee el último valor guardado del interruptor vectorial. Se llama antes de
   /// `runApp` para que el primer mapa ya nazca con el estilo correcto y no se
   /// monte primero el raster y luego se cambie (cuadrícula al abrir).
   static Future<void> primeVectorMapFlag() async {
+    if (!(vectorBasemapSupported || expressNativeVectorSupported) ||
+        publicTokenForVectorMap.isEmpty) {
+      return;
+    }
     try {
       final prefs = await SharedPreferences.getInstance();
       if (prefs.getBool(_vectorFlagKey) == true && !vectorMapEnabled.value) {
@@ -1581,12 +1602,14 @@ class ExpressBaseTileLayer extends StatelessWidget {
         listenable: Listenable.merge([
           ExpressMapProvider.vectorMapEnabled,
           ExpressMapProvider.useMapboxTiles,
+          ExpressMapProvider.vectorMapFailed,
         ]),
         builder: (context, _) {
           final raster = _RasterTileLayer(tileBuilder: tileBuilder);
           // Si la cuota o el cortacircuitos de Mapbox quitan Mapbox, se
           // vuelve a las teselas de siempre (que caen a OpenStreetMap).
           final vector = ExpressMapProvider.vectorMapEnabled.value &&
+              !ExpressMapProvider.vectorMapFailed.value &&
               ExpressMapProvider.useMapboxTiles.value &&
               ExpressMapProvider.publicTokenForVectorMap.isNotEmpty;
           if (!vector) return raster;
@@ -1606,9 +1629,13 @@ class ExpressBaseTileLayer extends StatelessWidget {
     if (!vectorBasemapSupported) {
       return _RasterTileLayer(tileBuilder: tileBuilder);
     }
-    return ValueListenableBuilder<bool>(
-      valueListenable: ExpressMapProvider.vectorMapEnabled,
-      builder: (context, vector, _) => vector
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        ExpressMapProvider.vectorMapEnabled,
+        ExpressMapProvider.vectorMapFailed,
+      ]),
+      builder: (context, _) => ExpressMapProvider.vectorMapEnabled.value &&
+              !ExpressMapProvider.vectorMapFailed.value
           ? const _ExpressVectorLayer()
           : _RasterTileLayer(tileBuilder: tileBuilder),
     );
@@ -1648,6 +1675,7 @@ class _ExpressMapboxNativeLayerState extends State<_ExpressMapboxNativeLayer> {
       longitude: camera.center.longitude,
       zoom: camera.zoom,
       rotation: camera.rotation,
+      onFailed: ExpressMapProvider.noteVectorMapFailed,
     );
   }
 }
@@ -1726,6 +1754,7 @@ class _ExpressVectorLayerState extends State<_ExpressVectorLayer> {
         longitude: camera.center.longitude,
         zoom: camera.zoom,
         rotation: camera.rotation,
+        onFailed: ExpressMapProvider.noteVectorMapFailed,
       ),
     );
   }
