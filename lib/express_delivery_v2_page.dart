@@ -27,6 +27,7 @@ import 'connected_center.dart' show ServiceChatPage;
 import 'driver_portrait.dart' show ExpressDriverPortrait;
 import 'widgets/express_trip_card.dart';
 import 'widgets/express_trip_panel.dart';
+import 'market_qr_payment_page.dart';
 import 'marketplace_checkout_page.dart';
 import 'marketplace_chat_attachments.dart';
 import 'delivery_customer_coupons_page.dart';
@@ -4438,7 +4439,7 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
                       : Text(
                           closed
                               ? kMarketClosedButton
-                              : 'Confirmar · ' +
+                              : (_willPayWithQr ? 'Pagar con QR · ' : 'Confirmar · ') +
                                     _dMoney(quote?['total_amount'], currency),
                           style: const TextStyle(fontWeight: FontWeight.w900),
                         ),
@@ -4930,6 +4931,25 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
     billing.dispose();
   }
 
+  /// «Transferencia» se convierte en QR (Bolivia o prueba real): se paga antes de enviar.
+  bool get _willPayWithQr =>
+      paymentMethod == 'transfer' &&
+      (zone['country_code']?.toString().toUpperCase() == 'BO' || realQrTest);
+
+  Widget _qrPaymentPage(String orderId, {VoidCallback? onPaid}) =>
+      MarketQrPaymentPage(
+        service: widget.service,
+        orderId: orderId,
+        onPaid: onPaid,
+        fromCheckout: true,
+        trackingBuilder: (id) => _DeliveryOrderTrackingPage(
+          service: widget.service,
+          orderId: id,
+          closeToRoot: true,
+          categoryKey: marketOrderCategoryHint,
+        ),
+      );
+
   Future<void> _placeOrder() async {
     if (address['address'] == null && widget.home['selected_address'] == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -4980,11 +5000,24 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
           ? Map<String, dynamic>.from(result['order'] as Map)
           : <String, dynamic>{};
 
-      widget.onOrderPlaced();
-      if (!mounted) return;
       final orderId = order['id']?.toString();
+      final qrPending = marketOrderNeedsQrPayment(order);
+      // Con QR el carrito se vacía solo cuando el pago se confirma.
+      if (!qrPending) widget.onOrderPlaced();
+      if (!mounted) return;
       if (orderId == null || orderId.isEmpty) {
         throw StateError('El pedido se creó sin identificador de seguimiento.');
+      }
+      if (qrPending) {
+        // El QR se paga antes de entrar al seguimiento; «atrás» vuelve al checkout.
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) =>
+                _qrPaymentPage(orderId, onPaid: widget.onOrderPlaced),
+          ),
+        );
+        return;
       }
       if (order['payment_method'] == 'mercado_pago') {
         // Abre el pago del local; si falla, el seguimiento ofrece «Volver al pago».
@@ -5031,16 +5064,16 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
     if (orderId == null || orderId.isEmpty) return false;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Tienes un QR pendiente. Te llevo a ese pedido.'),
+        content: Text(
+          'Tienes un pago con QR pendiente. Págalo o cancélalo para hacer otro pedido.',
+        ),
       ),
     );
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => _DeliveryOrderTrackingPage(
-          service: widget.service,
-          orderId: orderId,
-        ),
+        // Reanudación: no se vacía el carrito (puede ser otro distinto del QR).
+        builder: (_) => _qrPaymentPage(orderId),
       ),
     );
     return true;
@@ -5340,7 +5373,8 @@ class _DeliveryOrderTrackingPageState
         ? Map<String, dynamic>.from(result['order'] as Map)
         : <String, dynamic>{};
     if (order['payment_method'] == 'global_qr' &&
-        order['payment_status'] == 'qr_pending') {
+        order['payment_status'] == 'qr_pending' &&
+        !marketOrderNeedsQrPayment(order)) {
       try {
         final hasQr =
             (order['online_checkout_url']?.toString() ?? '').isNotEmpty;
@@ -5394,6 +5428,30 @@ class _DeliveryOrderTrackingPageState
       unawaited(clearTrackedMarketOrder(onlyIfOrderId: widget.orderId));
     }
     return result;
+  }
+
+  bool _qrRedirected = false;
+
+  void _redirectToQrPayment() {
+    if (_qrRedirected) return;
+    _qrRedirected = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => MarketQrPaymentPage(
+            service: widget.service,
+            orderId: widget.orderId,
+            trackingBuilder: (id) => _DeliveryOrderTrackingPage(
+              service: widget.service,
+              orderId: id,
+              closeToRoot: true,
+              categoryKey: widget.categoryKey,
+            ),
+          ),
+        ),
+      );
+    });
   }
 
   void _reload() {
@@ -5837,6 +5895,11 @@ class _DeliveryOrderTrackingPageState
             final driver = liveDriver is Map
                 ? Map<String, dynamic>.from(liveDriver)
                 : <String, dynamic>{};
+            // Pedido QR sin pagar: aún no es un seguimiento, va a la pantalla de pago.
+            if (marketOrderNeedsQrPayment(order)) {
+              _redirectToQrPayment();
+              return const Center(child: CircularProgressIndicator());
+            }
             final items = _dRows(data['items']);
             final status = order['status']?.toString() ?? 'pending';
             final currency = order['currency_code']?.toString() ?? 'CLP';
