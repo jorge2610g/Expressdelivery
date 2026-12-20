@@ -64,6 +64,8 @@ El propietario confirmó como probado todo lo publicado hasta #978:
 
 Sin probar todavía: #979 (confirmar retiro y entrega con código de entrega).
 
+En la 206 (sin generar): ofertas que encienden la pantalla bloqueada (`LockOfferActivity`). El código nativo solo compila al generar el APK; falta probarlo en teléfonos (Android 14 o más con y sin el permiso de pantalla completa, y un Xiaomi o Samsung).
+
 ## Pendientes
 
 1. **PRs abiertos de Expressdelivery** (todos de antes del 2026-12-13; revisar con el propietario antes de tocarlos):
