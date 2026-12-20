@@ -40,7 +40,7 @@ end $patch$;
 
 -- 3. Tabla espejo para Realtime. marketplace_merchants no tiene política de
 -- lectura (RLS) ni está en la publicación; esta tabla solo expone si el local
--- está abierto, dato que cualquier cliente ya ve en la lista.
+-- está abierto, dato que cualquier cliente autenticado ya ve en la lista.
 create table if not exists public.marketplace_merchant_live (
   merchant_id uuid primary key references public.marketplace_merchants(id) on delete cascade,
   zone_id uuid,
@@ -53,11 +53,11 @@ alter table public.marketplace_merchant_live enable row level security;
 drop policy if exists marketplace_merchant_live_read on public.marketplace_merchant_live;
 -- using (true): solo contiene id del local, zona y si está abierto; nada sensible.
 create policy marketplace_merchant_live_read on public.marketplace_merchant_live
-  for select to authenticated, anon
+  for select to authenticated
   using (true);
 
 revoke all on public.marketplace_merchant_live from public, anon, authenticated;
-grant select on public.marketplace_merchant_live to anon, authenticated;
+grant select on public.marketplace_merchant_live to authenticated;
 
 create or replace function public.marketplace_merchant_live_sync()
 returns trigger
@@ -74,7 +74,8 @@ begin
           is_open = excluded.is_open,
           updated_at = now();
   exception when others then
-    null; -- el aviso en vivo nunca debe romper el cambio del local
+    -- el aviso en vivo nunca debe romper el cambio del local, pero deja rastro
+    raise warning 'marketplace_merchant_live: %', sqlerrm;
   end;
   return new;
 end;

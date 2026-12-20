@@ -29,6 +29,14 @@ void main() {
     test('por id y orden de cerrados al final', () {
       expect(marketMerchantIdClosed('a', {'a': false}), isTrue);
       expect(marketMerchantIdClosed(null, {'a': false}), isFalse);
+      // Respaldo: open_override del detalle solo si el vivo no tiene el id.
+      expect(marketMerchantIdClosed('a', {}, openOverride: false), isTrue);
+      expect(marketMerchantIdClosed('a', {}, openOverride: true), isFalse);
+      expect(marketMerchantIdClosed('a', {}), isFalse);
+      expect(
+        marketMerchantIdClosed('a', {'a': true}, openOverride: false),
+        isFalse,
+      );
       final sorted = marketClosedLast(
         [
           {'id': 'a'},
@@ -65,6 +73,10 @@ void main() {
         ),
       );
       expect(mig, contains('set search_path = public'));
+      expect(mig, contains('for select to authenticated\n'));
+      expect(mig, isNot(contains('to authenticated, anon')));
+      expect(mig, contains("raise warning 'marketplace_merchant_live: %', sqlerrm;"));
+      expect(mig, isNot(contains('exception when others then\n    null')));
     });
 
     test(
@@ -75,10 +87,19 @@ void main() {
         expect(page, contains('MarketClosedDim'));
         expect(page, contains('const MarketClosedNotice()'));
         expect(page, contains('kMarketClosedButton'));
+      expect(page, contains('late final String _merchantId'));
+      expect(page, contains('openOverride: merchantDetail'));
         expect(page, contains('marketClosedLast'));
         expect(page, contains('placing || closed ? null : _placeOrder'));
         expect(page, contains('closed ? null : _checkout'));
       },
     );
+  })
+
+  test('el canal recarga al (re)conectar y no pisa eventos nuevos', () {
+    final src = File('lib/market_merchant_open.dart').readAsStringSync();
+    expect(src, contains('RealtimeSubscribeStatus.subscribed'));
+    expect(src, contains('generation != _generation'));
+    expect(src, contains('_eventIds'));
   });
 }

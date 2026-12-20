@@ -551,73 +551,74 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
           bottomNavigationBar: widget.embeddedInServiceBar
               ? null
               : NavigationBarTheme(
-            data: NavigationBarThemeData(
-              backgroundColor: _dSurface(context),
-              surfaceTintColor: Colors.transparent,
-              indicatorColor: _dBrandSoft(context),
-              indicatorShape: const StadiumBorder(),
-              height: 68,
-              iconTheme: WidgetStateProperty.resolveWith<IconThemeData>(
-                (states) => IconThemeData(
-                  color: states.contains(WidgetState.selected)
-                      ? _dBrand(context)
-                      : _dMutedText(context),
-                  size: 22,
+                  data: NavigationBarThemeData(
+                    backgroundColor: _dSurface(context),
+                    surfaceTintColor: Colors.transparent,
+                    indicatorColor: _dBrandSoft(context),
+                    indicatorShape: const StadiumBorder(),
+                    height: 68,
+                    iconTheme: WidgetStateProperty.resolveWith<IconThemeData>(
+                      (states) => IconThemeData(
+                        color: states.contains(WidgetState.selected)
+                            ? _dBrand(context)
+                            : _dMutedText(context),
+                        size: 22,
+                      ),
+                    ),
+                    labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>(
+                      (states) => TextStyle(
+                        color: states.contains(WidgetState.selected)
+                            ? _dBrand(context)
+                            : _dMutedText(context),
+                        fontSize: 11,
+                        fontWeight: states.contains(WidgetState.selected)
+                            ? FontWeight.w900
+                            : FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  child: NavigationBar(
+                    selectedIndex: tab,
+                    labelBehavior:
+                        NavigationDestinationLabelBehavior.alwaysShow,
+                    onDestinationSelected: (value) {
+                      // «Restaurantes» abre su propia pantalla sin barra inferior,
+                      // con flecha para volver al inicio.
+                      if (value == 1) {
+                        _openRestaurants();
+                        return;
+                      }
+                      setState(() => tab = value);
+                    },
+                    destinations: const [
+                      NavigationDestination(
+                        icon: Icon(Icons.home_outlined),
+                        selectedIcon: Icon(Icons.home_rounded),
+                        label: 'Inicio',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.storefront_outlined),
+                        selectedIcon: Icon(Icons.storefront_rounded),
+                        label: 'Restaurantes',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.local_offer_outlined),
+                        selectedIcon: Icon(Icons.local_offer_rounded),
+                        label: 'Promos',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.receipt_long_outlined),
+                        selectedIcon: Icon(Icons.receipt_long_rounded),
+                        label: 'Pedidos',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.person_outline_rounded),
+                        selectedIcon: Icon(Icons.person_rounded),
+                        label: 'Perfil',
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>(
-                (states) => TextStyle(
-                  color: states.contains(WidgetState.selected)
-                      ? _dBrand(context)
-                      : _dMutedText(context),
-                  fontSize: 11,
-                  fontWeight: states.contains(WidgetState.selected)
-                      ? FontWeight.w900
-                      : FontWeight.w700,
-                ),
-              ),
-            ),
-            child: NavigationBar(
-              selectedIndex: tab,
-              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              onDestinationSelected: (value) {
-                // «Restaurantes» abre su propia pantalla sin barra inferior,
-                // con flecha para volver al inicio.
-                if (value == 1) {
-                  _openRestaurants();
-                  return;
-                }
-                setState(() => tab = value);
-              },
-              destinations: const [
-                NavigationDestination(
-                  icon: Icon(Icons.home_outlined),
-                  selectedIcon: Icon(Icons.home_rounded),
-                  label: 'Inicio',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.storefront_outlined),
-                  selectedIcon: Icon(Icons.storefront_rounded),
-                  label: 'Restaurantes',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.local_offer_outlined),
-                  selectedIcon: Icon(Icons.local_offer_rounded),
-                  label: 'Promos',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.receipt_long_outlined),
-                  selectedIcon: Icon(Icons.receipt_long_rounded),
-                  label: 'Pedidos',
-                ),
-                NavigationDestination(
-                  icon: Icon(Icons.person_outline_rounded),
-                  selectedIcon: Icon(Icons.person_rounded),
-                  label: 'Perfil',
-                ),
-              ],
-            ),
-          ),
         );
       },
     );
@@ -3014,6 +3015,7 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
                       final closed = marketMerchantIdClosed(
                         product['merchant_id']?.toString(),
                         live,
+                        openOverride: product['open_override'],
                       );
                       return FilledButton(
                         onPressed: closed
@@ -3303,14 +3305,25 @@ class _DeliveryCartPage extends StatefulWidget {
 
 class _DeliveryCartPageState extends State<_DeliveryCartPage> {
   Future<Map<String, dynamic>>? recommendationsFuture;
+  String? _merchantId;
+  Object? _detailOpenOverride;
 
   @override
   void initState() {
     super.initState();
     if (widget.items.isNotEmpty) {
-      recommendationsFuture = widget.service.marketplaceMerchantDetailV2(
-        widget.items.first.merchantId,
-      );
+      _merchantId = widget.items.first.merchantId;
+      final future = widget.service.marketplaceMerchantDetailV2(_merchantId!);
+      recommendationsFuture = future;
+      // Respaldo si aún no llega el estado en vivo: open_override del detalle.
+      future
+          .then((detail) {
+            final m = detail['merchant'];
+            if (mounted && m is Map) {
+              setState(() => _detailOpenOverride = m['open_override']);
+            }
+          })
+          .catchError((_) {});
     }
   }
 
@@ -3365,8 +3378,9 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                 valueListenable: MarketMerchantLive.notifier,
                 builder: (context, live, _) {
                   final closed = marketMerchantIdClosed(
-                    widget.items.first.merchantId,
+                    _merchantId,
                     live,
+                    openOverride: _detailOpenOverride,
                   );
                   return Column(
                     mainAxisSize: MainAxisSize.min,
@@ -3788,6 +3802,10 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
   Map<String, dynamic> selectedCheckoutAddress = <String, dynamic>{};
   String? billingProfileId;
 
+  // Se guardan al abrir: el carrito se vacía al confirmar y `items.first` fallaría.
+  late final String _merchantId = widget.items.first.merchantId;
+  late final Map<String, dynamic> _firstProduct = widget.items.first.product;
+
   @override
   void initState() {
     super.initState();
@@ -3816,12 +3834,12 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
   }
 
   Map<String, dynamic> get merchant =>
-      merchantDetail.isNotEmpty ? merchantDetail : widget.items.first.product;
+      merchantDetail.isNotEmpty ? merchantDetail : _firstProduct;
 
   Future<void> _loadBillingAndQuote() async {
     try {
       final detail = await widget.service.marketplaceMerchantDetailV2(
-        widget.items.first.merchantId,
+        _merchantId,
       );
       if (detail['merchant'] is Map) {
         merchantDetail = Map<String, dynamic>.from(detail['merchant'] as Map);
@@ -3854,7 +3872,7 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
             : _dNumber(address['longitude']),
       );
       final value = await widget.service.marketplaceQuoteV2(
-        merchantId: widget.items.first.merchantId,
+        merchantId: _merchantId,
         items: widget.items.map((e) => e.toRpc()).toList(),
         distanceKm: distance,
         tip: tip,
@@ -4026,8 +4044,9 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
           valueListenable: MarketMerchantLive.notifier,
           builder: (context, live, _) {
             final closed = marketMerchantIdClosed(
-              widget.items.first.merchantId,
+              _merchantId,
               live,
+              openOverride: merchantDetail['open_override'],
             );
             return Column(
               mainAxisSize: MainAxisSize.min,
@@ -4566,7 +4585,7 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
             : _dNumber(address['longitude']),
       );
       final result = await widget.service.marketplaceCreateOrderV2(
-        merchantId: widget.items.first.merchantId,
+        merchantId: _merchantId,
         items: widget.items.map((e) => e.toRpc()).toList(),
         paymentMethod: paymentMethod,
         dropoffAddress: address['address']?.toString() ?? 'Mi ubicación actual',

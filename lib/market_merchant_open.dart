@@ -2,7 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
-    show PostgresChangeEvent, RealtimeChannel, SupabaseClient;
+    show
+        PostgresChangeEvent,
+        RealtimeChannel,
+        RealtimeSubscribeStatus,
+        SupabaseClient;
 
 /// Textos del local cerrado (los usan listas, menú, carrito y checkout).
 const String kMarketClosedBadge = 'Cerrado por el momento';
@@ -20,8 +24,17 @@ bool marketMerchantClosed(Map merchant, Map<String, bool> live) {
 }
 
 /// Igual que [marketMerchantClosed] pero solo con el id (carrito, producto).
-bool marketMerchantIdClosed(String? id, Map<String, bool> live) =>
-    id != null && live[id] == false;
+/// Si el estado en vivo no tiene el id, usa [openOverride] del detalle del
+/// local cuando se tiene (`false` = cerrado).
+bool marketMerchantIdClosed(
+  String? id,
+  Map<String, bool> live, {
+  Object? openOverride,
+}) {
+  if (id == null) return false;
+  if (live.containsKey(id)) return live[id] == false;
+  return openOverride == false;
+}
 
 /// Mueve los locales cerrados al final conservando el orden entre iguales.
 List<Map<String, dynamic>> marketClosedLast(
@@ -48,22 +61,35 @@ class MarketMerchantLive {
   static RealtimeChannel? _channel;
   static SupabaseClient? _client;
   static int _users = 0;
+  static int _generation = 0;
+  // Ids con evento en vivo recibido durante una carga: ganan sobre la respuesta.
+  static final Set<String> _eventIds = <String>{};
 
   static void _set(String id, bool open) {
+    _eventIds.add(id);
     final next = Map<String, bool>.from(notifier.value);
     next[id] = open;
     notifier.value = next;
   }
 
   static Future<void> _load(SupabaseClient client) async {
+    final generation = _generation;
+    _eventIds.clear();
     try {
       final rows = await client
           .from('marketplace_merchant_live')
           .select('merchant_id,is_open');
+      // Se detuvo o hubo otra carga mientras esperaba: se ignora.
+      if (generation != _generation || _channel == null) return;
       final next = <String, bool>{};
       for (final row in rows) {
         final id = row['merchant_id']?.toString();
         if (id != null) next[id] = row['is_open'] != false;
+      }
+      // Los eventos en vivo llegados durante la carga son más nuevos.
+      for (final id in _eventIds) {
+        final live = notifier.value[id];
+        if (live != null) next[id] = live;
       }
       notifier.value = next;
     } catch (_) {
@@ -87,8 +113,12 @@ class MarketMerchantLive {
             if (id != null) _set(id, row['is_open'] != false);
           },
         )
-        .subscribe();
-    unawaited(_load(client));
+        .subscribe((status, _) {
+          // Al conectar y al reconectar se vuelve a leer el estado completo.
+          if (status == RealtimeSubscribeStatus.subscribed) {
+            unawaited(_load(client));
+          }
+        });
   }
 
   static void stop() {
@@ -96,6 +126,8 @@ class MarketMerchantLive {
     if (_users > 0) return;
     final channel = _channel;
     final client = _client;
+    _generation++;
+    _eventIds.clear();
     _channel = null;
     _client = null;
     if (channel != null && client != null) {
