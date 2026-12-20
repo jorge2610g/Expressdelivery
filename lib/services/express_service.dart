@@ -400,6 +400,7 @@ class ExpressService {
     num? promoPrice,
     DateTime? promoStart,
     DateTime? promoEnd,
+    String? promoLabel,
   }) async {
     final row = await supabase.rpc('marketplace_product_editor_save', params: {
       'p_merchant_id': merchantId,
@@ -414,6 +415,8 @@ class ExpressService {
       'p_promo_price': promoPrice,
       'p_promo_start_at': promoStart?.toUtc().toIso8601String(),
       'p_promo_end_at': promoEnd?.toUtc().toIso8601String(),
+      // Vacío quita la etiqueta; null (no enviado) la deja como está.
+      if (promoLabel != null) 'p_promo_label': promoLabel,
       'p_channel': runtimeChannel,
     });
     return _asRpcMap(row);
