@@ -6,6 +6,7 @@ import 'business_hours.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'design/express_tokens.dart';
+import 'merchant_noun.dart';
 import 'money_format.dart';
 import 'restaurant_ui.dart';
 import 'restaurant_image_upload_field.dart';
@@ -288,7 +289,7 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
         Padding(
           padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(name.isEmpty ? 'Tu restaurante' : name,
+            Text(name.isEmpty ? 'Tu ${merchantNoun(p['category_key']?.toString())}' : name,
                 style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w900,
@@ -381,7 +382,7 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
   Widget _locationCard(Map<String, dynamic> p) => RCard(
         padding: const EdgeInsets.all(20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const RSectionTitle('Ubicación del restaurante'),
+          RSectionTitle('Ubicación del ${merchantNoun(p['category_key']?.toString())}'),
           Text(
               _canEdit
                   ? 'Busca la dirección y elige una sugerencia, o toca el mapa para ajustar el punto. Esta es la ubicación que se usa para distancia, envío y ruta.'
@@ -460,7 +461,7 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
                   : '${p['rating']} (${p['review_count']} reseñas)'),
           _info('Horario', hours.isEmpty ? 'Sin horario configurado' : hours),
           const SizedBox(height: 6),
-          const Text(
+          Text(
               'El nombre, la categoría y el costo de envío los define Express.',
               style: TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
         ]),
@@ -478,7 +479,7 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
     final currency = p['currency']?.toString() ?? 'BOB';
     final wide = _wide(context);
     return RPage(maxWidth: 1100, children: [
-      RSectionTitle('Perfil del restaurante',
+      RSectionTitle('Perfil del ${merchantNoun(p['category_key']?.toString())}',
           sub: _canEdit
               ? 'Lo que escribas aquí lo ven tus clientes.'
               : 'Solo el dueño o el encargado pueden editar el perfil.',
@@ -1183,7 +1184,7 @@ class _RestaurantCategoriesPageState extends State<RestaurantCategoriesPage> {
                 color: ExpressColors.surface,
                 borderRadius: BorderRadius.circular(21)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name.isEmpty ? 'Tu restaurante' : name,
+              Text(name.isEmpty ? 'Tu ${merchantNoun(_profile['category_key']?.toString())}' : name,
                   style: const TextStyle(
                       fontSize: 19, fontWeight: FontWeight.w900)),
               if (facts.isNotEmpty)
@@ -1265,8 +1266,15 @@ class _RestaurantCategoriesPageState extends State<RestaurantCategoriesPage> {
 
 class RestaurantReportsPage extends StatefulWidget {
   const RestaurantReportsPage(
-      {super.key, required this.merchantId, this.debugData, this.debugCurrency});
+      {super.key,
+      required this.merchantId,
+      this.categoryKey,
+      this.debugData,
+      this.debugCurrency});
   final String merchantId;
+
+  /// Categoría del comercio: define si los textos dicen «restaurante» o «supermercado».
+  final String? categoryKey;
 
   /// Solo para capturas sin red: reporte ya cargado.
   final Map<String, dynamic>? debugData;
@@ -1467,7 +1475,7 @@ class _RestaurantReportsPageState extends State<RestaurantReportsPage> {
     );
     return RPage(maxWidth: 1100, children: [
       RSectionTitle('Reportes y analíticas',
-          sub: 'Ventas y pedidos de tu restaurante.',
+          sub: 'Ventas y pedidos de tu ${merchantNoun(widget.categoryKey)}.',
           trailing: OutlinedButton.icon(
               onPressed: _exportCsv,
               icon: const Icon(Icons.download_outlined),
@@ -1599,8 +1607,12 @@ class _SalesChartPainter extends CustomPainter {
 // ───────────────────────────── Reseñas ─────────────────────────────
 
 class RestaurantReviewsPage extends StatefulWidget {
-  const RestaurantReviewsPage({super.key, required this.merchantId, this.debugData});
+  const RestaurantReviewsPage(
+      {super.key, required this.merchantId, this.categoryKey, this.debugData});
   final String merchantId;
+
+  /// Categoría del comercio: define si los textos dicen «restaurante» o «supermercado».
+  final String? categoryKey;
 
   /// Solo para capturas sin red: reseñas ya cargadas.
   final Map<String, dynamic>? debugData;
@@ -1754,8 +1766,8 @@ class _RestaurantReviewsPageState extends State<RestaurantReviewsPage> {
             sub: 'Cuando tus clientes califiquen sus pedidos entregados, sus reseñas aparecerán aquí.')
         : Column(children: [for (final r in reviews) _reviewCard(r)]);
     return RPage(maxWidth: 1100, children: [
-      const RSectionTitle('Reseñas',
-          sub: 'Lo que tus clientes dicen de tu restaurante. El promedio se calcula solo con reseñas reales.'),
+      RSectionTitle('Reseñas',
+          sub: 'Lo que tus clientes dicen de tu ${merchantNoun(widget.categoryKey)}. El promedio se calcula solo con reseñas reales.'),
       if (_wide(context))
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(width: 320, child: _summary(summary, reviews, count)),

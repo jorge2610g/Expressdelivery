@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR pendiente) Portal de comercios: los textos dicen «supermercado» si el comercio es `markets` (helper `merchantNoun`) y «comercio» en el login; autoregistro e ingreso con Google desactivados sin borrar código (`lib/restaurant_portal_flags.dart`); cuenta sin comercio vinculado muestra aviso y Cerrar sesión; «Cambiar contraseña» en el menú y «¿Olvidaste tu contraseña?» en el login (maneja passwordRecovery). Sin interruptor.
 - (PR pendiente) Market: los comercios `markets` se ven como supermercado (portada, info, categorías con foto, banner de ofertas, ofertas del día, más vendidos, filas por categoría, «Ver todo», búsqueda y barra de carrito); el comercio configura todo desde su portal (foto por categoría, banner en Perfil, etiqueta de la oferta). Migración nueva `20261220190000_supermercado_tienda_config` (sin aplicar). Sin interruptor.
 - (PR pendiente) Supermercado demo: fotos asignadas por id del local (el local se había renombrado).
 - (PR pendiente) Market: la cabecera del local usa la portada y el logo va en un recuadro; servidor envía cover_image_url (migración 20261220165546, aplicada).
