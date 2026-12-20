@@ -6,6 +6,7 @@ El registro anterior, que va hasta el 2026-11-25 y tiene 166 KB, está en `docs/
 
 ## 2026-12-20
 
+- docs: el propietario confirmó que la web del restaurante se actualiza en tiempo real (#981).
 - #981: Market (local). La web del restaurante recibe en tiempo real los cambios del cliente y del repartidor sin recargar. La regla de lectura de `marketplace_order_live` consultaba `marketplace_merchant_users`, que el encargado no puede leer, y Realtime no le entregaba nada; ahora usa `marketplace_is_merchant_member` (security definer). Los cambios del repartidor en `delivery_requests` (status, courier_id) también avisan (disparador `zz_marketplace_order_live`). Si llega un aviso durante una recarga, la página recarga una vez más al terminar. Migración `market_pedido_en_vivo_local`. Sin interruptor.
 
 ## 2026-12-19
