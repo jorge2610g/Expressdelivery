@@ -1226,7 +1226,7 @@ class _DBannerCarouselState extends State<_DBannerCarousel> {
                               children: [
                                 Text(
                                   title,
-                                  maxLines: 2,
+                                  maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
                                     color: textColor,
@@ -1238,7 +1238,7 @@ class _DBannerCarouselState extends State<_DBannerCarousel> {
                                   const SizedBox(height: 4),
                                   Text(
                                     subtitle,
-                                    maxLines: 2,
+                                    maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       color: mutedColor,
@@ -2251,9 +2251,11 @@ class _DeliveryCategoryPageV2State extends State<_DeliveryCategoryPageV2> {
   String? serviceTag;
 
   Future<void> _loadServiceHome() async {
+    final categoryKey = widget.category['category_key']?.toString().trim();
+    if (categoryKey == null || categoryKey.isEmpty) return;
     try {
       final data = await widget.service.marketplaceServiceHomeV1(
-        categoryKey: widget.category['category_key'].toString(),
+        categoryKey: categoryKey,
         zoneId: widget.zoneId,
       );
       if (!mounted) return;
@@ -2359,6 +2361,11 @@ class _DeliveryCategoryPageV2State extends State<_DeliveryCategoryPageV2> {
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
             children: [
               MarketServiceHomeHeader(
+                showSearch:
+                    serviceHome['enabled'] == true &&
+                    (homeBanners.isNotEmpty ||
+                        homeCategories.isNotEmpty ||
+                        homeSections.isNotEmpty),
                 searchHint: marketServiceSearchHint(
                   widget.category['category_key']?.toString(),
                   widget.category['name']?.toString(),

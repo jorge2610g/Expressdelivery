@@ -27,7 +27,7 @@
 -- 1. Columnas nuevas.
 alter table public.marketplace_banners
   add column if not exists merchant_category_key text
-    references public.marketplace_categories(category_key) on update cascade on delete set null,
+    references public.marketplace_categories(category_key) on update cascade on delete cascade,
   add column if not exists image_url text;
 
 alter table public.marketplace_home_sections
@@ -507,6 +507,12 @@ begin
   );
 
   if v_key='' or v_zone_id is null then return v_empty; end if;
+
+  if not exists(
+    select 1 from public.marketplace_categories c
+    where c.category_key=v_key and c.active=true
+      and case when v_preview then c.preview_visible else c.production_visible end
+  ) then return v_empty; end if;
 
   select z.country_code into v_country
   from public.service_zones z
@@ -1006,19 +1012,16 @@ where exists(select 1 from public.marketplace_categories c where c.category_key=
 on conflict do nothing;
 
 insert into public.marketplace_banners(
-  title,subtitle,cta_label,style_key,active,preview_visible,production_visible,
+  id,title,subtitle,cta_label,style_key,active,preview_visible,production_visible,
   sort_order,merchant_category_key
 )
-select v.t,v.s,null,'blue',true,true,false,10,v.k
+select v.id::uuid,v.t,v.s,null,'blue',true,true,false,10,v.k
 from (values
-  ('restaurants','Pide lo que se te antoja','Los mejores restaurantes de tu zona'),
-  ('markets','Ofertas de la semana','Abarrotes, lácteos y más a buen precio')
-) as v(k,t,s)
+  ('7b1f0a10-0000-4000-8000-00000000d001','restaurants','Pide lo que se te antoja','Los mejores restaurantes de tu zona'),
+  ('7b1f0a10-0000-4000-8000-00000000d002','markets','Ofertas de la semana','Abarrotes, lácteos y más a buen precio')
+) as v(id,k,t,s)
 where exists(select 1 from public.marketplace_categories c where c.category_key=v.k)
-  and not exists(
-    select 1 from public.marketplace_banners b
-    where b.merchant_category_key=v.k and b.title=v.t
-  );
+on conflict (id) do nothing;
 
 -- Supermercado demo (solo si sigue siendo de Prueba).
 update public.marketplace_merchants

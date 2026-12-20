@@ -35,6 +35,7 @@ class MarketServiceHomeHeader extends StatelessWidget {
   const MarketServiceHomeHeader({
     super.key,
     required this.searchHint,
+    this.showSearch = true,
     required this.banners,
     required this.categories,
     required this.selectedTag,
@@ -46,6 +47,9 @@ class MarketServiceHomeHeader extends StatelessWidget {
   });
 
   final String searchHint;
+
+  /// Solo se muestra si el inicio del servicio está habilitado y trae contenido.
+  final bool showSearch;
   final List<Map<String, dynamic>> banners;
 
   /// Categorías del servicio (`tag_key`, `name`, `image_url`).
@@ -64,21 +68,22 @@ class MarketServiceHomeHeader extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _DeliverySearchBar(
-          hint: searchHint,
-          merchants: searchMerchants,
-          products: searchProducts,
-          onMerchant: onMerchant,
-          onProduct: onProduct,
-        ),
+        if (showSearch)
+          _DeliverySearchBar(
+            hint: searchHint,
+            merchants: searchMerchants,
+            products: searchProducts,
+            onMerchant: onMerchant,
+            onProduct: onProduct,
+          ),
         if (banners.isNotEmpty) ...[
-          const SizedBox(height: 14),
+          if (showSearch) const SizedBox(height: 14),
           _DBannerCarousel(banners: banners),
         ],
         if (categories.isNotEmpty) ...[
           const SizedBox(height: 16),
           SizedBox(
-            height: 104,
+            height: 76 + MediaQuery.textScalerOf(context).scale(28),
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: categories.length,

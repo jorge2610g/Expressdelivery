@@ -121,6 +121,15 @@ void main() {
       expect(feed, contains('m.cover_image_url'));
     });
 
+    test('FK en cascada, servicio validado y banners de ejemplo idempotentes', () {
+      expect(sql, isNot(contains('on delete set null')));
+      final start = sql.indexOf('function public.marketplace_service_home_v1(');
+      final end = sql.indexOf('\n\$\$;', start);
+      final body = sql.substring(start, end);
+      expect(body, contains('where c.category_key=v_key and c.active=true'));
+      expect(sql, contains('on conflict (id) do nothing'));
+    });
+
     test('datos de ejemplo solo para Prueba', () {
       expect(sql, contains("'94fcf69d-39d2-4494-b162-285dcd88e9b9'"));
       expect(sql, contains("array['abarrotes','lacteos','bebidas']"));
@@ -193,8 +202,10 @@ void main() {
       List<Map<String, dynamic>> banners = const [],
       List<Map<String, dynamic>> categories = const [],
       String? selected,
+      bool showSearch = true,
       ValueChanged<String?>? onTag,
     }) => MarketServiceHomeHeader(
+      showSearch: showSearch,
       searchHint: 'Buscar en Restaurantes',
       banners: banners,
       categories: categories,
@@ -226,6 +237,36 @@ void main() {
       await tester.pumpWidget(host(header()));
       expect(find.text('Buscar en Restaurantes'), findsOneWidget);
       expect(find.text('Pizza'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('sin inicio habilitado no hay buscador', (tester) async {
+      await tester.pumpWidget(host(header(showSearch: false)));
+      expect(find.text('Buscar en Restaurantes'), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('banner con letra 1.6x a 320 px sin excepciones', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(1.6)),
+          child: host(
+            header(
+              banners: [
+                {
+                  'id': '1',
+                  'title': 'Un título bastante largo para un banner de oferta',
+                  'subtitle':
+                      'Un subtítulo todavía más largo que no cabe en una línea',
+                },
+              ],
+              categories: categories,
+            ),
+          ),
+        ),
+      );
       expect(tester.takeException(), isNull);
     });
 

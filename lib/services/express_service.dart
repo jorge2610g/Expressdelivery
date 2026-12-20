@@ -3792,9 +3792,24 @@ class ExpressService {
         'p_zone_id': zoneId,
       },
     );
-    return row is Map
+    final result = row is Map
         ? Map<String, dynamic>.from(row)
         : <String, dynamic>{};
+    final resolvedZone = result['zone_id']?.toString() ?? zoneId;
+    if (result['enabled'] == true && resolvedZone != null) {
+      try {
+        final extras = await supabase.rpc(
+          'marketplace_delivery_extras_v2',
+          params: {'p_zone_id': resolvedZone, 'p_channel': runtimeChannel},
+        );
+        if (extras is Map) {
+          result['preference_tags'] = extras['preference_tags'];
+        }
+      } catch (_) {
+        // Sin preferencias: las secciones «preferences» quedan vacías.
+      }
+    }
+    return result;
   }
 
   Future<Map<String, dynamic>> marketplaceMerchantDetailV2(
