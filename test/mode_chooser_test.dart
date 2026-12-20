@@ -164,4 +164,11 @@ void main() {
     expect(exp, contains('onSwitchMode: _openModeChooser'));
     expect(exp, contains('_switchMode(\'driver\')'));
   });
+
+  test('texto del conductor: perfil existente aunque esté en modo pasajero', () {
+    expect(modeChooserDriverText(true, 'passenger'),
+        'Entra a conducir con Express');
+    expect(modeChooserDriverText(false, 'passenger'),
+        'Regístrate para conducir con Express');
+  });
 }

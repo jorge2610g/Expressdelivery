@@ -712,9 +712,18 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
   /// «Cambiar de modo»: abre la pantalla «¿Cómo quieres usar Express?».
   /// Reutiliza _switchMode (que ya valida servicio activo y registro).
   Future<void> _openModeChooser() async {
+    // ¿Ya es conductor? Falla en abierto: sin dato se muestra «Regístrate».
+    var hasDriverProfile = mode == 'driver';
+    if (!hasDriverProfile) {
+      try {
+        hasDriverProfile = await service.myDriverProfile() != null;
+      } catch (_) {}
+    }
+    if (!mounted) return;
     await Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (routeContext) => ModeChooserPage(
         currentMode: mode,
+        isDriver: hasDriverProfile,
         onPassenger: () {
           Navigator.of(routeContext).pop();
           if (mode != 'passenger') unawaited(_switchMode('passenger'));

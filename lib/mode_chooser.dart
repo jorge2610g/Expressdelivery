@@ -19,6 +19,12 @@ bool shouldShowModeChooser(
   return true;
 }
 
+/// Texto de la tarjeta Conductor.
+String modeChooserDriverText(bool isDriver, String? currentMode) =>
+    (isDriver || currentMode == 'driver')
+        ? 'Entra a conducir con Express'
+        : 'Regístrate para conducir con Express';
+
 /// «¿Cómo quieres usar Express?»: dos tarjetas grandes.
 class ModeChooserPage extends StatefulWidget {
   final VoidCallback onPassenger;
@@ -62,7 +68,7 @@ class _ModeChooserPageState extends State<ModeChooserPage> {
   @override
   Widget build(BuildContext context) {
     final fromProfile = widget.currentMode != null;
-    final driverText = (widget.isDriver || widget.currentMode == 'driver')
+    final driverText = modeChooserDriverText(widget.isDriver, widget.currentMode) 
         ? 'Entra a conducir con Express'
         : 'Regístrate para conducir con Express';
     return Theme(
