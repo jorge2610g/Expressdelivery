@@ -166,6 +166,7 @@ class _MarketplaceMerchantPanelPageState
   late Future<List<Map<String, dynamic>>> future;
   RealtimeChannel? _liveChannel;
   bool _reloading = false;
+  bool _reloadPending = false;
 
   @override
   void initState() {
@@ -193,7 +194,11 @@ class _MarketplaceMerchantPanelPageState
             value: id,
           ),
           callback: (_) {
-            if (!mounted || _reloading) return;
+            if (!mounted) return;
+            if (_reloading) {
+              _reloadPending = true; // se vuelve a recargar al terminar la actual
+              return;
+            }
             unawaited(_refresh());
           },
         )
@@ -225,6 +230,10 @@ class _MarketplaceMerchantPanelPageState
       // El FutureBuilder ya muestra el error; no se propaga desde el aviso en vivo.
     } finally {
       _reloading = false;
+      if (_reloadPending && mounted) {
+        _reloadPending = false;
+        unawaited(_refresh());
+      }
     }
   }
 
@@ -823,6 +832,7 @@ class _MarketplaceMerchantOrderPageState
   final _manualBank = TextEditingController();
   RealtimeChannel? _liveChannel;
   bool _loading = false;
+  bool _refreshPending = false;
 
   @override
   void initState() {
@@ -858,7 +868,10 @@ class _MarketplaceMerchantOrderPageState
 
   void _refresh() {
     // Una recarga en curso no se pisa con otra.
-    if (_loading) return;
+    if (_loading) {
+      _refreshPending = true; // se vuelve a recargar al terminar la actual
+      return;
+    }
     _loading = true;
     final next = _fetch();
     setState(() {
@@ -866,6 +879,10 @@ class _MarketplaceMerchantOrderPageState
     });
     unawaited(next.then<void>((_) {}, onError: (_) {}).whenComplete(() {
       _loading = false;
+      if (_refreshPending && mounted) {
+        _refreshPending = false;
+        _refresh();
+      }
     }));
   }
 
