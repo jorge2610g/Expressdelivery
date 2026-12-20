@@ -4155,6 +4155,8 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
   Map<String, dynamic> merchantDetail = <String, dynamic>{};
   Map<String, dynamic> selectedCheckoutAddress = <String, dynamic>{};
   String? billingProfileId;
+  // Prueba real de Veripagos (cuentas de Prueba en zonas con el interruptor).
+  bool realQrTest = false;
 
   // Se guardan al abrir: el carrito se vacía al confirmar y `items.first` fallaría.
   late final String _merchantId = widget.items.first.merchantId;
@@ -4170,6 +4172,15 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
       );
     }
     _loadBillingAndQuote();
+    _loadRealQrTest();
+  }
+
+  Future<void> _loadRealQrTest() async {
+    if (widget.home['channel']?.toString() != 'preview') return;
+    final on = await widget.service.marketplaceVeripagosRealTestEnabled(
+      zoneId: zone['id']?.toString(),
+    );
+    if (mounted && on != realQrTest) setState(() => realQrTest = on);
   }
 
   @override
@@ -4660,10 +4671,14 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
                       label:
                           zone['country_code']?.toString().toUpperCase() == 'BO'
                           ? 'QR'
+                          : realQrTest
+                          ? 'QR Veripagos'
                           : 'Transferencia',
                       subtitle:
                           zone['country_code']?.toString().toUpperCase() == 'BO'
                           ? 'Pago automático con QR'
+                          : realQrTest
+                          ? 'Prueba real · 1 Bs'
                           : 'Al local · Banco',
                       icon: Icons.qr_code_2_rounded,
                       selected: paymentMethod == 'transfer',
