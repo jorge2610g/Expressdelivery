@@ -25,6 +25,12 @@
   <meta http-equiv="Expires" content="0">
   <title>Express · Viajes</title>
   <link rel="manifest" href="manifest.json">
+  <!-- La app sigue el tema del sistema (ThemeMode.system): el fondo de arranque
+       ya es el del mapa, claro u oscuro, sin destello del color equivocado. -->
+  <style>
+    html, body { background-color: #f2efe9; }
+    @media (prefers-color-scheme: dark) { html, body { background-color: #17233a; } }
+  </style>
 </head>
 <body>
   <!-- Prueba del mapa vectorial (solo se carga si el interruptor del panel lo pide). -->
@@ -86,11 +92,19 @@
           });
         } catch (e) {}
       }
+      // Si el equipo ya usó el mapa vectorial (interruptor guardado por la
+      // app en el almacenamiento local), se baja Mapbox GL desde el arranque.
+      // Con el interruptor apagado no se descarga nada.
+      try {
+        if (localStorage.getItem('flutter.express_vector_map_enabled_v1') === 'true') load();
+      } catch (e) {}
       return {
         create: function (el, token, dark, lat, lng, zoom, onLoaded, bearing) {
           var t0 = performance.now();
           var entry = { map: null, cam: [lng, lat, zoom, typeof bearing === 'number' ? bearing : 0] };
           maps.set(el, entry);
+          // Mismo fondo que el estilo: nada de cuadrícula mientras carga.
+          try { el.style.backgroundColor = dark ? '#17233a' : '#f2efe9'; } catch (e) {}
           load().then(function () {
             if (maps.get(el) !== entry) return;
             mapboxgl.accessToken = token;
@@ -129,6 +143,7 @@
         },
         setDark: function (el, dark) {
           var entry = maps.get(el);
+          try { el.style.backgroundColor = dark ? '#17233a' : '#f2efe9'; } catch (e) {}
           if (entry && entry.map) { entry.dark = dark; entry.map.setStyle(style(dark)); }
         },
         destroy: function (el) {

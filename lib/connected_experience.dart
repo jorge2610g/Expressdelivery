@@ -1559,12 +1559,9 @@ class _CustomerShellState extends State<_CustomerShell> {
     final replayTrip = repeatTripRoute;
     repeatTripRoute = null;
     return PassengerMapHome(
-      key: ValueKey(
-        'passenger-home-' +
-            passengerHomeEpoch.toString() +
-            '-' +
-            module,
-      ),
+      // Sin el módulo en la llave: cambiar entre Viajes y Envíos conserva el
+      // mapa (el modo se cambia en PassengerMapHome.didUpdateWidget).
+      key: ValueKey('passenger-home-$passengerHomeEpoch'),
       service: widget.service,
       initialState:
           passengerHomeEpoch == 0 ? widget.initialPassengerState : null,

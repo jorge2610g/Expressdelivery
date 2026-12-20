@@ -1284,6 +1284,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   PickedLocation? destination;
   String serviceType = 'ride';
   bool parcelAvailable = false;
+  // Posición inicial conocida al construir (aterrizaje), para no arrancar en
+  // expressFallback y saltar después.
+  LatLng? _bootCenter;
   String? parcelKind;
   final parcelSenderName = TextEditingController();
   final parcelSenderPhone = TextEditingController();
@@ -1569,6 +1572,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     serviceType = widget.initialServiceType == 'delivery' ? 'delivery' : 'ride';
     final initialLat = widget.initialPickupLatitude;
     final initialLng = widget.initialPickupLongitude;
+    if (initialLat != null && initialLng != null &&
+        initialLat.isFinite && initialLng.isFinite) {
+      _bootCenter = LatLng(initialLat, initialLng);
+    }
     if (widget.initialPickupIsManual && initialLat != null &&
         initialLng != null && initialLat.isFinite && initialLng.isFinite) {
       pickup = PickedLocation(
@@ -1689,6 +1696,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   @override
   void didUpdateWidget(covariant PassengerMapHome oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Viajes <-> Envíos ya no recrea el mapa: se cambia el modo aquí.
+    if (oldWidget.initialServiceType != widget.initialServiceType) {
+      _setServiceType(
+        widget.initialServiceType == 'delivery' ? 'delivery' : 'ride',
+        force: true,
+      );
+    }
     final nextZone = widget.initialZone;
     if (nextZone == null || nextZone.isEmpty) return;
 
@@ -1700,6 +1714,26 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     if (zoneResolvedByCoordinates) return;
 
     activeZone = Map<String, dynamic>.from(nextZone);
+  }
+
+  /// Cambia entre viaje y envío sin recrear el mapa. Sin página nueva ni
+  /// recálculo de recogida o ruta: Taxi y Envíos usan el mismo motor.
+  void _setServiceType(String value, {bool force = false}) {
+    if (!force && value == 'delivery' && !parcelAvailable) return;
+    final changed = serviceType != value;
+    setState(() {
+      serviceType = value;
+      // Envíos y viajes tienen tarifas distintas: se vuelve a cotizar.
+      if (changed && routeConfirmed) {
+        fareManuallyEdited = false;
+        fareQuote = const <String, dynamic>{};
+        quoting = true;
+        ++fareQuoteEpoch;
+      }
+    });
+    if (changed && routeConfirmed) {
+      unawaited(_refreshFareQuote());
+    }
   }
 
   void _subscribeZoneServiceCatalog() {
@@ -3571,7 +3605,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           });
           if (shouldResetPickup) {
             passengerMapZoom = 14.6;
-            mapController.move(cachedPoint, passengerMapZoom);
+            final cam = mapController.camera;
+            final alreadyThere = (cam.center.latitude - cachedPoint.latitude)
+                        .abs() <
+                    0.0001 &&
+                (cam.center.longitude - cachedPoint.longitude).abs() < 0.0001 &&
+                (cam.zoom - passengerMapZoom).abs() < 0.01;
+            if (!alreadyThere) mapController.move(cachedPoint, passengerMapZoom);
           }
 
           // Even with an initialZone, resolve the currency/services once from
@@ -6713,25 +6753,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     routeConfirmed: routeConfirmed,
                     autoAcceptNearest: autoAcceptNearest,
                     onAutoAcceptNearest: _setAutoAcceptNearest,
-                    onType: (value) {
-                      // No new page, pickup or route recalculation: Taxi and
-                      // Envíos use the same route, fare and offer engine.
-                      if (value == 'delivery' && !parcelAvailable) return;
-                      final changed = serviceType != value;
-                      setState(() {
-                        serviceType = value;
-                        // Envíos y viajes tienen tarifas distintas: se vuelve a cotizar.
-                        if (changed && routeConfirmed) {
-                          fareManuallyEdited = false;
-                          fareQuote = const <String, dynamic>{};
-                          quoting = true;
-                          ++fareQuoteEpoch;
-                        }
-                      });
-                      if (changed && routeConfirmed) {
-                        unawaited(_refreshFareQuote());
-                      }
-                    },
+                    onType: _setServiceType,
                     onCategory: (value) {
                       if (category == value) return;
                       setState(() {
@@ -7421,10 +7443,22 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                   mapController: mapController,
                   options: MapOptions(
                     minZoom: 9,
+                    // Fondo del estilo mientras llegan las teselas: sin cuadrícula.
+                    backgroundColor: _riderHomeDark(context)
+                        ? (ExpressMapProvider.vectorMapEnabled.value
+                            ? const Color(0xFF17233A)
+                            : const Color(0xFF14161A))
+                        : const Color(0xFFF2EFE9),
+                    // Última posición conocida (aterrizaje) en vez de saltar
+                    // desde el punto por defecto.
                     initialCenter: pickup == null
-                        ? current ?? expressFallback
+                        ? current ?? _bootCenter ?? expressFallback
                         : LatLng(pickup!.latitude, pickup!.longitude),
-                    initialZoom: current == null && pickup == null ? 13 : 14.6,
+                    initialZoom: current == null &&
+                            pickup == null &&
+                            _bootCenter == null
+                        ? 13
+                        : 14.6,
                     // El selector de ubicaciones es otra pantalla.
                     // Durante un viaje el pasajero puede mover y acercar el mapa.
                     interactionOptions: InteractionOptions(

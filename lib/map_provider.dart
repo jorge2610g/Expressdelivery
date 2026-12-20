@@ -874,6 +874,18 @@ class ExpressMapProvider {
   static final ValueNotifier<bool> vectorMapEnabled =
       ValueNotifier<bool>(false);
 
+  /// Lee el último valor guardado del interruptor vectorial. Se llama antes de
+  /// `runApp` para que el primer mapa ya nazca con el estilo correcto y no se
+  /// monte primero el raster y luego se cambie (cuadrícula al abrir).
+  static Future<void> primeVectorMapFlag() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_vectorFlagKey) == true && !vectorMapEnabled.value) {
+        vectorMapEnabled.value = true;
+      }
+    } catch (_) {}
+  }
+
   static Future<void> refreshVectorMapFlag() async {
     if (!(vectorBasemapSupported || expressNativeVectorSupported) ||
         publicTokenForVectorMap.isEmpty) {
@@ -1581,7 +1593,11 @@ class ExpressBaseTileLayer extends StatelessWidget {
           // Android: SDK oficial de Mapbox, igual que la web. Otros destinos
           // nativos siguen con el paquete de teselas vectoriales.
           if (expressMapboxNativeSupported) {
-            return _ExpressMapboxNativeLayer(dark: dark);
+            // Fondo del estilo mientras Mapbox carga: sin cuadrícula.
+            return ColoredBox(
+              color: dark ? const Color(0xFF17233A) : const Color(0xFFF2EFE9),
+              child: _ExpressMapboxNativeLayer(dark: dark),
+            );
           }
           return _ExpressNativeVectorScope(dark: dark, fallback: raster);
         },
@@ -1697,14 +1713,20 @@ class _ExpressVectorLayerState extends State<_ExpressVectorLayer> {
       camera.zoom,
       rotation: camera.rotation,
     );
-    return ExpressVectorBasemap(
-      controller: _controller,
-      token: ExpressMapProvider.publicTokenForVectorMap,
-      dark: Theme.of(context).brightness == Brightness.dark,
-      latitude: camera.center.latitude,
-      longitude: camera.center.longitude,
-      zoom: camera.zoom,
-      rotation: camera.rotation,
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    // Mismo fondo que el estilo (paintDark en index.html): mientras Mapbox GL
+    // carga no se ve una cuadrícula ni blanco, igual que la capa raster.
+    return ColoredBox(
+      color: dark ? const Color(0xFF17233A) : const Color(0xFFF2EFE9),
+      child: ExpressVectorBasemap(
+        controller: _controller,
+        token: ExpressMapProvider.publicTokenForVectorMap,
+        dark: dark,
+        latitude: camera.center.latitude,
+        longitude: camera.center.longitude,
+        zoom: camera.zoom,
+        rotation: camera.rotation,
+      ),
     );
   }
 }

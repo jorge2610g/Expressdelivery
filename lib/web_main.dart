@@ -1,3 +1,4 @@
+import 'map_provider.dart';
 import 'restaurant_login_intent.dart';
 import 'sales_advisor.dart';
 import 'dart:async';
@@ -121,6 +122,7 @@ Future<void> main() async {
     }
   }
 
+  await ExpressMapProvider.primeVectorMapFlag();
   final initialAdvisorPortal = await SalesPortalIntent.wanted();
 
   runApp(
