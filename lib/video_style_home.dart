@@ -13828,6 +13828,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final adminUnavailable = _floatingAdminUnavailable;
     var enabled = await _floatingOffers.settings.isEnabled();
     var permissionGranted = await _floatingOffers.bridge.hasPermission();
+    var lockScreenGranted = await _floatingOffers.bridge.canShowOnLockScreen();
     if (!mounted) return;
     await showDialog<void>(
       context: context,
@@ -13888,6 +13889,34 @@ class _DriverMapHomeState extends State<DriverMapHome>
                       await _floatingOffers.close();
                     }
                   },
+                ),
+              // Ofertas con el teléfono bloqueado: la pantalla se enciende y la
+              // barra aparece encima del bloqueo. Android 14 o más pide permiso.
+              if (adminOn && permissionGranted)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    lockScreenGranted
+                        ? Icons.lock_open_rounded
+                        : Icons.lock_outline_rounded,
+                  ),
+                  title: const Text('Ofertas con el teléfono bloqueado'),
+                  subtitle: Text(lockScreenGranted
+                      ? 'Permitido: la pantalla se enciende con la oferta'
+                      : 'Permite que la oferta encienda la pantalla bloqueada'),
+                  trailing: lockScreenGranted
+                      ? null
+                      : TextButton(
+                          onPressed: () async {
+                            await _floatingOffers.bridge
+                                .openLockScreenSettings();
+                            final granted = await _floatingOffers.bridge
+                                .canShowOnLockScreen();
+                            if (!dialogContext.mounted) return;
+                            refresh(() => lockScreenGranted = granted);
+                          },
+                          child: const Text('Permitir'),
+                        ),
                 ),
             ],
           ),
