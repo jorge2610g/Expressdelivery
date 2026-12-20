@@ -9,9 +9,11 @@ import 'design/express_tokens.dart';
 import 'marketplace_merchant_catalogue.dart';
 import 'marketplace_merchant_page.dart';
 import 'marketplace_merchant_settlements.dart';
+import 'merchant_noun.dart';
 import 'money_format.dart';
 import 'restaurant_courier_page.dart';
 import 'restaurant_courier_profile.dart';
+import 'restaurant_password.dart';
 import 'restaurant_payments_page.dart';
 import 'restaurant_portal_pages.dart';
 import 'restaurant_web_tools.dart';
@@ -110,7 +112,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
   Timer? _courierTimer;
   final Map<String, String> _courierStatus = {};
   bool _courierFirstLoad = true;
-  // Interruptor «Pagos del restaurante»: sin respuesta afirmativa del servidor, la sección no existe.
+  // Interruptor «Pagos del comercio»: sin respuesta afirmativa del servidor, la sección no existe.
   bool _paymentsFeature = false;
 
   @override
@@ -149,7 +151,9 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
       );
   String get _name => _row['merchant_name']?.toString().trim().isNotEmpty == true
       ? _row['merchant_name'].toString()
-      : 'Restaurante';
+      : merchantNounCap(_categoryKey);
+  String? get _categoryKey =>
+      (_profileData['category_key'] ?? _row['category_key'])?.toString();
   Map<String, dynamic> get _merchant => _state['merchant'] is Map
       ? Map<String, dynamic>.from(_state['merchant'] as Map)
       : <String, dynamic>{};
@@ -407,7 +411,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
       setState(() {
         if (!quiet) {
           _error = ExpressRuntimeChannel.userSafeError(e,
-              fallback: 'No se pudo cargar el restaurante.');
+              fallback: 'No se pudo cargar el ${merchantNoun(_categoryKey)}.');
         }
         _loading = false;
       });
@@ -652,13 +656,13 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
                   initialValue: _merchantId,
                   isExpanded: true,
                   dropdownColor: _navy,
-                  decoration: const InputDecoration(labelText: 'Restaurante'),
+                  decoration: const InputDecoration(labelText: 'Comercio'),
                   items: [
                     for (final r in widget.access)
                       DropdownMenuItem(
                           value: r['merchant_id'].toString(),
                           child: Text(
-                              r['merchant_name']?.toString() ?? 'Restaurante',
+                              r['merchant_name']?.toString() ?? merchantNounCap(r['category_key']?.toString()),
                               overflow: TextOverflow.ellipsis)),
                   ],
                   onChanged: (v) {
@@ -694,6 +698,19 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
             ),
           ),
           const Divider(height: 1, color: _navyLine),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+            child: TextButton.icon(
+              onPressed: () => showMerchantPasswordDialog(context),
+              style: TextButton.styleFrom(
+                  foregroundColor: Colors.white70,
+                  minimumSize: const Size.fromHeight(44)),
+              icon: const Icon(Icons.key_rounded),
+              label: const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Cambiar contraseña')),
+            ),
+          ),
           Padding(
             padding: const EdgeInsets.all(12),
             child: TextButton.icon(
@@ -863,9 +880,11 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
       RestaurantSection.payments => RestaurantPaymentsPage(
           key: key, merchantId: _merchantId, service: widget.service),
       RestaurantSection.reports =>
-        RestaurantReportsPage(key: key, merchantId: _merchantId),
+        RestaurantReportsPage(
+            key: key, merchantId: _merchantId, categoryKey: _categoryKey),
       RestaurantSection.reviews =>
-        RestaurantReviewsPage(key: key, merchantId: _merchantId),
+        RestaurantReviewsPage(
+            key: key, merchantId: _merchantId, categoryKey: _categoryKey),
       RestaurantSection.profile => _mode == 'courier'
           ? RestaurantCourierProfilePage(key: key, merchantId: _merchantId)
           : RestaurantProfilePage(key: key, merchantId: _merchantId),
@@ -1276,7 +1295,7 @@ Map<String, dynamic> restaurantProfileFrom(
 }) {
   if (raw is Map && raw.isNotEmpty) return Map<String, dynamic>.from(raw);
   if (current.isNotEmpty) return current;
-  throw const FormatException('perfil del restaurante no disponible');
+  throw const FormatException('perfil del comercio no disponible');
 }
 
 List<Map<String, dynamic>> restaurantOrdersFrom(Object? raw) => raw is List

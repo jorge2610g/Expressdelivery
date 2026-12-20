@@ -13,6 +13,8 @@ import 'core/supabase_client.dart';
 import 'services/express_service.dart';
 import 'restaurant_shell.dart';
 import 'restaurant_application_page.dart';
+import 'restaurant_password.dart';
+import 'restaurant_portal_flags.dart';
 
 /// Independent responsive web entrypoint at /restaurantes/
 /// No taxi routes, customer screens or privileged role bypass.
@@ -61,6 +63,7 @@ class ExpressRestaurantPortal extends StatefulWidget {
 
 class _RestaurantPortalState extends State<ExpressRestaurantPortal> {
   StreamSubscription<AuthState>? _sub;
+  final _navKey = GlobalKey<NavigatorState>();
   bool _loggedIn = supabase.auth.currentSession != null;
   @override
   void initState() {
@@ -68,6 +71,15 @@ class _RestaurantPortalState extends State<ExpressRestaurantPortal> {
     _sub = supabase.auth.onAuthStateChange.listen((event) {
       if (mounted)
         setState(() => _loggedIn = supabase.auth.currentSession != null);
+      // Enlace de «¿Olvidaste tu contraseña?»: pide fijar la nueva contraseña.
+      if (event.event == AuthChangeEvent.passwordRecovery) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final ctx = _navKey.currentContext;
+          if (ctx != null && ctx.mounted) {
+            showMerchantPasswordDialog(ctx, recovery: true);
+          }
+        });
+      }
     });
   }
 
@@ -79,24 +91,26 @@ class _RestaurantPortalState extends State<ExpressRestaurantPortal> {
 
   @override
   Widget build(BuildContext context) => MaterialApp(
+    navigatorKey: _navKey,
     debugShowCheckedModeBanner: false,
-    title: 'Restaurantes Express',
+    title: 'Comercios Express',
     // Misma paleta que la app (azul de marca sobre blanco); sin modo oscuro.
     theme: ExpressTheme.light(),
     themeMode: ThemeMode.light,
     home: _loggedIn
         ? const _RestaurantDashboardGate()
-        : const _RestaurantLogin(),
+        : const RestaurantPortalLogin(),
   );
 }
 
-class _RestaurantLogin extends StatefulWidget {
-  const _RestaurantLogin();
+/// Pantalla de acceso. Antes de entrar no se sabe el tipo de comercio: textos neutros.
+class RestaurantPortalLogin extends StatefulWidget {
+  const RestaurantPortalLogin({super.key});
   @override
-  State<_RestaurantLogin> createState() => _RestaurantLoginState();
+  State<RestaurantPortalLogin> createState() => _RestaurantLoginState();
 }
 
-class _RestaurantLoginState extends State<_RestaurantLogin> {
+class _RestaurantLoginState extends State<RestaurantPortalLogin> {
   final email = TextEditingController(), password = TextEditingController();
   bool register = false, busy = false, hidePassword = true;
   String? feedback;
@@ -121,7 +135,7 @@ class _RestaurantLoginState extends State<_RestaurantLogin> {
       feedback = null;
     });
     try {
-      if (register) {
+      if (register && kMerchantSelfSignupEnabled) {
         // El enlace de confirmación del correo abre /restaurantes/, no la app de pasajeros.
         await supabase.auth.signUp(
           email: email.text.trim(),
@@ -145,6 +159,39 @@ class _RestaurantLoginState extends State<_RestaurantLogin> {
           () => feedback =
               'No se pudo iniciar sesión. Revisa tus datos y el estado de tu cuenta.',
         );
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _forgotPassword() async {
+    if (busy) return;
+    final mail = email.text.trim();
+    if (!mail.contains('@')) {
+      setState(() => feedback = 'Escribe tu correo para enviarte el enlace.');
+      return;
+    }
+    setState(() {
+      busy = true;
+      feedback = null;
+    });
+    try {
+      await supabase.auth.resetPasswordForEmail(
+        mail,
+        redirectTo: 'https://expressviajes.online/restaurantes/',
+      );
+      if (mounted) {
+        setState(
+          () => feedback =
+              'Si el correo está registrado, te enviamos un enlace para cambiar la contraseña.',
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(
+          () => feedback = 'No se pudo enviar el enlace. Inténtalo otra vez.',
+        );
+      }
     } finally {
       if (mounted) setState(() => busy = false);
     }
@@ -203,7 +250,7 @@ class _RestaurantLoginState extends State<_RestaurantLogin> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    'Restaurantes Express',
+                    'Panel de comercios Express',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w900,
@@ -252,35 +299,43 @@ class _RestaurantLoginState extends State<_RestaurantLogin> {
                           ? 'Procesando…'
                           : register
                           ? 'Crear cuenta'
-                          : 'Ingresar al restaurante',
+                          : 'Ingresar',
                     ),
-                  ),
-                  const SizedBox(height: 12),
-                  OutlinedButton.icon(
-                    onPressed: busy ? null : _googleLogin,
-                    icon: const Icon(Icons.account_circle_outlined),
-                    label: const Text('Ingresar con Google'),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Crea una cuenta y envía los datos de tu restaurante. '
-                    'Express revisará la solicitud antes de activar el panel.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 12),
                   ),
                   TextButton(
-                    onPressed: busy
-                        ? null
-                        : () => setState(() {
-                            register = !register;
-                            feedback = null;
-                          }),
-                    child: Text(
-                      register
-                          ? 'Ya tengo una cuenta'
-                          : 'Crear cuenta para mi restaurante',
-                    ),
+                    onPressed: busy ? null : _forgotPassword,
+                    child: const Text('¿Olvidaste tu contraseña?'),
                   ),
+                  if (kMerchantGoogleLoginEnabled) ...[
+                    const SizedBox(height: 12),
+                    OutlinedButton.icon(
+                      onPressed: busy ? null : _googleLogin,
+                      icon: const Icon(Icons.account_circle_outlined),
+                      label: const Text('Ingresar con Google'),
+                    ),
+                  ],
+                  if (kMerchantSelfSignupEnabled) ...[
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Crea una cuenta y envía los datos de tu restaurante. '
+                      'Express revisará la solicitud antes de activar el panel.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 12),
+                    ),
+                    TextButton(
+                      onPressed: busy
+                          ? null
+                          : () => setState(() {
+                              register = !register;
+                              feedback = null;
+                            }),
+                      child: Text(
+                        register
+                            ? 'Ya tengo una cuenta'
+                            : 'Crear cuenta para mi restaurante',
+                      ),
+                    ),
+                  ],
                   if (feedback != null)
                     Padding(
                       padding: const EdgeInsets.all(7),
@@ -317,7 +372,8 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
       // El entorno lo decide la cuenta (no la URL): primero se resuelve el de
       // la cuenta que entró y luego se valida el acceso con ese mismo entorno.
       final result = await resolveExpressRuntimeAccess();
-      final environment = result['bound_environment']?.toString() ??
+      final environment =
+          result['bound_environment']?.toString() ??
           result['resolved_environment']?.toString() ??
           '';
       if (result['allowed'] != true ||
@@ -326,7 +382,9 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
       }
       ExpressRuntimeChannel.applyResolvedEnvironment(environment);
       final access = await service.marketplaceMyMerchantAccess();
-      if (access.isNotEmpty) return {'access': access, 'application': null};
+      if (access.isNotEmpty || !kMerchantSelfSignupEnabled) {
+        return {'access': access, 'application': null};
+      }
       final raw = await supabase.rpc(
         'marketplace_merchant_application_state',
         params: {'p_channel': environment},
@@ -343,6 +401,37 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
     ExpressRuntimeChannel.resetForSignedOutUser();
   }
 
+  /// Cuenta sin comercio vinculado: el alta la hace el administrador.
+  Widget _unlinkedAccount() => Scaffold(
+    appBar: AppBar(title: const Text('Comercios Express')),
+    body: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 440),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.store_outlined, size: 48),
+              const SizedBox(height: 14),
+              const Text(
+                'Tu cuenta aún no está vinculada a un comercio. Pide a Express que la vincule.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: _logout,
+                icon: const Icon(Icons.logout),
+                label: const Text('Cerrar sesión'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
     future: accessFuture,
@@ -353,7 +442,7 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
       if (snapshot.hasError || snapshot.data == null) {
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Restaurantes Express'),
+            title: const Text('Comercios Express'),
             actions: [
               IconButton(onPressed: _logout, icon: const Icon(Icons.logout)),
             ],
@@ -406,12 +495,13 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
           onLogout: _logout,
         );
       }
+      if (!kMerchantSelfSignupEnabled) return _unlinkedAccount();
       final application =
           (data['application'] as Map<String, dynamic>?) ?? const {};
       if (application['status'] == 'pending') {
         return Scaffold(
           appBar: AppBar(
-            title: const Text('Restaurantes Express'),
+            title: const Text('Comercios Express'),
             actions: [
               IconButton(
                 onPressed: () => setState(_load),
@@ -456,7 +546,7 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
       }
       return Scaffold(
         appBar: AppBar(
-          title: const Text('Restaurantes Express'),
+          title: const Text('Comercios Express'),
           actions: [
             IconButton(onPressed: _logout, icon: const Icon(Icons.logout)),
           ],
