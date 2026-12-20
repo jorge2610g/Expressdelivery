@@ -25,10 +25,13 @@ class ModeChooserPage extends StatefulWidget {
   final Future<void> Function() onDriver;
   // 'passenger' o 'driver' cuando se abre desde «Cambiar de modo».
   final String? currentMode;
+  // Ya es conductor: el texto dice «Entra a conducir».
+  final bool isDriver;
 
   const ModeChooserPage({
     super.key,
     this.currentMode,
+    this.isDriver = false,
     required this.onPassenger,
     required this.onDriver,
   });
@@ -58,59 +61,109 @@ class _ModeChooserPageState extends State<ModeChooserPage> {
 
   @override
   Widget build(BuildContext context) {
+    final fromProfile = widget.currentMode != null;
+    final driverText = (widget.isDriver || widget.currentMode == 'driver')
+        ? 'Entra a conducir con Express'
+        : 'Regístrate para conducir con Express';
     return Theme(
       data: ExpressTheme.light(),
       child: Scaffold(
-        backgroundColor: ExpressColors.ground,
-        body: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(ExpressSpace.xxl),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 480),
+        backgroundColor: ExpressColors.blue,
+        body: Column(
+          children: [
+            SafeArea(
+              bottom: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                    ExpressSpace.xl, ExpressSpace.md, ExpressSpace.xl, 56),
                 child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('¿Cómo quieres usar Express?',
-                        textAlign: TextAlign.center,
-                        style: ExpressType.title),
-                    const SizedBox(height: ExpressSpace.xxl),
-                    _ModeCard(
-                      key: const ValueKey('mode-passenger'),
-                      emoji: '🧍',
-                      icon: Icons.local_taxi_rounded,
-                      title: 'Pasajero',
-                      subtitle:
-                          'Pide viajes, envíos y pedidos a domicilio',
-                      current: widget.currentMode == 'passenger',
-                      color: ExpressColors.blue,
-                      ink: ExpressColors.blueInk,
-                      onTap: _busy ? null : _passenger,
+                    Row(
+                      children: [
+                        if (fromProfile)
+                          IconButton(
+                            tooltip: 'Volver',
+                            padding: EdgeInsets.zero,
+                            alignment: Alignment.centerLeft,
+                            constraints: const BoxConstraints(
+                                minWidth: 40, minHeight: 40),
+                            icon: const Icon(Icons.arrow_back_rounded,
+                                color: Colors.white),
+                            onPressed: () => Navigator.of(context).maybePop(),
+                          ),
+                        const Text('EXPRESS',
+                            style: TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 2,
+                            )),
+                      ],
                     ),
-                    const SizedBox(height: ExpressSpace.lg),
-                    _ModeCard(
-                      key: const ValueKey('mode-driver'),
-                      emoji: '🛵',
-                      icon: Icons.two_wheeler_rounded,
-                      title: 'Conductor',
-                      subtitle: 'Regístrate para conducir con Express',
-                      current: widget.currentMode == 'driver',
-                      color: ExpressColors.mint,
-                      ink: ExpressColors.mintInk,
-                      onTap: _busy ? null : _driver,
-                    ),
-                    const SizedBox(height: ExpressSpace.xxl),
-                    Text(
-                      'Puedes cambiar de modo cuando quieras desde tu perfil',
-                      textAlign: TextAlign.center,
-                      style: ExpressType.caption,
+                    const SizedBox(height: ExpressSpace.md),
+                    const Text('¿Cómo quieres usar Express?',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          height: 1.15,
+                        )),
+                    const SizedBox(height: ExpressSpace.sm),
+                    const Text(
+                      'Puedes cambiar de modo cuando quieras desde tu perfil.',
+                      style: TextStyle(
+                          color: Colors.white70, fontSize: 14, height: 1.4),
                     ),
                   ],
                 ),
               ),
             ),
-          ),
+            Expanded(
+              child: Transform.translate(
+                offset: const Offset(0, -32),
+                child: Container(
+                  width: double.infinity,
+                  decoration: const BoxDecoration(
+                    color: ExpressColors.ground,
+                    borderRadius:
+                        BorderRadius.vertical(top: Radius.circular(32)),
+                  ),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(
+                        ExpressSpace.xl, ExpressSpace.xxl, ExpressSpace.xl, 64),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 480),
+                        child: Column(
+                          children: [
+                            _ModeCard(
+                              key: const ValueKey('mode-passenger'),
+                              asset: 'assets/modo/modo_pasajero.png',
+                              label: 'Pasajero',
+                              subtitle:
+                                  'Pide viajes, envíos y pedidos a domicilio',
+                              current: widget.currentMode == 'passenger',
+                              onTap: _busy ? null : _passenger,
+                            ),
+                            const SizedBox(height: ExpressSpace.lg),
+                            _ModeCard(
+                              key: const ValueKey('mode-driver'),
+                              asset: 'assets/modo/modo_conductor.png',
+                              label: 'Conductor',
+                              subtitle: driverText,
+                              current: widget.currentMode == 'driver',
+                              onTap: _busy ? null : _driver,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -118,79 +171,84 @@ class _ModeChooserPageState extends State<ModeChooserPage> {
 }
 
 class _ModeCard extends StatelessWidget {
-  final String emoji;
-  final IconData icon;
-  final String title;
+  final String asset;
+  final String label;
   final String subtitle;
-  final Color color;
-  final Color ink;
-  final VoidCallback? onTap;
   final bool current;
+  final VoidCallback? onTap;
 
   const _ModeCard({
     super.key,
-    required this.emoji,
-    required this.icon,
-    required this.title,
+    required this.asset,
+    required this.label,
     required this.subtitle,
-    required this.color,
-    required this.ink,
+    required this.current,
     required this.onTap,
-    this.current = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: ExpressColors.card,
-      borderRadius: BorderRadius.circular(ExpressRadii.sheet),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(ExpressRadii.sheet),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(ExpressSpace.xl),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(ExpressRadii.sheet),
-            border: Border.all(color: ExpressColors.border),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 72,
-                height: 72,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: ink,
-                  borderRadius: BorderRadius.circular(ExpressRadii.card),
-                ),
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    Text(emoji, style: const TextStyle(fontSize: 34)),
-                    Positioned(
-                      right: 4,
-                      bottom: 4,
-                      child: Icon(icon, size: 18, color: color),
+    return Semantics(
+      label: label,
+      button: true,
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          border: current
+              ? Border.all(color: ExpressColors.blue, width: 2)
+              : null,
+          boxShadow: const [
+            BoxShadow(
+                color: Color(0x1A0F172A), blurRadius: 16, offset: Offset(0, 6)),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(22),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(22),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.all(ExpressSpace.md),
+              child: Row(
+                children: [
+                  ExcludeSemantics(
+                    child: Image.asset(asset,
+                        width: 140,
+                        height: 140,
+                        errorBuilder: (_, __, ___) =>
+                            const SizedBox(width: 140, height: 140)),
+                  ),
+                  const SizedBox(width: ExpressSpace.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (current)
+                          Container(
+                            margin: const EdgeInsets.only(
+                                bottom: ExpressSpace.sm),
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 4),
+                            decoration: BoxDecoration(
+                              color: ExpressColors.blueInk,
+                              borderRadius:
+                                  BorderRadius.circular(ExpressRadii.pill),
+                            ),
+                            child: Text('Modo actual',
+                                style: ExpressType.caption
+                                    .copyWith(color: ExpressColors.blue)),
+                          ),
+                        Text(subtitle, style: ExpressType.bodyStrong),
+                      ],
                     ),
-                  ],
-                ),
+                  ),
+                  const Icon(Icons.chevron_right_rounded,
+                      color: ExpressColors.blue),
+                ],
               ),
-              const SizedBox(width: ExpressSpace.lg),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: ExpressType.heading),
-                    if (current)
-                      Text('Modo actual',
-                          style: ExpressType.caption.copyWith(color: color)),
-                    const SizedBox(height: ExpressSpace.xs),
-                    Text(subtitle, style: ExpressType.body),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right_rounded, color: color),
-            ],
+            ),
           ),
         ),
       ),
