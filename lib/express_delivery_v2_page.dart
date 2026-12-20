@@ -180,9 +180,24 @@ class ExpressDeliveryV2Page extends StatefulWidget {
   /// Pedido cuyo seguimiento se reabre al restaurar la sección tras recargar.
   final String? restoreOrderId;
 
+  /// Categoría que se muestra directo (`restaurants`, `markets`) cuando la
+  /// página vive dentro de la barra de servicios del pasajero. Null = inicio
+  /// de siempre.
+  final String? initialCategoryKey;
+
+  /// Dentro de la barra de servicios: se oculta la barra inferior propia
+  /// (la barra de servicios hace de navegación).
+  final bool embeddedInServiceBar;
+
+  /// Botón extra al final de la barra superior (cuenta del pasajero).
+  final Widget? trailingAction;
+
   const ExpressDeliveryV2Page({
     super.key,
     this.restoreOrderId,
+    this.initialCategoryKey,
+    this.embeddedInServiceBar = false,
+    this.trailingAction,
     required this.service,
     this.latitude,
     this.longitude,
@@ -455,6 +470,10 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
               ),
             ),
             actions: [
+              if (widget.trailingAction != null) ...[
+                widget.trailingAction!,
+                const SizedBox(width: 4),
+              ],
               Stack(
                 children: [
                   IconButton(
@@ -529,7 +548,9 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
             ],
           ),
           body: loading ? const _DeliveryHomeSkeleton() : _bodyForTab(home),
-          bottomNavigationBar: NavigationBarTheme(
+          bottomNavigationBar: widget.embeddedInServiceBar
+              ? null
+              : NavigationBarTheme(
             data: NavigationBarThemeData(
               backgroundColor: _dSurface(context),
               surfaceTintColor: Colors.transparent,
@@ -622,6 +643,27 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
 
   Widget _bodyForTab(Map<String, dynamic> home) {
     _lastHome = home;
+    final categoryKey = widget.initialCategoryKey;
+    if (categoryKey != null && tab == 0) {
+      final categories = _dRows(home['categories']);
+      final category = categories.firstWhere(
+        (row) => row['category_key']?.toString() == categoryKey,
+        orElse: () => <String, dynamic>{
+          'category_key': categoryKey,
+          'name': categoryKey == 'markets' ? 'Supermercado' : 'Restaurante',
+        },
+      );
+      final zone = zoneId ?? home['zone']?['id']?.toString();
+      return _DeliveryCategoryPageV2(
+        key: ValueKey('embedded-category-$categoryKey-$zone-$revision'),
+        service: widget.service,
+        category: category,
+        zoneId: zone,
+        embedded: true,
+        onMerchant: (merchant) => _openMerchant(merchant, home),
+        onProduct: (product) => _openProduct(product, home),
+      );
+    }
     switch (tab) {
       case 2:
         return _DeliveryPromotionsTab(
@@ -2034,7 +2076,12 @@ class _DeliveryCategoryPageV2 extends StatefulWidget {
   final ValueChanged<Map<String, dynamic>> onMerchant;
   final ValueChanged<Map<String, dynamic>> onProduct;
 
+  /// Dentro de la barra de servicios: sin barra superior propia.
+  final bool embedded;
+
   const _DeliveryCategoryPageV2({
+    super.key,
+    this.embedded = false,
     required this.service,
     required this.category,
     required this.zoneId,
@@ -2073,12 +2120,14 @@ class _DeliveryCategoryPageV2State extends State<_DeliveryCategoryPageV2> {
   Widget _buildThemed(BuildContext context) {
     return Scaffold(
       backgroundColor: _dCanvas(context),
-      appBar: AppBar(
-        title: Text(
-          widget.category['name']?.toString() ?? 'Categoría',
-          style: TextStyle(fontWeight: FontWeight.w900),
-        ),
-      ),
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              title: Text(
+                widget.category['name']?.toString() ?? 'Categoría',
+                style: TextStyle(fontWeight: FontWeight.w900),
+              ),
+            ),
       body: FutureBuilder<Map<String, dynamic>>(
         key: ValueKey(revision),
         future: _load(),

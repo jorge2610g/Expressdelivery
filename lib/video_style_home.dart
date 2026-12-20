@@ -1193,6 +1193,10 @@ class PassengerMapHome extends StatefulWidget {
   final ValueChanged<bool>? onFlowStateChanged;
   final ValueChanged<bool>? onTripNavigationLockChanged;
 
+  /// Espacio que se deja libre a la derecha de los controles superiores para
+  /// el botón de cuenta de la barra de servicios (0 = como siempre).
+  final double topRightReserve;
+
   const PassengerMapHome({
     super.key,
     required this.service,
@@ -1221,6 +1225,7 @@ class PassengerMapHome extends StatefulWidget {
     required this.onSafety,
     this.onFlowStateChanged,
     this.onTripNavigationLockChanged,
+    this.topRightReserve = 0,
   });
 
   @override
@@ -7924,6 +7929,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                             : () => _locate(resetPickupToGps: true),
                         busy: (locating || routing) && data?.activeTrip == null,
                       ),
+                      if (widget.topRightReserve > 0)
+                        SizedBox(width: widget.topRightReserve),
                     ],
                   ),
                 ),
