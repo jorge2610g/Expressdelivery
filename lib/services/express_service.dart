@@ -128,6 +128,24 @@ class ExpressService {
         : <String, dynamic>{};
   }
 
+  /// Interruptor por alcance `marketplace_veripagos_real_test_enabled`: en Prueba, en
+  /// Iquique, el pago por transferencia se convierte en un QR real de Veripagos por 1 Bs.
+  /// Si no se puede leer, se asume apagado.
+  Future<bool> marketplaceVeripagosRealTestEnabled({String? zoneId}) async {
+    try {
+      final on = await supabase.rpc(
+        'feature_switch_enabled_v1',
+        params: {
+          'p_key': 'marketplace_veripagos_real_test_enabled',
+          if (zoneId != null && zoneId.isNotEmpty) 'p_zone': zoneId,
+        },
+      );
+      return on == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   Future<Map<String, dynamic>> marketplaceQuote({
     required String merchantId,
     required List<Map<String, dynamic>> items,
