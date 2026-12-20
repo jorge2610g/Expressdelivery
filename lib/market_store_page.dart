@@ -735,7 +735,7 @@ class _CategoryTile extends StatelessWidget {
               child: url.isEmpty
                   ? fallback
                   : ColoredBox(
-                      color: const Color(0xFFF4F6FA),
+                      color: _dSurfaceAlt(context),
                       child: Padding(
                         padding: const EdgeInsets.all(4),
                         child: Image.network(
@@ -828,7 +828,7 @@ class _MarketProductCard extends StatelessWidget {
                       child: url.isEmpty
                           ? fallback
                           : ColoredBox(
-                              color: const Color(0xFFF4F6FA),
+                              color: _dSurfaceAlt(context),
                               child: Padding(
                                 padding: const EdgeInsets.all(4),
                                 child: Image.network(

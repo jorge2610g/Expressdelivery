@@ -374,9 +374,20 @@ void main() {
       }
       // La tarjeta de la portada del Market comparte el mismo ajuste.
       final v2 = File('lib/express_delivery_v2_page.dart').readAsStringSync();
-      final hero = v2.substring(v2.indexOf('class _NetworkHero'));
-      expect(hero.substring(0, 1200), contains('BoxFit.contain'));
-      expect(hero.substring(0, 1200), isNot(contains('BoxFit.cover')));
+      String body(String name) {
+        final start = v2.indexOf('class $name ');
+        expect(start, isNonNegative, reason: name);
+        final next = v2.indexOf(RegExp(r'\n(?:abstract )?class '), start + 1);
+        return v2.substring(start, next < 0 ? v2.length : next);
+      }
+
+      final hero = body('_NetworkHero');
+      expect(hero, contains('BoxFit.contain'));
+      expect(hero, contains('this.contain = true'));
+      expect(hero, contains('_dSurfaceAlt(context)'));
+      expect(hero, isNot(contains('0xFFF4F6FA')));
+      // Las portadas de comercio siguen en cover.
+      expect(body('_MerchantCoverHero'), contains('contain: false'));
     });
 
     testWidgets('la fila horizontal se limita a 12 productos', (tester) async {
