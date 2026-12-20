@@ -53,6 +53,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/branding/express_app_icon.png
+    - assets/modo/
     - assets/map_markers/
     - assets/social/
     - assets/sounds/

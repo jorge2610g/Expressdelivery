@@ -3471,11 +3471,11 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
                     _ProfileAction(
                       icon: Icons.swap_horiz_rounded,
                       title: widget.driver
-                          ? 'Cambiar a modo Pasajero'
+                          ? 'Cambiar de modo'
                           : data.driverProfile == null
                               ? 'Conducir con Express'
                               : driverApproval == 'approved'
-                                  ? 'Cambiar a modo Conductor'
+                                  ? 'Cambiar de modo'
                                   : manualKycRejected
                                       ? 'Corregir documentos'
                                       : driverApproval == 'rejected'

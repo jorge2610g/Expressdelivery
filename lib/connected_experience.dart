@@ -1,4 +1,6 @@
 import 'startup_profile.dart';
+import 'mode_chooser.dart';
+import 'driver_registration_web_portal.dart';
 import 'driver_profile_complete.dart';
 import 'profile_phone_save.dart';
 import 'whatsapp_verification_gate.dart';
@@ -376,6 +378,8 @@ class ConnectedExperience extends StatefulWidget {
   final Map<String, dynamic>? initialPassengerLanding;
   final double? initialPassengerLatitude;
   final double? initialPassengerLongitude;
+  // Elegido «Conductor» en la pantalla inicial: abre el registro de conductor.
+  final bool startAsDriverRequest;
 
   const ConnectedExperience({
     super.key,
@@ -386,6 +390,7 @@ class ConnectedExperience extends StatefulWidget {
     this.initialPassengerLanding,
     this.initialPassengerLatitude,
     this.initialPassengerLongitude,
+    this.startAsDriverRequest = false,
   });
 
   @override
@@ -414,6 +419,7 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
     _listenToAccountMode();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _setupPushNotifications();
+      if (widget.startAsDriverRequest) unawaited(_switchMode('driver'));
       final pending = takePendingExpressPushEvent();
       if (pending != null) {
         unawaited(_handlePushEvent(pending));
@@ -703,6 +709,55 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
     return true;
   }
 
+  /// «Cambiar de modo»: abre la pantalla «¿Cómo quieres usar Express?».
+  /// Reutiliza _switchMode (que ya valida servicio activo y registro).
+  bool _openingModeChooser = false;
+
+  Future<void> _openModeChooser() async {
+    if (_openingModeChooser) return;
+    _openingModeChooser = true;
+    try {
+      await _openModeChooserInner();
+    } finally {
+      _openingModeChooser = false;
+    }
+  }
+
+  Future<void> _openModeChooserInner() async {
+    // ¿Ya es conductor? Falla en abierto: sin dato se muestra «Regístrate».
+    var hasDriverProfile = mode == 'driver';
+    if (!hasDriverProfile) {
+      try {
+        hasDriverProfile = await service
+                .myDriverProfile()
+                .timeout(const Duration(seconds: 8)) !=
+            null;
+      } catch (_) {}
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (routeContext) => ModeChooserPage(
+        currentMode: mode,
+        isDriver: hasDriverProfile,
+        onPassenger: () {
+          Navigator.of(routeContext).pop();
+          if (mode != 'passenger') unawaited(_switchMode('passenger'));
+        },
+        onDriver: () async {
+          if (kIsWeb && !ExpressRuntimeChannel.webDriverModeAllowed) {
+            // Web producción: el modo conductor está bloqueado; va al registro web.
+            await Navigator.of(routeContext).push(MaterialPageRoute<void>(
+              builder: (_) => const ExpressDriverRegistrationWebPortal(),
+            ));
+            return;
+          }
+          Navigator.of(routeContext).pop();
+          if (mode != 'driver') unawaited(_switchMode('driver'));
+        },
+      ),
+    ));
+  }
+
   Future<void> _switchMode(String value) async {
     if (kIsWeb && !ExpressRuntimeChannel.webDriverModeAllowed) {
       if (mode != 'passenger' && mounted) {
@@ -892,13 +947,13 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
           ? _DriverShell(
               key: ValueKey('driver-push-$_pushEpoch'),
               service: service,
-              onSwitchMode: () => _switchMode('passenger'),
+              onSwitchMode: _openModeChooser,
               onExit: widget.onExit,
             )
           : _CustomerShell(
               key: ValueKey('passenger-push-$_pushEpoch'),
               service: service,
-              onSwitchMode: () => _switchMode('driver'),
+              onSwitchMode: _openModeChooser,
               onExit: widget.onExit,
               initialPassengerState: widget.initialPassengerState,
               initialPassengerLanding: widget.initialPassengerLanding,
@@ -3138,7 +3193,7 @@ class _ProfilePageState extends State<_ProfilePage> {
               if (!kIsWeb || ExpressRuntimeChannel.webDriverModeAllowed)
               ListTile(
                 leading: const Icon(Icons.swap_horiz_rounded),
-                title: Text(widget.driver ? 'Cambiar a modo Cliente' : 'Cambiar a modo Conductor'),
+                title: const Text('Cambiar de modo'),
                 subtitle: Text(widget.driver ? 'Volver a solicitar servicios' : 'Crear o abrir tu perfil de conductor'),
                 onTap: widget.onSwitchMode,
               ),
