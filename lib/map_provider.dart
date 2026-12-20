@@ -878,8 +878,20 @@ class ExpressMapProvider {
   /// las capas caen al raster en vez de quedar en blanco.
   static final ValueNotifier<bool> vectorMapFailed = ValueNotifier<bool>(false);
 
+  static Timer? _vectorRetryTimer;
+
+  /// La caída al raster no es definitiva: se reintenta el vectorial a los 2
+  /// minutos o en cuanto cambie el interruptor del panel.
   static void noteVectorMapFailed() {
     if (!vectorMapFailed.value) vectorMapFailed.value = true;
+    _vectorRetryTimer?.cancel();
+    _vectorRetryTimer = Timer(const Duration(minutes: 2), resetVectorMapFailed);
+  }
+
+  static void resetVectorMapFailed() {
+    _vectorRetryTimer?.cancel();
+    _vectorRetryTimer = null;
+    if (vectorMapFailed.value) vectorMapFailed.value = false;
   }
 
   /// Color de fondo del estilo vigente (claro, oscuro raster u oscuro vectorial).
@@ -922,7 +934,10 @@ class ExpressMapProvider {
       final on = settings is Map &&
           settings['driver_vector_map_test_enabled'] == true;
       await prefs.setBool(_vectorFlagKey, on);
-      if (vectorMapEnabled.value != on) vectorMapEnabled.value = on;
+      if (vectorMapEnabled.value != on) {
+        resetVectorMapFailed();
+        vectorMapEnabled.value = on;
+      }
     } catch (_) {}
   }
 

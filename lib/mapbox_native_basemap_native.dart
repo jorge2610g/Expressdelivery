@@ -54,10 +54,11 @@ class _ExpressMapboxNativeBasemapState
   late final Stopwatch _clock = Stopwatch()..start();
   bool _loadedReported = false;
   bool _failedReported = false;
+  bool _styleLoaded = false;
   Timer? _watchdog;
 
   void _fail() {
-    if (_loadedReported || _failedReported || !mounted) return;
+    if (_loadedReported || _styleLoaded || _failedReported || !mounted) return;
     _failedReported = true;
     widget.onFailed?.call();
   }
@@ -215,7 +216,12 @@ class _ExpressMapboxNativeBasemapState
         // Sin reconocedores: el mapa nativo no se queda con los gestos.
         gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{},
         onMapCreated: _onCreated,
-        onStyleLoadedListener: (_) => _paintDark(),
+        onStyleLoadedListener: (_) {
+          // Estilo cargado: ya no hay riesgo de pantalla en blanco.
+          _styleLoaded = true;
+          _watchdog?.cancel();
+          _paintDark();
+        },
         onMapLoadedListener: (_) {
           if (_loadedReported) return;
           _loadedReported = true;
