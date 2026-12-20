@@ -1,10 +1,10 @@
 # Registro de cambios de Express
-- (PR pendiente) Supermercado Express DEMO: fotos de productos (Unsplash, sin marcas).
-- (PR pendiente) Cupón de viaje gratis: el aviso solo sale en Viajes y solo si la zona tiene activo un servicio de viaje donde valga; el cupón ganado respeta el tipo de vehículo del programa; los programas de fidelidad de Iquique (Prueba) y Trinidad (Producción) pasan a solo moto.
-- (PR pendiente) Inicio nuevo: al tocar Envíos el mapa ya no se recarga (mismo padre en el árbol entre Viajes y Envíos) y, mientras se confirma la barra de servicios, no se pinta la barra clásica Inicio / Historial / Pagos / Perfil. Sin interruptor.
-- (PR pendiente) Inicio nuevo: sin destello del inicio clásico, mapa conservado al volver de Restaurante/Supermercado, «Mis pedidos» en pantalla propia y título/buscador de Envíos.
-- (PR pendiente): Pasajero. El botón redondo de perfil del inicio abre directamente la pantalla Perfil; se elimina la hoja «Mi cuenta». «Mis pedidos de comida y súper» pasa a ser una fila de Perfil (sección Cuenta); Historial y Pagos siguen en Perfil. Sin interruptor.
-- (PR pendiente): Módulos por entorno. Restaurante y Supermercado se separan entre Prueba y Producción: se quitan los disparadores que forzaban Prueba = Producción en Market, nueva tabla `zone_market_module_env` (RPC `admin_zone_market_modules_v1` y `admin_set_zone_market_module_v1`), `landing.market_modules` en el contexto de zona y la barra de servicios deja de depender de si hay locales. Supermercado demo solo en Prueba (Iquique). Migración `20261220060000_modulos_por_entorno` (sin aplicar). Sin interruptor.
+- (#991) Supermercado Express DEMO: fotos de productos (Unsplash, sin marcas).
+- (#990) Cupón de viaje gratis: el aviso solo sale en Viajes y solo si la zona tiene activo un servicio de viaje donde valga; el cupón ganado respeta el tipo de vehículo del programa; los programas de fidelidad de Iquique (Prueba) y Trinidad (Producción) pasan a solo moto.
+- (#989) Inicio nuevo: al tocar Envíos el mapa ya no se recarga (mismo padre en el árbol entre Viajes y Envíos) y, mientras se confirma la barra de servicios, no se pinta la barra clásica Inicio / Historial / Pagos / Perfil. Sin interruptor.
+- (#987) Inicio nuevo: sin destello del inicio clásico, mapa conservado al volver de Restaurante/Supermercado, «Mis pedidos» en pantalla propia y título/buscador de Envíos.
+- (#986) Pasajero. El botón redondo de perfil del inicio abre directamente la pantalla Perfil; se elimina la hoja «Mi cuenta». «Mis pedidos de comida y súper» pasa a ser una fila de Perfil (sección Cuenta); Historial y Pagos siguen en Perfil. Sin interruptor.
+- (#985) Módulos por entorno. Restaurante y Supermercado se separan entre Prueba y Producción: se quitan los disparadores que forzaban Prueba = Producción en Market, nueva tabla `zone_market_module_env` (RPC `admin_zone_market_modules_v1` y `admin_set_zone_market_module_v1`), `landing.market_modules` en el contexto de zona y la barra de servicios deja de depender de si hay locales. Supermercado demo solo en Prueba (Iquique). Migración `20261220060000_modulos_por_entorno` (aplicada). Sin interruptor.
 
 Lo más nuevo va arriba. Cada PR unido añade una línea: fecha, número de PR y qué cambió para el usuario. Si hubo migración, también su nombre. El estado general de cada momento vive en `docs/ESTADO_ACTUAL.md`.
 
