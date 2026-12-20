@@ -39,6 +39,7 @@ void main() {
     var driver = 0;
     await tester.pumpWidget(MaterialApp(
       home: ModeChooserPage(
+        key: UniqueKey(),
         onPassenger: () => passenger++,
         onDriver: () async => driver++,
       ),
@@ -57,6 +58,7 @@ void main() {
     expect(passenger, 1);
     await tester.pumpWidget(MaterialApp(
       home: ModeChooserPage(
+        key: UniqueKey(),
         onPassenger: () => passenger++,
         onDriver: () async => driver++,
       ),
