@@ -3778,6 +3778,25 @@ class ExpressService {
         : <String, dynamic>{};
   }
 
+  /// Inicio propio de un servicio (`restaurants`, `markets`): banners,
+  /// categorías con foto, secciones, locales y productos de ese servicio.
+  Future<Map<String, dynamic>> marketplaceServiceHomeV1({
+    required String categoryKey,
+    String? zoneId,
+  }) async {
+    final row = await supabase.rpc(
+      'marketplace_service_home_v1',
+      params: {
+        'p_category_key': categoryKey,
+        'p_channel': runtimeChannel,
+        'p_zone_id': zoneId,
+      },
+    );
+    return row is Map
+        ? Map<String, dynamic>.from(row)
+        : <String, dynamic>{};
+  }
+
   Future<Map<String, dynamic>> marketplaceMerchantDetailV2(
     String merchantId,
   ) async {
