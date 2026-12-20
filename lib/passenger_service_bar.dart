@@ -210,7 +210,7 @@ class PassengerServiceBar extends StatelessWidget {
   }
 }
 
-/// Botón redondo de cuenta (ícono persona, 44 px) que abre «Mi cuenta».
+/// Botón redondo de cuenta (ícono persona, 44 px) que abre directamente el Perfil.
 class PassengerAccountButton extends StatelessWidget {
   final VoidCallback onPressed;
   const PassengerAccountButton({super.key, required this.onPressed});

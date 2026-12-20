@@ -1090,78 +1090,24 @@ class _CustomerShellState extends State<_CustomerShell> {
     if (_barAdShown.add(key)) _showServiceEntryAd(adTarget, zoneId);
   }
 
-  void _openAccountSheet() {
+  /// El botón de cuenta abre directamente la pantalla Perfil.
+  void _openProfile() {
     if (passengerTripNavigationLocked) return;
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(20, 0, 20, 8),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'Mi cuenta',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-                ),
-              ),
-            ),
-            ListTile(
-              leading: const Icon(Icons.receipt_long_rounded),
-              title: const Text('Historial'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                if (!mounted || passengerTripNavigationLocked) return;
-                setState(() {
-                  historyEpoch++;
-                  historyInitialFilter = 'all';
-                  index = 1;
-                });
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.account_balance_wallet_rounded),
-              title: const Text('Pagos'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                if (!mounted || passengerTripNavigationLocked) return;
-                setState(() => index = 2);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.person_rounded),
-              title: const Text('Perfil'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                if (!mounted || passengerTripNavigationLocked) return;
-                setState(() => index = 3);
-              },
-            ),
-            ListTile(
-              leading: const Icon(Icons.shopping_bag_rounded),
-              title: const Text('Mis pedidos de comida y súper'),
-              onTap: () {
-                Navigator.pop(sheetContext);
-                if (!mounted || passengerTripNavigationLocked) return;
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (routeContext) => ExpressDeliveryV2Page(
-                      service: widget.service,
-                      initialTab: 3,
-                      sharedCart: _marketCart,
-                      latitude: passengerLandingLatitude,
-                      longitude: passengerLandingLongitude,
-                      onOpenServices: () => Navigator.pop(routeContext),
-                    ),
-                  ),
-                );
-              },
-            ),
-          ],
+    setState(() => index = 3);
+  }
+
+  void _openMyMarketOrders() {
+    if (!mounted || passengerTripNavigationLocked) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (routeContext) => ExpressDeliveryV2Page(
+          service: widget.service,
+          initialTab: 3,
+          sharedCart: _marketCart,
+          latitude: passengerLandingLatitude,
+          longitude: passengerLandingLongitude,
+          onOpenServices: () => Navigator.pop(routeContext),
         ),
       ),
     );
@@ -1529,7 +1475,7 @@ class _CustomerShellState extends State<_CustomerShell> {
         embeddedInServiceBar: inBar,
         sharedCart: inBar ? _marketCart : null,
         trailingAction: inBar && !passengerTripNavigationLocked
-            ? PassengerAccountButton(onPressed: _openAccountSheet)
+            ? PassengerAccountButton(onPressed: _openProfile)
             : null,
         latitude: passengerLandingLatitude,
         longitude: passengerLandingLongitude,
@@ -1590,7 +1536,7 @@ class _CustomerShellState extends State<_CustomerShell> {
       topRightAction: serviceBarOn == true &&
               !passengerTripNavigationLocked &&
               !passengerFlowActive
-          ? PassengerAccountButton(onPressed: _openAccountSheet)
+          ? PassengerAccountButton(onPressed: _openProfile)
           : null,
       openDestinationPickerOnStart: quickDestinationOnEntry,
       onDestinationPickerOpened: () {
@@ -1935,6 +1881,7 @@ class _CustomerShellState extends State<_CustomerShell> {
           ),
         ),
         onStartTripFromHistory: _startTripFromHistory,
+        onMyMarketOrders: _openMyMarketOrders,
       ),
     ];
 

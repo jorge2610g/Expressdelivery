@@ -2950,6 +2950,8 @@ class ExpressProfileHubPage extends StatefulWidget {
   final VoidCallback onSavedAddresses;
   final VoidCallback onSafety;
   final void Function(Map<String, dynamic> route, bool reverse)? onStartTripFromHistory;
+  /// Abre «Mis pedidos de comida y súper» (solo pasajero).
+  final VoidCallback? onMyMarketOrders;
 
   const ExpressProfileHubPage({
     super.key,
@@ -2960,6 +2962,7 @@ class ExpressProfileHubPage extends StatefulWidget {
     required this.onSavedAddresses,
     required this.onSafety,
     this.onStartTripFromHistory,
+    this.onMyMarketOrders,
   });
 
   @override
@@ -3359,6 +3362,12 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
                       icon: Icons.location_on_outlined,
                       title: 'Lugares guardados',
                       onTap: widget.onSavedAddresses,
+                    ),
+                  if (!widget.driver && widget.onMyMarketOrders != null)
+                    _ProfileAction(
+                      icon: Icons.shopping_bag_outlined,
+                      title: 'Mis pedidos de comida y súper',
+                      onTap: widget.onMyMarketOrders!,
                     ),
                   _ProfileAction(
                     icon: Icons.history_rounded,
