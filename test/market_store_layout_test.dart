@@ -31,6 +31,7 @@ Map<String, dynamic> product(
   'sold_count': sold,
   'category_id': categoryId,
   'currency_code': 'BOB',
+  'image_url': 'https://example.com/producto.png',
 };
 
 void main() {
@@ -351,6 +352,42 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('1 resultado'), findsOneWidget);
+    });
+
+    testWidgets('las fotos de producto usan BoxFit.contain', (tester) async {
+      tester.view.physicalSize = const Size(900, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(harness());
+      final imgs = tester
+          .widgetList<Image>(find.byType(Image))
+          .where(
+            (i) =>
+                i.image is NetworkImage &&
+                (i.image as NetworkImage).url.contains('producto.png'),
+          )
+          .toList();
+      expect(imgs, isNotEmpty);
+      for (final i in imgs) {
+        expect(i.fit, BoxFit.contain);
+        expect(i.alignment, Alignment.center);
+      }
+      // La tarjeta de la portada del Market comparte el mismo ajuste.
+      final v2 = File('lib/express_delivery_v2_page.dart').readAsStringSync();
+      String body(String name) {
+        final start = v2.indexOf('class $name ');
+        expect(start, isNonNegative, reason: name);
+        final next = v2.indexOf(RegExp(r'\n(?:abstract )?class '), start + 1);
+        return v2.substring(start, next < 0 ? v2.length : next);
+      }
+
+      final hero = body('_NetworkHero');
+      expect(hero, contains('BoxFit.contain'));
+      expect(hero, contains('this.contain = true'));
+      expect(hero, contains('_dSurfaceAlt(context)'));
+      expect(hero, isNot(contains('0xFFF4F6FA')));
+      // Las portadas de comercio siguen en cover.
+      expect(body('_MerchantCoverHero'), contains('contain: false'));
     });
 
     testWidgets('la fila horizontal se limita a 12 productos', (tester) async {

@@ -8964,10 +8964,15 @@ class _NetworkHero extends StatelessWidget {
   final IconData icon;
   final double height;
 
+  /// true (por defecto): foto de producto completa y centrada. false: portada
+  /// o banner a pantalla completa (BoxFit.cover, sin padding ni fondo).
+  final bool contain;
+
   const _NetworkHero({
     required this.url,
     required this.icon,
     required this.height,
+    this.contain = true,
   });
 
   @override
@@ -8982,16 +8987,35 @@ class _NetworkHero extends StatelessWidget {
         child: Icon(icon, color: _dBlue, size: 42),
       );
     }
+    Widget errorBox(BuildContext _) => Container(
+      color: _dSoftBlue(context),
+      alignment: Alignment.center,
+      child: Icon(icon, color: _dBlue, size: 42),
+    );
+    if (!contain) {
+      return SizedBox(
+        height: height,
+        width: double.infinity,
+        child: Image.network(
+          value,
+          fit: BoxFit.cover,
+          errorBuilder: (c, __, ___) => errorBox(c),
+        ),
+      );
+    }
     return SizedBox(
       height: height,
       width: double.infinity,
-      child: Image.network(
-        value,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => Container(
-          color: _dSoftBlue(context),
-          alignment: Alignment.center,
-          child: Icon(icon, color: _dBlue, size: 42),
+      child: ColoredBox(
+        color: _dSurfaceAlt(context),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Image.network(
+            value,
+            fit: BoxFit.contain,
+            alignment: Alignment.center,
+            errorBuilder: (c, __, ___) => errorBox(c),
+          ),
         ),
       ),
     );
@@ -9021,6 +9045,7 @@ class _MerchantCoverHero extends StatelessWidget {
         url: cover,
         icon: Icons.storefront_rounded,
         height: height,
+        contain: false,
       );
     }
     if (logoFallback && logo.isNotEmpty) {

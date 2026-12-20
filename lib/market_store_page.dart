@@ -734,10 +734,17 @@ class _CategoryTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(14),
               child: url.isEmpty
                   ? fallback
-                  : Image.network(
-                      url,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => fallback,
+                  : ColoredBox(
+                      color: _dSurfaceAlt(context),
+                      child: Padding(
+                        padding: const EdgeInsets.all(4),
+                        child: Image.network(
+                          url,
+                          fit: BoxFit.contain,
+                          alignment: Alignment.center,
+                          errorBuilder: (_, __, ___) => fallback,
+                        ),
+                      ),
                     ),
             ),
           ),
@@ -820,10 +827,17 @@ class _MarketProductCard extends StatelessWidget {
                       ),
                       child: url.isEmpty
                           ? fallback
-                          : Image.network(
-                              url,
-                              fit: BoxFit.cover,
-                              errorBuilder: (_, __, ___) => fallback,
+                          : ColoredBox(
+                              color: _dSurfaceAlt(context),
+                              child: Padding(
+                                padding: const EdgeInsets.all(4),
+                                child: Image.network(
+                                  url,
+                                  fit: BoxFit.contain,
+                                  alignment: Alignment.center,
+                                  errorBuilder: (_, __, ___) => fallback,
+                                ),
+                              ),
                             ),
                     ),
                     if (info.label.isNotEmpty)
