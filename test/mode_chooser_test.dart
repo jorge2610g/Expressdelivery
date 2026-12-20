@@ -108,6 +108,31 @@ void main() {
     expect(driver, 1);
   });
 
+  testWidgets('texto grande en pantalla pequeña: sin desbordes', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(
+            size: Size(320, 568),
+            textScaler: TextScaler.linear(2.0),
+          ),
+          child: ModeChooserPage(
+            currentMode: 'driver',
+            onPassenger: () {},
+            onDriver: () async {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+  });
+
   test('contrato de la migración', () {
     final sql = File(
       'supabase/migrations/20261220200000_modo_inicial_elegido.sql',

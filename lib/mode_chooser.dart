@@ -22,8 +22,8 @@ bool shouldShowModeChooser(
 /// Texto de la tarjeta Conductor.
 String modeChooserDriverText(bool isDriver, String? currentMode) =>
     (isDriver || currentMode == 'driver')
-        ? 'Entra a conducir con Express'
-        : 'Regístrate para conducir con Express';
+    ? 'Entra a conducir con Express'
+    : 'Regístrate para conducir con Express';
 
 /// «¿Cómo quieres usar Express?»: dos tarjetas grandes.
 class ModeChooserPage extends StatefulWidget {
@@ -68,106 +68,142 @@ class _ModeChooserPageState extends State<ModeChooserPage> {
   @override
   Widget build(BuildContext context) {
     final fromProfile = widget.currentMode != null;
-    final driverText = modeChooserDriverText(widget.isDriver, widget.currentMode);
+    final driverText = modeChooserDriverText(
+      widget.isDriver,
+      widget.currentMode,
+    );
     return Theme(
       data: ExpressTheme.light(),
       child: Scaffold(
         backgroundColor: ExpressColors.blue,
-        body: Column(
-          children: [
-            SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(
-                    ExpressSpace.xl, ExpressSpace.md, ExpressSpace.xl, 56),
+        body: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: constraints.maxHeight),
+              child: IntrinsicHeight(
                 child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        if (fromProfile)
-                          IconButton(
-                            tooltip: 'Volver',
-                            padding: EdgeInsets.zero,
-                            alignment: Alignment.centerLeft,
-                            constraints: const BoxConstraints(
-                                minWidth: 40, minHeight: 40),
-                            icon: const Icon(Icons.arrow_back_rounded,
-                                color: Colors.white),
-                            onPressed: () => Navigator.of(context).maybePop(),
-                          ),
-                        const Text('EXPRESS',
-                            style: TextStyle(
-                              color: Colors.white70,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 2,
-                            )),
-                      ],
-                    ),
-                    const SizedBox(height: ExpressSpace.md),
-                    const Text('¿Cómo quieres usar Express?',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 26,
-                          fontWeight: FontWeight.w800,
-                          height: 1.15,
-                        )),
-                    const SizedBox(height: ExpressSpace.sm),
-                    const Text(
-                      'Puedes cambiar de modo cuando quieras desde tu perfil.',
-                      style: TextStyle(
-                          color: Colors.white70, fontSize: 14, height: 1.4),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            Expanded(
-              child: Transform.translate(
-                offset: const Offset(0, -32),
-                child: Container(
-                  width: double.infinity,
-                  decoration: const BoxDecoration(
-                    color: ExpressColors.ground,
-                    borderRadius:
-                        BorderRadius.vertical(top: Radius.circular(32)),
-                  ),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(
-                        ExpressSpace.xl, ExpressSpace.xxl, ExpressSpace.xl, 64),
-                    child: Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 480),
+                    SafeArea(
+                      bottom: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          ExpressSpace.xl,
+                          ExpressSpace.md,
+                          ExpressSpace.xl,
+                          56,
+                        ),
                         child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            _ModeCard(
-                              key: const ValueKey('mode-passenger'),
-                              asset: 'assets/modo/modo_pasajero.png',
-                              label: 'Pasajero',
-                              subtitle:
-                                  'Pide viajes, envíos y pedidos a domicilio',
-                              current: widget.currentMode == 'passenger',
-                              onTap: _busy ? null : _passenger,
+                            Row(
+                              children: [
+                                if (fromProfile)
+                                  IconButton(
+                                    tooltip: 'Volver',
+                                    padding: EdgeInsets.zero,
+                                    alignment: Alignment.centerLeft,
+                                    constraints: const BoxConstraints(
+                                      minWidth: 40,
+                                      minHeight: 40,
+                                    ),
+                                    icon: const Icon(
+                                      Icons.arrow_back_rounded,
+                                      color: Colors.white,
+                                    ),
+                                    onPressed: () =>
+                                        Navigator.of(context).maybePop(),
+                                  ),
+                                const Text(
+                                  'EXPRESS',
+                                  style: TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: 2,
+                                  ),
+                                ),
+                              ],
                             ),
-                            const SizedBox(height: ExpressSpace.lg),
-                            _ModeCard(
-                              key: const ValueKey('mode-driver'),
-                              asset: 'assets/modo/modo_conductor.png',
-                              label: 'Conductor',
-                              subtitle: driverText,
-                              current: widget.currentMode == 'driver',
-                              onTap: _busy ? null : _driver,
+                            const SizedBox(height: ExpressSpace.md),
+                            const Text(
+                              '¿Cómo quieres usar Express?',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                                height: 1.15,
+                              ),
+                            ),
+                            const SizedBox(height: ExpressSpace.sm),
+                            const Text(
+                              'Puedes cambiar de modo cuando quieras desde tu perfil.',
+                              style: TextStyle(
+                                color: Colors.white70,
+                                fontSize: 14,
+                                height: 1.4,
+                              ),
                             ),
                           ],
                         ),
                       ),
                     ),
-                  ),
+                    Expanded(
+                      child: Transform.translate(
+                        offset: const Offset(0, -32),
+                        child: Container(
+                          width: double.infinity,
+                          decoration: const BoxDecoration(
+                            color: ExpressColors.ground,
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(32),
+                            ),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              ExpressSpace.xl,
+                              ExpressSpace.xxl,
+                              ExpressSpace.xl,
+                              64,
+                            ),
+                            child: Center(
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 480,
+                                ),
+                                child: Column(
+                                  children: [
+                                    _ModeCard(
+                                      key: const ValueKey('mode-passenger'),
+                                      asset: 'assets/modo/modo_pasajero.png',
+                                      label: 'Pasajero',
+                                      subtitle:
+                                          'Pide viajes, envíos y pedidos a domicilio',
+                                      current:
+                                          widget.currentMode == 'passenger',
+                                      onTap: _busy ? null : _passenger,
+                                    ),
+                                    const SizedBox(height: ExpressSpace.lg),
+                                    _ModeCard(
+                                      key: const ValueKey('mode-driver'),
+                                      asset: 'assets/modo/modo_conductor.png',
+                                      label: 'Conductor',
+                                      subtitle: driverText,
+                                      current: widget.currentMode == 'driver',
+                                      onTap: _busy ? null : _driver,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -204,7 +240,10 @@ class _ModeCard extends StatelessWidget {
               : null,
           boxShadow: const [
             BoxShadow(
-                color: Color(0x1A0F172A), blurRadius: 16, offset: Offset(0, 6)),
+              color: Color(0x1A0F172A),
+              blurRadius: 16,
+              offset: Offset(0, 6),
+            ),
           ],
         ),
         child: Material(
@@ -218,11 +257,13 @@ class _ModeCard extends StatelessWidget {
               child: Row(
                 children: [
                   ExcludeSemantics(
-                    child: Image.asset(asset,
-                        width: 140,
-                        height: 140,
-                        errorBuilder: (_, __, ___) =>
-                            const SizedBox(width: 140, height: 140)),
+                    child: Image.asset(
+                      asset,
+                      width: 140,
+                      height: 140,
+                      errorBuilder: (_, __, ___) =>
+                          const SizedBox(width: 140, height: 140),
+                    ),
                   ),
                   const SizedBox(width: ExpressSpace.md),
                   Expanded(
@@ -232,24 +273,33 @@ class _ModeCard extends StatelessWidget {
                         if (current)
                           Container(
                             margin: const EdgeInsets.only(
-                                bottom: ExpressSpace.sm),
+                              bottom: ExpressSpace.sm,
+                            ),
                             padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 4),
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
                             decoration: BoxDecoration(
                               color: ExpressColors.blueInk,
-                              borderRadius:
-                                  BorderRadius.circular(ExpressRadii.pill),
+                              borderRadius: BorderRadius.circular(
+                                ExpressRadii.pill,
+                              ),
                             ),
-                            child: Text('Modo actual',
-                                style: ExpressType.caption
-                                    .copyWith(color: ExpressColors.blue)),
+                            child: Text(
+                              'Modo actual',
+                              style: ExpressType.caption.copyWith(
+                                color: ExpressColors.blue,
+                              ),
+                            ),
                           ),
                         Text(subtitle, style: ExpressType.bodyStrong),
                       ],
                     ),
                   ),
-                  const Icon(Icons.chevron_right_rounded,
-                      color: ExpressColors.blue),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: ExpressColors.blue,
+                  ),
                 ],
               ),
             ),

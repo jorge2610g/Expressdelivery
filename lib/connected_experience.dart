@@ -711,12 +711,27 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
 
   /// «Cambiar de modo»: abre la pantalla «¿Cómo quieres usar Express?».
   /// Reutiliza _switchMode (que ya valida servicio activo y registro).
+  bool _openingModeChooser = false;
+
   Future<void> _openModeChooser() async {
+    if (_openingModeChooser) return;
+    _openingModeChooser = true;
+    try {
+      await _openModeChooserInner();
+    } finally {
+      _openingModeChooser = false;
+    }
+  }
+
+  Future<void> _openModeChooserInner() async {
     // ¿Ya es conductor? Falla en abierto: sin dato se muestra «Regístrate».
     var hasDriverProfile = mode == 'driver';
     if (!hasDriverProfile) {
       try {
-        hasDriverProfile = await service.myDriverProfile() != null;
+        hasDriverProfile = await service
+                .myDriverProfile()
+                .timeout(const Duration(seconds: 8)) !=
+            null;
       } catch (_) {}
     }
     if (!mounted) return;
