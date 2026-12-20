@@ -1470,6 +1470,25 @@ class _DeliveryPromotionsTab extends StatelessWidget {
   }
 }
 
+/// Pantalla propia «Mis pedidos» (Perfil › Cuenta): solo la lista de pedidos de
+/// comida y súper, con flecha de volver y sin la barra inferior del delivery.
+class MyMarketOrdersPage extends StatelessWidget {
+  final ExpressService service;
+  final String? countryCode;
+
+  const MyMarketOrdersPage({super.key, required this.service, this.countryCode});
+
+  @override
+  Widget build(BuildContext context) {
+    return _DTheme(
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Mis pedidos')),
+        body: _DeliveryOrdersTab(service: service, countryCode: countryCode),
+      ),
+    );
+  }
+}
+
 class _DeliveryOrdersTab extends StatefulWidget {
   final ExpressService service;
   final String? countryCode;

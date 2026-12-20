@@ -944,7 +944,13 @@ class _CustomerShellState extends State<_CustomerShell> {
   bool passengerFlowActive = false;
   int passengerLandingModuleCount = 0;
   bool passengerTripNavigationLocked = false;
-  String? selectedHomeModule;
+  String? _selectedHomeModule;
+  String? get selectedHomeModule => _selectedHomeModule;
+  set selectedHomeModule(String? value) {
+    _selectedHomeModule = value;
+    if (value == 'ride' || value == 'delivery') _lastMapModule = value!;
+  }
+
   String? restoreMarketOrderId;
   String? _directEntryAdShownFor;
   bool quickDestinationOnEntry = false;
@@ -985,7 +991,16 @@ class _CustomerShellState extends State<_CustomerShell> {
           (cachedConfig['settings'] as Map)['passenger_service_bar_enabled'] ==
               true;
     }
-    unawaited(_loadServiceBarSwitch());
+    // Último valor resuelto (sobrevive entre sesiones): evita pintar un
+    // instante el inicio clásico mientras llega la configuración.
+    if (serviceBarOn == null) {
+      final last = LocalJsonCache.peek(_serviceBarLastKey)?.value;
+      if (last is bool) serviceBarOn = last;
+    }
+    final restored = serviceBarOn == null
+        ? _restoreServiceBarLast()
+        : Future<void>.value();
+    unawaited(_loadServiceBarSwitch(restored));
 
     passengerLandingLatitude = widget.initialPassengerLatitude;
     passengerLandingLongitude = widget.initialPassengerLongitude;
@@ -1016,15 +1031,37 @@ class _CustomerShellState extends State<_CustomerShell> {
           );
   }
 
-  Future<void> _loadServiceBarSwitch() async {
-    var on = false;
+  static const String _serviceBarLastKey = 'passenger_service_bar_last_v1';
+
+  Future<void> _restoreServiceBarLast() async {
     try {
-      final config = await widget.service.runtimeConfig();
+      final cached = await LocalJsonCache.read(_serviceBarLastKey);
+      final value = cached?.value;
+      if (mounted && serviceBarOn == null && value is bool) {
+        setState(() => serviceBarOn = value);
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _loadServiceBarSwitch(Future<void> restored) async {
+    var on = false;
+    var resolved = true;
+    try {
+      final config = await widget.service
+          .runtimeConfig()
+          .timeout(const Duration(seconds: 6));
       final settings = config['settings'];
       on = settings is Map &&
           settings['passenger_service_bar_enabled'] == true;
     } catch (_) {
-      on = false;
+      resolved = false;
+      // Primero termina de leer el valor guardado: sin red y con barra
+      // encendida no se debe caer al inicio clásico.
+      await restored;
+      on = serviceBarOn ?? false;
+    }
+    if (resolved) {
+      unawaited(LocalJsonCache.write(_serviceBarLastKey, on).catchError((_) {}));
     }
     if (!mounted || serviceBarOn == on) return;
     setState(() => serviceBarOn = on);
@@ -1101,13 +1138,9 @@ class _CustomerShellState extends State<_CustomerShell> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (routeContext) => ExpressDeliveryV2Page(
+        builder: (_) => MyMarketOrdersPage(
           service: widget.service,
-          initialTab: 3,
-          sharedCart: _marketCart,
-          latitude: passengerLandingLatitude,
-          longitude: passengerLandingLongitude,
-          onOpenServices: () => Navigator.pop(routeContext),
+          countryCode: passengerLandingZone?['country_code']?.toString(),
         ),
       ),
     );
@@ -1467,7 +1500,7 @@ class _CustomerShellState extends State<_CustomerShell> {
       final restoreId = restoreMarketOrderId;
       restoreMarketOrderId = null;
       final inBar = serviceBarOn == true;
-      return ExpressDeliveryV2Page(
+      final marketPage = ExpressDeliveryV2Page(
         key: inBar ? ValueKey('market-$marketCategoryKey') : null,
         service: widget.service,
         restoreOrderId: restoreId,
@@ -1500,8 +1533,28 @@ class _CustomerShellState extends State<_CustomerShell> {
                 });
               },
       );
+      if (!inBar) return marketPage;
+      // Con la barra, el mapa del inicio queda montado (fuera de pantalla)
+      // mientras se ve Restaurante/Supermercado: al volver está al instante.
+      return IndexedStack(
+        index: 1,
+        children: [_passengerMapHome(_lastMapModule), marketPage],
+      );
     }
 
+    final mapHome = _passengerMapHome(module);
+    if (serviceBarOn != true) return mapHome;
+    return IndexedStack(
+      index: 0,
+      children: [mapHome, const SizedBox.shrink()],
+    );
+  }
+
+  // Último servicio de mapa (ride/delivery) mostrado; el mapa montado bajo
+  // Restaurante/Supermercado conserva su modo.
+  String _lastMapModule = 'ride';
+
+  Widget _passengerMapHome(String module) {
     final replayTrip = repeatTripRoute;
     repeatTripRoute = null;
     return PassengerMapHome(
@@ -1637,6 +1690,14 @@ class _CustomerShellState extends State<_CustomerShell> {
     return FutureBuilder<Map<String, dynamic>>(
       future: passengerLandingFuture,
       builder: (context, snapshot) {
+        // Con la barra encendida (o aún sin saberlo) no se pinta la portada
+        // clásica ni su esqueleto: fondo neutro hasta resolver.
+        if (serviceBarOn != false &&
+            ((snapshot.connectionState == ConnectionState.waiting &&
+                    !snapshot.hasData) ||
+                (serviceBarOn == null && snapshot.hasData))) {
+          return const _PassengerNeutralLoading();
+        }
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
           // Do not briefly open the Trips map while the landing decision is
@@ -1777,6 +1838,7 @@ class _CustomerShellState extends State<_CustomerShell> {
           ).initial!;
           serviceBarInitial = initialKey;
           final target = passengerServiceBarModule(initialKey);
+          if (target != 'market') _lastMapModule = target;
           if (target == 'market') marketCategoryKey = initialKey;
           if (_directEntryAdShownFor != target) {
             _directEntryAdShownFor = target;
@@ -1917,7 +1979,7 @@ class _CustomerShellState extends State<_CustomerShell> {
                   onSelect: (key) => _selectServiceBarKey(key, zoneKey, barSoon),
                 )
               : null;
-        } else if (serviceBarOn == true && landingData == null) {
+        } else if (serviceBarOn != false && landingData == null) {
           // Con la barra encendida y el aterrizaje sin resolver todavía: sin
           // barra, para no mostrar la de siempre un instante.
           bottom = null;
@@ -2135,6 +2197,21 @@ class _PassengerLocationRequired extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Fondo neutro (color del mapa) mientras se resuelve si va la barra de
+/// servicios; evita el destello del inicio clásico.
+class _PassengerNeutralLoading extends StatelessWidget {
+  const _PassengerNeutralLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = _experienceDark(context);
+    return ColoredBox(
+      color: dark ? const Color(0xFF1F2430) : const Color(0xFFE8EAED),
+      child: const SizedBox.expand(),
     );
   }
 }
