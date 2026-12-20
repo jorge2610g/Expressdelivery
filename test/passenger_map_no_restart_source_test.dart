@@ -3,6 +3,12 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('la barra de fidelidad flotante solo sale en Viajes', () {
+    final src = File('lib/video_style_home.dart').readAsStringSync();
+    final i = src.indexOf('_LoyaltyHomeBar(floating: true)');
+    expect(i, greaterThan(0));
+    expect(src.substring(i - 260, i), contains("if (serviceType == 'ride')"));
+  });
   _driverMapContract();
   _entryParentContract();
   test('la llave del mapa del pasajero no incluye el módulo', () {

@@ -7673,7 +7673,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                                 position: current,
                                 margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
                               ),
-                              const Padding(
+                              // Solo en Viajes; se evalúa en cada build porque
+                              // el modo cambia sin recrear el State.
+                              if (serviceType == 'ride')
+                                const Padding(
                                   padding: EdgeInsets.fromLTRB(14, 0, 14, 8),
                                   child: _LoyaltyHomeBar(floating: true),
                                 ),
