@@ -4,6 +4,10 @@ Lo más nuevo va arriba. Cada PR unido añade una línea: fecha, número de PR y
 
 El registro anterior, que va hasta el 2026-11-25 y tiene 166 KB, está en `docs/historico/CHANGELOG_ACTIVE.md`. Lo que se unió del 2026-11-26 al 2026-12-10 está resumido en `docs/historico/CURRENT_STATE_HANDOFF_20261027.md`.
 
+## 2026-12-20
+
+- #981: Market (local). La web del restaurante recibe en tiempo real los cambios del cliente y del repartidor sin recargar. La regla de lectura de `marketplace_order_live` consultaba `marketplace_merchant_users`, que el encargado no puede leer, y Realtime no le entregaba nada; ahora usa `marketplace_is_merchant_member` (security definer). Los cambios del repartidor en `delivery_requests` (status, courier_id) también avisan (disparador `zz_marketplace_order_live`). Si llega un aviso durante una recarga, la página recarga una vez más al terminar. Migración `market_pedido_en_vivo_local`. Sin interruptor.
+
 ## 2026-12-19
 
 - docs: el propietario confirmó como probados el flujo Market hasta #978, el mapa que gira, la portada por zona, el GPS real y las llamadas Zego. Falta #979.
