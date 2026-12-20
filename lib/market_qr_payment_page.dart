@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -96,6 +97,8 @@ class _MarketQrPaymentPageState extends State<MarketQrPaymentPage> {
   bool _done = false;
   String? _error;
   String? _info;
+  String? _qrPayload;
+  Uint8List? _qrBytes;
 
   bool get _realTest => _providerFlag('preview_real_qr');
   bool get _simTest => _providerFlag('preview_test_qr');
@@ -314,8 +317,15 @@ class _MarketQrPaymentPageState extends State<MarketQrPaymentPage> {
     }
     final payload = raw.contains(',') ? raw.substring(raw.indexOf(',') + 1) : raw;
     try {
+      // Se decodifica una sola vez: el reloj redibuja la pantalla cada segundo y
+      // una imagen nueva en cada redibujo hacía parpadear el QR.
+      if (_qrPayload != payload || _qrBytes == null) {
+        _qrBytes = base64Decode(payload.replaceAll(RegExp(r'\s'), ''));
+        _qrPayload = payload;
+      }
       return Image.memory(
-        base64Decode(payload.replaceAll(RegExp(r'\s'), '')),
+        _qrBytes!,
+        gaplessPlayback: true,
         width: size,
         height: size,
         fit: BoxFit.contain,
