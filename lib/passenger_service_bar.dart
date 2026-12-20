@@ -39,13 +39,14 @@ class PassengerServiceBarState {
   const PassengerServiceBarState({required this.soon, required this.initial});
 }
 
-/// [modules] es `landing['modules']`. [hasMarkets] dice si la zona tiene
-/// locales de la categoría `markets` (null = aún no se sabe o falló: no se marca
-/// «Muy pronto»; solo un resultado correcto con 0 locales lo marca).
+/// [modules] es `landing['modules']`. [marketModules] es
+/// `landing['market_modules']` (`restaurants` / `markets` con `active`,
+/// `coming_soon` o `hidden`, según la zona y el entorno de la cuenta); null si el
+/// servidor es viejo y no lo manda: entonces solo cuenta el módulo `market`.
 PassengerServiceBarState passengerServiceBarState(
-  List<Map<String, dynamic>> modules,
-  bool? hasMarkets,
-) {
+  List<Map<String, dynamic>> modules, {
+  Map<String, dynamic>? marketModules,
+}) {
   Map<String, dynamic>? find(String key) {
     for (final row in modules) {
       if (row['module_key']?.toString() == key) return row;
@@ -58,12 +59,17 @@ PassengerServiceBarState passengerServiceBarState(
     return row == null || row['coming_soon'] == true;
   }
 
-  final marketSoon = moduleSoon('market');
+  bool marketSoon(String key) {
+    if (moduleSoon('market')) return true;
+    if (marketModules == null) return false;
+    return marketModules[key]?.toString() != 'active';
+  }
+
   final soon = <String>{
     if (moduleSoon('ride')) 'ride',
-    if (marketSoon) 'restaurants',
+    if (marketSoon('restaurants')) 'restaurants',
     if (moduleSoon('delivery')) 'delivery',
-    if (marketSoon || hasMarkets == false) 'markets',
+    if (marketSoon('markets')) 'markets',
   };
   String? initial;
   for (final key in passengerServiceBarOrder) {
@@ -73,6 +79,13 @@ PassengerServiceBarState passengerServiceBarState(
     }
   }
   return PassengerServiceBarState(soon: soon, initial: initial);
+}
+
+/// Estados de Restaurante y Supermercado del aterrizaje (`market_modules`).
+Map<String, dynamic>? passengerMarketModulesOf(Map<String, dynamic>? data) {
+  final landing = data?['landing'];
+  final raw = landing is Map ? landing['market_modules'] : null;
+  return raw is Map ? Map<String, dynamic>.from(raw) : null;
 }
 
 /// Módulo del shell (`ride`, `delivery`, `market`) que atiende cada servicio.

@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR pendiente): Módulos por entorno. Restaurante y Supermercado se separan entre Prueba y Producción: se quitan los disparadores que forzaban Prueba = Producción en Market, nueva tabla `zone_market_module_env` (RPC `admin_zone_market_modules_v1` y `admin_set_zone_market_module_v1`), `landing.market_modules` en el contexto de zona y la barra de servicios deja de depender de si hay locales. Supermercado demo solo en Prueba (Iquique). Migración `20261220060000_modulos_por_entorno` (sin aplicar). Sin interruptor.
 
 Lo más nuevo va arriba. Cada PR unido añade una línea: fecha, número de PR y qué cambió para el usuario. Si hubo migración, también su nombre. El estado general de cada momento vive en `docs/ESTADO_ACTUAL.md`.
 

@@ -962,19 +962,13 @@ class _CustomerShellState extends State<_CustomerShell> {
   bool? serviceBarOn;
   String marketCategoryKey = 'restaurants';
   String? serviceBarInitial;
-  final Map<String, bool> _marketsKnown = <String, bool>{};
-  final Set<String> _marketsLoading = <String>{};
-  // Reintento tras un fallo de la consulta (no se cachea el fallo).
-  Timer? _marketsRetry;
 
   @override
   void dispose() {
-    _marketsRetry?.cancel();
     _marketCart.dispose();
     super.dispose();
   }
 
-  final Map<String, DateTime> _marketsFailedAt = <String, DateTime>{};
   // Anuncio de entrada: solo la primera vez por servicio en la sesión.
   final Set<String> _barAdShown = <String>{};
   // Carrito de restaurante/súper: sobrevive a cambiar de servicio o categoría.
@@ -1058,45 +1052,11 @@ class _CustomerShellState extends State<_CustomerShell> {
         .toList();
     if (modules.isEmpty) return null;
     final state =
-        passengerServiceBarState(modules, _marketsKnown[zoneKey ?? '']);
+        passengerServiceBarState(
+      modules,
+      marketModules: passengerMarketModulesOf(data),
+    );
     return state.initial == null ? null : modules;
-  }
-
-  /// ¿La zona tiene locales de supermercado? Una sola consulta por zona.
-  void _warmMarkets(String? zoneKey) {
-    final key = zoneKey ?? '';
-    if (_marketsKnown.containsKey(key)) return;
-    final failedAt = _marketsFailedAt[key];
-    if (failedAt != null &&
-        DateTime.now().difference(failedAt) < const Duration(seconds: 30)) {
-      return;
-    }
-    if (!_marketsLoading.add(key)) return;
-    () async {
-      bool? has;
-      try {
-        final feed = await widget.service.marketplaceCategoryFeedV2(
-          categoryKey: 'markets',
-          zoneId: zoneKey,
-        );
-        final merchants = feed['merchants'];
-        has = merchants is List && merchants.isNotEmpty;
-      } catch (_) {
-        has = null; // falló: no se guarda, se reintenta más tarde
-      }
-      _marketsLoading.remove(key);
-      if (!mounted) return;
-      if (has == null) {
-        _marketsFailedAt[key] = DateTime.now();
-        _marketsRetry?.cancel();
-        _marketsRetry = Timer(const Duration(seconds: 31), () {
-          if (mounted) _warmMarkets(zoneKey);
-        });
-        return;
-      }
-      _marketsFailedAt.remove(key);
-      setState(() => _marketsKnown[key] = has!);
-    }();
   }
 
   String _currentServiceKey() {
@@ -1115,9 +1075,6 @@ class _CustomerShellState extends State<_CustomerShell> {
 
   void _selectServiceBarKey(String key, String? zoneId, Set<String> soon) {
     if (passengerTripNavigationLocked) return;
-    // Al elegir un servicio se reintenta saber si hay supermercados.
-    _marketsFailedAt.remove(zoneId ?? '');
-    _warmMarkets(zoneId);
     if (key == _currentServiceKey()) {
       if (index != 0) setState(() => index = 0);
       return;
@@ -1871,10 +1828,9 @@ class _CustomerShellState extends State<_CustomerShell> {
         final barZoneKey = zone['id']?.toString();
         final barModules = _barModulesOf(data, barZoneKey);
         if (barModules != null) {
-          _warmMarkets(barZoneKey);
           final initialKey = passengerServiceBarState(
             barModules,
-            _marketsKnown[barZoneKey ?? ''],
+            marketModules: passengerMarketModulesOf(data),
           ).initial!;
           serviceBarInitial = initialKey;
           final target = passengerServiceBarModule(initialKey);
@@ -1995,7 +1951,6 @@ class _CustomerShellState extends State<_CustomerShell> {
             passengerLandingZone?['id']?.toString();
         final barModules = _barModulesOf(landingData, zoneKey);
         final useBar = barModules != null;
-        if (useBar) _warmMarkets(zoneKey);
         final barVisible = useBar &&
             !passengerTripNavigationLocked &&
             !(index == 0 &&
@@ -2005,7 +1960,7 @@ class _CustomerShellState extends State<_CustomerShell> {
         final barSoon = useBar
             ? passengerServiceBarState(
                 barModules,
-                _marketsKnown[zoneKey ?? ''],
+                marketModules: passengerMarketModulesOf(landingData),
               ).soon
             : const <String>{};
 
