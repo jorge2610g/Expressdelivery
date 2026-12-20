@@ -18,6 +18,7 @@ class ExpressVectorBasemap extends StatelessWidget {
     required this.zoom,
     this.rotation = 0,
     this.onLoaded,
+    this.onFailed,
   });
 
   final VectorBasemapController controller;
@@ -28,6 +29,7 @@ class ExpressVectorBasemap extends StatelessWidget {
   final double zoom;
   final double rotation;
   final void Function(int milliseconds)? onLoaded;
+  final VoidCallback? onFailed;
 
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();

@@ -1284,6 +1284,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   PickedLocation? destination;
   String serviceType = 'ride';
   bool parcelAvailable = false;
+  // Posición inicial conocida al construir (aterrizaje), para no arrancar en
+  // expressFallback y saltar después.
+  LatLng? _bootCenter;
   String? parcelKind;
   final parcelSenderName = TextEditingController();
   final parcelSenderPhone = TextEditingController();
@@ -1551,6 +1554,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
   @override
   void initState() {
+    ExpressMapProvider.vectorMapEnabled.addListener(_onMapStyleChanged);
+    ExpressMapProvider.vectorMapFailed.addListener(_onMapStyleChanged);
     ExpressConnectivityMonitor.instance.probe =
         () => _expressConnectivityProbe(widget.service);
     ExpressConnectivityMonitor.instance.addListener(_onConnectivityChanged);
@@ -1569,6 +1574,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     serviceType = widget.initialServiceType == 'delivery' ? 'delivery' : 'ride';
     final initialLat = widget.initialPickupLatitude;
     final initialLng = widget.initialPickupLongitude;
+    if (initialLat != null && initialLng != null &&
+        initialLat.isFinite && initialLng.isFinite) {
+      _bootCenter = LatLng(initialLat, initialLng);
+    }
     if (widget.initialPickupIsManual && initialLat != null &&
         initialLng != null && initialLat.isFinite && initialLng.isFinite) {
       pickup = PickedLocation(
@@ -1689,6 +1698,23 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   @override
   void didUpdateWidget(covariant PassengerMapHome oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Viajes <-> Envíos ya no recrea el mapa: se cambia el modo aquí.
+    // Con una solicitud abierta, un viaje/envío en curso, ofertas o ruta
+    // confirmada se conserva el modo de esa solicitud: solo se cambia en
+    // estado inicial.
+    final hasRequest = routeConfirmed ||
+        creating ||
+        destination != null ||
+        cachedData?.openRide != null ||
+        cachedData?.activeTrip != null ||
+        cachedData?.activeDelivery != null;
+    if (!hasRequest &&
+        oldWidget.initialServiceType != widget.initialServiceType) {
+      _setServiceType(
+        widget.initialServiceType == 'delivery' ? 'delivery' : 'ride',
+        force: true,
+      );
+    }
     final nextZone = widget.initialZone;
     if (nextZone == null || nextZone.isEmpty) return;
 
@@ -1700,6 +1726,32 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     if (zoneResolvedByCoordinates) return;
 
     activeZone = Map<String, dynamic>.from(nextZone);
+  }
+
+  /// El fondo del mapa depende del interruptor vectorial y de su caída al
+  /// raster: se redibuja si cambian (sin recrear el mapa).
+  void _onMapStyleChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// Cambia entre viaje y envío sin recrear el mapa. Sin página nueva ni
+  /// recálculo de recogida o ruta: Taxi y Envíos usan el mismo motor.
+  void _setServiceType(String value, {bool force = false}) {
+    if (!force && value == 'delivery' && !parcelAvailable) return;
+    final changed = serviceType != value;
+    setState(() {
+      serviceType = value;
+      // Envíos y viajes tienen tarifas distintas: se vuelve a cotizar.
+      if (changed && routeConfirmed) {
+        fareManuallyEdited = false;
+        fareQuote = const <String, dynamic>{};
+        quoting = true;
+        ++fareQuoteEpoch;
+      }
+    });
+    if (changed && routeConfirmed) {
+      unawaited(_refreshFareQuote());
+    }
   }
 
   void _subscribeZoneServiceCatalog() {
@@ -3571,7 +3623,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           });
           if (shouldResetPickup) {
             passengerMapZoom = 14.6;
-            mapController.move(cachedPoint, passengerMapZoom);
+            final cam = mapController.camera;
+            final alreadyThere = (cam.center.latitude - cachedPoint.latitude)
+                        .abs() <
+                    0.0001 &&
+                (cam.center.longitude - cachedPoint.longitude).abs() < 0.0001 &&
+                (cam.zoom - passengerMapZoom).abs() < 0.01;
+            if (!alreadyThere) mapController.move(cachedPoint, passengerMapZoom);
           }
 
           // Even with an initialZone, resolve the currency/services once from
@@ -6459,6 +6517,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
   @override
   void dispose() {
+    ExpressMapProvider.vectorMapEnabled.removeListener(_onMapStyleChanged);
+    ExpressMapProvider.vectorMapFailed.removeListener(_onMapStyleChanged);
     homeFold.dispose();
     ExpressConnectivityMonitor.instance.removeListener(_onConnectivityChanged);
     benefitCoupon.dispose();
@@ -6713,25 +6773,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     routeConfirmed: routeConfirmed,
                     autoAcceptNearest: autoAcceptNearest,
                     onAutoAcceptNearest: _setAutoAcceptNearest,
-                    onType: (value) {
-                      // No new page, pickup or route recalculation: Taxi and
-                      // Envíos use the same route, fare and offer engine.
-                      if (value == 'delivery' && !parcelAvailable) return;
-                      final changed = serviceType != value;
-                      setState(() {
-                        serviceType = value;
-                        // Envíos y viajes tienen tarifas distintas: se vuelve a cotizar.
-                        if (changed && routeConfirmed) {
-                          fareManuallyEdited = false;
-                          fareQuote = const <String, dynamic>{};
-                          quoting = true;
-                          ++fareQuoteEpoch;
-                        }
-                      });
-                      if (changed && routeConfirmed) {
-                        unawaited(_refreshFareQuote());
-                      }
-                    },
+                    onType: _setServiceType,
                     onCategory: (value) {
                       if (category == value) return;
                       setState(() {
@@ -7421,10 +7463,19 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                   mapController: mapController,
                   options: MapOptions(
                     minZoom: 9,
+                    // Fondo del estilo mientras llegan las teselas: sin cuadrícula.
+                    backgroundColor: ExpressMapProvider.mapBackground(
+                        _riderHomeDark(context)),
+                    // Última posición conocida (aterrizaje) en vez de saltar
+                    // desde el punto por defecto.
                     initialCenter: pickup == null
-                        ? current ?? expressFallback
+                        ? current ?? _bootCenter ?? expressFallback
                         : LatLng(pickup!.latitude, pickup!.longitude),
-                    initialZoom: current == null && pickup == null ? 13 : 14.6,
+                    initialZoom: current == null &&
+                            pickup == null &&
+                            _bootCenter == null
+                        ? 13
+                        : 14.6,
                     // El selector de ubicaciones es otra pantalla.
                     // Durante un viaje el pasajero puede mover y acercar el mapa.
                     interactionOptions: InteractionOptions(
@@ -10730,9 +10781,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
   TripContactSwitches contactSwitches = TripContactSwitches.beforeLoad;
 
   // Prueba del mapa vectorial (interruptor del panel, solo web).
-  bool driverVectorMapTest = false;
+  // Arranca con el último valor guardado (se lee antes de runApp): sin pasar
+  // por el raster y cambiar después (destello en blanco).
+  bool driverVectorMapTest = vectorBasemapSupported &&
+      ExpressMapProvider.vectorMapEnabled.value &&
+      !ExpressMapProvider.vectorMapFailed.value &&
+      ExpressMapProvider.publicTokenForVectorMap.isNotEmpty;
   final VectorBasemapController driverVectorMap = VectorBasemapController();
   int? driverVectorMapMs;
+  bool? _lastVectorSetting;
 
   Future<void> _loadDriverNavigationSwitch() async {
     try {
@@ -10751,7 +10808,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
       if (mounted && on != driverInAppNavigationEnabled) {
         setState(() => driverInAppNavigationEnabled = on);
       }
+      // Si el panel cambia el interruptor, el fallo anterior se descarta.
+      final vectorSetting = settings is Map &&
+          settings['driver_vector_map_test_enabled'] == true;
+      if (_lastVectorSetting != null && _lastVectorSetting != vectorSetting) {
+        ExpressMapProvider.resetVectorMapFailed();
+      }
+      _lastVectorSetting = vectorSetting;
       final vectorOn = vectorBasemapSupported &&
+          !ExpressMapProvider.vectorMapFailed.value &&
           settings is Map &&
           settings['driver_vector_map_test_enabled'] == true &&
           ExpressMapProvider.publicTokenForVectorMap.isNotEmpty;
@@ -11441,8 +11506,28 @@ class _DriverMapHomeState extends State<DriverMapHome>
     unawaited(_checkDriverOfferStatus());
   }
 
+  /// El fondo del mapa depende del interruptor vectorial y de su caída al
+  /// raster: se redibuja si cambian (sin recrear el mapa).
+  void _onMapStyleChanged() {
+    if (!mounted) return;
+    setState(() {
+      // Tras reintentar (fallo descartado) se vuelve al vectorial si el
+      // panel lo tiene encendido.
+      if (!driverVectorMapTest &&
+          vectorBasemapSupported &&
+          _lastVectorSetting == true &&
+          !ExpressMapProvider.vectorMapFailed.value &&
+          ExpressMapProvider.publicTokenForVectorMap.isNotEmpty) {
+        driverVectorMapTest = true;
+        driverVectorMapMs = null;
+      }
+    });
+  }
+
   @override
   void initState() {
+    ExpressMapProvider.vectorMapEnabled.addListener(_onMapStyleChanged);
+    ExpressMapProvider.vectorMapFailed.addListener(_onMapStyleChanged);
     ExpressConnectivityMonitor.instance.probe =
         () => _expressConnectivityProbe(widget.service);
     ExpressConnectivityMonitor.instance.addListener(_onConnectivityChanged);
@@ -12061,6 +12146,22 @@ class _DriverMapHomeState extends State<DriverMapHome>
   }
 
   Future<void> _locate({bool recenter = false}) async {
+    try {
+      // Primero la última posición conocida: el mapa no arranca en el punto
+      // por defecto para saltar después.
+      if (current == null) {
+        final cached = await locationService.cachedPosition(
+          maxAge: ExpressLocationService.persistentFallbackMaxAge,
+        );
+        if (cached != null && mounted && current == null) {
+          final p = LatLng(cached.latitude, cached.longitude);
+          setState(() => current = p);
+          try {
+            mapController.move(p, 15);
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
     try {
       final position = await locationService.currentPosition();
       final point = LatLng(position.latitude, position.longitude);
@@ -15239,6 +15340,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
 
   @override
   void dispose() {
+    ExpressMapProvider.vectorMapEnabled.removeListener(_onMapStyleChanged);
+    ExpressMapProvider.vectorMapFailed.removeListener(_onMapStyleChanged);
     ExpressConnectivityMonitor.instance.removeListener(_onConnectivityChanged);
     timer?.cancel();
     _driverFloatingBarValidityTimer?.cancel();
@@ -15584,26 +15687,44 @@ class _DriverMapHomeState extends State<DriverMapHome>
               const SizedBox.expand(),
               if (driverVectorMapTest)
                 Positioned.fill(
-                  child: ExpressVectorBasemap(
-                    controller: driverVectorMap,
-                    token: ExpressMapProvider.publicTokenForVectorMap,
-                    dark: _riderHomeDark(context),
-                    latitude: (current ?? expressFallback).latitude,
-                    longitude: (current ?? expressFallback).longitude,
-                    zoom: current == null ? 13 : 15,
-                    onLoaded: (ms) {
-                      if (mounted) setState(() => driverVectorMapMs = ms);
-                    },
+                  key: const ValueKey('driver-vector-basemap'),
+                  child: ColoredBox(
+                    color: _riderHomeDark(context)
+                        ? const Color(0xFF17233A)
+                        : const Color(0xFFF2EFE9),
+                    child: ExpressVectorBasemap(
+                      controller: driverVectorMap,
+                      token: ExpressMapProvider.publicTokenForVectorMap,
+                      dark: _riderHomeDark(context),
+                      latitude: (current ?? expressFallback).latitude,
+                      longitude: (current ?? expressFallback).longitude,
+                      zoom: current == null ? 13 : 15,
+                      onLoaded: (ms) {
+                        if (mounted) setState(() => driverVectorMapMs = ms);
+                      },
+                      // Si el vectorial no carga, se cae al raster en vez de
+                      // quedar en blanco.
+                      onFailed: () {
+                        ExpressMapProvider.noteVectorMapFailed();
+                        if (mounted) {
+                          setState(() => driverVectorMapTest = false);
+                        }
+                      },
+                    ),
                   ),
                 ),
               Positioned.fill(
+                // Llave fija: al activar o quitar el mapa vectorial el
+                // FlutterMap no se recrea.
+                key: const ValueKey('driver-flutter-map'),
                 child: FlutterMap(
                   mapController: mapController,
                   options: MapOptions(
                     minZoom: 9,
                     backgroundColor: driverVectorMapTest
                         ? Colors.transparent
-                        : const Color(0xFFE0E0E0),
+                        : ExpressMapProvider.mapBackground(
+                            _riderHomeDark(context)),
                     initialCenter: current ?? expressFallback,
                     initialZoom: current == null ? 13 : 15,
                     onPositionChanged: (camera, hasGesture) {

@@ -12,38 +12,48 @@ void main() {
     test('todo activo: inicial Viajes y nada en Muy pronto', () {
       final s = passengerServiceBarState(
         [_m('ride'), _m('delivery'), _m('market')],
-        true,
+        marketModules: {'restaurants': 'active', 'markets': 'active'},
       );
       expect(s.soon, isEmpty);
       expect(s.initial, 'ride');
     });
 
     test('sin módulo o con coming_soon: Muy pronto', () {
-      final s = passengerServiceBarState(
-        [_m('ride', soon: true), _m('market')],
-        true,
-      );
+      final s = passengerServiceBarState([_m('ride', soon: true), _m('market')]);
       expect(s.soon, {'ride', 'delivery'});
       expect(s.initial, 'restaurants');
     });
 
     test('sin market: Restaurante y Supermercado en Muy pronto', () {
-      final s = passengerServiceBarState([_m('ride'), _m('delivery')], true);
+      final s = passengerServiceBarState([_m('ride'), _m('delivery')]);
       expect(s.soon, {'restaurants', 'markets'});
       expect(s.initial, 'ride');
     });
 
-    test('sin locales de supermercado: Muy pronto; consulta desconocida o fallida: no', () {
+    test('market_modules decide Restaurante y Supermercado por separado', () {
       final modules = [_m('market')];
-      expect(passengerServiceBarState(modules, false).soon, contains('markets'));
-      expect(passengerServiceBarState(modules, null).soon, isNot(contains('markets')));
-      expect(passengerServiceBarState(modules, false).initial, 'restaurants');
+      final s = passengerServiceBarState(modules,
+          marketModules: {'restaurants': 'active', 'markets': 'coming_soon'});
+      expect(s.soon, {'ride', 'delivery', 'markets'});
+      final t = passengerServiceBarState(modules,
+          marketModules: {'restaurants': 'coming_soon', 'markets': 'active'});
+      expect(t.soon, contains('restaurants'));
+      expect(t.soon, isNot(contains('markets')));
+      final u = passengerServiceBarState(modules,
+          marketModules: {'restaurants': 'hidden', 'markets': 'hidden'});
+      expect(u.soon, containsAll(['restaurants', 'markets']));
+    });
+
+    test('servidor viejo sin market_modules: solo cuenta el módulo market', () {
+      final s = passengerServiceBarState([_m('market')]);
+      expect(s.soon, isNot(contains('markets')));
+      expect(s.soon, isNot(contains('restaurants')));
     });
 
     test('módulo market con coming_soon: Restaurante y Supermercado en Muy pronto', () {
       final s = passengerServiceBarState(
         [_m('ride'), _m('market', soon: true)],
-        true,
+        marketModules: {'restaurants': 'active', 'markets': 'active'},
       );
       expect(s.soon, {'restaurants', 'markets', 'delivery'});
       expect(s.initial, 'ride');
@@ -53,15 +63,22 @@ void main() {
       expect(
         passengerServiceBarState(
           [_m('ride', soon: true), _m('delivery'), _m('market', soon: false)],
-          true,
         ).initial,
         'restaurants',
       );
+      expect(passengerServiceBarState([_m('delivery')]).initial, 'delivery');
+      expect(passengerServiceBarState([]).initial, isNull);
+    });
+
+    test('passengerMarketModulesOf lee landing.market_modules', () {
+      expect(passengerMarketModulesOf(null), isNull);
+      expect(passengerMarketModulesOf({'landing': {}}), isNull);
       expect(
-        passengerServiceBarState([_m('delivery')], true).initial,
-        'delivery',
+        passengerMarketModulesOf({
+          'landing': {'market_modules': {'markets': 'active'}}
+        }),
+        {'markets': 'active'},
       );
-      expect(passengerServiceBarState([], true).initial, isNull);
     });
   });
 

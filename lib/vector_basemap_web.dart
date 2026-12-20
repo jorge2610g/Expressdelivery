@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:html' as html;
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
@@ -48,6 +49,7 @@ class ExpressVectorBasemap extends StatefulWidget {
     required this.zoom,
     this.rotation = 0,
     this.onLoaded,
+    this.onFailed,
   });
 
   final VectorBasemapController controller;
@@ -59,6 +61,9 @@ class ExpressVectorBasemap extends StatefulWidget {
   final double rotation;
   final void Function(int milliseconds)? onLoaded;
 
+  /// El mapa no cargó (error o demasiado lento): quien lo usa cae al raster.
+  final VoidCallback? onFailed;
+
   @override
   State<ExpressVectorBasemap> createState() => _ExpressVectorBasemapState();
 }
@@ -67,10 +72,20 @@ class _ExpressVectorBasemapState extends State<ExpressVectorBasemap> {
   static int _counter = 0;
   late final String _viewType = 'express-vector-basemap-${_counter++}';
   late final html.DivElement _element;
+  Timer? _watchdog;
+  bool _loaded = false;
+  bool _failed = false;
+
+  void _fail() {
+    if (_loaded || _failed || !mounted) return;
+    _failed = true;
+    widget.onFailed?.call();
+  }
 
   @override
   void initState() {
     super.initState();
+    _watchdog = Timer(const Duration(seconds: 12), _fail);
     _element = html.DivElement()
       ..style.width = '100%'
       ..style.height = '100%'
@@ -91,10 +106,13 @@ class _ExpressVectorBasemapState extends State<ExpressVectorBasemap> {
       widget.longitude.toJS,
       (widget.zoom - 1).toJS,
       ((JSNumber ms) {
+        _loaded = true;
+        _watchdog?.cancel();
         final cb = widget.onLoaded;
         if (cb != null) cb(ms.toDartInt);
       }).toJS,
       vectorBasemapBearing(widget.rotation).toJS,
+      (() => _fail()).toJS,
     ]);
   }
 
@@ -111,6 +129,7 @@ class _ExpressVectorBasemapState extends State<ExpressVectorBasemap> {
 
   @override
   void dispose() {
+    _watchdog?.cancel();
     _glue?.callMethodVarArgs<JSAny?>(
         'destroy'.toJS, <JSAny?>[_element as JSObject]);
     widget.controller._element = null;
