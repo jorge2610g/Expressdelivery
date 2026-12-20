@@ -110,3 +110,4 @@ Resumen. El detalle por PR está en `docs/historico/CURRENT_STATE_HANDOFF_202610
   - banner de pantalla completa (#901–#904);
   - agentes `programador` y `explore` (#910).
 - **Builds:** 1.6.11+200 (#897) y 1.6.12+201 (#908). La 201 fue obligatoria el 2026-12-12.
+- 2026-12-20 · Market QR: el QR ya no parpadea con la cuenta regresiva (imagen decodificada una sola vez).
