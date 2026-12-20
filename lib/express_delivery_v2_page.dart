@@ -2519,7 +2519,12 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
           cartCount: widget.cartCount,
         ),
       ),
-    ).then((_) => setState(() {}));
+    ).then(
+      (_) => setState(() {
+        // Al volver de la hoja se refresca el detalle, como en los demás locales.
+        if (_marketFuture != null) _marketFuture = _fetchDetail();
+      }),
+    );
   }
 
   /// Suma una unidad con el botón +. Si el producto tiene opciones por elegir
@@ -2563,9 +2568,14 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
           return const Scaffold(body: _DeliveryHomeSkeleton());
         }
         if (snapshot.hasError) {
+          // Un detalle guardado que falló no se reutiliza: Reintentar lo pide de nuevo.
+          _marketFuture = null;
           return Scaffold(
             appBar: AppBar(),
-            body: _DeliveryError(error: snapshot.error.toString()),
+            body: _DeliveryError(
+              error: snapshot.error.toString(),
+              onRetry: () => setState(() {}),
+            ),
           );
         }
 

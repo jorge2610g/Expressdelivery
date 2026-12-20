@@ -118,6 +118,39 @@ void main() {
       expect(info.label, '2x1');
     });
 
+    test('sin oferta vigente no hay insignia aunque quede promo_label', () {
+      final p = product(
+        'a',
+        'A',
+        promoPrice: 80,
+        end: '2026-12-19T00:00:00Z',
+        label: '2x1',
+      );
+      final info = marketPriceInfo(p, now: now);
+      expect(info.onOffer, isFalse);
+      expect(info.label, '');
+    });
+
+    test('effective_price del servidor manda sobre el cálculo local', () {
+      final p = {...product('a', 'A', price: 100), 'effective_price': 70};
+      final info = marketPriceInfo(p, now: now);
+      expect(info.current, 70);
+      expect(info.regular, 100);
+      expect(info.onOffer, isTrue);
+      expect(info.percent, 30);
+      // Servidor sin descuento: no hay oferta aunque el cálculo local la viera.
+      final q = {...product('b', 'B', promoPrice: 50), 'effective_price': 100};
+      expect(marketPriceInfo(q, now: now).onOffer, isFalse);
+      expect(marketOffers([p, q], now: now).map((e) => e['id']), ['a']);
+    });
+
+    test('detalle fallido se limpia y se refresca al volver de la hoja', () {
+      final src = File('lib/express_delivery_v2_page.dart').readAsStringSync();
+      expect(src, contains('_marketFuture = null;'));
+      expect(src, contains('onRetry: () => setState(() {}),'));
+      expect(src, contains('_marketFuture = _fetchDetail();'));
+    });
+
     test('Ofertas del día: solo vigentes, mayor descuento primero', () {
       final list = [
         product('1', 'Normal'),

@@ -157,11 +157,14 @@ class _RestaurantProductEditorPageState
         promoPrice: promo,
         promoStart: _from,
         promoEnd: _to,
-        // Solo se envía si hay etiqueta o había una que quitar.
-        promoLabel: (_promoLabel.text.trim().isNotEmpty ||
-                (_product['promo_label']?.toString() ?? '').isNotEmpty)
-            ? _promoLabel.text.trim()
-            : null,
+        // Sin precio de oferta la etiqueta se limpia; si no, solo se envía si hay
+        // etiqueta o había una que quitar.
+        promoLabel: promo == null
+            ? ''
+            : ((_promoLabel.text.trim().isNotEmpty ||
+                    (_product['promo_label']?.toString() ?? '').isNotEmpty)
+                ? _promoLabel.text.trim()
+                : null),
       );
       await _service.marketplaceProductEditorSetRecommended(
           widget.merchantId, _productId, _recommended.toList());

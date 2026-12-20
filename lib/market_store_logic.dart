@@ -61,16 +61,26 @@ bool marketPromoWindowActive(Map<dynamic, dynamic> p, {DateTime? now}) {
 
 MarketPriceInfo marketPriceInfo(Map<dynamic, dynamic> p, {DateTime? now}) {
   final price = _num(p['price']);
-  final compare = _num(p['compare_at_price']);
-  final promo = marketPromoWindowActive(p, now: now);
-  final current = promo ? _num(p['promo_price']) : price;
-  final regular = compare > price ? compare : price;
+  final double current;
+  final double regular;
+  if (p['effective_price'] != null) {
+    // El servidor manda el precio que se cobra: manda sobre el cálculo local.
+    current = _num(p['effective_price']);
+    regular = price;
+  } else {
+    final compare = _num(p['compare_at_price']);
+    current = marketPromoWindowActive(p, now: now)
+        ? _num(p['promo_price'])
+        : price;
+    regular = compare > price ? compare : price;
+  }
   final onOffer = regular > 0 && current < regular - 0.0001;
   final percent = onOffer ? (((regular - current) / regular) * 100).round() : 0;
   final custom = p['promo_label']?.toString().trim() ?? '';
-  final label = custom.isNotEmpty
-      ? custom
-      : (onOffer && percent > 0 ? '-$percent%' : '');
+  // Sin oferta vigente no hay insignia (ni etiqueta vencida).
+  final label = !onOffer
+      ? ''
+      : (custom.isNotEmpty ? custom : (percent > 0 ? '-$percent%' : ''));
   return MarketPriceInfo(
     current: current,
     regular: regular,
