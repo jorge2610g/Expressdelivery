@@ -8511,7 +8511,9 @@ class _PassengerBottomPanel extends StatelessWidget {
             Align(
               alignment: Alignment.center,
               child: Text(
-                '¿A dónde vas?',
+                serviceType == 'delivery'
+                    ? '¿Qué envías hoy?'
+                    : '¿A dónde vas?',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 25,
@@ -8523,7 +8525,7 @@ class _PassengerBottomPanel extends StatelessWidget {
             ),
             const SizedBox(height: 11),
             _HomeDestinationSearch(
-              serviceType: 'ride',
+              serviceType: serviceType,
               onTap: onDestination,
             ),
             _HomeFoldBox(
@@ -18137,7 +18139,7 @@ class _HomeDestinationSearch extends StatelessWidget {
               child: Text(
                 serviceType == 'ride'
                     ? '¿A dónde quieres ir?'
-                    : '¿Dónde entregamos?',
+                    : '¿Dónde te lo entregamos?',
                 style: TextStyle(
                   color: _riderMuted(context),
                   fontSize: 16,
