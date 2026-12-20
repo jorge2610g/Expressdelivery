@@ -6,6 +6,13 @@ import 'services/express_service.dart';
 /// reabrirlo si recarga la web/app. Solo se restaura lo que el usuario veía.
 const String trackedMarketOrderKey = 'tracked_market_order_id_v1';
 
+/// Categoría del local del pedido rastreado (`restaurants`, `markets`). El
+/// detalle del pedido no la trae, así que se guarda al crear el pedido.
+const String trackedMarketOrderCategoryKey = 'tracked_market_order_category_v1';
+
+/// Categoría que el cliente está viendo en Delivery; se usa al crear un pedido.
+String? marketOrderCategoryHint;
+
 /// Una entrega ligada a un pedido de restaurante (marketplace_order_id) no es
 /// un envío de taxi: el inicio de pasajero la ignora.
 Map<String, dynamic>? passengerActiveDeliveryOrNull(Object? raw) {
@@ -19,10 +26,18 @@ Map<String, dynamic>? passengerActiveDeliveryOrNull(Object? raw) {
 bool marketOrderStatusIsDone(String? status) =>
     status == 'delivered' || status == 'cancelled';
 
-Future<void> saveTrackedMarketOrder(String orderId) async {
+/// Guarda el pedido rastreado. Con [categoryKey] guarda también la categoría;
+/// sin ella conserva la ya guardada solo si es el mismo pedido.
+Future<void> saveTrackedMarketOrder(String orderId, {String? categoryKey}) async {
   try {
     final prefs = await SharedPreferences.getInstance();
+    final sameOrder = prefs.getString(trackedMarketOrderKey) == orderId;
     await prefs.setString(trackedMarketOrderKey, orderId);
+    if (categoryKey != null && categoryKey.isNotEmpty) {
+      await prefs.setString(trackedMarketOrderCategoryKey, categoryKey);
+    } else if (!sameOrder) {
+      await prefs.remove(trackedMarketOrderCategoryKey);
+    }
   } catch (_) {}
 }
 
@@ -35,6 +50,7 @@ Future<void> clearTrackedMarketOrder({String? onlyIfOrderId}) async {
       return;
     }
     await prefs.remove(trackedMarketOrderKey);
+    await prefs.remove(trackedMarketOrderCategoryKey);
   } catch (_) {}
 }
 
@@ -66,7 +82,11 @@ Future<RestorableMarketOrder?> restorableTrackedMarketOrderInfo(
       await clearTrackedMarketOrder();
       return null;
     }
-    return RestorableMarketOrder(id, marketOrderCategoryKey(detail));
+    return RestorableMarketOrder(
+      id,
+      prefs.getString(trackedMarketOrderCategoryKey) ??
+          marketOrderCategoryKey(detail),
+    );
   } catch (_) {
     await clearTrackedMarketOrder();
     return null;

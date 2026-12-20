@@ -33,10 +33,10 @@ void main() {
       expect(s.initial, 'ride');
     });
 
-    test('sin locales de supermercado o consulta fallida: Muy pronto', () {
+    test('sin locales de supermercado: Muy pronto; consulta desconocida o fallida: no', () {
       final modules = [_m('market')];
       expect(passengerServiceBarState(modules, false).soon, contains('markets'));
-      expect(passengerServiceBarState(modules, null).soon, contains('markets'));
+      expect(passengerServiceBarState(modules, null).soon, isNot(contains('markets')));
       expect(passengerServiceBarState(modules, false).initial, 'restaurants');
     });
 

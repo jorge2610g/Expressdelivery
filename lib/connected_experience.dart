@@ -965,11 +965,20 @@ class _CustomerShellState extends State<_CustomerShell> {
   final Map<String, bool> _marketsKnown = <String, bool>{};
   final Set<String> _marketsLoading = <String>{};
   // Reintento tras un fallo de la consulta (no se cachea el fallo).
+  Timer? _marketsRetry;
+
+  @override
+  void dispose() {
+    _marketsRetry?.cancel();
+    _marketCart.dispose();
+    super.dispose();
+  }
+
   final Map<String, DateTime> _marketsFailedAt = <String, DateTime>{};
   // Anuncio de entrada: solo la primera vez por servicio en la sesión.
   final Set<String> _barAdShown = <String>{};
   // Carrito de restaurante/súper: sobrevive a cambiar de servicio o categoría.
-  final List<DeliveryCartItem> _marketCart = <DeliveryCartItem>[];
+  final SharedMarketCart _marketCart = SharedMarketCart();
 
   @override
   void initState() {
@@ -1079,6 +1088,10 @@ class _CustomerShellState extends State<_CustomerShell> {
       if (!mounted) return;
       if (has == null) {
         _marketsFailedAt[key] = DateTime.now();
+        _marketsRetry?.cancel();
+        _marketsRetry = Timer(const Duration(seconds: 31), () {
+          if (mounted) _warmMarkets(zoneKey);
+        });
         return;
       }
       _marketsFailedAt.remove(key);
@@ -1102,7 +1115,6 @@ class _CustomerShellState extends State<_CustomerShell> {
 
   void _selectServiceBarKey(String key, String? zoneId, Set<String> soon) {
     if (passengerTripNavigationLocked) return;
-    if (soon.contains(key)) return; // «Muy pronto»: no se entra
     // Al elegir un servicio se reintenta saber si hay supermercados.
     _marketsFailedAt.remove(zoneId ?? '');
     _warmMarkets(zoneId);

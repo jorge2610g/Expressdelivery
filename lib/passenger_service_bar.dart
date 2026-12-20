@@ -40,7 +40,8 @@ class PassengerServiceBarState {
 }
 
 /// [modules] es `landing['modules']`. [hasMarkets] dice si la zona tiene
-/// locales de la categoría `markets` (null = no se sabe o falló: Muy pronto).
+/// locales de la categoría `markets` (null = aún no se sabe o falló: no se marca
+/// «Muy pronto»; solo un resultado correcto con 0 locales lo marca).
 PassengerServiceBarState passengerServiceBarState(
   List<Map<String, dynamic>> modules,
   bool? hasMarkets,
@@ -62,7 +63,7 @@ PassengerServiceBarState passengerServiceBarState(
     if (moduleSoon('ride')) 'ride',
     if (marketSoon) 'restaurants',
     if (moduleSoon('delivery')) 'delivery',
-    if (marketSoon || hasMarkets != true) 'markets',
+    if (marketSoon || hasMarkets == false) 'markets',
   };
   String? initial;
   for (final key in passengerServiceBarOrder) {

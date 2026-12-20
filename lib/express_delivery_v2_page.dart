@@ -169,6 +169,12 @@ class DeliveryCartItem {
   };
 }
 
+/// Carrito compartido entre las páginas de Delivery: avisa a todas cuando cambia.
+class SharedMarketCart extends ChangeNotifier {
+  final List<DeliveryCartItem> items = <DeliveryCartItem>[];
+  void changed() => notifyListeners();
+}
+
 class ExpressDeliveryV2Page extends StatefulWidget {
   final ExpressService service;
   final double? latitude;
@@ -197,7 +203,7 @@ class ExpressDeliveryV2Page extends StatefulWidget {
 
   /// Carrito que sobrevive a cambiar de servicio o categoría en la barra de
   /// servicios. Null = la página usa el suyo.
-  final List<DeliveryCartItem>? sharedCart;
+  final SharedMarketCart? sharedCart;
 
   const ExpressDeliveryV2Page({
     super.key,
@@ -224,10 +230,15 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
   String? zoneId;
   String? addressId;
   int revision = 0;
-  late final List<DeliveryCartItem> cart = widget.sharedCart ?? [];
+  late final List<DeliveryCartItem> cart = widget.sharedCart?.items ?? [];
+
+  void _onSharedCart() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {
+    widget.sharedCart?.removeListener(_onSharedCart);
     MarketMerchantLive.stop();
     super.dispose();
   }
@@ -235,6 +246,9 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
   @override
   void initState() {
     super.initState();
+    widget.sharedCart?.addListener(_onSharedCart);
+    final embeddedCategory = widget.initialCategoryKey;
+    if (embeddedCategory != null) marketOrderCategoryHint = embeddedCategory;
     // Local abierto/cerrado en vivo (listas, menú, producto, carrito y pago).
     MarketMerchantLive.start(supabase);
     final restoreId = widget.restoreOrderId;
@@ -281,9 +295,13 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
         cart.add(item);
       }
     });
+    widget.sharedCart?.changed();
   }
 
-  void _clearCart() => setState(cart.clear);
+  void _clearCart() {
+    setState(cart.clear);
+    widget.sharedCart?.changed();
+  }
 
   Future<void> _pickAddressAndZone(Map<String, dynamic> home) async {
     final addresses = _dRows(home['addresses']);
@@ -311,6 +329,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
     setState(() {
       if (zoneId != null && nextZone != zoneId && cart.isNotEmpty) {
         cart.clear();
+        widget.sharedCart?.changed();
       }
       zoneId = nextZone;
       addressId = nextAddress;
@@ -342,7 +361,10 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
           service: widget.service,
           items: cart,
           home: home,
-          onChanged: () => setState(() {}),
+          onChanged: () {
+            setState(() {});
+            widget.sharedCart?.changed();
+          },
           onClear: _clearCart,
         ),
       ),
@@ -2105,6 +2127,12 @@ class _DeliveryCategoryPageV2 extends StatefulWidget {
 }
 
 class _DeliveryCategoryPageV2State extends State<_DeliveryCategoryPageV2> {
+  @override
+  void initState() {
+    super.initState();
+    marketOrderCategoryHint = widget.category['category_key']?.toString();
+  }
+
   String sort = 'recommended';
   bool deals = false;
   bool plus = false;
@@ -4648,6 +4676,7 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
             service: widget.service,
             orderId: orderId,
             closeToRoot: true,
+            categoryKey: marketOrderCategoryHint,
           ),
         ),
       );
@@ -4692,11 +4721,13 @@ class _DeliveryOrderTrackingPage extends StatefulWidget {
   final ExpressService service;
   final String orderId;
   final bool closeToRoot;
+  final String? categoryKey;
 
   const _DeliveryOrderTrackingPage({
     required this.service,
     required this.orderId,
     this.closeToRoot = false,
+    this.categoryKey,
   });
 
   @override
@@ -4724,7 +4755,10 @@ class _DeliveryOrderTrackingPageState
   @override
   void initState() {
     super.initState();
-    unawaited(saveTrackedMarketOrder(widget.orderId));
+    unawaited(saveTrackedMarketOrder(
+      widget.orderId,
+      categoryKey: widget.categoryKey,
+    ));
     future = _load();
     _driverTimer = Timer.periodic(
       const Duration(seconds: 4),
