@@ -17,6 +17,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 import 'package:url_launcher/url_launcher.dart';
 
 import 'business_hours.dart';
+import 'market_merchant_open.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart' show supabase;
 import 'location_picker.dart';
@@ -202,8 +203,16 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
   final List<DeliveryCartItem> cart = [];
 
   @override
+  void dispose() {
+    MarketMerchantLive.stop();
+    super.dispose();
+  }
+
+  @override
   void initState() {
     super.initState();
+    // Local abierto/cerrado en vivo (listas, menú, producto, carrito y pago).
+    MarketMerchantLive.start(supabase);
     final restoreId = widget.restoreOrderId;
     if (restoreId != null && restoreId.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2369,6 +2378,13 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
           body: ListView(
             padding: const EdgeInsets.only(bottom: 100),
             children: [
+              ValueListenableBuilder<Map<String, bool>>(
+                valueListenable: MarketMerchantLive.notifier,
+                builder: (context, live, _) =>
+                    marketMerchantClosed(merchant, live)
+                    ? const MarketClosedNotice()
+                    : const SizedBox.shrink(),
+              ),
               Stack(
                 children: [
                   _NetworkHero(
@@ -2943,21 +2959,38 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: FilledButton(
-                    onPressed: () =>
-                        _add(product, groups, selectedOptions, base + extras),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _dBrand(context),
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size.fromHeight(50),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: Text(
-                      'Agregar · ' + _dMoney(total, currency),
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
+                  child: ValueListenableBuilder<Map<String, bool>>(
+                    valueListenable: MarketMerchantLive.notifier,
+                    builder: (context, live, _) {
+                      final closed = marketMerchantIdClosed(
+                        product['merchant_id']?.toString(),
+                        live,
+                      );
+                      return FilledButton(
+                        onPressed: closed
+                            ? null
+                            : () => _add(
+                                product,
+                                groups,
+                                selectedOptions,
+                                base + extras,
+                              ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _dBrand(context),
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size.fromHeight(50),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: Text(
+                          closed
+                              ? kMarketClosedButton
+                              : 'Agregar · ' + _dMoney(total, currency),
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      );
+                    },
                   ),
                 ),
               ],
@@ -3279,15 +3312,32 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
           ? null
           : SafeArea(
               minimum: const EdgeInsets.fromLTRB(14, 8, 14, 12),
-              child: FilledButton(
-                onPressed: _checkout,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50),
-                ),
-                child: Text(
-                  'Ir a pagar · ' + _dMoney(subtotal, currency),
-                  style: const TextStyle(fontWeight: FontWeight.w900),
-                ),
+              child: ValueListenableBuilder<Map<String, bool>>(
+                valueListenable: MarketMerchantLive.notifier,
+                builder: (context, live, _) {
+                  final closed = marketMerchantIdClosed(
+                    widget.items.first.merchantId,
+                    live,
+                  );
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (closed) const MarketClosedNotice(),
+                      FilledButton(
+                        onPressed: closed ? null : _checkout,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(50),
+                        ),
+                        child: Text(
+                          closed
+                              ? kMarketClosedButton
+                              : 'Ir a pagar · ' + _dMoney(subtotal, currency),
+                          style: const TextStyle(fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
       body: widget.items.isEmpty
@@ -3923,27 +3973,45 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
       ),
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.fromLTRB(14, 8, 14, 12),
-        child: FilledButton(
-          onPressed: placing ? null : _placeOrder,
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(54),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-          ),
-          child: placing
-              ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
+        child: ValueListenableBuilder<Map<String, bool>>(
+          valueListenable: MarketMerchantLive.notifier,
+          builder: (context, live, _) {
+            final closed = marketMerchantIdClosed(
+              widget.items.first.merchantId,
+              live,
+            );
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (closed) const MarketClosedNotice(),
+                FilledButton(
+                  onPressed: placing || closed ? null : _placeOrder,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(54),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
                   ),
-                )
-              : Text(
-                  'Confirmar · ' + _dMoney(quote?['total_amount'], currency),
-                  style: const TextStyle(fontWeight: FontWeight.w900),
+                  child: placing
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          closed
+                              ? kMarketClosedButton
+                              : 'Confirmar · ' +
+                                    _dMoney(quote?['total_amount'], currency),
+                          style: const TextStyle(fontWeight: FontWeight.w900),
+                        ),
                 ),
+              ],
+            );
+          },
         ),
       ),
       body: ListView(
@@ -6988,7 +7056,10 @@ class _DMiniMerchantCard extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      MarketClosedDim(merchant: merchant, child: _card(context));
+
+  Widget _card(BuildContext context) {
     final currency = merchant['currency_code']?.toString() ?? 'CLP';
     final fee = _dNumber(merchant['delivery_fee']);
     return SizedBox(
@@ -7377,7 +7448,10 @@ class _MerchantCard extends StatelessWidget {
   const _MerchantCard({required this.merchant, required this.onTap});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      MarketClosedDim(merchant: merchant, child: _card(context));
+
+  Widget _card(BuildContext context) {
     final currency = merchant['currency_code']?.toString() ?? 'CLP';
     return Material(
       color: _dSurface(context),
@@ -7475,7 +7549,10 @@ class _MerchantCompactRow extends StatelessWidget {
   const _MerchantCompactRow({required this.merchant, required this.onTap});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      MarketClosedDim(merchant: merchant, child: _card(context));
+
+  Widget _card(BuildContext context) {
     final currency = merchant['currency_code']?.toString() ?? 'CLP';
     final fee = _dNumber(merchant['delivery_fee']);
     return Material(
@@ -7636,7 +7713,13 @@ class _MerchantListSectionState extends State<_MerchantListSection> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder<Map<String, bool>>(
+        valueListenable: MarketMerchantLive.notifier,
+        builder: (context, live, _) => _content(context, live),
+      );
+
+  Widget _content(BuildContext context, Map<String, bool> live) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -7675,7 +7758,7 @@ class _MerchantListSectionState extends State<_MerchantListSection> {
           ],
         ),
         const SizedBox(height: 10),
-        ...widget.merchants.map(
+        ...marketClosedLast(widget.merchants, live).map(
           (merchant) => Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: compact
