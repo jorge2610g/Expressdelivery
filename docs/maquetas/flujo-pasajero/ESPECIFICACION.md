@@ -791,12 +791,13 @@ Los mensajes que empiezan con «(Maqueta)» y los botones «Simular» no pasan a
 
 Fuente: `generador/arranque.py`, `generador/ilustraciones/` (modelos 3D) y `generador/img/cat_*.webp`.
 
-1. **Dibujos.** Son propios, inspirados en el estilo que mandó el propietario; no se copian los de la otra app. Hay dos juegos: Navidad (reno, gorro y luces) y resto del año (los mismos objetos sin adornos). Pesan entre 9 y 33 KB cada uno.
+1. **Dibujos.** Son propios, inspirados en el estilo que mandó el propietario; no se copian los de la otra app. Hay dos juegos: Navidad (un personaje distinto por servicio y luces: persona con gorro en Viajes, muñeco de nieve en Envíos, galleta de jengibre en Restaurante y reno en Súper) y resto del año (los mismos objetos sin adornos). Pesan entre 9 y 33 KB cada uno.
    - **Viajes** es una persona con la mano en alto, fija, y al lado el vehículo (capas `cat_rperson`, `cat_rmoto` y `cat_rcar`, mismo encuadre). El vehículo sale de los tipos de viaje activos en la zona: **solo moto activa = solo moto, sin movimiento** (hoy); moto y auto activos = se turnan cada 3 segundos, uno sale por la derecha y el otro entra por detrás de la persona; solo auto = solo auto (`01d-inicio-viajes-auto`). Nunca se muestra un vehículo que no está activo.
    - Con «reducir movimiento» no rota: se queda el primero activo. Los botones «Simular: Navidad» y «Solo moto» son solo de la maqueta.
 2. **Arranque** (`30-arranque`, cuadros en `30a-arranque-cuadros`). Seis animaciones y la de hoy (`lib/express_splash.dart`). Todas se hacen con Flutter, sin paquetes nuevos: `AnimationController` más `ScaleTransition`, `ClipPath` y `CustomPainter`. La lista «Arranque de la app» y los botones «Ver otra» y «Repetir» son solo de la maqueta.
    - Recomendada: **Círculo que se abre**. El cuadro azul del logo crece, llena la pantalla y se abre sobre Inicio o Entrar. Dura unos 2 segundos (hoy, cerca de 1).
    - Si la app sigue cargando, se queda en el azul con el logo y se abre al terminar; nunca muestra un Inicio vacío.
+   - En Navidad, a las seis se les suma un gorrito que cae sobre el logo y nieve suave; fuera de esas fechas no aparecen. Usan las mismas fechas que los dibujos.
    - Con «reducir movimiento» activado en el teléfono, solo se desvanece.
 3. **Ícono navideño** (`docs/maquetas/icono-navidad/`): opciones A (gorrito), B (gorrito y bolitas) y C (nieve), en PNG de 512 × 512. No reemplazan a `assets/branding/express_app_icon.png` hasta que el propietario elija.
    - El ícono del teléfono solo cambia con una versión nueva de la app, y hace falta otra para quitarlo. El de la ficha de Play se sube aparte en Play Console.
