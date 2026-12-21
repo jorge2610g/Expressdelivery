@@ -244,10 +244,10 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
    - Fila horizontal deslizable, con 8 px entre recuadros.
    - Cada recuadro toma **el ancho de su nombre en una sola línea** (mínimo 64 px; 10 px a cada lado), con al menos 52 px de alto y radio 14. Es bajo a propósito, para no tapar el mapa.
    - Dentro, **la ilustración del vehículo arriba (44 px de ancho, el mismo tamaño que en las filas de precio) y el nombre abajo** (11 px, peso 800, centrado, sin cortar).
-   - **Ilustraciones de vehículos** (nuevas, propias de Express): dibujos en vista lateral con volumen, en el azul de la marca. Son 3: moto (Mototaxi), hatchback (Auto económico) y SUV azul oscuro (Auto plus). El código SVG está en `generador/vehiculos.py`; en la app se pasan como imágenes SVG (`flutter_svg`) o PNG en `assets/`, sin redibujarlas. El servicio elegido va a color y los demás en gris (escala de grises al 55 % de opacidad).
+   - **Ilustraciones de vehículos** (nuevas, propias de Express): dibujos en vista lateral con volumen, en el azul de la marca. Son 3: moto (Mototaxi), hatchback (Económico) y SUV azul oscuro (Confort). El código SVG está en `generador/vehiculos.py`; en la app se pasan como imágenes SVG (`flutter_svg`) o PNG en `assets/`, sin redibujarlas. El servicio elegido va a color y los demás en gris (escala de grises al 55 % de opacidad).
    - Elegido: fondo `#E6EEFC`, borde azul de 1,5 px y texto azul. Los demás: fondo `#F1F3F6` y texto `#4B5563`.
    - Al cambiar de servicio cambian el ícono y el nombre en las filas, los precios, el mínimo y el ícono del medidor de demanda.
-   - Ejemplo de la maqueta: Mototaxi (moto), Auto económico (hatchback) y Auto plus (SUV). Un servicio nuevo sin ilustración propia no se inventa: se pide su dibujo antes de activarlo. Los servicios reales salen de los servicios activos de la zona. Ver la decisión pendiente D4.
+   - Ejemplo de la maqueta: Mototaxi (moto), Económico (hatchback) y Confort (SUV). Un servicio nuevo sin ilustración propia no se inventa: se pide su dibujo antes de activarlo. Los servicios reales salen de los servicios activos de la zona. Ver la decisión pendiente D4.
 3. **Fila «Tú eliges tu precio»** (oferta):
    - Recuadro de la ilustración del vehículo (la misma del carrusel, 44 px de ancho) de 54 × 44 px, radio 12: `#E6EEFC` si está elegida, `#F1F3F6` si no.
    - Nombre del servicio (15,5 px, peso 800) con «👤 1» al lado (ícono `person` y la cantidad de pasajeros).
