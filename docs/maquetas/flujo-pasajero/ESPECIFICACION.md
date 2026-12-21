@@ -683,7 +683,7 @@ Fuente en la maqueta: `generador/soporte.py`. Hoy todo está en «Centro Express
 | Hoy | Maqueta |
 |---|---|
 | Menú ☰ → Centro Express → Avisos | **Avisos**: campana con contador en Inicio, Restaurante y Súper; y Perfil → Avisos |
-| Campana de pedidos → «Notificaciones» (`_DeliveryNotificationsPage`) | El mismo buzón **Avisos**, con tipo «Pedido» |
+| Campana de pedidos → «Notificaciones» (`_DeliveryNotificationsPage`) | **Se quita**. Los avisos de estado no se guardan en ninguna lista; las promociones de comida van a Avisos |
 | Centro Express → Chat | **Ayuda y soporte** → «Contactar soporte» |
 | Perfil → Ayuda (`ExpressHelpPage`) | Perfil → **Ayuda y soporte** |
 | Centro Express → Calificaciones | Perfil → **Calificaciones** (también al tocar la nota del Perfil) |
@@ -691,10 +691,22 @@ Fuente en la maqueta: `generador/soporte.py`. Hoy todo está en «Centro Express
 
 El grupo «Soporte y seguridad» del Perfil queda: Avisos (contador rojo de sin leer) · Calificaciones («N por calificar») · Ayuda y soporte · Contactos de confianza · Privacidad y datos. Cada pantalla vuelve al lugar desde donde se abrió. El Centro Express del **conductor** no cambia.
 
-1. **Avisos** (`22-avisos`; `AvisosList`, `myAnnouncements`, `marketplaceDeliveryNotifications`): una sola lista, del más nuevo al más viejo.
+1. **Avisos** (`22-avisos`; `AvisosList`, `myAnnouncements`): **solo lo que envía Express**: promociones, cupones, eventos, novedades y comunicados. Nada de viajes ni pedidos (propietario, 2026-12-21). Una lista, del más nuevo al más viejo.
    - Tarjeta: ícono o imagen del aviso, tipo, fecha, título (2 líneas), texto (2 líneas). Sin leer: borde azul, título más grueso y punto. «Importante» va en rojo; los demás, en azul (paleta única; hoy evento es morado y novedad verde).
-   - Los seis botones de filtro pasan a una hoja que abre el botón de rayitas (`22a-avisos-elegir`), igual que en Historial: Todos, Sin leer, Pedidos, Avisos, Eventos, Importantes, Novedades.
-   - Tocar un aviso lo marca como leído y lo abre. Tocar uno de pedido lo marca como leído y abre el seguimiento del pedido (**nuevo**: hoy solo lo marca; el dato `marketplace_order_id` ya viene en la notificación). Las promociones de comida (`marketplace_promo`, `marketplace_plus`) van en Pedidos y solo se marcan como leídas.
+   - Los seis botones de filtro pasan a una hoja que abre el botón de rayitas (`22a-avisos-elegir`), igual que en Historial: Todos, Sin leer, Promociones, Cupones, Avisos, Eventos, Importantes, Novedades. **Promoción** y **Cupón** son tipos nuevos: hay que agregarlos también en el panel (hoy tiene Aviso, Evento, Importante y Novedad).
+   - Tocar un aviso lo marca como leído y lo abre.
+   - **Notificaciones de viajes, envíos y pedidos** (paso «Tocar una notificación del teléfono», `22c-notificaciones`, solo de la maqueta). Llegan al teléfono, **no suman al contador ni aparecen en Avisos**, y al tocarlas se revisa el estado actual en el servidor:
+
+     | Estado al tocar | A dónde lleva |
+     |---|---|
+     | El viaje o envío sigue activo | Viaje en curso, en su estado actual |
+     | El viaje o envío ya no está activo | Inicio |
+     | El pedido sigue activo | Seguimiento de ese pedido |
+     | El pedido fue entregado | Ese pedido entregado |
+     | El pedido fue cancelado | Inicio |
+     | Promoción, cupón o comunicado | Ese aviso |
+
+     En la app: `_handlePushEvent` (`lib/connected_experience.dart`). El servidor puede seguir guardando el registro en `notifications`; la app no lo lista.
    - Se mantienen: deslizar para actualizar, abrir un aviso desde la notificación del teléfono, «Este aviso ya no está disponible.», vacío, filtro vacío y error con «Reintentar».
 2. **Aviso abierto** (`22b-aviso-abierto`; `AvisoDetailPage`): imagen si tiene, tipo, fecha, título, texto completo, hasta 3 botones con enlace y «Este aviso se elimina automáticamente el …». En la lista ya no van los botones con enlace; están dentro del aviso.
 3. **Ayuda y soporte** (`23-ayuda`): el contacto pasa arriba; luego las 6 preguntas frecuentes del pasajero y Legal (Términos y Privacidad), con los textos de la app. La última respuesta dice «Perfil → Historial» (antes «Historial de viajes»).
@@ -735,7 +747,7 @@ Fuente en la maqueta: `generador/lugares.py`. En la app hoy: `SavedAddressesPage
 - **D13 – Envíos.** (a) En la app hay que elegir el vehículo; la maqueta entra con Moto ya elegida. (b) ¿Llenar solo el remitente con el nombre y teléfono de la cuenta? (c) ¿Pedir un código al destinatario para confirmar la entrega? Hoy los envíos no tienen PIN. (d) ¿Qué métodos de pago admite un envío y puede pagar el destinatario?
 - **D14 – Pedidos.** (a) Hoy el cliente no puede cancelar un pedido desde el seguimiento: ¿se permite hasta que el local lo acepte (sugerido)? (b) Al agregar de otro local el carrito se vacía sin avisar: ¿se pregunta antes (sugerido)? (c) Un cupón que no sirve no muestra ningún aviso: ¿se agrega (sugerido)? (d) La compra mínima solo se muestra: ¿debe impedir pagar?
 
-- **D15 – Avisos, soporte y calificaciones.** (a) ¿Se juntan los avisos de Express y los de pedidos en un solo buzón, como en la maqueta (sugerido)? (b) ¿El pasajero ve su nota en el Perfil (sugerido)? (c) ¿El chat abierto desde un viaje le dice a soporte de qué viaje se trata (sugerido)? Hoy no lo dice. (d) ¿Se avisa cuando soporte responde, con un contador? (e) ¿Poder eliminar o cambiar un contacto de confianza? Hoy solo se agregan.
+- **D15 – Avisos, soporte y calificaciones.** (a) Resuelto: Avisos es solo para lo que envía Express; las notificaciones de viajes y pedidos no se guardan ahí. (b) ¿El pasajero ve su nota en el Perfil (sugerido)? (c) ¿El chat abierto desde un viaje le dice a soporte de qué viaje se trata (sugerido)? Hoy no lo dice. (d) ¿Se avisa cuando soporte responde, con un contador? (e) ¿Poder eliminar o cambiar un contacto de confianza? Hoy solo se agregan.
 - **D16 – Lugares guardados.** ¿Se agregan «Cambiar nombre» y «Cambiar ubicación» (sugerido)?
 
 ## 6. Lista de verificación final (todas deben quedar ✅)

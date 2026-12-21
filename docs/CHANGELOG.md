@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR pendiente) **Maqueta del pasajero: Avisos solo para promociones y comunicados.** Las notificaciones de viajes y pedidos no se guardan en Avisos: llevan al viaje o pedido activo, al pedido entregado o a Inicio. Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: avisos, soporte, calificaciones y lugares guardados.** «Centro Express» se separa en Avisos (con campana, junto con los de pedidos), Ayuda y soporte (con chat directo) y Calificaciones; se suman Contactos de confianza, Privacidad y datos y Lugares guardados. Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: carrito en las portadas de Restaurante y Súper.** Botón de carrito con contador arriba y barra flotante «Ver carrito» al agregar productos. Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: pedidos de Restaurante y Súper completos.** Menú y tienda, producto, carrito, último paso, pago (efectivo, transferencia, Mercado Pago y QR), seguimiento, código de entrega y calificación, copiados de la app con la paleta única. Los pedidos del Historial abren su seguimiento. Solo diseño. Sin interruptor.
