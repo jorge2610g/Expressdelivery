@@ -9,7 +9,11 @@ import 'extra_moto_trips.dart';
 import 'friendly_app_error.dart';
 import 'offline_status.dart';
 import 'passenger_ads.dart';
-import 'passenger_content_sheet.dart';
+import 'design/passenger_palette.dart';
+import 'passenger_category_art.dart';
+import 'passenger_home_view.dart';
+import 'passenger_nearby.dart';
+import 'passenger_schedule_sheet.dart';
 import 'trip_photo_viewer.dart';
 import 'driver_tutorials_page.dart';
 import 'driver_backup_policy.dart';
@@ -52,15 +56,12 @@ import 'express_account_pages.dart';
 import 'driver_blocker_actions.dart';
 import 'driver_setup.dart' show DriverVehicleDocumentsPage;
 import 'driver_subscription_page.dart' show DriverSubscriptionPage;
-import 'saved_addresses_page.dart';
 import 'core/driver_work_scope.dart';
-import 'express_branding.dart';
 import 'express_boarding_pin_dialog.dart';
 import 'driver_payment_qr.dart';
 import 'passenger_offer_backup_policy.dart';
 import 'passenger_read_fallback.dart';
 import 'passenger_verification_page.dart';
-import 'passenger_identity.dart';
 import 'express_journey_dialog.dart';
 import 'location_picker.dart';
 import 'social_links.dart';
@@ -1193,10 +1194,15 @@ class PassengerMapHome extends StatefulWidget {
   final ValueChanged<bool>? onFlowStateChanged;
   final ValueChanged<bool>? onTripNavigationLockChanged;
 
-  /// Botón extra arriba a la derecha (p. ej. «Mi cuenta» de la barra de
-  /// servicios). Nunca se superpone al banner superior: si hay banner va
-  /// debajo de él, alineado a la derecha.
-  final Widget? topRightAction;
+  /// Campana de avisos del inicio.
+  final Widget? bell;
+
+  /// Servicios activos de la zona, en el orden del panel. «Servicios» solo
+  /// aparece con más de uno.
+  final List<String> homeServices;
+
+  /// Restaurante y Súper: su portada la abre la estructura principal.
+  final ValueChanged<String>? onOpenMarketService;
 
   const PassengerMapHome({
     super.key,
@@ -1226,7 +1232,9 @@ class PassengerMapHome extends StatefulWidget {
     required this.onSafety,
     this.onFlowStateChanged,
     this.onTripNavigationLockChanged,
-    this.topRightAction,
+    this.bell,
+    this.homeServices = const ['ride'],
+    this.onOpenMarketService,
   });
 
   @override
@@ -1235,13 +1243,6 @@ class PassengerMapHome extends StatefulWidget {
 
 class _PassengerMapHomeState extends State<PassengerMapHome>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
-  // Tarjeta del inicio que se achica/agranda deslizando (1 = abierta, 0 = solo el buscador).
-  // Interruptor del panel: app_settings.passenger_home_sheet_collapsible_enabled.
-  late final AnimationController homeFold = AnimationController(
-    vsync: this,
-    value: 1,
-    duration: const Duration(milliseconds: 240),
-  );
   // Sobreposición activa: muestra las opciones que dependen de ella (burbuja, ofertas emergentes, llamadas).
   bool overlayAllowed = false;
   String? overlayPromptTripId;
@@ -1256,11 +1257,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   DateTime? lastPassengerCameraMoveAt;
 
   LatLng? current;
-  // Banner arriba del mapa (interruptor passenger_home_top_banner_enabled).
-  bool _homeTopBannerActive = false;
-  double _homeBannerBottom = 0;
-  // Hay un banner activo arriba del mapa; si no, el menú se queda arriba.
-  bool _homeHasBanner = false;
   // Reajuste del mapa al achicar/agrandar tarjetas.
   String? _panelMode;
   double? _panelHeight;
@@ -1272,7 +1268,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     if (prev == null || (height - prev).abs() < 2) return;
     shiftMapForPanelChange(mapController, height - prev);
   }
-  double _homeSheetHeight = 0;
   PickedLocation? pickup;
   // True while the origin is the automatic GPS point ("Mi ubicación actual").
   // That point must follow the fresh fix; a manually chosen origin never does.
@@ -1601,7 +1596,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         longitude: destinationLng,
       );
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && pickup != null && destination != null) _fitRoute();
+        if (mounted && pickup != null && destination != null) _openRoute();
       });
     }
     if (widget.initialZone != null && widget.initialZone!.isNotEmpty) {
@@ -1641,6 +1636,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
     _locate();
     _startPassengerMapFollow();
+    unawaited(_loadRecentPlace());
     if (pickup != null && !_pickupFromGps) {
       final selectedPickup = pickup!;
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -2054,6 +2050,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       var categoryChanged = false;
       setState(() {
         rideServices = [...usableServices, ...soonRows];
+        _nearby.setKinds(nearbyVehiclesFor(rideServices));
         parcelAvailable = canSendParcel;
         if (hasCoordinates && !canSendParcel && serviceType == 'delivery') {
           serviceType = 'ride';
@@ -3132,42 +3129,17 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   void _centerPassengerMap(LatLng point, double zoom) {
     if (!mounted) return;
     final size = MediaQuery.sizeOf(context);
-    final topBanner = _homeTopBannerActive && _homeSheetHeight > 0;
-    final occluded = topBanner
-        ? _homeSheetHeight + 8
-        : sheetController.isAttached
-            ? sheetController.size * size.height
-            : _rideChooserSheetFraction(context) * size.height;
+    final occluded = sheetController.isAttached
+        ? sheetController.size * size.height
+        : _rideChooserSheetFraction(context) * size.height;
     final offset = visibleAreaCenterOffset(
       viewportHeight: size.height,
-      topInset: topBanner
-          ? math.max(MediaQuery.paddingOf(context).top + 8,
-              _homeBannerBottom + 8)
-          : MediaQuery.paddingOf(context).top + 72,
+      topInset: MediaQuery.paddingOf(context).top + 72,
       bottomOccludedHeight: occluded,
     );
     try {
       mapController.move(point, zoom, offset: offset);
     } catch (_) {}
-  }
-
-  /// Vuelve a encuadrar el mapa cuando cambia el alto del banner o de la
-  /// tarjeta (por ejemplo al achicarla deslizando).
-  void _onHomeLayoutChanged({double? bannerBottom, double? sheetHeight}) {
-    var changed = false;
-    if (bannerBottom != null && (bannerBottom - _homeBannerBottom).abs() > 1) {
-      _homeBannerBottom = bannerBottom;
-      changed = true;
-    }
-    if (sheetHeight != null && (sheetHeight - _homeSheetHeight).abs() > 1) {
-      _homeSheetHeight = sheetHeight;
-      changed = true;
-    }
-    if (!changed || !mounted || !_homeTopBannerActive) return;
-    final point = pickup != null
-        ? LatLng(pickup!.latitude, pickup!.longitude)
-        : current;
-    if (point != null) _centerPassengerMap(point, passengerMapZoom);
   }
 
   Map<String, dynamic> _retainNewerPassengerDriverLocation(
@@ -3495,6 +3467,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       destination = null;
       routeConfirmed = false;
       scheduledFor = null;
+      serviceType = _homeRideType;
       routeDistanceKm = null;
       routeDurationMinutes = null;
       roadRoute = const [];
@@ -3583,6 +3556,15 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
             toLongitude: point.longitude,
           );
       current = point;
+      _nearby.updatePosition(point);
+      // «Cerca de ti» y el origen automático siguen a la persona.
+      if (_pickupFromGps && destination == null && !routeConfirmed) {
+        pickup = PickedLocation(
+          label: 'Mi ubicación actual',
+          latitude: point.latitude,
+          longitude: point.longitude,
+        );
+      }
       final hasRoute = cachedData?.activeTrip != null ||
           cachedData?.activeDelivery != null ||
           cachedData?.openRide != null || destination != null;
@@ -3610,6 +3592,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         if (cached != null && mounted) {
           cachedPoint = LatLng(cached.latitude, cached.longitude);
           final shouldResetPickup = pickup == null || _pickupFromGps;
+          _nearby.updatePosition(cachedPoint);
           setState(() {
             current = cachedPoint;
             if (shouldResetPickup) {
@@ -3666,6 +3649,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       final previousPickup = pickup;
       final shouldResetPickup =
           resetPickupToGps || pickup == null || _pickupFromGps;
+      _nearby.updatePosition(point);
       setState(() {
         current = point;
         if (shouldResetPickup) {
@@ -3703,7 +3687,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
               previousPickup.latitude != position.latitude ||
               previousPickup.longitude != position.longitude);
       if ((resetPickupToGps || pickupMoved) && destination != null) {
-        await _fitRoute();
+        routeConfirmed ? await _fitRoute() : await _openRoute();
       }
 
       // La primera carga ocurre antes de resolver el GPS. Refrescamos en
@@ -3711,6 +3695,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       _refreshHome();
     } catch (_) {
       // El mapa conserva la última ubicación local aunque el GPS fresco falle.
+      if (mounted && current == null) {
+        _nearby.updatePosition(null, denied: true);
+      }
     } finally {
       if (mounted) setState(() => locating = false);
     }
@@ -3802,18 +3789,21 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       latitude: result.latitude,
       longitude: result.longitude,
     );
-    final confirmFraction = _routeConfirmationSheetFraction(context);
-    _movePassengerSheet(confirmFraction);
-    await _fitRoute();
   }
 
-  Future<void> _pickDestination() async {
-    // Mientras se carga la ubicación no se abre el selector: evita una pantalla
-    // vacía porque el origen todavía no existe.
-    if (locating) return;
+  /// Elegir a dónde ir. Con [openPlan] se abre directo la hoja para escribir
+  /// (caja de ruta de «Tu ruta»).
+  Future<void> _pickDestination({LocationPlanField? openPlan}) async {
+    // Mientras se carga la primera ubicación no se abre el selector: evita una
+    // pantalla vacía porque el origen todavía no existe.
+    if (locating && pickup == null) return;
     final countryCode = await _passengerCountryCode();
     final searchZone = await _passengerSearchZone();
     if (!mounted) return;
+    final previousPickup = pickup;
+    final previousDestination = destination;
+    final wasConfirmed = routeConfirmed;
+    var originChanged = false;
     final result = await Navigator.push<PickedLocation>(
       context,
       MaterialPageRoute(
@@ -3824,6 +3814,16 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           title: serviceType == 'delivery'
               ? 'Dirección de entrega'
               : '¿A dónde vas?',
+          parcel: serviceType == 'delivery',
+          planOrigin: pickup,
+          planOriginLabel: _pickupFromGps ? _pickupGpsAddress : null,
+          openPlan: openPlan,
+          onPlanOrigin: (origin) {
+            originChanged = true;
+            _pickupFromGps = false;
+            pickup = origin;
+          },
+          nearby: serviceType == 'delivery' ? null : _nearby,
           initialLabel: destination?.label,
           initialLatitude: destination?.latitude,
           initialLongitude: destination?.longitude,
@@ -3834,15 +3834,241 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         ),
       ),
     );
-    if (result == null || !mounted) return;
+    if (!mounted) return;
+    if (result == null && !(originChanged && destination != null)) {
+      // Se cerró sin elegir: el inicio vuelve a ser el de un viaje.
+      if (destination == null && serviceType != _homeRideType) {
+        _setServiceType(_homeRideType, force: true);
+      }
+      return;
+    }
     setState(() {
       passengerFlowMinimized = _composingExtraTrip;
-      destination = result;
+      if (result != null) destination = result;
       routeConfirmed = false;
     });
-    final confirmFraction = _routeConfirmationSheetFraction(context);
-    _movePassengerSheet(confirmFraction);
-    await _fitRoute();
+    if (originChanged) {
+      await _loadRideServices(
+        latitude: pickup!.latitude,
+        longitude: pickup!.longitude,
+      );
+      if (!mounted) return;
+    }
+    await _openRoute(
+      fallbackPickup: wasConfirmed ? previousPickup : null,
+      fallbackDestination: wasConfirmed ? previousDestination : null,
+    );
+  }
+
+  /// Servicio con el que abre el buscador del inicio.
+  String get _homeRideType =>
+      widget.homeServices.contains('ride') ||
+              !widget.homeServices.contains('delivery')
+          ? 'ride'
+          : 'delivery';
+
+  bool _openingRoute = false;
+
+  /// Caja de ruta: abre la hoja para escribir con el origen seleccionado.
+  void _editRoute() =>
+      unawaited(_pickDestination(openPlan: LocationPlanField.origin));
+
+  /// Del destino se pasa directo a «Tu ruta y pedir», con las mismas
+  /// comprobaciones de cobertura y seguridad de siempre. Si no se puede seguir,
+  /// vuelve a la ruta anterior (si había) o al inicio.
+  Future<void> _openRoute({
+    PickedLocation? fallbackPickup,
+    PickedLocation? fallbackDestination,
+  }) async {
+    if (_openingRoute) return;
+    setState(() => _openingRoute = true);
+    try {
+      if (pickup == null) {
+        await _pickPickup();
+        if (!mounted) return;
+      }
+      if (pickup != null && destination != null) {
+        await _fitRoute();
+        if (!mounted) return;
+        await _confirmRoute();
+      }
+      if (!mounted || routeConfirmed || destination == null) return;
+      if (fallbackPickup != null && fallbackDestination != null) {
+        setState(() {
+          pickup = fallbackPickup;
+          destination = fallbackDestination;
+          routeConfirmed = true;
+          quoting = true;
+        });
+        await _fitRoute();
+      } else {
+        _backFromPassengerSetup();
+      }
+    } finally {
+      _openingRoute = false;
+      if (mounted) setState(() {});
+    }
+  }
+
+  // ---- Inicio ----
+
+  late final NearbyDriversController _nearby = NearbyDriversController(
+    fetch: (at) => widget.service.nearbyOnlineDriverMarkers(
+      latitude: at.latitude,
+      longitude: at.longitude,
+      radiusKm: asDouble(runtimeSettings['max_driver_request_radius_km']) ?? 10,
+    ),
+  );
+  Map<String, dynamic>? _recentRide;
+
+  /// Último destino distinto de Casa y Trabajo.
+  Future<void> _loadRecentPlace() async {
+    try {
+      final rides = await widget.service.myRideRequests(limit: 10);
+      if (!mounted) return;
+      final saved = cachedData?.saved ?? const <Map<String, dynamic>>[];
+      final known = {
+        for (final name in const ['casa', 'trabajo'])
+          passengerSavedPlace(saved, name)?['address']?.toString(),
+      };
+      for (final ride in rides) {
+        final address = ride['destination_address']?.toString().trim() ?? '';
+        if (ride['service_mode'] == 'parcel' ||
+            isExpressPlaceholderAddress(address) ||
+            known.contains(address) ||
+            asDouble(ride['destination_latitude']) == null ||
+            asDouble(ride['destination_longitude']) == null) {
+          continue;
+        }
+        setState(() => _recentRide = ride);
+        return;
+      }
+    } catch (_) {
+      // Sin historial no hay fila de reciente.
+    }
+  }
+
+  void _openService(String key) {
+    if (key != 'ride' && key != 'delivery') {
+      widget.onOpenMarketService?.call(key);
+      return;
+    }
+    if (serviceType != key) _setServiceType(key);
+    if (serviceType != key) return;
+    unawaited(_pickDestination());
+  }
+
+  Future<void> _chooseHomeSchedule() async {
+    if (runtimeSettings['scheduled_rides_enabled'] == false) {
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content:
+            Text('Los viajes programados están desactivados temporalmente.'),
+      ));
+      return;
+    }
+    final choice =
+        await showPassengerScheduleSheet(context, selected: scheduledFor);
+    if (choice == null || !mounted) return;
+    setState(() => scheduledFor = choice.when);
+    unawaited(_refreshScheduledFixedPrice());
+    if (choice.when != null) _openService(_homeRideType);
+  }
+
+  List<PassengerHomePlace> _homePlaces(List<Map<String, dynamic>> saved) {
+    PassengerHomePlace fixed(String key, String name, IconData icon) {
+      final row = passengerSavedPlace(saved, key);
+      return PassengerHomePlace(
+        icon: icon,
+        name: name,
+        address: row?['address']?.toString() ?? 'Agregar',
+        onTap:
+            row == null ? widget.onSavedPlaces : () => _applySavedPlace(row),
+      );
+    }
+
+    final recent = _recentRide;
+    final parts = (recent?['destination_address']?.toString() ?? '').split(',');
+    return [
+      fixed('casa', 'Casa', Icons.home_outlined),
+      fixed('trabajo', 'Trabajo', Icons.work_outline_rounded),
+      if (recent != null)
+        PassengerHomePlace(
+          icon: Icons.history_rounded,
+          name: parts.first.trim(),
+          address: parts.length > 1
+              ? parts.skip(1).join(',').trim()
+              : 'Destino reciente',
+          onTap: () => _applySavedPlace({
+            'address': recent['destination_address'],
+            'latitude': recent['destination_latitude'],
+            'longitude': recent['destination_longitude'],
+          }),
+        ),
+    ];
+  }
+
+  Widget _buildHome(_PassengerStateData? data, Widget? activeCard) {
+    final zoneId = activeZone?['id']?.toString();
+    final motos = rideServices.any((s) =>
+        s['coming_soon'] != true && s['vehicle_type'] == 'motorcycle');
+    final autos = rideServices.any((s) =>
+        s['coming_soon'] != true && s['vehicle_type'] != 'motorcycle');
+    final pending = data?.pendingRating;
+    Widget gap(Widget child) =>
+        Padding(padding: const EdgeInsets.only(top: 12), child: child);
+    return PassengerHomeView(
+      bell: widget.bell,
+      whenLabel: passengerScheduleShortLabel(scheduledFor),
+      onWhen: () => unawaited(_chooseHomeSchedule()),
+      onSearch: () => _openService(_homeRideType),
+      places: _homePlaces(data?.saved ?? const []),
+      services: widget.homeServices,
+      onService: _openService,
+      artBuilder: (key) => PassengerCategoryArt(
+        serviceKey: key,
+        rideVehicles: [if (motos || !autos) 'moto', if (autos) 'car'],
+      ),
+      nearby: NearbyCard(
+        controller: _nearby,
+        fallbackCenter: _bootCenter ?? expressFallback,
+        onOpen: () => _openService(_homeRideType),
+        onAskLocation: () => unawaited(_locate(resetPickupToGps: true)),
+      ),
+      notices: [
+        if (activeCard != null) gap(activeCard),
+        if (pending != null && activeCard == null) ...[
+          gap(_PendingRatingCard(
+            pending: pending,
+            onTap: () => _ratePending(pending),
+            counterpartLabel: 'conductor',
+          )),
+          PassengerAdSlot(
+            service: widget.service,
+            zoneId: zoneId,
+            placement: 'taxi_complete',
+          ),
+        ],
+        RainNoticeBanner(
+          position: current,
+          margin: const EdgeInsets.only(top: 12),
+        ),
+        PassengerAdSlot(
+          service: widget.service,
+          zoneId: zoneId,
+          placement: 'taxi_home_top',
+          compact: true,
+        ),
+      ],
+      footer: [
+        if (widget.homeServices.contains('ride'))
+          _LoyaltyHomeBar(onFreeTrip: () => _openService('ride')),
+        PassengerAdSlot(
+          service: widget.service,
+          zoneId: zoneId,
+          placement: 'map_home',
+        ),
+      ],
+    );
   }
 
   Future<void> _fitRoute() async {
@@ -4084,12 +4310,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     await _refreshFareQuote();
   }
 
-  /// Usa una dirección guardada como destino y pasa a confirmar la ruta
-  /// (de ahí se cotiza), igual que los botones Casa y Trabajo.
+  /// Usa un lugar guardado o reciente como destino y pasa directo al precio.
   void _applySavedPlace(Map<String, dynamic> row) {
     final lat = asDouble(row['latitude']);
     final lng = asDouble(row['longitude']);
-    if (lat == null || lng == null) return;
+    if (lat == null || lng == null || _openingRoute) return;
+    if (serviceType != _homeRideType) {
+      _setServiceType(_homeRideType, force: true);
+    }
     setState(() {
       passengerFlowMinimized = _composingExtraTrip;
       destination = PickedLocation(
@@ -4101,22 +4329,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       );
       routeConfirmed = false;
     });
-    final confirmFraction = _routeConfirmationSheetFraction(context);
-    _movePassengerSheet(confirmFraction);
-    _fitRoute();
-  }
-
-  /// «Ver todos»: lista de direcciones guardadas para elegir una.
-  Future<void> _openSavedPlaces() async {
-    final row = await Navigator.push<Map<String, dynamic>>(
-      context,
-      MaterialPageRoute(
-        builder: (_) =>
-            SavedAddressesPage(service: widget.service, selectable: true),
-      ),
-    );
-    if (row == null || !mounted) return;
-    _applySavedPlace(row);
+    unawaited(_openRoute());
   }
 
   bool get _bothPrices =>
@@ -6438,77 +6651,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     );
   }
 
-  void _showPassengerMenu() {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      isScrollControlled: true,
-      useSafeArea: true,
-      builder: (sheetContext) {
-        return SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const ListTile(
-                leading: ExpressOfficialLogo(size: 48, radius: 15),
-                title: Text(
-                  'Express',
-                  style: TextStyle(fontWeight: FontWeight.w900),
-                ),
-                subtitle: Text('Viajes'),
-                trailing: ExpressSocialLinksRow(audience: 'passenger'),
-              ),
-              const Divider(),
-              if (runtimeSettings['scheduled_rides_enabled'] != false)
-                ListTile(
-                  leading: const Icon(Icons.event_outlined),
-                  title: const Text('Viajes programados'),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    widget.onScheduledTrips();
-                  },
-                ),
-              ListTile(
-                leading: const Icon(Icons.card_giftcard_outlined),
-                title: const Text('Cupones y beneficios'),
-                subtitle: const Text('Fidelidad, promociones y referidos'),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  Navigator.push(context, MaterialPageRoute<void>(
-                    builder: (_) => const BenefitsPage(),
-                  ));
-                },
-              ),
-              AvisosMenuTile(
-                service: widget.service,
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          ExpressCenterPage(service: widget.service),
-                    ),
-                  );
-                },
-              ),
-              if (!kIsWeb || ExpressRuntimeChannel.webDriverModeAllowed)
-              ListTile(
-                leading: const Icon(Icons.swap_horiz_rounded),
-                title: const Text('Cambiar de modo'),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  widget.onSwitchMode();
-                },
-              ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
   void _onConnectivityChanged() {
     // Al recuperar la conexión se sincroniza una sola vez, sin duplicar lecturas.
     if (!mounted || !ExpressConnectivityMonitor.instance.isOnline) return;
@@ -6519,7 +6661,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   void dispose() {
     ExpressMapProvider.vectorMapEnabled.removeListener(_onMapStyleChanged);
     ExpressMapProvider.vectorMapFailed.removeListener(_onMapStyleChanged);
-    homeFold.dispose();
+    _nearby.dispose();
     ExpressConnectivityMonitor.instance.removeListener(_onConnectivityChanged);
     benefitCoupon.dispose();
     if (renewalDecisionOpen && renewalDecisionRideId != null) {
@@ -6696,8 +6838,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   ) {
     if (destination != null) _ensurePickupGpsAddress();
     return _PassengerBottomPanel(
-                      topBannerOnMap: _homeTopBannerActive,
-                      homeFold: homeFold,
                       controller: controller,
                       data: data,
                     zoneId: activeZone?['id']?.toString(),
@@ -6845,18 +6985,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     onPickup: _pickPickup,
                     onDestination: _pickDestination,
                     onConfirmRoute: _confirmRoute,
-                    onReviewRoute: () {
-                      setState(() {
-                        routeConfirmed = false;
-                        fareQuote = const <String, dynamic>{};
-                        quoting = false;
-                        ++fareQuoteEpoch;
-                      });
-                      final confirmFraction =
-                          _routeConfirmationSheetFraction(context);
-                      _movePassengerSheet(confirmFraction);
-                      _fitRouteCamera(panelFraction: confirmFraction);
-                    },
+                    onReviewRoute: _editRoute,
                     onCreate: _createService,
                     onOffer: _selectOffer,
                     onDeclineOffer: _declineOffer,
@@ -6872,8 +7001,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     onDeliveryTracking: _openDeliveryTracking,
                     onRatePending: _ratePending,
                     onHistory: widget.onHistory,
-                    onSavedPlaces: _openSavedPlaces,
-                    onSaved: _applySavedPlace,
                   
     );
   }
@@ -6976,7 +7103,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
             hasActivePassengerService;
         final passengerFlowActive =
             rawPassengerFlowActive && !effectivePassengerFlowMinimized;
-        _reportPassengerFlowState(passengerFlowActive);
+        // Pidiendo otro viaje desde el inicio tampoco se ve la barra inferior.
+        _reportPassengerFlowState(passengerFlowActive ||
+            (effectivePassengerFlowMinimized &&
+                _composingExtraTrip &&
+                destination != null));
         _reportPassengerTripNavigationLock(passengerTripNavigationLocked);
         if (passengerTripNavigationLocked && passengerFlowMinimized) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -7413,28 +7544,20 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           }
         }
 
-        // Banner arriba del mapa, botones abajo y mapa encuadrado (interruptor
-        // del panel: app_settings.passenger_home_top_banner_enabled). Solo en el
-        // inicio, sin viaje ni flujo en curso.
-        final homeTopBanner =
-            !initialLoading &&
-                destination == null &&
-                data.openRide == null &&
-                data.activeTrip == null &&
-                data.activeDelivery == null &&
-                effectivePassengerOffers.isEmpty &&
-                !hasActivePassengerService &&
-                !effectivePassengerFlowMinimized &&
-                !(compactSearching || submittingRide) &&
-                !passengerFlowActive;
-        if (homeTopBanner != _homeTopBannerActive) {
-          _homeTopBannerActive = homeTopBanner;
-          if (!homeTopBanner) {
-            _homeBannerBottom = 0;
-            _homeSheetHeight = 0;
-            _homeHasBanner = false;
-          }
-        }
+        // El inicio blanco tapa el mapa (que sigue montado). También se ve al
+        // salir de un viaje en curso, con la tarjeta del viaje arriba.
+        final composingExtra = effectivePassengerFlowMinimized &&
+            _composingExtraTrip &&
+            destination != null;
+        final showHome = !(initialLoading && snapshot.hasError) &&
+            (effectivePassengerFlowMinimized
+                ? !composingExtra
+                : !rawPassengerFlowActive);
+        final openingRoute = destination != null &&
+            !routeConfirmed &&
+            data?.openRide == null &&
+            !hasActivePassengerService &&
+            !creating;
 
         // Tú: punto azul con franja de dirección (sin palito). Dentro del
         // vehículo, durante el viaje, no se dibuja aparte.
@@ -7616,7 +7739,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     ),
                   ),
                 ),
-              if ((!initialLoading || snapshot.hasError) &&
+              if (openingRoute && !effectivePassengerFlowMinimized)
+                const Align(
+                  alignment: Alignment.bottomCenter,
+                  child: _OpeningRoutePanel(),
+                ),
+              if (!showHome &&
+                  !openingRoute &&
+                  (!initialLoading || snapshot.hasError) &&
                   effectivePassengerOffers.isEmpty &&
                   !hasActivePassengerService &&
                   !effectivePassengerFlowMinimized &&
@@ -7625,69 +7755,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                       data.openRide == null &&
                       destination != null &&
                       routeConfirmed))
-                if (!initialLoading && data != null && destination == null)
-                  PassengerContentSheet(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Menú y ubicación abajo, sobre el mapa, con el banner
-                        // arriba (passenger_home_top_banner_enabled).
-                        if (homeTopBanner)
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-                            child: Row(
-                              children: [
-                                if (_homeHasBanner)
-                                  _CircleButton(
-                                    icon: Icons.menu_rounded,
-                                    onPressed: _showPassengerMenu,
-                                  ),
-                                const Spacer(),
-                                _CircleButton(
-                                  icon: routing
-                                      ? Icons.route_rounded
-                                      : Icons.my_location_rounded,
-                                  onPressed: () =>
-                                      _locate(resetPickupToGps: true),
-                                  busy: locating || routing,
-                                ),
-                              ],
-                            ),
-                          ),
-                        _MeasureSize(
-                          enabled: true,
-                          onChange: (size) {
-                            if (homeTopBanner) {
-                              _onHomeLayoutChanged(sheetHeight: size.height);
-                            } else {
-                              _onPanelResized('home', size.height);
-                            }
-                          },
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              // Barra de la promoción de fidelidad, arriba de la
-                              // tarjeta y sobre el mapa (interruptor del panel:
-                              // app_settings.passenger_home_loyalty_bar_enabled).
-                              RainNoticeBanner(
-                                position: current,
-                                margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-                              ),
-                              // Solo en Viajes; se evalúa en cada build porque
-                              // el modo cambia sin recrear el State.
-                              if (serviceType == 'ride')
-                                const Padding(
-                                  padding: EdgeInsets.fromLTRB(14, 0, 14, 8),
-                                  child: _LoyaltyHomeBar(floating: true),
-                                ),
-                              _buildPassengerBottomPanel(null, data),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                else
                 DraggableScrollableSheet(
                   key: ValueKey(
                     hasPassengerOffers
@@ -7755,18 +7822,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     );
                 },
               ),
-              if (effectivePassengerFlowMinimized && rawPassengerFlowActive)
-                ActiveRequestsCard(
-                  service: widget.service,
-                  onOpenMain: () => unawaited(_openFocusedTrip()),
-                  onChanged: _refreshHome,
-                  // Debajo de la tarjeta va el panel normal de pedir viaje
-                  // («¿A dónde vas?») para poder pedir otro sin salir del inicio.
-                  bottomPanel: data == null
-                      ? null
+              if (composingExtra)
+                Align(
+                  alignment: Alignment.bottomCenter,
+                  child: openingRoute || !routeConfirmed
+                      ? const _OpeningRoutePanel()
                       : ConstrainedBox(
                           constraints: BoxConstraints(
-                            maxHeight: MediaQuery.sizeOf(context).height * .66,
+                            maxHeight: MediaQuery.sizeOf(context).height * .84,
                           ),
                           child: SingleChildScrollView(
                             primary: false,
@@ -7775,20 +7838,24 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                               null,
                               _PassengerStateData(
                                 service: widget.service,
-                                saved: data.saved,
-                                nearbyDrivers: data.nearbyDrivers,
-                                viewedCount: data.viewedCount,
-                                viewers: data.viewers,
+                                saved: data?.saved ?? const [],
+                                nearbyDrivers: data?.nearbyDrivers ?? const [],
                               ),
                             ),
                           ),
                         ),
-                  fallback: Align(
-                  alignment: Alignment.bottomCenter,
-                  child: SafeArea(
-                    top: false,
-                    minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
-                    child: Material(
+                ),
+              if (showHome)
+                Positioned.fill(
+                  child: _buildHome(
+                    data,
+                    effectivePassengerFlowMinimized && rawPassengerFlowActive
+                        ? ActiveRequestsCard(
+                            service: widget.service,
+                            inline: true,
+                            onOpenMain: () => unawaited(_openFocusedTrip()),
+                            onChanged: _refreshHome,
+                            fallback: Material(
                       elevation: 8,
                       color: _riderSurface(context),
                       borderRadius: BorderRadius.circular(22),
@@ -7844,8 +7911,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                         ),
                       ),
                     ),
+                          )
+                        : null,
                   ),
-                ),
                 ),
               if (hasPassengerOffers && !passengerFlowMinimized)
                 Positioned.fill(
@@ -7880,75 +7948,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
               // Place the small map controls LAST in the Stack so the
               // full-screen, transparent quote scroller cannot intercept
               // taps on Volver or the GPS button in Taxi / Envíos.
-              if (homeTopBanner)
-                Positioned(
-                  top: 0,
-                  left: 14,
-                  right: 14,
-                  child: SafeArea(
-                    bottom: false,
-                    child: _MeasureSize(
-                      enabled: true,
-                      onChange: (size) {
-                        final hasBanner = size.height > 24;
-                        if (hasBanner != _homeHasBanner && mounted) {
-                          setState(() => _homeHasBanner = hasBanner);
-                        }
-                        final top = MediaQuery.paddingOf(context).top;
-                        _onHomeLayoutChanged(
-                          bannerBottom: hasBanner
-                              ? top + 10 + size.height
-                              : top + 72,
-                        );
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(16),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x33000000),
-                                blurRadius: 10,
-                                offset: Offset(0, 3),
-                              ),
-                            ],
-                          ),
-                          child: PassengerAdSlot(
-                            service: data.service,
-                            zoneId: activeZone?['id']?.toString(),
-                            placement: 'taxi_home_top',
-                            compact: true,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              if (homeTopBanner && widget.topRightAction != null)
-                Positioned(
-                  top: _homeHasBanner
-                      ? _homeBannerBottom + 4
-                      : MediaQuery.paddingOf(context).top + 10,
-                  right: 14,
-                  child: widget.topRightAction!,
-                ),
-              if (homeTopBanner && !_homeHasBanner)
-                Positioned(
-                  top: 0,
-                  left: 14,
-                  child: SafeArea(
-                    bottom: false,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 10),
-                      child: _CircleButton(
-                        icon: Icons.menu_rounded,
-                        onPressed: _showPassengerMenu,
-                      ),
-                    ),
-                  ),
-                ),
-              if (effectivePassengerOffers.isEmpty && !homeTopBanner)
+              if (!showHome &&
+                  (composingExtra || effectivePassengerOffers.isEmpty))
                 Positioned(
                   top: 10,
                   left: 14,
@@ -7960,16 +7961,12 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                       _CircleButton(
                         icon: passengerTripNavigationLocked
                             ? Icons.lock_rounded
-                            : passengerFlowActive
-                                ? Icons.arrow_back_rounded
-                                : Icons.menu_rounded,
+                            : Icons.arrow_back_rounded,
                         onPressed: passengerTripNavigationLocked
                             ? () {}
-                            : passengerFlowActive
-                                ? (passengerSetupFlow
-                                    ? _backFromPassengerSetup
-                                    : _backFromPassengerFlow)
-                                : _showPassengerMenu,
+                            : passengerSetupFlow || composingExtra
+                                ? _backFromPassengerSetup
+                                : _backFromPassengerFlow,
                       ),
                       Expanded(
                         child: Center(
@@ -7992,10 +7989,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                             : () => _locate(resetPickupToGps: true),
                         busy: (locating || routing) && data?.activeTrip == null,
                       ),
-                      if (widget.topRightAction != null) ...[
-                        const SizedBox(width: 8),
-                        widget.topRightAction!,
-                      ],
                     ],
                   ),
                 ),
@@ -8010,6 +8003,42 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   }
 
 
+}
+
+/// Mientras se calcula la ruta y se comprueba la cobertura.
+class _OpeningRoutePanel extends StatelessWidget {
+  const _OpeningRoutePanel();
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: PassengerPalette.surface(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        child: SafeArea(
+          top: false,
+          child: SizedBox(
+            height: 150,
+            width: double.infinity,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                const SizedBox.square(
+                  dimension: 26,
+                  child: CircularProgressIndicator(strokeWidth: 3),
+                ),
+                const SizedBox(height: 14),
+                Text(
+                  'Calculando tu ruta…',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: PassengerPalette.text(context),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
 }
 
 class _PassengerInitialPanel extends StatelessWidget {
@@ -8061,8 +8090,6 @@ class _PassengerInitialPanel extends StatelessWidget {
 }
 
 class _PassengerBottomPanel extends StatelessWidget {
-  final bool topBannerOnMap;
-  final AnimationController? homeFold;
   final ScrollController? controller;
   final _PassengerStateData data;
   final String? zoneId;
@@ -8138,13 +8165,9 @@ class _PassengerBottomPanel extends StatelessWidget {
   final ValueChanged<Map<String, dynamic>> onTripTracking;
   final ValueChanged<Map<String, dynamic>> onDeliveryTracking;
   final ValueChanged<Map<String, dynamic>> onRatePending;
-  final ValueChanged<Map<String, dynamic>> onSaved;
   final VoidCallback onHistory;
-  final VoidCallback onSavedPlaces;
 
   const _PassengerBottomPanel({
-    this.topBannerOnMap = false,
-    this.homeFold,
     required this.controller,
     required this.data,
     this.zoneId,
@@ -8219,9 +8242,7 @@ class _PassengerBottomPanel extends StatelessWidget {
     required this.onTripTracking,
     required this.onDeliveryTracking,
     required this.onRatePending,
-    required this.onSaved,
     required this.onHistory,
-    required this.onSavedPlaces,
   });
 
   @override
@@ -8307,41 +8328,6 @@ class _PassengerBottomPanel extends StatelessWidget {
           ? _routeConfirmationBottomPadding(context)
           : null,
       children: [
-        if (destination == null && data.activeTrip == null &&
-            data.activeDelivery == null && data.openRide == null) ...[
-          if (homeFold != null) _HomeFoldHandle(open: homeFold!),
-          if (!topBannerOnMap)
-            _HomeFoldBox(
-              open: homeFold,
-              child: Column(
-                children: [
-                  PassengerAdSlot(
-                    service: data.service,
-                    zoneId: zoneId,
-                    placement: 'taxi_home_top',
-                    compact: true,
-                  ),
-                  const SizedBox(height: 8),
-                ],
-              ),
-            ),
-        ],
-        if (data.pendingRating != null &&
-            data.activeTrip == null &&
-            data.activeDelivery == null &&
-            data.openRide == null) ...[
-          _PendingRatingCard(
-            pending: data.pendingRating!,
-            onTap: () => onRatePending(data.pendingRating!),
-            counterpartLabel: 'conductor',
-          ),
-          const SizedBox(height: 10),
-          PassengerAdSlot(
-            service: data.service,
-            zoneId: zoneId,
-            placement: 'taxi_complete',
-          ),
-        ],
         if (data.activeTrip != null)
           _PassengerActiveTripCard(
             trip: data.activeTrip!,
@@ -8499,294 +8485,7 @@ class _PassengerBottomPanel extends StatelessWidget {
                 ),
               ),
             ],
-          )
-        else ...[
-          if (destination == null) ...[
-            Text(
-              _passengerGreeting(),
-              style: TextStyle(
-                fontSize: 13,
-                color: _riderMuted(context),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            const SizedBox(height: 2),
-            Align(
-              alignment: Alignment.center,
-              child: Text(
-                serviceType == 'delivery'
-                    ? '¿Qué envías hoy?'
-                    : '¿A dónde vas?',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 25,
-                  fontWeight: FontWeight.w900,
-                  color: _riderText(context),
-                  height: 1.02,
-                ),
-              ),
-            ),
-            const SizedBox(height: 11),
-            _HomeDestinationSearch(
-              serviceType: serviceType,
-              onTap: onDestination,
-            ),
-            _HomeFoldBox(
-              open: homeFold,
-              child: Column(
-                children: [
-                  PassengerAdSlot(
-                    service: data.service,
-                    zoneId: zoneId,
-                    placement: 'map_home',
-                  ),
-                  const SizedBox(height: 13),
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: _RiderSectionTitle('Lugares guardados'),
-                      ),
-                      TextButton(
-                        onPressed: onSavedPlaces,
-                        child: const Text('Ver todos'),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  _SavedPlacesGrid(
-                    saved: data.saved,
-                    onSaved: onSaved,
-                    onManage: onSavedPlaces,
-                  ),
-                  const SizedBox(height: 8),
-                ],
-              ),
-            ),
-          ] else if (!routeConfirmed) ...[
-            Center(
-              child: Text(
-              'Confirma tu ruta',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w900,
-                color: _riderText(context),
-              ),
-              ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              'Revisa los dos puntos antes de continuar. Puedes tocar cualquiera para cambiarlo.',
-              style: TextStyle(
-                color: _riderMuted(context),
-                fontSize: 11,
-                height: 1.35,
-              ),
-            ),
-            const SizedBox(height: 12),
-            _CompactRoutePoints(
-              pickup: pickup,
-              pickupFromGps: pickupFromGps,
-              pickupGpsAddress: pickupGpsAddress,
-              destination: destination!,
-              onPickup: onPickup,
-              onDestination: onDestination,
-            ),
-            if (routeDistanceKm != null &&
-                routeDurationMinutes != null) ...[
-              const SizedBox(height: 10),
-              _RouteSummary(
-                distanceKm: routeDistanceKm!,
-                durationMinutes: routeDurationMinutes!,
-                fare: fare,
-                currencyCode: currencyCode,
-                routing: routing,
-                quoting: false,
-                showFare: false,
-              ),
-            ],
-            const SizedBox(height: 14),
-            SizedBox(
-              height: 52,
-              child: FilledButton.icon(
-                onPressed: routing ? null : onConfirmRoute,
-                icon: routing
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.check_circle_outline_rounded),
-                label: const Text('Confirmar ruta y continuar'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: expressBlue,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-              ),
-            ),
-          ] else ...[
-            Stack(
-              alignment: Alignment.center,
-              children: [
-                Center(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 74),
-                    child: Text(
-                      'Elige tu viaje',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 21,
-                      fontWeight: FontWeight.w900,
-                      color: _riderText(context),
-                    ),
-                    ),
-                  ),
-                ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: onReviewRoute,
-                    child: const Text('Cambiar'),
-                  ),
-                ),
-              ],
-            ),
-            if (routeDistanceKm != null &&
-                routeDurationMinutes != null) ...[
-              const SizedBox(height: 6),
-              _RouteSummary(
-                distanceKm: routeDistanceKm!,
-                durationMinutes: routeDurationMinutes!,
-                fare: fare,
-                currencyCode: currencyCode,
-                routing: routing,
-                quoting: quoting,
-              ),
-            ],
-            const SizedBox(height: 12),
-            _RideOfferCard(
-              fare: fare,
-              currency: currencyCode,
-              quoting: quoting,
-              onTap: quoting ? () {} : () => _editFare(context),
-            ),
-            const SizedBox(height: 8),
-            _RideChoiceCard(
-              selected: category == 'economy',
-              icon: Icons.directions_car_filled_rounded,
-              title: 'Express',
-              subtitle: routeDurationMinutes == null
-                  ? 'Viaje económico'
-                  : 'Viaje aprox. · ' + routeDurationMinutes.toString() + ' min',
-              price: category == 'economy' && !quoting
-                  ? _rideMoney(fare, currencyCode)
-                  : null,
-              onTap: () => onCategory('economy'),
-            ),
-            const SizedBox(height: 6),
-            _RideChoiceCard(
-              selected: category == 'comfort',
-              icon: Icons.local_taxi_rounded,
-              title: 'Comfort',
-              subtitle: 'Más comodidad',
-              price: category == 'comfort' && !quoting
-                  ? _rideMoney(fare, currencyCode)
-                  : null,
-              onTap: () => onCategory('comfort'),
-            ),
-            const SizedBox(height: 6),
-            _RideChoiceCard(
-              selected: category == 'xl',
-              icon: Icons.airport_shuttle_rounded,
-              title: 'XL',
-              subtitle: 'Más espacio',
-              price: category == 'xl' && !quoting
-                  ? _rideMoney(fare, currencyCode)
-                  : null,
-              onTap: () => onCategory('xl'),
-            ),
-            const SizedBox(height: 6),
-            _RideChoiceCard(
-              selected: category == 'motorcycle',
-              icon: Icons.two_wheeler_rounded,
-              title: 'Moto',
-              subtitle: 'Más ágil',
-              price: category == 'motorcycle' && !quoting
-                  ? _rideMoney(fare, currencyCode)
-                  : null,
-              onTap: () => onCategory('motorcycle'),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                Expanded(
-                  child: _MiniSetting(
-                    icon: Icons.schedule_rounded,
-                    label: 'Cuándo',
-                    value: scheduledFor == null
-                        ? 'Ahora'
-                        : _formatSchedule(scheduledFor!),
-                    onTap: () => _chooseSchedule(context),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: _MiniSetting(
-                    icon: Icons.account_balance_wallet_outlined,
-                    label: 'Pago',
-                    value: _paymentLabel(payment),
-                    onTap: () => _choosePayment(context),
-                  ),
-                ),
-              ],
-            ),
-            if (data.service != null &&
-                payment == 'wallet' &&
-                serviceType != 'delivery')
-              _WalletPaymentSummary(
-                key: const ValueKey('wallet-payment-summary'),
-                service: data.service!,
-                zoneId: zoneId,
-                fare: fare,
-                currency: currencyCode,
-              ),
-            const SizedBox(height: 10),
-            SizedBox(
-              height: 54,
-              child: FilledButton.icon(
-                onPressed: creating || quoting ? null : onCreate,
-                icon: creating
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.local_taxi_rounded),
-                label: Text(
-                  'Confirmar ' +
-                      (category == 'economy'
-                          ? 'Express'
-                          : category == 'comfort'
-                              ? 'Comfort'
-                              : category == 'xl'
-                                  ? 'XL'
-                                  : 'Moto'),
-                ),
-                style: FilledButton.styleFrom(
-                  backgroundColor: expressBlue,
-                  foregroundColor: Colors.white,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  textStyle: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
+          ),
       ],
     );
   }
@@ -8869,69 +8568,12 @@ class _PassengerBottomPanel extends StatelessWidget {
       return;
     }
 
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.flash_on_rounded),
-              title: const Text('Ahora'),
-              onTap: () => Navigator.pop(sheetContext, 'now'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.event_outlined),
-              title: const Text('Programar viaje'),
-              onTap: () => Navigator.pop(sheetContext, 'schedule'),
-            ),
-          ],
-        ),
-      ),
+    final choice = await showPassengerScheduleSheet(
+      context,
+      selected: scheduledFor,
+      fromRoute: true,
     );
-
-    if (choice == null) return;
-    if (choice == 'now') {
-      onSchedule(null);
-      return;
-    }
-
-    if (!context.mounted) return;
-    final now = DateTime.now();
-    final date = await showDatePicker(
-      context: context,
-      firstDate: now,
-      lastDate: now.add(const Duration(days: 90)),
-      initialDate: scheduledFor ?? now.add(const Duration(hours: 1)),
-    );
-    if (date == null || !context.mounted) return;
-
-    final initial = scheduledFor ?? now.add(const Duration(hours: 1));
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(initial),
-    );
-    if (time == null) return;
-
-    final selected = DateTime(
-      date.year,
-      date.month,
-      date.day,
-      time.hour,
-      time.minute,
-    );
-    if (selected.isBefore(DateTime.now().add(const Duration(minutes: 15)))) {
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Programa el viaje con al menos 15 minutos de anticipación.'),
-          ),
-        );
-      }
-      return;
-    }
-    onSchedule(selected);
+    if (choice != null) onSchedule(choice.when);
   }
 
   Future<void> _choosePayment(BuildContext context) async {
@@ -18162,114 +17804,10 @@ class _HomeDestinationSearch extends StatelessWidget {
   }
 }
 
-/// Barra de avance en el inicio: «Te faltan N viajes para tu viaje gratis».
-/// Se oculta sola si no hay promoción de fidelidad activa o no se puede leer.
-/// Parte de la tarjeta del inicio que se esconde al deslizar hacia abajo.
-class _HomeFoldBox extends StatelessWidget {
-  final AnimationController? open;
-  final Widget child;
-  const _HomeFoldBox({required this.open, required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = open;
-    if (controller == null) return child;
-    return AnimatedBuilder(
-      animation: controller,
-      builder: (context, _) {
-        final v = controller.value.clamp(0.0, 1.0);
-        return ClipRect(
-          child: Align(
-            alignment: Alignment.topCenter,
-            heightFactor: v,
-            child: Opacity(opacity: v, child: child),
-          ),
-        );
-      },
-    );
-  }
-}
-
-/// Asa para achicar o agrandar la tarjeta del inicio y dejar ver el mapa.
-class _HomeFoldHandle extends StatelessWidget {
-  final AnimationController open;
-  const _HomeFoldHandle({required this.open});
-
-  static const double _range = 220;
-
-  void _settle(double velocity) {
-    final target = velocity.abs() > 300
-        ? (velocity < 0 ? 1.0 : 0.0)
-        : (open.value > .5 ? 1.0 : 0.0);
-    open.animateTo(target, curve: Curves.easeOutCubic);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = _riderHomeDark(context);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => open.animateTo(open.value > .5 ? 0 : 1,
-          curve: Curves.easeOutCubic),
-      onVerticalDragUpdate: (d) {
-        open.value = (open.value - d.delta.dy / _range).clamp(0.0, 1.0);
-      },
-      onVerticalDragEnd: (d) => _settle(d.primaryVelocity ?? 0),
-      child: SizedBox(
-        width: double.infinity,
-        height: 34,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: dark ? const Color(0xFF444444) : const Color(0xFFD0D5DD),
-                borderRadius: BorderRadius.circular(99),
-              ),
-            ),
-            const SizedBox(height: 4),
-            AnimatedBuilder(
-              animation: open,
-              builder: (context, _) {
-                final isOpen = open.value > .5;
-                return Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      isOpen
-                          ? Icons.keyboard_arrow_down_rounded
-                          : Icons.keyboard_arrow_up_rounded,
-                      size: 16,
-                      color: _riderMuted(context),
-                    ),
-                    const SizedBox(width: 2),
-                    Text(
-                      isOpen
-                          ? 'Desliza hacia abajo para ver el mapa'
-                          : 'Desliza hacia arriba para ver más',
-                      style: TextStyle(
-                        color: _riderMuted(context),
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _LoyaltyHomeBar extends StatefulWidget {
-  /// `floating`: va sobre el mapa, con fondo translúcido en vez de tarjeta sólida.
-  final bool floating;
-  const _LoyaltyHomeBar({this.floating = false});
+  /// Toque en el banner «Tu próximo viaje es gratis».
+  final VoidCallback onFreeTrip;
+  const _LoyaltyHomeBar({required this.onFreeTrip});
 
   @override
   State<_LoyaltyHomeBar> createState() => _LoyaltyHomeBarState();
@@ -18304,18 +17842,17 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
     final threshold = (row['threshold'] as num?)?.toInt() ?? 0;
     final done = (row['progress'] as num?)?.toInt() ?? 0;
     final remaining = (row['remaining'] as num?)?.toInt() ?? threshold;
-    final available = row['coupon_available'] == true;
+    if (row['coupon_available'] == true) {
+      return PassengerFreeTripBanner(onTap: widget.onFreeTrip);
+    }
     final value = threshold <= 0 ? 0.0 : (done / threshold).clamp(0.0, 1.0);
-    final accent = available ? const Color(0xFF12B76A) : expressBlue;
-    final title = available
-        ? '¡Tienes un viaje gratis!'
-        : 'Te faltan $remaining ${remaining == 1 ? 'viaje' : 'viajes'} para tu viaje gratis';
-    final subtitle = available
-        ? 'Úsalo en tu próximo viaje con el icono del cupón'
-        : 'Llevas $done de $threshold viajes pagados';
-    final floating = widget.floating;
-    final dark = _riderHomeDark(context);
-    final bar = InkWell(
+    final accent = PassengerPalette.accent(context);
+    final title =
+        'Te faltan $remaining ${remaining == 1 ? 'viaje' : 'viajes'} para tu viaje gratis';
+    final subtitle = 'Llevas $done de $threshold viajes pagados';
+    return Padding(
+      padding: const EdgeInsets.only(top: 14),
+      child: InkWell(
       borderRadius: BorderRadius.circular(18),
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(builder: (_) => const BenefitsPage()),
@@ -18323,11 +17860,11 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
         decoration: BoxDecoration(
-          color: floating
-              ? (dark ? const Color(0x66000000) : const Color(0x59FFFFFF))
-              : accent.withValues(alpha: .08),
+          color: PassengerPalette.accentSoft(context),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: accent.withValues(alpha: floating ? .5 : .35)),
+          border: Border.all(color: PassengerPalette.isDark(context)
+              ? PassengerPalette.border(context)
+              : PassengerPalette.blueBorder),
         ),
         child: Row(
           children: [
@@ -18339,7 +17876,7 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                available ? Icons.card_giftcard_rounded : Icons.stars_rounded,
+                Icons.stars_rounded,
                 color: accent,
                 size: 22,
               ),
@@ -18364,7 +17901,7 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
                   ClipRRect(
                     borderRadius: BorderRadius.circular(99),
                     child: LinearProgressIndicator(
-                      value: available ? 1.0 : value,
+                      value: value,
                       minHeight: 6,
                       backgroundColor: _riderBorder(context),
                       valueColor: AlwaysStoppedAnimation<Color>(accent),
@@ -18388,14 +17925,7 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
           ],
         ),
       ),
-    );
-    if (!floating) return bar;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: BackdropFilter(
-        filter: dui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-        child: Material(type: MaterialType.transparency, child: bar),
-      ),
+    ),
     );
   }
 }
@@ -18514,134 +18044,6 @@ class _SavedPlaceTile extends StatelessWidget {
                 ],
               ),
             ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _CompactRoutePoints extends StatelessWidget {
-  final PickedLocation? pickup;
-  final bool pickupFromGps;
-  final String? pickupGpsAddress;
-  final PickedLocation destination;
-  final VoidCallback onPickup;
-  final VoidCallback onDestination;
-
-  const _CompactRoutePoints({
-    required this.pickup,
-    this.pickupFromGps = false,
-    this.pickupGpsAddress,
-    required this.destination,
-    required this.onPickup,
-    required this.onDestination,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        _AddressTile(
-          icon: Icons.trip_origin_rounded,
-          text: pickupFromGps &&
-                  (pickupGpsAddress?.isNotEmpty ?? false)
-              ? pickupGpsAddress!
-              : pickup?.label ?? 'Elegir punto de partida',
-          badge: pickupFromGps && (pickupGpsAddress?.isNotEmpty ?? false)
-              ? 'Tomado de tu ubicación actual'
-              : null,
-          onTap: onPickup,
-        ),
-        const SizedBox(height: 8),
-        _AddressTile(
-          icon: Icons.location_on_rounded,
-          text: destination.label,
-          onTap: onDestination,
-        ),
-      ],
-    );
-  }
-}
-
-class _AddressTile extends StatelessWidget {
-  final IconData icon;
-  final String text;
-  final String? badge;
-  final VoidCallback onTap;
-  final bool prominent = false;
-
-  const _AddressTile({
-    required this.icon,
-    required this.text,
-    this.badge,
-    required this.onTap,
-
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
-        decoration: BoxDecoration(
-          color: prominent
-              ? (_riderHomeDark(context)
-                  ? const Color(0xFF262626)
-                  : const Color(0xFFF2F4F7))
-              : _riderSoftSurface(context),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: _riderBorder(context)),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: expressBlue),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  if (badge != null)
-                    Container(
-                      margin: const EdgeInsets.only(bottom: 3),
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF22A06B).withValues(alpha: 0.16),
-                        borderRadius: BorderRadius.circular(999),
-                        border: Border.all(
-                          color:
-                              const Color(0xFF22A06B).withValues(alpha: 0.5),
-                        ),
-                      ),
-                      child: Text(
-                        badge!,
-                        style: const TextStyle(
-                          fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF22A06B),
-                        ),
-                      ),
-                    ),
-                  Text(
-                    text,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontWeight:
-                          prominent ? FontWeight.w900 : FontWeight.w700,
-                      color: prominent
-                          ? _riderText(context)
-                          : _riderMuted(context),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const Icon(Icons.chevron_right_rounded),
           ],
         ),
       ),
@@ -21734,212 +21136,6 @@ class _FareRoundButton extends StatelessWidget {
                 ? _riderMuted(context)
                 : _riderText(context),
             size: 25,
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RideOfferCard extends StatelessWidget {
-  final num fare;
-  final String currency;
-  final bool quoting;
-  final VoidCallback onTap;
-
-  const _RideOfferCard({
-    required this.fare,
-    required this.currency,
-    required this.quoting,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = _riderHomeDark(context);
-    final border =
-        dark ? const Color(0xFF383838) : const Color(0xFFE4E7EC);
-    final surface =
-        dark ? const Color(0xFF1D1D1D) : const Color(0xFFFFFFFF);
-
-    return Material(
-      color: surface,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: border),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE7FBF5),
-                  borderRadius: BorderRadius.circular(13),
-                ),
-                child: const Icon(
-                  Icons.handshake_outlined,
-                  color: Color(0xFF00A878),
-                ),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Pon tu precio',
-                      style: TextStyle(
-                        color: _riderText(context),
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Toca para cambiar tu oferta',
-                      style: TextStyle(
-                        color: _riderMuted(context),
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              Text(
-                quoting ? '…' : _rideMoney(fare, currency),
-                style: TextStyle(
-                  color: _riderText(context),
-                  fontSize: 16,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(width: 5),
-              Icon(
-                Icons.edit_outlined,
-                size: 17,
-                color: _riderMuted(context),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RideChoiceCard extends StatelessWidget {
-  final bool selected;
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String? price;
-  final VoidCallback onTap;
-
-  const _RideChoiceCard({
-    required this.selected,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.price,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = _riderHomeDark(context);
-    final border = selected
-        ? expressBlue
-        : dark
-            ? const Color(0xFF353535)
-            : const Color(0xFFE4E7EC);
-    final surface = selected
-        ? (dark ? const Color(0xFF17243A) : const Color(0xFFF3F7FF))
-        : (dark ? const Color(0xFF1B1B1B) : Colors.white);
-
-    return Material(
-      color: surface,
-      borderRadius: BorderRadius.circular(17),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(17),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(17),
-            border: Border.all(
-              color: border,
-              width: selected ? 1.5 : 1,
-            ),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 46,
-                height: 38,
-                decoration: BoxDecoration(
-                  color: dark
-                      ? const Color(0xFF252525)
-                      : const Color(0xFFF3F4F6),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  icon,
-                  color: selected
-                      ? expressBlue
-                      : _riderText(context),
-                ),
-              ),
-              const SizedBox(width: 11),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        color: _riderText(context),
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        color: _riderMuted(context),
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (price != null)
-                Text(
-                  price!,
-                  style: TextStyle(
-                    color: _riderText(context),
-                    fontSize: 15,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              const SizedBox(width: 7),
-              Icon(
-                selected
-                    ? Icons.radio_button_checked_rounded
-                    : Icons.radio_button_off_rounded,
-                color: selected
-                    ? expressBlue
-                    : _riderMuted(context),
-                size: 20,
-              ),
-            ],
           ),
         ),
       ),
@@ -27301,13 +26497,6 @@ Color _riderBorder(BuildContext context) {
       : const Color(0xFFE4E7EC);
 }
 
-String _passengerGreeting() {
-  final hour = DateTime.now().hour;
-  if (hour < 12) return 'Buenos días';
-  if (hour < 20) return 'Buenas tardes';
-  return 'Buenas noches';
-}
-
 String _paymentLabel(String value) {
   switch (value) {
     case 'driver_qr':
@@ -27346,150 +26535,6 @@ class RidePriceChoice {
     required this.offerAmount,
     required this.onSelect,
   });
-}
-
-class _PriceModeChooser extends StatelessWidget {
-  final RidePriceChoice choice;
-  final String currencyCode;
-  final bool enabled;
-
-  const _PriceModeChooser({
-    required this.choice,
-    required this.currencyCode,
-    required this.enabled,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _PriceModeCard(
-            key: const ValueKey('price-mode-fixed'),
-            title: 'Precio fijo',
-            amount: choice.fixedAmount,
-            note: 'Conductor más cercano, sin ofertas',
-            icon: Icons.lock_outline_rounded,
-            currencyCode: currencyCode,
-            selected: choice.selected == 'fixed',
-            onTap: enabled ? () => choice.onSelect('fixed') : null,
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _PriceModeCard(
-            key: const ValueKey('price-mode-offer'),
-            title: 'Ofrece tu precio',
-            amount: choice.offerAmount,
-            note: 'Los conductores pueden contraofertar',
-            icon: Icons.swap_vert_rounded,
-            currencyCode: currencyCode,
-            selected: choice.selected == 'offer',
-            onTap: enabled ? () => choice.onSelect('offer') : null,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _PriceModeCard extends StatelessWidget {
-  final String title;
-  final double? amount;
-  final String note;
-  final IconData icon;
-  final String currencyCode;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  const _PriceModeCard({
-    super.key,
-    required this.title,
-    required this.amount,
-    required this.note,
-    required this.icon,
-    required this.currencyCode,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    const accent = Color(0xFF2F6BFF);
-    final dark = _riderHomeDark(context);
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: title + (selected ? ', elegido' : ''),
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 160),
-          padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-          decoration: BoxDecoration(
-            color: selected
-                ? accent.withOpacity(dark ? 0.18 : 0.10)
-                : (dark ? const Color(0xFF222222) : const Color(0xFFF7F8FA)),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: selected ? accent : _riderBorder(context),
-              width: selected ? 2 : 1,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Icon(icon, size: 16, color: selected ? accent : _riderMuted(context)),
-                  const SizedBox(width: 6),
-                  Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: _riderText(context),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
-                  ),
-                  Icon(
-                    selected
-                        ? Icons.check_circle_rounded
-                        : Icons.radio_button_unchecked_rounded,
-                    size: 18,
-                    color: selected ? accent : _riderMuted(context),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              Text(
-                amount == null ? '—' : _rideMoney(amount, currencyCode),
-                style: TextStyle(
-                  color: _riderText(context),
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                selected ? 'Elegido · ' + note : note,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: selected ? accent : _riderMuted(context),
-                  fontSize: 10.5,
-                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// Botón «QR de pago» sobre el mapa, encima de la tarjeta, sin fondo.

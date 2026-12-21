@@ -44,7 +44,6 @@ class PassengerHomeView extends StatelessWidget {
   final ValueChanged<String> onService;
   final Widget Function(String key) artBuilder;
   final NearbyCard? nearby;
-  final bool freeTrip;
 
   /// Avisos que ya tenía el inicio (viaje activo, calificación pendiente,
   /// lluvia, anuncios del panel). Cada uno se oculta solo si no aplica.
@@ -62,7 +61,6 @@ class PassengerHomeView extends StatelessWidget {
     required this.onService,
     required this.artBuilder,
     this.nearby,
-    this.freeTrip = false,
     this.notices = const [],
     this.footer = const [],
   });
@@ -220,28 +218,8 @@ class PassengerHomeView extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            SizedBox(
-              height: 84,
-              width: double.infinity,
-              child: Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    height: 62,
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        color: PassengerPalette.soft(context),
-                        borderRadius: BorderRadius.circular(26),
-                      ),
-                    ),
-                  ),
-                  Positioned.fill(child: Center(child: artBuilder(key))),
-                ],
-              ),
-            ),
+            // El dibujo trae su propia base gris.
+            artBuilder(key),
             const SizedBox(height: 6),
             Text(
               name,
@@ -286,15 +264,92 @@ class PassengerHomeView extends StatelessWidget {
         ),
       );
 
-  Widget _freeTrip() => Padding(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      key: const ValueKey('passenger-home-view'),
+      color: PassengerPalette.surface(context),
+      child: SafeArea(
+        bottom: false,
+        child: SingleChildScrollView(
+          padding: EdgeInsets.only(
+            bottom: passengerBarInset(context),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+                child: SizedBox(
+                  height: 44,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Semantics(
+                          header: true,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              'Express',
+                              style: TextStyle(
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: -.52,
+                                color: PassengerPalette.text(context),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                      if (bell != null) bell!,
+                    ],
+                  ),
+                ),
+              ),
+              _search(context),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 4, 18, 0),
+                child: Column(
+                  children: [
+                    for (final place in places) _place(context, place),
+                  ],
+                ),
+              ),
+              for (final notice in notices) Padding(padding: _side, child: notice),
+              // Con un solo servicio activo no hay nada que elegir.
+              if (services.length > 1) _services(context),
+              if (nearby != null) ...[
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
+                  child: _title(context, 'Cerca de ti'),
+                ),
+                Padding(padding: _side, child: nearby!),
+              ],
+              for (final item in footer) Padding(padding: _side, child: item),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Banner del beneficio «viaje gratis» ya ganado.
+class PassengerFreeTripBanner extends StatelessWidget {
+  final VoidCallback onTap;
+  const PassengerFreeTripBanner({super.key, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(top: 14),
         child: Material(
           color: PassengerPalette.blueDark,
           borderRadius: BorderRadius.circular(18),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
             key: const ValueKey('passenger-home-free-trip'),
-            onTap: onSearch,
+            onTap: onTap,
             child: Container(
               constraints: const BoxConstraints(minHeight: 96),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -353,75 +408,4 @@ class PassengerHomeView extends StatelessWidget {
           ),
         ),
       );
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      key: const ValueKey('passenger-home-view'),
-      color: PassengerPalette.surface(context),
-      child: SafeArea(
-        bottom: false,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.only(
-            bottom: passengerBarClearance + MediaQuery.paddingOf(context).bottom,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
-                child: SizedBox(
-                  height: 44,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              'Express',
-                              style: TextStyle(
-                                fontSize: 26,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -.52,
-                                color: PassengerPalette.text(context),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (bell != null) bell!,
-                    ],
-                  ),
-                ),
-              ),
-              _search(context),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 4, 18, 0),
-                child: Column(
-                  children: [
-                    for (final place in places) _place(context, place),
-                  ],
-                ),
-              ),
-              for (final notice in notices) Padding(padding: _side, child: notice),
-              // Con un solo servicio activo no hay nada que elegir.
-              if (services.length > 1) _services(context),
-              if (nearby != null) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
-                  child: _title(context, 'Cerca de ti'),
-                ),
-                Padding(padding: _side, child: nearby!),
-              ],
-              if (freeTrip) _freeTrip(),
-              for (final item in footer) Padding(padding: _side, child: item),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

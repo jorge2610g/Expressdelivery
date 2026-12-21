@@ -276,6 +276,8 @@ class ActiveRequestsCard extends StatefulWidget {
   final Widget fallback;
   /// Panel normal de pedir viaje que va debajo de la tarjeta.
   final Widget? bottomPanel;
+  /// Solo la tarjeta, para ponerla dentro del inicio.
+  final bool inline;
   const ActiveRequestsCard({
     super.key,
     required this.service,
@@ -283,6 +285,7 @@ class ActiveRequestsCard extends StatefulWidget {
     required this.onChanged,
     required this.fallback,
     this.bottomPanel,
+    this.inline = false,
   });
 
   @override
@@ -406,6 +409,7 @@ class _ActiveRequestsCardState extends State<ActiveRequestsCard> {
             ),
           ),
         );
+    if (widget.inline) return card;
     final panel = widget.bottomPanel;
     if (panel == null) {
       return Align(

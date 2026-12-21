@@ -51,3 +51,10 @@ abstract final class PassengerPalette {
 
 /// Espacio libre al final de las pantallas con la barra flotante encima.
 const double passengerBarClearance = 104;
+
+/// Espacio libre bajo el contenido para que la barra flotante no tape nada,
+/// incluida la franja de gestos del teléfono.
+double passengerBarInset(BuildContext context) {
+  final bottom = MediaQuery.paddingOf(context).bottom + 16;
+  return bottom > passengerBarClearance ? bottom : passengerBarClearance;
+}

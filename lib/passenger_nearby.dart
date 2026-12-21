@@ -51,7 +51,11 @@ NearbyVehicles nearbyVehiclesFor(List<Map<String, dynamic>> services) {
   var others = false;
   for (final service in services) {
     if (service['coming_soon'] == true) continue;
-    if (service['vehicle_type']?.toString() == 'motorcycle') {
+    final type = service['vehicle_type']?.toString();
+    if (type == 'any') {
+      motos = true;
+      others = true;
+    } else if (type == 'motorcycle') {
       motos = true;
     } else {
       others = true;
@@ -429,13 +433,15 @@ class _NearbyWatchState extends State<NearbyWatch> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _sync(widget.active && (ModalRoute.isCurrentOf(context) ?? true));
+    _sync(widget.active && (ModalRoute.isCurrentOf(context) ?? true) &&
+        Visibility.of(context));
   }
 
   @override
   void didUpdateWidget(NearbyWatch old) {
     super.didUpdateWidget(old);
-    _sync(widget.active && (ModalRoute.isCurrentOf(context) ?? true));
+    _sync(widget.active && (ModalRoute.isCurrentOf(context) ?? true) &&
+        Visibility.of(context));
   }
 
   @override
