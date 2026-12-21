@@ -758,14 +758,36 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
               onPressed: widget.onOpenServices,
               icon: Icon(Icons.arrow_back_rounded, color: _dText(context)),
             ),
-      title: Text(
-        isMarket ? 'Súper' : 'Restaurante',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: TextStyle(
-          color: _dText(context),
-          fontSize: 20,
-          fontWeight: FontWeight.w800,
+      // Tocar el título cambia la dirección o la zona de entrega (antes estaba
+      // en «Entregar en»); no hay otro lugar para cambiar de zona antes de pagar.
+      title: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => _pickAddressAndZone(home),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  isMarket ? 'Súper' : 'Restaurante',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: _dText(context),
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 20,
+                semanticLabel: 'Cambiar dirección de entrega',
+                color: _dMutedText(context),
+              ),
+            ],
+          ),
         ),
       ),
       actions: [
@@ -1768,104 +1790,13 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
     }
   }
 
-  Future<void> _review(Map<String, dynamic> order) async {
-    int rating = 5;
-    String? productId;
-    final items = _dRows(
-      order['items'],
-    ).where((item) => item['product_id'] != null).toList();
-    final comment = TextEditingController();
-    final save = await showDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setLocal) => AlertDialog(
-          title: Text('Califica tu pedido'),
-          content: SizedBox(
-            width: 480,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String?>(
-                  value: productId,
-                  decoration: const InputDecoration(
-                    labelText: '¿Qué quieres calificar?',
-                  ),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('El comercio en general'),
-                    ),
-                    ...items.map(
-                      (item) => DropdownMenuItem<String?>(
-                        value: item['product_id']?.toString(),
-                        child: Text(
-                          item['product_name']?.toString() ?? 'Producto',
-                        ),
-                      ),
-                    ),
-                  ],
-                  onChanged: (value) => setLocal(() => productId = value),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(
-                    5,
-                    (index) => IconButton(
-                      onPressed: () => setLocal(() => rating = index + 1),
-                      icon: Icon(
-                        index < rating
-                            ? Icons.star_rounded
-                            : Icons.star_border_rounded,
-                        color: PassengerPalette.star,
-                      ),
-                    ),
-                  ),
-                ),
-                TextField(
-                  controller: comment,
-                  maxLines: 3,
-                  decoration: InputDecoration(
-                    labelText: productId == null
-                        ? 'Opinión del comercio'
-                        : 'Opinión del producto',
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text('Enviar'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (save == true) {
-      try {
-        await widget.service.marketplaceSubmitReview(
-          orderId: order['id'].toString(),
-          rating: rating,
-          comment: comment.text.trim(),
-          productId: productId,
-        );
-        _snack(
-          productId == null
-              ? 'Gracias por calificar el comercio.'
-              : 'Gracias por calificar el producto.',
-        );
-      } catch (e) {
-        _snack(e);
-      }
-    }
-    comment.dispose();
-  }
+  Future<void> _review(Map<String, dynamic> order) => _showOrderReviewDialog(
+    context,
+    widget.service,
+    order,
+    _dRows(order['items']),
+    _snack,
+  );
 
   void _snack(Object value) {
     if (!mounted) return;
@@ -2060,6 +1991,111 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
       },
     );
   }
+}
+
+/// Diálogo «Califica tu pedido» (comercio o producto, estrellas y opinión).
+/// Lo usan «Mis pedidos» y el seguimiento del pedido entregado.
+Future<void> _showOrderReviewDialog(
+  BuildContext context,
+  ExpressService service,
+  Map<String, dynamic> order,
+  List<Map<String, dynamic>> orderItems,
+  void Function(Object) snack,
+) async {
+  int rating = 5;
+  String? productId;
+  final items = orderItems.where((item) => item['product_id'] != null).toList();
+  final comment = TextEditingController();
+  final save = await showDialog<bool>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setLocal) => AlertDialog(
+        title: Text('Califica tu pedido'),
+        content: SizedBox(
+          width: 480,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String?>(
+                value: productId,
+                decoration: const InputDecoration(
+                  labelText: '¿Qué quieres calificar?',
+                ),
+                items: [
+                  const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text('El comercio en general'),
+                  ),
+                  ...items.map(
+                    (item) => DropdownMenuItem<String?>(
+                      value: item['product_id']?.toString(),
+                      child: Text(
+                        item['product_name']?.toString() ?? 'Producto',
+                      ),
+                    ),
+                  ),
+                ],
+                onChanged: (value) => setLocal(() => productId = value),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(
+                  5,
+                  (index) => IconButton(
+                    onPressed: () => setLocal(() => rating = index + 1),
+                    icon: Icon(
+                      index < rating
+                          ? Icons.star_rounded
+                          : Icons.star_border_rounded,
+                      color: PassengerPalette.star,
+                    ),
+                  ),
+                ),
+              ),
+              TextField(
+                controller: comment,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: productId == null
+                      ? 'Opinión del comercio'
+                      : 'Opinión del producto',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text('Enviar'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (save == true) {
+    try {
+      await service.marketplaceSubmitReview(
+        orderId: order['id'].toString(),
+        rating: rating,
+        comment: comment.text.trim(),
+        productId: productId,
+      );
+      snack(
+        productId == null
+            ? 'Gracias por calificar el comercio.'
+            : 'Gracias por calificar el producto.',
+      );
+    } catch (e) {
+      snack(e);
+    }
+  }
+  comment.dispose();
 }
 
 class _DeliveryProfileTab extends StatelessWidget {
@@ -5719,6 +5755,11 @@ class _DeliveryOrderTrackingPageState
       case 'ready':
       case 'searching_driver':
         return 'Buscando un repartidor cerca del local';
+      case 'driver_assigned':
+      case 'picked_up':
+      case 'delivering':
+        // Con repartidor asignado la maqueta no muestra texto.
+        return '';
       case 'cancelled':
         return 'El pedido fue cancelado';
       case 'delivered':
@@ -5847,14 +5888,15 @@ class _DeliveryOrderTrackingPageState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 12),
-          Text(
-            _waitingSubtitle(status, order),
-            style: TextStyle(
-              color: ExpressTripColors.muted(context),
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+          if (_waitingSubtitle(status, order).isNotEmpty)
+            Text(
+              _waitingSubtitle(status, order),
+              style: TextStyle(
+                color: ExpressTripColors.muted(context),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
           if (showDriver) ...[
             const SizedBox(height: 13),
             Container(
@@ -6309,6 +6351,34 @@ class _DeliveryOrderTrackingPageState
             if (done) {
               final sheetChildren = <Widget>[
                 _trackingActiveCard(order, merchant, driver, status),
+                // «Calificar pedido» vive en el pedido entregado.
+                if (status == 'delivered') ...[
+                  const SizedBox(height: 10),
+                  FilledButton.icon(
+                    onPressed: () => _showOrderReviewDialog(
+                      context,
+                      widget.service,
+                      order,
+                      items,
+                      (value) {
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              value is String ? value : friendlyAppError(value),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: PassengerPalette.blue,
+                      minimumSize: const Size.fromHeight(52),
+                    ),
+                    icon: const Icon(Icons.star_rounded),
+                    label: const Text('Calificar pedido'),
+                  ),
+                ],
                 ...paymentActions,
                 ...orderInfo,
               ];
