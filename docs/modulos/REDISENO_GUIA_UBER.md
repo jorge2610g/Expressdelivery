@@ -49,3 +49,21 @@ Express ya tiene la base visual (Estilo v3, #1005: azul único, Inter, grises `#
 4. Hoja de método de pago y hoja de verificación.
 
 Limitación: desde esta sesión la web solo se puede ver hasta el login (Supabase y Mapbox no están permitidos en la red), así que la revisión visual de cada paso con sesión iniciada la tiene que hacer el propietario o hay que permitir esos dominios.
+
+## 5. Los demás servicios (segundo video, 30 s)
+
+Arriba de todo el inicio hay una cabecera fija: dirección de entrega con «▾» a la izquierda y «Carrito (N)» a la derecha. Debajo, **pestañas por servicio** con ícono (Viajes · Comida · Envíos · Tiendas); la elegida va subrayada en negro. La barra inferior (Inicio · Servicios · Actividad · Cuenta) es la misma en todas las pestañas. Cada pestaña cambia el buscador y el contenido, sin abrir otra pantalla.
+
+| Pestaña | Qué tiene |
+|---|---|
+| Comida | Buscador «Buscar en …». Fila de chips de rubro (Todos · Súper · Alcohol · Hogar…). Categorías en círculos con foto (Sushi, Pizza, Pollo…). Filtros en píldoras (Para llevar · Ofertas · Menos de 30 min). «Tiendas cerca de ti» en logos redondos con minutos y «Ver todas». Secciones con «→»: productos del súper, Alcohol, «Ofertas imperdibles» de un local con su logo. Tarjeta de producto: foto, «+» para agregar, precio de oferta en rojo, precio tachado, etiqueta «-20 %», nombre y tamaño. Tarjeta de local: foto grande, nombre, corazón de favorito, costo de envío · minutos, nota y número de opiniones, «Abre a las…» si está cerrado. Botón flotante «Ver carrito (N)». |
+| Envíos | Buscador «¿Entregar en…?». Título «Entrega a pedido» con una línea. Dos filas grandes: **Enviar ›** y **Recibir ›**. «Tus tareas listas rápidamente»: chips con ícono (Envía documentos · ¿Te olvidaste de algo? · Recibe suministros · Envía un regalo) que abren el envío ya rellenado. Tarjeta de beneficios con ✓ (seguimiento en tiempo real, recolección al instante o programada…). |
+| Tiendas | Buscador «Buscar tiendas». Productos en oferta con precio por unidad (por litro, por metro). «Tiendas con ofertas» con etiqueta roja «1000+ artículos en descuento». Secciones por rubro (Botillerías cerca de ti). «Ver todas» abre una **lista**: logo redondo, nombre, minutos u «Abre a las …», etiqueta de oferta y corazón. |
+
+### Express frente a esto
+
+- Express ya tiene Restaurante y Supermercado con inicio propio (buscador, banners, categorías con foto y secciones configurables desde el panel; `lib/market_service_home.dart`) y Envíos dentro del panel del mapa (`_ParcelTwoPanels`, `_ParcelDetailsSecondPanel`).
+- **Falta unirlos bajo una sola cabecera**: pestañas Viajes · Restaurantes · Súper · Envíos con la dirección y el carrito arriba, en lugar de pantallas separadas o la barra de servicios actual.
+- **Restaurantes/Súper:** agregar las píldoras de filtro (Ofertas, Menos de 30 min, Para llevar), los logos redondos de «Cerca de ti» con minutos, el corazón de favorito, el precio tachado con etiqueta de descuento, el «+» sobre la foto del producto, «Abre a las…» en locales cerrados y el botón flotante «Ver carrito (N)».
+- **Envíos:** cambiar el formulario de entrada por dos filas «Enviar» y «Recibir» y chips de tareas rápidas que abran el envío con el tipo y la descripción ya rellenados (los datos de remitente y destinatario actuales se piden después).
+- Paso nuevo en el orden de la sección 4: **5. Cabecera con pestañas por servicio + rediseño de Envíos; 6. Detalles de tarjetas de Restaurantes y Súper.**
