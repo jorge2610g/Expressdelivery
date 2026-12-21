@@ -291,12 +291,19 @@ class _MarketStoreViewState extends State<MarketStoreView> {
         Stack(
           clipBehavior: Clip.none,
           children: [
-            _MerchantCoverHero(merchant: m, height: 170, logoFallback: false),
+            _MerchantCoverHero(
+              merchant: m,
+              height: 170,
+              logoFallback: false,
+              icon: Icons.shopping_cart_rounded,
+              iconSize: 64,
+            ),
             Positioned(
               left: 16,
               bottom: -40,
               child: _MerchantLogoBox(
                 url: m['image_url']?.toString(),
+                name: m['name']?.toString(),
                 size: 80,
               ),
             ),

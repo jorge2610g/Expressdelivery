@@ -2948,10 +2948,12 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
                     merchant: merchant,
                     height: 200,
                     logoFallback: false,
+                    icon: Icons.restaurant_rounded,
+                    iconSize: 64,
                   ),
                   Positioned(
-                    left: 16,
-                    top: MediaQuery.of(context).padding.top + 8,
+                    left: 14,
+                    top: MediaQuery.of(context).padding.top + 20,
                     child: _DRoundButton(
                       icon: Icons.arrow_back_rounded,
                       tooltip: 'Volver',
@@ -2959,8 +2961,8 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
                     ),
                   ),
                   Positioned(
-                    right: 16,
-                    top: MediaQuery.of(context).padding.top + 8,
+                    right: 14,
+                    top: MediaQuery.of(context).padding.top + 20,
                     child: _DRoundButton(
                       icon: Icons.shopping_bag_rounded,
                       tooltip: 'Carrito',
@@ -3014,9 +3016,7 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
                             children: [
                               _MiniPill(
                                 icon: Icons.star_rounded,
-                                label:
-                                    '★ ' +
-                                    (merchant['rating'] ?? '5.0').toString(),
+                                label: (merchant['rating'] ?? '5.0').toString(),
                               ),
                               _MiniPill(
                                 icon: Icons.schedule_rounded,
@@ -3051,6 +3051,7 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
                       top: -64,
                       child: _MerchantLogoBox(
                         url: merchant['image_url']?.toString(),
+                        name: merchant['name']?.toString(),
                         size: 80,
                       ),
                     ),
@@ -3066,42 +3067,45 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
                       bottom: BorderSide(color: _dBorderColor(context)),
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      for (final entry in const [
-                        (0, 'Menú'),
-                        (1, 'Opiniones'),
-                        (2, 'Información'),
-                      ])
-                        InkWell(
-                          onTap: () => setState(() => tab = entry.$1),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
-                            ),
-                            decoration: BoxDecoration(
-                              border: Border(
-                                bottom: BorderSide(
-                                  width: 3,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final entry in const [
+                          (0, 'Menú'),
+                          (1, 'Opiniones'),
+                          (2, 'Información'),
+                        ])
+                          InkWell(
+                            onTap: () => setState(() => tab = entry.$1),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  bottom: BorderSide(
+                                    width: 3,
+                                    color: tab == entry.$1
+                                        ? _dBrand(context)
+                                        : Colors.transparent,
+                                  ),
+                                ),
+                              ),
+                              child: Text(
+                                entry.$2,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
                                   color: tab == entry.$1
                                       ? _dBrand(context)
-                                      : Colors.transparent,
+                                      : _dMutedText(context),
                                 ),
                               ),
                             ),
-                            child: Text(
-                              entry.$2,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: tab == entry.$1
-                                    ? _dBrand(context)
-                                    : _dMutedText(context),
-                              ),
-                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -3359,8 +3363,20 @@ class _DTheme extends StatelessWidget {
         chipTheme: base.chipTheme.copyWith(
           backgroundColor: _dSurface(context),
           selectedColor: _dBrandSoft(context),
-          side: BorderSide(color: _dBorderColor(context)),
-          shape: const StadiumBorder(),
+          side: BorderSide(
+            color: _dDark(context)
+                ? _dBorderColor(context)
+                : PassengerPalette.fieldLine,
+          ),
+          showCheckmark: false,
+          labelStyle: TextStyle(
+            color: _dText(context),
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
@@ -3454,14 +3470,15 @@ class _DRoundButton extends StatelessWidget {
       message: tooltip,
       child: Material(
         color: _dSurface(context),
-        borderRadius: BorderRadius.circular(14),
-        elevation: 2,
+        shape: const CircleBorder(),
+        elevation: 3,
+        shadowColor: const Color(0x2911182A),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          customBorder: const CircleBorder(),
           onTap: onTap,
           child: SizedBox(
-            width: 42,
-            height: 42,
+            width: 52,
+            height: 52,
             // Centrado: con la insignia visible, Badge no centra el ícono solo.
             child: Center(
               child: Badge(
@@ -4244,10 +4261,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                           subtitle: 'Puedes agregar algo más del mismo local.',
                         ),
                         const SizedBox(height: 8),
-                        SizedBox(
-                          height: 204,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
+                        ContentSizedHorizontalList(
                             itemCount: recommendations.length,
                             separatorBuilder: (_, __) =>
                                 const SizedBox(width: 9),
@@ -4290,7 +4304,6 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                               ),
                             ),
                           ),
-                        ),
                       ],
                     );
                   },
@@ -8380,6 +8393,7 @@ class _MerchantCompactRow extends StatelessWidget {
                   height: 56,
                   child: _MerchantLogoBox(
                     url: merchant['image_url']?.toString(),
+                    name: merchant['name']?.toString(),
                     size: 56,
                     radius: 14,
                   ),
@@ -8501,14 +8515,14 @@ class _MerchantListSectionState extends State<_MerchantListSection> {
           width: 44,
           height: 34,
           decoration: BoxDecoration(
-            color: selected ? _dText(context) : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+            color: selected ? _dBlue : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
           ),
           alignment: Alignment.center,
           child: Icon(
             icon,
             size: 19,
-            color: selected ? _dCanvas(context) : _dMutedText(context),
+            color: selected ? Colors.white : _dMutedText(context),
           ),
         ),
       ),
@@ -8537,8 +8551,10 @@ class _MerchantListSectionState extends State<_MerchantListSection> {
             Container(
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
-                color: _dSurfaceAlt(context),
-                borderRadius: BorderRadius.circular(15),
+                color: _dDark(context)
+                    ? _dSurfaceAlt(context)
+                    : PassengerPalette.line,
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -8725,7 +8741,10 @@ class _MerchantProductRow extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(height: 8),
-                    Row(
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 2,
                       children: [
                         Text(
                           _dMoney(effective, currency),
@@ -8736,7 +8755,6 @@ class _MerchantProductRow extends StatelessWidget {
                           ),
                         ),
                         if (effective < regular) ...[
-                          const SizedBox(width: 6),
                           Text(
                             _dMoney(regular, currency),
                             style: TextStyle(
@@ -8745,14 +8763,15 @@ class _MerchantProductRow extends StatelessWidget {
                               decoration: TextDecoration.lineThrough,
                             ),
                           ),
-                          const SizedBox(width: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 6,
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: _dAmberSoft(context),
+                              color: _dDark(context)
+                                  ? _dSurfaceAlt(context)
+                                  : PassengerPalette.redLight,
                               borderRadius: BorderRadius.circular(7),
                             ),
                             child: Text(
@@ -8762,7 +8781,7 @@ class _MerchantProductRow extends StatelessWidget {
                                       .toString() +
                                   '%',
                               style: TextStyle(
-                                color: _dAmber(context),
+                                color: PassengerPalette.red,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w900,
                               ),
@@ -9547,11 +9566,15 @@ class _MerchantCoverHero extends StatelessWidget {
   final Map<String, dynamic> merchant;
   final double height;
   final bool logoFallback;
+  final IconData icon;
+  final double iconSize;
 
   const _MerchantCoverHero({
     required this.merchant,
     required this.height,
     this.logoFallback = true,
+    this.icon = Icons.storefront_rounded,
+    this.iconSize = 42,
   });
 
   @override
@@ -9583,15 +9606,9 @@ class _MerchantCoverHero extends StatelessWidget {
     return Container(
       height: height,
       width: double.infinity,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [_dSoftBlue(context), _dSurfaceAlt(context)],
-        ),
-      ),
+      color: _dSoftBlue(context),
       alignment: Alignment.center,
-      child: Icon(Icons.storefront_rounded, color: _dBlue, size: 42),
+      child: Icon(icon, color: _dBlue, size: iconSize),
     );
   }
 }
@@ -9599,25 +9616,41 @@ class _MerchantCoverHero extends StatelessWidget {
 /// Logo del local en recuadro blanco con esquinas redondeadas (contain).
 class _MerchantLogoBox extends StatelessWidget {
   final String? url;
+
+  /// Nombre del local: sin foto se muestra su inicial sobre azul.
+  final String? name;
   final double size;
   final double radius;
 
-  const _MerchantLogoBox({this.url, this.size = 80, this.radius = 18});
+  const _MerchantLogoBox({
+    this.url,
+    this.name,
+    this.size = 80,
+    this.radius = 18,
+  });
 
   @override
   Widget build(BuildContext context) {
     final value = url?.trim() ?? '';
-    final fallback = Icon(
-      Icons.storefront_rounded,
-      color: _dBlue,
-      size: size * 0.45,
-    );
+    final initial = (name ?? '').trim();
+    final fallback = initial.isEmpty
+        ? Icon(Icons.storefront_rounded, color: Colors.white, size: size * 0.45)
+        : Center(
+            child: Text(
+              initial.substring(0, 1).toUpperCase(),
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: size * 0.45,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          );
     return Container(
       width: size,
       height: size,
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: value.isEmpty ? _dBlue : Colors.white,
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: _dBorderColor(context)),
         boxShadow: const [
