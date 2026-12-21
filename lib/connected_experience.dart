@@ -41,7 +41,6 @@ import 'passenger_service_bar.dart';
 import 'passenger_landing_artwork.dart';
 import 'passenger_ads.dart';
 import 'content_sized_collections.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'phone_utils.dart';
 import 'phone_country_location.dart';
 import 'edit_profile_dialog.dart';
