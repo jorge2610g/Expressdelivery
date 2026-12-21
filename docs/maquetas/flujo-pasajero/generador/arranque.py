@@ -78,18 +78,19 @@ def lrow(n, t, s, rec):
     chip = f'<span style="padding:3px 9px;border-radius:99px;background:#E6EEFC;color:{B};font-size:11.5px;font-weight:700;white-space:nowrap">Recomendada</span>' if rec else ''
     return BT(f'lnGo{n}', 'width:100%;min-height:70px;border:none;background:transparent;padding:10px 14px;display:flex;align-items:center;gap:12px;text-align:left;color:#111827', f'<span style="width:42px;height:42px;flex:none;border-radius:21px;background:#E6EEFC;display:flex;align-items:center;justify-content:center">{I("play_arrow",26,B)}</span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:3px"><span style="display:flex;align-items:center;gap:8px;font-size:15px;font-weight:800">{t}{chip}</span><span style="font-size:13px;line-height:1.35;color:#4B5563">{s}</span></span>')
 HTML = IF('lnMenu', f'<div style="{PAGE}">{bar("lnBack","Arranque de la app")}{BODY}<span style="{MUT}">Toca una para verla. Al terminar queda el Inicio, como al abrir la app. Esta lista es solo de la maqueta.</span><div style="{LIST}">' + '<div style="height:1px;background:#E5E7EB;margin-left:68px"></div>'.join(lrow(*x) for x in LISTA) + '</div></div></div>')
-HTML += IF('lnChip', f'<div style="position:absolute;left:0;right:0;bottom:100px;display:flex;justify-content:center;gap:8px;z-index:6;font-family:Roboto,sans-serif">{BT("lnBackTo", SIM, "‹ Ver otra")}{BT("lnAgain", SIM, "Repetir")}</div>')
+HTML += IF('lnChip', f'<div style="position:absolute;left:0;right:0;bottom:100px;display:flex;justify-content:center;gap:8px;z-index:6;font-family:Roboto,sans-serif">{BT("lnBackTo", SIM, "‹ Ver otra animación")}{BT("lnAgain", SIM, "Repetir")}</div>')
 HTML += ''.join(IF(f'ln{n}', '<div class="ln {{lnCls}}">' + h + '</div>') for n, h in AN.items())
-STEPS = [('launch', 'Arranque: elegir animación')]
+STEPS = [('open', '0. Abrir la app (animación de inicio)'), ('launch', '0b. Elegir otra animación de inicio')]
 
 JS = r"""
     // ---- Arranque y dibujos de las categorías ----
-    const lnPlay = (n) => { clearTimeout(this.lnT); set({ screen: 'home', ln: 0, lnN: n }); this.lnT = setTimeout(() => { this.setState({ ln: n }); this.lnT = setTimeout(() => this.setState({ ln: 0 }), 2500); }, 60); };
+    const lnPlay = (n) => { clearTimeout(this.lnT); set({ screen: 'home', ln: 0, lnN: n, lnPick: n }); this.lnT = setTimeout(() => { this.setState({ ln: n }); this.lnT = setTimeout(() => this.setState({ ln: 0 }), 2500); }, 60); };
     const lnStop = { ln: 0, lnN: 0 };
     Object.assign(v, { lnMenu: st.screen === 'launch', lnChip: st.screen === 'home' && !!st.lnN && !st.ln && !st.plan && !st.sched, lnBack: () => set({ ...lnStop, screen: 'home' }), lnBackTo: () => set({ ...lnStop, screen: 'launch' }), lnAgain: () => lnPlay(st.lnN),
       lnCls: ['vm', 'vb', 'va'][st.lnV || 0] + (st.lnPlain ? '' : ' nav'), lnVeh: () => set({ lnV: ((st.lnV || 0) + 1) % 3 }), lnVehLabel: ['Solo moto ›', 'Moto y auto ›', 'Solo auto ›'][st.lnV || 0], lnXmas: () => set({ lnPlain: !st.lnPlain }), lnXmasLabel: st.lnPlain ? 'Simular: normal ›' : 'Simular: Navidad ›' });
     for (let n = 1; n <= 7; n++) { v['ln' + n] = st.screen === 'home' && st.ln === n; v['lnGo' + n] = () => lnPlay(n); }
     Object.values(jumps).forEach((j) => Object.assign(j, lnStop));
     jumps.launch = { ...spZ, ...peShut, ...lnStop, wlMet: false, screen: 'launch' };
-    if (st.screen === 'launch') current = 'launch';
+    jumps.open = jumps.home;
+    if (st.screen === 'launch') current = 'launch'; else if (st.screen === 'home' && st.ln) current = 'open';
 """
