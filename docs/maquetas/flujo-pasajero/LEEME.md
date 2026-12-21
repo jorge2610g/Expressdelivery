@@ -19,6 +19,7 @@ Copia en el repositorio de la maqueta interactiva «Express · Editar origen y d
 | `generador/pedidos.py` | Pedidos de Restaurante y Súper (menú, carrito, pago y seguimiento). Lo usa `proto.py`; aquí las llaves van normales. |
 | `generador/soporte.py` | Avisos, Ayuda y soporte, chat, Calificaciones, Contactos de confianza y Privacidad. |
 | `generador/lugares.py` | Lugares guardados. |
+| `generador/pagos.py` | Métodos de pago (preferido para viajes). |
 | `generador/perfil.py` | Editar perfil, foto y verificación por WhatsApp. |
 | `generador/gen.py` | Generador antiguo de `Main` e `Inicio-A…E`. Solo historia: si se corre, reescribe esos tableros y `canvas.json`. |
 
