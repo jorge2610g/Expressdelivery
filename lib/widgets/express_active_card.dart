@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-const Color _activeBlue = Color(0xFF0B57D0);
+import '../design/express_tokens.dart';
 
 /// Tarjeta de servicio activo compartida (taxi, envíos y pedidos de restaurante).
 class ExpressActiveCard extends StatelessWidget {
@@ -50,10 +50,8 @@ class ExpressActiveCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0B1739), _activeBlue],
-        ),
-        borderRadius: BorderRadius.circular(22),
+        color: ExpressColors.blue,
+        borderRadius: BorderRadius.circular(ExpressRadii.tile),
       ),
       child: Column(
         children: [
@@ -62,7 +60,7 @@ class ExpressActiveCard extends StatelessWidget {
               CircleAvatar(
                 radius: 26,
                 backgroundColor: Colors.white,
-                child: Icon(icon, color: _activeBlue),
+                child: Icon(icon, color: ExpressColors.blue),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -73,18 +71,21 @@ class ExpressActiveCard extends StatelessWidget {
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
+                      style: TextStyle(
+                        fontFamily: ExpressType.family,
                         color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w900,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 3),
                     Text(
                       subtitle,
-                      style: const TextStyle(
-                        color: Color(0xFFDCEAFF),
-                        fontWeight: FontWeight.w700,
+                      style: TextStyle(
+                        fontFamily: ExpressType.family,
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                     if (extra.isNotEmpty) ...[
@@ -93,14 +94,21 @@ class ExpressActiveCard extends StatelessWidget {
                         extra.join(' · '),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFFBFD8FF),
-                          fontSize: 12,
+                        style: TextStyle(
+                          fontFamily: ExpressType.family,
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],
                   ],
                 ),
+              ),
+              const Icon(
+                Icons.chevron_right_rounded,
+                color: Colors.white,
+                size: 28,
               ),
             ],
           ),
@@ -157,7 +165,7 @@ class ExpressActiveCard extends StatelessWidget {
                       onPressed: onPrimary,
                       style: FilledButton.styleFrom(
                         backgroundColor: Colors.white,
-                        foregroundColor: _activeBlue,
+                        foregroundColor: ExpressColors.blue,
                       ),
                       child: Text(primaryLabel!),
                     ),
@@ -170,7 +178,7 @@ class ExpressActiveCard extends StatelessWidget {
                       onPressed: onDanger,
                       style: OutlinedButton.styleFrom(
                         foregroundColor: Colors.white,
-                        side: const BorderSide(color: Color(0x99FFFFFF)),
+                        side: const BorderSide(color: Colors.white),
                       ),
                       child: Text(dangerLabel!),
                     ),
@@ -201,7 +209,7 @@ class _ExpressActiveAction extends StatelessWidget {
       onPressed: onTap,
       style: OutlinedButton.styleFrom(
         foregroundColor: Colors.white,
-        side: const BorderSide(color: Color(0x66FFFFFF)),
+        side: const BorderSide(color: Colors.white),
         padding: const EdgeInsets.symmetric(vertical: 11),
       ),
       icon: Icon(icon, size: 18),

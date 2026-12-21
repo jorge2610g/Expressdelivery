@@ -1,31 +1,20 @@
 import 'package:flutter/material.dart';
 
-const Color _tripDark = Color(0xFF101828);
-const Color _tripMuted = Color(0xFF667085);
+import '../design/express_tokens.dart';
 
-bool _tripDarkTheme(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark;
-
-/// Colores de la tarjeta de viaje (los mismos del viaje de taxi).
+/// Colores de la tarjeta de viaje (guía v3, un solo tema claro).
 class ExpressTripColors {
   const ExpressTripColors._();
 
-  static Color text(BuildContext context) =>
-      _tripDarkTheme(context) ? Colors.white : _tripDark;
+  static Color text(BuildContext context) => ExpressColors.text;
 
-  static Color muted(BuildContext context) =>
-      _tripDarkTheme(context) ? const Color(0xFF9CA3AF) : _tripMuted;
+  static Color muted(BuildContext context) => ExpressColors.textSoft;
 
-  static Color surface(BuildContext context) =>
-      _tripDarkTheme(context) ? const Color(0xFF141414) : Colors.white;
+  static Color surface(BuildContext context) => ExpressColors.surface;
 
-  static Color soft(BuildContext context) => _tripDarkTheme(context)
-      ? const Color(0xFF1E1E1E)
-      : const Color(0xFFF7F9FC);
+  static Color soft(BuildContext context) => ExpressColors.tile;
 
-  static Color border(BuildContext context) => _tripDarkTheme(context)
-      ? const Color(0xFF303030)
-      : const Color(0xFFE4E7EC);
+  static Color border(BuildContext context) => ExpressColors.control;
 }
 
 /// Botón rápido de la tarjeta de viaje (Chat, Llamar, Código...).
@@ -48,20 +37,16 @@ class ExpressTripQuickAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = danger
-        ? const Color(0xFFD92D20)
-        : (accent ?? ExpressTripColors.text(context));
+        ? ExpressColors.danger
+        : (accent ?? ExpressColors.blue);
     return Material(
-      color: danger
-          ? const Color(0xFFD92D20).withValues(alpha: .08)
-          : accent != null
-          ? accent!.withValues(alpha: .12)
-          : ExpressTripColors.border(context).withValues(alpha: .35),
-      borderRadius: BorderRadius.circular(14),
+      color: ExpressColors.control,
+      borderRadius: BorderRadius.circular(ExpressRadii.pill),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(ExpressRadii.pill),
         child: SizedBox(
-          height: 46,
+          height: 52,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -72,9 +57,10 @@ class ExpressTripQuickAction extends StatelessWidget {
                 child: Text(
                   label,
                   style: TextStyle(
-                    color: color,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
+                    fontFamily: ExpressType.family,
+                    color: danger ? ExpressColors.danger : ExpressColors.text,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
@@ -217,13 +203,12 @@ class _ExpressTripCardState extends State<ExpressTripCard>
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
           color: ExpressTripColors.surface(context),
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: border),
+          borderRadius: BorderRadius.circular(ExpressRadii.sheet),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x1A000000),
-              blurRadius: 22,
-              offset: Offset(0, 8),
+              color: Color(0x1F000000),
+              blurRadius: 16,
+              offset: Offset(0, -4),
             ),
           ],
         ),
@@ -269,9 +254,10 @@ class _ExpressTripCardState extends State<ExpressTripCard>
                                     ? 'Desliza hacia abajo para ocultar'
                                     : 'Desliza hacia arriba para ver más',
                                 style: TextStyle(
+                                  fontFamily: ExpressType.family,
                                   color: muted,
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w600,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
                                 ),
                               ),
                             ],
@@ -297,11 +283,12 @@ class _ExpressTripCardState extends State<ExpressTripCard>
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
+                          fontFamily: ExpressType.family,
                           color:
                               widget.titleColor ??
                               ExpressTripColors.text(context),
-                          fontSize: 16,
-                          fontWeight: FontWeight.w900,
+                          fontSize: 22,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -310,9 +297,10 @@ class _ExpressTripCardState extends State<ExpressTripCard>
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
+                          fontFamily: ExpressType.family,
                           color: muted,
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],
