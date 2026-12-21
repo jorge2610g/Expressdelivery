@@ -135,7 +135,12 @@ void main() {
 
   test('crear viaje y volver a buscar pasan por la verificación', () {
     final home = File('lib/video_style_home.dart').readAsStringSync();
-    expect(home, contains('beforeConfirm: ensurePassengerVerified'));
+    // Ya no hay pantalla «Punto de encuentro»: la verificación corre al tocar Solicitar.
+    final create = home.substring(
+      home.indexOf('Future<void> _createServiceBody() async {'),
+      home.indexOf('if (zoneOutsideCoverage || rideServices.isEmpty) {'),
+    );
+    expect(create, contains('if (!await ensurePassengerVerified(context)) return;'));
     expect(
       home,
       contains(

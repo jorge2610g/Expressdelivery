@@ -1313,10 +1313,14 @@ class PickupConfirmationPage extends StatefulWidget {
   /// pasajero se queda en esta pantalla.
   final Future<bool> Function(BuildContext context)? beforeConfirm;
 
+  /// Texto del botón principal.
+  final String confirmLabel;
+
   const PickupConfirmationPage({
     super.key,
     required this.initial,
     this.beforeConfirm,
+    this.confirmLabel = 'Solicitar',
   });
 
   @override
@@ -1925,9 +1929,9 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                               borderRadius: BorderRadius.circular(20),
                             ),
                           ),
-                          child: const Text(
-                            'Solicitar',
-                            style: TextStyle(
+                          child: Text(
+                            widget.confirmLabel,
+                            style: const TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w900,
                             ),

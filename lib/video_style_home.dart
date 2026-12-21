@@ -1,4 +1,5 @@
 import 'design/express_tokens.dart';
+import 'passenger_schedule_sheet.dart';
 import 'coupon_payment_policy.dart';
 import 'tracked_market_order.dart';
 import 'driver_offer_wait_policy.dart';
@@ -1548,6 +1549,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   String? passengerOfferOverlayRideId;
   final Set<String> renewalPromptedRideIds = <String>{};
   bool renewalDecisionOpen = false;
+  // Decisión «¿Seguimos buscando?» que se dibuja dentro de la tarjeta de búsqueda.
+  _SearchRenewalPrompt? renewalPrompt;
   String? renewalDecisionRideId;
   String? lastAnimatedPassengerTripId;
   String? lastAnimatedPassengerTripStatus;
@@ -1602,7 +1605,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         longitude: destinationLng,
       );
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && pickup != null && destination != null) _fitRoute();
+        if (mounted && pickup != null && destination != null) {
+          unawaited(_fitRouteAndConfirm());
+        }
       });
     }
     if (widget.initialZone != null && widget.initialZone!.isNotEmpty) {
@@ -3805,6 +3810,48 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     );
     final confirmFraction = _routeConfirmationSheetFraction(context);
     _movePassengerSheet(confirmFraction);
+    await _fitRouteAndConfirm();
+  }
+
+  /// Calcula la ruta y pasa directo a elegir servicio: ya no hay un panel
+  /// intermedio «Confirma tu ruta» (los avisos de zona y seguridad de
+  /// `_confirmRoute` siguen corriendo igual).
+  Future<void> _fitRouteAndConfirm() async {
+    await _fitRoute();
+    if (!mounted || pickup == null || destination == null || routeConfirmed) {
+      return;
+    }
+    await _confirmRoute();
+  }
+
+  /// «Punto de encuentro · Cambiar»: ajuste fino opcional del punto de
+  /// recogida desde el panel de servicios. Ya no es un paso obligatorio.
+  Future<void> _adjustPickupPoint() async {
+    final current = pickup;
+    if (current == null || creating) return;
+    final result = await Navigator.push<PickedLocation>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PickupConfirmationPage(
+          initial: current,
+          confirmLabel: 'Usar este punto',
+        ),
+      ),
+    );
+    if (result == null || !mounted) return;
+    if (result.latitude == current.latitude &&
+        result.longitude == current.longitude) {
+      return;
+    }
+    setState(() {
+      _pickupFromGps = false;
+      pickup = result;
+    });
+    await _loadRideServices(
+      latitude: result.latitude,
+      longitude: result.longitude,
+    );
+    if (!mounted) return;
     await _fitRoute();
   }
 
@@ -3843,7 +3890,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     });
     final confirmFraction = _routeConfirmationSheetFraction(context);
     _movePassengerSheet(confirmFraction);
-    await _fitRoute();
+    await _fitRouteAndConfirm();
   }
 
   Future<void> _fitRoute() async {
@@ -4104,7 +4151,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     });
     final confirmFraction = _routeConfirmationSheetFraction(context);
     _movePassengerSheet(confirmFraction);
-    _fitRoute();
+    unawaited(_fitRouteAndConfirm());
   }
 
   /// «Ver todos»: lista de direcciones guardadas para elegir una.
@@ -5016,15 +5063,16 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     final id = ride['id']?.toString();
     if (id == null || id.isEmpty || !mounted) return;
 
-    final result = await showDialog<String>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => _SearchRoundDecisionDialog(
-        currentFare: asDouble(ride['proposed_fare']) ?? fare.toDouble(),
-        currency: ride['currency']?.toString() ?? activeZone?['currency_code']?.toString() ?? 'BOB',
-        isParcel: ride['service_mode'] == 'parcel',
-      ),
+    // Decisión en la misma tarjeta de búsqueda (sin diálogo): seguir, subir la
+    // oferta con − / + en línea, o cancelar.
+    final choice = await _askSearchRenewal(
+      ride,
+      asDouble(ride['proposed_fare']) ?? fare.toDouble(),
+      ride['currency']?.toString() ??
+          activeZone?['currency_code']?.toString() ??
+          'BOB',
     );
+    final result = choice.action;
 
     if (!mounted) return;
     renewalDecisionOpen = false;
@@ -5048,15 +5096,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
 
     if (result == 'raise') {
-      final newFare = await _askSearchFare(
-        asDouble(ride['proposed_fare']) ?? fare.toDouble(),
-        ride['currency']?.toString() ??
-            activeZone?['currency_code']?.toString() ??
-            'BOB',
-        id,
-      );
+      final newFare = choice.fare;
       if (!mounted) return;
-      // "Volver" y los errores regresan a la decisión: nunca cancelan la búsqueda.
+      // Una oferta ausente y los errores regresan a la decisión: nunca cancelan la búsqueda.
       if (newFare == null) {
         return _reopenSearchRenewalDecision(ride);
       }
@@ -5121,28 +5163,47 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     return _showSearchRenewalDecision(ride);
   }
 
-  // El controlador vive en _SearchFareDialogState: liberarlo aquí, tras el
-  // await, lo destruía mientras la ruta del diálogo aún se animaba al cerrar.
-  // La regla (moneda y paso) viene del servidor cuando está disponible; si no,
-  // el panel usa el respaldo local por moneda.
-  Future<num?> _askSearchFare(
+  // Muestra la decisión «¿Seguimos buscando?» dentro de la tarjeta de búsqueda y
+  // espera la elección. La regla (moneda y paso) viene del servidor cuando está
+  // disponible; si no, se usa el respaldo local por moneda. A los 30 s sin
+  // respuesta se cancela, igual que antes, aunque el panel no esté a la vista.
+  Future<_SearchRenewalChoice> _askSearchRenewal(
+    Map<String, dynamic> ride,
     num currentFare,
     String currency,
-    String rideId,
   ) async {
-    final rule = await widget.service.passengerSearchFareRule(rideId);
-    if (!mounted) return null;
+    Map<String, dynamic>? rule;
+    try {
+      rule = await widget.service.passengerSearchFareRule(
+        ride['id']?.toString() ?? '',
+      );
+    } catch (_) {}
+    if (!mounted) return const _SearchRenewalChoice('cancel');
     final ruleCurrency = rule?['currency']?.toString() ?? currency;
     final ruleStep =
         asDouble(rule?['step']) ?? expressSearchFareStep(ruleCurrency);
-    return showDialog<num>(
-      context: context,
-      builder: (_) => _SearchFareDialog(
-        initialFare: currentFare,
-        currency: ruleCurrency,
-        step: ruleStep,
-      ),
+    final completer = Completer<_SearchRenewalChoice>();
+    final prompt = _SearchRenewalPrompt(
+      rideId: ride['id']?.toString() ?? '',
+      currentFare: currentFare,
+      currency: ruleCurrency,
+      step: ruleStep,
+      isParcel: ride['service_mode'] == 'parcel',
+      expiresAt: DateTime.now().toUtc().add(const Duration(seconds: 30)),
+      onChoice: (choice) {
+        if (!completer.isCompleted) completer.complete(choice);
+      },
     );
+    setState(() => renewalPrompt = prompt);
+    _movePassengerSheet(.50);
+    final timer = Timer(
+      const Duration(seconds: 30),
+      () => prompt.onChoice(const _SearchRenewalChoice('cancel')),
+    );
+    return completer.future.whenComplete(() {
+      timer.cancel();
+      if (mounted) setState(() => renewalPrompt = null);
+    });
   }
 
   Future<void> _cancelExpiredRideSilently(String rideId) async {
@@ -5587,18 +5648,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       return;
     }
 
-    final confirmedPickup = await Navigator.push<PickedLocation>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => PickupConfirmationPage(
-          initial: originalPickup,
-          beforeConfirm: ensurePassengerVerified,
-        ),
-      ),
-    );
-    if (confirmedPickup == null || !mounted) return;
+    // El punto de encuentro ya se ve y se cambia en el mismo panel («Punto de
+    // encuentro · Cambiar»): al tocar Solicitar solo corren las verificaciones
+    // previas (WhatsApp, identidad) que antes vivían en la pantalla extra.
+    if (!await ensurePassengerVerified(context)) return;
+    if (!mounted) return;
 
-    final from = confirmedPickup;
+    final from = originalPickup;
     await _loadRideServices(
       latitude: from.latitude,
       longitude: from.longitude,
@@ -6874,6 +6930,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     onRatePending: _ratePending,
                     onHistory: widget.onHistory,
                     onSavedPlaces: _openSavedPlaces,
+                    onAdjustPickup: _adjustPickupPoint,
+                    renewalPrompt: renewalPrompt,
                     onSaved: _applySavedPlace,
                   
     );
@@ -8142,6 +8200,8 @@ class _PassengerBottomPanel extends StatelessWidget {
   final ValueChanged<Map<String, dynamic>> onSaved;
   final VoidCallback onHistory;
   final VoidCallback onSavedPlaces;
+  final VoidCallback? onAdjustPickup;
+  final _SearchRenewalPrompt? renewalPrompt;
 
   const _PassengerBottomPanel({
     this.topBannerOnMap = false,
@@ -8223,6 +8283,8 @@ class _PassengerBottomPanel extends StatelessWidget {
     required this.onSaved,
     required this.onHistory,
     required this.onSavedPlaces,
+    this.onAdjustPickup,
+    this.renewalPrompt,
   });
 
   @override
@@ -8298,6 +8360,8 @@ class _PassengerBottomPanel extends StatelessWidget {
         availableCoupons: availableCoupons,
         onAddCoupon: onAddCoupon,
         onCreate: onCreate,
+        onAdjustPickup: onAdjustPickup,
+        fareIncrement: fareIncrement,
       );
     }
 
@@ -8427,6 +8491,14 @@ class _PassengerBottomPanel extends StatelessWidget {
             onDanger: data.activeDelivery!['status'] == 'accepted'
                 ? () => onCancelDelivery(data.activeDelivery!)
                 : null,
+          )
+        else if (renewalPrompt != null &&
+            data.openRide != null &&
+            data.openRide!['id']?.toString() == renewalPrompt!.rideId)
+          // «¿Seguimos buscando?» en la misma tarjeta de búsqueda.
+          _SearchRenewalInline(
+            key: ValueKey('renewal-${renewalPrompt!.rideId}'),
+            prompt: renewalPrompt!,
           )
         else if (data.openRide != null &&
             data.openRide!['reserved_driver_id'] != null)
@@ -8870,59 +8942,14 @@ class _PassengerBottomPanel extends StatelessWidget {
       return;
     }
 
-    final choice = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      builder: (sheetContext) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              leading: const Icon(Icons.flash_on_rounded),
-              title: const Text('Ahora'),
-              onTap: () => Navigator.pop(sheetContext, 'now'),
-            ),
-            ListTile(
-              leading: const Icon(Icons.event_outlined),
-              title: const Text('Programar viaje'),
-              onTap: () => Navigator.pop(sheetContext, 'schedule'),
-            ),
-          ],
-        ),
-      ),
+    // Una sola hoja: Ahora / Programar con fecha y hora dentro de la misma hoja.
+    final choice = await showPassengerScheduleSheet(
+      context,
+      current: scheduledFor,
     );
-
     if (choice == null) return;
-    if (choice == 'now') {
-      onSchedule(null);
-      return;
-    }
-
-    if (!context.mounted) return;
-    final now = DateTime.now();
-    final date = await showDatePicker(
-      context: context,
-      firstDate: now,
-      lastDate: now.add(const Duration(days: 90)),
-      initialDate: scheduledFor ?? now.add(const Duration(hours: 1)),
-    );
-    if (date == null || !context.mounted) return;
-
-    final initial = scheduledFor ?? now.add(const Duration(hours: 1));
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(initial),
-    );
-    if (time == null) return;
-
-    final selected = DateTime(
-      date.year,
-      date.month,
-      date.day,
-      time.hour,
-      time.minute,
-    );
-    if (selected.isBefore(DateTime.now().add(const Duration(minutes: 15)))) {
+    final selected = choice.when;
+    if (selected != null && !scheduleLeadIsValid(selected, DateTime.now())) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -18938,6 +18965,10 @@ class _RideServiceChooserPanel extends StatelessWidget {
   final List<Map<String, dynamic>> availableCoupons;
   final ValueChanged<String>? onAddCoupon;
   final VoidCallback onCreate;
+  // Ajuste fino opcional del punto de recogida («Punto de encuentro · Cambiar»).
+  final VoidCallback? onAdjustPickup;
+  // Salto de la tarifa que devuelve el servidor, para la oferta escrita en línea.
+  final double fareIncrement;
 
   const _RideServiceChooserPanel({
     this.service,
@@ -18991,6 +19022,8 @@ class _RideServiceChooserPanel extends StatelessWidget {
     this.availableCoupons = const [],
     this.onAddCoupon,
     required this.onCreate,
+    this.onAdjustPickup,
+    this.fareIncrement = 0,
   });
 
   Map<String, dynamic> get selectedService {
@@ -19909,6 +19942,7 @@ class _RideListCardState extends State<_RideListCard>
 
   @override
   void dispose() {
+    _fareCtl.dispose();
     _curve.dispose();
     _open.dispose();
     super.dispose();
@@ -20403,6 +20437,7 @@ class _RideListCardState extends State<_RideListCard>
           sizeFactor: _curve,
           axisAlignment: -1,
           child: Column(children: [
+            _pickupLine(context),
             fixedOfferSwitch(),
             if (modeUnknown)
           const Padding(
@@ -20696,14 +20731,28 @@ class _RideListCardState extends State<_RideListCard>
                                   ? 'Servicio no disponible'
                                   : couponOffer
                                       // Con cupón el precio es fijo: se muestra lo que paga.
-                                      ? 'Confirmar · pagas ' +
+                                      ? 'Solicitar ' +
+                                          p.selectedLabel +
+                                          ' · ' +
                                           _rideMoney(
                                               p.fare - p.benefitCouponDiscount,
                                               p.currencyCode)
                                       : offerMode || offerOnly
-                                      ? 'Confirmar · ofreces ' +
+                                      ? 'Solicitar ' +
+                                          p.selectedLabel +
+                                          ' · ' +
                                           _rideMoney(p.fare, p.currencyCode)
-                                      : 'Confirmar ' + p.selectedLabel,
+                                      : 'Solicitar ' +
+                                          p.selectedLabel +
+                                          (p.fareReady && !p.quoting
+                                              ? ' · ' +
+                                                  _rideMoney(
+                                                      couponApplied
+                                                          ? fixedBase -
+                                                              p.benefitCouponDiscount
+                                                          : fixedBase,
+                                                      p.currencyCode)
+                                              : ''),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -20876,12 +20925,65 @@ class _RideListCardState extends State<_RideListCard>
     );
   }
 
-  /// Sin cupón puesto: avisa si el pasajero tiene uno disponible («Tienes un cupón
-  /// de 30%, ¿quieres agregarlo?») o deja la entrada manual de siempre.
+  /// Punto de encuentro con su acción «Cambiar» (ajuste fino opcional del punto
+  /// de recogida; antes era una pantalla obligatoria después de «Confirmar»).
+  Widget _pickupLine(BuildContext context) {
+    final p = widget.panel;
+    final onTap = p.onAdjustPickup;
+    final pickup = p.pickup;
+    if (onTap == null || pickup == null) return const SizedBox.shrink();
+    final label = pickup.label.trim();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: InkWell(
+        key: const ValueKey('ride-pickup-line'),
+        borderRadius: BorderRadius.circular(8),
+        onTap: p.creating ? null : onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+          child: Row(
+            children: [
+              const Icon(Icons.my_location_rounded,
+                  size: 18, color: expressBlue),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  'Punto de encuentro · ' +
+                      (label.isEmpty || _isExpressPlaceholderAddress(label)
+                          ? 'Mi ubicación'
+                          : label),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: _riderText(context),
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                'Cambiar',
+                style: TextStyle(
+                  color: expressBlue,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Sin cupón puesto: una sola entrada. Avisa si el pasajero tiene cupones
+  /// disponibles o invita a escribir un código; ambos abren la hoja «Tus cupones»
+  /// (ahí se agrega, se cambia o se quita).
   Widget _unappliedCouponBanner(BuildContext context, bool busy) {
     final p = widget.panel;
     final offered = p.availableCoupons;
-    if (offered.length > 1 && p.onCoupon != null) {
+    if (offered.length > 1) {
       return _couponBanner(
         context,
         'Tienes ${offered.length} cupones' +
@@ -20891,7 +20993,7 @@ class _RideListCardState extends State<_RideListCard>
         onTap: busy ? null : p.onCoupon,
       );
     }
-    if (offered.isNotEmpty && p.onAddCoupon != null) {
+    if (offered.isNotEmpty) {
       final c = offered.first;
       return _couponBanner(
         context,
@@ -20899,12 +21001,8 @@ class _RideListCardState extends State<_RideListCard>
             _availableCouponLabel(c, p.currencyCode) +
             (c['cash_only'] == true ? ' · solo efectivo' : ''),
         applied: false,
-        actionLabel: c['cash_only'] == true ? 'Ver' : 'Agregar',
-        onTap: busy
-            ? null
-            : (c['cash_only'] == true && p.onCoupon != null
-                ? p.onCoupon
-                : () => p.onAddCoupon!(c['code'].toString())),
+        actionLabel: 'Ver',
+        onTap: busy ? null : p.onCoupon,
       );
     }
     return _couponBanner(
@@ -20966,6 +21064,80 @@ class _RideListCardState extends State<_RideListCard>
     );
   }
 
+  // Escribir el monto exacto ocurre en la misma tarjeta (ya no hay diálogo
+  // «Tu oferta»): toca el monto, escribe y confirma con la marca.
+  bool _editingFare = false;
+  final TextEditingController _fareCtl = TextEditingController();
+
+  bool get _clp => widget.panel.currencyCode.toUpperCase() == 'CLP';
+
+  double get _fareStep {
+    final inc = widget.panel.fareIncrement;
+    return inc > 0 ? inc : (_clp ? 1.0 : 0.01);
+  }
+
+  double _roundFare(num value) => double.parse(
+      ((value.toDouble() / _fareStep).round() * _fareStep).toStringAsFixed(2));
+
+  void _startEditingFare() {
+    final fare = widget.panel.fare;
+    _fareCtl.text = _clp
+        ? fare.round().toString()
+        : (fare.toDouble() == fare.roundToDouble()
+            ? fare.round().toString()
+            : fare.toStringAsFixed(2));
+    setState(() => _editingFare = true);
+  }
+
+  void _applyEditedFare() {
+    final p = widget.panel;
+    final value = num.tryParse(_fareCtl.text.trim().replaceAll(',', '.'));
+    final floor = p.minimumFare.toDouble();
+    String? error;
+    if (value == null) {
+      error = 'Ingresa un monto válido.';
+    } else if (_roundFare(value) + .001 < floor) {
+      error = 'No puedes ofrecer menos de ' +
+          _rideMoney(floor, p.currencyCode) +
+          '.';
+    }
+    if (error != null) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(error)));
+      return;
+    }
+    setState(() => _editingFare = false);
+    p.onFare(_roundFare(value!));
+  }
+
+  Widget _fareEditor(BuildContext context) {
+    return TextField(
+      key: const ValueKey('offer-amount-field'),
+      controller: _fareCtl,
+      autofocus: true,
+      textAlign: TextAlign.center,
+      keyboardType: TextInputType.numberWithOptions(decimal: !_clp),
+      onSubmitted: (_) => _applyEditedFare(),
+      style: TextStyle(
+        color: _riderText(context),
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
+      ),
+      decoration: InputDecoration(
+        isDense: true,
+        prefixText: _clp ? r'$ ' : 'Bs ',
+        suffixIcon: IconButton(
+          key: const ValueKey('offer-amount-apply'),
+          tooltip: 'Aplicar',
+          onPressed: _applyEditedFare,
+          icon: const Icon(Icons.check_rounded, color: expressBlue),
+        ),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+      ),
+    );
+  }
+
   /// Precio de la oferta con cupón: base por km con el descuento, sin −/+.
 
   Widget _offerStepper(
@@ -20986,8 +21158,11 @@ class _RideListCardState extends State<_RideListCard>
         _stepButton(context, '−' + label,
             enabled && !minus ? () => p._changeFare(-step) : null),
         Expanded(
-          child: InkWell(
-            onTap: enabled ? p.onEditFare : null,
+          child: _editingFare
+              ? _fareEditor(context)
+              : InkWell(
+            key: const ValueKey('offer-amount'),
+            onTap: enabled ? _startEditingFare : null,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -22350,32 +22525,82 @@ class _RadarPulseState extends State<_RadarPulse>
   }
 }
 
-class _SearchFareDialog extends StatefulWidget {
-  final num initialFare;
-  final String currency;
-  final num step;
-
-  const _SearchFareDialog({
-    required this.initialFare,
-    required this.currency,
-    required this.step,
-  });
-
-  @override
-  State<_SearchFareDialog> createState() => _SearchFareDialogState();
+/// Elección del pasajero al vencer la búsqueda: `continue`, `raise` (con la
+/// oferta nueva) o `cancel`.
+class _SearchRenewalChoice {
+  final String action;
+  final num? fare;
+  const _SearchRenewalChoice(this.action, [this.fare]);
 }
 
-class _SearchFareDialogState extends State<_SearchFareDialog> {
-  // La oferta confirmada al abrir el panel es el piso: no se puede bajar de ella.
-  late num offer = widget.initialFare;
-  late final num step = widget.step;
+/// Datos de la decisión «¿Seguimos buscando?» que se dibuja en la tarjeta de
+/// búsqueda (reemplaza a los dos diálogos anteriores).
+class _SearchRenewalPrompt {
+  final String rideId;
+  final num currentFare;
+  final String currency;
+  final num step;
+  final bool isParcel;
+  final DateTime expiresAt;
+  final ValueChanged<_SearchRenewalChoice> onChoice;
+
+  const _SearchRenewalPrompt({
+    required this.rideId,
+    required this.currentFare,
+    required this.currency,
+    required this.step,
+    required this.isParcel,
+    required this.expiresAt,
+    required this.onChoice,
+  });
+}
+
+class _SearchRenewalInline extends StatefulWidget {
+  final _SearchRenewalPrompt prompt;
+
+  const _SearchRenewalInline({super.key, required this.prompt});
+
+  @override
+  State<_SearchRenewalInline> createState() => _SearchRenewalInlineState();
+}
+
+class _SearchRenewalInlineState extends State<_SearchRenewalInline> {
+  Timer? timer;
+  int remaining = 30;
+  // La oferta confirmada al vencer la búsqueda es el piso: no se puede bajar de ella.
+  late num offer = widget.prompt.currentFare;
   String? message;
 
-  bool get _canDecrease => offer - step >= widget.initialFare;
+  num get _step => widget.prompt.step;
+  bool get _raised => offer > widget.prompt.currentFare;
+  bool get _canDecrease => offer - _step >= widget.prompt.currentFare;
+
+  @override
+  void initState() {
+    super.initState();
+    remaining = _secondsLeft();
+    timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final next = _secondsLeft();
+      if (next != remaining) setState(() => remaining = next);
+    });
+  }
+
+  int _secondsLeft() => widget.prompt.expiresAt
+      .difference(DateTime.now().toUtc())
+      .inSeconds
+      .clamp(0, 30)
+      .toInt();
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
 
   void _change(num delta) {
     final next = offer + delta;
-    if (next < widget.initialFare) {
+    if (next < widget.prompt.currentFare) {
       setState(() => message = 'No puedes bajar de la oferta confirmada.');
       return;
     }
@@ -22387,228 +22612,154 @@ class _SearchFareDialogState extends State<_SearchFareDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return AlertDialog(
-      title: const Text('Ajusta tu oferta'),
-      content: Column(
+    final prompt = widget.prompt;
+    return Container(
+      key: const ValueKey('search-renewal-inline'),
+      padding: const EdgeInsets.all(ExpressSpace.lg),
+      decoration: BoxDecoration(
+        color: ExpressColors.tile,
+        borderRadius: BorderRadius.circular(ExpressRadii.sheet),
+      ),
+      child: Column(
         mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          const Text(
+            '¿Seguimos buscando?',
+            style: TextStyle(
+              color: ExpressColors.text,
+              fontSize: 20,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Seguimos buscando un conductor para tu '
+            '${widget.prompt.isParcel ? 'envío' : 'viaje'}. '
+            'Puedes ampliar la búsqueda por 3 minutos, mejorar tu oferta '
+            'o cancelar.',
+            style: const TextStyle(
+              color: ExpressColors.textSoft,
+              fontSize: 13,
+              height: 1.35,
+            ),
+          ),
+          const SizedBox(height: 12),
           Row(
             children: [
               IconButton.filledTonal(
+                key: const ValueKey('renewal-offer-down'),
                 tooltip: 'Bajar',
-                onPressed: _canDecrease ? () => _change(-step) : null,
+                onPressed: _canDecrease ? () => _change(-_step) : null,
                 icon: const Icon(Icons.remove_rounded),
               ),
               Expanded(
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    _rideMoney(offer, widget.currency),
-                    style: TextStyle(
-                      fontSize: 28,
-                      fontWeight: FontWeight.w900,
-                      color: scheme.onSurface,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Tu oferta',
+                      style: TextStyle(
+                        color: ExpressColors.textSoft,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                      ),
                     ),
-                  ),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        _rideMoney(offer, prompt.currency),
+                        key: const ValueKey('renewal-offer-amount'),
+                        style: const TextStyle(
+                          color: ExpressColors.text,
+                          fontSize: 28,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
               IconButton.filledTonal(
+                key: const ValueKey('renewal-offer-up'),
                 tooltip: 'Subir',
-                onPressed: () => _change(step),
+                onPressed: () => _change(_step),
                 icon: const Icon(Icons.add_rounded),
               ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(
-            'Cada ajuste es ${_rideMoney(step, widget.currency)}.',
-            style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
-          ),
-          if (message != null) ...[
-            const SizedBox(height: 8),
-            Text(
-              message!,
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              message ?? 'Cada ajuste es ${_rideMoney(_step, prompt.currency)}.',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 13, color: scheme.error),
-            ),
-          ],
-        ],
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Volver'),
-        ),
-        FilledButton(
-          onPressed: offer > widget.initialFare
-              ? () => Navigator.pop(context, offer)
-              : null,
-          child: const Text('Buscar 3 min más'),
-        ),
-      ],
-    );
-  }
-}
-
-class _SearchRoundDecisionDialog extends StatefulWidget {
-  final double currentFare;
-  final String currency;
-  final bool isParcel;
-
-  const _SearchRoundDecisionDialog({
-    required this.currentFare,
-    required this.currency,
-    this.isParcel = false,
-  });
-
-  @override
-  State<_SearchRoundDecisionDialog> createState() =>
-      _SearchRoundDecisionDialogState();
-}
-
-class _SearchRoundDecisionDialogState
-    extends State<_SearchRoundDecisionDialog> {
-  Timer? timer;
-  int remaining = 30;
-  late final DateTime expiresAt;
-
-  @override
-  void initState() {
-    super.initState();
-    expiresAt = DateTime.now().toUtc().add(const Duration(seconds: 30));
-    timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      final next = expiresAt
-          .difference(DateTime.now().toUtc())
-          .inSeconds
-          .clamp(0, 30)
-          .toInt();
-      if (next <= 0) {
-        timer?.cancel();
-        Navigator.pop(context, 'cancel');
-        return;
-      }
-      if (next != remaining) {
-        setState(() => remaining = next);
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return ExpressJourneyDialog(
-      icon: Icons.radar_rounded,
-      title: '¿Seguimos buscando?',
-      subtitle: 'Seguimos buscando un conductor para tu '
-          '${widget.isParcel ? 'envío' : 'viaje'}. '
-          'Puedes ampliar la búsqueda por 3 minutos, mejorar tu oferta '
-          'o cancelar.',
-      content: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-            decoration: BoxDecoration(
-              color: const Color(0xFF0B57D0).withValues(alpha: .08),
-              borderRadius: BorderRadius.circular(18),
-              border: Border.all(
-                color: const Color(0xFF0B57D0).withValues(alpha: .16),
+              style: TextStyle(
+                fontSize: 12,
+                color: message == null
+                    ? ExpressColors.textSoft
+                    : ExpressColors.danger,
               ),
             ),
-            child: Column(
-              children: [
-                Text(
-                  'TU OFERTA ACTUAL',
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: .8,
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 3),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(
-                    _rideMoney(widget.currentFare, widget.currency),
-                    style: TextStyle(
-                      fontSize: 30,
-                      fontWeight: FontWeight.w900,
-                      color: scheme.onSurface,
-                    ),
-                  ),
-                ),
-              ],
-            ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 10),
           Row(
             children: [
-              Icon(Icons.timer_outlined, color: scheme.onSurfaceVariant, size: 18),
+              const Icon(Icons.timer_outlined,
+                  color: ExpressColors.textSoft, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Se cancelará automáticamente en $remaining s',
-                  style: TextStyle(
-                    color: scheme.onSurfaceVariant,
+                  style: const TextStyle(
+                    color: ExpressColors.textSoft,
                     fontSize: 12.5,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           ClipRRect(
             borderRadius: BorderRadius.circular(99),
             child: LinearProgressIndicator(
               value: remaining / 30,
-              minHeight: 5,
+              minHeight: 4,
             ),
+          ),
+          const SizedBox(height: 12),
+          FilledButton.icon(
+            key: const ValueKey('renewal-continue'),
+            onPressed: () => prompt.onChoice(
+              _raised
+                  ? _SearchRenewalChoice('raise', offer)
+                  : const _SearchRenewalChoice('continue'),
+            ),
+            icon: const Icon(Icons.search_rounded),
+            label: Text(
+              _raised
+                  ? 'Seguir buscando 3 min · ${_rideMoney(offer, prompt.currency)}'
+                  : 'Seguir buscando 3 min',
+            ),
+            style: FilledButton.styleFrom(
+              backgroundColor: ExpressColors.blue,
+              foregroundColor: Colors.white,
+              minimumSize: const Size.fromHeight(50),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(ExpressRadii.button),
+              ),
+            ),
+          ),
+          TextButton(
+            key: const ValueKey('renewal-cancel'),
+            onPressed: () =>
+                prompt.onChoice(const _SearchRenewalChoice('cancel')),
+            child: const Text('Cancelar búsqueda'),
           ),
         ],
       ),
-      actions: [
-        FilledButton.icon(
-          onPressed: () => Navigator.pop(context, 'continue'),
-          icon: const Icon(Icons.search_rounded),
-          label: const Text('Seguir buscando 3 min'),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(50),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-          ),
-        ),
-        OutlinedButton.icon(
-          onPressed: () => Navigator.pop(context, 'raise'),
-          icon: const Icon(Icons.trending_up_rounded),
-          label: const Text('Subir mi oferta'),
-          style: OutlinedButton.styleFrom(
-            minimumSize: const Size.fromHeight(48),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-          ),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, 'cancel'),
-          child: const Text('Cancelar búsqueda'),
-        ),
-      ],
     );
-
   }
 }
-
 
 class _PassengerSearchStatusCard extends StatefulWidget {
   final Map<String, dynamic> ride;

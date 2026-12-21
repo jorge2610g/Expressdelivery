@@ -23,7 +23,7 @@ void main() {
     final start = home.indexOf('void _applySavedPlace');
     final body = home.substring(start, start + 900);
     expect(body, contains('routeConfirmed = false'));
-    expect(body, contains('_fitRoute()'));
+    expect(body, contains('_fitRouteAndConfirm()'));
   });
 
   test('el menú de lugares guardados sigue siendo solo de gestión', () {
