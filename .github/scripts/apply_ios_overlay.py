@@ -50,6 +50,11 @@ INFO_VALUES = {
     "NSPhotoLibraryUsageDescription": (
         "Express usa tus fotos para subir documentos e imagen de perfil."
     ),
+    # Botón «Descargar» del QR de pago: guarda la imagen en Fotos.
+    "NSPhotoLibraryAddUsageDescription": (
+        "Express guarda en tus fotos el QR de pago del conductor cuando "
+        "tocas «Descargar»."
+    ),
 }
 BACKGROUND_MODES = ["remote-notification"]
 PERMISSION_DEFINITIONS = [
