@@ -203,22 +203,35 @@ En la app hoy: el buscador de `location_picker.dart` y `_HomeDestinationSearch`.
   - si falta uno, pasa el foco al campo que falta;
   - si se vino desde un viaje en curso, vuelve a ese viaje.
 
-### 4.4 Punto de partida (hasta 200 m) (captura `04-punto-partida`)
+### 4.4 Punto de partida: puntos fijos de recogida, hasta 200 m (capturas `04` a `04c`)
 
 En la app hoy: `PickupConfirmationPage` (`lib/location_picker.dart`).
 
-- Mapa con un círculo punteado azul de **200 m** alrededor de tu ubicación y el punto azul de tu ubicación.
-- Al tocar el mapa, el marcador se mueve.
-  - Si sale de los 200 m, queda en el borde y aparece arriba el aviso azul oscuro `#0B3E91`: «Puedes mover el punto hasta 200 m de tu ubicación.»
-  - Una línea azul punteada une tu ubicación con el punto.
-- Marcador azul de marca con una etiqueta azul oscuro `#0B3E91`: **«Inicio de viaje en {calle}»**.
-- Botón «volver», que vuelve a 2, y botón «Mi ubicación», que pone el punto otra vez en tu ubicación.
+**Regla (propietario, 2026-12-21): el punto de partida nunca puede quedar dentro de un edificio.** Solo se puede elegir uno de los puntos fijos sobre la calle.
+
+- Cada cuadra tiene **8 puntos**: sus 4 esquinas y la mitad de cada uno de sus 4 lados. Dos cuadras vecinas comparten los puntos de la calle que las separa.
+- Se muestran como círculos blancos con borde azul, solo los que están a 200 m o menos de tu ubicación (círculo punteado).
+- El marcador queda fijo en el centro y **se arrastra el mapa**. Al soltar, el mapa salta solo al punto más cercano. También se puede tocar un punto. No hay forma de confirmar un lugar que no sea un punto.
+- Al entrar ya viene elegido el punto más cercano a tu ubicación.
+- Si sueltas fuera de los 200 m, salta al punto permitido más cercano y aparece arriba el aviso azul oscuro `#0B3E91`: «Puedes mover el punto hasta 200 m de tu ubicación.»
+- Una línea azul punteada une tu ubicación con el punto.
+- Marcador azul de marca con una etiqueta azul oscuro `#0B3E91`: **«Inicio de viaje · Esquina»** o **«Inicio de viaje · Mitad de cuadra»**. Se oculta mientras arrastras.
+- Botón «volver», que vuelve a 2, y botón «Mi ubicación», que elige otra vez el punto más cercano a ti.
 - Hoja inferior:
-  - Título centrado **«Confirma el punto de partida»** (17 px, peso 700) con una lupa a la derecha, que abre 3 para cambiar el origen.
+  - Título centrado **«Confirma el punto de partida»** (17 px, peso 700) con una lupa a la derecha, que abre 3 para cambiar el origen. Debajo, «El conductor te espera en la calle» (13 px, gris).
   - Caja con borde `#E5E7EB` y radio 10:
-    - arriba, la calle (15 px);
-    - abajo, «Tu ubicación actual» o «Cerca de {tu ubicación}» (12 px).
+    - arriba, el lugar (15 px): «{calle} con {calle}» en una esquina o «{calle}, entre {calle} y {calle}» a mitad de cuadra;
+    - abajo, «Esquina · a N m de ti» o «Mitad de cuadra · a N m de ti» (12 px).
   - Botón azul de marca de 56 px: **«Confirma el inicio de viaje»**. Lleva a 5.
+
+**Para pasarlo a la app:**
+
+- La app ya tiene un comienzo: `lib/street_corners.dart` (`StreetCorners`) y `_snapPickupToCorner`, que pega el punto a la esquina más cercana. Hoy **no hace nada**, porque depende de `ExpressMapProvider.osmEnabled`, que está en `false`, y aun encendido solo usa esquinas, a 70 m como máximo.
+- **Las calles salen de Mapbox**, el único proveedor de mapas de la app. No usar OpenStreetMap, Overpass, Nominatim ni OSRM: están apagados por orden del propietario y no se encienden para esto. `StreetCorners.around` consulta Overpass, así que esa parte se reemplaza; el cálculo de cruces sirve de base.
+- Los puntos son los cruces y la mitad de cada tramo entre cruces. Antes de programar hay que confirmar en los términos de Mapbox si se pueden guardar en nuestra base de datos o si se calculan en el momento con su mapa.
+- Quedan fuera los pasajes peatonales y las autopistas. En cuadras muy cortas, de menos de unos 60 m, no hace falta el punto del medio.
+- Si no hay puntos cerca (zona sin calles registradas), queda pendiente qué hacer (D11).
+- El servidor debe comprobar que el origen del viaje sea un punto válido, no solo la app.
 
 ### 4.5 Tu ruta y pedir (capturas `05-…` a `05i-…`)
 
@@ -485,7 +498,7 @@ En la app hoy: `_ScheduledRideCard` y `_ReservedScheduledRideCard` (≈ líneas 
 
 ### 4.13 Perfil (captura `13-perfil`): contenido igual que la app, con la paleta única
 
-En la app hoy: `ExpressProfileHubPage` (`lib/express_account_pages.dart`, ≈ línea 2945). Se mantiene **todo el contenido y el orden de hoy** (inventario abajo); lo único que cambia son los colores, que pasan a la paleta única (2026-12-21): texto `#111827`, gris `#4B5563`, bordes `#E5E7EB`, fondo blanco, «Cerrar sesión» en rojo `#D92D20` y el chip de WhatsApp verificado en verde `#16A34A` sobre `#ECFDF3` (sin verificar: se mantiene el ámbar de hoy, porque es un aviso). Qué opciones se quitan o mueven sigue pendiente (D8).
+En la app hoy: `ExpressProfileHubPage` (`lib/express_account_pages.dart`, ≈ línea 2945). Se mantiene **el contenido y el orden de hoy** (inventario abajo), salvo «Mis pedidos de comida y súper», que se quitó; además cambian los colores, que pasan a la paleta única (2026-12-21): texto `#111827`, gris `#4B5563`, bordes `#E5E7EB`, fondo blanco, «Cerrar sesión» en rojo `#D92D20` y el chip de WhatsApp verificado en verde `#16A34A` sobre `#ECFDF3` (sin verificar: se mantiene el ámbar de hoy, porque es un aviso). Qué opciones se quitan o mueven sigue pendiente (D8).
 
 Inventario (pasajero), de arriba hacia abajo:
 
@@ -495,7 +508,7 @@ Inventario (pasajero), de arriba hacia abajo:
 4. Nombre (21 px, peso 900; «Usuario Express» si no tiene) y correo (gris).
 5. Chip «WhatsApp verificado» (verde `#1B8A4B`) o «WhatsApp sin verificar · toca para verificar» (ámbar `#B26A00`).
 6. Tres datos: **Viajes** (completados), **Calificación** (pasajero «—»; conductor su nota) y **Miembro desde** (año).
-7. **Cuenta**: Editar perfil · Métodos de pago · Mi billetera · Lugares guardados · Mis pedidos de comida y súper · Historial de viajes. Solo conductor: Mis servicios autorizados · Plan/Suscripción · Mi nivel · Campeonato Express (si hay campeonato); sin Lugares guardados ni pedidos.
+7. **Cuenta**: Editar perfil · Métodos de pago · Mi billetera · Lugares guardados · **Historial** (abre el historial único, 4.14). **Se quitó «Mis pedidos de comida y súper»** y «Historial de viajes» pasa a llamarse «Historial» (propietario, 2026-12-21); no quitarlo de la app hasta que el historial único incluya los pedidos. Solo conductor: Mis servicios autorizados · Plan/Suscripción · Mi nivel · Campeonato Express (si hay campeonato); sin Lugares guardados ni pedidos.
 8. **Soporte y seguridad**: Ayuda · Contactos de confianza · Privacidad y datos. Solo conductor: Mi QR de pago (Bolivia) · Vehículo y documentos.
 9. Caja final: «Conducir con Express» (el texto cambia según el estado de conductor: Cambiar de modo, Continuar registro de conductor, Solicitud de conductor en revisión, Revisar registro de conductor o Corregir documentos; en la web solo para cuentas de Prueba) y «Cerrar sesión» en rojo.
 10. «Versión 1.6.16 (205)» (con « · Preview» en cuentas de Prueba).
@@ -572,8 +585,9 @@ En la maqueta no abren nada los botones de pago y de revisión.
 - **D6 – Conductor Moto Express / Plus.** ¿El conductor elige al conectarse o en cada oferta?
 - **D7 – Nombre «Mototaxi».** La maqueta llama «Mototaxi» al servicio del pasajero (sin la fila Moto Plus). Para cambiarlo en la app hace falta una migración nueva para el nombre y cambiar los textos fijos.
 - **D8 – Perfil.** Qué se queda, qué se quita y qué cambia del inventario de 4.13 (los colores ya pasaron a la paleta única).
-- **D9 – Historial único.** ¿Se quita «Mis pedidos de comida y súper» del Perfil, ahora que los pedidos están en el Historial? ¿Hace falta algún filtro por estado (solo cancelados)?
+- **D9 – Historial único.** ¿Hace falta algún filtro por estado (solo cancelados)?
 - **D10 – Billetera.** Qué se queda, qué se quita y qué cambia del inventario de 4.15.
+- **D11 – Puntos de recogida.** Si no hay puntos registrados cerca, ¿se deja el punto libre o no se permite pedir? ¿El panel podrá agregar, mover o quitar puntos (terminal, hospital, mall)? ¿El destino también usa puntos fijos? Al ser un cambio grande, ¿lleva interruptor por zona?
 
 ## 6. Lista de verificación final (todas deben quedar ✅)
 
