@@ -57,6 +57,15 @@ flutter:
     - assets/map_markers/
     - assets/social/
     - assets/sounds/
+  fonts:
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter/Inter-Bold.ttf
+          weight: 700
 
 flutter_launcher_icons:
   android: true

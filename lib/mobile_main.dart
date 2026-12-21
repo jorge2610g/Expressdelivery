@@ -248,32 +248,25 @@ class _ExpressMobileAppState extends State<ExpressMobileApp> with WidgetsBinding
             TargetPlatform.linux: ExpressPageTransitionsBuilder(),
           },
         ),
-        inputDecorationTheme: InputDecorationTheme(
-          filled: true,
-          fillColor: ExpressColors.card,
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(ExpressRadii.control),
-            borderSide: const BorderSide(color: ExpressColors.border),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(ExpressRadii.control),
-            borderSide: const BorderSide(color: ExpressColors.border),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(ExpressRadii.control),
-            borderSide: const BorderSide(color: ExpressColors.blue, width: 1.5),
-          ),
-        ),
       ),
       darkTheme: ThemeData(
         useMaterial3: true,
         brightness: Brightness.dark,
-        colorScheme: ColorScheme.fromSeed(
-          seedColor: const Color(0xFF0B57D0),
+        fontFamily: 'Inter',
+        colorScheme: const ColorScheme(
           brightness: Brightness.dark,
-          surface: const Color(0xFF141414),
+          primary: Color(0xFF004AAD),
+          onPrimary: Colors.white,
+          secondary: Color(0xFF2A2A2C),
+          onSecondary: Color(0xFFF5F5F5),
+          surface: Color(0xFF000000),
+          onSurface: Color(0xFFF5F5F5),
+          surfaceContainerHighest: Color(0xFF1C1C1E),
+          outline: Color(0xFF2A2A2C),
+          error: Color(0xFFE5736D),
+          onError: Colors.white,
         ),
-        scaffoldBackgroundColor: const Color(0xFF101114),
+        scaffoldBackgroundColor: const Color(0xFF000000),
         pageTransitionsTheme: const PageTransitionsTheme(
           builders: {
             TargetPlatform.android: ExpressPageTransitionsBuilder(),
@@ -283,31 +276,114 @@ class _ExpressMobileAppState extends State<ExpressMobileApp> with WidgetsBinding
             TargetPlatform.linux: ExpressPageTransitionsBuilder(),
           },
         ),
-        canvasColor: const Color(0xFF141414),
-        cardColor: const Color(0xFF1B1B1B),
+        canvasColor: const Color(0xFF1C1C1E),
+        cardColor: const Color(0xFF1C1C1E),
+        dividerColor: const Color(0xFF2A2A2C),
+        iconTheme: const IconThemeData(size: 24, color: Color(0xFF7FB0F5)),
+        textTheme: const TextTheme(
+          headlineSmall: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: Color(0xFFF5F5F5)),
+          titleLarge: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFFF5F5F5)),
+          bodyLarge: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: Color(0xFFF5F5F5)),
+          bodyMedium: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: Color(0xFFF5F5F5)),
+          bodySmall: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFFA6A6A6)),
+        ),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF141414),
-          foregroundColor: Colors.white,
-          surfaceTintColor: Color(0xFF141414),
+          backgroundColor: Color(0xFF000000),
+          foregroundColor: Color(0xFFF5F5F5),
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          scrolledUnderElevation: 0,
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(64, 52),
+            backgroundColor: const Color(0xFF004AAD),
+            foregroundColor: Colors.white,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(ExpressRadii.button),
+            ),
+            textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+        ),
+        elevatedButtonTheme: ElevatedButtonThemeData(
+          style: ElevatedButton.styleFrom(
+            minimumSize: const Size(64, 52),
+            backgroundColor: const Color(0xFF004AAD),
+            foregroundColor: Colors.white,
+            elevation: 0,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(ExpressRadii.button),
+            ),
+            textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+        ),
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(
+            foregroundColor: const Color(0xFF7FB0F5),
+            textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w700),
+          ),
+        ),
+        cardTheme: CardThemeData(
+          color: const Color(0xFF1C1C1E),
+          surfaceTintColor: Colors.transparent,
+          shadowColor: Colors.transparent,
+          elevation: 0,
+          margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(ExpressRadii.tile),
+          ),
+        ),
+        dialogTheme: DialogThemeData(
+          backgroundColor: const Color(0xFF1C1C1E),
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(ExpressRadii.sheet),
+          ),
+        ),
+        bottomSheetTheme: const BottomSheetThemeData(
+          backgroundColor: Color(0xFF1C1C1E),
+          surfaceTintColor: Colors.transparent,
+          showDragHandle: true,
+          shape: RoundedRectangleBorder(
+            borderRadius:
+                BorderRadius.vertical(top: Radius.circular(ExpressRadii.sheet)),
+          ),
+        ),
+        chipTheme: ChipThemeData(
+          backgroundColor: const Color(0xFF2A2A2C),
+          selectedColor: const Color(0xFF004AAD),
+          side: BorderSide.none,
+          labelStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFFF5F5F5)),
+          secondaryLabelStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w500, color: Colors.white),
+          shape: const StadiumBorder(),
+        ),
+        navigationBarTheme: NavigationBarThemeData(
+          backgroundColor: const Color(0xFF000000),
+          surfaceTintColor: Colors.transparent,
+          indicatorColor: Colors.transparent,
+          iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+                size: 24,
+                color: states.contains(WidgetState.selected)
+                    ? const Color(0xFF7FB0F5)
+                    : const Color(0xFFA6A6A6),
+              )),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: const Color(0xFF1E1E1E),
-          hintStyle: const TextStyle(color: Color(0xFF9CA3AF)),
+          fillColor: const Color(0xFF2A2A2C),
+          hintStyle: const TextStyle(color: Color(0xFFA6A6A6)),
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFF343434)),
+            borderRadius: BorderRadius.circular(ExpressRadii.button),
+            borderSide: BorderSide.none,
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: Color(0xFF343434)),
+            borderRadius: BorderRadius.circular(ExpressRadii.button),
+            borderSide: BorderSide.none,
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(
-              color: Color(0xFF0B57D0),
-              width: 1.5,
-            ),
+            borderRadius: BorderRadius.circular(ExpressRadii.button),
+            borderSide: BorderSide.none,
           ),
         ),
       ),
