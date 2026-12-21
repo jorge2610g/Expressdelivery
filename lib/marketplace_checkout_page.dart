@@ -105,7 +105,20 @@ class _MarketplaceCheckoutPageState extends State<MarketplaceCheckoutPage> {
   @override
   void initState() {
     super.initState();
+    unawaited(_loadRealQrTestSwitch());
     unawaited(_bootstrap());
+  }
+
+  /// Prueba real de Veripagos (1 Bs) para cuentas de Prueba en Iquique.
+  bool realQrTest = false;
+
+  Future<void> _loadRealQrTestSwitch() async {
+    if (!ExpressRuntimeChannel.previewMode) return;
+    final on = await widget.service.marketplaceVeripagosRealTestEnabled(
+      zoneId: widget.merchant['zone_id']?.toString(),
+    );
+    if (!mounted || !on) return;
+    setState(() => realQrTest = true);
   }
 
   @override
@@ -392,6 +405,9 @@ class _MarketplaceCheckoutPageState extends State<MarketplaceCheckoutPage> {
         'CLP';
     final bolivianQr = currency.toUpperCase() == 'BOB';
     final previewQr = bolivianQr && ExpressRuntimeChannel.previewMode;
+    final realQr = !bolivianQr &&
+        realQrTest &&
+        ExpressRuntimeChannel.previewMode;
 
     return Scaffold(
       backgroundColor: const Color(0xFFF6F8FC),
@@ -607,16 +623,20 @@ class _MarketplaceCheckoutPageState extends State<MarketplaceCheckoutPage> {
                         children: [
                           _paymentTile(
                             value: 'transfer',
-                            icon: bolivianQr
+                            icon: bolivianQr || realQr
                                 ? Icons.qr_code_2_rounded
                                 : Icons.account_balance_rounded,
                             title: previewQr
                                 ? 'QR de demostración'
+                                : realQr
+                                    ? 'QR Veripagos (prueba real 1 Bs)'
                                 : bolivianQr
                                     ? 'QR Global'
                                     : 'Transferencia',
                             subtitle: previewQr
                                 ? 'Pago de demostración. No se hará ningún cobro real.'
+                                : realQr
+                                    ? 'Prueba real: este QR cobra 1 Bs con Veripagos.'
                                 : bolivianQr
                                     ? 'Paga con QR Global de VeriPagos.'
                                     : 'El comercio confirma tu comprobante dentro del pedido.',

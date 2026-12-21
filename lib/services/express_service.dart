@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import '../driver_accept_entry_policy.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -125,6 +126,24 @@ class ExpressService {
     return row is Map
         ? Map<String, dynamic>.from(row)
         : <String, dynamic>{};
+  }
+
+  /// Interruptor por alcance `marketplace_veripagos_real_test_enabled`: en Prueba, en
+  /// Iquique, el pago por transferencia se convierte en un QR real de Veripagos por 1 Bs.
+  /// Si no se puede leer, se asume apagado.
+  Future<bool> marketplaceVeripagosRealTestEnabled({String? zoneId}) async {
+    try {
+      final on = await supabase.rpc(
+        'feature_switch_enabled_v1',
+        params: {
+          'p_key': 'marketplace_veripagos_real_test_enabled',
+          if (zoneId != null && zoneId.isNotEmpty) 'p_zone': zoneId,
+        },
+      );
+      return on == true;
+    } catch (_) {
+      return false;
+    }
   }
 
   Future<Map<String, dynamic>> marketplaceQuote({
@@ -399,6 +418,7 @@ class ExpressService {
     num? promoPrice,
     DateTime? promoStart,
     DateTime? promoEnd,
+    String? promoLabel,
   }) async {
     final row = await supabase.rpc('marketplace_product_editor_save', params: {
       'p_merchant_id': merchantId,
@@ -413,6 +433,8 @@ class ExpressService {
       'p_promo_price': promoPrice,
       'p_promo_start_at': promoStart?.toUtc().toIso8601String(),
       'p_promo_end_at': promoEnd?.toUtc().toIso8601String(),
+      // Vacío quita la etiqueta; null (no enviado) la deja como está.
+      if (promoLabel != null) 'p_promo_label': promoLabel,
       'p_channel': runtimeChannel,
     });
     return _asRpcMap(row);
@@ -626,6 +648,53 @@ class ExpressService {
     } catch (_) {
       return <String, dynamic>{'applies': false};
     }
+  }
+
+  /// Estado de «el local libera el pedido» para el local o el repartidor
+  /// asignado. Falla en abierto: ante cualquier error devuelve `applies: false`
+  /// (interruptor apagado o migración aún sin aplicar).
+  Future<Map<String, dynamic>> marketplaceOrderReleaseState(
+      String orderId) async {
+    try {
+      final row = await supabase.rpc(
+        'marketplace_order_release_state_v1',
+        params: {'p_order_id': orderId},
+      );
+      return row is Map
+          ? Map<String, dynamic>.from(row)
+          : <String, dynamic>{'applies': false};
+    } catch (_) {
+      return <String, dynamic>{'applies': false};
+    }
+  }
+
+  /// El local libera el pedido. [mode]: `paid_driver` (ya pagó el envío) o
+  /// `cash` (el cliente paga en efectivo / liberar un pedido en efectivo).
+  Future<Map<String, dynamic>> marketplaceMerchantReleaseOrder({
+    required String orderId,
+    required String mode,
+  }) async {
+    final row = await supabase.rpc(
+      'marketplace_merchant_release_order_v1',
+      params: {'p_order_id': orderId, 'p_mode': mode},
+    );
+    return row is Map
+        ? Map<String, dynamic>.from(row)
+        : <String, dynamic>{};
+  }
+
+  /// Cambia el pago del pedido antes del retiro: `cash` o `transfer`.
+  Future<Map<String, dynamic>> marketplaceMerchantChangePayment({
+    required String orderId,
+    required String method,
+  }) async {
+    final row = await supabase.rpc(
+      'marketplace_merchant_change_payment_v1',
+      params: {'p_order_id': orderId, 'p_method': method},
+    );
+    return row is Map
+        ? Map<String, dynamic>.from(row)
+        : <String, dynamic>{};
   }
 
   Future<Map<String, dynamic>> marketplaceDriverSettlementCheck({
@@ -1430,6 +1499,16 @@ class ExpressService {
     }).eq('id', userId);
     _myUserMemory = null;
     _myUserMemoryAt = null;
+    await markModeChosen();
+  }
+
+  /// Marca que la persona ya eligió modo. Nunca bloquea: si falla, sigue.
+  Future<void> markModeChosen() async {
+    try {
+      await supabase.rpc('mark_mode_chosen_v1');
+      _myUserMemory = null;
+      _myUserMemoryAt = null;
+    } catch (_) {}
   }
 
   Future<Map<String, dynamic>?> myDriverProfile({
@@ -2272,6 +2351,30 @@ class ExpressService {
     return result;
   }
 
+  /// Trae un viaje recién creado con la misma forma que `myTrips` (mismo RPC,
+  /// con `ride_requests` incrustado). Es el más reciente, así que basta una
+  /// ventana corta. El límite es 12 (>10) a propósito: evita la resolución de
+  /// direcciones por geocodificación, que la pantalla hidrata después.
+  /// Devuelve null si aún no aparece; los errores se propagan al llamador.
+  Future<Map<String, dynamic>?> findMyTrip({
+    String? tripId,
+    String? rideRequestId,
+  }) async {
+    if ((tripId == null || tripId.isEmpty) &&
+        (rideRequestId == null || rideRequestId.isEmpty)) {
+      return null;
+    }
+    final trips = await myTrips(limit: 12);
+    for (final trip in trips) {
+      final matches = tripId != null && tripId.isNotEmpty
+          ? trip['id']?.toString() == tripId
+          : trip['ride_request_id']?.toString() == rideRequestId;
+      // Mismo criterio que `_load`: viaje del conductor y aún abierto.
+      if (matches && isActiveTripForDriver(trip, userId)) return trip;
+    }
+    return null;
+  }
+
   Future<void> advanceTrip(String tripId, String status) async {
     await supabase.rpc('advance_trip_v2', params: {
       'p_trip_id': tripId,
@@ -2503,6 +2606,19 @@ class ExpressService {
         .whereType<Map>()
         .map((row) => Map<String, dynamic>.from(row))
         .toList();
+    // Pedido de restaurante a precio fijo uno a uno: el servidor solo lo entrega
+    // al repartidor de turno; el plazo de su turno viene aparte.
+    if (list.any((d) => d['dispatch_style'] == 'sequential')) {
+      final turns = await myDeliveryFixedAttempts();
+      for (final d in list) {
+        if (d['dispatch_style'] != 'sequential') continue;
+        d['fixed_attempt_expires_at'] = turns[d['id'].toString()];
+      }
+      // Sin turno vigente no se muestra (fallo de red o turno recién vencido).
+      list.removeWhere((d) =>
+          d['dispatch_style'] == 'sequential' &&
+          d['fixed_attempt_expires_at'] == null);
+    }
     // Datos del local y del pedido para las ofertas de restaurante (no bloquea si falla).
     final orderIds = list
         .where((d) => d['marketplace_order_id'] != null)
@@ -2520,6 +2636,31 @@ class ExpressService {
       }
     }
     return list;
+  }
+
+  /// Turnos vigentes del repartidor en pedidos de restaurante uno a uno:
+  /// id de la entrega -> fin del turno (ISO-8601). Vacío si falla.
+  Future<Map<String, String>> myDeliveryFixedAttempts() async {
+    try {
+      final rows = await supabase.rpc('my_delivery_fixed_attempts_v1',
+          params: {'p_channel': runtimeChannel});
+      if (rows is! List) return const {};
+      return {
+        for (final r in rows.whereType<Map>())
+          if (r['delivery_request_id'] != null && r['expires_at'] != null)
+            r['delivery_request_id'].toString(): r['expires_at'].toString(),
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
+
+  /// El repartidor rechaza su turno: el pedido pasa al siguiente en el acto.
+  Future<void> declineDeliveryFixedDispatch(String deliveryId) async {
+    await supabase.rpc('driver_decline_delivery_fixed_dispatch_v1', params: {
+      'p_delivery_id': deliveryId,
+      'p_channel': runtimeChannel,
+    });
   }
 
   /// Local, productos y montos de pedidos de restaurante, por id de entrega.
@@ -3637,6 +3778,40 @@ class ExpressService {
         : <String, dynamic>{};
   }
 
+  /// Inicio propio de un servicio (`restaurants`, `markets`): banners,
+  /// categorías con foto, secciones, locales y productos de ese servicio.
+  Future<Map<String, dynamic>> marketplaceServiceHomeV1({
+    required String categoryKey,
+    String? zoneId,
+  }) async {
+    final row = await supabase.rpc(
+      'marketplace_service_home_v1',
+      params: {
+        'p_category_key': categoryKey,
+        'p_channel': runtimeChannel,
+        'p_zone_id': zoneId,
+      },
+    );
+    final result = row is Map
+        ? Map<String, dynamic>.from(row)
+        : <String, dynamic>{};
+    final resolvedZone = result['zone_id']?.toString() ?? zoneId;
+    if (result['enabled'] == true && resolvedZone != null) {
+      try {
+        final extras = await supabase.rpc(
+          'marketplace_delivery_extras_v2',
+          params: {'p_zone_id': resolvedZone, 'p_channel': runtimeChannel},
+        );
+        if (extras is Map) {
+          result['preference_tags'] = extras['preference_tags'];
+        }
+      } catch (_) {
+        // Sin preferencias: las secciones «preferences» quedan vacías.
+      }
+    }
+    return result;
+  }
+
   Future<Map<String, dynamic>> marketplaceMerchantDetailV2(
     String merchantId,
   ) async {
@@ -3832,6 +4007,26 @@ class ExpressService {
     final row = await supabase.rpc(
       'marketplace_issue_order_code',
       params: {'p_order_id': orderId, 'p_kind': kind},
+    );
+    return row is Map
+        ? Map<String, dynamic>.from(row)
+        : <String, dynamic>{};
+  }
+
+  /// El repartidor entrega el pedido de restaurante con el código del cliente.
+  /// Devuelve `ok: true` si quedó entregado, o `ok: false` y `reason`
+  /// (`wrong_code`, `no_code`, `too_many`) sin entregar.
+  Future<Map<String, dynamic>> marketplaceDriverDeliverWithCode({
+    required String deliveryId,
+    required String code,
+  }) async {
+    final row = await supabase.rpc(
+      'marketplace_driver_deliver_with_code_v1',
+      params: {
+        'p_delivery_id': deliveryId,
+        'p_code': code,
+        'p_channel': runtimeChannel,
+      },
     );
     return row is Map
         ? Map<String, dynamic>.from(row)

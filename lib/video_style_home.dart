@@ -1,4 +1,5 @@
 import 'coupon_payment_policy.dart';
+import 'tracked_market_order.dart';
 import 'driver_offer_wait_policy.dart';
 import 'driver_refresh.dart';
 import 'document_review_service.dart';
@@ -13,6 +14,7 @@ import 'trip_photo_viewer.dart';
 import 'driver_tutorials_page.dart';
 import 'driver_backup_policy.dart';
 import 'driver_navigation.dart';
+import 'driver_nav_target.dart';
 import 'driver_navigation_core.dart' show NavRoute, routeAhead;
 import 'driver_navigation_tour.dart';
 import 'driver_floating_offers.dart';
@@ -26,7 +28,7 @@ import 'dart:math' as math;
 import 'dart:ui' as dui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart' show Geolocator, Position;
 import 'package:image_picker/image_picker.dart';
@@ -75,6 +77,8 @@ import 'map_visible_camera.dart';
 import 'map_vehicle_marker.dart';
 import 'device_compass.dart';
 import 'map_vehicle_heading.dart';
+import 'driver_heading_camera.dart';
+import 'market_delivery_code_dialog.dart';
 import 'passenger_trip_guard.dart';
 import 'passenger_trip_actions.dart';
 import 'ride_offer_error_messages.dart';
@@ -96,6 +100,9 @@ import 'trip_contact_options.dart';
 import 'queued_trip_ui.dart';
 import 'trip_payment_qr.dart';
 import 'rain_notice.dart';
+import 'driver_accept_entry_policy.dart';
+import 'widgets/express_active_card.dart';
+import 'widgets/express_trip_card.dart';
 import 'marketplace_settlement_cards.dart';
 
 // Official Flutter panels reused by the public, backend-free presentation.
@@ -1186,6 +1193,11 @@ class PassengerMapHome extends StatefulWidget {
   final ValueChanged<bool>? onFlowStateChanged;
   final ValueChanged<bool>? onTripNavigationLockChanged;
 
+  /// Botón extra arriba a la derecha (p. ej. «Mi cuenta» de la barra de
+  /// servicios). Nunca se superpone al banner superior: si hay banner va
+  /// debajo de él, alineado a la derecha.
+  final Widget? topRightAction;
+
   const PassengerMapHome({
     super.key,
     required this.service,
@@ -1214,6 +1226,7 @@ class PassengerMapHome extends StatefulWidget {
     required this.onSafety,
     this.onFlowStateChanged,
     this.onTripNavigationLockChanged,
+    this.topRightAction,
   });
 
   @override
@@ -1271,6 +1284,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   PickedLocation? destination;
   String serviceType = 'ride';
   bool parcelAvailable = false;
+  // Posición inicial conocida al construir (aterrizaje), para no arrancar en
+  // expressFallback y saltar después.
+  LatLng? _bootCenter;
   String? parcelKind;
   final parcelSenderName = TextEditingController();
   final parcelSenderPhone = TextEditingController();
@@ -1538,6 +1554,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
   @override
   void initState() {
+    ExpressMapProvider.vectorMapEnabled.addListener(_onMapStyleChanged);
+    ExpressMapProvider.vectorMapFailed.addListener(_onMapStyleChanged);
     ExpressConnectivityMonitor.instance.probe =
         () => _expressConnectivityProbe(widget.service);
     ExpressConnectivityMonitor.instance.addListener(_onConnectivityChanged);
@@ -1556,6 +1574,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     serviceType = widget.initialServiceType == 'delivery' ? 'delivery' : 'ride';
     final initialLat = widget.initialPickupLatitude;
     final initialLng = widget.initialPickupLongitude;
+    if (initialLat != null && initialLng != null &&
+        initialLat.isFinite && initialLng.isFinite) {
+      _bootCenter = LatLng(initialLat, initialLng);
+    }
     if (widget.initialPickupIsManual && initialLat != null &&
         initialLng != null && initialLat.isFinite && initialLng.isFinite) {
       pickup = PickedLocation(
@@ -1676,6 +1698,23 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   @override
   void didUpdateWidget(covariant PassengerMapHome oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // Viajes <-> Envíos ya no recrea el mapa: se cambia el modo aquí.
+    // Con una solicitud abierta, un viaje/envío en curso, ofertas o ruta
+    // confirmada se conserva el modo de esa solicitud: solo se cambia en
+    // estado inicial.
+    final hasRequest = routeConfirmed ||
+        creating ||
+        destination != null ||
+        cachedData?.openRide != null ||
+        cachedData?.activeTrip != null ||
+        cachedData?.activeDelivery != null;
+    if (!hasRequest &&
+        oldWidget.initialServiceType != widget.initialServiceType) {
+      _setServiceType(
+        widget.initialServiceType == 'delivery' ? 'delivery' : 'ride',
+        force: true,
+      );
+    }
     final nextZone = widget.initialZone;
     if (nextZone == null || nextZone.isEmpty) return;
 
@@ -1687,6 +1726,32 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     if (zoneResolvedByCoordinates) return;
 
     activeZone = Map<String, dynamic>.from(nextZone);
+  }
+
+  /// El fondo del mapa depende del interruptor vectorial y de su caída al
+  /// raster: se redibuja si cambian (sin recrear el mapa).
+  void _onMapStyleChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// Cambia entre viaje y envío sin recrear el mapa. Sin página nueva ni
+  /// recálculo de recogida o ruta: Taxi y Envíos usan el mismo motor.
+  void _setServiceType(String value, {bool force = false}) {
+    if (!force && value == 'delivery' && !parcelAvailable) return;
+    final changed = serviceType != value;
+    setState(() {
+      serviceType = value;
+      // Envíos y viajes tienen tarifas distintas: se vuelve a cotizar.
+      if (changed && routeConfirmed) {
+        fareManuallyEdited = false;
+        fareQuote = const <String, dynamic>{};
+        quoting = true;
+        ++fareQuoteEpoch;
+      }
+    });
+    if (changed && routeConfirmed) {
+      unawaited(_refreshFareQuote());
+    }
   }
 
   void _subscribeZoneServiceCatalog() {
@@ -2289,7 +2354,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       service: widget.service,
       openRide: mapOrNull(state['open_ride']),
       activeTrip: mapOrNull(state['active_trip']),
-      activeDelivery: mapOrNull(state['active_delivery']),
+      activeDelivery: passengerActiveDeliveryOrNull(state['active_delivery']),
       offers: activeOffers,
       saved: listOfMaps(state['saved']),
       counterpart: mapOrNull(state['counterpart']),
@@ -2450,7 +2515,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
       final openRide = mapOrNull(state['open_ride']);
       final activeTrip = mapOrNull(state['active_trip']);
-      final activeDelivery = mapOrNull(state['active_delivery']);
+      final activeDelivery = passengerActiveDeliveryOrNull(state['active_delivery']);
       final now = DateTime.now().toUtc();
 
       final activeOffers = listOfMaps(state['offers']).where((offer) {
@@ -3558,7 +3623,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           });
           if (shouldResetPickup) {
             passengerMapZoom = 14.6;
-            mapController.move(cachedPoint, passengerMapZoom);
+            final cam = mapController.camera;
+            final alreadyThere = (cam.center.latitude - cachedPoint.latitude)
+                        .abs() <
+                    0.0001 &&
+                (cam.center.longitude - cachedPoint.longitude).abs() < 0.0001 &&
+                (cam.zoom - passengerMapZoom).abs() < 0.01;
+            if (!alreadyThere) mapController.move(cachedPoint, passengerMapZoom);
           }
 
           // Even with an initialZone, resolve the currency/services once from
@@ -4495,7 +4566,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     final pendingRating = cachedData?.pendingRating;
     final rawOpenRide = mapOrNull(state['open_ride']);
     final rawActiveTrip = mapOrNull(state['active_trip']);
-    final rawActiveDelivery = mapOrNull(state['active_delivery']);
+    final rawActiveDelivery = passengerActiveDeliveryOrNull(state['active_delivery']);
 
     var openRide = rawOpenRide;
     var activeTrip = passengerFinishedTrips.visibleActiveTrip(rawActiveTrip);
@@ -6045,8 +6116,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       final state = await widget.service
           .passengerHomeState()
           .timeout(const Duration(seconds: 6));
-      final raw = state['active_delivery'];
-      return raw is Map && raw['id']?.toString() == deliveryId;
+      final raw = passengerActiveDeliveryOrNull(state['active_delivery']);
+      return raw != null && raw['id']?.toString() == deliveryId;
     } catch (_) {
       return true;
     }
@@ -6425,7 +6496,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
               if (!kIsWeb || ExpressRuntimeChannel.webDriverModeAllowed)
               ListTile(
                 leading: const Icon(Icons.swap_horiz_rounded),
-                title: const Text('Cambiar a modo Conductor'),
+                title: const Text('Cambiar de modo'),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   widget.onSwitchMode();
@@ -6446,6 +6517,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
   @override
   void dispose() {
+    ExpressMapProvider.vectorMapEnabled.removeListener(_onMapStyleChanged);
+    ExpressMapProvider.vectorMapFailed.removeListener(_onMapStyleChanged);
     homeFold.dispose();
     ExpressConnectivityMonitor.instance.removeListener(_onConnectivityChanged);
     benefitCoupon.dispose();
@@ -6700,25 +6773,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     routeConfirmed: routeConfirmed,
                     autoAcceptNearest: autoAcceptNearest,
                     onAutoAcceptNearest: _setAutoAcceptNearest,
-                    onType: (value) {
-                      // No new page, pickup or route recalculation: Taxi and
-                      // Envíos use the same route, fare and offer engine.
-                      if (value == 'delivery' && !parcelAvailable) return;
-                      final changed = serviceType != value;
-                      setState(() {
-                        serviceType = value;
-                        // Envíos y viajes tienen tarifas distintas: se vuelve a cotizar.
-                        if (changed && routeConfirmed) {
-                          fareManuallyEdited = false;
-                          fareQuote = const <String, dynamic>{};
-                          quoting = true;
-                          ++fareQuoteEpoch;
-                        }
-                      });
-                      if (changed && routeConfirmed) {
-                        unawaited(_refreshFareQuote());
-                      }
-                    },
+                    onType: _setServiceType,
                     onCategory: (value) {
                       if (category == value) return;
                       setState(() {
@@ -7408,10 +7463,19 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                   mapController: mapController,
                   options: MapOptions(
                     minZoom: 9,
+                    // Fondo del estilo mientras llegan las teselas: sin cuadrícula.
+                    backgroundColor: ExpressMapProvider.mapBackground(
+                        _riderHomeDark(context)),
+                    // Última posición conocida (aterrizaje) en vez de saltar
+                    // desde el punto por defecto.
                     initialCenter: pickup == null
-                        ? current ?? expressFallback
+                        ? current ?? _bootCenter ?? expressFallback
                         : LatLng(pickup!.latitude, pickup!.longitude),
-                    initialZoom: current == null && pickup == null ? 13 : 14.6,
+                    initialZoom: current == null &&
+                            pickup == null &&
+                            _bootCenter == null
+                        ? 13
+                        : 14.6,
                     // El selector de ubicaciones es otra pantalla.
                     // Durante un viaje el pasajero puede mover y acercar el mapa.
                     interactionOptions: InteractionOptions(
@@ -7609,7 +7673,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                                 position: current,
                                 margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
                               ),
-                              const Padding(
+                              // Solo en Viajes; se evalúa en cada build porque
+                              // el modo cambia sin recrear el State.
+                              if (serviceType == 'ride')
+                                const Padding(
                                   padding: EdgeInsets.fromLTRB(14, 0, 14, 8),
                                   child: _LoyaltyHomeBar(floating: true),
                                 ),
@@ -7858,6 +7925,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     ),
                   ),
                 ),
+              if (homeTopBanner && widget.topRightAction != null)
+                Positioned(
+                  top: _homeHasBanner
+                      ? _homeBannerBottom + 4
+                      : MediaQuery.paddingOf(context).top + 10,
+                  right: 14,
+                  child: widget.topRightAction!,
+                ),
               if (homeTopBanner && !_homeHasBanner)
                 Positioned(
                   top: 0,
@@ -7917,6 +7992,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                             : () => _locate(resetPickupToGps: true),
                         busy: (locating || routing) && data?.activeTrip == null,
                       ),
+                      if (widget.topRightAction != null) ...[
+                        const SizedBox(width: 8),
+                        widget.topRightAction!,
+                      ],
                     ],
                   ),
                 ),
@@ -8317,7 +8396,7 @@ class _PassengerBottomPanel extends StatelessWidget {
           )
         else if (data.activeDelivery != null &&
             data.activeDelivery!['courier_id'] != null)
-          _ActiveCard(
+          ExpressActiveCard(
             icon: Icons.local_shipping_rounded,
             title: data.counterpart?['full_name']?.toString().trim().isNotEmpty == true
                 ? data.counterpart!['full_name'].toString()
@@ -8435,7 +8514,9 @@ class _PassengerBottomPanel extends StatelessWidget {
             Align(
               alignment: Alignment.center,
               child: Text(
-                '¿A dónde vas?',
+                serviceType == 'delivery'
+                    ? '¿Qué envías hoy?'
+                    : '¿A dónde vas?',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 25,
@@ -8447,7 +8528,7 @@ class _PassengerBottomPanel extends StatelessWidget {
             ),
             const SizedBox(height: 11),
             _HomeDestinationSearch(
-              serviceType: 'ride',
+              serviceType: serviceType,
               onTap: onDestination,
             ),
             _HomeFoldBox(
@@ -9500,6 +9581,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
   bool _pendingFocusFromNotification = false;
   // Acción elegida en la tarjeta nativa (null = abrir el detalle como siempre).
   FloatingOfferIntent? _pendingFloatingIntent;
+  // Perfil leído al aceptar en arranque en frío (antes de que cargue la pantalla).
+  Map<String, dynamic>? _coldAcceptProfile;
 
   bool _floatingAdminEnabled = false;
   // Error de consulta distinto de "deshabilitado": no se cachea y el modal lo dice.
@@ -9666,6 +9749,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final id = driverRequestPopupId;
     if (!mounted || !_appInForeground || id == null ||
         _driverPopupValidityCheckInFlight) return;
+    if (shouldIgnoreRideDrop(
+        guard: _acceptGuard, rideId: id, now: DateTime.now().toUtc())) return;
     _driverPopupValidityCheckInFlight = true;
     try {
       final ride = await supabase
@@ -9725,6 +9810,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     _pendingFloatingFocusAt = DateTime.now().toUtc();
     _pendingFocusFromNotification = false;
     _pendingFloatingIntent = intent;
+    if (isConsumingNativeAction(intent.action)) _markOfferActionInProgress(id);
     if (_appInForeground) _consumePendingFloatingFocus();
   }
 
@@ -9799,7 +9885,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
     // A cold Android launch can resume before the driver's first query
     // completes. Keep the user's tap pending until the screen has a usable
     // authenticated state, rather than silently discarding it.
-    if (!mounted || !_appInForeground || cachedData == null) return;
+    if (!mounted || !_appInForeground) return;
+    // Aceptar/contraofertar desde la tarjeta nativa no espera a la carga
+    // completa de la pantalla: basta la sesión; el servidor valida todo.
+    // Abrir el detalle sí necesita la pantalla lista.
+    if (cachedData == null &&
+        !isConsumingNativeAction(_pendingFloatingIntent?.action)) return;
     final id = _pendingFloatingFocusId;
     final at = _pendingFloatingFocusAt;
     final fromNotification = _pendingFocusFromNotification;
@@ -9808,13 +9899,36 @@ class _DriverMapHomeState extends State<DriverMapHome>
     _pendingFloatingFocusAt = null;
     _pendingFocusFromNotification = false;
     _pendingFloatingIntent = null;
+    final consuming = isConsumingNativeAction(intent?.action);
     if (id == null || at == null ||
-        !driverFloatingActionIsRecent(at, DateTime.now().toUtc())) return;
+        !driverFloatingActionIsRecent(at, DateTime.now().toUtc())) {
+      // Acción vieja o inválida: la guarda encendida al recibirla se libera.
+      if (consuming && id != null) {
+        _acceptGuard.settle(id, DateTime.now().toUtc(), accepted: false);
+      }
+      return;
+    }
+    if (consuming) _markOfferActionInProgress(id);
     unawaited(_revalidateFloatingOfferFocus(
       id,
       fromNotification: fromNotification,
       intent: intent,
-    ));
+    ).whenComplete(() {
+      // Si la acción no terminó en un viaje (oferta ya no disponible, error),
+      // se libera la guarda para que el flujo normal retire la solicitud.
+      if (consuming &&
+          cachedData?.activeTrip == null &&
+          driverOfferPendingRideId != id) {
+        _acceptGuard.settle(id, DateTime.now().toUtc(), accepted: false);
+      }
+    }));
+  }
+
+  /// Acción de aceptar/contraofertar tomada en la tarjeta nativa: la solicitud
+  /// queda como vista y protegida contra bajas/popups hasta resolverse.
+  void _markOfferActionInProgress(String id) {
+    viewedRideRequestIds.add(id);
+    _acceptGuard.begin(id, DateTime.now().toUtc());
   }
 
   /// When Android starts a fresh Flutter engine after tapping an overlay,
@@ -9842,6 +9956,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     _pendingFloatingFocusId = id;
     _pendingFloatingFocusAt = DateTime.now().toUtc();
     _pendingFloatingIntent = pending;
+    if (isConsumingNativeAction(pending?.action)) _markOfferActionInProgress(id);
     unawaited(AppErrorReporter.event(
       'FLOATING_OFFER_TAP_RECOVERED',
       source: 'driver_floating_offer_open',
@@ -9934,12 +10049,17 @@ class _DriverMapHomeState extends State<DriverMapHome>
         intent != null &&
         (intent.action == 'accept' || intent.action == 'counter');
     var data = cachedData;
-    if (data == null ||
+    // Arranque en frío con aceptar: la pantalla aún no cargó. Se lee solo el
+    // perfil (en paralelo con lo demás) y el servidor valida el resto.
+    final coldAccept = data == null && intent?.action == 'accept';
+    Map<String, dynamic>? coldProfile;
+    if (!coldAccept &&
+        (data == null ||
         data.profile['online_status'] != 'online' ||
         data.profile['approval_status'] != 'approved' ||
         data.activeTrip != null || data.activeDelivery != null ||
         (driverRequestPopupId != null && !samePopupAction) ||
-        driverDeliveryPopupId != null) {
+        driverDeliveryPopupId != null)) {
       // Si el popup ya muestra esta misma oferta (llegó sola por tiempo real),
       // el toque solo la enfoca: no es un bloqueo ni debe mostrar error.
       if (driverRequestPopupId != id) {
@@ -9950,9 +10070,51 @@ class _DriverMapHomeState extends State<DriverMapHome>
     try {
       // The driver or Admin may have disabled permission after the overlay
       // appeared. Never open a stale notification from an old authorization.
-      final adminEnabled = await _loadFloatingOfferAdminFlag(force: true);
-      final driverEnabled = await _floatingOffers.settings.isEnabled();
-      final androidGranted = await _floatingOffers.bridge.hasPermission();
+      // Las consultas independientes van en paralelo (antes en serie).
+      // Los envíos solo se piden si la acción no es aceptar un taxi.
+      final wantsDeliveries = !isConsumingNativeAction(intent?.action);
+      List<Map<String, dynamic>> rides = [];
+      List<Map<String, dynamic>> deliveries = [];
+      Future<List<Map<String, dynamic>>> guarded(
+        Future<List<Map<String, dynamic>>> Function() load,
+        String eventName,
+      ) async {
+        // Refetch each authorized service independently. One failing endpoint
+        // must never block a valid Taxi request from opening (or vice versa).
+        try {
+          return await load();
+        } catch (error, stack) {
+          unawaited(AppErrorReporter.capture(
+            error, stack,
+            source: 'driver_floating_offer_open',
+            screen: 'driver_home',
+            eventName: eventName,
+            fatal: false,
+          ));
+          return <Map<String, dynamic>>[];
+        }
+      }
+
+      late bool adminEnabled;
+      late bool driverEnabled;
+      late bool androidGranted;
+      await Future.wait<void>([
+        _loadFloatingOfferAdminFlag(force: true).then((v) => adminEnabled = v),
+        _floatingOffers.settings.isEnabled().then((v) => driverEnabled = v),
+        _floatingOffers.bridge.hasPermission().then((v) => androidGranted = v),
+        guarded(widget.service.availableRideRequests,
+                'FLOATING_RIDE_REFRESH_FAILED')
+            .then((v) => rides = v),
+        if (wantsDeliveries)
+          guarded(widget.service.availableDeliveries,
+                  'FLOATING_DELIVERY_REFRESH_FAILED')
+              .then((v) => deliveries = v),
+        if (coldAccept)
+          Future<void>(() async {
+            coldProfile = await widget.service.myDriverProfile();
+          }),
+        if (coldAccept) _loadDriverApprovedWork(),
+      ]);
       // Los avisos de Android no dependen del overlay; el permiso y el ajuste
       // solo bloquean los toques de la ventana flotante.
       if (!fromNotification &&
@@ -9964,42 +10126,25 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 : 'android_permission_disabled');
         return;
       }
-      if (!mounted || supabase.auth.currentUser?.id != account) return;
-      // Refetch each authorized service independently. One failing endpoint
-      // must never block a valid Taxi request from opening (or vice versa).
-      // Never open a cached offer without a successful fresh server response.
-      List<Map<String, dynamic>> rides = [];
-      List<Map<String, dynamic>> deliveries = [];
-      try {
-        rides = await widget.service.availableRideRequests();
-      } catch (error, stack) {
-        unawaited(AppErrorReporter.capture(
-          error, stack,
-          source: 'driver_floating_offer_open',
-          screen: 'driver_home',
-          eventName: 'FLOATING_RIDE_REFRESH_FAILED',
-          fatal: false,
-        ));
-      }
-      try {
-        deliveries = await widget.service.availableDeliveries();
-      } catch (error, stack) {
-        unawaited(AppErrorReporter.capture(
-          error, stack,
-          source: 'driver_floating_offer_open',
-          screen: 'driver_home',
-          eventName: 'FLOATING_DELIVERY_REFRESH_FAILED',
-          fatal: false,
-        ));
-      }
       if (!mounted || !_appInForeground ||
           widget.service.userId != account ||
           supabase.auth.currentUser?.id != account) return;
-      data = cachedData;
-      if (data == null ||
-          data.profile['online_status'] != 'online' ||
-          data.profile['approval_status'] != 'approved' ||
-          data.activeTrip != null || data.activeDelivery != null) return;
+      if (coldAccept) {
+        final p = coldProfile;
+        if (p == null ||
+            p['online_status'] != 'online' ||
+            p['approval_status'] != 'approved') {
+          _reportFloatingOfferBlock('driver_unavailable_or_popup_busy');
+          return;
+        }
+        _coldAcceptProfile = p;
+      } else {
+        data = cachedData;
+        if (data == null ||
+            data.profile['online_status'] != 'online' ||
+            data.profile['approval_status'] != 'approved' ||
+            data.activeTrip != null || data.activeDelivery != null) return;
+      }
       final target = resolveFloatingOfferFocus(
         offerId: id,
         rides: rides,
@@ -10102,19 +10247,41 @@ class _DriverMapHomeState extends State<DriverMapHome>
       // oferta como vista) y enseguida se refresca la lista: sin esto la oferta
       // llegada por push mientras la app dormía no estaba en memoria y
       // «Solicitudes» se quedaba en 0 hasta el siguiente sondeo (12-30 s).
-      unawaited(_restoreNativeFloatingOfferOpen()
+      // Primero se lee la acción pendiente de la tarjeta nativa: si es aceptar
+      // o contraofertar, ni el refresco completo ni la cola de solicitudes se
+      // lanzan hasta resolverla (la aceptación pinta el viaje y reconcilia).
+      _nativeActionResolvers++;
+      final restoreDone = _restoreNativeFloatingOfferOpen()
           .catchError((Object _) {})
           .whenComplete(() {
-        if (mounted && _appInForeground) _refreshDriverHome();
-      }));
+        if (_nativeActionResolvers > 0) _nativeActionResolvers--;
+        // Con aceptación en curso también se refresca (forzado): lo pintado
+        // está protegido por `shouldKeepPaintedTrip`, y así nada queda sin leer.
+        if (mounted && _appInForeground && !_nativeActionResolving) {
+          _refreshDriverHome(
+              force: _acceptGuard.isActive(DateTime.now().toUtc()));
+        }
+      });
+      unawaited(restoreDone);
       // Afuera → adentro: la ventana vuelve con lo que reste del reloj de la tarjeta.
       _nativeHandoffOfferId = null;
       _nativeHandoffDeadline = null;
-      Future<void>.delayed(const Duration(milliseconds: 900), () {
-        if (mounted && _appInForeground && _pendingFloatingFocusId == null) {
+      // Los 900 ms corren a la vez que la lectura nativa; la cola solo avanza
+      // cuando ambas terminaron y no hay acción ni aceptación en curso.
+      unawaited(Future.wait<void>([
+        restoreDone,
+        Future<void>.delayed(const Duration(milliseconds: 900)),
+      ]).then((_) {
+        if (mounted &&
+            _appInForeground &&
+            shouldAdvanceRequestQueueOnResume(
+              nativeActionResolving: _nativeActionResolving,
+              guardActive: _acceptGuard.isActive(DateTime.now().toUtc()),
+              pendingFocus: _pendingFloatingFocusId != null,
+            )) {
           unawaited(_advanceDriverRequestQueue());
         }
-      });
+      }));
     } else if (state == AppLifecycleState.paused) {
       ExpressCallPresence.stop();
       // Adentro → afuera: un solo reloj y un solo sonido.
@@ -10329,6 +10496,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
   DateTime? driverLastCameraAt;
   DateTime? driverMapUserMovedAt;
   static const Duration _mapUserPause = Duration(seconds: 30);
+  // Rumbo arriba (como Waze): el mapa gira con la marcha. La preferencia dura
+  // solo la sesión (memoria), no se guarda en el teléfono.
+  static bool _driverHeadingUpPref = true;
+  final ValueNotifier<double> driverMapRotation = ValueNotifier<double>(0);
+  double? driverSpeedMps;
+  Timer? driverHeadingResumeTimer;
   bool driverFollowLocation = true;
   bool driverMapContextLoading = false;
   List<Map<String, dynamic>> driverHeatCells = const [];
@@ -10455,48 +10628,138 @@ class _DriverMapHomeState extends State<DriverMapHome>
     return LatLng(lat, lng);
   }
 
+  /// Viaje de taxi o pedido/envío activo: la cámara sigue al vehículo con zoom
+  /// de manejo (ya no encuadra conductor + destino; el destino se ve por la
+  /// ruta dibujada). Con «rumbo arriba» el mapa gira con la marcha.
   void _followActiveDriverTrip(LatLng point) {
     if (driverNav.active) return;
-    final trip = cachedData?.activeTrip;
-    final target = _driverTripTarget(trip);
-    if (target == null) return;
-
+    if (cachedData?.activeTrip == null && cachedData?.activeDelivery == null) {
+      return;
+    }
     final now = DateTime.now();
-    final last = driverLastCameraPoint;
+    if (!DriverHeadingCamera.shouldFollow(
+        userMovedAt: driverMapUserMovedAt, now: now)) {
+      return;
+    }
     final elapsed = driverLastCameraAt == null
         ? const Duration(days: 1)
         : now.difference(driverLastCameraAt!);
-    final movedKm = last == null
-        ? double.infinity
-        : (_pickupDistanceKm(last, point.latitude, point.longitude) ??
-            double.infinity);
-    // Keep GPS markers live without repeatedly refitting the viewport. Small
-    // GPS jitter used to cancel map tile downloads before they could paint.
-    final userMovedAt = driverMapUserMovedAt;
-    if (userMovedAt != null && now.difference(userMovedAt) < _mapUserPause) {
-      return;
-    }
-    if (last != null &&
-        (movedKm < .025 || elapsed < const Duration(seconds: 5))) {
-      return;
-    }
-
+    if (elapsed < const Duration(seconds: 1)) return;
     driverLastCameraPoint = point;
     driverLastCameraAt = now;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      try {
-        mapController.fitCamera(
-          CameraFit.bounds(
-            bounds: LatLngBounds.fromPoints([point, target]),
-            padding: const EdgeInsets.fromLTRB(46, 118, 46, 330),
-            maxZoom: 16.5,
-          ),
+    _followDriverCamera(point, zoom: DriverHeadingCamera.drivingZoom);
+  }
+
+  /// Mueve la cámara al vehículo. «Rumbo arriba»: gira el mapa a `-rumbo` por
+  /// el camino más corto y deja el vehículo abajo (~68 % de la altura visible)
+  /// corriendo el centro hacia adelante. «Norte arriba» (o sin rumbo todavía):
+  /// centra en el área visible como siempre y, si venía girado, vuelve al norte.
+  void _followDriverCamera(LatLng point, {required double zoom}) {
+    if (!mounted || driverNav.active) return;
+    final MapCamera cam;
+    try {
+      cam = mapController.camera;
+    } catch (_) {
+      return;
+    }
+    final headingUp = _driverHeadingUpPref;
+    if (!headingUp) {
+      if (cam.rotation.abs() > .5) {
+        _animateMap(
+          toCenter: point,
+          toZoom: zoom,
+          toRotation: MapVehicleHeading.shortestTurn(cam.rotation, 0),
+          duration: const Duration(milliseconds: 500),
         );
-      } catch (_) {
-        // El siguiente evento GPS volverá a centrar la ruta.
+      } else {
+        _centerDriverMap(point, zoom);
       }
-    });
+      return;
+    }
+    if (!driverMapHeading.hasCourse) {
+      _centerDriverMap(point, zoom);
+      return;
+    }
+    final rotation = DriverHeadingCamera.nextRotation(
+      currentRotation: cam.rotation,
+      courseDegrees: driverMapHeading.degrees,
+      hasCourse: true,
+      speedMps: driverSpeedMps,
+    );
+    final size = MediaQuery.sizeOf(context);
+    final active =
+        cachedData?.activeTrip != null || cachedData?.activeDelivery != null;
+    final vehicleY = DriverHeadingCamera.vehicleScreenY(
+      viewportHeight: size.height,
+      topInset: MediaQuery.paddingOf(context).top + 72,
+      bottomOccludedHeight: active ? 330 : .36 * size.height,
+    );
+    // Arriba de la pantalla = -rotación (el rumbo que queda hacia arriba).
+    final center = DriverHeadingCamera.forwardCenter(
+      vehicle: point,
+      courseDegrees: DriverHeadingCamera.normalize(-rotation),
+      viewportHeight: size.height,
+      vehicleY: vehicleY,
+      zoom: zoom,
+    );
+    _animateMap(
+      toCenter: center,
+      toZoom: zoom,
+      toRotation: rotation,
+      duration: const Duration(milliseconds: 900),
+      curve: Curves.easeOut,
+    );
+  }
+
+  /// Rotación del mapa para Navegar: mismo criterio que el seguimiento normal.
+  double _navMapRotation() {
+    final current = mapController.camera.rotation;
+    if (!_driverHeadingUpPref) {
+      return MapVehicleHeading.shortestTurn(current, 0);
+    }
+    return DriverHeadingCamera.nextRotation(
+      currentRotation: current,
+      courseDegrees: driverMapHeading.degrees,
+      hasCourse: driverMapHeading.hasCourse,
+      speedMps: driverSpeedMps,
+    );
+  }
+
+  /// Brújula: alterna «norte arriba» y «rumbo arriba» (solo en la sesión).
+  void _toggleDriverHeadingUp() {
+    setState(() => _driverHeadingUpPref = !_driverHeadingUpPref);
+    driverFollowLocation = true;
+    driverMapUserMovedAt = null;
+    driverHeadingResumeTimer?.cancel();
+    final p = driverPosition.value ?? current;
+    if (p == null) return;
+    final active =
+        cachedData?.activeTrip != null || cachedData?.activeDelivery != null;
+    driverLastCameraAt = DateTime.now();
+    _followDriverCamera(p,
+        zoom: active ? DriverHeadingCamera.drivingZoom : driverMapZoom);
+  }
+
+  /// Si el conductor movió el mapa, a los 10 s sin tocar vuelve solo a seguir.
+  void _scheduleDriverFollowResume() {
+    driverHeadingResumeTimer?.cancel();
+    driverHeadingResumeTimer = Timer(
+      DriverHeadingCamera.resumeAfter + const Duration(milliseconds: 200),
+      () {
+        final p = driverPosition.value;
+        if (!mounted || p == null || driverNav.active) return;
+        if (!driverFollowLocation) return;
+        if (!DriverHeadingCamera.shouldFollow(
+            userMovedAt: driverMapUserMovedAt, now: DateTime.now())) {
+          return;
+        }
+        final active = cachedData?.activeTrip != null ||
+            cachedData?.activeDelivery != null;
+        driverLastCameraAt = DateTime.now();
+        _followDriverCamera(p,
+            zoom: active ? DriverHeadingCamera.drivingZoom : driverMapZoom);
+      },
+    );
   }
 
   Future<void> _hydrateDriverRideAddresses(
@@ -10523,9 +10786,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
   TripContactSwitches contactSwitches = TripContactSwitches.beforeLoad;
 
   // Prueba del mapa vectorial (interruptor del panel, solo web).
-  bool driverVectorMapTest = false;
+  // Arranca con el último valor guardado (se lee antes de runApp): sin pasar
+  // por el raster y cambiar después (destello en blanco).
+  bool driverVectorMapTest = vectorBasemapSupported &&
+      ExpressMapProvider.vectorMapEnabled.value &&
+      !ExpressMapProvider.vectorMapFailed.value &&
+      ExpressMapProvider.publicTokenForVectorMap.isNotEmpty;
   final VectorBasemapController driverVectorMap = VectorBasemapController();
   int? driverVectorMapMs;
+  bool? _lastVectorSetting;
 
   Future<void> _loadDriverNavigationSwitch() async {
     try {
@@ -10544,7 +10813,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
       if (mounted && on != driverInAppNavigationEnabled) {
         setState(() => driverInAppNavigationEnabled = on);
       }
+      // Si el panel cambia el interruptor, el fallo anterior se descarta.
+      final vectorSetting = settings is Map &&
+          settings['driver_vector_map_test_enabled'] == true;
+      if (_lastVectorSetting != null && _lastVectorSetting != vectorSetting) {
+        ExpressMapProvider.resetVectorMapFailed();
+      }
+      _lastVectorSetting = vectorSetting;
       final vectorOn = vectorBasemapSupported &&
+          !ExpressMapProvider.vectorMapFailed.value &&
           settings is Map &&
           settings['driver_vector_map_test_enabled'] == true &&
           ExpressMapProvider.publicTokenForVectorMap.isNotEmpty;
@@ -10559,21 +10836,21 @@ class _DriverMapHomeState extends State<DriverMapHome>
     } catch (_) {}
   }
 
-  /// Destino de la navegación: A antes de recoger, B en viaje. En espera del
-  /// pasajero (driver_waiting) no hay ruta que navegar.
-  LatLng? _driverNavTarget(Map<String, dynamic>? trip) {
-    final status = trip?['status']?.toString() ?? '';
-    const navigable = {'driver_assigned', 'driver_arriving', 'in_progress', 'emergency'};
-    if (!navigable.contains(status)) return null;
-    return _driverTripTarget(trip);
-  }
-
-  /// Navegación dentro de la app (interruptor del panel
-  /// app_settings.driver_in_app_navigation_enabled). Waze sigue disponible.
-  String? _driverNavKey(Map<String, dynamic>? trip, LatLng? target) {
-    if (trip == null || target == null) return null;
-    return '${trip['id']}:${target.latitude.toStringAsFixed(5)},'
-        '${target.longitude.toStringAsFixed(5)}';
+  /// Tramo que se puede navegar ahora (interruptor del panel
+  /// driver_in_app_navigation_enabled; Waze sigue disponible):
+  /// - viaje: A antes de recoger, B en viaje; esperando al pasajero, nada;
+  /// - pedido de restaurante o envío: el local o el retiro mientras está
+  ///   aceptado y el cliente después de recoger; al tocar «Llegué», nada.
+  DriverNavJob? _driverNavJob(_DriverStateData? data) {
+    final trip = data?.activeTrip;
+    if (trip != null) return driverTripNavJob(trip);
+    final delivery = data?.activeDelivery;
+    if (delivery == null) return null;
+    return driverDeliveryNavJob(
+      delivery,
+      restaurantStep:
+          _isRestaurantDelivery(delivery) ? _restaurantStepOf(delivery) : null,
+    );
   }
 
   void _driverNavSnack(String message) {
@@ -10597,20 +10874,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
     unawaited(markDriverNavigationTourSeen());
   }
 
-  Future<void> _startDriverNavigation(Map<String, dynamic> trip) async {
+  Future<void> _startDriverNavigation(DriverNavJob job) async {
     if (driverNavStarting) return;
-    final target = _driverNavTarget(trip);
     final from = driverPosition.value ?? current;
-    if (target == null) {
-      _driverNavSnack('Este viaje todavía no tiene coordenadas de navegación.');
-      return;
-    }
     if (from == null) {
       _driverNavSnack('Aún no tenemos tu ubicación. Espera un momento.');
       return;
     }
     setState(() => driverNavStarting = true);
-    final ok = await driverNav.start(from, target, key: _driverNavKey(trip, target));
+    final ok = await driverNav.start(from, job.target, key: job.key);
     if (!mounted) return;
     setState(() => driverNavStarting = false);
     if (!ok) {
@@ -10653,6 +10925,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     required LatLng toCenter,
     required double toZoom,
     Offset toOffset = Offset.zero,
+    double? toRotation,
     Duration duration = const Duration(milliseconds: 900),
     Curve curve = Curves.easeInOutCubic,
   }) {
@@ -10665,6 +10938,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
     final fromCenter = cam.center;
     final fromZoom = cam.zoom;
+    final fromRotation = cam.rotation;
     final startedAt = DateTime.now();
     final userAtStart = driverMapUserMovedAt;
     _cameraAnim = Timer.periodic(const Duration(milliseconds: 16), (timer) {
@@ -10685,6 +10959,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
         fromCenter.longitude + (toCenter.longitude - fromCenter.longitude) * t,
       );
       try {
+        if (toRotation != null) {
+          mapController.rotate(fromRotation + (toRotation - fromRotation) * t);
+        }
         mapController.move(
           center,
           fromZoom + (toZoom - fromZoom) * t,
@@ -10720,22 +10997,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
   DateTime? driverNavLastFitAt;
   LatLng? driverNavLastFitPoint;
 
-  /// Sin Navegar: el mapa muestra solo mi ubicación y el punto A o B, centrado.
-  void _fitDriverTripPoints() {
-    final p = driverPosition.value;
-    final target = _driverTripTarget(cachedData?.activeTrip);
-    if (!mounted || p == null || target == null) return;
-    try {
-      _animateToFit(
-        CameraFit.bounds(
-          bounds: LatLngBounds.fromPoints([p, target]),
-          padding: const EdgeInsets.fromLTRB(46, 118, 46, 330),
-          maxZoom: 16.5,
-        ),
-      );
-    } catch (_) {}
-  }
-
   void _onDriverNavChanged() {
     if (!mounted) return;
     final active = driverNav.active;
@@ -10748,7 +11009,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
         driverMapUserMovedAt = null;
         driverLastCameraPoint = null;
         driverLastCameraAt = null;
-        WidgetsBinding.instance.addPostFrameCallback((_) => _fitDriverTripPoints());
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          final p = driverPosition.value;
+          if (mounted && p != null) {
+            _followDriverCamera(p, zoom: DriverHeadingCamera.drivingZoom);
+          }
+        });
       }
     }
     if (!active) {
@@ -10820,6 +11086,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
             toCenter: point,
             toZoom: 17.2,
             toOffset: offset,
+            toRotation: _navMapRotation(),
             duration: driverNavLastOverview || driverNavJustStarted
                 ? const Duration(milliseconds: 1100)
                 : const Duration(milliseconds: 600),
@@ -11150,6 +11417,25 @@ class _DriverMapHomeState extends State<DriverMapHome>
         if (!mounted || driverOfferPendingOfferId != offerId) return;
         rideStatus = ride?['status']?.toString();
       }
+      // Caso B: el pasajero eligió esta oferta. El viaje ya existe: se entra
+      // directo, sin esperar a que el contador termine ni a la notificación.
+      if (!isDelivery &&
+          driverOfferWaitConfirmed(
+            offerStatus: offer?['status']?.toString(),
+            rideStatus: rideStatus,
+          )) {
+        _acceptGuard.begin(rideKey, DateTime.now().toUtc());
+        _clearDriverOfferWait();
+        ScaffoldMessenger.maybeOf(context)
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(const SnackBar(content: Text('¡Viaje confirmado!')));
+        await _enterAcceptedTripDirect(
+          rideRequestId: rideKey,
+          fallbackProfile: cachedData?.profile,
+        );
+        _acceptGuard.settle(rideKey, DateTime.now().toUtc(), accepted: true);
+        return;
+      }
       final message = driverOfferWaitEndMessage(
         offerStatus: offer?['status']?.toString(),
         rideStatus: rideStatus,
@@ -11225,8 +11511,28 @@ class _DriverMapHomeState extends State<DriverMapHome>
     unawaited(_checkDriverOfferStatus());
   }
 
+  /// El fondo del mapa depende del interruptor vectorial y de su caída al
+  /// raster: se redibuja si cambian (sin recrear el mapa).
+  void _onMapStyleChanged() {
+    if (!mounted) return;
+    setState(() {
+      // Tras reintentar (fallo descartado) se vuelve al vectorial si el
+      // panel lo tiene encendido.
+      if (!driverVectorMapTest &&
+          vectorBasemapSupported &&
+          _lastVectorSetting == true &&
+          !ExpressMapProvider.vectorMapFailed.value &&
+          ExpressMapProvider.publicTokenForVectorMap.isNotEmpty) {
+        driverVectorMapTest = true;
+        driverVectorMapMs = null;
+      }
+    });
+  }
+
   @override
   void initState() {
+    ExpressMapProvider.vectorMapEnabled.addListener(_onMapStyleChanged);
+    ExpressMapProvider.vectorMapFailed.addListener(_onMapStyleChanged);
     ExpressConnectivityMonitor.instance.probe =
         () => _expressConnectivityProbe(widget.service);
     ExpressConnectivityMonitor.instance.addListener(_onConnectivityChanged);
@@ -11272,7 +11578,13 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
     unawaited(_loadFloatingOfferAdminFlag());
     driverFuture = _load();
-    unawaited(_restoreNativeFloatingOfferOpen());
+    // Arranque en frío: la acción nativa se lee antes de mostrar anuncios.
+    _nativeActionResolvers++;
+    unawaited(_restoreNativeFloatingOfferOpen()
+        .catchError((Object _) {})
+        .whenComplete(() {
+      if (_nativeActionResolvers > 0) _nativeActionResolvers--;
+    }));
     _locate();
     unawaited(_refreshDriverMapContext());
     driverHeatTimer = Timer.periodic(const Duration(seconds: 90), (_) {
@@ -11285,7 +11597,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     driverForegroundPushSubscription =
         expressForegroundPushEvents().listen((type) {
       if (!mounted) return;
-      if (type == 'ride_request') {
+      if (type == 'ride_request' || type == 'delivery_request') {
         if (driverOfferPendingRideId == null &&
             driverDeliveryPopupId == null) _refreshDriverHome();
         return;
@@ -11336,7 +11648,25 @@ class _DriverMapHomeState extends State<DriverMapHome>
             if (changedId != null && changedId == driverOfferPendingRideId) {
               unawaited(_checkDriverOfferStatus());
             }
-            if (invalidated) {
+            // Aceptación en curso o recién resuelta: el cambio de estado de esa
+            // solicitud es la propia aceptación; no se retira ni se recarga.
+            final acceptingThis = invalidated &&
+                shouldIgnoreRideDrop(
+                    guard: _acceptGuard,
+                    rideId: changedId,
+                    now: DateTime.now().toUtc());
+            if (acceptingThis) {
+              // Solo se omite la baja y el cierre del popup; la recarga sigue
+              // (siempre si la solicitud se canceló o venció) para que una
+              // cancelación justo después de aceptar se vea enseguida.
+              if (updatedStatus == 'cancelled' ||
+                  updatedStatus == 'canceled' ||
+                  updatedStatus == 'expired') {
+                if (mounted) _refreshDriverHome(force: true);
+                return;
+              }
+            }
+            if (invalidated && !acceptingThis) {
               // Un evento de otra zona no debe disparar lecturas innecesarias.
               // La barra nativa solo se cierra si coincide el ID.
               unawaited(_floatingOffers.invalidateOffer(changedId));
@@ -11413,6 +11743,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
             // cancelar, reasignar, también desde soporte): refresca al instante.
             const refreshTypes = {
               'ride_request',
+              'delivery_request',
               'trip_status',
               'trip_completed',
               'trip_cancelled',
@@ -11620,6 +11951,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
   // repite una vez apenas termina el actual.
   bool driverRefreshQueued = false;
 
+  // Entrada directa al viaje tras aceptar: ver driver_accept_entry_policy.dart.
+  final AcceptEntryGuard _acceptGuard = AcceptEntryGuard();
+  // Sube cada vez que se pinta un viaje aceptado; las cargas que empezaron
+  // antes no pueden pisarlo.
+  int _driverLoadGeneration = 0;
+  // True mientras se lee la acción pendiente de la tarjeta nativa al volver.
+  int _nativeActionResolvers = 0;
+  bool get _nativeActionResolving => _nativeActionResolvers > 0;
+
   /// Abre cuanto antes el popup de una solicitud de precio fijo: pide solo
   /// las solicitudes disponibles y reutiliza el resto de la pantalla en caché.
   Future<void> _openFixedOfferFast() async {
@@ -11656,9 +11996,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
   }
 
-  void _refreshDriverHome() {
+  void _refreshDriverHome({bool force = false}) {
     if (!mounted) return;
-    if (driverRefreshInFlight) {
+    if (driverRefreshInFlight && !force) {
       driverRefreshQueued = true;
       return;
     }
@@ -11696,16 +12036,93 @@ class _DriverMapHomeState extends State<DriverMapHome>
     });
   }
 
-  /// Tras aceptar un viaje: refresca ya y vuelve a comprobar en 2 y 5 s hasta
-  /// que el viaje activo aparezca en la pantalla del conductor.
+  /// Respaldo cuando no se pudo pintar el viaje al instante: refresca ya (sin
+  /// quedar en cola detrás de una carga vieja) y vuelve a comprobar en 2 y 5 s
+  /// hasta que el viaje activo aparezca en la pantalla del conductor.
   void _refreshDriverHomeAfterAccept() {
-    _refreshDriverHome();
+    _driverLoadGeneration++;
+    _refreshDriverHome(force: true);
     for (final seconds in const [2, 5]) {
       Future<void>.delayed(Duration(seconds: seconds), () {
         if (!mounted) return;
         if (cachedData?.activeTrip != null) return;
-        _refreshDriverHome();
+        _refreshDriverHome(force: true);
       });
+    }
+  }
+
+  /// Pinta el viaje recién aceptado sin pasar por «Buscando viajes» ni recargas
+  /// completas. Devuelve false si no hay base de pantalla o viaje que pintar.
+  bool _paintAcceptedTrip(
+    Map<String, dynamic>? trip, {
+    Map<String, dynamic>? fallbackProfile,
+  }) {
+    if (!mounted || trip == null) return false;
+    if (!isActiveTripForDriver(trip, widget.service.userId)) return false;
+    final base = cachedData ??
+        (fallbackProfile == null
+            ? null
+            : _DriverStateData(
+                service: widget.service, profile: fallbackProfile));
+    if (base == null) return false;
+    var active = trip;
+    final rawRide = trip['ride_requests'];
+    if (rawRide is Map) {
+      final mutableRide = Map<String, dynamic>.from(rawRide);
+      active = <String, dynamic>{...trip, 'ride_requests': mutableRide};
+      unawaited(_hydrateDriverRideAddresses(mutableRide));
+    }
+    _driverLoadGeneration++;
+    final next = _DriverStateData(
+      service: base.service,
+      profile: base.profile,
+      rides: const [],
+      deliveries: const [],
+      activeTrip: active,
+      activeDelivery: null,
+      counterpart: base.counterpart,
+      pendingRating: base.pendingRating,
+    );
+    cachedData = next;
+    driverFuture = Future.value(next);
+    // Ya no hay solicitud que atender: espera de oferta y ventanas se cierran.
+    _clearDriverOfferWait();
+    _closeDriverRequestPopup(showNext: false);
+    unawaited(_syncFloatingOffer());
+    _maybePromptOverlayOnDriverTrip(next.activeTrip);
+    _observeDriverTripTransition(next);
+    _syncDriverFocusNavigation();
+    _startTracking(highFrequency: true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) widget.onRequestCountChanged?.call(0);
+    });
+    setState(() {});
+    return true;
+  }
+
+  /// Aceptación confirmada: trae ese viaje por id (misma forma que `_load`),
+  /// lo pinta y reconcilia en segundo plano. Nunca lanza; si falla, cae al
+  /// refresco completo de antes.
+  Future<void> _enterAcceptedTripDirect({
+    String? tripId,
+    String? rideRequestId,
+    Map<String, dynamic>? fallbackProfile,
+  }) async {
+    var painted = false;
+    try {
+      final trip = await widget.service.findMyTrip(
+        tripId: tripId,
+        rideRequestId: rideRequestId,
+      );
+      painted = _paintAcceptedTrip(trip, fallbackProfile: fallbackProfile);
+    } catch (error) {
+      debugPrint('[EXPRESS_DIAG] accept_direct_trip_failed error=$error');
+    }
+    if (!mounted) return;
+    if (painted) {
+      _reconcileDriverHomeInBackground();
+    } else {
+      _refreshDriverHomeAfterAccept();
     }
   }
 
@@ -11735,20 +12152,40 @@ class _DriverMapHomeState extends State<DriverMapHome>
 
   Future<void> _locate({bool recenter = false}) async {
     try {
+      // Primero la última posición conocida: el mapa no arranca en el punto
+      // por defecto para saltar después.
+      if (current == null) {
+        final cached = await locationService.cachedPosition(
+          maxAge: ExpressLocationService.persistentFallbackMaxAge,
+        );
+        if (cached != null && mounted && current == null) {
+          final p = LatLng(cached.latitude, cached.longitude);
+          setState(() => current = p);
+          try {
+            mapController.move(p, 15);
+          } catch (_) {}
+        }
+      }
+    } catch (_) {}
+    try {
       final position = await locationService.currentPosition();
       final point = LatLng(position.latitude, position.longitude);
       if (!mounted) return;
       current = point;
+      driverSpeedMps = kIsWeb ? null : position.speed;
       driverMapHeading.update(point, reportedDegrees: kIsWeb ? null : position.heading,
           speedMps: kIsWeb ? null : position.speed);
       driverPosition.value = point;
       // Keep a close driver camera on reload; recenter resets the zoom.
       if (recenter) {
-        driverMapZoom = 15.2;
         driverMapUserMovedAt = null;
         driverLastCameraAt = null;
       }
-      _centerDriverMap(point, driverMapZoom);
+      final active =
+          cachedData?.activeTrip != null || cachedData?.activeDelivery != null;
+      if (recenter && !active) driverMapZoom = 15.2;
+      _followDriverCamera(point,
+          zoom: active ? DriverHeadingCamera.drivingZoom : driverMapZoom);
     } catch (_) {}
   }
 
@@ -11766,11 +12203,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
           toLatitude: point.latitude,
           toLongitude: point.longitude,
         );
+    if (!DriverHeadingCamera.shouldFollow(
+        userMovedAt: driverMapUserMovedAt, now: now)) {
+      return;
+    }
     if (distance < 12 && elapsed < const Duration(seconds: 12)) return;
-    if (elapsed < const Duration(seconds: 2)) return;
+    if (elapsed < const Duration(seconds: 1)) return;
     driverLastCameraPoint = point;
     driverLastCameraAt = now;
-    _centerDriverMap(point, driverMapZoom);
+    _followDriverCamera(point, zoom: driverMapZoom);
   }
 
   void _startTracking({required bool highFrequency}) {
@@ -11795,6 +12236,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
         final point = LatLng(position.latitude, position.longitude);
         current = point;
 
+        driverSpeedMps = kIsWeb ? null : position.speed;
         final heading = driverMapHeading.update(
           point, reportedDegrees: kIsWeb ? null : position.heading,
           speedMps: kIsWeb ? null : position.speed,
@@ -11803,10 +12245,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
         if (mounted) {
           driverPosition.value = point;
           _followDriverWhenIdle(point);
-          if (cachedData?.activeTrip != null) {
+          if (cachedData?.activeTrip != null ||
+              cachedData?.activeDelivery != null) {
             _followActiveDriverTrip(point);
-            setState(() {});
           }
+          if (cachedData?.activeTrip != null) setState(() {});
         }
 
         // The device GPS remains live for every emitted tracking point. Backend
@@ -11876,16 +12319,25 @@ class _DriverMapHomeState extends State<DriverMapHome>
   }
 
   Future<_DriverStateData> _load() async {
-    await _loadDriverApprovedWork();
-    final profile = await widget.service.myDriverProfile() ??
-        await widget.service.ensureDriverProfile();
-    // El tipo de vehículo solo cambia el icono del mapa y cambia pocas veces:
-    // se consulta cada 10 min, no en cada refresco de la pantalla.
-    final vehiclesNow = DateTime.now().toUtc();
-    final vehiclesStale = driverVehiclesLoadedAt == null ||
-        vehiclesNow.difference(driverVehiclesLoadedAt!) >
-            const Duration(minutes: 10);
-    if (vehiclesStale) {
+    // Generación al empezar: si mientras tanto se pintó un viaje recién
+    // aceptado, el resultado de esta carga no debe pisarlo (ver más abajo).
+    final loadGeneration = _driverLoadGeneration;
+    // Consultas independientes en paralelo (antes iban en serie).
+    Map<String, dynamic>? profileValue;
+    List<Map<String, dynamic>> trips = const [];
+    List<Map<String, dynamic>> mineDeliveries = const [];
+
+    Future<void> loadProfileAndVehicles() async {
+      final profile = await widget.service.myDriverProfile() ??
+          await widget.service.ensureDriverProfile();
+      profileValue = profile;
+      // El tipo de vehículo solo cambia el icono del mapa y cambia pocas veces:
+      // se consulta cada 10 min, no en cada refresco de la pantalla.
+      final vehiclesNow = DateTime.now().toUtc();
+      final vehiclesStale = driverVehiclesLoadedAt == null ||
+          vehiclesNow.difference(driverVehiclesLoadedAt!) >
+              const Duration(minutes: 10);
+      if (!vehiclesStale) return;
       try {
         final vehicles = await widget.service.myVehicles();
         final activeVehicles =
@@ -11904,12 +12356,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
       }
     }
 
-
-    final driverNow = DateTime.now().toUtc();
-    final priorityStale = driverPriorityLoadedAt == null ||
-        driverNow.difference(driverPriorityLoadedAt!) >
-            const Duration(minutes: 5);
-    if (priorityStale) {
+    Future<void> loadPriority() async {
+      final driverNow = DateTime.now().toUtc();
+      final priorityStale = driverPriorityLoadedAt == null ||
+          driverNow.difference(driverPriorityLoadedAt!) >
+              const Duration(minutes: 5);
+      if (!priorityStale) return;
       try {
         driverPrioritySummary =
             await widget.service.myDriverPrioritySummary();
@@ -11925,8 +12377,29 @@ class _DriverMapHomeState extends State<DriverMapHome>
         driverPriorityLoadedAt = driverNow;
       }
     }
-    final trips = await widget.service.myTrips();
-    final mineDeliveries = await widget.service.myDeliveries();
+
+    // La RPC ordena por fecha descendente y aquí solo se busca el viaje activo
+    // del conductor: 30 filas bastan y evitan descargar todo el historial.
+    await Future.wait<void>([
+      _loadDriverApprovedWork(),
+      loadProfileAndVehicles(),
+      loadPriority(),
+      widget.service.myTrips(limit: 30).then((v) => trips = v),
+      widget.service.myDeliveries().then((v) => mineDeliveries = v),
+    ]);
+    final profile = profileValue!;
+
+    // Independientes del resto: se piden ya y se esperan al final.
+    final pendingRatingNow = DateTime.now().toUtc();
+    final pendingRatingStale = driverPendingRatingLoadedAt == null ||
+        pendingRatingNow.difference(driverPendingRatingLoadedAt!) >
+            const Duration(minutes: 5);
+    final Future<Map<String, dynamic>?>? pendingRatingFuture =
+        pendingRatingStale ? widget.service.pendingRatingService() : null;
+    pendingRatingFuture?.ignore();
+    final reservationFuture = widget.service
+        .driverScheduledReservation()
+        .then<Map<String, dynamic>?>((v) => v, onError: (Object _) => null);
 
     Map<String, dynamic>? activeTrip;
     for (final row in trips) {
@@ -12002,6 +12475,13 @@ class _DriverMapHomeState extends State<DriverMapHome>
       _clearDriverOfferWait();
     }
 
+    // El pasajero/cliente se pide sin frenar el resto de la carga.
+    final counterpartId = activeTrip?['passenger_id']?.toString() ??
+        activeDelivery?['customer_id']?.toString();
+    final Future<Map<String, dynamic>?>? counterpartFuture =
+        counterpartId == null ? null : widget.service.userById(counterpartId);
+    counterpartFuture?.ignore();
+
     final driverStatus = profile['online_status']?.toString();
     final hasActiveDriverService =
         activeTrip != null || activeDelivery != null;
@@ -12064,26 +12544,28 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
 
     Map<String, dynamic>? counterpart;
-    final counterpartId = activeTrip?['passenger_id']?.toString() ??
-        activeDelivery?['customer_id']?.toString();
-    if (counterpartId != null) {
-      counterpart = await widget.service.userById(counterpartId);
-    }
+    if (counterpartFuture != null) counterpart = await counterpartFuture;
 
     Map<String, dynamic>? pendingRating = cachedData?.pendingRating;
-    final pendingRatingNow = DateTime.now().toUtc();
-    final pendingRatingStale = driverPendingRatingLoadedAt == null ||
-        pendingRatingNow.difference(driverPendingRatingLoadedAt!) >
-            const Duration(minutes: 5);
-    if (pendingRatingStale) {
-      pendingRating = await widget.service.pendingRatingService();
+    if (pendingRatingFuture != null) {
+      pendingRating = await pendingRatingFuture;
       driverPendingRatingLoadedAt = pendingRatingNow;
     }
 
-    try {
-      driverReservation = await widget.service.driverScheduledReservation();
-    } catch (_) {
-      driverReservation = null;
+    driverReservation = await reservationFuture;
+
+    // Una aceptación pintó el viaje mientras esta carga corría: si esta lectura
+    // es anterior y no lo trae, se conserva lo pintado (la siguiente carga lo
+    // confirma con datos del servidor).
+    final painted = cachedData;
+    if (painted != null &&
+        shouldKeepPaintedTrip(
+          loadGeneration: loadGeneration,
+          currentGeneration: _driverLoadGeneration,
+          loadedHasActiveTrip: activeTrip != null,
+          paintedHasActiveTrip: painted.activeTrip != null,
+        )) {
+      return painted;
     }
 
     final next = _DriverStateData(
@@ -12110,7 +12592,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     _syncDriverFocusNavigation();
     _observeDriverTripTransition(next);
     final requestCount =
-        _listableRides(next.rides).length + next.deliveries.length;
+        _listableRides(next.rides).length + _listableDeliveries(next.deliveries).length;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         widget.onRequestCountChanged?.call(requestCount);
@@ -12764,6 +13246,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
   void _dropUnavailableRide(String rideId) {
     final current = cachedData;
     if (current == null || rideId.isEmpty) return;
+    // Esta solicitud se está aceptando (o acaba de aceptarse): su cambio de
+    // estado es la propia aceptación, no una baja; no se tapa el viaje bueno.
+    if (shouldIgnoreRideDrop(
+        guard: _acceptGuard, rideId: rideId, now: DateTime.now().toUtc())) {
+      return;
+    }
     final rides = current.rides
         .where((ride) => ride['id']?.toString() != rideId)
         .toList();
@@ -12824,8 +13312,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
       return;
     }
 
+    final acceptRideId = ride['id']?.toString() ?? '';
     // Precio fijo con asignación uno a uno: aceptar confirma el viaje directo.
     if (ride['dispatch_style'] == 'sequential') {
+      _acceptGuard.begin(acceptRideId, DateTime.now().toUtc());
       try {
         await runExpressStateTransition<String>(
           context,
@@ -12845,10 +13335,19 @@ class _DriverMapHomeState extends State<DriverMapHome>
           action: () => widget.service.acceptFixedDispatch(
             ride['id'].toString(),
           ),
+          // Con el cartel de «Confirmando» aún visible se trae y pinta el
+          // viaje: al cerrarse ya se ve el viaje, sin pantallas intermedias.
+          onSuccess: (tripId) => _enterAcceptedTripDirect(
+            tripId: tripId,
+            rideRequestId: acceptRideId,
+            fallbackProfile: cachedData?.profile ?? _coldAcceptProfile,
+          ),
         );
-        if (!mounted) return;
-        _refreshDriverHomeAfterAccept();
+        _acceptGuard.settle(acceptRideId, DateTime.now().toUtc(),
+            accepted: true);
       } catch (e, stack) {
+        _acceptGuard.settle(acceptRideId, DateTime.now().toUtc(),
+            accepted: false);
         if (!mounted) return;
         unawaited(AppErrorReporter.capture(e, stack,
             source: 'offer_accept', screen: 'driver_offer',
@@ -12866,6 +13365,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     // Viaje con precio fijo por cupón: aceptar confirma el viaje directo, sin oferta.
     final couponDiscount = asDouble(ride['benefit_discount_amount']) ?? 0;
     if (ride['pricing_mode'] == 'fixed' && couponDiscount > 0) {
+      _acceptGuard.begin(acceptRideId, DateTime.now().toUtc());
       try {
         await runExpressStateTransition<String>(
           context,
@@ -12877,10 +13377,17 @@ class _DriverMapHomeState extends State<DriverMapHome>
           action: () => widget.service.acceptFixedPriceRide(
             ride['id'].toString(),
           ),
+          onSuccess: (tripId) => _enterAcceptedTripDirect(
+            tripId: tripId,
+            rideRequestId: acceptRideId,
+            fallbackProfile: cachedData?.profile ?? _coldAcceptProfile,
+          ),
         );
-        if (!mounted) return;
-        _refreshDriverHomeAfterAccept();
+        _acceptGuard.settle(acceptRideId, DateTime.now().toUtc(),
+            accepted: true);
       } catch (e, stack) {
+        _acceptGuard.settle(acceptRideId, DateTime.now().toUtc(),
+            accepted: false);
         if (!mounted) return;
         unawaited(AppErrorReporter.capture(e, stack,
             source: 'offer_accept', screen: 'driver_offer', eventName: 'FIXED_PRICE_ACCEPT_FAILED'));
@@ -12904,6 +13411,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final eta =
         (((distanceKm ?? 1.5) * 3).ceil()).clamp(2, 30).toInt();
 
+    _acceptGuard.begin(acceptRideId, DateTime.now().toUtc());
     try {
       final offer = await runExpressStateTransition<Map<String, dynamic>>(
         context,
@@ -12921,8 +13429,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
       );
       if (!mounted) return;
       _startDriverOfferWait(offer, ride['id'].toString());
+      _acceptGuard.settle(acceptRideId, DateTime.now().toUtc(),
+          accepted: true);
       _refreshDriverHome();
     } catch (e, stack) {
+      _acceptGuard.settle(acceptRideId, DateTime.now().toUtc(),
+          accepted: false);
       if (!mounted) return;
       unawaited(AppErrorReporter.capture(e, stack,
           source: 'offer_accept', screen: 'driver_offer', eventName: 'OFFER_ACCEPT_FAILED'));
@@ -13335,71 +13847,43 @@ class _DriverMapHomeState extends State<DriverMapHome>
     return restaurantSteps.contains('$id:customer') ? 4 : 3;
   }
 
-  String _restaurantTopTrailing(Map<String, dynamic> d, LatLng? here) {
-    switch (_restaurantStepOf(d)) {
-      case 1:
-        final km = _pickupDistanceKm(here, asDouble(d['pickup_latitude']),
-            asDouble(d['pickup_longitude']));
-        return km == null ? 'Rumbo al local' : 'A ${_restaurantEta(km)} del local';
-      case 2:
-        return 'En el local';
-      case 3:
-        final km = _pickupDistanceKm(here, asDouble(d['dropoff_latitude']),
-            asDouble(d['dropoff_longitude']));
-        return km == null
-            ? 'Rumbo al cliente'
-            : 'A ${_restaurantEta(km)} del cliente';
-      default:
-        return 'En el destino';
-    }
-  }
-
   void _restaurantMarkStep(Map<String, dynamic> d, String step) {
     setState(() => restaurantSteps.add('${d['id']}:$step'));
   }
 
-  Future<void> _restaurantPickedUp(Map<String, dynamic> delivery) async {
+  /// Devuelve `true` solo si el servidor aceptó el retiro.
+  Future<bool> _restaurantPickedUp(Map<String, dynamic> delivery) async {
     final id = delivery['id'].toString();
     try {
       await widget.service.advanceDelivery(id, 'picked_up');
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted) return false;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(friendlyActionError('No se pudo avanzar', e))),
       );
-      return;
+      return false;
     }
     // Al recoger ya sale hacia el cliente: el cliente ve «En camino».
     try {
       await widget.service.advanceDelivery(id, 'in_transit');
     } catch (_) {}
-    if (!mounted) return;
+    if (!mounted) return true;
     _refreshDriverHome();
     widget.onChanged();
+    return true;
   }
 
+  /// Se llama cuando el servidor ya confirmó la entrega con el código del
+  /// cliente (`marketplace_driver_deliver_with_code_v1`, desde la tarjeta).
   Future<void> _restaurantDelivered(Map<String, dynamic> delivery) async {
     final id = delivery['id'].toString();
-    try {
-      if (delivery['status']?.toString() == 'picked_up') {
-        await widget.service.advanceDelivery(id, 'in_transit');
-      }
-      await widget.service.advanceDelivery(id, 'delivered');
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyActionError('No se pudo entregar', e))),
-      );
-      return;
-    }
     if (!mounted) return;
     restaurantSteps.removeWhere((k) => k.startsWith('$id:'));
     _refreshDriverHome();
     widget.onChanged();
-    await Navigator.of(context).push(MaterialPageRoute(
-      builder: (_) =>
-          _RestaurantDeliveredPage(service: widget.service, delivery: delivery),
-    ));
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Pedido entregado')),
+    );
   }
 
   Future<void> _advanceDelivery(Map<String, dynamic> delivery) async {
@@ -13470,6 +13954,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final adminUnavailable = _floatingAdminUnavailable;
     var enabled = await _floatingOffers.settings.isEnabled();
     var permissionGranted = await _floatingOffers.bridge.hasPermission();
+    var lockScreenGranted = await _floatingOffers.bridge.canShowOnLockScreen();
     if (!mounted) return;
     await showDialog<void>(
       context: context,
@@ -13530,6 +14015,34 @@ class _DriverMapHomeState extends State<DriverMapHome>
                       await _floatingOffers.close();
                     }
                   },
+                ),
+              // Ofertas con el teléfono bloqueado: la pantalla se enciende y la
+              // barra aparece encima del bloqueo. Android 14 o más pide permiso.
+              if (adminOn && permissionGranted)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: Icon(
+                    lockScreenGranted
+                        ? Icons.lock_open_rounded
+                        : Icons.lock_outline_rounded,
+                  ),
+                  title: const Text('Ofertas con el teléfono bloqueado'),
+                  subtitle: Text(lockScreenGranted
+                      ? 'Permitido: la pantalla se enciende con la oferta'
+                      : 'Permite que la oferta encienda la pantalla bloqueada'),
+                  trailing: lockScreenGranted
+                      ? null
+                      : TextButton(
+                          onPressed: () async {
+                            await _floatingOffers.bridge
+                                .openLockScreenSettings();
+                            final granted = await _floatingOffers.bridge
+                                .canShowOnLockScreen();
+                            if (!dialogContext.mounted) return;
+                            refresh(() => lockScreenGranted = granted);
+                          },
+                          child: const Text('Permitir'),
+                        ),
                 ),
             ],
           ),
@@ -13679,7 +14192,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
               ),
               ListTile(
                 leading: const Icon(Icons.swap_horiz_rounded),
-                title: const Text('Cambiar a modo Pasajero'),
+                title: const Text('Cambiar de modo'),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   widget.onSwitchMode();
@@ -13699,6 +14212,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
       return;
     }
     if (driverRequestQueueAdvancing) return;
+    // Aceptando: no se abre ninguna ventana (ni la misma oferta) hasta resolver.
+    if (_acceptGuard.isActive(DateTime.now().toUtc())) return;
     // Viaje en espera: la oferta llega justo cuando el conductor tiene un viaje
     // en curso y está «ocupado». Esta rutina cerraba cualquier ventana en ese
     // estado, por eso la oferta se cerraba al instante. Solo se cierra si el
@@ -13762,7 +14277,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
       for (final delivery in data.deliveries) {
         final id = delivery['id']?.toString();
         if (id != null && id.isNotEmpty &&
-            !viewedDeliveryRequestIds.contains(id)) {
+            !viewedDeliveryRequestIds.contains(_deliveryViewKey(delivery))) {
           _openDeliveryRequestPopup(delivery);
           break;
         }
@@ -14249,7 +14764,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
               expressPrimaryDriverMayReceiveDelivery(
                 delivery, driverApprovedWorkKeys,
               ) &&
-              !viewedDeliveryRequestIds.contains(id)) {
+              !viewedDeliveryRequestIds.contains(_deliveryViewKey(delivery))) {
             _openDeliveryRequestPopup(delivery);
             break;
           }
@@ -14313,23 +14828,37 @@ class _DriverMapHomeState extends State<DriverMapHome>
         cachedData?.activeTrip != null || cachedData?.activeDelivery != null) {
       return;
     }
-    viewedDeliveryRequestIds.add(id);
+    viewedDeliveryRequestIds.add(_deliveryViewKey(delivery));
+    // Pedido de restaurante uno a uno: la ventana dura el turno del servidor.
+    final sequentialDelivery = delivery['dispatch_style'] == 'sequential';
+    final turnDeadline = sequentialDelivery
+        ? DateTime.tryParse(
+                delivery['fixed_attempt_expires_at']?.toString() ?? '')
+            ?.toUtc()
+        : null;
+    if (sequentialDelivery &&
+        (turnDeadline == null ||
+            !turnDeadline.isAfter(DateTime.now().toUtc()))) {
+      return;
+    }
     driverDeliveryPopupTimer?.cancel();
-    var expiresAt = DateTime.now().toUtc()
-        .add(const Duration(seconds: _driverOfferPopupSeconds));
+    var expiresAt = turnDeadline ??
+        DateTime.now().toUtc()
+            .add(const Duration(seconds: _driverOfferPopupSeconds));
     if (nativeDeadline != null && nativeDeadline.isBefore(expiresAt)) {
       expiresAt = nativeDeadline;
     }
-    final expires = automatic ? expiresAt : null;
+    final isAutomatic = automatic || sequentialDelivery;
+    final expires = isAutomatic ? expiresAt : null;
     final deliverySeconds = math.max(
       1,
       (expiresAt.difference(DateTime.now().toUtc()).inMilliseconds + 999) ~/ 1000,
     );
     setState(() {
       driverDeliveryPopupId = id;
-      driverDeliveryPopupAutomatic = automatic;
+      driverDeliveryPopupAutomatic = isAutomatic;
       driverDeliveryPopupExpiresAt = expires;
-      driverDeliveryPopupRemaining = automatic ? deliverySeconds : 0;
+      driverDeliveryPopupRemaining = isAutomatic ? deliverySeconds : 0;
       driverPopupRoadRoute = const [];
     });
     _syncDriverFocusNavigation();
@@ -14351,7 +14880,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
         ));
       }
     });
-    if (!automatic) return;
+    if (!isAutomatic) return;
     startExpressAlertSound(durationSeconds: deliverySeconds);
     driverDeliveryPopupTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted || driverDeliveryPopupId != id) {
@@ -14816,6 +15345,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
 
   @override
   void dispose() {
+    ExpressMapProvider.vectorMapEnabled.removeListener(_onMapStyleChanged);
+    ExpressMapProvider.vectorMapFailed.removeListener(_onMapStyleChanged);
     ExpressConnectivityMonitor.instance.removeListener(_onConnectivityChanged);
     timer?.cancel();
     _driverFloatingBarValidityTimer?.cancel();
@@ -14849,6 +15380,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
     driverPosition.removeListener(_onDriverPositionForNav);
     driverNav.removeListener(_onDriverNavChanged);
     driverNav.dispose();
+    driverHeadingResumeTimer?.cancel();
+    _cameraAnim?.cancel();
+    driverMapRotation.dispose();
     driverPosition.dispose();
     mapController.dispose();
     super.dispose();
@@ -14865,7 +15399,13 @@ class _DriverMapHomeState extends State<DriverMapHome>
             data != null &&
             data.profile['approval_status'] == 'approved' &&
             data.activeTrip == null &&
-            data.activeDelivery == null) {
+            data.activeDelivery == null &&
+            shouldShowDriverEntryAd(
+              nativeActionPending: _nativeActionResolving ||
+                  isConsumingNativeAction(_pendingFloatingIntent?.action),
+              guardActive: _acceptGuard.isActive(DateTime.now().toUtc()),
+              hasActiveService: false,
+            )) {
           _entryAdChecked = true;
           final entryZone = data.profile['zone_id']?.toString();
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -14937,7 +15477,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 point: popupPickup,
                 width: 46,
                 height: 46,
-                color: restaurantJob ? _rsOrange : expressBlue,
+                color: expressBlue,
                 label: restaurantJob ? null : 'A',
                 icon: restaurantJob ? Icons.storefront_rounded : null,
                 classic: const _RoutePointMapPin(
@@ -15026,16 +15566,14 @@ class _DriverMapHomeState extends State<DriverMapHome>
               if (driverMapTripStageKey != stageKey) {
                 driverMapTripStageKey = stageKey;
                 final origin = current!;
-                final target = activeTripTarget;
+                // Cambio de etapa: la cámara vuelve a seguir al vehículo (ya no
+                // encuadra los dos puntos; el destino se ve por la ruta dibujada).
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (!mounted) return;
-                  mapController.fitCamera(
-                    CameraFit.bounds(
-                      bounds: LatLngBounds.fromPoints([origin, target]),
-                      padding: const EdgeInsets.fromLTRB(46, 120, 46, 330),
-                      maxZoom: 16.5,
-                    ),
-                  );
+                  driverMapUserMovedAt = null;
+                  driverLastCameraAt = DateTime.now();
+                  _followDriverCamera(origin,
+                      zoom: DriverHeadingCamera.drivingZoom);
                 });
               }
             }
@@ -15063,7 +15601,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 width: 50,
                 height: 50,
                 color: activeTripBeforePickup
-                    ? (restaurant ? _rsOrange : expressBlue)
+                    ? expressBlue
                     : const Color(0xFF12B76A),
                 label: (activeTripBeforePickup && restaurant)
                     ? null
@@ -15116,16 +15654,14 @@ class _DriverMapHomeState extends State<DriverMapHome>
               if (driverMapTripStageKey != stageKey) {
                 driverMapTripStageKey = stageKey;
                 final origin = current!;
-                final target = activeTripTarget;
+                // Cambio de etapa: la cámara vuelve a seguir al vehículo (ya no
+                // encuadra los dos puntos; el destino se ve por la ruta dibujada).
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (!mounted) return;
-                  mapController.fitCamera(
-                    CameraFit.bounds(
-                      bounds: LatLngBounds.fromPoints([origin, target]),
-                      padding: const EdgeInsets.fromLTRB(46, 120, 46, 330),
-                      maxZoom: 16.5,
-                    ),
-                  );
+                  driverMapUserMovedAt = null;
+                  driverLastCameraAt = DateTime.now();
+                  _followDriverCamera(origin,
+                      zoom: DriverHeadingCamera.drivingZoom);
                 });
               }
             }
@@ -15136,8 +15672,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
             data?.activeTrip != null || data?.activeDelivery != null;
         final hasPendingDriverRating = data?.pendingRating != null;
         if (driverNav.active && !driverNavStarting) {
-          final navTrip = data?.activeTrip;
-          final navKey = _driverNavKey(navTrip, _driverNavTarget(navTrip));
+          final navKey = _driverNavJob(data)?.key;
           // Llegué al punto A (o cambió el destino a B): la navegación se cierra y
           // el mapa vuelve a mostrar solo mi ubicación y el punto, sin ruta azul.
           // La ruta azul solo vuelve cuando el conductor toca Navegar otra vez.
@@ -15157,34 +15692,59 @@ class _DriverMapHomeState extends State<DriverMapHome>
               const SizedBox.expand(),
               if (driverVectorMapTest)
                 Positioned.fill(
-                  child: ExpressVectorBasemap(
-                    controller: driverVectorMap,
-                    token: ExpressMapProvider.publicTokenForVectorMap,
-                    dark: _riderHomeDark(context),
-                    latitude: (current ?? expressFallback).latitude,
-                    longitude: (current ?? expressFallback).longitude,
-                    zoom: current == null ? 13 : 15,
-                    onLoaded: (ms) {
-                      if (mounted) setState(() => driverVectorMapMs = ms);
-                    },
+                  key: const ValueKey('driver-vector-basemap'),
+                  child: ColoredBox(
+                    color: _riderHomeDark(context)
+                        ? const Color(0xFF17233A)
+                        : const Color(0xFFF2EFE9),
+                    child: ExpressVectorBasemap(
+                      controller: driverVectorMap,
+                      token: ExpressMapProvider.publicTokenForVectorMap,
+                      dark: _riderHomeDark(context),
+                      latitude: (current ?? expressFallback).latitude,
+                      longitude: (current ?? expressFallback).longitude,
+                      zoom: current == null ? 13 : 15,
+                      onLoaded: (ms) {
+                        if (mounted) setState(() => driverVectorMapMs = ms);
+                      },
+                      // Si el vectorial no carga, se cae al raster en vez de
+                      // quedar en blanco.
+                      onFailed: () {
+                        ExpressMapProvider.noteVectorMapFailed();
+                        if (mounted) {
+                          setState(() => driverVectorMapTest = false);
+                        }
+                      },
+                    ),
                   ),
                 ),
               Positioned.fill(
+                // Llave fija: al activar o quitar el mapa vectorial el
+                // FlutterMap no se recrea.
+                key: const ValueKey('driver-flutter-map'),
                 child: FlutterMap(
                   mapController: mapController,
                   options: MapOptions(
                     minZoom: 9,
                     backgroundColor: driverVectorMapTest
                         ? Colors.transparent
-                        : const Color(0xFFE0E0E0),
+                        : ExpressMapProvider.mapBackground(
+                            _riderHomeDark(context)),
                     initialCenter: current ?? expressFallback,
                     initialZoom: current == null ? 13 : 15,
                     onPositionChanged: (camera, hasGesture) {
                       if (driverVectorMapTest) {
                         driverVectorMap.move(camera.center.latitude,
-                            camera.center.longitude, camera.zoom);
+                            camera.center.longitude, camera.zoom,
+                            rotation: camera.rotation);
                       }
-                      if (hasGesture) driverMapUserMovedAt = DateTime.now();
+                      if (driverMapRotation.value != camera.rotation) {
+                        driverMapRotation.value = camera.rotation;
+                      }
+                      if (hasGesture) {
+                        driverMapUserMovedAt = DateTime.now();
+                        _scheduleDriverFollowResume();
+                      }
                       if ((camera.zoom - driverMapZoom).abs() < .15) return;
                       setState(() => driverMapZoom = camera.zoom);
                     },
@@ -15194,7 +15754,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     if (driverPopupJob == null && heatCircles.isNotEmpty)
                       CircleLayer(circles: heatCircles),
                     if (driverPopupJob == null && heatMarkers.isNotEmpty)
-                      MarkerLayer(markers: heatMarkers),
+                      MarkerLayer(markers: heatMarkers, rotate: true),
                     if (driverPopupJob != null)
                       PolylineLayer(
                         polylines: [
@@ -15212,7 +15772,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                               points: driverPopupRoadRoute
                                   .sublist(driverPopupRouteSplit - 1),
                               strokeWidth: 5,
-                              color: _rsGreen,
+                              color: const Color(0xFF12B76A),
                             ),
                           ] else if (driverPopupRoadRoute.length > 1)
                             Polyline(
@@ -15225,6 +15785,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     if (driverPopupJob == null &&
                         _isRestaurantDelivery(data?.activeDelivery) &&
                         data?.activeDelivery?['status'] == 'accepted' &&
+                        !driverNav.active &&
                         restaurantLegRoute.length >= 2)
                       PolylineLayer(
                         polylines: [
@@ -15302,32 +15863,47 @@ class _DriverMapHomeState extends State<DriverMapHome>
                       valueListenable: driverPosition,
                       builder: (context, point, _) => ValueListenableBuilder<double?>(
                       valueListenable: driverCompass,
-                      builder: (context, compass, __) {
+                      builder: (context, compass, __) =>
+                          ValueListenableBuilder<double>(
+                      valueListenable: driverMapRotation,
+                      builder: (context, mapRotation, ___) {
                         if (point == null) return const SizedBox.shrink();
+                        // El marcador se mantiene derecho en pantalla
+                        // (rotate: true) y el rumbo se le suma la rotación del
+                        // mapa una sola vez: con rumbo arriba apunta arriba.
+                        final course = driverMapHeading.hasCourse
+                            ? DriverHeadingCamera.normalize(
+                                driverMapHeading.degrees + mapRotation)
+                            : null;
                         return MarkerLayer(
+                          rotate: true,
                           markers: [
                             // El conductor se ve como punto azul con franja hacia
                             // donde mira (brújula; si no hay, el rumbo del GPS).
                             if (driverNav.active)
                               driverNavArrowMarker(
                                 point: point,
-                                degrees: driverMapHeading.hasCourse
-                                    ? driverMapHeading.degrees
-                                    : (compass ?? 0),
+                                degrees: course ??
+                                    DriverHeadingCamera.normalize(
+                                        (compass ?? 0) + mapRotation),
                               )
                             else
                               mapMeDotMarker(
                                 point: point,
-                                headingDegrees: driverMapHeading.hasCourse
-                                    ? driverMapHeading.degrees
-                                    : compass,
+                                headingDegrees: course ??
+                                    (compass == null
+                                        ? null
+                                        : DriverHeadingCamera.normalize(
+                                            compass + mapRotation)),
                               ),
                           ],
                         );
                       },
                       ),
+                      ),
                     ),
-                    if (markers.isNotEmpty) MarkerLayer(markers: markers),
+                    if (markers.isNotEmpty)
+                      MarkerLayer(markers: markers, rotate: true),
                     const ExpressMapAttribution(),
                   ],
                 ),
@@ -15514,19 +16090,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   ),
                 ),
               ),
-              if (driverPopupJob == null &&
-                  _isRestaurantDelivery(data?.activeDelivery) &&
-                  data?.activeTrip == null)
-                Positioned(
-                  top: MediaQuery.paddingOf(context).top + 66,
-                  left: 12,
-                  right: 12,
-                  child: _RestaurantTopBar(
-                    step: _restaurantStepOf(data!.activeDelivery!),
-                    trailing: _restaurantTopTrailing(
-                        data.activeDelivery!, current),
-                  ),
-                ),
               if (driverNav.active)
                 Positioned(
                   top: MediaQuery.paddingOf(context).top + 8,
@@ -15586,9 +16149,18 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     automatic: driverDeliveryPopupAutomatic,
                     remainingSeconds: driverDeliveryPopupRemaining,
                     windowDeadline: driverDeliveryPopupExpiresAt,
-                    onClose: () => _closeDriverDeliveryPopup(
-                      showNext: driverDeliveryPopupAutomatic,
-                    ),
+                    onClose: () {
+                      // Precio fijo uno a uno: rechazar pasa el pedido al siguiente repartidor.
+                      if (driverPopupDelivery!['dispatch_style'] == 'sequential') {
+                        unawaited(widget.service
+                            .declineDeliveryFixedDispatch(
+                                driverPopupDelivery['id'].toString())
+                            .catchError((Object _) {}));
+                      }
+                      _closeDriverDeliveryPopup(
+                        showNext: driverDeliveryPopupAutomatic,
+                      );
+                    },
                     onAccept: () => _submitDriverDeliveryOffer(
                       driverPopupDelivery!, asDouble(
                         driverPopupDelivery['proposed_fare']) ?? 0,
@@ -15614,18 +16186,17 @@ class _DriverMapHomeState extends State<DriverMapHome>
                         child: ListenableBuilder(
                           listenable: driverNav,
                           builder: (context, _) {
-                            final navTrip = data?.activeTrip;
+                            final navJob = _driverNavJob(data);
                             final showNavigate = driverInAppNavigationEnabled &&
                                 !driverNav.active &&
-                                navTrip != null &&
-                                _driverNavTarget(navTrip) != null;
+                                navJob != null;
                             return Row(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 if (showNavigate)
                                   DriverNavFloatingButton(
                                     busy: driverNavStarting,
-                                    onTap: () => unawaited(_startDriverNavigation(navTrip)),
+                                    onTap: () => unawaited(_startDriverNavigation(navJob)),
                                   )
                                 else if (driverNav.active)
                                   KeyedSubtree(
@@ -15663,12 +16234,19 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                       ),
                                       const SizedBox(height: 10),
                                     ],
+                                    _DriverCompassButton(
+                                      rotation: driverMapRotation,
+                                      headingUp: _driverHeadingUpPref,
+                                      onPressed: _toggleDriverHeadingUp,
+                                    ),
+                                    const SizedBox(height: 10),
                                     KeyedSubtree(
                                       key: DriverTourKeys.locate,
                                       child: _CircleButton(
                                       icon: Icons.my_location_rounded,
                                       onPressed: () async {
                                         driverFollowLocation = true;
+                                        driverHeadingResumeTimer?.cancel();
                                         if (driverNav.active) {
                                           driverNav.setOverview(false);
                                           driverMapUserMovedAt = null;
@@ -15735,7 +16313,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                             transitionBusy: busy,
                             current: current,
                             onToggle: () => _toggleOnline(data.profile),
-                            onRequests: () => _showDriverRequests(_listableRides(data.rides), data.deliveries),
+                            onRequests: () => _showDriverRequests(
+                                _listableRides(data.rides), _listableDeliveries(data.deliveries)),
                             onDelivery: _claimDelivery,
                             onTripTracking: _openTripInWaze,
                             navigating: driverNav.active,
@@ -15931,21 +16510,6 @@ class _DriverRequestPopup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (ride['_express_delivery'] == true &&
-        ride['marketplace_order_id'] != null) {
-      return _RestaurantOfferView(
-        ride: ride,
-        current: current,
-        automatic: automatic,
-        deadline: (automatic && windowDeadline != null)
-            ? windowDeadline
-            : DateTime.tryParse(ride['expires_at']?.toString() ?? ''),
-        fixedTurn: false,
-        onClose: onClose,
-        onAccept: onAccept,
-        onExpired: onExpired,
-      );
-    }
     final pickup = _expressDriverRouteLabel(
       ride,
       addressKey: 'pickup_address',
@@ -15970,6 +16534,8 @@ class _DriverRequestPopup extends StatelessWidget {
     final sequentialFixed = counterRules.sequentialFixed;
     final fixedCoupon = counterRules.fixedCoupon;
     final couponFree = counterRules.couponFree;
+    // Pedido de restaurante: siempre precio fijo (nunca «Pedir más»).
+    final marketplaceOrder = counterRules.marketplaceDelivery;
     final couponDiscount = asDouble(ride['benefit_discount_amount']) ?? 0;
     final tripKm = asDouble(ride['route_distance_km']);
     final category = ride['service_mode'] == 'parcel' ? 'Envíos'
@@ -16184,19 +16750,19 @@ class _DriverRequestPopup extends StatelessWidget {
                               ? 'PAGA EL PASAJERO'
                               : couponFree
                                   ? 'EXPRESS TE PAGA'
+                                  : marketplaceOrder
+                                  ? 'TARIFA DEL PEDIDO'
                                   : sequentialFixed
                                   ? 'PRECIO FIJO'
                                   : ride['_express_delivery'] == true
-                                      ? ride['marketplace_order_id'] != null
-                                          ? 'TARIFA DEL PEDIDO'
-                                          : 'TARIFA DEL ENVÍO'
+                                      ? 'TARIFA DEL ENVÍO'
                                       : ride['service_mode'] == 'parcel'
                                           ? 'TARIFA DEL ENVÍO'
                                           : 'OFRECE',
                           amount: _rideMoney(
                               rainExtra > 0 && rainExtra < fare ? fare - rainExtra : fare,
                               ride['currency']),
-                          fixed: fixedCoupon || couponFree || sequentialFixed,
+                          fixed: fixedCoupon || couponFree || sequentialFixed || marketplaceOrder,
                         ),
                       ],
                     ),
@@ -16375,10 +16941,14 @@ class _DriverRequestPopup extends StatelessWidget {
                       fare: fare,
                       steps: steps,
                       currency: ride['currency'],
-                      showCounter: !fixedCoupon && !couponFree && !sequentialFixed,
-                      counterEnabled: !(ride['_express_delivery'] == true &&
-                          ride['marketplace_order_id'] != null),
-                      fixedMode: fixedCoupon || couponFree || sequentialFixed,
+                      showCounter: !fixedCoupon && !couponFree && !sequentialFixed && !marketplaceOrder,
+                      counterEnabled: !marketplaceOrder,
+                      fixedMode: fixedCoupon || couponFree || sequentialFixed || marketplaceOrder,
+                      fixedNote: marketplaceOrder
+                          ? sequentialFixed
+                              ? 'Precio fijo: no se negocia. Si no respondes a tiempo, pasa al siguiente repartidor.'
+                              : 'Precio fijo del pedido: no se negocia.'
+                          : null,
                       scheduleLabel: _driverScheduledAt(ride) == null
                           ? null
                           : _driverScheduleLabel(_driverScheduledAt(ride)!),
@@ -16408,6 +16978,20 @@ const int _driverBiddingPopupSeconds = 30;
 /// turno; nunca se listan para volver a abrirlas.
 List<Map<String, dynamic>> _listableRides(List<Map<String, dynamic>> rides) =>
     rides.where((ride) => ride['dispatch_style'] != 'sequential').toList();
+/// Lo mismo para pedidos de restaurante a precio fijo uno a uno: solo llegan como
+/// ventana al repartidor de turno; nunca quedan en «Solicitudes».
+List<Map<String, dynamic>> _listableDeliveries(
+        List<Map<String, dynamic>> deliveries) =>
+    deliveries
+        .where((delivery) => delivery['dispatch_style'] != 'sequential')
+        .toList();
+/// Clave de «vista» de una entrega: en precio fijo uno a uno cada turno cuenta
+/// aparte (una vuelta nueva vuelve a abrir la ventana al mismo repartidor).
+String _deliveryViewKey(Map<String, dynamic> delivery) {
+  final id = delivery['id']?.toString() ?? '';
+  if (delivery['dispatch_style'] != 'sequential') return id;
+  return '$id@${delivery['fixed_attempt_expires_at'] ?? ''}';
+}
 
 /// Anillo con la cuenta atrás de una solicitud. En precio fijo es el turno del
 /// conductor (rojo); en ofertas es el tiempo que queda a la solicitud (ámbar,
@@ -16619,6 +17203,8 @@ class _RequestActions extends StatefulWidget {
   final bool showCounter;
   final bool counterEnabled;
   final bool fixedMode;
+  /// Texto bajo los botones en precio fijo (null = el de viajes).
+  final String? fixedNote;
   final String? scheduleLabel;
   final VoidCallback onAccept;
   final ValueChanged<num> onQuickOffer;
@@ -16631,6 +17217,7 @@ class _RequestActions extends StatefulWidget {
     required this.showCounter,
     required this.counterEnabled,
     required this.fixedMode,
+    this.fixedNote,
     this.scheduleLabel,
     required this.onAccept,
     required this.onQuickOffer,
@@ -16739,7 +17326,8 @@ class _RequestActionsState extends State<_RequestActions> {
         const SizedBox(height: 6),
         Text(
           widget.fixedMode
-              ? 'Precio fijo: no se negocia. Si no respondes a tiempo, pasa al siguiente conductor.'
+              ? widget.fixedNote ??
+                  'Precio fijo: no se negocia. Si no respondes a tiempo, pasa al siguiente conductor.'
               : counter
                   ? 'Le enviaremos tu contraoferta al pasajero. Puede aceptarla o no.'
                   : 'Acepta el precio del pasajero o pide más con un monto.',
@@ -16769,7 +17357,7 @@ class _DriverBottomPanel extends StatelessWidget {
   final ValueChanged<Map<String, dynamic>> onAdvanceDelivery;
   final int Function(Map<String, dynamic>)? restaurantStepOf;
   final void Function(Map<String, dynamic>, String)? onRestaurantStep;
-  final Future<void> Function(Map<String, dynamic>)? onRestaurantPickedUp;
+  final Future<bool> Function(Map<String, dynamic>)? onRestaurantPickedUp;
   final Future<void> Function(Map<String, dynamic>)? onRestaurantDelivered;
   final ValueChanged<Map<String, dynamic>> onCancelTrip;
   final ValueChanged<Map<String, dynamic>> onCancelDelivery;
@@ -16830,7 +17418,10 @@ class _DriverBottomPanel extends StatelessWidget {
           ),
           const SizedBox(height: 8),
         ],
-        if (data.pendingRating != null) ...[
+        // Con un viaje o pedido en curso no se muestra la calificación pendiente.
+        if (data.pendingRating != null &&
+            data.activeTrip == null &&
+            data.activeDelivery == null) ...[
           _PendingRatingCard(
             pending: data.pendingRating!,
             onTap: () => onRatePending(data.pendingRating!),
@@ -16911,14 +17502,16 @@ class _DriverBottomPanel extends StatelessWidget {
             onRestaurantStep != null &&
             onRestaurantPickedUp != null &&
             onRestaurantDelivered != null)
-          _RestaurantActiveSheet(
+          _DriverOrderTripCard(
             key: ValueKey('restaurant-sheet-${data.activeDelivery!['id']}-'
                 '${restaurantStepOf!(data.activeDelivery!)}'),
             service: data.service,
             delivery: data.activeDelivery!,
             customer: data.counterpart,
             step: restaurantStepOf!(data.activeDelivery!),
-            current: current,
+            navigating: navigating,
+            navSummary: navSummary,
+            onExitNavigation: onExitNavigation,
             onWaze: () => onDeliveryTracking(data.activeDelivery!),
             onChat: () => Navigator.push(
               context,
@@ -16941,7 +17534,7 @@ class _DriverBottomPanel extends StatelessWidget {
                 : null,
           )
         else if (data.activeDelivery != null) ...[
-          _ActiveCard(
+          ExpressActiveCard(
             icon: Icons.local_shipping_rounded,
             title: data.counterpart?['full_name']?.toString().trim().isNotEmpty == true
                 ? data.counterpart!['full_name'].toString()
@@ -17070,11 +17663,11 @@ class _DriverBottomPanel extends StatelessWidget {
           ),
         ] else ...[
           _DriverRequestsButton(
-            count: _listableRides(data.rides).length + data.deliveries.length,
+            count: _listableRides(data.rides).length + _listableDeliveries(data.deliveries).length,
             onTap: onRequests,
           ),
           const SizedBox(height: 10),
-          if (_listableRides(data.rides).isEmpty && data.deliveries.isEmpty)
+          if (_listableRides(data.rides).isEmpty && _listableDeliveries(data.deliveries).isEmpty)
             const _NoticeCard(
               icon: Icons.radar_rounded,
               title: 'Esperando solicitudes…',
@@ -17091,7 +17684,7 @@ class _DriverBottomPanel extends StatelessWidget {
           else
             _NoticeCard(
               icon: Icons.local_shipping_outlined,
-              title: data.deliveries.any(
+              title: _listableDeliveries(data.deliveries).any(
                       (delivery) => delivery['marketplace_order_id'] != null)
                   ? 'Pedido de restaurante disponible'
                   : 'Envío disponible',
@@ -17549,7 +18142,7 @@ class _HomeDestinationSearch extends StatelessWidget {
               child: Text(
                 serviceType == 'ride'
                     ? '¿A dónde quieres ir?'
-                    : '¿Dónde entregamos?',
+                    : '¿Dónde te lo entregamos?',
                 style: TextStyle(
                   color: _riderMuted(context),
                   fontSize: 16,
@@ -23898,6 +24491,16 @@ class _DriverActiveTripCard extends StatefulWidget {
   final VoidCallback? onPrimary;
   final VoidCallback? onCancel;
 
+  /// Pedido de restaurante: la misma tarjeta del taxi con otros datos.
+  final String? titleText;
+  final String? subtitleText;
+  final String? priceText;
+  final String? photoUrl;
+  final String? pickupText;
+  final String? destinationText;
+  final List<Widget> extraDetails;
+  final bool primaryBusy;
+
   const _DriverActiveTripCard({
     required this.trip,
     required this.passenger,
@@ -23912,6 +24515,14 @@ class _DriverActiveTripCard extends StatefulWidget {
     this.primaryLabel,
     this.onPrimary,
     this.onCancel,
+    this.titleText,
+    this.subtitleText,
+    this.priceText,
+    this.photoUrl,
+    this.pickupText,
+    this.destinationText,
+    this.extraDetails = const [],
+    this.primaryBusy = false,
   });
 
   @override
@@ -23959,20 +24570,23 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
     final recipient = ride['parcel_recipient_name']?.toString().trim() ?? '';
     final recipientPhone =
         ride['parcel_recipient_phone']?.toString().trim() ?? '';
-    final pickup = _expressDriverRouteLabel(
-      ride,
-      addressKey: 'pickup_address',
-      latitudeKey: 'pickup_latitude',
-      longitudeKey: 'pickup_longitude',
-      fallback: 'Resolviendo ubicación…',
-    );
-    final destination = _expressDriverRouteLabel(
-      ride,
-      addressKey: 'destination_address',
-      latitudeKey: 'destination_latitude',
-      longitudeKey: 'destination_longitude',
-      fallback: 'Resolviendo ubicación…',
-    );
+    final isOrder = widget.titleText != null;
+    final pickup = widget.pickupText ??
+        _expressDriverRouteLabel(
+          ride,
+          addressKey: 'pickup_address',
+          latitudeKey: 'pickup_latitude',
+          longitudeKey: 'pickup_longitude',
+          fallback: 'Resolviendo ubicación…',
+        );
+    final destination = widget.destinationText ??
+        _expressDriverRouteLabel(
+          ride,
+          addressKey: 'destination_address',
+          latitudeKey: 'destination_latitude',
+          longitudeKey: 'destination_longitude',
+          fallback: 'Resolviendo ubicación…',
+        );
     final fare = asDouble(trip['final_fare']) ?? asDouble(ride['proposed_fare']);
     final passengerDue = asDouble(trip['passenger_due_amount']);
     final promotionCredit = asDouble(trip['promotion_credit_amount']) ?? 0;
@@ -23985,7 +24599,8 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
     final onCancel = widget.onCancel;
     final onEmergency = widget.onEmergency;
 
-    final title = switch (status) {
+    final title = widget.titleText ??
+        switch (status) {
       'driver_assigned' || 'driver_arriving' =>
         isParcel ? 'Voy a recoger el paquete' : 'En camino al pasajero',
       'driver_waiting' =>
@@ -23993,18 +24608,25 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
       'in_progress' => isParcel ? 'Paquete en camino' : 'Viaje en curso',
       _ => isParcel ? _parcelTripStatus(status) : _tripStatus(status),
     };
-    final subtitle = isParcel
+    final subtitle = widget.subtitleText ?? (isParcel
         ? (status == 'in_progress'
             ? 'Destinatario: ${recipient.isEmpty ? 'Por confirmar' : recipient}'
             : 'Remitente: ${sender.isEmpty ? 'Cliente' : sender}')
         : (passengerName == null || passengerName.isEmpty
             ? 'Pasajero del viaje'
-            : passengerName);
-    final passengerPhotoUrl =
-        isParcel ? '' : (passenger?['avatar_url']?.toString().trim() ?? '');
-    final initial = (!isParcel && passengerName != null && passengerName.isNotEmpty)
-        ? passengerName.characters.first.toUpperCase()
-        : null;
+            : passengerName));
+    final passengerPhotoUrl = isOrder
+        ? (widget.photoUrl?.trim() ?? '')
+        : isParcel
+            ? ''
+            : (passenger?['avatar_url']?.toString().trim() ?? '');
+    final initial = isOrder
+        ? (subtitle.trim().isEmpty
+            ? null
+            : subtitle.trim().characters.first.toUpperCase())
+        : (!isParcel && passengerName != null && passengerName.isNotEmpty)
+            ? passengerName.characters.first.toUpperCase()
+            : null;
 
     // La cuarta casilla de la fila: Cancelar antes de abordar, SOS en viaje.
     Widget? fourth;
@@ -24059,12 +24681,14 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                       ? null
                       : () => showTripPhotoViewer(
                             context,
-                            title: 'Pasajero',
+                            title: isOrder ? 'Pedido' : 'Pasajero',
                             icon: Icons.person_rounded,
-                            caption: (passengerName == null ||
-                                    passengerName.isEmpty)
-                                ? 'Pasajero del viaje'
-                                : passengerName,
+                            caption: isOrder
+                                ? subtitle
+                                : (passengerName == null ||
+                                        passengerName.isEmpty)
+                                    ? 'Pasajero del viaje'
+                                    : passengerName,
                             networkUrl: passengerPhotoUrl,
                           ),
                   child: Container(
@@ -24139,7 +24763,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                     ],
                   ),
                 ),
-                if (fare != null) ...[
+                if (fare != null || widget.priceText != null) ...[
                   const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -24151,9 +24775,10 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      _rideMoney(
-                          rainExtra > 0 && (passengerDue ?? fare) > rainExtra
-                              ? (passengerDue ?? fare) - rainExtra
+                      widget.priceText ??
+                          _rideMoney(
+                          rainExtra > 0 && (passengerDue ?? fare)! > rainExtra
+                              ? (passengerDue ?? fare)! - rainExtra
                               : (passengerDue ?? fare),
                           currency),
                       style: const TextStyle(
@@ -24257,7 +24882,8 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                       child: SizedBox(
                         height: 46,
                         child: FilledButton(
-                          onPressed: widget.onPrimary,
+                          onPressed:
+                              widget.primaryBusy ? null : widget.onPrimary,
                           style: FilledButton.styleFrom(
                             backgroundColor: expressBlue,
                             foregroundColor: Colors.white,
@@ -24297,7 +24923,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                 width: double.infinity,
                 height: 48,
                 child: FilledButton(
-                  onPressed: widget.onPrimary,
+                  onPressed: widget.primaryBusy ? null : widget.onPrimary,
                   style: FilledButton.styleFrom(
                     backgroundColor: expressBlue,
                     foregroundColor: Colors.white,
@@ -24365,6 +24991,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                       ),
                     ),
                   if (!isParcel &&
+                      !isOrder &&
                       promotionCredit <= 0 &&
                       _driverWalletNote(
                               ride,
@@ -24385,6 +25012,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                         key: const ValueKey('driver-wallet-full-line'),
                       ),
                     ),
+                  ...widget.extraDetails,
                   if ((promotionCredit > 0 || walletPaid > 0) && passengerDue != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 9),
@@ -24787,35 +25415,7 @@ class _PassengerActiveTripCard extends StatefulWidget {
   State<_PassengerActiveTripCard> createState() => _PassengerActiveTripCardState();
 }
 
-class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
-    with SingleTickerProviderStateMixin {
-  // La tarjeta arranca cerrada para no tapar el mapa; se abre al tocar o
-  // arrastrar la barra de arriba.
-  // 0 = cerrada (compacta), 1 = abierta. Sigue al dedo al arrastrar.
-  late final AnimationController _open = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 260),
-  );
-  final GlobalKey _detailsKey = GlobalKey();
-
-  double get _detailsHeight {
-    final h = (_detailsKey.currentContext?.size?.height) ?? 0;
-    return h > 40 ? h : 280;
-  }
-
-  void _settle({double velocity = 0}) {
-    final target = velocity.abs() > 300
-        ? (velocity < 0 ? 1.0 : 0.0)
-        : (_open.value > .5 ? 1.0 : 0.0);
-    _open.animateTo(target, curve: Curves.easeOutCubic);
-  }
-
-  @override
-  void dispose() {
-    _open.dispose();
-    super.dispose();
-  }
-
+class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
   Map<String, dynamic>? partnerIdentity;
   Map<String, dynamic> get trip => widget.trip;
   Map<String, dynamic>? get driver => widget.driver;
@@ -25046,7 +25646,6 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
       }
     }
 
-    final surface = dark ? const Color(0xFF141414) : Colors.white;
     final soft = dark ? const Color(0xFF1E1E1E) : const Color(0xFFF7F9FC);
     final vehicleLine = _vehicleLabel() +
         (plate == null || plate.isEmpty ? '' : ' · $plate');
@@ -25063,86 +25662,8 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
           child: child,
         );
 
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onVerticalDragUpdate: (d) {
-        _open.value = (_open.value - d.delta.dy / _detailsHeight).clamp(0.0, 1.0);
-      },
-      onVerticalDragEnd: (d) => _settle(velocity: d.primaryVelocity ?? 0),
-      child: Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: _riderBorder(context)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1A000000),
-            blurRadius: 22,
-            offset: Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => _settle(velocity: _open.value > .5 ? 400 : -400),
-            child: SizedBox(
-              width: double.infinity,
-              height: 34,
-              child: Center(
-                child: AnimatedBuilder(
-                  animation: _open,
-                  builder: (_, __) {
-                    final open = _open.value > .5;
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 38,
-                          height: 4,
-                          decoration: BoxDecoration(
-                            color: _riderBorder(context),
-                            borderRadius: BorderRadius.circular(9),
-                          ),
-                        ),
-                        const SizedBox(height: 3),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(
-                              open
-                                  ? Icons.keyboard_arrow_down_rounded
-                                  : Icons.keyboard_arrow_up_rounded,
-                              size: 15,
-                              color: _riderMuted(context),
-                            ),
-                            const SizedBox(width: 3),
-                            Text(
-                              open
-                                  ? 'Desliza hacia abajo para ocultar'
-                                  : 'Desliza hacia arriba para ver más',
-                              style: TextStyle(
-                                color: _riderMuted(context),
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-          // Vista compacta: siempre visible y deja ver el mapa.
-          Row(
-            children: [
-              TripTappablePhoto(
+    return ExpressTripCard(
+      leading: TripTappablePhoto(
                 onTap: () {
                   final driverId = trip['driver_id']?.toString() ?? '';
                   if (driverId.isEmpty) return;
@@ -25166,37 +25687,10 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
                   fallbackUrl: avatar,
                 ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      compactTitle,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: status == 'emergency'
-                            ? const Color(0xFFD92D20)
-                            : _riderText(context),
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      vehicleLine,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: _riderMuted(context),
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+      title: compactTitle,
+      titleColor: status == 'emergency' ? const Color(0xFFD92D20) : null,
+      subtitle: vehicleLine,
+      trailing: [
               if ((trip['driver_id']?.toString() ?? '').isNotEmpty)
                 TripVehicleThumb(
                   driverId: trip['driver_id'].toString(),
@@ -25242,57 +25736,29 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
                   ),
                 ),
               ],
-            ],
-          ),
-          if (rainExtra > 0 &&
-              !(fare != null && fare > 0 && (showPin || promotionCredit > 0 || walletPaid > 0))) ...[
-            const SizedBox(height: 8),
-            RainSurchargeLine(
-              key: const ValueKey('rain-surcharge-passenger-trip-line'),
-              compact: true,
-              text: 'Incluye adicional por lluvia + ' +
-                  _rideMoney(rainExtra, currency),
-            ),
-          ],
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _TripQuickAction(
-                  icon: Icons.chat_bubble_outline_rounded,
-                  label: 'Chat',
-                  onTap: onChat,
-                ),
+      ],
+      afterHeader: (rainExtra > 0 &&
+              !(fare != null && fare > 0 && (showPin || promotionCredit > 0 || walletPaid > 0)))
+          ? Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: RainSurchargeLine(
+                key: const ValueKey('rain-surcharge-passenger-trip-line'),
+                compact: true,
+                text: 'Incluye adicional por lluvia + ' +
+                    _rideMoney(rainExtra, currency),
               ),
-              const SizedBox(width: 7),
-              if (widget.contactVisible) ...[
-                Expanded(
-                  child: _TripQuickAction(
-                    icon: Icons.phone_outlined,
-                    label: 'Llamar',
-                    onTap: onCall,
-                  ),
-                ),
-                const SizedBox(width: 7),
-              ],
-              Expanded(
-                child: _TripQuickAction(
-                  icon: Icons.share_outlined,
-                  label: 'Compartir',
-                  onTap: onShare,
-                ),
-              ),
-              const SizedBox(width: 7),
-              Expanded(
-                child: _TripQuickAction(
-                  icon: Icons.warning_amber_rounded,
-                  label: 'SOS',
-                  danger: true,
-                  onTap: onEmergency,
-                ),
-              ),
-            ],
-          ),
+            )
+          : null,
+      actions: [
+        _TripQuickAction(icon: Icons.chat_bubble_outline_rounded, label: 'Chat', onTap: onChat),
+        if (widget.contactVisible)
+          _TripQuickAction(icon: Icons.phone_outlined, label: 'Llamar', onTap: onCall),
+        _TripQuickAction(icon: Icons.share_outlined, label: 'Compartir', onTap: onShare),
+        _TripQuickAction(icon: Icons.warning_amber_rounded, label: 'SOS', danger: true, onTap: onEmergency),
+      ],
+      belowActions: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           if (!isParcel && status == 'driver_waiting') ...[
             const SizedBox(height: 11),
             _PassengerPickupWaitNotice(
@@ -25311,20 +25777,11 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
                 'comenzará la ruta de entrega.',
                 style: TextStyle(color: _riderMuted(context))),
             ),
-          // Detalle: sube y baja con la tarjeta (sin repetir lo de arriba).
-          AnimatedBuilder(
-            animation: _open,
-            builder: (context, child) => ClipRect(
-              child: Align(
-                alignment: Alignment.topCenter,
-                heightFactor: _open.value,
-                child: Opacity(opacity: _open.value, child: child),
-              ),
-            ),
-            child: Column(
-              key: _detailsKey,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
+        ],
+      ),
+      details: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
           if (!showEta) ...[
             const SizedBox(height: 12),
             Text(
@@ -25577,12 +26034,8 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
               ),
             ),
           ],
-              ],
-            ),
-          ),
         ],
       ),
-    ),
     );
   }
 }
@@ -25819,190 +26272,6 @@ class _PassengerPickupWaitNoticeState
   }
 }
 
-class _ActiveCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String? detail;
-  final String? rating;
-  final VoidCallback onMap;
-  final VoidCallback? onChat;
-  final VoidCallback? onCall;
-  final String? primaryLabel;
-  final VoidCallback? onPrimary;
-  final String? dangerLabel;
-  final VoidCallback? onDanger;
-
-  const _ActiveCard({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.onMap,
-    this.detail,
-    this.rating,
-    this.onChat,
-    this.onCall,
-    this.primaryLabel,
-    this.onPrimary,
-    this.dangerLabel,
-    this.onDanger,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final extra = <String>[
-      if (rating != null && rating!.trim().isNotEmpty) '★ ' + rating!,
-      if (detail != null && detail!.trim().isNotEmpty) detail!,
-    ];
-
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0B1739), expressBlue],
-        ),
-        borderRadius: BorderRadius.circular(22),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: Colors.white,
-                child: Icon(icon, color: expressBlue),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      subtitle,
-                      style: const TextStyle(
-                        color: Color(0xFFDCEAFF),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    if (extra.isNotEmpty) ...[
-                      const SizedBox(height: 3),
-                      Text(
-                        extra.join(' · '),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFFBFD8FF),
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 13),
-          Row(
-            children: [
-              Expanded(
-                child: _ActiveAction(
-                  icon: Icons.navigation_rounded,
-                  label: 'Waze',
-                  onTap: onMap,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _ActiveAction(
-                  icon: Icons.chat_bubble_outline_rounded,
-                  label: 'Chat',
-                  onTap: onChat,
-                ),
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: _ActiveAction(
-                  icon: Icons.phone_outlined,
-                  label: 'Llamar',
-                  onTap: onCall,
-                ),
-              ),
-            ],
-          ),
-          if (primaryLabel != null || dangerLabel != null) ...[
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                if (primaryLabel != null)
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: onPrimary,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: expressBlue,
-                      ),
-                      child: Text(primaryLabel!),
-                    ),
-                  ),
-                if (primaryLabel != null && dangerLabel != null)
-                  const SizedBox(width: 8),
-                if (dangerLabel != null)
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: onDanger,
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.white,
-                        side: const BorderSide(color: Color(0x99FFFFFF)),
-                      ),
-                      child: Text(dangerLabel!),
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _ActiveAction extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-
-  const _ActiveAction({
-    required this.icon,
-    required this.label,
-    this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return OutlinedButton.icon(
-      onPressed: onTap,
-      style: OutlinedButton.styleFrom(
-        foregroundColor: Colors.white,
-        side: const BorderSide(color: Color(0x66FFFFFF)),
-        padding: const EdgeInsets.symmetric(vertical: 11),
-      ),
-      icon: Icon(icon, size: 18),
-      label: Text(label),
-    );
-  }
-}
-
 class _NoticeCard extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -26061,6 +26330,87 @@ class _NoticeCard extends StatelessWidget {
   }
 }
 
+
+/// Brújula del mapa del conductor: mismo botón redondo blanco que el de
+/// ubicación; la aguja señala el norte y gira con el mapa. Toque: alterna
+/// «norte arriba» y «rumbo arriba».
+class _DriverCompassButton extends StatelessWidget {
+  final ValueListenable<double> rotation;
+  final bool headingUp;
+  final VoidCallback onPressed;
+
+  const _DriverCompassButton({
+    required this.rotation,
+    required this.headingUp,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = _riderHomeDark(context);
+    return Semantics(
+      button: true,
+      label: headingUp
+          ? 'Brújula: cambiar a norte arriba'
+          : 'Brújula: cambiar a rumbo arriba',
+      child: Material(
+        elevation: 5,
+        color: dark ? const Color(0xFF151515) : Colors.white,
+        shape: const CircleBorder(),
+        child: InkWell(
+          onTap: onPressed,
+          customBorder: const CircleBorder(),
+          child: SizedBox(
+            width: 48,
+            height: 48,
+            child: Center(
+              child: ValueListenableBuilder<double>(
+                valueListenable: rotation,
+                builder: (context, degrees, _) => Transform.rotate(
+                  // El norte del mapa gira igual que el mapa.
+                  angle: degrees * math.pi / 180,
+                  child: CustomPaint(
+                    size: const Size(22, 28),
+                    painter: _CompassNeedlePainter(
+                      southColor: dark ? Colors.white54 : Colors.black38,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CompassNeedlePainter extends CustomPainter {
+  final Color southColor;
+
+  const _CompassNeedlePainter({required this.southColor});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final north = dui.Path()
+      ..moveTo(cx, 0)
+      ..lineTo(size.width, size.height / 2)
+      ..lineTo(0, size.height / 2)
+      ..close();
+    final south = dui.Path()
+      ..moveTo(cx, size.height)
+      ..lineTo(size.width, size.height / 2)
+      ..lineTo(0, size.height / 2)
+      ..close();
+    canvas.drawPath(south, Paint()..color = southColor);
+    canvas.drawPath(north, Paint()..color = const Color(0xFFE5483B));
+  }
+
+  @override
+  bool shouldRepaint(_CompassNeedlePainter old) =>
+      old.southColor != southColor;
+}
 
 class _CircleButton extends StatelessWidget {
   final IconData icon;
@@ -27740,525 +28090,81 @@ Widget _driverWalletBanner(String text, {Key? key}) {
 }
 
 // ---------------------------------------------------------------------------
-// Pedido de restaurante en la app del conductor (maqueta de 6 pantallas):
-// 1 oferta · 2 camino al local · 3 en el local · 4 camino al cliente · 5 entrega
-// · 6 resumen. Colores y textos iguales a la maqueta aprobada.
+// Pedido de restaurante en la app del conductor: usa la MISMA tarjeta del taxi
+// (_DriverActiveTripCard) y la misma oferta (_DriverRequestPopup); solo cambian
+// los datos (local, cliente, ganancia, productos y liquidación en efectivo).
 // ---------------------------------------------------------------------------
-const Color _rsBg = Color(0xFF0E1626);
-const Color _rsPanel = Color(0xFF161F33);
-const Color _rsSoft = Color(0xFF1F2A44);
-const Color _rsLine = Color(0xFF33415F);
-const Color _rsTxt = Color(0xFFF3F6FC);
-const Color _rsMuted = Color(0xFFA9B4CC);
-const Color _rsBlue = Color(0xFF2D5BFF);
-const Color _rsOrange = Color(0xFFF5A524);
-const Color _rsGreen = Color(0xFF12B76A);
-
 bool _isRestaurantDelivery(Map<String, dynamic>? d) =>
     d != null && d['marketplace_order_id'] != null;
-
-Map<String, dynamic> _restaurantInfoOf(Map<String, dynamic> d) {
-  final raw = d['restaurant_info'];
-  return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
-}
-
-String _restaurantNameOf(Map<String, dynamic> d) {
-  final name = (d['merchant_name'] ?? _restaurantInfoOf(d)['merchant_name'])
-      ?.toString()
-      .trim();
-  return (name == null || name.isEmpty) ? 'Restaurante' : name;
-}
 
 String _restaurantKm(double? km) =>
     km == null ? '—' : km.toStringAsFixed(1).replaceAll('.', ',') + ' km';
 
-/// Minutos estimados en moto por ciudad (~18 km/h con paradas).
-String _restaurantEta(double? km) {
-  if (km == null) return '';
-  final min = math.max(1, (km / 18 * 60).round());
-  return '$min min';
-}
 
-Widget _rsTag(String label, Color color) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .15),
-        borderRadius: BorderRadius.circular(99),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: color,
-          fontSize: 11,
-          fontWeight: FontWeight.w800,
-          letterSpacing: .4,
-        ),
-      ),
-    );
+/// Fila de detalle de un pedido, con el estilo de las filas del taxi.
+class _OrderDetailLine extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool strong;
 
-Widget _rsInfoRow(IconData icon, Color color, String title, String sub) => Row(
+  const _OrderDetailLine(this.label, this.value, {this.strong = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Container(
-          width: 36,
-          height: 36,
-          decoration: BoxDecoration(
-            color: color.withValues(alpha: .17),
-            borderRadius: BorderRadius.circular(11),
+        Flexible(
+          child: Text(
+            label,
+            style: TextStyle(
+              color: strong ? _riderText(context) : _riderMuted(context),
+              fontSize: 12,
+              fontWeight: strong ? FontWeight.w900 : FontWeight.w700,
+            ),
           ),
-          child: Icon(icon, color: color, size: 18),
         ),
-        const SizedBox(width: 11),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      color: _rsTxt, fontSize: 14, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 1),
-              Text(sub,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: _rsMuted, fontSize: 12)),
-            ],
+        const SizedBox(width: 10),
+        Text(
+          value,
+          style: TextStyle(
+            color: strong ? expressBlue : _riderText(context),
+            fontSize: strong ? 14 : 12,
+            fontWeight: FontWeight.w900,
           ),
         ),
       ],
     );
-
-Widget _rsMoneyRow(String label, String value,
-    {bool strong = false, Color color = _rsTxt}) {
-  return Row(
-    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-    children: [
-      Text(label,
-          style: TextStyle(
-              color: strong ? color : _rsMuted,
-              fontSize: strong ? 15 : 13,
-              fontWeight: strong ? FontWeight.w800 : FontWeight.w600)),
-      Text(value,
-          style: TextStyle(
-              color: color,
-              fontSize: strong ? 15 : 13,
-              fontWeight: strong ? FontWeight.w800 : FontWeight.w600)),
-    ],
-  );
-}
-
-Widget _rsButton(String label, VoidCallback? onTap,
-    {Color color = _rsBlue, bool primary = true, double height = 52}) {
-  return SizedBox(
-    height: height,
-    child: FilledButton(
-      onPressed: onTap,
-      style: FilledButton.styleFrom(
-        backgroundColor: primary ? color : _rsSoft,
-        foregroundColor: primary ? Colors.white : _rsMuted,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(label,
-            maxLines: 1,
-            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-      ),
-    ),
-  );
-}
-
-Widget _rsSmallAction(IconData icon, String label, VoidCallback? onTap) {
-  return Expanded(
-    child: SizedBox(
-      height: 46,
-      child: FilledButton.icon(
-        onPressed: onTap,
-        style: FilledButton.styleFrom(
-          backgroundColor: _rsSoft,
-          foregroundColor: _rsTxt,
-          padding: const EdgeInsets.symmetric(horizontal: 6),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-        ),
-        icon: Icon(icon, size: 18),
-        label: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(label,
-              maxLines: 1,
-              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-        ),
-      ),
-    ),
-  );
-}
-
-Widget _rsNote(IconData icon, Color color, List<InlineSpan> spans) => Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: .12),
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color, size: 22),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text.rich(
-              TextSpan(
-                style: const TextStyle(
-                    color: _rsTxt, fontSize: 13, fontWeight: FontWeight.w700),
-                children: spans,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-
-/// Barra superior con los 4 pasos (Al local · Recoger · En camino · Entrega).
-class _RestaurantTopBar extends StatelessWidget {
-  final int step; // 1..4
-  final String trailing;
-  const _RestaurantTopBar({required this.step, required this.trailing});
-
-  @override
-  Widget build(BuildContext context) {
-    const names = ['Al local', 'Recoger', 'En camino', 'Entrega'];
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 11, 14, 9),
-      decoration: BoxDecoration(
-        color: _rsPanel.withValues(alpha: .93),
-        borderRadius: BorderRadius.circular(18),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              const Text('Pedido de restaurante',
-                  style: TextStyle(
-                      color: _rsTxt, fontSize: 14, fontWeight: FontWeight.w800)),
-              Flexible(
-                child: Text(trailing,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        color: _rsOrange,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 7),
-          Row(
-            children: [
-              for (var i = 0; i < names.length; i++) ...[
-                if (i > 0) const SizedBox(width: 6),
-                Expanded(
-                  child: Column(
-                    children: [
-                      Container(
-                        height: 5,
-                        decoration: BoxDecoration(
-                          color: i < step ? _rsBlue : const Color(0xFF3A476A),
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                      ),
-                      const SizedBox(height: 5),
-                      Text(names[i],
-                          style: TextStyle(
-                              color: i == step - 1 ? _rsTxt : _rsMuted,
-                              fontSize: 10,
-                              fontWeight: FontWeight.w700)),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ],
-      ),
-    );
   }
 }
 
-/// Pantalla 1: oferta de un pedido de restaurante.
-class _RestaurantOfferView extends StatelessWidget {
-  final Map<String, dynamic> ride;
-  final LatLng? current;
-  final bool automatic;
-  final DateTime? deadline;
-  final bool fixedTurn;
-  final VoidCallback onClose;
-  final VoidCallback onAccept;
-  final VoidCallback? onExpired;
-
-  const _RestaurantOfferView({
-    required this.ride,
-    required this.current,
-    required this.automatic,
-    required this.deadline,
-    required this.fixedTurn,
-    required this.onClose,
-    required this.onAccept,
-    this.onExpired,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final info = _restaurantInfoOf(ride);
-    final name = _restaurantNameOf(ride);
-    final fare = asDouble(ride['proposed_fare']) ?? 0;
-    final currency = ride['currency'];
-    final pickupKm = _pickupDistanceKm(
-      current,
-      asDouble(ride['pickup_latitude']),
-      asDouble(ride['pickup_longitude']),
-    );
-    final legKm = asDouble(ride['route_distance_km']);
-    final totalKm = (pickupKm ?? 0) + (legKm ?? 0);
-    final cash = ride['payment_method']?.toString() == 'cash';
-    final items = info['items'] is List
-        ? (info['items'] as List)
-            .whereType<Map>()
-            .map((i) => '${i['quantity'] ?? 1}× ${i['name'] ?? ''}')
-            .join(', ')
-        : '';
-
-    return Material(
-      type: MaterialType.transparency,
-      child: SafeArea(
-        child: Stack(
-          children: [
-            Positioned(
-              left: 14,
-              top: 14,
-              child: Container(
-                width: 46,
-                height: 46,
-                decoration:
-                    const BoxDecoration(color: _rsPanel, shape: BoxShape.circle),
-                child: IconButton(
-                  onPressed: onClose,
-                  tooltip: 'Cerrar',
-                  icon: const Icon(Icons.close_rounded, color: _rsTxt),
-                ),
-              ),
-            ),
-            Positioned(
-              left: 70,
-              right: 14,
-              top: 14,
-              child: Container(
-                height: 46,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: _rsPanel,
-                  borderRadius: BorderRadius.circular(23),
-                ),
-                child: const Text('Nuevo pedido de restaurante',
-                    style: TextStyle(
-                        color: _rsTxt,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w800)),
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(16, 10, 16, 22),
-                decoration: const BoxDecoration(
-                  color: _rsPanel,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-                  boxShadow: [
-                    BoxShadow(
-                        color: Color(0x73000000),
-                        blurRadius: 30,
-                        offset: Offset(0, -8)),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 38,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFF3A476A),
-                          borderRadius: BorderRadius.circular(9),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        _RequestCountdownRing(
-                          deadline: deadline,
-                          fixedTurn: fixedTurn,
-                          shortWindow: automatic && deadline != null,
-                          onExpired: onExpired,
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                      color: _rsTxt,
-                                      fontSize: 19,
-                                      fontWeight: FontWeight.w800)),
-                              const SizedBox(height: 5),
-                              Wrap(spacing: 6, children: [
-                                _rsTag('RESTAURANTE', _rsOrange),
-                                _rsTag(cash ? 'EFECTIVO' : 'PAGADO', _rsBlue),
-                              ]),
-                            ],
-                          ),
-                        ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            const Text('GANAS',
-                                style: TextStyle(
-                                    color: _rsMuted,
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: .6)),
-                            Text(_rideMoney(fare, currency),
-                                style: const TextStyle(
-                                    color: _rsGreen,
-                                    fontSize: 26,
-                                    fontWeight: FontWeight.w800)),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 13),
-                    _rsInfoRow(
-                      Icons.storefront_rounded,
-                      _rsOrange,
-                      'Retirar en el local · ${_restaurantKm(pickupKm)}',
-                      '${ride['pickup_address'] ?? ''}'
-                          '${pickupKm == null ? '' : ' · ${_restaurantEta(pickupKm)}'}',
-                    ),
-                    const SizedBox(height: 13),
-                    _rsInfoRow(
-                      Icons.location_on_rounded,
-                      _rsGreen,
-                      'Entregar al cliente · ${_restaurantKm(legKm)}',
-                      '${ride['dropoff_address'] ?? ''}'
-                          '${legKm == null ? '' : ' · ${_restaurantEta(legKm)}'}',
-                    ),
-                    const SizedBox(height: 13),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _rsTile('PRODUCTOS',
-                              items.isEmpty ? 'Pedido del local' : items),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _rsTile(
-                              'TOTAL RUTA',
-                              pickupKm == null && legKm == null
-                                  ? '—'
-                                  : '${_restaurantKm(totalKm)} · ${_restaurantEta(totalKm)}'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 13),
-                    Row(
-                      children: [
-                        SizedBox(
-                          width: 52,
-                          height: 52,
-                          child: FilledButton(
-                            onPressed: onClose,
-                            style: FilledButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              backgroundColor: const Color(0xFF3A1D22),
-                              foregroundColor: const Color(0xFFFF6B6B),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16)),
-                            ),
-                            child: const Icon(Icons.close_rounded, size: 22),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: _rsButton(
-                            'ACEPTAR · ${_rideMoney(fare, currency)}',
-                            onAccept,
-                            color: _rsGreen,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-Widget _rsTile(String label, String value) => Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-      decoration: BoxDecoration(
-        color: _rsSoft,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label,
-              style: const TextStyle(
-                  color: _rsMuted, fontSize: 10, fontWeight: FontWeight.w800)),
-          const SizedBox(height: 2),
-          Text(value,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  color: _rsTxt, fontSize: 14, fontWeight: FontWeight.w800)),
-        ],
-      ),
-    );
-
-/// Pantallas 2 a 5: pedido aceptado, según el paso del conductor.
+/// Pedido de restaurante aceptado, según el paso del conductor.
 /// [step]: 1 camino al local · 2 en el local · 3 camino al cliente · 4 entrega.
-class _RestaurantActiveSheet extends StatefulWidget {
+class _DriverOrderTripCard extends StatefulWidget {
   final ExpressService service;
   final Map<String, dynamic> delivery;
   final Map<String, dynamic>? customer;
   final int step;
-  final LatLng? current;
+  final bool navigating;
+  final String? navSummary;
+  final VoidCallback? onExitNavigation;
   final VoidCallback onWaze;
   final VoidCallback onChat;
   final VoidCallback onArrivedLocal;
   final VoidCallback onArrivedCustomer;
-  final Future<void> Function() onPickedUp;
+  final Future<bool> Function() onPickedUp;
   final Future<void> Function() onDelivered;
   final VoidCallback? onCancel;
 
-  const _RestaurantActiveSheet({
+  const _DriverOrderTripCard({
     super.key,
     required this.service,
     required this.delivery,
     required this.customer,
     required this.step,
-    required this.current,
+    this.navigating = false,
+    this.navSummary,
+    this.onExitNavigation,
     required this.onWaze,
     required this.onChat,
     required this.onArrivedLocal,
@@ -28269,12 +28175,16 @@ class _RestaurantActiveSheet extends StatefulWidget {
   });
 
   @override
-  State<_RestaurantActiveSheet> createState() => _RestaurantActiveSheetState();
+  State<_DriverOrderTripCard> createState() => _DriverOrderTripCardState();
 }
 
-class _RestaurantActiveSheetState extends State<_RestaurantActiveSheet> {
+class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
   Map<String, dynamic> _info = const {};
   Map<String, dynamic> _settlement = const {};
+
+  /// «El local libera el pedido» (interruptor por alcance). Vacío = como antes.
+  Map<String, dynamic> _release = const {};
+  RealtimeChannel? _liveChannel;
   Timer? _poll;
   bool _busy = false;
 
@@ -28283,25 +28193,73 @@ class _RestaurantActiveSheetState extends State<_RestaurantActiveSheet> {
     super.initState();
     _load();
     _poll = Timer.periodic(const Duration(seconds: 10), (_) => _load());
+    final orderId = widget.delivery['marketplace_order_id']?.toString();
+    if (orderId != null && orderId.isNotEmpty) {
+      // Aviso en vivo: cuando el local libera, se habilita el botón de recogido.
+      _liveChannel = supabase
+          .channel('driver-market-order-$orderId-${identityHashCode(this)}')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'marketplace_order_live',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'order_id',
+              value: orderId,
+            ),
+            callback: (_) {
+              if (mounted) unawaited(_load());
+            },
+          )
+          .subscribe();
+    }
   }
 
   @override
   void dispose() {
     _poll?.cancel();
+    final channel = _liveChannel;
+    if (channel != null) unawaited(supabase.removeChannel(channel));
     super.dispose();
   }
 
+  int _loadGen = 0;
+
   Future<void> _load() async {
-    final id = widget.delivery['id'].toString();
-    final info = await widget.service.restaurantOrderInfo([id]);
-    final settle = await widget.service.marketplaceOrderSettlementView(
-        widget.delivery['marketplace_order_id'].toString());
-    if (!mounted) return;
-    setState(() {
-      _info = info[id] ?? _info;
-      _settlement = settle;
-    });
+    final gen = ++_loadGen;
+    try {
+      final id = widget.delivery['id'].toString();
+      final info = await widget.service.restaurantOrderInfo([id]);
+      final orderId = widget.delivery['marketplace_order_id'].toString();
+      final settle =
+          await widget.service.marketplaceOrderSettlementView(orderId);
+      final release =
+          await widget.service.marketplaceOrderReleaseState(orderId);
+      // Una respuesta vieja no pisa a una más reciente.
+      if (!mounted || gen != _loadGen) return;
+      setState(() {
+        _info = info[id] ?? _info;
+        _settlement = settle;
+        _release = release;
+      });
+    } catch (_) {
+      // Se conserva lo último que se mostró; el sondeo reintenta.
+    }
   }
+
+  /// Llamar al cliente con la misma llamada del taxi (internet con plan B de
+  /// llamada normal); solo cambian los datos: cliente y repartidor del pedido.
+  Future<void> _callCustomer() => openDeliveryContact(
+        context: context,
+        service: widget.service,
+        deliveryId: widget.delivery['id']?.toString() ?? '',
+        customerId: (widget.delivery['customer_id'] ??
+                widget.customer?['id'] ??
+                '')
+            .toString(),
+        courierId: (widget.delivery['courier_id'] ?? widget.service.userId)
+            .toString(),
+      );
 
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
@@ -28313,15 +28271,24 @@ class _RestaurantActiveSheetState extends State<_RestaurantActiveSheet> {
     }
   }
 
+  Future<void> _settle(String kind) async {
+    try {
+      await widget.service.marketplaceDriverSettlementCheck(
+        orderId: widget.delivery['marketplace_order_id'].toString(),
+        kind: kind,
+        ok: true,
+      );
+    } catch (_) {}
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = widget.delivery;
+    final step = widget.step;
     final currency = _settlement['currency'] ?? d['currency'] ?? 'CLP';
     final name = (_info['merchant_name']?.toString().trim().isNotEmpty ?? false)
         ? _info['merchant_name'].toString().trim()
         : 'Restaurante';
-    final orderRef = '#' +
-        d['marketplace_order_id'].toString().substring(0, 6).toUpperCase();
     final collector = _settlement['collector'];
     final cash = collector == 'driver' ||
         (collector == null && d['payment_method']?.toString() == 'cash');
@@ -28331,554 +28298,196 @@ class _RestaurantActiveSheetState extends State<_RestaurantActiveSheet> {
     final total = _settlement['total'] ?? d['customer_charge_amount'];
     final customerName =
         widget.customer?['full_name']?.toString().trim().isNotEmpty == true
-            ? widget.customer!['full_name'].toString()
+            ? widget.customer!['full_name'].toString().trim()
             : 'Cliente';
     final phone = _info['merchant_phone']?.toString();
     final ready = _info['order_status']?.toString() == 'ready';
     final km = asDouble(d['route_distance_km']);
-
-    final Widget body;
-    switch (widget.step) {
-      case 1:
-        body = _sheetToLocal(name, orderRef, d, ready, phone);
-        break;
-      case 2:
-        body = _sheetAtLocal(name, orderRef, ready, cash, payMerchant, total,
-            currency, phone, merchantPays, _settlement['merchant_pays_driver']);
-        break;
-      case 3:
-        body = _sheetToCustomer(customerName, d, km, cash, total, currency);
-        break;
-      default:
-        body = _sheetAtCustomer(
-            customerName, d, cash, total, payMerchant, currency);
-    }
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
-      decoration: BoxDecoration(
-        color: _rsPanel,
-        borderRadius: BorderRadius.circular(26),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Center(
-            child: Container(
-              width: 38,
-              height: 4,
-              decoration: BoxDecoration(
-                color: const Color(0xFF3A476A),
-                borderRadius: BorderRadius.circular(9),
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          body,
-        ],
-      ),
-    );
-  }
-
-  Widget _head(String kicker, Color color, String title, String sub,
-      {String? tag, Color tagColor = _rsBlue}) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(kicker,
-                  style: TextStyle(
-                      color: color,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: .5)),
-              const SizedBox(height: 3),
-              Text(title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      color: _rsTxt, fontSize: 21, fontWeight: FontWeight.w800)),
-              if (sub.isNotEmpty) ...[
-                const SizedBox(height: 3),
-                Text(sub,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: _rsMuted, fontSize: 13)),
-              ],
-            ],
-          ),
-        ),
-        if (tag != null) ...[const SizedBox(width: 8), _rsTag(tag, tagColor)],
-      ],
-    );
-  }
-
-  Widget _sheetToLocal(String name, String ref, Map<String, dynamic> d,
-      bool ready, String? phone) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _head('VE AL LOCAL', _rsOrange, name, '${d['pickup_address'] ?? ''}',
-            tag: ref),
-        const SizedBox(height: 13),
-        Row(children: [
-          _rsSmallAction(Icons.navigation_rounded, 'Waze', widget.onWaze),
-          const SizedBox(width: 8),
-          _rsSmallAction(Icons.phone_rounded, 'Llamar al local',
-              phone == null ? null : () => callExpressNumber(context, phone)),
-          const SizedBox(width: 8),
-          _rsSmallAction(Icons.chat_bubble_outline_rounded, 'Chat', widget.onChat),
-        ]),
-        const SizedBox(height: 13),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-              color: _rsSoft, borderRadius: BorderRadius.circular(14)),
-          child: Text.rich(TextSpan(
-            style: const TextStyle(color: _rsMuted, fontSize: 13),
-            children: [
-              const TextSpan(text: 'Estado del local: '),
-              TextSpan(
-                text: ready ? 'Pedido listo' : 'Preparando',
-                style: const TextStyle(
-                    color: _rsTxt, fontWeight: FontWeight.w800),
-              ),
-            ],
-          )),
-        ),
-        const SizedBox(height: 13),
-        Row(children: [
-          if (widget.onCancel != null) ...[
-            SizedBox(
-              width: 96,
-              height: 52,
-              child: FilledButton(
-                onPressed: widget.onCancel,
-                style: FilledButton.styleFrom(
-                  padding: EdgeInsets.zero,
-                  backgroundColor: _rsSoft,
-                  foregroundColor: _rsMuted,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16)),
-                ),
-                child: const Text('Cancelar',
-                    style:
-                        TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
-              ),
-            ),
-            const SizedBox(width: 10),
-          ],
-          Expanded(child: _rsButton('Llegué al local', widget.onArrivedLocal)),
-        ]),
-      ],
-    );
-  }
-
-  Widget _sheetAtLocal(String name, String ref, bool ready, bool cash,
-      Object? payMerchant, Object? total, Object? currency, String? phone,
-      bool merchantPays, Object? merchantPaysAmount) {
-    final items = _info['items'] is List
-        ? (_info['items'] as List).whereType<Map>().toList()
-        : <Map>[];
-    final productsAmount = _info['products_amount'];
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _head('RECOGE EL PEDIDO', _rsOrange, 'Pedido $ref · $name', ''),
-        const SizedBox(height: 13),
-        Container(
-          width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-              color: _rsSoft, borderRadius: BorderRadius.circular(16)),
-          child: Column(
-            children: [
-              for (final i in items)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 9),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Text('${i['quantity'] ?? 1}× ${i['name'] ?? ''}',
-                            style: const TextStyle(
-                                color: _rsTxt,
-                                fontSize: 15,
-                                fontWeight: FontWeight.w700)),
-                      ),
-                    ],
-                  ),
-                ),
-              if (items.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 9),
-                  child: Text('Pedido del local',
-                      style: TextStyle(
-                          color: _rsTxt,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700)),
-                ),
-              if (productsAmount != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 9),
-                  child: _rsMoneyRow(
-                      'Productos', _rideMoney(productsAmount, currency)),
-                ),
-              Container(height: 1, color: _rsLine),
-              const SizedBox(height: 9),
-              Row(
-                children: [
-                  Icon(ready ? Icons.check_rounded : Icons.hourglass_top_rounded,
-                      color: ready ? _rsGreen : _rsOrange, size: 16),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      ready
-                          ? 'El local marcó «Pedido listo»'
-                          : 'El local sigue preparando el pedido',
-                      style: TextStyle(
-                          color: ready ? _rsGreen : _rsOrange,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w800),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-        if (cash) ...[
-          const SizedBox(height: 13),
-          _rsNote(Icons.payments_outlined, _rsOrange, [
-            const TextSpan(text: 'Pago en efectivo: al recoger pagas '),
-            TextSpan(
-                text: _rideMoney(payMerchant, currency),
-                style: const TextStyle(color: _rsOrange)),
-            const TextSpan(text: ' al local y cobras '),
-            TextSpan(
-                text: _rideMoney(total, currency),
-                style: const TextStyle(color: _rsOrange)),
-            const TextSpan(text: ' al cliente.'),
-          ]),
-        ],
-        if (merchantPays) ...[
-          const SizedBox(height: 13),
-          _rsNote(Icons.payments_outlined, _rsOrange, [
-            const TextSpan(text: 'No cobres al cliente. El local te paga '),
-            TextSpan(
-                text: _rideMoney(merchantPaysAmount, currency),
-                style: const TextStyle(color: _rsOrange)),
-            const TextSpan(text: ' por el envío.'),
-          ]),
-        ],
-        const SizedBox(height: 13),
-        Row(children: [
-          _rsSmallAction(Icons.phone_rounded, 'Llamar al local',
-              phone == null ? null : () => callExpressNumber(context, phone)),
-          const SizedBox(width: 8),
-          _rsSmallAction(Icons.chat_bubble_outline_rounded, 'Chat', widget.onChat),
-        ]),
-        const SizedBox(height: 13),
-        _rsButton(
-          cash
-              ? 'Pedido recogido · pagué ${_rideMoney(payMerchant, currency)}'
-              : merchantPays
-                  ? 'Pedido recogido · el local me pagó'
-                  : 'Pedido recogido',
-          _busy
-              ? null
-              : () => _run(() async {
-                    if (cash || merchantPays) {
-                      try {
-                        await widget.service.marketplaceDriverSettlementCheck(
-                          orderId:
-                              widget.delivery['marketplace_order_id'].toString(),
-                          kind: cash ? 'paid_merchant' : 'merchant_paid_me',
-                          ok: true,
-                        );
-                      } catch (_) {}
-                    }
-                    await widget.onPickedUp();
-                  }),
-        ),
-      ],
-    );
-  }
-
-  Widget _sheetToCustomer(String customer, Map<String, dynamic> d, double? km,
-      bool cash, Object? total, Object? currency) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _head('LLEVA EL PEDIDO', _rsGreen, customer,
-            '${d['dropoff_address'] ?? ''}${km == null ? '' : ' · ${_restaurantKm(km)}'}',
-            tag: 'EN CAMINO', tagColor: _rsGreen),
-        const SizedBox(height: 13),
-        Row(children: [
-          _rsSmallAction(Icons.navigation_rounded, 'Waze', widget.onWaze),
-          const SizedBox(width: 8),
-          _rsSmallAction(
-              Icons.phone_rounded,
-              'Llamar',
-              () => callExpressNumber(
-                  context, widget.customer?['phone']?.toString())),
-          const SizedBox(width: 8),
-          _rsSmallAction(Icons.chat_bubble_outline_rounded, 'Chat', widget.onChat),
-        ]),
-        if (cash) ...[
-          const SizedBox(height: 13),
-          _rsNote(Icons.payments_outlined, _rsOrange, [
-            const TextSpan(text: 'Cobra al cliente '),
-            TextSpan(
-                text: _rideMoney(total, currency),
-                style: const TextStyle(color: _rsOrange)),
-            const TextSpan(text: ' en efectivo.'),
-          ]),
-        ],
-        const SizedBox(height: 13),
-        _rsButton('Llegué con el cliente', widget.onArrivedCustomer,
-            color: _rsGreen),
-      ],
-    );
-  }
-
-  Widget _sheetAtCustomer(String customer, Map<String, dynamic> d, bool cash,
-      Object? total, Object? payMerchant, Object? currency) {
     final payout = asDouble(_info['driver_payout']) ?? 0;
     final tip = asDouble(_info['driver_tip']) ?? 0;
     final earn = asDouble(d['proposed_fare']) ?? (payout + tip);
     final totalNum = asDouble(total) ?? 0;
     final merchantNum = asDouble(payMerchant) ?? 0;
     final expressDue = cash ? math.max(0.0, totalNum - merchantNum - earn) : 0.0;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _head('ENTREGA EL PEDIDO', _rsGreen, customer,
-            '${d['dropoff_address'] ?? ''}'),
-        const SizedBox(height: 13),
-        Container(
+    final atLocal = step <= 2;
+    // Con el interruptor encendido, el local debe liberar el pedido antes del retiro.
+    final waitingRelease =
+        _release['applies'] == true && _release['released'] != true;
+    final items = _info['items'] is List
+        ? (_info['items'] as List).whereType<Map>().toList()
+        : <Map>[];
+
+    final title = switch (step) {
+      1 => 'Ve al local',
+      2 => 'En el local',
+      3 => 'Llevando el pedido',
+      _ => 'En el destino',
+    };
+    final primaryLabel = switch (step) {
+      1 => 'Llegué al local',
+      2 when waitingRelease => 'Esperando al local',
+      2 => cash
+          ? 'Pedido recogido · pagué ${_rideMoney(payMerchant, currency)}'
+          : merchantPays
+              ? 'Pedido recogido · el local me pagó'
+              : 'Pedido recogido',
+      3 => 'Llegué con el cliente',
+      _ => cash
+          ? 'Entregar pedido · cobré ${_rideMoney(total, currency)}'
+          : 'Entregar pedido',
+    };
+    final VoidCallback? onPrimary = switch (step) {
+      1 => widget.onArrivedLocal,
+      2 when waitingRelease => null,
+      2 => () => _run(() async {
+            // Pregunta antes de retirar para no hacerlo por error.
+            final sure = await confirmRestaurantOrderStep(context,
+                orderLabel: restaurantOrderLabel(d), pickup: true);
+            if (!sure || !context.mounted) return;
+            final pickedUp = await widget.onPickedUp();
+            // La confirmación se registra solo si el retiro funcionó (el
+            // servidor puede rechazarlo, p. ej. si el local no liberó).
+            if (pickedUp && (cash || merchantPays)) {
+              await _settle(cash ? 'paid_merchant' : 'merchant_paid_me');
+            }
+          }),
+      3 => widget.onArrivedCustomer,
+      _ => () => _run(() async {
+            // Pregunta antes de entregar y después pide el código del cliente.
+            final label = restaurantOrderLabel(d);
+            final sure = await confirmRestaurantOrderStep(context,
+                orderLabel: label, pickup: false);
+            if (!sure || !context.mounted) return;
+            final delivered = await showMarketDeliveryCodeDialog(
+              context,
+              orderLabel: label,
+              submit: (code) async {
+                if (cash) await _settle('collected_customer');
+                final result = await widget.service
+                    .marketplaceDriverDeliverWithCode(
+                  deliveryId: d['id'].toString(),
+                  code: code,
+                );
+                return marketDeliveryCodeMessage(result);
+              },
+            );
+            if (!delivered || !context.mounted) return;
+            await widget.onDelivered();
+          }),
+    };
+
+    final noteStyle = TextStyle(
+      color: _riderMuted(context),
+      fontSize: 11,
+      fontWeight: FontWeight.w700,
+    );
+    final cashNote = switch (step) {
+      2 when waitingRelease =>
+        'Esperando que el local libere el pedido. Se habilita solo cuando lo libere.',
+      2 when _release['applies'] == true &&
+          _release['release_mode'] == 'paid_driver' =>
+        'El local ya te pagó el envío. No cobres al cliente.',
+      2 when _release['applies'] == true && cash =>
+        'Cobra ${_rideMoney(total, currency)} en efectivo al cliente y paga ${_rideMoney(payMerchant, currency)} al local.',
+      2 when cash =>
+        'Pago en efectivo: al recoger pagas ${_rideMoney(payMerchant, currency)} al local y cobras ${_rideMoney(total, currency)} al cliente.',
+      2 when merchantPays =>
+        'No cobres al cliente. El local te paga ${_rideMoney(_settlement['merchant_pays_driver'], currency)} por el envío.',
+      3 when cash =>
+        'Cobra al cliente ${_rideMoney(total, currency)} en efectivo.',
+      4 when cash =>
+        'Confirma que cobraste ${_rideMoney(total, currency)} antes de entregar.',
+      _ => null,
+    };
+
+    final extra = <Widget>[
+      Padding(
+        padding: const EdgeInsets.only(top: 9),
+        child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+          padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
-              color: _rsSoft, borderRadius: BorderRadius.circular(16)),
+            color: _riderSoftSurface(context),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: _riderBorder(context)),
+          ),
           child: Column(
             children: [
-              _rsMoneyRow('Total pedido', _rideMoney(total, currency),
-                  strong: true),
-              if (cash) ...[
-                const SizedBox(height: 8),
-                _rsMoneyRow('Entregas al local',
-                    '− ${_rideMoney(payMerchant, currency)}'),
-                if (expressDue > 0) ...[
-                  const SizedBox(height: 8),
-                  _rsMoneyRow(
-                      'A Express', '− ${_rideMoney(expressDue, currency)}'),
+              _OrderDetailLine('Pedido', restaurantOrderLabel(d)),
+              const SizedBox(height: 6),
+              if (atLocal) ...[
+                _OrderDetailLine(
+                    'Estado del local', ready ? 'Pedido listo' : 'Preparando'),
+                const SizedBox(height: 6),
+              ],
+              for (final i in items) ...[
+                _OrderDetailLine('${i['quantity'] ?? 1}× ${i['name'] ?? ''}', ''),
+                const SizedBox(height: 6),
+              ],
+              if (items.isEmpty) ...[
+                const _OrderDetailLine('Pedido del local', ''),
+                const SizedBox(height: 6),
+              ],
+              if (_info['products_amount'] != null) ...[
+                _OrderDetailLine('Productos',
+                    _rideMoney(_info['products_amount'], currency)),
+                const SizedBox(height: 6),
+              ],
+              if (step >= 3 && km != null) ...[
+                _OrderDetailLine('Distancia', _restaurantKm(km)),
+                const SizedBox(height: 6),
+              ],
+              if (step >= 3) ...[
+                _OrderDetailLine('Total pedido', _rideMoney(total, currency)),
+                const SizedBox(height: 6),
+                if (cash) ...[
+                  _OrderDetailLine('Entregas al local',
+                      '− ${_rideMoney(payMerchant, currency)}'),
+                  const SizedBox(height: 6),
+                  if (expressDue > 0) ...[
+                    _OrderDetailLine(
+                        'A Express', '− ${_rideMoney(expressDue, currency)}'),
+                    const SizedBox(height: 6),
+                  ],
                 ],
               ],
-              const SizedBox(height: 8),
-              _rsMoneyRow('Te quedas (tu pago + propina)',
+              _OrderDetailLine('Te quedas (tu pago + propina)',
                   _rideMoney(earn, currency),
-                  strong: true, color: _rsGreen),
-            ],
-          ),
-        ),
-        if (cash) ...[
-          const SizedBox(height: 13),
-          _rsNote(Icons.payments_outlined, _rsOrange, [
-            const TextSpan(text: 'Confirma que cobraste '),
-            TextSpan(
-                text: _rideMoney(total, currency),
-                style: const TextStyle(color: _rsOrange)),
-            const TextSpan(text: ' antes de entregar.'),
-          ]),
-        ],
-        const SizedBox(height: 13),
-        Row(children: [
-          _rsSmallAction(
-              Icons.phone_rounded,
-              'Llamar',
-              () => callExpressNumber(
-                  context, widget.customer?['phone']?.toString())),
-          const SizedBox(width: 8),
-          _rsSmallAction(Icons.chat_bubble_outline_rounded, 'Chat', widget.onChat),
-        ]),
-        const SizedBox(height: 13),
-        _rsButton(
-          cash
-              ? 'Entregar pedido · cobré ${_rideMoney(total, currency)}'
-              : 'Entregar pedido',
-          _busy
-              ? null
-              : () => _run(() async {
-                    if (cash) {
-                      try {
-                        await widget.service.marketplaceDriverSettlementCheck(
-                          orderId:
-                              widget.delivery['marketplace_order_id'].toString(),
-                          kind: 'collected_customer',
-                          ok: true,
-                        );
-                      } catch (_) {}
-                    }
-                    await widget.onDelivered();
-                  }),
-          color: _rsGreen,
-        ),
-      ],
-    );
-  }
-}
-
-/// Pantalla 6: pedido entregado y resumen.
-class _RestaurantDeliveredPage extends StatefulWidget {
-  final ExpressService service;
-  final Map<String, dynamic> delivery;
-  const _RestaurantDeliveredPage(
-      {required this.service, required this.delivery});
-
-  @override
-  State<_RestaurantDeliveredPage> createState() =>
-      _RestaurantDeliveredPageState();
-}
-
-class _RestaurantDeliveredPageState extends State<_RestaurantDeliveredPage> {
-  Map<String, dynamic> _info = const {};
-
-  @override
-  void initState() {
-    super.initState();
-    () async {
-      final id = widget.delivery['id'].toString();
-      final r = await widget.service.restaurantOrderInfo([id]);
-      if (mounted) setState(() => _info = r[id] ?? const {});
-    }();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final d = widget.delivery;
-    final currency = d['currency'] ?? 'CLP';
-    final payout = asDouble(_info['driver_payout']);
-    final tip = asDouble(_info['driver_tip']);
-    final earn = asDouble(d['proposed_fare']) ?? ((payout ?? 0) + (tip ?? 0));
-    final total = asDouble(d['customer_charge_amount']) ?? 0;
-    final merchant = asDouble(_info['products_amount']) ?? 0;
-    final cash = d['payment_method']?.toString() == 'cash';
-    final km = asDouble(d['route_distance_km']);
-    final name = _restaurantNameOf({..._info, ...d});
-    final ref = '#' +
-        d['marketplace_order_id'].toString().substring(0, 6).toUpperCase();
-    final expressDue = cash ? math.max(0.0, total - merchant - earn) : 0.0;
-
-    return Scaffold(
-      backgroundColor: _rsBg,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(22, 40, 22, 26),
-          child: Column(
-            children: [
-              Container(
-                width: 84,
-                height: 84,
-                decoration:
-                    const BoxDecoration(color: _rsGreen, shape: BoxShape.circle),
-                child: const Icon(Icons.check_rounded,
-                    color: Colors.white, size: 44),
-              ),
-              const SizedBox(height: 18),
-              const Text('Pedido entregado',
-                  style: TextStyle(
-                      color: _rsTxt, fontSize: 26, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 6),
-              Text('$ref · $name',
-                  style: const TextStyle(color: _rsMuted, fontSize: 14)),
-              const SizedBox(height: 18),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(18),
-                decoration: BoxDecoration(
-                    color: _rsPanel, borderRadius: BorderRadius.circular(20)),
-                child: Column(
-                  children: [
-                    const Text('GANASTE',
-                        style: TextStyle(
-                            color: _rsMuted,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: .6)),
-                    Text(_rideMoney(earn, currency),
-                        style: const TextStyle(
-                            color: _rsGreen,
-                            fontSize: 42,
-                            fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 8),
-                    Container(height: 1, color: _rsLine),
-                    const SizedBox(height: 11),
-                    if (payout != null) ...[
-                      _rsMoneyRow(
-                          'Pago por el reparto', _rideMoney(payout, currency)),
-                      const SizedBox(height: 11),
-                    ],
-                    if (tip != null) ...[
-                      _rsMoneyRow(
-                          'Propina del cliente', _rideMoney(tip, currency)),
-                      const SizedBox(height: 11),
-                    ],
-                    _rsMoneyRow('Distancia total', _restaurantKm(km)),
-                  ],
-                ),
-              ),
-              if (cash) ...[
-                const SizedBox(height: 14),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 18, vertical: 16),
-                  decoration: BoxDecoration(
-                      color: _rsPanel, borderRadius: BorderRadius.circular(20)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text('LIQUIDACIÓN EN EFECTIVO',
-                          style: TextStyle(
-                              color: _rsOrange,
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: .5)),
-                      const SizedBox(height: 10),
-                      _rsMoneyRow('Cobrado al cliente',
-                          _rideMoney(total, currency)),
-                      const SizedBox(height: 10),
-                      _rsMoneyRow(
-                          'Pagado al local', _rideMoney(merchant, currency)),
-                      if (expressDue > 0) ...[
-                        const SizedBox(height: 10),
-                        _rsMoneyRow('A Express (corte semanal)',
-                            _rideMoney(expressDue, currency)),
-                      ],
-                      const SizedBox(height: 10),
-                      _rsMoneyRow('Quedas con', _rideMoney(earn, currency),
-                          strong: true, color: _rsGreen),
-                    ],
-                  ),
-                ),
-              ],
-              const Spacer(),
-              SizedBox(
-                width: double.infinity,
-                child: _rsButton(
-                    'Volver al mapa', () => Navigator.of(context).pop()),
-              ),
+                  strong: true),
             ],
           ),
         ),
       ),
+      if (cashNote != null)
+        Padding(
+          padding: const EdgeInsets.only(top: 9),
+          child: Text(cashNote, style: noteStyle),
+        ),
+    ];
+
+    return _DriverActiveTripCard(
+      trip: const <String, dynamic>{'status': 'in_progress'},
+      passenger: widget.customer,
+      onMap: widget.onWaze,
+      navigating: widget.navigating,
+      navSummary: widget.navSummary,
+      onExitNavigation: widget.onExitNavigation,
+      onChat: widget.onChat,
+      contactVisible: atLocal ? (phone != null && phone.isNotEmpty) : true,
+      onCall: atLocal
+          ? () => callExpressNumber(context, phone)
+          : () => unawaited(_callCustomer()),
+      primaryLabel: primaryLabel,
+      onPrimary: onPrimary,
+      primaryBusy: _busy,
+      onCancel: step == 1 ? widget.onCancel : null,
+      titleText: title,
+      subtitleText: atLocal ? name : customerName,
+      priceText: _rideMoney(earn, currency),
+      photoUrl: atLocal ? null : widget.customer?['avatar_url']?.toString(),
+      pickupText: '${d['pickup_address'] ?? name}',
+      destinationText: '${d['dropoff_address'] ?? ''}',
+      extraDetails: extra,
     );
   }
 }

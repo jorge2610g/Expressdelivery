@@ -8,6 +8,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'core/runtime_channel.dart';
+import 'merchant_noun.dart';
 import 'core/supabase_client.dart';
 import 'design/express_tokens.dart';
 import 'friendly_app_error.dart';
@@ -146,6 +147,7 @@ class _CourierForm extends StatefulWidget {
 }
 
 class _CourierFormState extends State<_CourierForm> {
+  String? get _categoryKey => widget.profile['category_key']?.toString();
   final _customerPhone = TextEditingController();
   final _customerName = TextEditingController();
   final _address = TextEditingController();
@@ -619,8 +621,8 @@ class _CourierFormState extends State<_CourierForm> {
         _kv('Distancia', '${_km!.toStringAsFixed(1)} km · ${_minutes!.round()} min'),
         _kv('Costo del envío', expressMoney(fee, _currency), big: true),
         if (_flat)
-          const Text('Tarifa fija de tu restaurante',
-              style: TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
+          Text('Tarifa fija de tu ${merchantNoun(_categoryKey)}',
+              style: const TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
         if (notes.isNotEmpty) ...[
           const SizedBox(height: 10),
           Container(
@@ -822,9 +824,9 @@ class _CourierFormState extends State<_CourierForm> {
           TextField(
             controller: _senderPhone,
             keyboardType: TextInputType.phone,
-            decoration: const InputDecoration(
-                labelText: 'Teléfono del restaurante *',
-                prefixIcon: Icon(Icons.storefront_outlined),
+            decoration: InputDecoration(
+                labelText: 'Teléfono del ${merchantNoun(_categoryKey)} *',
+                prefixIcon: const Icon(Icons.storefront_outlined),
                 helperText: 'El repartidor lo usa para contactarte.'),
           ),
           const SizedBox(height: 12),
@@ -844,9 +846,9 @@ class _CourierFormState extends State<_CourierForm> {
     return LayoutBuilder(builder: (context, c) {
       final wide = c.maxWidth >= 900;
       return RPage(maxWidth: 1180, children: [
-        const RSectionTitle('Solicitar repartidor',
+        RSectionTitle('Solicitar repartidor',
             sub:
-                'Para pedidos de clientes que te escriben o llaman. Express conecta a tu restaurante con un repartidor; el pago se hace entre ustedes.'),
+                'Para pedidos de clientes que te escriben o llaman. Express conecta a tu ${merchantNoun(_categoryKey)} con un repartidor; el pago se hace entre ustedes.'),
         if (wide)
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: _formSteps(withMap: true)),

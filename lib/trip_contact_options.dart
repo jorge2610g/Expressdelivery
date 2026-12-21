@@ -260,3 +260,44 @@ Future<void> openTripContact({
       );
   }
 }
+
+/// Botón «Llamar» de un pedido de restaurante / envío activo (cliente <-> repartidor):
+/// mismas opciones y mismos interruptores que el taxi (internet y llamada normal;
+/// sin WhatsApp). Sirve para ambos sentidos: [asDriver] solo indica quién llama.
+Future<void> openDeliveryContact({
+  required BuildContext context,
+  required ExpressService service,
+  required String deliveryId,
+  required String customerId,
+  required String courierId,
+  TripContactSwitches switches = TripContactSwitches.beforeLoad,
+}) async {
+  if (deliveryId.isEmpty || customerId.isEmpty || courierId.isEmpty) return;
+  final target = deliveryCallTarget(
+    deliveryId: deliveryId,
+    customerId: customerId,
+    courierId: courierId,
+  );
+  switches = await freshTripContactSwitches(service, switches);
+  if (!context.mounted) return;
+  final options = <TripContactOption>[
+    if (switches.internet) TripContactOption.internet,
+    if (switches.phone) TripContactOption.phone,
+  ];
+  if (options.isEmpty) return;
+  final choice =
+      options.length == 1 ? options.first : await _showContactSheet(context, options);
+  if (choice == null || !context.mounted) return;
+  final voice = ExpressPrivateVoiceCall.instance;
+  if (choice == TripContactOption.internet) {
+    await voice.startTripCall(
+      context: context,
+      service: service,
+      trip: target,
+      askMethod: false,
+      allowPhoneFallback: switches.phone,
+    );
+  } else {
+    await voice.callCounterpartByPhone(context: context, trip: target);
+  }
+}

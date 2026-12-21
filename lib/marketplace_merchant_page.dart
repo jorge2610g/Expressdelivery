@@ -1,6 +1,11 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show PostgresChangeEvent, PostgresChangeFilter, PostgresChangeFilterType, RealtimeChannel;
 
 import 'core/runtime_channel.dart';
+import 'core/supabase_client.dart' show supabase;
 import 'design/express_tokens.dart';
 import 'marketplace_chat_attachments.dart';
 import 'marketplace_merchant_settlements.dart';
@@ -159,6 +164,9 @@ class _MarketplaceMerchantPanelPageState
   String _filter = 'active';
   String? _selectedId;
   late Future<List<Map<String, dynamic>>> future;
+  RealtimeChannel? _liveChannel;
+  bool _reloading = false;
+  bool _reloadPending = false;
 
   @override
   void initState() {
@@ -167,6 +175,41 @@ class _MarketplaceMerchantPanelPageState
         ? null
         : widget.access.first['merchant_id']?.toString();
     future = _load();
+    _subscribeLive();
+  }
+
+  /// Recarga la lista al instante cuando cambia cualquier pedido del local.
+  void _subscribeLive() {
+    final id = merchantId;
+    if (widget.debugOrders != null || id == null) return;
+    _liveChannel = supabase
+        .channel('market-merchant-$id')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'marketplace_order_live',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'merchant_id',
+            value: id,
+          ),
+          callback: (_) {
+            if (!mounted) return;
+            if (_reloading) {
+              _reloadPending = true; // se vuelve a recargar al terminar la actual
+              return;
+            }
+            unawaited(_refresh());
+          },
+        )
+        .subscribe();
+  }
+
+  @override
+  void dispose() {
+    final channel = _liveChannel;
+    if (channel != null) unawaited(supabase.removeChannel(channel));
+    super.dispose();
   }
 
   Future<List<Map<String, dynamic>>> _load() async {
@@ -178,8 +221,20 @@ class _MarketplaceMerchantPanelPageState
   }
 
   Future<void> _refresh() async {
-    setState(() => future = _load());
-    await future;
+    if (_reloading) return;
+    _reloading = true;
+    try {
+      setState(() => future = _load());
+      await future;
+    } catch (_) {
+      // El FutureBuilder ya muestra el error; no se propaga desde el aviso en vivo.
+    } finally {
+      _reloading = false;
+      if (_reloadPending && mounted) {
+        _reloadPending = false;
+        unawaited(_refresh());
+      }
+    }
   }
 
   Map<String, dynamic>? get currentMerchant {
@@ -712,6 +767,9 @@ class MarketplaceMerchantOrderPage extends StatefulWidget {
   /// Solo para capturas/pruebas: respuesta de `marketplace_order_settlement_view`.
   final Map<String, dynamic>? debugSettlement;
 
+  /// Solo para capturas/pruebas: respuesta de `marketplace_order_release_state_v1`.
+  final Map<String, dynamic>? debugRelease;
+
   const MarketplaceMerchantOrderPage({
     super.key,
     required this.service,
@@ -722,6 +780,7 @@ class MarketplaceMerchantOrderPage extends StatefulWidget {
     this.debugDetail,
     this.debugPayments,
     this.debugSettlement,
+    this.debugRelease,
   });
 
   @override
@@ -731,7 +790,6 @@ class MarketplaceMerchantOrderPage extends StatefulWidget {
 
 class _MarketplaceMerchantOrderPageState
     extends State<MarketplaceMerchantOrderPage> {
-  final message = TextEditingController();
   late Future<Map<String, dynamic>> future;
   bool busy = false;
 
@@ -741,6 +799,9 @@ class _MarketplaceMerchantOrderPageState
 
   /// Cuenta con el local (comisión Express). Vacío = pedido con las reglas anteriores.
   Map<String, dynamic> _settlement = const {};
+
+  /// «Liberar pedido» (interruptor por alcance). Vacío = todo como antes.
+  Map<String, dynamic> _release = const {};
 
   bool get _payOn => _pay['feature_enabled'] == true;
   List<Map<String, dynamic>> _payList(String key) => _pay[key] is List
@@ -770,25 +831,72 @@ class _MarketplaceMerchantOrderPageState
       _settlement =
           await widget.service.marketplaceOrderSettlementView(widget.orderId);
     }
+    if (widget.debugRelease != null) {
+      _release = widget.debugRelease!;
+    } else if (widget.debugDetail == null) {
+      _release =
+          await widget.service.marketplaceOrderReleaseState(widget.orderId);
+    }
     return detail;
   }
+
+  /// Cuenta guardada elegida para enviar (índice dentro de las activas).
+  int _accIdx = 0;
+  final _manualBank = TextEditingController();
+  RealtimeChannel? _liveChannel;
+  bool _loading = false;
+  bool _refreshPending = false;
 
   @override
   void initState() {
     super.initState();
     future = _fetch();
+    if (widget.debugDetail == null) {
+      _liveChannel = supabase
+          .channel('market-order-${widget.orderId}')
+          .onPostgresChanges(
+            event: PostgresChangeEvent.all,
+            schema: 'public',
+            table: 'marketplace_order_live',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'order_id',
+              value: widget.orderId,
+            ),
+            callback: (_) {
+              if (mounted) _refresh();
+            },
+          )
+          .subscribe();
+    }
   }
 
   @override
   void dispose() {
-    message.dispose();
+    final channel = _liveChannel;
+    if (channel != null) unawaited(supabase.removeChannel(channel));
+    _manualBank.dispose();
     super.dispose();
   }
 
   void _refresh() {
+    // Una recarga en curso no se pisa con otra.
+    if (_loading) {
+      _refreshPending = true; // se vuelve a recargar al terminar la actual
+      return;
+    }
+    _loading = true;
+    final next = _fetch();
     setState(() {
-      future = _fetch();
+      future = next;
     });
+    unawaited(next.then<void>((_) {}, onError: (_) {}).whenComplete(() {
+      _loading = false;
+      if (_refreshPending && mounted) {
+        _refreshPending = false;
+        _refresh();
+      }
+    }));
   }
 
   Future<void> _action(Future<void> Function() task) async {
@@ -817,37 +925,6 @@ class _MarketplaceMerchantOrderPageState
     }
   }
 
-  Future<void> _acceptTransfer() async {
-    await _action(() async {
-      await widget.service.marketplaceAcceptTransferOrder(widget.orderId);
-    });
-  }
-
-  Future<void> _sendChatImage() async {
-    await _action(() async {
-      final path = await marketplacePickAndUploadChatImage(widget.orderId);
-      if (path == null) return;
-      await widget.service.marketplaceSendOrderMessage(
-        orderId: widget.orderId,
-        attachmentUrl: path,
-        messageType: 'image',
-      );
-    });
-  }
-
-  Future<void> _sendBankDetails() async {
-    final text = message.text.trim();
-    if (text.isEmpty) return;
-    await _action(() async {
-      await widget.service.marketplaceSendOrderMessage(
-        orderId: widget.orderId,
-        body: text,
-        messageType: 'bank_details',
-      );
-      message.clear();
-    });
-  }
-
   Future<void> _sendBankAccount(String accountId) async {
     await _action(() async {
       await widget.service.marketplaceMerchantSendBankAccount(
@@ -857,14 +934,299 @@ class _MarketplaceMerchantOrderPageState
     });
   }
 
-  Future<void> _sendQuickReply(String body) async {
+  /// Respaldo sin cuenta guardada: acepta el pedido y envía los datos escritos.
+  Future<void> _sendManualBank() async {
+    final text = _manualBank.text.trim();
+    if (text.isEmpty) return;
     await _action(() async {
+      await widget.service.marketplaceAcceptTransferOrder(widget.orderId);
       await widget.service.marketplaceSendOrderMessage(
         orderId: widget.orderId,
-        body: body,
-        messageType: 'text',
+        body: text,
+        messageType: 'bank_details',
       );
+      _manualBank.clear();
     });
+  }
+
+  String _autoSearchRemaining(Object? preparingAt) {
+    final at = DateTime.tryParse(preparingAt?.toString() ?? '');
+    if (at == null) return '.';
+    final left = 15 - DateTime.now().difference(at).inMinutes;
+    return left > 0 ? ' · faltan $left min.' : ' · ya es momento de buscar.';
+  }
+
+  /// Frases claras del sistema según el estado (sin mensajes crudos).
+  List<(bool, String)> _orderStatusLines({
+    required String status,
+    required String paymentStatus,
+    required String paymentMethod,
+    required bool hasBank,
+    required bool hasReceipt,
+  }) {
+    final transfer = paymentMethod == 'transfer';
+    final lines = <(bool, String)>[(true, 'Pedido recibido')];
+    if (transfer) {
+      lines.add((hasBank, hasBank
+          ? 'Datos bancarios enviados al cliente'
+          : 'Datos bancarios pendientes de enviar'));
+      lines.add((
+        hasReceipt,
+        hasReceipt
+            ? (paymentStatus == 'paid'
+                ? 'Comprobante recibido y aprobado'
+                : 'Comprobante recibido · revísalo arriba')
+            : 'Esperando el comprobante del cliente'
+      ));
+    }
+    final paid = paymentStatus == 'paid' || (!transfer && status != 'pending');
+    final prep = {'preparing', 'ready', 'searching_driver', 'driver_assigned',
+      'picked_up', 'delivering', 'delivered'}.contains(status);
+    if (transfer) lines.add((paid, paid ? 'Pago aprobado' : 'Pago por aprobar'));
+    lines.add((prep, prep ? 'Preparando el pedido' : 'Por preparar'));
+    if (status == 'ready' || status == 'searching_driver') {
+      lines.add((false, 'Buscando repartidor'));
+    } else if (status == 'driver_assigned') {
+      lines.add((true, 'Repartidor asignado · va camino al local'));
+    } else if (status == 'picked_up' || status == 'delivering') {
+      lines.add((true, 'Pedido en camino al cliente'));
+    } else if (status == 'delivered') {
+      lines.add((true, 'Pedido entregado'));
+    } else if (status == 'cancelled' || status == 'rejected') {
+      lines.add((true, 'Pedido cancelado'));
+    }
+    return lines;
+  }
+
+  /// Tarjeta por pasos del pago con transferencia.
+  Widget _transferStepCard({
+    required String status,
+    required String paymentStatus,
+    required String receiptPath,
+    required Object? total,
+    required String currency,
+    required List<Map<String, dynamic>> messages,
+    Object? preparingAt,
+  }) {
+    Widget banner(String text, Color bg, Color fg) => Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(
+            text,
+            style: TextStyle(
+                color: fg, fontWeight: FontWeight.w900, fontSize: 14),
+          ),
+        );
+    String? lastBank;
+    for (final m in messages) {
+      if (m['message_type'] == 'bank_details' &&
+          (m['body']?.toString() ?? '').trim().isNotEmpty) {
+        lastBank = m['body'].toString();
+      }
+    }
+    final totalRow = Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(children: [
+        const Expanded(
+          child: Text('Total del pedido',
+              style: TextStyle(color: ExpressColors.textMuted)),
+        ),
+        Text(_merchantMoney(total, currency),
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+      ]),
+    );
+    final children = <Widget>[];
+    Color border = ExpressColors.border;
+
+    if (status == 'awaiting_merchant') {
+      border = const Color(0xFFF59E0B);
+      final accounts = _payOn
+          ? _payList('bank_accounts').where((a) => a['active'] != false).toList()
+          : <Map<String, dynamic>>[];
+      children.add(banner(
+          'Paso 1 de 3 · Envía tus datos para que el cliente te pague',
+          const Color(0xFFFEF0C7),
+          const Color(0xFF93370D)));
+      children.add(const SizedBox(height: 10));
+      if (accounts.isNotEmpty) {
+        final a = accounts[_accIdx % accounts.length];
+        String line(String label, String key) {
+          final v = a[key]?.toString().trim() ?? '';
+          return v.isEmpty ? '' : '$label: $v\n';
+        }
+        final detail = (line('Banco', 'bank_name') +
+                line('Tipo de cuenta', 'account_type') +
+                line('N.º de cuenta', 'account_number') +
+                line('Titular', 'holder_name') +
+                line('RUT / documento', 'holder_tax_id') +
+                line('Correo', 'email'))
+            .trim();
+        children.addAll([
+          Text(a['label']?.toString() ?? 'Cuenta guardada',
+              style: const TextStyle(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: ExpressColors.ground,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(detail, style: const TextStyle(height: 1.4)),
+          ),
+          const SizedBox(height: 10),
+          _actionButton(
+            label: 'Enviar estos datos al cliente',
+            icon: Icons.send_rounded,
+            primary: true,
+            onPressed: busy ? null : () => _sendBankAccount(a['id'].toString()),
+          ),
+          const SizedBox(height: 6),
+          const Text('Al enviarlos aceptas el pedido.',
+              style: TextStyle(color: ExpressColors.textMuted, fontSize: 12)),
+          if (accounts.length > 1)
+            TextButton(
+              onPressed: busy ? null : () => setState(() => _accIdx++),
+              child: const Text('Usar otra cuenta guardada'),
+            ),
+        ]);
+      } else {
+        children.addAll([
+          Text(
+            _payOn
+                ? 'No tienes cuentas guardadas. Guárdalas en Pagos o escribe tus datos aquí.'
+                : 'Escribe tus datos bancarios para enviarlos al cliente.',
+            style: const TextStyle(color: ExpressColors.textMuted),
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _manualBank,
+            minLines: 3,
+            maxLines: 6,
+            decoration: const InputDecoration(
+              hintText: 'Banco, tipo de cuenta, número, titular, RUT…',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 10),
+          _actionButton(
+            label: 'Enviar estos datos al cliente',
+            icon: Icons.send_rounded,
+            primary: true,
+            onPressed: busy ? null : _sendManualBank,
+          ),
+          const SizedBox(height: 6),
+          const Text('Al enviarlos aceptas el pedido.',
+              style: TextStyle(color: ExpressColors.textMuted, fontSize: 12)),
+        ]);
+      }
+      children.addAll([
+        const SizedBox(height: 6),
+        _actionButton(
+          label: 'No puedo atender · cancelar',
+          icon: Icons.cancel_outlined,
+          danger: true,
+          onPressed: busy ? null : () => _setStatus('cancelled'),
+        ),
+      ]);
+    } else if (paymentStatus == 'under_review') {
+      border = const Color(0xFFEA580C);
+      children.addAll([
+        banner('Paso 3 de 3 · Revisa en tu banco que llegó el dinero',
+            const Color(0xFFFFEDD5), const Color(0xFF9A3412)),
+        const SizedBox(height: 10),
+        if (receiptPath.isNotEmpty)
+          Center(
+            child: MarketplaceChatAttachment(
+              objectPath: receiptPath,
+              maxWidth: 520,
+              maxHeight: 420,
+              zoomable: true,
+            ),
+          ),
+        const SizedBox(height: 8),
+        totalRow,
+        const SizedBox(height: 8),
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            backgroundColor: const Color(0xFF16A34A),
+            minimumSize: const Size(0, 56),
+          ),
+          onPressed: busy ? null : () => _review(true),
+          icon: const Icon(Icons.check_rounded),
+          label: const Text('Sí, recibí el pago',
+              style: TextStyle(fontWeight: FontWeight.w800)),
+        ),
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            foregroundColor: const Color(0xFFDC2626),
+            side: const BorderSide(color: Color(0xFFDC2626), width: 2),
+            minimumSize: const Size(0, 56),
+          ),
+          onPressed: busy ? null : () => _review(false),
+          icon: const Icon(Icons.close_rounded),
+          label: const Text('No llegó · pedir otro comprobante',
+              style: TextStyle(fontWeight: FontWeight.w800)),
+        ),
+      ]);
+    } else if (status == 'awaiting_transfer') {
+      border = ExpressColors.blue;
+      children.addAll([
+        banner('Paso 2 de 3 · El cliente está transfiriendo',
+            const Color(0xFFDBEAFE), const Color(0xFF1E40AF)),
+        const SizedBox(height: 10),
+        if (lastBank != null) ...[
+          const Text('Datos enviados ✓',
+              style: TextStyle(fontWeight: FontWeight.w900)),
+          const SizedBox(height: 4),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: ExpressColors.ground,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Text(lastBank, style: const TextStyle(height: 1.4)),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Text(
+          paymentStatus == 'rejected'
+              ? 'Rechazaste el comprobante anterior · esperando otro'
+              : 'Esperando el comprobante',
+          style: const TextStyle(color: ExpressColors.textMuted),
+        ),
+      ]);
+    } else if (status == 'preparing' && paymentStatus == 'paid') {
+      border = const Color(0xFF16A34A);
+      children.addAll([
+        banner('Pedido pagado · ya está en Preparando',
+            const Color(0xFFDCFCE7), const Color(0xFF166534)),
+        const SizedBox(height: 8),
+        const Text('No cobres al repartidor ni al cliente.',
+            style: TextStyle(fontWeight: FontWeight.w700)),
+        const SizedBox(height: 6),
+        Text(
+          'Se buscará repartidor automáticamente a los 15 min de empezar a preparar'
+          '${_autoSearchRemaining(preparingAt)}',
+          style: const TextStyle(color: ExpressColors.textMuted),
+        ),
+      ]);
+    } else {
+      return const SizedBox.shrink();
+    }
+    return _section(
+      border: border,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      ),
+    );
   }
 
   Future<void> _setStatus(String status) async {
@@ -898,6 +1260,93 @@ class _MarketplaceMerchantOrderPageState
     });
   }
 
+  static const String _cashWarning =
+      ' Úsalo solo si el cliente no transfirió o si ya le devolviste la '
+      'transferencia: el repartidor le cobrará el total en efectivo.';
+
+  bool _dialogOpen = false;
+
+  Future<bool> _confirmRelease(String title, String body) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(title),
+        content: Text(body),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Confirmar'),
+          ),
+        ],
+      ),
+    );
+    return ok == true;
+  }
+
+  /// [mode]: `paid_driver` o `cash`.
+  Future<void> _releaseOrder(String mode) async {
+    if (busy || _dialogOpen) return;
+    _dialogOpen = true;
+    try {
+      await _releaseOrderConfirmed(mode);
+    } finally {
+      _dialogOpen = false;
+    }
+  }
+
+  Future<void> _releaseOrderConfirmed(String mode) async {
+    final cur = _release['currency']?.toString() ?? 'CLP';
+    final owes = _merchantNumber(_release['owes_driver_amount']);
+    final cashFromTransfer = mode == 'cash' && _release['collector'] == 'merchant';
+    final sure = await _confirmRelease(
+      'Liberar pedido',
+      mode == 'paid_driver'
+          ? (owes > 0
+              ? '¿Ya le pagaste el envío al repartidor (${settlementMoney(owes, cur)})? '
+                  'Al confirmar, el repartidor podrá retirar el pedido.'
+              : 'Al confirmar, el repartidor podrá retirar el pedido.')
+          : (cashFromTransfer
+              ? 'El pedido pasará a efectivo: el repartidor te paga la comida y '
+                  'cobra el total al cliente.$_cashWarning ¿Liberar el pedido?'
+              : 'El repartidor te paga la comida y cobra el total al cliente. '
+                  '¿Liberar el pedido?'),
+    );
+    if (!sure || !mounted) return;
+    await _action(() async {
+      await widget.service
+          .marketplaceMerchantReleaseOrder(orderId: widget.orderId, mode: mode);
+    });
+  }
+
+  Future<void> _changePayment(String method) async {
+    if (busy || _dialogOpen) return;
+    _dialogOpen = true;
+    try {
+      await _changePaymentConfirmed(method);
+    } finally {
+      _dialogOpen = false;
+    }
+  }
+
+  Future<void> _changePaymentConfirmed(String method) async {
+    final toCash = method == 'cash';
+    final sure = await _confirmRelease(
+      toCash ? 'Cambiar a efectivo' : 'Cambiar a transferencia',
+      toCash
+          ? 'El cliente pagará en efectivo al repartidor. Tendrás que liberar el pedido de nuevo.$_cashWarning'
+          : 'El cliente pagará por transferencia al local. Tendrás que liberar el pedido de nuevo.',
+    );
+    if (!sure || !mounted) return;
+    await _action(() async {
+      await widget.service.marketplaceMerchantChangePayment(
+          orderId: widget.orderId, method: method);
+    });
+  }
+
   Future<void> _settle(
     String balanceKey,
     String label,
@@ -908,20 +1357,6 @@ class _MarketplaceMerchantOrderPageState
         balanceKey: balanceKey,
         note: 'Liquidación confirmada: ' + label + '.',
       );
-    });
-  }
-
-  Future<void> _send() async {
-    final text = message.text.trim();
-    if (text.isEmpty) return;
-
-    await _action(() async {
-      await widget.service.marketplaceSendOrderMessage(
-        orderId: widget.orderId,
-        body: text,
-        messageType: 'text',
-      );
-      message.clear();
     });
   }
 
@@ -1163,16 +1598,7 @@ class _MarketplaceMerchantOrderPageState
         final paymentMethod = order['payment_method']?.toString() ?? '';
         final currency = order['currency_code']?.toString() ?? 'CLP';
 
-        final transferReview =
-            paymentMethod == 'transfer' && paymentStatusKey == 'under_review';
-        final awaitingMerchant =
-            status == 'awaiting_merchant' && paymentMethod == 'transfer';
-        final canSendBankDetails =
-            paymentMethod == 'transfer' &&
-            (status == 'awaiting_transfer' || status == 'payment_review');
         final receiptPath = order['transfer_receipt_url']?.toString() ?? '';
-        // Con «Pagos» activo, el comprobante se revisa en una tarjeta grande.
-        final receiptCard = _payOn && transferReview && receiptPath.isNotEmpty;
         final canConfirm = status == 'pending' &&
             (paymentMethod == 'cash' ||
                 (paymentMethod == 'global_qr' && paymentStatusKey == 'paid'));
@@ -1185,6 +1611,10 @@ class _MarketplaceMerchantOrderPageState
             _merchantNumber(financials['driver_owes_merchant']) > 0;
 
         final settlementOn = _settlement['applies'] == true;
+        // Con la liberación activa solo se oculta el botón viejo si aún se puede
+        // liberar; un pedido ya retirado sin liberar conserva «Ya le pagué».
+        final releaseOn = _release['applies'] == true &&
+            (_release['can_release'] == true || _release['released'] == true);
         final settlementCard = settlementOn
             ? MerchantSettlementCard(
                 view: _settlement,
@@ -1194,7 +1624,18 @@ class _MarketplaceMerchantOrderPageState
                           'Repartidor → comercio',
                         )
                     : null,
-                onPaidDriver: owesDriver && !busy ? _markDriverPaid : null,
+                onPaidDriver:
+                    owesDriver && !busy && !releaseOn ? _markDriverPaid : null,
+              )
+            : null;
+        final releaseCard = releaseOn
+            ? MerchantReleaseCard(
+                state: _release,
+                busy: busy,
+                onPaidDriver: () => _releaseOrder('paid_driver'),
+                onCash: () => _releaseOrder('cash'),
+                onRelease: () => _releaseOrder('cash'),
+                onChangePayment: _changePayment,
               )
             : null;
 
@@ -1210,34 +1651,6 @@ class _MarketplaceMerchantOrderPageState
         final total = financials['customer_total'] ?? order['total_amount'];
 
         final actions = <Widget>[
-          if (awaitingMerchant) ...[
-            _actionButton(
-              label: 'Aceptar pedido y habilitar transferencia',
-              icon: Icons.check_rounded,
-              primary: true,
-              onPressed: busy ? null : _acceptTransfer,
-            ),
-            _actionButton(
-              label: 'No puedo atender · cancelar',
-              icon: Icons.cancel_outlined,
-              danger: true,
-              onPressed: busy ? null : () => _setStatus('cancelled'),
-            ),
-          ],
-          if (transferReview && !receiptCard) ...[
-            _actionButton(
-              label: 'Aprobar transferencia',
-              icon: Icons.check_rounded,
-              primary: true,
-              onPressed: busy ? null : () => _review(true),
-            ),
-            _actionButton(
-              label: 'Rechazar comprobante',
-              icon: Icons.close_rounded,
-              danger: true,
-              onPressed: busy ? null : () => _review(false),
-            ),
-          ],
           if (canConfirm)
             _actionButton(
               label: 'Confirmar pedido',
@@ -1259,7 +1672,7 @@ class _MarketplaceMerchantOrderPageState
               primary: true,
               onPressed: busy ? null : () => _setStatus('ready'),
             ),
-          if (owesDriver && !settlementOn)
+          if (owesDriver && !settlementOn && !releaseOn)
             _actionButton(
               label: 'Confirmar pago al repartidor',
               icon: Icons.payments_outlined,
@@ -1521,170 +1934,54 @@ class _MarketplaceMerchantOrderPageState
           ),
         );
 
-        final receiptReviewCard = !receiptCard
-            ? const SizedBox.shrink()
-            : _section(
-                border: ExpressColors.blue,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Comprobante de transferencia',
-                      style:
-                          TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
-                    ),
-                    const SizedBox(height: 4),
-                    const Text(
-                      'Toca la imagen para verla completa y ampliar. Revisa monto y titular antes de aprobar.',
-                      style: TextStyle(color: ExpressColors.textMuted),
-                    ),
-                    const SizedBox(height: 10),
-                    Center(
-                      child: MarketplaceChatAttachment(
-                        objectPath: receiptPath,
-                        maxWidth: 520,
-                        maxHeight: 420,
-                        zoomable: true,
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(children: [
-                      Expanded(
-                        child: FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: const Color(0xFF16A34A),
-                            minimumSize: const Size(0, 56),
-                          ),
-                          onPressed: busy ? null : () => _review(true),
-                          icon: const Icon(Icons.check_rounded),
-                          label: const Text('Aprobar pago',
-                              style: TextStyle(fontWeight: FontWeight.w800)),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFFDC2626),
-                            side: const BorderSide(
-                                color: Color(0xFFDC2626), width: 2),
-                            minimumSize: const Size(0, 56),
-                          ),
-                          onPressed: busy ? null : () => _review(false),
-                          icon: const Icon(Icons.close_rounded),
-                          label: const Text('Rechazar',
-                              style: TextStyle(fontWeight: FontWeight.w800)),
-                        ),
-                      ),
-                    ]),
-                  ],
-                ),
-              );
+        final transferStepCard = paymentMethod == 'transfer'
+            ? _transferStepCard(
+                status: status,
+                paymentStatus: paymentStatusKey,
+                receiptPath: receiptPath,
+                total: total,
+                currency: currency,
+                messages: messages,
+                preparingAt: order['preparing_at'],
+              )
+            : const SizedBox.shrink();
 
-        final payChips = <Widget>[
-          if (_payOn && canSendBankDetails)
-            for (final a in _payList('bank_accounts'))
-              if (a['active'] != false)
-                ActionChip(
-                  avatar: const Icon(Icons.account_balance_outlined, size: 18),
-                  label: Text('Enviar cuenta ${a['label']}'),
-                  onPressed:
-                      busy ? null : () => _sendBankAccount(a['id'].toString()),
-                ),
-          if (_payOn)
-            for (final q in _payList('quick_replies'))
-              ActionChip(
-                avatar: const Icon(Icons.bolt_rounded, size: 18),
-                label: Text(
-                  (q['body']?.toString() ?? '').length > 40
-                      ? '${q['body'].toString().substring(0, 40)}…'
-                      : q['body']?.toString() ?? '',
-                ),
-                tooltip: q['body']?.toString(),
-                onPressed:
-                    busy ? null : () => _sendQuickReply(q['body'].toString()),
-              ),
-        ];
-
-        final chatCard = _section(
+        final statusLines = _orderStatusLines(
+          status: status,
+          paymentStatus: paymentStatusKey,
+          paymentMethod: paymentMethod,
+          hasBank: messages.any((m) => m['message_type'] == 'bank_details'),
+          hasReceipt: receiptPath.isNotEmpty,
+        );
+        final statusCard = _section(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Chat con el cliente',
+                'Estado del pedido',
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
               ),
               const SizedBox(height: 8),
-              if (messages.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    'Aún no hay mensajes.',
-                    style: TextStyle(color: ExpressColors.textMuted),
+              for (final line in statusLines)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 3),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Icon(
+                        line.$1
+                            ? Icons.check_circle_rounded
+                            : Icons.radio_button_unchecked_rounded,
+                        size: 18,
+                        color: line.$1
+                            ? const Color(0xFF16A34A)
+                            : ExpressColors.textMuted,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(child: Text(line.$2)),
+                    ],
                   ),
                 ),
-              ...messages.map(
-                (row) => Card(
-                  elevation: 0,
-                  color: ExpressColors.ground,
-                  child: ListTile(
-                    leading: Icon(
-                      row['sender_role'] == 'customer'
-                          ? Icons.person_outline_rounded
-                          : row['sender_role'] == 'system'
-                              ? Icons.info_outline_rounded
-                              : Icons.storefront_rounded,
-                    ),
-                    title: Text(
-                      row['body']?.toString() ??
-                          row['attachment_url']?.toString() ??
-                          '',
-                    ),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(row['message_type']?.toString() ?? 'mensaje'),
-                        if ((row['attachment_url']?.toString() ?? '')
-                            .isNotEmpty)
-                          MarketplaceChatAttachment(
-                            objectPath: row['attachment_url'].toString(),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              if (canSendBankDetails)
-                OutlinedButton.icon(
-                  onPressed: busy ? null : _sendBankDetails,
-                  icon: const Icon(Icons.account_balance_outlined),
-                  label: const Text(
-                    'Enviar datos bancarios escritos en el chat',
-                  ),
-                ),
-              OutlinedButton.icon(
-                onPressed: busy ? null : _sendChatImage,
-                icon: const Icon(Icons.add_photo_alternate_outlined),
-                label: const Text('Adjuntar imagen al chat'),
-              ),
-              const SizedBox(height: 8),
-              if (payChips.isNotEmpty) ...[
-                Wrap(spacing: 8, runSpacing: 8, children: payChips),
-                const SizedBox(height: 8),
-              ],
-              TextField(
-                controller: message,
-                decoration: InputDecoration(
-                  hintText:
-                      'Escribe al cliente o envía datos de transferencia…',
-                  filled: true,
-                  fillColor: Colors.white,
-                  suffixIcon: IconButton(
-                    onPressed: busy ? null : _send,
-                    icon: const Icon(Icons.send_rounded),
-                  ),
-                ),
-              ),
             ],
           ),
         );
@@ -1701,6 +1998,10 @@ class _MarketplaceMerchantOrderPageState
                       padding: const EdgeInsets.all(18),
                       children: [
                         headerCard,
+                        if (paymentMethod == 'transfer') ...[
+                          const SizedBox(height: 12),
+                          transferStepCard,
+                        ],
                         const SizedBox(height: 12),
                         productsCard,
                         const SizedBox(height: 12),
@@ -1722,12 +2023,12 @@ class _MarketplaceMerchantOrderPageState
                           const SizedBox(height: 12),
                           settlementCard,
                         ],
-                        if (receiptCard) ...[
+                        if (releaseCard != null) ...[
                           const SizedBox(height: 12),
-                          receiptReviewCard,
+                          releaseCard,
                         ],
                         const SizedBox(height: 12),
-                        chatCard,
+                        statusCard,
                       ],
                     ),
                   ),

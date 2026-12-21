@@ -3,7 +3,8 @@ import 'package:flutter/widgets.dart';
 const bool vectorBasemapSupported = false;
 
 class VectorBasemapController {
-  void move(double latitude, double longitude, double flutterMapZoom) {}
+  void move(double latitude, double longitude, double flutterMapZoom,
+      {double rotation = 0}) {}
 }
 
 class ExpressVectorBasemap extends StatelessWidget {
@@ -15,7 +16,9 @@ class ExpressVectorBasemap extends StatelessWidget {
     required this.latitude,
     required this.longitude,
     required this.zoom,
+    this.rotation = 0,
     this.onLoaded,
+    this.onFailed,
   });
 
   final VectorBasemapController controller;
@@ -24,7 +27,9 @@ class ExpressVectorBasemap extends StatelessWidget {
   final double latitude;
   final double longitude;
   final double zoom;
+  final double rotation;
   final void Function(int milliseconds)? onLoaded;
+  final VoidCallback? onFailed;
 
   @override
   Widget build(BuildContext context) => const SizedBox.shrink();

@@ -8,18 +8,37 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:qr_flutter/qr_flutter.dart';
+import 'package:supabase_flutter/supabase_flutter.dart'
+    show
+        PostgresChangeEvent,
+        PostgresChangeFilter,
+        PostgresChangeFilterType,
+        RealtimeChannel;
 import 'package:url_launcher/url_launcher.dart';
 
 import 'business_hours.dart';
+import 'market_merchant_open.dart';
+import 'market_store_logic.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart' show supabase;
 import 'location_picker.dart';
 import 'map_provider.dart';
+import 'connected_center.dart' show ServiceChatPage;
+import 'driver_portrait.dart' show ExpressDriverPortrait;
+import 'widgets/express_trip_card.dart';
+import 'widgets/express_trip_panel.dart';
+import 'market_qr_payment_page.dart';
 import 'marketplace_checkout_page.dart';
+import 'marketplace_chat_attachments.dart';
 import 'delivery_customer_coupons_page.dart';
 import 'passenger_ads.dart';
 import 'content_sized_collections.dart';
 import 'services/express_service.dart';
+import 'tracked_market_order.dart';
+import 'trip_contact_options.dart' show openDeliveryContact;
+
+part 'market_store_page.dart';
+part 'market_service_home.dart';
 
 const _dBlue = Color(0xFF1769E0);
 
@@ -103,12 +122,7 @@ String _dDate(Object? raw) {
   return d + '/' + m + '/' + date.year.toString();
 }
 
-double _distanceKm(
-  double? lat1,
-  double? lng1,
-  double? lat2,
-  double? lng2,
-) {
+double _distanceKm(double? lat1, double? lng1, double? lat2, double? lng2) {
   if (lat1 == null || lng1 == null || lat2 == null || lng2 == null) {
     return 0;
   }
@@ -116,7 +130,8 @@ double _distanceKm(
   double rad(double d) => d * math.pi / 180;
   final dLat = rad(lat2 - lat1);
   final dLng = rad(lng2 - lng1);
-  final a = math.sin(dLat / 2) * math.sin(dLat / 2) +
+  final a =
+      math.sin(dLat / 2) * math.sin(dLat / 2) +
       math.cos(rad(lat1)) *
           math.cos(rad(lat2)) *
           math.sin(dLng / 2) *
@@ -152,11 +167,17 @@ class DeliveryCartItem {
   double get total => unitPrice * quantity;
 
   Map<String, dynamic> toRpc() => {
-        'product_id': productId,
-        'quantity': quantity,
-        'modifier_ids': modifierIds,
-        'note': note,
-      };
+    'product_id': productId,
+    'quantity': quantity,
+    'modifier_ids': modifierIds,
+    'note': note,
+  };
+}
+
+/// Carrito compartido entre las páginas de Delivery: avisa a todas cuando cambia.
+class SharedMarketCart extends ChangeNotifier {
+  final List<DeliveryCartItem> items = <DeliveryCartItem>[];
+  void changed() => notifyListeners();
 }
 
 class ExpressDeliveryV2Page extends StatefulWidget {
@@ -167,8 +188,36 @@ class ExpressDeliveryV2Page extends StatefulWidget {
   final VoidCallback? onOpenDriver;
   final VoidCallback? onOpenServices;
 
+  /// Pedido cuyo seguimiento se reabre al restaurar la sección tras recargar.
+  final String? restoreOrderId;
+
+  /// Categoría que se muestra directo (`restaurants`, `markets`) cuando la
+  /// página vive dentro de la barra de servicios del pasajero. Null = inicio
+  /// de siempre.
+  final String? initialCategoryKey;
+
+  /// Dentro de la barra de servicios: se oculta la barra inferior propia
+  /// (la barra de servicios hace de navegación).
+  final bool embeddedInServiceBar;
+
+  /// Botón extra al final de la barra superior (cuenta del pasajero).
+  final Widget? trailingAction;
+
+  /// Pestaña con la que abre (0 Inicio, 3 Pedidos). Por defecto Inicio.
+  final int initialTab;
+
+  /// Carrito que sobrevive a cambiar de servicio o categoría en la barra de
+  /// servicios. Null = la página usa el suyo.
+  final SharedMarketCart? sharedCart;
+
   const ExpressDeliveryV2Page({
     super.key,
+    this.initialTab = 0,
+    this.sharedCart,
+    this.restoreOrderId,
+    this.initialCategoryKey,
+    this.embeddedInServiceBar = false,
+    this.trailingAction,
     required this.service,
     this.latitude,
     this.longitude,
@@ -182,11 +231,47 @@ class ExpressDeliveryV2Page extends StatefulWidget {
 }
 
 class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
-  int tab = 0;
+  late int tab = widget.initialTab;
   String? zoneId;
   String? addressId;
   int revision = 0;
-  final List<DeliveryCartItem> cart = [];
+  late final List<DeliveryCartItem> cart = widget.sharedCart?.items ?? [];
+
+  void _onSharedCart() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    widget.sharedCart?.removeListener(_onSharedCart);
+    MarketMerchantLive.stop();
+    super.dispose();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.sharedCart?.addListener(_onSharedCart);
+    final embeddedCategory = widget.initialCategoryKey;
+    if (embeddedCategory != null) marketOrderCategoryHint = embeddedCategory;
+    // Local abierto/cerrado en vivo (listas, menú, producto, carrito y pago).
+    MarketMerchantLive.start(supabase);
+    final restoreId = widget.restoreOrderId;
+    if (restoreId != null && restoreId.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => _DeliveryOrderTrackingPage(
+              service: widget.service,
+              orderId: restoreId,
+            ),
+          ),
+        );
+      });
+    }
+  }
 
   Future<Map<String, dynamic>> _home() {
     return widget.service.marketplaceHomeV2(
@@ -197,11 +282,9 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
     );
   }
 
-  int get cartCount =>
-      cart.fold<int>(0, (sum, item) => sum + item.quantity);
+  int get cartCount => cart.fold<int>(0, (sum, item) => sum + item.quantity);
 
-  String? get cartMerchantId =>
-      cart.isEmpty ? null : cart.first.merchantId;
+  String? get cartMerchantId => cart.isEmpty ? null : cart.first.merchantId;
 
   void _reload() => setState(() => revision++);
 
@@ -217,9 +300,13 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
         cart.add(item);
       }
     });
+    widget.sharedCart?.changed();
   }
 
-  void _clearCart() => setState(cart.clear);
+  void _clearCart() {
+    setState(cart.clear);
+    widget.sharedCart?.changed();
+  }
 
   Future<void> _pickAddressAndZone(Map<String, dynamic> home) async {
     final addresses = _dRows(home['addresses']);
@@ -234,7 +321,8 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
         zones: zones,
         addresses: addresses,
         currentZoneId: zoneId ?? home['zone']?['id']?.toString(),
-        currentAddressId: addressId ?? home['selected_address']?['id']?.toString(),
+        currentAddressId:
+            addressId ?? home['selected_address']?['id']?.toString(),
         initialLatitude: widget.latitude,
         initialLongitude: widget.longitude,
       ),
@@ -246,6 +334,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
     setState(() {
       if (zoneId != null && nextZone != zoneId && cart.isNotEmpty) {
         cart.clear();
+        widget.sharedCart?.changed();
       }
       zoneId = nextZone;
       addressId = nextAddress;
@@ -277,17 +366,17 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
           service: widget.service,
           items: cart,
           home: home,
-          onChanged: () => setState(() {}),
+          onChanged: () {
+            setState(() {});
+            widget.sharedCart?.changed();
+          },
           onClear: _clearCart,
         ),
       ),
     ).then((_) => setState(() {}));
   }
 
-  void _openMerchant(
-    Map<String, dynamic> merchant,
-    Map<String, dynamic> home,
-  ) {
+  void _openMerchant(Map<String, dynamic> merchant, Map<String, dynamic> home) {
     Navigator.push(
       context,
       MaterialPageRoute(
@@ -297,9 +386,25 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
           cartCount: () => cartCount,
           onAdd: _addCartItem,
           onCart: () => _openCart(home),
+          cartItems: () => cart,
+          onDecrement: _decrementCartProduct,
         ),
       ),
     ).then((_) => setState(() {}));
+  }
+
+  /// Quita una unidad del producto (la última línea del carrito que lo tenga).
+  void _decrementCartProduct(String productId) {
+    final index = cart.lastIndexWhere((row) => row.productId == productId);
+    if (index < 0) return;
+    setState(() {
+      if (cart[index].quantity > 1) {
+        cart[index].quantity -= 1;
+      } else {
+        cart.removeAt(index);
+      }
+    });
+    widget.sharedCart?.changed();
   }
 
   @override
@@ -314,7 +419,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
         final home = snapshot.data ?? const <String, dynamic>{};
         final loading =
             snapshot.connectionState == ConnectionState.waiting &&
-                !snapshot.hasData;
+            !snapshot.hasData;
         final zone = home['zone'] is Map
             ? Map<String, dynamic>.from(home['zone'] as Map)
             : <String, dynamic>{};
@@ -369,10 +474,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
               borderRadius: BorderRadius.circular(12),
               onTap: loading ? null : () => _pickAddressAndZone(home),
               child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 4,
-                  vertical: 4,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -420,12 +522,19 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
               ),
             ),
             actions: [
+              if (widget.trailingAction != null) ...[
+                widget.trailingAction!,
+                const SizedBox(width: 4),
+              ],
               Stack(
                 children: [
                   IconButton(
                     tooltip: 'Notificaciones',
                     onPressed: () => _openNotifications(home),
-                    icon: Icon(Icons.notifications_none_rounded, color: _dText(context)),
+                    icon: Icon(
+                      Icons.notifications_none_rounded,
+                      color: _dText(context),
+                    ),
                   ),
                   if (_dNumber(home['unread_notifications']) > 0)
                     Positioned(
@@ -490,77 +599,78 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
               ),
             ],
           ),
-          body: loading
-              ? const _DeliveryHomeSkeleton()
-              : _bodyForTab(home),
-          bottomNavigationBar: NavigationBarTheme(
-            data: NavigationBarThemeData(
-              backgroundColor: _dSurface(context),
-              surfaceTintColor: Colors.transparent,
-              indicatorColor: _dBrandSoft(context),
-              indicatorShape: const StadiumBorder(),
-              height: 68,
-              iconTheme: WidgetStateProperty.resolveWith<IconThemeData>(
-                (states) => IconThemeData(
-                  color: states.contains(WidgetState.selected)
-                      ? _dBrand(context)
-                      : _dMutedText(context),
-                  size: 22,
+          body: loading ? const _DeliveryHomeSkeleton() : _bodyForTab(home),
+          bottomNavigationBar: widget.embeddedInServiceBar
+              ? null
+              : NavigationBarTheme(
+                  data: NavigationBarThemeData(
+                    backgroundColor: _dSurface(context),
+                    surfaceTintColor: Colors.transparent,
+                    indicatorColor: _dBrandSoft(context),
+                    indicatorShape: const StadiumBorder(),
+                    height: 68,
+                    iconTheme: WidgetStateProperty.resolveWith<IconThemeData>(
+                      (states) => IconThemeData(
+                        color: states.contains(WidgetState.selected)
+                            ? _dBrand(context)
+                            : _dMutedText(context),
+                        size: 22,
+                      ),
+                    ),
+                    labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>(
+                      (states) => TextStyle(
+                        color: states.contains(WidgetState.selected)
+                            ? _dBrand(context)
+                            : _dMutedText(context),
+                        fontSize: 11,
+                        fontWeight: states.contains(WidgetState.selected)
+                            ? FontWeight.w900
+                            : FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  child: NavigationBar(
+                    selectedIndex: tab,
+                    labelBehavior:
+                        NavigationDestinationLabelBehavior.alwaysShow,
+                    onDestinationSelected: (value) {
+                      // «Restaurantes» abre su propia pantalla sin barra inferior,
+                      // con flecha para volver al inicio.
+                      if (value == 1) {
+                        _openRestaurants();
+                        return;
+                      }
+                      setState(() => tab = value);
+                    },
+                    destinations: const [
+                      NavigationDestination(
+                        icon: Icon(Icons.home_outlined),
+                        selectedIcon: Icon(Icons.home_rounded),
+                        label: 'Inicio',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.storefront_outlined),
+                        selectedIcon: Icon(Icons.storefront_rounded),
+                        label: 'Restaurantes',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.local_offer_outlined),
+                        selectedIcon: Icon(Icons.local_offer_rounded),
+                        label: 'Promos',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.receipt_long_outlined),
+                        selectedIcon: Icon(Icons.receipt_long_rounded),
+                        label: 'Pedidos',
+                      ),
+                      NavigationDestination(
+                        icon: Icon(Icons.person_outline_rounded),
+                        selectedIcon: Icon(Icons.person_rounded),
+                        label: 'Perfil',
+                      ),
+                    ],
+                  ),
                 ),
-              ),
-              labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>(
-                (states) => TextStyle(
-                  color: states.contains(WidgetState.selected)
-                      ? _dBrand(context)
-                      : _dMutedText(context),
-                  fontSize: 11,
-                  fontWeight: states.contains(WidgetState.selected)
-                      ? FontWeight.w900
-                      : FontWeight.w700,
-                ),
-              ),
-            ),
-            child: NavigationBar(
-              selectedIndex: tab,
-              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-              onDestinationSelected: (value) {
-                // «Restaurantes» abre su propia pantalla sin barra inferior,
-                // con flecha para volver al inicio.
-                if (value == 1) {
-                  _openRestaurants();
-                  return;
-                }
-                setState(() => tab = value);
-              },
-              destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.home_outlined),
-                selectedIcon: Icon(Icons.home_rounded),
-                label: 'Inicio',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.storefront_outlined),
-                selectedIcon: Icon(Icons.storefront_rounded),
-                label: 'Restaurantes',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.local_offer_outlined),
-                selectedIcon: Icon(Icons.local_offer_rounded),
-                label: 'Promos',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.receipt_long_outlined),
-                selectedIcon: Icon(Icons.receipt_long_rounded),
-                label: 'Pedidos',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.person_outline_rounded),
-                selectedIcon: Icon(Icons.person_rounded),
-                label: 'Perfil',
-              ),
-            ],
-            ),
-          ),
         );
       },
     );
@@ -586,6 +696,27 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
 
   Widget _bodyForTab(Map<String, dynamic> home) {
     _lastHome = home;
+    final categoryKey = widget.initialCategoryKey;
+    if (categoryKey != null && tab == 0) {
+      final categories = _dRows(home['categories']);
+      final category = categories.firstWhere(
+        (row) => row['category_key']?.toString() == categoryKey,
+        orElse: () => <String, dynamic>{
+          'category_key': categoryKey,
+          'name': categoryKey == 'markets' ? 'Supermercado' : 'Restaurante',
+        },
+      );
+      final zone = zoneId ?? home['zone']?['id']?.toString();
+      return _DeliveryCategoryPageV2(
+        key: ValueKey('embedded-category-$categoryKey-$zone-$revision'),
+        service: widget.service,
+        category: category,
+        zoneId: zone,
+        embedded: true,
+        onMerchant: (merchant) => _openMerchant(merchant, home),
+        onProduct: (product) => _openProduct(product, home),
+      );
+    }
     switch (tab) {
       case 2:
         return _DeliveryPromotionsTab(
@@ -633,10 +764,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
     }
   }
 
-  void _openProduct(
-    Map<String, dynamic> product,
-    Map<String, dynamic> home,
-  ) {
+  void _openProduct(Map<String, dynamic> product, Map<String, dynamic> home) {
     Navigator.push(
       context,
       _ProductSheetRoute(
@@ -685,17 +813,18 @@ class _DeliveryHomeTab extends StatelessWidget {
     final sections = _dRows(home['home_sections']);
     final preferenceTags = home['preference_tags'] is List
         ? (home['preference_tags'] as List)
-            .map((e) => e.toString().toLowerCase())
-            .toSet()
+              .map((e) => e.toString().toLowerCase())
+              .toSet()
         : <String>{};
     Map<String, dynamic>? categoryWhere(bool Function(String) test) {
       for (final row in categories) {
-        final text = ((row['icon_key'] ?? '').toString() +
-                ' ' +
-                (row['category_key'] ?? '').toString() +
-                ' ' +
-                (row['name'] ?? '').toString())
-            .toLowerCase();
+        final text =
+            ((row['icon_key'] ?? '').toString() +
+                    ' ' +
+                    (row['category_key'] ?? '').toString() +
+                    ' ' +
+                    (row['name'] ?? '').toString())
+                .toLowerCase();
         if (test(text)) return row;
       }
       return null;
@@ -708,12 +837,15 @@ class _DeliveryHomeTab extends StatelessWidget {
       (t) => t.contains('mercad') || t.contains('basket'),
     );
     final otherCategories = categories
-        .where((row) =>
-            !identical(row, restaurantCategory) &&
-            !identical(row, marketCategory))
+        .where(
+          (row) =>
+              !identical(row, restaurantCategory) &&
+              !identical(row, marketCategory),
+        )
         .toList();
-    final plusMerchants =
-        merchants.where((row) => row['plus_enabled'] == true).toList();
+    final plusMerchants = merchants
+        .where((row) => row['plus_enabled'] == true)
+        .toList();
     final fastMerchants = merchants.where((row) {
       final eta = _dNumber(row['eta_max_minutes']);
       return eta > 0 && eta <= 25;
@@ -732,7 +864,8 @@ class _DeliveryHomeTab extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           _DeliverySearchBar(
-            hint: settings['search_placeholder']?.toString() ??
+            hint:
+                settings['search_placeholder']?.toString() ??
                 'Locales, platos y productos',
             merchants: merchants,
             products: products,
@@ -741,9 +874,11 @@ class _DeliveryHomeTab extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           _DHeroBanner(
-            title: settings['hero_title']?.toString() ??
+            title:
+                settings['hero_title']?.toString() ??
                 'Pide lo que quieras, llega rápido',
-            subtitle: settings['hero_subtitle']?.toString() ??
+            subtitle:
+                settings['hero_subtitle']?.toString() ??
                 'Restaurantes, mercados, farmacias y más.',
             onTap: restaurantCategory == null
                 ? null
@@ -751,64 +886,7 @@ class _DeliveryHomeTab extends StatelessWidget {
           ),
           if (banners.isNotEmpty) ...[
             const SizedBox(height: 14),
-            SizedBox(
-              height: 118,
-              child: PageView.builder(
-                controller: PageController(viewportFraction: .94),
-                itemCount: banners.length,
-                itemBuilder: (context, index) {
-                  final banner = banners[index];
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 10),
-                    child: Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: _dBrandSoft(context),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: _dBorderColor(context)),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  banner['title']?.toString() ?? 'Promo Express',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: _dText(context),
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w900,
-                                  ),
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  banner['subtitle']?.toString() ?? '',
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: _dMutedText(context),
-                                    fontSize: 12.5,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          Icon(
-                            Icons.delivery_dining_rounded,
-                            color: _dBrand(context),
-                            size: 44,
-                          ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
+            _DBannerCarousel(banners: banners),
           ],
           if (restaurantCategory != null || marketCategory != null) ...[
             const SizedBox(height: 16),
@@ -818,7 +896,8 @@ class _DeliveryHomeTab extends StatelessWidget {
                   Expanded(
                     child: _DServiceTile(
                       icon: Icons.restaurant_rounded,
-                      title: restaurantCategory['name']?.toString() ??
+                      title:
+                          restaurantCategory['name']?.toString() ??
                           'Restaurantes',
                       subtitle: merchants.length.toString() + ' locales',
                       colors: const [Color(0xFF01339E), Color(0xFF3558B8)],
@@ -911,141 +990,281 @@ class _DeliveryHomeTab extends StatelessWidget {
               ),
             ),
           ],
-          ...sections.map((section) {
-            final type = section['section_type']?.toString() ?? 'merchants';
-            final rule = section['source_rule']?.toString() ?? 'popular';
-            if (type == 'merchants') {
-              var rows = [...merchants];
-              if (rule == 'trusted') {
-                rows.sort((a, b) =>
-                    _dNumber(b['rating']).compareTo(_dNumber(a['rating'])));
-              } else if (rule == 'manual') {
-                final config = section['config'] is Map
-                    ? Map<String, dynamic>.from(section['config'] as Map)
-                    : <String, dynamic>{};
-                final ids = config['merchant_ids'] is List
-                    ? (config['merchant_ids'] as List)
-                        .map((e) => e.toString())
-                        .toList()
-                    : <String>[];
-                if (ids.isNotEmpty) {
-                  rows = rows
-                      .where((e) => ids.contains(e['id']?.toString()))
-                      .toList()
-                    ..sort((a, b) => ids
-                        .indexOf(a['id']?.toString() ?? '')
-                        .compareTo(ids.indexOf(b['id']?.toString() ?? '')));
-                }
-              } else if (rule == 'sponsored') {
-                rows = rows.where((e) => e['is_sponsored'] == true).toList();
-              }
-              if (rows.isEmpty) return const SizedBox.shrink();
-              return Padding(
-                padding: const EdgeInsets.only(top: 22),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          ..._dHomeSectionWidgets(
+            sections: sections,
+            merchants: merchants,
+            products: products,
+            preferenceTags: preferenceTags,
+            onMerchant: onMerchant,
+            onProduct: onProduct,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Secciones del inicio (carruseles de locales o productos) ya ordenadas y
+/// filtradas por su regla. Las usa el inicio general y el inicio de cada
+/// servicio (Restaurantes, Supermercado).
+List<Widget> _dHomeSectionWidgets({
+  required List<Map<String, dynamic>> sections,
+  required List<Map<String, dynamic>> merchants,
+  required List<Map<String, dynamic>> products,
+  required Set<String> preferenceTags,
+  required ValueChanged<Map<String, dynamic>> onMerchant,
+  required ValueChanged<Map<String, dynamic>> onProduct,
+}) {
+  return sections.map<Widget>((section) {
+    final type = section['section_type']?.toString() ?? 'merchants';
+    final rule = section['source_rule']?.toString() ?? 'popular';
+    if (type == 'merchants') {
+      var rows = [...merchants];
+      if (rule == 'trusted') {
+        rows.sort(
+          (a, b) => _dNumber(b['rating']).compareTo(_dNumber(a['rating'])),
+        );
+      } else if (rule == 'manual') {
+        final config = section['config'] is Map
+            ? Map<String, dynamic>.from(section['config'] as Map)
+            : <String, dynamic>{};
+        final ids = config['merchant_ids'] is List
+            ? (config['merchant_ids'] as List).map((e) => e.toString()).toList()
+            : <String>[];
+        if (ids.isNotEmpty) {
+          rows = rows.where((e) => ids.contains(e['id']?.toString())).toList()
+            ..sort(
+              (a, b) => ids
+                  .indexOf(a['id']?.toString() ?? '')
+                  .compareTo(ids.indexOf(b['id']?.toString() ?? '')),
+            );
+        }
+      } else if (rule == 'sponsored') {
+        rows = rows.where((e) => e['is_sponsored'] == true).toList();
+      }
+      if (rows.isEmpty) return const SizedBox.shrink();
+      return Padding(
+        padding: const EdgeInsets.only(top: 22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _SectionTitle(
+              title: section['title']?.toString() ?? 'Recomendados',
+              subtitle: section['subtitle']?.toString(),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 206,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: math.min(rows.length, 10),
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                itemBuilder: (context, index) => _DMiniMerchantCard(
+                  merchant: rows[index],
+                  onTap: () => onMerchant(rows[index]),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    var rows = [...products];
+    if (rule == 'deals') {
+      rows = rows.where((e) => _dNumber(e['discount_percent']) > 0).toList();
+    } else if (rule == 'lowest_price') {
+      rows.sort(
+        (a, b) => _dNumber(
+          a['effective_price'],
+        ).compareTo(_dNumber(b['effective_price'])),
+      );
+    } else if (rule == 'popular') {
+      rows.sort(
+        (a, b) =>
+            _dNumber(b['sold_count']).compareTo(_dNumber(a['sold_count'])),
+      );
+    } else if (rule == 'preferences') {
+      int score(Map<String, dynamic> row) {
+        final tags = row['tags'] is List
+            ? (row['tags'] as List)
+                  .map((e) => e.toString().toLowerCase())
+                  .toSet()
+            : <String>{};
+        final category = row['category_key']?.toString().toLowerCase();
+        var value = tags.intersection(preferenceTags).length * 10;
+        if (category != null && preferenceTags.contains(category)) {
+          value += 5;
+        }
+        return value;
+      }
+
+      rows.sort((a, b) {
+        final byPreference = score(b).compareTo(score(a));
+        if (byPreference != 0) return byPreference;
+        return _dNumber(b['sold_count']).compareTo(_dNumber(a['sold_count']));
+      });
+    } else if (rule == 'manual') {
+      final config = section['config'] is Map
+          ? Map<String, dynamic>.from(section['config'] as Map)
+          : <String, dynamic>{};
+      final ids = config['product_ids'] is List
+          ? (config['product_ids'] as List).map((e) => e.toString()).toList()
+          : <String>[];
+      if (ids.isNotEmpty) {
+        rows = rows.where((e) => ids.contains(e['id']?.toString())).toList()
+          ..sort(
+            (a, b) => ids
+                .indexOf(a['id']?.toString() ?? '')
+                .compareTo(ids.indexOf(b['id']?.toString() ?? '')),
+          );
+      }
+    } else if (rule == 'sponsored') {
+      rows = rows.where((e) => e['is_sponsored'] == true).toList();
+    }
+    if (rows.isEmpty) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 22),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _SectionTitle(
+            title: section['title']?.toString() ?? 'Para ti',
+            subtitle: section['subtitle']?.toString(),
+          ),
+          const SizedBox(height: 10),
+          ContentSizedHorizontalList(
+            itemCount: math.min(rows.length, 12),
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (context, index) => SizedBox(
+              width: 180,
+              child: _ProductCard(
+                product: rows[index],
+                onTap: () => onProduct(rows[index]),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }).toList();
+}
+
+/// Carrusel de banners del inicio. Muestra la foto (`image_url`) si el banner
+/// la tiene; si no, el diseño de siempre con título, subtítulo e ícono.
+class _DBannerCarousel extends StatefulWidget {
+  final List<Map<String, dynamic>> banners;
+
+  const _DBannerCarousel({required this.banners});
+
+  @override
+  State<_DBannerCarousel> createState() => _DBannerCarouselState();
+}
+
+class _DBannerCarouselState extends State<_DBannerCarousel> {
+  final PageController _controller = PageController(viewportFraction: .94);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final banners = widget.banners;
+    return SizedBox(
+      height: 118,
+      child: PageView.builder(
+        controller: _controller,
+        itemCount: banners.length,
+        itemBuilder: (context, index) {
+          final banner = banners[index];
+          final imageUrl = banner['image_url']?.toString().trim() ?? '';
+          final hasImage = imageUrl.isNotEmpty;
+          final title = banner['title']?.toString() ?? 'Promo Express';
+          final subtitle = banner['subtitle']?.toString() ?? '';
+          final textColor = hasImage ? Colors.white : _dText(context);
+          final mutedColor = hasImage ? Colors.white70 : _dMutedText(context);
+          return Padding(
+            padding: const EdgeInsets.only(right: 10),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(20),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: _dBrandSoft(context),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: _dBorderColor(context)),
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    _SectionTitle(
-                      title: section['title']?.toString() ?? 'Recomendados',
-                      subtitle: section['subtitle']?.toString(),
-                    ),
-                    const SizedBox(height: 10),
-                    SizedBox(
-                      height: 206,
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: math.min(rows.length, 10),
-                        separatorBuilder: (_, __) =>
-                            const SizedBox(width: 12),
-                        itemBuilder: (context, index) => _DMiniMerchantCard(
-                          merchant: rows[index],
-                          onTap: () => onMerchant(rows[index]),
+                    if (hasImage) ...[
+                      Image.network(
+                        imageUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                      ),
+                      const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.centerLeft,
+                            end: Alignment.centerRight,
+                            colors: [Color(0xB3000000), Color(0x1A000000)],
+                          ),
                         ),
+                      ),
+                    ],
+                    Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: textColor,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                                if (subtitle.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    subtitle,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: mutedColor,
+                                      fontSize: 12.5,
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                          if (!hasImage)
+                            Icon(
+                              Icons.delivery_dining_rounded,
+                              color: _dBrand(context),
+                              size: 44,
+                            ),
+                        ],
                       ),
                     ),
                   ],
                 ),
-              );
-            }
-
-            var rows = [...products];
-            if (rule == 'deals') {
-              rows = rows
-                  .where((e) => _dNumber(e['discount_percent']) > 0)
-                  .toList();
-            } else if (rule == 'lowest_price') {
-              rows.sort((a, b) => _dNumber(a['effective_price'])
-                  .compareTo(_dNumber(b['effective_price'])));
-            } else if (rule == 'popular') {
-              rows.sort((a, b) =>
-                  _dNumber(b['sold_count']).compareTo(_dNumber(a['sold_count'])));
-            } else if (rule == 'preferences') {
-              int score(Map<String, dynamic> row) {
-                final tags = row['tags'] is List
-                    ? (row['tags'] as List)
-                        .map((e) => e.toString().toLowerCase())
-                        .toSet()
-                    : <String>{};
-                final category =
-                    row['category_key']?.toString().toLowerCase();
-                var value = tags.intersection(preferenceTags).length * 10;
-                if (category != null && preferenceTags.contains(category)) {
-                  value += 5;
-                }
-                return value;
-              }
-              rows.sort((a, b) {
-                final byPreference = score(b).compareTo(score(a));
-                if (byPreference != 0) return byPreference;
-                return _dNumber(b['sold_count'])
-                    .compareTo(_dNumber(a['sold_count']));
-              });
-            } else if (rule == 'manual') {
-              final config = section['config'] is Map
-                  ? Map<String, dynamic>.from(section['config'] as Map)
-                  : <String, dynamic>{};
-              final ids = config['product_ids'] is List
-                  ? (config['product_ids'] as List)
-                      .map((e) => e.toString())
-                      .toList()
-                  : <String>[];
-              if (ids.isNotEmpty) {
-                rows = rows.where((e) => ids.contains(e['id']?.toString())).toList()
-                  ..sort((a, b) => ids
-                      .indexOf(a['id']?.toString() ?? '')
-                      .compareTo(ids.indexOf(b['id']?.toString() ?? '')));
-              }
-            } else if (rule == 'sponsored') {
-              rows = rows.where((e) => e['is_sponsored'] == true).toList();
-            }
-            if (rows.isEmpty) return const SizedBox.shrink();
-
-            return Padding(
-              padding: const EdgeInsets.only(top: 22),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _SectionTitle(
-                    title: section['title']?.toString() ?? 'Para ti',
-                    subtitle: section['subtitle']?.toString(),
-                  ),
-                  const SizedBox(height: 10),
-                  ContentSizedHorizontalList(
-                      itemCount: math.min(rows.length, 12),
-                      separatorBuilder: (_, __) => const SizedBox(width: 12),
-                      itemBuilder: (context, index) => SizedBox(
-                        width: 180,
-                        child: _ProductCard(
-                          product: rows[index],
-                          onTap: () => onProduct(rows[index]),
-                        ),
-                      ),
-                    ),
-                ],
               ),
-            );
-          }),
-        ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -1073,7 +1292,10 @@ class _DeliveryRestaurantsPage extends StatelessWidget {
       _DTheme(child: Builder(builder: _buildThemed));
 
   Widget _buildThemed(BuildContext context) {
-    final categories = _dRows(home['categories']);
+    // El supermercado tiene su propio inicio: no se mezcla con restaurantes.
+    final categories = _dRows(
+      home['categories'],
+    ).where((row) => row['category_key']?.toString() != 'markets').toList();
     final merchants = _dRows(home['merchants']);
     final products = _dRows(home['featured_products']);
     return Scaffold(
@@ -1163,14 +1385,16 @@ class _DeliveryPromotionsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final products = _dRows(home['featured_products'])
-        .where((p) => _dNumber(p['discount_percent']) > 0)
-        .toList();
+    final products = _dRows(
+      home['featured_products'],
+    ).where((p) => _dNumber(p['discount_percent']) > 0).toList();
     final merchants = _dRows(home['merchants'])
-        .where((m) =>
-            m['has_deals'] == true ||
-            m['plus_free_delivery'] == true ||
-            m['plus_enabled'] == true)
+        .where(
+          (m) =>
+              m['has_deals'] == true ||
+              m['plus_free_delivery'] == true ||
+              m['plus_enabled'] == true,
+        )
         .toList();
     final coupons = _dRows(home['available_coupons']);
 
@@ -1297,10 +1521,15 @@ class _DeliveryPromotionsTab extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 10),
-            ContentSizedGrid(children: [
-              for (final product in products)
-                _ProductCard(product: product, onTap: () => onProduct(product)),
-            ]),
+            ContentSizedGrid(
+              children: [
+                for (final product in products)
+                  _ProductCard(
+                    product: product,
+                    onTap: () => onProduct(product),
+                  ),
+              ],
+            ),
           ],
           if (merchants.isNotEmpty) ...[
             const SizedBox(height: 16),
@@ -1329,14 +1558,34 @@ class _DeliveryPromotionsTab extends StatelessWidget {
   }
 }
 
+/// Pantalla propia «Mis pedidos» (Perfil › Cuenta): solo la lista de pedidos de
+/// comida y súper, con flecha de volver y sin la barra inferior del delivery.
+class MyMarketOrdersPage extends StatelessWidget {
+  final ExpressService service;
+  final String? countryCode;
+
+  const MyMarketOrdersPage({
+    super.key,
+    required this.service,
+    this.countryCode,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return _DTheme(
+      child: Scaffold(
+        appBar: AppBar(title: const Text('Mis pedidos')),
+        body: _DeliveryOrdersTab(service: service, countryCode: countryCode),
+      ),
+    );
+  }
+}
+
 class _DeliveryOrdersTab extends StatefulWidget {
   final ExpressService service;
   final String? countryCode;
 
-  const _DeliveryOrdersTab({
-    required this.service,
-    required this.countryCode,
-  });
+  const _DeliveryOrdersTab({required this.service, required this.countryCode});
 
   @override
   State<_DeliveryOrdersTab> createState() => _DeliveryOrdersTabState();
@@ -1390,9 +1639,9 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
   Future<void> _review(Map<String, dynamic> order) async {
     int rating = 5;
     String? productId;
-    final items = _dRows(order['items'])
-        .where((item) => item['product_id'] != null)
-        .toList();
+    final items = _dRows(
+      order['items'],
+    ).where((item) => item['product_id'] != null).toList();
     final comment = TextEditingController();
     final save = await showDialog<bool>(
       context: context,
@@ -1489,7 +1738,9 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
   void _snack(Object value) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(value is String ? value : friendlyAppError(value))),
+      SnackBar(
+        content: Text(value is String ? value : friendlyAppError(value)),
+      ),
     );
   }
 
@@ -1567,108 +1818,109 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
                 margin: const EdgeInsets.only(bottom: 12),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
-                  onTap: () => Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => _DeliveryOrderTrackingPage(
-                        service: widget.service,
-                        orderId: order['id'].toString(),
-                      ),
-                    ),
-                  ).then((_) {
-                    if (mounted) setState(() => revision++);
-                  }),
-                  child: Padding(
-                  padding: const EdgeInsets.all(14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          CircleAvatar(
-                            backgroundColor: _dSoftBlue(context),
-                            child: Icon(
-                              Icons.delivery_dining_rounded,
-                              color: _dBlue,
-                            ),
+                  onTap: () =>
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => _DeliveryOrderTrackingPage(
+                            service: widget.service,
+                            orderId: order['id'].toString(),
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              order['merchant_name']?.toString() ??
-                                  'Express Delivery',
+                        ),
+                      ).then((_) {
+                        if (mounted) setState(() => revision++);
+                      }),
+                  child: Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            CircleAvatar(
+                              backgroundColor: _dSoftBlue(context),
+                              child: Icon(
+                                Icons.delivery_dining_rounded,
+                                color: _dBlue,
+                              ),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                order['merchant_name']?.toString() ??
+                                    'Express Delivery',
+                                style: TextStyle(
+                                  color: _dText(context),
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              _dMoney(order['total_amount'], currency),
                               style: TextStyle(
-                                color: _dText(context),
+                                color: _dBlue,
                                 fontWeight: FontWeight.w900,
                               ),
                             ),
-                          ),
-                          Text(
-                            _dMoney(order['total_amount'], currency),
-                            style: TextStyle(
-                              color: _dBlue,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 9,
-                          vertical: 3,
+                          ],
                         ),
-                        decoration: BoxDecoration(
-                          color: status == 'delivered'
-                              ? (_dDark(context)
-                                  ? const Color(0xFF112A1C)
-                                  : const Color(0xFFE7F4EC))
-                              : _dBrandSoft(context),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          _orderStatusLabel(status),
-                          style: TextStyle(
+                        const SizedBox(height: 10),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 9,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
                             color: status == 'delivered'
                                 ? (_dDark(context)
-                                    ? const Color(0xFF4ADE80)
-                                    : const Color(0xFF15803D))
-                                : _dBrand(context),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
+                                      ? const Color(0xFF112A1C)
+                                      : const Color(0xFFE7F4EC))
+                                : _dBrandSoft(context),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            _orderStatusLabel(status),
+                            style: TextStyle(
+                              color: status == 'delivered'
+                                  ? (_dDark(context)
+                                        ? const Color(0xFF4ADE80)
+                                        : const Color(0xFF15803D))
+                                  : _dBrand(context),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        _dDate(order['created_at']),
-                        style: TextStyle(
-                          color: _dMutedText(context),
-                          fontSize: 11,
+                        const SizedBox(height: 3),
+                        Text(
+                          _dDate(order['created_at']),
+                          style: TextStyle(
+                            color: _dMutedText(context),
+                            fontSize: 11,
+                          ),
                         ),
-                      ),
-                      if (status == 'picked_up' ||
-                          status == 'delivering' ||
-                          status == 'driver_assigned') ...[
-                        const SizedBox(height: 10),
-                        OutlinedButton.icon(
-                          onPressed: () => _showDeliveryCode(order),
-                          icon: Icon(Icons.pin_rounded),
-                          label: Text('Código de entrega'),
-                        ),
+                        if (status == 'picked_up' ||
+                            status == 'delivering' ||
+                            status == 'driver_assigned') ...[
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed: () => _showDeliveryCode(order),
+                            icon: Icon(Icons.pin_rounded),
+                            label: Text('Código de entrega'),
+                          ),
+                        ],
+                        if (status == 'delivered') ...[
+                          const SizedBox(height: 10),
+                          OutlinedButton.icon(
+                            onPressed: () => _review(order),
+                            icon: Icon(Icons.star_outline_rounded),
+                            label: Text('Calificar pedido'),
+                          ),
+                        ],
                       ],
-                      if (status == 'delivered') ...[
-                        const SizedBox(height: 10),
-                        OutlinedButton.icon(
-                          onPressed: () => _review(order),
-                          icon: Icon(Icons.star_outline_rounded),
-                          label: Text('Calificar pedido'),
-                        ),
-                      ],
-                    ],
+                    ),
                   ),
                 ),
-              ),
               );
             },
           ),
@@ -1697,11 +1949,12 @@ class _DeliveryProfileTab extends StatelessWidget {
     final country = zone['country_code']?.toString() ?? '';
 
     final user = supabase.auth.currentUser;
-    final displayName = (user?.userMetadata?['full_name'] ??
-            user?.userMetadata?['name'] ??
-            user?.email ??
-            'Mi perfil')
-        .toString();
+    final displayName =
+        (user?.userMetadata?['full_name'] ??
+                user?.userMetadata?['name'] ??
+                user?.email ??
+                'Mi perfil')
+            .toString();
     final initials = displayName
         .trim()
         .split(RegExp(r'\s+'))
@@ -1710,7 +1963,12 @@ class _DeliveryProfileTab extends StatelessWidget {
         .map((part) => part.characters.first.toUpperCase())
         .join();
 
-    Widget row(IconData icon, String title, String? subtitle, VoidCallback? onTap) {
+    Widget row(
+      IconData icon,
+      String title,
+      String? subtitle,
+      VoidCallback? onTap,
+    ) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 8),
         child: Material(
@@ -1941,9 +2199,9 @@ class _DeliveryProfileTab extends StatelessWidget {
         }
       } catch (e) {
         if (context.mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(friendlyAppError(e))),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(friendlyAppError(e))));
         }
       }
     }
@@ -1961,7 +2219,12 @@ class _DeliveryCategoryPageV2 extends StatefulWidget {
   final ValueChanged<Map<String, dynamic>> onMerchant;
   final ValueChanged<Map<String, dynamic>> onProduct;
 
+  /// Dentro de la barra de servicios: sin barra superior propia.
+  final bool embedded;
+
   const _DeliveryCategoryPageV2({
+    super.key,
+    this.embedded = false,
     required this.service,
     required this.category,
     required this.zoneId,
@@ -1974,8 +2237,35 @@ class _DeliveryCategoryPageV2 extends StatefulWidget {
       _DeliveryCategoryPageV2State();
 }
 
-class _DeliveryCategoryPageV2State
-    extends State<_DeliveryCategoryPageV2> {
+class _DeliveryCategoryPageV2State extends State<_DeliveryCategoryPageV2> {
+  @override
+  void initState() {
+    super.initState();
+    marketOrderCategoryHint = widget.category['category_key']?.toString();
+    _loadServiceHome();
+  }
+
+  /// Inicio propio del servicio (banners, categorías con foto y secciones).
+  /// Si falla o no hay nada configurado, la pantalla queda como la lista de
+  /// locales de siempre.
+  Map<String, dynamic> serviceHome = const <String, dynamic>{};
+  String? serviceTag;
+
+  Future<void> _loadServiceHome() async {
+    final categoryKey = widget.category['category_key']?.toString().trim();
+    if (categoryKey == null || categoryKey.isEmpty) return;
+    try {
+      final data = await widget.service.marketplaceServiceHomeV1(
+        categoryKey: categoryKey,
+        zoneId: widget.zoneId,
+      );
+      if (!mounted) return;
+      setState(() => serviceHome = data);
+    } catch (_) {
+      // Sin inicio propio: se ve la lista de locales como antes.
+    }
+  }
+
   String sort = 'recommended';
   bool deals = false;
   bool plus = false;
@@ -2001,12 +2291,14 @@ class _DeliveryCategoryPageV2State
   Widget _buildThemed(BuildContext context) {
     return Scaffold(
       backgroundColor: _dCanvas(context),
-      appBar: AppBar(
-        title: Text(
-          widget.category['name']?.toString() ?? 'Categoría',
-          style: TextStyle(fontWeight: FontWeight.w900),
-        ),
-      ),
+      appBar: widget.embedded
+          ? null
+          : AppBar(
+              title: Text(
+                widget.category['name']?.toString() ?? 'Categoría',
+                style: TextStyle(fontWeight: FontWeight.w900),
+              ),
+            ),
       body: FutureBuilder<Map<String, dynamic>>(
         key: ValueKey(revision),
         future: _load(),
@@ -2032,27 +2324,75 @@ class _DeliveryCategoryPageV2State
               : baseProducts.where((product) {
                   final productTags = product['tags'] is List
                       ? (product['tags'] as List)
-                          .map((e) => e.toString().toLowerCase())
-                          .toSet()
+                            .map((e) => e.toString().toLowerCase())
+                            .toSet()
                       : <String>{};
                   return productTags.contains(selectedTag!.toLowerCase());
                 }).toList();
           final taggedMerchantIds = selectedTag == null
               ? <String>{}
               : products
-                  .map((product) => product['merchant_id']?.toString())
-                  .whereType<String>()
-                  .toSet();
-          final merchants = selectedTag == null
-              ? baseMerchants
-              : baseMerchants
-                  .where((merchant) =>
-                      taggedMerchantIds.contains(merchant['id']?.toString()))
-                  .toList();
+                    .map((product) => product['merchant_id']?.toString())
+                    .whereType<String>()
+                    .toSet();
+          final merchants = marketFilterMerchantsByTag(
+            selectedTag == null
+                ? baseMerchants
+                : baseMerchants
+                      .where(
+                        (merchant) => taggedMerchantIds.contains(
+                          merchant['id']?.toString(),
+                        ),
+                      )
+                      .toList(),
+            serviceTag,
+          );
+          final homeBanners = _dRows(serviceHome['banners']);
+          final homeCategories = _dRows(serviceHome['categories']);
+          final homeSections = _dRows(serviceHome['sections']);
+          final homeMerchants = _dRows(serviceHome['merchants']);
+          final homeProducts = _dRows(serviceHome['featured_products']);
+          final preferenceTags = serviceHome['preference_tags'] is List
+              ? (serviceHome['preference_tags'] as List)
+                    .map((e) => e.toString().toLowerCase())
+                    .toSet()
+              : <String>{};
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
             children: [
+              MarketServiceHomeHeader(
+                showSearch:
+                    serviceHome['enabled'] == true &&
+                    (homeBanners.isNotEmpty ||
+                        homeCategories.isNotEmpty ||
+                        homeSections.isNotEmpty),
+                searchHint: marketServiceSearchHint(
+                  widget.category['category_key']?.toString(),
+                  widget.category['name']?.toString(),
+                ),
+                banners: homeBanners,
+                categories: homeCategories,
+                selectedTag: serviceTag,
+                onTag: (tag) => setState(() => serviceTag = tag),
+                searchMerchants: homeMerchants.isNotEmpty
+                    ? homeMerchants
+                    : baseMerchants,
+                searchProducts: homeProducts.isNotEmpty
+                    ? homeProducts
+                    : baseProducts,
+                onMerchant: widget.onMerchant,
+                onProduct: widget.onProduct,
+              ),
+              ..._dHomeSectionWidgets(
+                sections: homeSections,
+                merchants: homeMerchants,
+                products: homeProducts,
+                preferenceTags: preferenceTags,
+                onMerchant: widget.onMerchant,
+                onProduct: widget.onProduct,
+              ),
+              const SizedBox(height: 14),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -2061,10 +2401,10 @@ class _DeliveryCategoryPageV2State
                       label: sort == 'recommended'
                           ? 'Ordenar'
                           : sort == 'rating'
-                              ? 'Mejor calificados'
-                              : sort == 'eta'
-                                  ? 'Más rápido'
-                                  : 'Menor envío',
+                          ? 'Mejor calificados'
+                          : sort == 'eta'
+                          ? 'Más rápido'
+                          : 'Menor envío',
                       icon: Icons.swap_vert_rounded,
                       onTap: _pickSort,
                     ),
@@ -2088,7 +2428,9 @@ class _DeliveryCategoryPageV2State
                     ),
                     const SizedBox(width: 8),
                     _FilterChipButton(
-                      label: maxEta == null ? 'Tiempo' : '≤ ' + maxEta.toString() + ' min',
+                      label: maxEta == null
+                          ? 'Tiempo'
+                          : '≤ ' + maxEta.toString() + ' min',
                       icon: Icons.schedule_rounded,
                       onTap: _pickEta,
                     ),
@@ -2121,16 +2463,16 @@ class _DeliveryCategoryPageV2State
                 ),
                 const SizedBox(height: 10),
                 ContentSizedHorizontalList(
-                    itemCount: products.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 12),
-                    itemBuilder: (context, index) => SizedBox(
-                      width: 180,
-                      child: _ProductCard(
-                        product: products[index],
-                        onTap: () => widget.onProduct(products[index]),
-                      ),
+                  itemCount: products.length,
+                  separatorBuilder: (_, __) => const SizedBox(width: 12),
+                  itemBuilder: (context, index) => SizedBox(
+                    width: 180,
+                    child: _ProductCard(
+                      product: products[index],
+                      onTap: () => widget.onProduct(products[index]),
                     ),
                   ),
+                ),
               ],
               const SizedBox(height: 20),
               if (merchants.isEmpty) ...[
@@ -2182,10 +2524,10 @@ class _DeliveryCategoryPageV2State
   }
 
   Widget _sortTile(String value, String label) => ListTile(
-        title: Text(label),
-        trailing: sort == value ? Icon(Icons.check_rounded) : null,
-        onTap: () => Navigator.pop(context, value),
-      );
+    title: Text(label),
+    trailing: sort == value ? Icon(Icons.check_rounded) : null,
+    onTap: () => Navigator.pop(context, value),
+  );
 
   Future<void> _pickEta() async {
     final value = await showModalBottomSheet<int?>(
@@ -2223,12 +2565,18 @@ class _DeliveryMerchantPageV2 extends StatefulWidget {
   final VoidCallback onCart;
   final int Function() cartCount;
 
+  /// Carrito vivo y quitar una unidad: los usa la tienda estilo supermercado.
+  final List<DeliveryCartItem> Function()? cartItems;
+  final ValueChanged<String>? onDecrement;
+
   const _DeliveryMerchantPageV2({
     required this.service,
     required this.merchant,
     required this.onAdd,
     required this.onCart,
     required this.cartCount,
+    this.cartItems,
+    this.onDecrement,
   });
 
   @override
@@ -2236,29 +2584,134 @@ class _DeliveryMerchantPageV2 extends StatefulWidget {
       _DeliveryMerchantPageV2State();
 }
 
-class _DeliveryMerchantPageV2State
-    extends State<_DeliveryMerchantPageV2> {
+class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
   int tab = 0;
   String? sectionId;
+
+  // Detalle del local. Los demás locales lo piden en cada reconstrucción (como
+  // siempre); la tienda de supermercado lo guarda para no volver a pedir miles
+  // de productos con cada cambio del carrito.
+  Future<Map<String, dynamic>>? _marketFuture;
+
+  Future<Map<String, dynamic>> _fetchDetail() => widget.service
+      .marketplaceMerchantDetailV2(widget.merchant['id'].toString());
+
+  Future<Map<String, dynamic>> _detailFuture() {
+    if (_marketFuture != null) return _marketFuture!;
+    if (isMarketStoreMerchant(widget.merchant)) {
+      return _marketFuture = _fetchDetail();
+    }
+    return _fetchDetail();
+  }
+
+  // Productos y categorías ya convertidos para la tienda de supermercado.
+  Object? _marketSource;
+  List<Map<String, dynamic>> _marketProducts = const [];
+  List<Map<String, dynamic>> _marketCategories = const [];
 
   @override
   Widget build(BuildContext context) =>
       _DTheme(child: Builder(builder: _buildThemed));
 
+  Widget _marketStore(
+    Map<String, dynamic> data,
+    Map<String, dynamic> merchant,
+  ) {
+    if (!identical(_marketSource, data)) {
+      _marketSource = data;
+      _marketProducts = _dRows(data['products']);
+      _marketCategories = _dRows(data['categories']);
+    }
+    final items = widget.cartItems?.call() ?? const <DeliveryCartItem>[];
+    final total = items.fold<double>(0, (sum, item) => sum + item.total);
+    return MarketStoreView(
+      merchant: merchant,
+      products: _marketProducts,
+      categories: _marketCategories,
+      qtyOf: (id) => items
+          .where((item) => item.productId == id)
+          .fold<int>(0, (sum, item) => sum + item.quantity),
+      cartCount: widget.cartCount(),
+      cartTotal: total,
+      onCart: widget.onCart,
+      onOpenProduct: (product) => _openMarketProduct(product),
+      onAdd: (product) => _marketAdd(product, merchant),
+      onRemove: (product) {
+        widget.onDecrement?.call(product['id'].toString());
+        setState(() {});
+      },
+    );
+  }
+
+  void _openMarketProduct(Map<String, dynamic> product) {
+    Navigator.push(
+      context,
+      _ProductSheetRoute(
+        builder: (_) => _DeliveryProductPage(
+          service: widget.service,
+          productId: product['id'].toString(),
+          onAdd: widget.onAdd,
+          onCart: widget.onCart,
+          cartCount: widget.cartCount,
+        ),
+      ),
+    ).then(
+      (_) => setState(() {
+        // Al volver de la hoja se refresca el detalle, como en los demás locales.
+        if (_marketFuture != null) _marketFuture = _fetchDetail();
+      }),
+    );
+  }
+
+  /// Suma una unidad con el botón +. Si el producto tiene opciones por elegir
+  /// se abre su hoja; si el local está cerrado no se agrega.
+  void _marketAdd(Map<String, dynamic> product, Map<String, dynamic> merchant) {
+    if (marketMerchantClosed(merchant, MarketMerchantLive.notifier.value)) {
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text(kMarketClosedButton)));
+      return;
+    }
+    final hasOptions = _dRows(
+      product['modifier_groups'],
+    ).any((group) => _dRows(group['options']).isNotEmpty);
+    if (hasOptions) {
+      _openMarketProduct(product);
+      return;
+    }
+    final unit = _dNumber(
+      product['effective_price'] ?? marketPriceInfo(product).current,
+    );
+    widget.onAdd(
+      DeliveryCartItem(
+        product: {...product, 'merchant_name': merchant['name']},
+        modifierIds: const [],
+        modifiers: const [],
+        note: '',
+        quantity: 1,
+        unitPrice: unit,
+      ),
+    );
+    setState(() {});
+  }
+
   Widget _buildThemed(BuildContext context) {
     return FutureBuilder<Map<String, dynamic>>(
-      future: widget.service.marketplaceMerchantDetailV2(
-        widget.merchant['id'].toString(),
-      ),
+      future: _detailFuture(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
           return const Scaffold(body: _DeliveryHomeSkeleton());
         }
         if (snapshot.hasError) {
+          // Un detalle guardado que falló no se reutiliza: Reintentar lo pide de nuevo.
+          _marketFuture = null;
           return Scaffold(
             appBar: AppBar(),
-            body: _DeliveryError(error: snapshot.error.toString()),
+            body: _DeliveryError(
+              error: snapshot.error.toString(),
+              onRetry: () => setState(() {}),
+            ),
           );
         }
 
@@ -2266,6 +2719,10 @@ class _DeliveryMerchantPageV2State
         final merchant = data['merchant'] is Map
             ? Map<String, dynamic>.from(data['merchant'] as Map)
             : widget.merchant;
+        if (isMarketStoreMerchant(merchant)) {
+          _marketFuture ??= Future.value(data);
+          return _marketStore(data, merchant);
+        }
         final products = _dRows(data['products']);
         final sections = _dRows(data['menu_sections']);
         final reviews = _dRows(data['reviews']);
@@ -2273,8 +2730,8 @@ class _DeliveryMerchantPageV2State
         final filtered = sectionId == null
             ? products
             : products
-                .where((p) => p['menu_section_id']?.toString() == sectionId)
-                .toList();
+                  .where((p) => p['menu_section_id']?.toString() == sectionId)
+                  .toList();
 
         return Scaffold(
           backgroundColor: _dCanvas(context),
@@ -2302,12 +2759,19 @@ class _DeliveryMerchantPageV2State
           body: ListView(
             padding: const EdgeInsets.only(bottom: 100),
             children: [
+              ValueListenableBuilder<Map<String, bool>>(
+                valueListenable: MarketMerchantLive.notifier,
+                builder: (context, live, _) =>
+                    marketMerchantClosed(merchant, live)
+                    ? const MarketClosedNotice()
+                    : const SizedBox.shrink(),
+              ),
               Stack(
                 children: [
-                  _NetworkHero(
-                    url: merchant['image_url']?.toString(),
-                    icon: Icons.storefront_rounded,
+                  _MerchantCoverHero(
+                    merchant: merchant,
                     height: 200,
+                    logoFallback: false,
                   ),
                   Positioned(
                     left: 16,
@@ -2346,53 +2810,73 @@ class _DeliveryMerchantPageV2State
                     ),
                   ],
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Stack(
+                  clipBehavior: Clip.none,
                   children: [
-                    Text(
-                      merchant['name']?.toString() ?? 'Local',
-                      style: TextStyle(
-                        color: _dText(context),
-                        fontSize: 20,
-                        fontWeight: FontWeight.w900,
+                    Padding(
+                      padding: const EdgeInsets.only(top: 34),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            merchant['name']?.toString() ?? 'Local',
+                            style: TextStyle(
+                              color: _dText(context),
+                              fontSize: 20,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            merchant['description']?.toString() ?? '',
+                            style: TextStyle(color: _dMutedText(context)),
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 7,
+                            runSpacing: 7,
+                            children: [
+                              _MiniPill(
+                                icon: Icons.star_rounded,
+                                label:
+                                    '★ ' +
+                                    (merchant['rating'] ?? '5.0').toString(),
+                              ),
+                              _MiniPill(
+                                icon: Icons.schedule_rounded,
+                                label:
+                                    (merchant['eta_min_minutes'] ?? 15)
+                                        .toString() +
+                                    '-' +
+                                    (merchant['eta_max_minutes'] ?? 40)
+                                        .toString() +
+                                    ' min',
+                              ),
+                              _MiniPill(
+                                icon: Icons.delivery_dining_rounded,
+                                label: _dMoney(
+                                  merchant['delivery_fee'],
+                                  currency,
+                                ),
+                              ),
+                              if (merchant['plus_enabled'] == true)
+                                const _MiniPill(
+                                  icon: Icons.bolt_rounded,
+                                  label: 'Express Plus',
+                                  highlighted: true,
+                                ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 5),
-                    Text(
-                      merchant['description']?.toString() ?? '',
-                      style: TextStyle(color: _dMutedText(context)),
-                    ),
-                    const SizedBox(height: 10),
-                    Wrap(
-                      spacing: 7,
-                      runSpacing: 7,
-                      children: [
-                        _MiniPill(
-                          icon: Icons.star_rounded,
-                          label: '★ ' +
-                              (merchant['rating'] ?? '5.0').toString(),
-                        ),
-                        _MiniPill(
-                          icon: Icons.schedule_rounded,
-                          label: (merchant['eta_min_minutes'] ?? 15).toString() +
-                              '-' +
-                              (merchant['eta_max_minutes'] ?? 40).toString() +
-                              ' min',
-                        ),
-                        _MiniPill(
-                          icon: Icons.delivery_dining_rounded,
-                          label: _dMoney(
-                            merchant['delivery_fee'],
-                            currency,
-                          ),
-                        ),
-                        if (merchant['plus_enabled'] == true)
-                          const _MiniPill(
-                            icon: Icons.bolt_rounded,
-                            label: 'Express Plus',
-                            highlighted: true,
-                          ),
-                      ],
+                    Positioned(
+                      left: 0,
+                      top: -64,
+                      child: _MerchantLogoBox(
+                        url: merchant['image_url']?.toString(),
+                        size: 80,
+                      ),
                     ),
                   ],
                 ),
@@ -2463,9 +2947,10 @@ class _DeliveryMerchantPageV2State
                         ...sections.expand(
                           (section) => [
                             ChoiceChip(
-                              label: Text(section['name']?.toString() ?? 'Menú'),
-                              selected:
-                                  sectionId == section['id']?.toString(),
+                              label: Text(
+                                section['name']?.toString() ?? 'Menú',
+                              ),
+                              selected: sectionId == section['id']?.toString(),
                               onSelected: (_) => setState(
                                 () => sectionId = section['id']?.toString(),
                               ),
@@ -2521,27 +3006,27 @@ class _DeliveryMerchantPageV2State
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: reviews.isEmpty
                       ? (ExpressRuntimeChannel.previewMode
-                          ? const Column(
-                              children: [
-                                _PreviewReviewCard(
-                                  title: 'Opinión de prueba',
-                                  text:
-                                      'Muy buena presentación y entrega rápida.',
-                                  rating: 5,
-                                ),
-                                _PreviewReviewCard(
-                                  title: 'Opinión de prueba',
-                                  text: 'Producto recibido correctamente.',
-                                  rating: 4,
-                                ),
-                              ],
-                            )
-                          : const _DeliveryEmpty(
-                              icon: Icons.rate_review_outlined,
-                              title: 'Sin opiniones todavía',
-                              text:
-                                  'Las opiniones de clientes aparecerán aquí.',
-                            ))
+                            ? const Column(
+                                children: [
+                                  _PreviewReviewCard(
+                                    title: 'Opinión de prueba',
+                                    text:
+                                        'Muy buena presentación y entrega rápida.',
+                                    rating: 5,
+                                  ),
+                                  _PreviewReviewCard(
+                                    title: 'Opinión de prueba',
+                                    text: 'Producto recibido correctamente.',
+                                    rating: 4,
+                                  ),
+                                ],
+                              )
+                            : const _DeliveryEmpty(
+                                icon: Icons.rate_review_outlined,
+                                title: 'Sin opiniones todavía',
+                                text:
+                                    'Las opiniones de clientes aparecerán aquí.',
+                              ))
                       : Column(
                           children: reviews
                               .map((r) => _ReviewCard(review: r))
@@ -2557,16 +3042,21 @@ class _DeliveryMerchantPageV2State
                         ListTile(
                           leading: Icon(Icons.location_on_outlined),
                           title: Text('Dirección'),
-                          subtitle:
-                              Text(merchant['address']?.toString() ?? '—'),
+                          subtitle: Text(
+                            merchant['address']?.toString() ?? '—',
+                          ),
                         ),
                         const Divider(height: 1),
                         ListTile(
                           leading: Icon(Icons.schedule_outlined),
                           title: Text('Horario'),
                           subtitle: Text(
-                            formatBusinessHours(merchant['business_hours']).isNotEmpty
-                                ? formatBusinessHours(merchant['business_hours'])
+                            formatBusinessHours(
+                                  merchant['business_hours'],
+                                ).isNotEmpty
+                                ? formatBusinessHours(
+                                    merchant['business_hours'],
+                                  )
                                 : 'Horario de prueba · Lun–Dom 10:00–22:00',
                           ),
                         ),
@@ -2575,10 +3065,7 @@ class _DeliveryMerchantPageV2State
                           leading: Icon(Icons.shopping_bag_outlined),
                           title: Text('Pedido mínimo'),
                           subtitle: Text(
-                            _dMoney(
-                              merchant['minimum_order'],
-                              currency,
-                            ),
+                            _dMoney(merchant['minimum_order'], currency),
                           ),
                         ),
                       ],
@@ -2607,35 +3094,34 @@ class _DeliveryMerchantPageV2State
 /// Ruta que muestra una pantalla como hoja que sube desde abajo.
 class _ProductSheetRoute<T> extends PageRouteBuilder<T> {
   _ProductSheetRoute({required WidgetBuilder builder})
-      : super(
-          opaque: false,
-          barrierDismissible: true,
-          barrierLabel: 'Cerrar',
-          barrierColor: const Color(0x80060A18),
-          transitionDuration: const Duration(milliseconds: 280),
-          reverseTransitionDuration: const Duration(milliseconds: 220),
-          pageBuilder: (context, _, __) => Align(
-            alignment: Alignment.bottomCenter,
-            child: FractionallySizedBox(
-              heightFactor: .92,
-              widthFactor: 1,
-              child: ClipRRect(
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(26)),
-                child: builder(context),
+    : super(
+        opaque: false,
+        barrierDismissible: true,
+        barrierLabel: 'Cerrar',
+        barrierColor: const Color(0x80060A18),
+        transitionDuration: const Duration(milliseconds: 280),
+        reverseTransitionDuration: const Duration(milliseconds: 220),
+        pageBuilder: (context, _, __) => Align(
+          alignment: Alignment.bottomCenter,
+          child: FractionallySizedBox(
+            heightFactor: .92,
+            widthFactor: 1,
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(26),
               ),
+              child: builder(context),
             ),
           ),
-          transitionsBuilder: (context, animation, _, child) => SlideTransition(
-            position: Tween<Offset>(
-              begin: const Offset(0, 1),
-              end: Offset.zero,
-            ).animate(
-              CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
-            ),
-            child: child,
-          ),
-        );
+        ),
+        transitionsBuilder: (context, animation, _, child) => SlideTransition(
+          position: Tween<Offset>(begin: const Offset(0, 1), end: Offset.zero)
+              .animate(
+                CurvedAnimation(parent: animation, curve: Curves.easeOutCubic),
+              ),
+          child: child,
+        ),
+      );
 }
 
 /// Tema común de Express Delivery: botones azules de marca, esquinas
@@ -2703,8 +3189,10 @@ class _DTheme extends StatelessWidget {
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
           fillColor: _dSurface(context),
-          contentPadding:
-              const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 14,
+            vertical: 12,
+          ),
           enabledBorder: border(_dBorderColor(context)),
           border: border(_dBorderColor(context)),
           focusedBorder: border(brand, 1.6),
@@ -2744,13 +3232,16 @@ class _DRoundButton extends StatelessWidget {
           child: SizedBox(
             width: 42,
             height: 42,
-            child: Badge(
-              isLabelVisible: badge > 0,
-              label: Text(badge.toString()),
-              child: Icon(
-                icon,
-                color: onTap == null ? _dMutedText(context) : _dText(context),
-                size: 21,
+            // Centrado: con la insignia visible, Badge no centra el ícono solo.
+            child: Center(
+              child: Badge(
+                isLabelVisible: badge > 0,
+                label: Text(badge.toString()),
+                child: Icon(
+                  icon,
+                  color: onTap == null ? _dMutedText(context) : _dText(context),
+                  size: 21,
+                ),
               ),
             ),
           ),
@@ -2871,21 +3362,41 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
                 ),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: FilledButton(
-                    onPressed: () =>
-                        _add(product, groups, selectedOptions, base + extras),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _dBrand(context),
-                      foregroundColor: Colors.white,
-                      minimumSize: const Size.fromHeight(50),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                    ),
-                    child: Text(
-                      'Agregar · ' + _dMoney(total, currency),
-                      style: const TextStyle(fontWeight: FontWeight.w800),
-                    ),
+                  child: ValueListenableBuilder<Map<String, bool>>(
+                    valueListenable: MarketMerchantLive.notifier,
+                    builder: (context, live, _) {
+                      final closed = marketMerchantIdClosed(
+                        product['merchant_id']?.toString(),
+                        live,
+                        openOverride:
+                            product['merchant_open_override'] ??
+                            product['open_override'],
+                      );
+                      return FilledButton(
+                        onPressed: closed
+                            ? null
+                            : () => _add(
+                                product,
+                                groups,
+                                selectedOptions,
+                                base + extras,
+                              ),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: _dBrand(context),
+                          foregroundColor: Colors.white,
+                          minimumSize: const Size.fromHeight(50),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: Text(
+                          closed
+                              ? kMarketClosedButton
+                              : 'Agregar · ' + _dMoney(total, currency),
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
+                      );
+                    },
                   ),
                 ),
               ],
@@ -2999,15 +3510,17 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
                         group: group,
                         selected: selected,
                         onToggle: (id) => setState(() {
-                          final max =
-                              (_dNumber(group['max_select']).round()).clamp(1, 99);
+                          final max = (_dNumber(
+                            group['max_select'],
+                          ).round()).clamp(1, 99);
                           final options = _dRows(group['options']);
                           final ids = options
                               .map((e) => e['id']?.toString())
                               .whereType<String>()
                               .toSet();
-                          final selectedInGroup =
-                              selected.where(ids.contains).toList();
+                          final selectedInGroup = selected
+                              .where(ids.contains)
+                              .toList();
                           if (selected.contains(id)) {
                             selected.remove(id);
                           } else {
@@ -3040,29 +3553,28 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
                       ),
                       const SizedBox(height: 10),
                       ContentSizedHorizontalList(
-                          itemCount: recommendations.length,
-                          separatorBuilder: (_, __) =>
-                              const SizedBox(width: 10),
-                          itemBuilder: (context, index) => SizedBox(
-                            width: 160,
-                            child: _ProductCard(
-                              product: recommendations[index],
-                              onTap: () => Navigator.pushReplacement(
-                                context,
-                                _ProductSheetRoute(
-                                  builder: (_) => _DeliveryProductPage(
-                                    service: widget.service,
-                                    productId:
-                                        recommendations[index]['id'].toString(),
-                                    onAdd: widget.onAdd,
-                                    onCart: widget.onCart,
-                                    cartCount: widget.cartCount,
-                                  ),
+                        itemCount: recommendations.length,
+                        separatorBuilder: (_, __) => const SizedBox(width: 10),
+                        itemBuilder: (context, index) => SizedBox(
+                          width: 160,
+                          child: _ProductCard(
+                            product: recommendations[index],
+                            onTap: () => Navigator.pushReplacement(
+                              context,
+                              _ProductSheetRoute(
+                                builder: (_) => _DeliveryProductPage(
+                                  service: widget.service,
+                                  productId: recommendations[index]['id']
+                                      .toString(),
+                                  onAdd: widget.onAdd,
+                                  onCart: widget.onCart,
+                                  cartCount: widget.cartCount,
                                 ),
                               ),
                             ),
                           ),
                         ),
+                      ),
                     ],
                     if (reviews.isNotEmpty) ...[
                       const SizedBox(height: 20),
@@ -3148,14 +3660,25 @@ class _DeliveryCartPage extends StatefulWidget {
 
 class _DeliveryCartPageState extends State<_DeliveryCartPage> {
   Future<Map<String, dynamic>>? recommendationsFuture;
+  String? _merchantId;
+  Object? _detailOpenOverride;
 
   @override
   void initState() {
     super.initState();
     if (widget.items.isNotEmpty) {
-      recommendationsFuture = widget.service.marketplaceMerchantDetailV2(
-        widget.items.first.merchantId,
-      );
+      _merchantId = widget.items.first.merchantId;
+      final future = widget.service.marketplaceMerchantDetailV2(_merchantId!);
+      recommendationsFuture = future;
+      // Respaldo si aún no llega el estado en vivo: open_override del detalle.
+      future
+          .then((detail) {
+            final m = detail['merchant'];
+            if (mounted && m is Map) {
+              setState(() => _detailOpenOverride = m['open_override']);
+            }
+          })
+          .catchError((_) {});
     }
   }
 
@@ -3173,9 +3696,11 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
     final merchantName = widget.items.isEmpty
         ? 'Express Delivery'
         : widget.items.first.product['merchant_name']?.toString() ??
-            'Tu pedido';
-    final itemCount =
-        widget.items.fold<int>(0, (sum, item) => sum + item.quantity);
+              'Tu pedido';
+    final itemCount = widget.items.fold<int>(
+      0,
+      (sum, item) => sum + item.quantity,
+    );
 
     return Scaffold(
       backgroundColor: _dCanvas(context),
@@ -3185,10 +3710,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
         foregroundColor: _dText(context),
         title: Text(
           'Carrito',
-          style: TextStyle(
-            color: _dText(context),
-            fontWeight: FontWeight.w900,
-          ),
+          style: TextStyle(color: _dText(context), fontWeight: FontWeight.w900),
         ),
         actions: [
           Padding(
@@ -3197,10 +3719,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
               child: Badge(
                 label: Text(itemCount.toString()),
                 isLabelVisible: itemCount > 0,
-                child: Icon(
-                  Icons.shopping_bag_rounded,
-                  color: _dText(context),
-                ),
+                child: Icon(Icons.shopping_bag_rounded, color: _dText(context)),
               ),
             ),
           ),
@@ -3210,15 +3729,33 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
           ? null
           : SafeArea(
               minimum: const EdgeInsets.fromLTRB(14, 8, 14, 12),
-              child: FilledButton(
-                onPressed: _checkout,
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50),
-                ),
-                child: Text(
-                  'Ir a pagar · ' + _dMoney(subtotal, currency),
-                  style: const TextStyle(fontWeight: FontWeight.w900),
-                ),
+              child: ValueListenableBuilder<Map<String, bool>>(
+                valueListenable: MarketMerchantLive.notifier,
+                builder: (context, live, _) {
+                  final closed = marketMerchantIdClosed(
+                    _merchantId,
+                    live,
+                    openOverride: _detailOpenOverride,
+                  );
+                  return Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (closed) const MarketClosedNotice(),
+                      FilledButton(
+                        onPressed: closed ? null : _checkout,
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size.fromHeight(50),
+                        ),
+                        child: Text(
+                          closed
+                              ? kMarketClosedButton
+                              : 'Ir a pagar · ' + _dMoney(subtotal, currency),
+                          style: const TextStyle(fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
       body: widget.items.isEmpty
@@ -3231,8 +3768,10 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
               padding: const EdgeInsets.fromLTRB(14, 10, 14, 18),
               children: [
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 10,
+                  ),
                   decoration: BoxDecoration(
                     color: _dSurface(context),
                     borderRadius: BorderRadius.circular(16),
@@ -3269,9 +3808,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                             ),
                             Text(
                               itemCount.toString() +
-                                  (itemCount == 1
-                                      ? ' producto'
-                                      : ' productos'),
+                                  (itemCount == 1 ? ' producto' : ' productos'),
                               style: TextStyle(
                                 color: _dMutedText(context),
                                 fontSize: 11,
@@ -3295,8 +3832,8 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                   final item = widget.items[index];
                   final unitLabel =
                       _dMoney(item.unitPrice, currency) +
-                          ' × ' +
-                          item.quantity.toString();
+                      ' × ' +
+                      item.quantity.toString();
                   return Container(
                     margin: const EdgeInsets.only(bottom: 9),
                     padding: const EdgeInsets.all(10),
@@ -3326,8 +3863,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                item.product['name']?.toString() ??
-                                    'Producto',
+                                item.product['name']?.toString() ?? 'Producto',
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
@@ -3359,8 +3895,9 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                                           ),
                                           decoration: BoxDecoration(
                                             color: _dSurfaceAlt(context),
-                                            borderRadius:
-                                                BorderRadius.circular(8),
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
                                           ),
                                           child: Text(
                                             e['name']?.toString() ?? '',
@@ -3492,15 +4029,15 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                                   _ProductSheetRoute(
                                     builder: (_) => _DeliveryProductPage(
                                       service: widget.service,
-                                      productId:
-                                          recommendations[index]['id'].toString(),
+                                      productId: recommendations[index]['id']
+                                          .toString(),
                                       onAdd: (item) {
                                         setState(() {
-                                          final existing =
-                                              widget.items.indexWhere(
-                                            (row) =>
-                                                row.lineKey == item.lineKey,
-                                          );
+                                          final existing = widget.items
+                                              .indexWhere(
+                                                (row) =>
+                                                    row.lineKey == item.lineKey,
+                                              );
                                           if (existing >= 0) {
                                             widget.items[existing].quantity +=
                                                 item.quantity;
@@ -3511,8 +4048,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                                         });
                                       },
                                       onCart: () => Navigator.pop(context),
-                                      cartCount: () =>
-                                          widget.items.fold<int>(
+                                      cartCount: () => widget.items.fold<int>(
                                         0,
                                         (sum, row) => sum + row.quantity,
                                       ),
@@ -3535,8 +4071,10 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                 ),
                 const SizedBox(height: 8),
                 Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 11,
+                  ),
                   decoration: BoxDecoration(
                     color: _dSurface(context),
                     borderRadius: BorderRadius.circular(16),
@@ -3604,8 +4142,7 @@ class _DeliveryCheckoutV2Page extends StatefulWidget {
       _DeliveryCheckoutV2PageState();
 }
 
-class _DeliveryCheckoutV2PageState
-    extends State<_DeliveryCheckoutV2Page> {
+class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
   String paymentMethod = 'cash';
   String deliveryOption = 'door';
   double tip = 0;
@@ -3619,16 +4156,32 @@ class _DeliveryCheckoutV2PageState
   Map<String, dynamic> merchantDetail = <String, dynamic>{};
   Map<String, dynamic> selectedCheckoutAddress = <String, dynamic>{};
   String? billingProfileId;
+  // Prueba real de Veripagos (cuentas de Prueba en zonas con el interruptor).
+  bool realQrTest = false;
+
+  // Se guardan al abrir: el carrito se vacía al confirmar y `items.first` fallaría.
+  late final String _merchantId = widget.items.first.merchantId;
+  late final Map<String, dynamic> _firstProduct;
 
   @override
   void initState() {
     super.initState();
+    _firstProduct = widget.items.first.product;
     if (widget.home['selected_address'] is Map) {
       selectedCheckoutAddress = Map<String, dynamic>.from(
         widget.home['selected_address'] as Map,
       );
     }
     _loadBillingAndQuote();
+    _loadRealQrTest();
+  }
+
+  Future<void> _loadRealQrTest() async {
+    if (widget.home['channel']?.toString() != 'preview') return;
+    final on = await widget.service.marketplaceVeripagosRealTestEnabled(
+      zoneId: zone['id']?.toString(),
+    );
+    if (mounted && on != realQrTest) setState(() => realQrTest = on);
   }
 
   @override
@@ -3648,16 +4201,15 @@ class _DeliveryCheckoutV2PageState
   }
 
   Map<String, dynamic> get merchant =>
-      merchantDetail.isNotEmpty ? merchantDetail : widget.items.first.product;
+      merchantDetail.isNotEmpty ? merchantDetail : _firstProduct;
 
   Future<void> _loadBillingAndQuote() async {
     try {
       final detail = await widget.service.marketplaceMerchantDetailV2(
-        widget.items.first.merchantId,
+        _merchantId,
       );
       if (detail['merchant'] is Map) {
-        merchantDetail =
-            Map<String, dynamic>.from(detail['merchant'] as Map);
+        merchantDetail = Map<String, dynamic>.from(detail['merchant'] as Map);
       }
     } catch (_) {}
     final country = zone['country_code']?.toString();
@@ -3687,7 +4239,7 @@ class _DeliveryCheckoutV2PageState
             : _dNumber(address['longitude']),
       );
       final value = await widget.service.marketplaceQuoteV2(
-        merchantId: widget.items.first.merchantId,
+        merchantId: _merchantId,
         items: widget.items.map((e) => e.toRpc()).toList(),
         distanceKm: distance,
         tip: tip,
@@ -3698,9 +4250,9 @@ class _DeliveryCheckoutV2PageState
       if (mounted) setState(() => quote = value);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(friendlyAppError(e))),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(friendlyAppError(e))));
       }
     }
   }
@@ -3711,14 +4263,12 @@ class _DeliveryCheckoutV2PageState
 
     List<Map<String, dynamic>> rows;
     try {
-      rows = await widget.service.marketplaceSavedAddressesV2(
-        zoneId: zoneId,
-      );
+      rows = await widget.service.marketplaceSavedAddressesV2(zoneId: zoneId);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyAppError(e))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(friendlyAppError(e))));
       return;
     }
     if (!mounted) return;
@@ -3755,8 +4305,7 @@ class _DeliveryCheckoutV2PageState
               trailing: row['id']?.toString() == address['id']?.toString()
                   ? const Icon(Icons.check_circle_rounded, color: _dBlue)
                   : null,
-              onTap: () =>
-                  Navigator.pop(sheetContext, row['id']?.toString()),
+              onTap: () => Navigator.pop(sheetContext, row['id']?.toString()),
             ),
           ),
           const Divider(),
@@ -3802,9 +4351,9 @@ class _DeliveryCheckoutV2PageState
         await _requote();
       } catch (e) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(friendlyAppError(e))),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(friendlyAppError(e))));
       }
       return;
     }
@@ -3818,16 +4367,15 @@ class _DeliveryCheckoutV2PageState
       final selected = refreshed['selected_address'];
       if (selected is Map) {
         setState(() {
-          selectedCheckoutAddress =
-              Map<String, dynamic>.from(selected);
+          selectedCheckoutAddress = Map<String, dynamic>.from(selected);
         });
         await _requote();
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyAppError(e))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(friendlyAppError(e))));
     }
   }
 
@@ -3838,8 +4386,8 @@ class _DeliveryCheckoutV2PageState
   Widget _buildThemed(BuildContext context) {
     final currency =
         quote?['currency_code']?.toString() ??
-            zone['currency_code']?.toString() ??
-            'CLP';
+        zone['currency_code']?.toString() ??
+        'CLP';
 
     final storeLat = _dNumber(merchant['latitude']);
     final storeLng = _dNumber(merchant['longitude']);
@@ -3854,36 +4402,51 @@ class _DeliveryCheckoutV2PageState
         foregroundColor: _dText(context),
         title: Text(
           'Último paso',
-          style: TextStyle(
-            color: _dText(context),
-            fontWeight: FontWeight.w900,
-          ),
+          style: TextStyle(color: _dText(context), fontWeight: FontWeight.w900),
         ),
       ),
       bottomNavigationBar: SafeArea(
         minimum: const EdgeInsets.fromLTRB(14, 8, 14, 12),
-        child: FilledButton(
-          onPressed: placing ? null : _placeOrder,
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(54),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-          ),
-          child: placing
-              ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
+        child: ValueListenableBuilder<Map<String, bool>>(
+          valueListenable: MarketMerchantLive.notifier,
+          builder: (context, live, _) {
+            final closed = marketMerchantIdClosed(
+              _merchantId,
+              live,
+              openOverride: merchantDetail['open_override'],
+            );
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (closed) const MarketClosedNotice(),
+                FilledButton(
+                  onPressed: placing || closed ? null : _placeOrder,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(54),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16),
+                    ),
                   ),
-                )
-              : Text(
-                  'Confirmar · ' +
-                      _dMoney(quote?['total_amount'], currency),
-                  style: const TextStyle(fontWeight: FontWeight.w900),
+                  child: placing
+                      ? const SizedBox(
+                          width: 22,
+                          height: 22,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : Text(
+                          closed
+                              ? kMarketClosedButton
+                              : (_willPayWithQr ? 'Pagar con QR · ' : 'Confirmar · ') +
+                                    _dMoney(quote?['total_amount'], currency),
+                          style: const TextStyle(fontWeight: FontWeight.w900),
+                        ),
                 ),
+              ],
+            );
+          },
         ),
       ),
       body: ListView(
@@ -3918,7 +4481,7 @@ class _DeliveryCheckoutV2PageState
                             address.isEmpty
                                 ? 'Selecciona una dirección'
                                 : (address['label']?.toString() ??
-                                    'Dirección seleccionada'),
+                                      'Dirección seleccionada'),
                             style: TextStyle(
                               color: _dText(context),
                               fontWeight: FontWeight.w900,
@@ -4006,15 +4569,11 @@ class _DeliveryCheckoutV2PageState
                   for (var i = 0; i < _tipOptions(currency).length; i++) ...[
                     ChoiceChip(
                       visualDensity: VisualDensity.compact,
-                      labelPadding:
-                          const EdgeInsets.symmetric(horizontal: 2),
+                      labelPadding: const EdgeInsets.symmetric(horizontal: 2),
                       label: Text(
                         _tipOptions(currency)[i] == 0
                             ? 'Sin propina'
-                            : _dMoney(
-                                _tipOptions(currency)[i],
-                                currency,
-                              ),
+                            : _dMoney(_tipOptions(currency)[i], currency),
                         style: const TextStyle(fontSize: 11),
                       ),
                       selected: tip == _tipOptions(currency)[i],
@@ -4057,10 +4616,7 @@ class _DeliveryCheckoutV2PageState
                 quote?['plus_priority_included_applied'] == true
                     ? 'Incluida con tu beneficio.'
                     : 'Prioriza la asignación.',
-                style: TextStyle(
-                  color: _dMutedText(context),
-                  fontSize: 10,
-                ),
+                style: TextStyle(color: _dMutedText(context), fontSize: 10),
               ),
             ),
           ),
@@ -4104,28 +4660,30 @@ class _DeliveryCheckoutV2PageState
                       subtitle: 'Paga al recibir',
                       icon: Icons.payments_rounded,
                       selected: paymentMethod == 'cash',
-                      onTap: () =>
-                          setState(() => paymentMethod = 'cash'),
+                      onTap: () => setState(() => paymentMethod = 'cash'),
                     ),
                     const SizedBox(width: 8),
                   ],
                   if (quote?['transfer_enabled'] != false) ...[
                     _PaymentChoiceCard(
                       value: 'transfer',
-                      label: zone['country_code']?.toString().toUpperCase() ==
-                                  'BO' &&
-                              widget.service.runtimeChannel == 'production'
-                          ? 'QR Global'
+                      // En Bolivia el servidor convierte la transferencia en
+                      // QR automático (VeriPagos; en Prueba, QR de prueba).
+                      label:
+                          zone['country_code']?.toString().toUpperCase() == 'BO'
+                          ? 'QR'
+                          : realQrTest
+                          ? 'QR Veripagos'
                           : 'Transferencia',
-                      subtitle: zone['country_code']?.toString().toUpperCase() ==
-                                  'BO' &&
-                              widget.service.runtimeChannel == 'production'
-                          ? 'VeriPagos · QR Express'
-                          : 'Banco / QR',
+                      subtitle:
+                          zone['country_code']?.toString().toUpperCase() == 'BO'
+                          ? 'Pago automático con QR'
+                          : realQrTest
+                          ? 'Prueba real · 1 Bs'
+                          : 'Al local · Banco',
                       icon: Icons.qr_code_2_rounded,
                       selected: paymentMethod == 'transfer',
-                      onTap: () =>
-                          setState(() => paymentMethod = 'transfer'),
+                      onTap: () => setState(() => paymentMethod = 'transfer'),
                     ),
                     const SizedBox(width: 8),
                   ],
@@ -4182,29 +4740,13 @@ class _DeliveryCheckoutV2PageState
                     -_dNumber(quote?['product_discount']),
                     currency,
                   ),
-                _summaryRow(
-                  'Envío',
-                  quote?['customer_delivery_fee'],
-                  currency,
-                ),
+                _summaryRow('Envío', quote?['customer_delivery_fee'], currency),
                 if (_dNumber(quote?['priority_fee']) > 0)
-                  _summaryRow(
-                    'Prioridad',
-                    quote?['priority_fee'],
-                    currency,
-                  ),
+                  _summaryRow('Prioridad', quote?['priority_fee'], currency),
                 if (_dNumber(quote?['tip_amount']) > 0)
-                  _summaryRow(
-                    'Propina',
-                    quote?['tip_amount'],
-                    currency,
-                  ),
+                  _summaryRow('Propina', quote?['tip_amount'], currency),
                 if (_dNumber(quote?['donation_amount']) > 0)
-                  _summaryRow(
-                    'Donación',
-                    quote?['donation_amount'],
-                    currency,
-                  ),
+                  _summaryRow('Donación', quote?['donation_amount'], currency),
                 const Divider(height: 12),
                 _summaryRow(
                   'Total',
@@ -4256,12 +4798,12 @@ class _DeliveryCheckoutV2PageState
       currency == 'CLP' ? const [0, 500, 1000] : const [0, 1, 2];
 
   Widget _deliveryOptionChip(String value, String label) => ChoiceChip(
-        visualDensity: VisualDensity.compact,
-        labelPadding: const EdgeInsets.symmetric(horizontal: 2),
-        label: Text(label, style: const TextStyle(fontSize: 10.5)),
-        selected: deliveryOption == value,
-        onSelected: (_) => setState(() => deliveryOption = value),
-      );
+    visualDensity: VisualDensity.compact,
+    labelPadding: const EdgeInsets.symmetric(horizontal: 2),
+    label: Text(label, style: const TextStyle(fontSize: 10.5)),
+    selected: deliveryOption == value,
+    onSelected: (_) => setState(() => deliveryOption = value),
+  );
 
   Widget _summaryRow(
     String label,
@@ -4333,9 +4875,7 @@ class _DeliveryCheckoutV2PageState
                 const SizedBox(height: 8),
                 TextField(
                   controller: tax,
-                  decoration: const InputDecoration(
-                    labelText: 'RUT / NIT',
-                  ),
+                  decoration: const InputDecoration(labelText: 'RUT / NIT'),
                 ),
                 const SizedBox(height: 8),
                 TextField(
@@ -4379,9 +4919,9 @@ class _DeliveryCheckoutV2PageState
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(friendlyAppError(e))),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(friendlyAppError(e))));
         }
       }
     }
@@ -4390,6 +4930,25 @@ class _DeliveryCheckoutV2PageState
     email.dispose();
     billing.dispose();
   }
+
+  /// «Transferencia» se convierte en QR (Bolivia o prueba real): se paga antes de enviar.
+  bool get _willPayWithQr =>
+      paymentMethod == 'transfer' &&
+      (zone['country_code']?.toString().toUpperCase() == 'BO' || realQrTest);
+
+  Widget _qrPaymentPage(String orderId, {VoidCallback? onPaid}) =>
+      MarketQrPaymentPage(
+        service: widget.service,
+        orderId: orderId,
+        onPaid: onPaid,
+        fromCheckout: true,
+        trackingBuilder: (id) => _DeliveryOrderTrackingPage(
+          service: widget.service,
+          orderId: id,
+          closeToRoot: true,
+          categoryKey: marketOrderCategoryHint,
+        ),
+      );
 
   Future<void> _placeOrder() async {
     if (address['address'] == null && widget.home['selected_address'] == null) {
@@ -4416,11 +4975,10 @@ class _DeliveryCheckoutV2PageState
             : _dNumber(address['longitude']),
       );
       final result = await widget.service.marketplaceCreateOrderV2(
-        merchantId: widget.items.first.merchantId,
+        merchantId: _merchantId,
         items: widget.items.map((e) => e.toRpc()).toList(),
         paymentMethod: paymentMethod,
-        dropoffAddress:
-            address['address']?.toString() ?? 'Mi ubicación actual',
+        dropoffAddress: address['address']?.toString() ?? 'Mi ubicación actual',
         dropoffLatitude: _dNumber(address['latitude']) == 0
             ? null
             : _dNumber(address['latitude']),
@@ -4442,16 +5000,31 @@ class _DeliveryCheckoutV2PageState
           ? Map<String, dynamic>.from(result['order'] as Map)
           : <String, dynamic>{};
 
-      widget.onOrderPlaced();
-      if (!mounted) return;
       final orderId = order['id']?.toString();
+      final qrPending = marketOrderNeedsQrPayment(order);
+      // Con QR el carrito se vacía solo cuando el pago se confirma.
+      if (!qrPending) widget.onOrderPlaced();
+      if (!mounted) return;
       if (orderId == null || orderId.isEmpty) {
         throw StateError('El pedido se creó sin identificador de seguimiento.');
+      }
+      if (qrPending) {
+        // El QR se paga antes de entrar al seguimiento; «atrás» vuelve al checkout.
+        await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) =>
+                _qrPaymentPage(orderId, onPaid: widget.onOrderPlaced),
+          ),
+        );
+        return;
       }
       if (order['payment_method'] == 'mercado_pago') {
         // Abre el pago del local; si falla, el seguimiento ofrece «Volver al pago».
         try {
-          final pay = await widget.service.marketplaceCreateOnlinePayment(orderId);
+          final pay = await widget.service.marketplaceCreateOnlinePayment(
+            orderId,
+          );
           final uri = Uri.tryParse(pay['checkout_url']?.toString() ?? '');
           if (uri != null) {
             await launchUrl(uri, mode: LaunchMode.externalApplication);
@@ -4466,6 +5039,7 @@ class _DeliveryCheckoutV2PageState
             service: widget.service,
             orderId: orderId,
             closeToRoot: true,
+            categoryKey: marketOrderCategoryHint,
           ),
         ),
       );
@@ -4474,9 +5048,9 @@ class _DeliveryCheckoutV2PageState
         if (await _resumePendingGlobalQrOrder()) return;
       } catch (_) {}
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(friendlyAppError(e))),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(friendlyAppError(e))));
       }
     } finally {
       if (mounted) setState(() => placing = false);
@@ -4490,16 +5064,16 @@ class _DeliveryCheckoutV2PageState
     if (orderId == null || orderId.isEmpty) return false;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
-        content: Text('Tienes un QR pendiente. Te llevo a ese pedido.'),
+        content: Text(
+          'Tienes un pago con QR pendiente. Págalo o cancélalo para hacer otro pedido.',
+        ),
       ),
     );
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => _DeliveryOrderTrackingPage(
-          service: widget.service,
-          orderId: orderId,
-        ),
+        // Reanudación: no se vacía el carrito (puede ser otro distinto del QR).
+        builder: (_) => _qrPaymentPage(orderId),
       ),
     );
     return true;
@@ -4510,11 +5084,13 @@ class _DeliveryOrderTrackingPage extends StatefulWidget {
   final ExpressService service;
   final String orderId;
   final bool closeToRoot;
+  final String? categoryKey;
 
   const _DeliveryOrderTrackingPage({
     required this.service,
     required this.orderId,
     this.closeToRoot = false,
+    this.categoryKey,
   });
 
   @override
@@ -4526,34 +5102,282 @@ class _DeliveryOrderTrackingPageState
     extends State<_DeliveryOrderTrackingPage> {
   late Future<Map<String, dynamic>> future;
   Timer? timer;
+  RealtimeChannel? _liveChannel;
+  bool _reloading = false;
+  bool _uploadingReceipt = false;
+  bool _mapFullscreen = false;
+
+  // Ubicación en vivo del repartidor: igual que el taxi, se vuelve a leer su
+  // perfil cada pocos segundos (sin recargar todo el pedido) y se mueve el marcador.
+  Timer? _driverTimer;
+  bool _driverPolling = false;
+  String _driverId = '';
+  bool _orderDone = false;
+  Map<String, dynamic>? _driverLive;
 
   @override
   void initState() {
     super.initState();
-    future = _load();
-    timer = Timer.periodic(
-      const Duration(seconds: 12),
-      (_) => _reload(),
+    unawaited(
+      saveTrackedMarketOrder(widget.orderId, categoryKey: widget.categoryKey),
     );
+    future = _load();
+    _driverTimer = Timer.periodic(
+      const Duration(seconds: 4),
+      (_) => unawaited(_pollDriver()),
+    );
+    // Respaldo: el tiempo real avisa al instante; el timer solo cubre cortes.
+    timer = Timer.periodic(const Duration(seconds: 20), (_) => _reload());
+    _liveChannel = supabase
+        .channel('market-order-${widget.orderId}')
+        .onPostgresChanges(
+          event: PostgresChangeEvent.all,
+          schema: 'public',
+          table: 'marketplace_order_live',
+          filter: PostgresChangeFilter(
+            type: PostgresChangeFilterType.eq,
+            column: 'order_id',
+            value: widget.orderId,
+          ),
+          callback: (_) => _reload(),
+        )
+        .subscribe();
   }
 
   @override
   void dispose() {
     timer?.cancel();
+    _driverTimer?.cancel();
+    unawaited(clearTrackedMarketOrder(onlyIfOrderId: widget.orderId));
+    final channel = _liveChannel;
+    if (channel != null) unawaited(supabase.removeChannel(channel));
     super.dispose();
   }
 
+  Future<void> _pollDriver() async {
+    final id = _driverId;
+    if (!mounted || _driverPolling || _orderDone || id.isEmpty) return;
+    _driverPolling = true;
+    try {
+      final driver = await widget.service.driverProfileById(id);
+      if (!mounted || id != _driverId || driver == null) return;
+      setState(() => _driverLive = driver);
+    } catch (_) {
+      // Sin señal: se conserva la última posición hasta el siguiente intento.
+    } finally {
+      _driverPolling = false;
+    }
+  }
+
+  /// Elige la foto del comprobante, la sube y la envía como 'receipt'.
+  Future<void> _uploadReceipt() async {
+    if (_uploadingReceipt) return;
+    setState(() => _uploadingReceipt = true);
+    try {
+      final path = await marketplacePickAndUploadChatImage(widget.orderId);
+      if (path != null) {
+        await widget.service.marketplaceSendOrderMessage(
+          orderId: widget.orderId,
+          attachmentUrl: path,
+          messageType: 'receipt',
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(friendlyAppError(e))));
+      }
+    } finally {
+      if (mounted) setState(() => _uploadingReceipt = false);
+    }
+    _reload();
+  }
+
+  Widget _transferCard(
+    BuildContext context,
+    Map<String, dynamic> order,
+    Map<String, dynamic> merchant,
+    List<Map<String, dynamic>> messages,
+    String currency,
+  ) {
+    final status = order['status']?.toString() ?? '';
+    final payStatus = order['payment_status']?.toString() ?? '';
+    final merchantName =
+        merchant['name']?.toString() ??
+        order['merchant_name']?.toString() ??
+        'El restaurante';
+    final total = _dMoney(order['total_amount'], currency);
+    String? bankBody;
+    for (final m in messages) {
+      if (m['message_type'] == 'bank_details' &&
+          (m['body']?.toString() ?? '').trim().isNotEmpty) {
+        bankBody = m['body'].toString();
+      }
+    }
+    Widget notice(String text, Color bg, Color fg) => Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(11),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 13),
+      ),
+    );
+    Widget totalRow() => Row(
+      children: [
+        Expanded(
+          child: Text(
+            'Total a transferir',
+            style: TextStyle(
+              color: _dMutedText(context),
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        Text(
+          total,
+          style: TextStyle(
+            color: _dText(context),
+            fontWeight: FontWeight.w900,
+            fontSize: 18,
+          ),
+        ),
+      ],
+    );
+    final children = <Widget>[];
+    if (status == 'awaiting_merchant') {
+      children.addAll([
+        notice(
+          'Todavía no transfieras',
+          const Color(0xFFFEF0C7),
+          const Color(0xFF93370D),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '$merchantName revisa tu pedido y te enviará su cuenta aquí mismo.',
+          style: TextStyle(color: _dText(context), height: 1.3),
+        ),
+        const SizedBox(height: 8),
+        totalRow(),
+      ]);
+    } else if (status == 'awaiting_transfer') {
+      children.addAll([
+        Text(
+          'Transfiere y sube tu comprobante',
+          style: TextStyle(
+            color: _dText(context),
+            fontWeight: FontWeight.w900,
+            fontSize: 16,
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (payStatus == 'rejected') ...[
+          notice(
+            'Tu comprobante no fue aprobado. Revisa el monto y sube otro comprobante.',
+            const Color(0xFFFEE4E2),
+            const Color(0xFFB42318),
+          ),
+          const SizedBox(height: 8),
+        ],
+        if (bankBody != null)
+          MarketplaceBankDetailsCard(body: bankBody)
+        else
+          Text(
+            'El restaurante te enviará sus datos aquí.',
+            style: TextStyle(color: _dMutedText(context)),
+          ),
+        const SizedBox(height: 8),
+        totalRow(),
+        const SizedBox(height: 10),
+        SizedBox(
+          width: double.infinity,
+          child: FilledButton.icon(
+            onPressed: _uploadingReceipt ? null : _uploadReceipt,
+            icon: _uploadingReceipt
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.photo_camera_rounded),
+            label: Text(
+              _uploadingReceipt
+                  ? 'Subiendo comprobante...'
+                  : 'Subir foto del comprobante',
+            ),
+            style: FilledButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 14),
+            ),
+          ),
+        ),
+      ]);
+    } else if (status == 'payment_review') {
+      final receipt = order['transfer_receipt_url']?.toString() ?? '';
+      children.addAll([
+        Text(
+          'Verificando tu pago',
+          style: TextStyle(
+            color: _dText(context),
+            fontWeight: FontWeight.w900,
+            fontSize: 16,
+          ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          'El restaurante revisa tu comprobante',
+          style: TextStyle(color: _dMutedText(context)),
+        ),
+        if (receipt.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          Center(
+            child: MarketplaceChatAttachment(
+              objectPath: receipt,
+              zoomable: true,
+            ),
+          ),
+        ],
+        const SizedBox(height: 8),
+        Text(
+          'Enviado ✓ · Te avisamos cuando lo aprueben.',
+          style: TextStyle(color: _dText(context), fontWeight: FontWeight.w800),
+        ),
+        // Sin botón «Cambiar comprobante»: el servidor solo admite comprobantes
+        // en estado awaiting_transfer.
+      ]);
+    } else {
+      return const SizedBox.shrink();
+    }
+    return Container(
+      margin: const EdgeInsets.only(top: 10),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: _dSurface(context),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: _dBorderColor(context)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: children,
+      ),
+    );
+  }
+
   Future<Map<String, dynamic>> _load() async {
-    var detail =
-        await widget.service.marketplaceOrderDetail(widget.orderId);
+    var detail = await widget.service.marketplaceOrderDetail(widget.orderId);
     var result = Map<String, dynamic>.from(detail);
     var order = result['order'] is Map
         ? Map<String, dynamic>.from(result['order'] as Map)
         : <String, dynamic>{};
     if (order['payment_method'] == 'global_qr' &&
-        order['payment_status'] == 'qr_pending') {
+        order['payment_status'] == 'qr_pending' &&
+        !marketOrderNeedsQrPayment(order)) {
       try {
-        final hasQr = (order['online_checkout_url']?.toString() ?? '').isNotEmpty;
+        final hasQr =
+            (order['online_checkout_url']?.toString() ?? '').isNotEmpty;
         await widget.service.marketplaceGlobalQrAction(
           orderId: widget.orderId,
           action: hasQr ? 'verify' : 'create',
@@ -4572,7 +5396,9 @@ class _DeliveryOrderTrackingPageState
         order['payment_status'] != 'paid') {
       // Respaldo del webhook: consulta el pago con el token del local.
       try {
-        final r = await widget.service.marketplaceVerifyOnlinePayment(widget.orderId);
+        final r = await widget.service.marketplaceVerifyOnlinePayment(
+          widget.orderId,
+        );
         if (r['approved'] == true) {
           detail = await widget.service.marketplaceOrderDetail(widget.orderId);
           result = Map<String, dynamic>.from(detail);
@@ -4584,75 +5410,389 @@ class _DeliveryOrderTrackingPageState
     }
     final driverId = order['assigned_driver_id']?.toString();
     if (driverId != null && driverId.isNotEmpty) {
+      if (driverId != _driverId) _driverLive = null;
+      _driverId = driverId;
       try {
         final driver = await widget.service.driverProfileById(driverId);
-        if (driver != null) result['driver_live'] = driver;
+        if (driver != null) {
+          result['driver_live'] = driver;
+          _driverLive = driver;
+        }
       } catch (_) {}
+    } else {
+      _driverId = '';
+      _driverLive = null;
+    }
+    _orderDone = marketOrderStatusIsDone(order['status']?.toString());
+    if (marketOrderStatusIsDone(order['status']?.toString())) {
+      unawaited(clearTrackedMarketOrder(onlyIfOrderId: widget.orderId));
     }
     return result;
   }
 
-  void _reload() {
-    if (!mounted) return;
-    setState(() { future = _load(); });
+  bool _qrRedirected = false;
+
+  void _redirectToQrPayment() {
+    if (_qrRedirected) return;
+    _qrRedirected = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(
+          builder: (_) => MarketQrPaymentPage(
+            service: widget.service,
+            orderId: widget.orderId,
+            trackingBuilder: (id) => _DeliveryOrderTrackingPage(
+              service: widget.service,
+              orderId: id,
+              closeToRoot: true,
+              categoryKey: widget.categoryKey,
+            ),
+          ),
+        ),
+      );
+    });
   }
 
-  int _progress(String status) {
+  void _reload() {
+    if (!mounted || _reloading) return;
+    _reloading = true;
+    final next = _load();
+    setState(() {
+      future = next;
+    });
+    unawaited(
+      next.then<void>((_) {}, onError: (_) {}).whenComplete(() {
+        _reloading = false;
+      }),
+    );
+  }
+
+  /// Título por etapa (mismo estilo que taxi y envíos).
+  String _stageText(String status) {
     switch (status) {
-      case 'pending':
-      case 'awaiting_merchant':
-      case 'awaiting_transfer':
-      case 'payment_review':
-        return 0;
-      case 'confirmed':
       case 'preparing':
-        return 1;
+        return 'El local está preparando tu pedido';
       case 'ready':
       case 'searching_driver':
+        return 'Buscando repartidor…';
       case 'driver_assigned':
-        return 2;
+        return 'Repartidor camino al local';
       case 'picked_up':
       case 'delivering':
-        return 3;
+        return 'Pedido en camino';
       case 'delivered':
-        return 4;
+        return 'Pedido entregado';
       case 'cancelled':
-        return -1;
+        return 'Pedido cancelado';
       default:
-        return 0;
+        return 'Esperando al local';
     }
   }
 
-  String _subtitle(String status) {
+  String _waitingSubtitle(String status, Map<String, dynamic> order) {
     switch (status) {
       case 'awaiting_payment':
-        return 'Esperando tu pago con QR Global.';
+        return 'Esperando tu pago con QR Global';
       case 'awaiting_merchant':
+        return order['payment_method'] == 'transfer'
+            ? 'Esperando datos bancarios'
+            : 'Esperando que el local acepte';
       case 'awaiting_transfer':
-        return 'Esperando tu transferencia.';
+        return 'Sube tu comprobante';
       case 'payment_review':
-        return 'Estamos verificando tu pago.';
+        return 'Verificando tu pago';
       case 'confirmed':
-        return 'El local confirmó tu pedido.';
+        return 'El local confirmó tu pedido';
       case 'preparing':
-        return 'El local está preparando tus productos.';
+        return 'Te avisaremos cuando salga';
       case 'ready':
-        return 'Tu pedido está listo para salir.';
       case 'searching_driver':
-        return 'Buscando un repartidor cerca del local.';
-      case 'driver_assigned':
-        return 'Ya asignamos un repartidor.';
-      case 'picked_up':
-        return 'El repartidor retiró tu pedido.';
-      case 'delivering':
-        return 'Tu pedido va hacia tu dirección.';
-      case 'delivered':
-        return 'Entrega completada.';
+        return 'Buscando un repartidor cerca del local';
       case 'cancelled':
-        return 'El pedido fue cancelado.';
+        return 'El pedido fue cancelado';
+      case 'delivered':
+        return 'Entrega completada';
       default:
-        return 'Recibimos tu pedido.';
+        return 'Recibimos tu pedido';
     }
+  }
+
+  /// Misma tarjeta del viaje de taxi del pasajero (`ExpressTripCard`); solo
+  /// cambian los datos: aquí vienen del pedido del restaurante.
+  ///
+  /// [extraDetails] se añade al detalle que sube y baja con la tarjeta, y
+  /// [scrollController] es el del panel que la contiene (ver ExpressTripCard).
+  Widget _trackingActiveCard(
+    Map<String, dynamic> order,
+    Map<String, dynamic> merchant,
+    Map<String, dynamic> driver,
+    String status, {
+    List<Widget> extraDetails = const [],
+    ScrollController? scrollController,
+  }) {
+    final hasDriver = driver.isNotEmpty;
+    final stage = _stageText(status);
+    final merchantName =
+        (merchant['name'] ?? order['merchant_name'] ?? 'El local')
+            .toString()
+            .trim();
+    final driverName =
+        (driver['full_name'] ?? driver['display_name'] ?? driver['name'] ?? '')
+            .toString()
+            .trim();
+    final courierId = (order['assigned_driver_id'] ?? driver['id'] ?? '')
+        .toString()
+        .trim();
+    final deliveryId = (order['delivery_request_id'] ?? '').toString().trim();
+    final codeStage =
+        status == 'driver_assigned' ||
+        status == 'picked_up' ||
+        status == 'delivering';
+    final showDriver =
+        hasDriver && status != 'delivered' && status != 'cancelled';
+    final vehicle = (driver['vehicle_summary'] ?? '').toString().trim();
+    final plate = (driver['plate'] ?? driver['vehicle_plate'] ?? '')
+        .toString()
+        .trim();
+    final vehicleLine = vehicle.isEmpty
+        ? 'Ubicación en tiempo real'
+        : vehicle + (plate.isEmpty ? '' : ' · ' + plate);
+    final rating = (driver['rating'] ?? '').toString().trim();
+    final completed = (driver['completed_trips'] as num?)?.toInt() ?? 0;
+    final payNote = order['payment_method'] == 'transfer'
+        ? ' · ' +
+              _deliveryPaymentStatusLabel(
+                order['payment_status']?.toString() ?? '',
+              )
+        : '';
+    final subtitle = showDriver ? vehicleLine : merchantName + payNote;
+    final soft = ExpressTripColors.soft(context);
+    final leading = showDriver
+        ? ExpressDriverPortrait(
+            driverId: driver['id']?.toString(),
+            approvedPath: driver['profile_photo_path']?.toString(),
+            fallbackUrl: driver['avatar_url']?.toString(),
+          )
+        : CircleAvatar(
+            radius: 25,
+            backgroundColor: _dBlue.withValues(alpha: .12),
+            child: Icon(
+              status == 'delivered'
+                  ? Icons.check_rounded
+                  : status == 'cancelled'
+                  ? Icons.close_rounded
+                  : Icons.storefront_rounded,
+              color: _dBlue,
+            ),
+          );
+    return ExpressTripCard(
+      scrollController: scrollController,
+      leading: leading,
+      title: stage,
+      subtitle: subtitle,
+      actions: [
+        if (showDriver && deliveryId.isNotEmpty)
+          ExpressTripQuickAction(
+            icon: Icons.chat_bubble_outline_rounded,
+            label: 'Chat',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => ServiceChatPage(
+                  service: widget.service,
+                  title: 'Chat del pedido',
+                  deliveryId: deliveryId,
+                ),
+              ),
+            ),
+          ),
+        // Misma llamada del taxi (internet con plan B de llamada normal).
+        if (showDriver && deliveryId.isNotEmpty && courierId.isNotEmpty)
+          ExpressTripQuickAction(
+            icon: Icons.phone_outlined,
+            label: 'Llamar',
+            onTap: () => openDeliveryContact(
+              context: context,
+              service: widget.service,
+              deliveryId: deliveryId,
+              customerId: (order['customer_id'] ?? widget.service.userId)
+                  .toString(),
+              courierId: courierId,
+            ),
+          ),
+        if (codeStage)
+          ExpressTripQuickAction(
+            icon: Icons.pin_outlined,
+            label: 'Código',
+            accent: _dBlue,
+            onTap: _showDeliveryCode,
+          ),
+      ],
+      belowActions: Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: _orderStagesStrip(context, status),
+      ),
+      details: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SizedBox(height: 12),
+          Text(
+            _waitingSubtitle(status, order),
+            style: TextStyle(
+              color: ExpressTripColors.muted(context),
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          if (showDriver) ...[
+            const SizedBox(height: 13),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: soft,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: ExpressTripColors.border(context)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    driverName.isNotEmpty ? driverName : 'Tu repartidor',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: ExpressTripColors.text(context),
+                      fontSize: 16,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '★ ${rating.isEmpty ? '5.0' : rating}' +
+                        (completed > 0 ? ' · $completed entregas' : '') +
+                        ' · ' +
+                        vehicleLine,
+                    style: TextStyle(
+                      color: ExpressTripColors.muted(context),
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          if (extraDetails.isNotEmpty)
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: extraDetails,
+            ),
+        ],
+      ),
+    );
+  }
+
+  // Etapas del pedido dentro de la tarjeta (colores de la tarjeta del taxi).
+  Widget _orderStagesStrip(BuildContext context, String status) {
+    const stages = [
+      'Pedido',
+      'Preparando',
+      'Repartidor',
+      'En camino',
+      'Entregado',
+    ];
+    final current = switch (status) {
+      'confirmed' || 'preparing' => 1,
+      'ready' || 'searching_driver' || 'driver_assigned' => 2,
+      'picked_up' || 'delivering' => 3,
+      'delivered' => 4,
+      'cancelled' => -1,
+      _ => 0,
+    };
+    final on = _dBlue;
+    final off = ExpressTripColors.border(context);
+    final muted = ExpressTripColors.muted(context);
+    if (current < 0) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: Text(
+          'Pedido cancelado',
+          style: TextStyle(
+            color: ExpressTripColors.text(context),
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      );
+    }
+    return Row(
+      children: [
+        for (var i = 0; i < stages.length; i++)
+          Expanded(
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        height: 3,
+                        color: i == 0
+                            ? Colors.transparent
+                            : (i <= current ? on : off),
+                      ),
+                    ),
+                    Container(
+                      width: 20,
+                      height: 20,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: i <= current ? on : off,
+                      ),
+                      child: i < current
+                          ? const Icon(
+                              Icons.check_rounded,
+                              size: 14,
+                              color: Colors.white,
+                            )
+                          : i == current
+                          ? const Icon(
+                              Icons.circle,
+                              size: 9,
+                              color: Colors.white,
+                            )
+                          : null,
+                    ),
+                    Expanded(
+                      child: Container(
+                        height: 3,
+                        color: i == stages.length - 1
+                            ? Colors.transparent
+                            : (i < current ? on : off),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  stages[i],
+                  textAlign: TextAlign.center,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: i <= current
+                        ? ExpressTripColors.text(context)
+                        : muted,
+                    fontSize: 11,
+                    fontWeight: i == current
+                        ? FontWeight.w900
+                        : FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
   }
 
   Future<void> _showDeliveryCode() async {
@@ -4694,9 +5834,9 @@ class _DeliveryOrderTrackingPageState
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(friendlyAppError(e))),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(friendlyAppError(e))));
     }
   }
 
@@ -4750,429 +5890,276 @@ class _DeliveryOrderTrackingPageState
             final merchant = data['merchant'] is Map
                 ? Map<String, dynamic>.from(data['merchant'] as Map)
                 : <String, dynamic>{};
-            final driver = data['driver_live'] is Map
-                ? Map<String, dynamic>.from(data['driver_live'] as Map)
+            // La lectura en vivo (cada 4 s) manda sobre la de la última carga.
+            final liveDriver = _driverLive ?? data['driver_live'];
+            final driver = liveDriver is Map
+                ? Map<String, dynamic>.from(liveDriver)
                 : <String, dynamic>{};
+            // Pedido QR sin pagar: aún no es un seguimiento, va a la pantalla de pago.
+            if (marketOrderNeedsQrPayment(order)) {
+              _redirectToQrPayment();
+              return const Center(child: CircularProgressIndicator());
+            }
             final items = _dRows(data['items']);
             final status = order['status']?.toString() ?? 'pending';
             final currency = order['currency_code']?.toString() ?? 'CLP';
             final done = status == 'delivered' || status == 'cancelled';
-            final progress = _progress(status);
-            const stages = [
-              'Pedido',
-              'Preparando',
-              'Repartidor',
-              'En camino',
-              'Entregado',
-            ];
 
-            return RefreshIndicator(
-              onRefresh: () async {
-                final next = await _load();
-                if (mounted) setState(() { future = Future.value(next); });
-              },
-              child: ListView(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 22),
-                children: [
-                  if (!done) ...[
-                    _DeliveryOrderLiveMap(
-                      merchant: merchant,
-                      order: order,
-                      driver: driver,
-                      status: status,
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: _dSurface(context),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: _dBorderColor(context)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            CircleAvatar(
-                              backgroundColor: status == 'cancelled'
-                                  ? const Color(0xFFFEE4E2)
-                                  : _dSoftBlue(context),
-                              child: Icon(
-                                status == 'delivered'
-                                    ? Icons.check_rounded
-                                    : status == 'cancelled'
-                                        ? Icons.close_rounded
-                                        : Icons.delivery_dining_rounded,
-                                color: status == 'cancelled'
-                                    ? const Color(0xFFD92D20)
-                                    : _dBlue,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    _orderStatusLabel(status),
-                                    style: TextStyle(
-                                      color: _dText(context),
-                                      fontSize: 18,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 3),
-                                  Text(
-                                    _subtitle(status),
-                                    style: TextStyle(
-                                      color: _dMutedText(context),
-                                      fontSize: 11,
-                                      height: 1.3,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
+            // Pagos que piden algo al cliente: siempre a la vista.
+            final paymentActions = <Widget>[
+              if (order['payment_method'] == 'transfer')
+                _transferCard(
+                  context,
+                  order,
+                  merchant,
+                  _dRows(data['messages']),
+                  currency,
+                ),
+              if (order['payment_method'] == 'mercado_pago' &&
+                  order['payment_status'] != 'paid') ...[
+                const SizedBox(height: 10),
+                FilledButton.icon(
+                  onPressed: () async {
+                    try {
+                      final pay = await widget.service
+                          .marketplaceCreateOnlinePayment(widget.orderId);
+                      final uri = Uri.tryParse(
+                        pay['checkout_url']?.toString() ?? '',
+                      );
+                      if (uri != null) {
+                        await launchUrl(
+                          uri,
+                          mode: LaunchMode.externalApplication,
+                        );
+                      }
+                    } catch (_) {}
+                    _reload();
+                  },
+                  icon: const Icon(Icons.credit_card_rounded),
+                  label: const Text('Pagar con Mercado Pago'),
+                ),
+              ],
+              if (order['payment_method'] == 'global_qr') ...[
+                const SizedBox(height: 10),
+                _GlobalQrPaymentCard(
+                  service: widget.service,
+                  order: order,
+                  onChanged: _reload,
+                ),
+              ],
+            ];
+            // Local, dirección, productos y pago.
+            final orderInfo = <Widget>[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: _dSurface(context),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: _dBorderColor(context)),
+                ),
+                child: Column(
+                  children: [
+                    Material(
+                      type: MaterialType.transparency,
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(
+                          Icons.storefront_rounded,
+                          color: _dBlue,
                         ),
-                        const SizedBox(height: 16),
-                        for (var i = 0; i < stages.length; i++)
-                          IntrinsicHeight(
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                SizedBox(
-                                  width: 28,
-                                  child: Column(
-                                    children: [
-                                      AnimatedContainer(
-                                        duration:
-                                            const Duration(milliseconds: 180),
-                                        width: 26,
-                                        height: 26,
-                                        decoration: BoxDecoration(
-                                          color: status == 'cancelled'
-                                              ? _dSurfaceAlt(context)
-                                              : (i < progress ||
-                                                      status == 'delivered'
-                                                  ? const Color(0xFF15803D)
-                                                  : (i == progress
-                                                      ? _dBrandSoft(context)
-                                                      : _dSurfaceAlt(context))),
-                                          shape: BoxShape.circle,
-                                          border: i == progress &&
-                                                  status != 'cancelled' &&
-                                                  status != 'delivered'
-                                              ? Border.all(
-                                                  color: _dBrand(context),
-                                                  width: 2,
-                                                )
-                                              : null,
-                                        ),
-                                        child: Icon(
-                                          i < progress || status == 'delivered'
-                                              ? Icons.check_rounded
-                                              : Icons.circle_outlined,
-                                          color: (i < progress ||
-                                                      status == 'delivered') &&
-                                                  status != 'cancelled'
-                                              ? Colors.white
-                                              : (i == progress
-                                                  ? _dBrand(context)
-                                                  : _dMutedText(context)),
-                                          size: 14,
-                                        ),
-                                      ),
-                                      if (i < stages.length - 1)
-                                        Expanded(
-                                          child: Container(
-                                            width: 2,
-                                            color: i < progress &&
-                                                    status != 'cancelled'
-                                                ? const Color(0xFF15803D)
-                                                : _dBorderColor(context),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Padding(
-                                    padding: EdgeInsets.only(
-                                      top: 3,
-                                      bottom: i < stages.length - 1 ? 18 : 0,
-                                    ),
-                                    child: Text(
-                                      stages[i],
-                                      style: TextStyle(
-                                        color: i <= progress &&
-                                                status != 'cancelled'
-                                            ? _dText(context)
-                                            : _dMutedText(context),
-                                        fontSize: 14,
-                                        fontWeight: i <= progress
-                                            ? FontWeight.w800
-                                            : FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                        title: Text(
+                          merchant['name']?.toString() ??
+                              order['merchant_name']?.toString() ??
+                              'Express Delivery',
+                          style: TextStyle(
+                            color: _dText(context),
+                            fontWeight: FontWeight.w900,
                           ),
-                      ],
-                    ),
-                  ),
-                  if (order['payment_method'] == 'mercado_pago' &&
-                      order['payment_status'] != 'paid') ...[
-                    const SizedBox(height: 10),
-                    FilledButton.icon(
-                      onPressed: () async {
-                        try {
-                          final pay = await widget.service
-                              .marketplaceCreateOnlinePayment(widget.orderId);
-                          final uri = Uri.tryParse(
-                              pay['checkout_url']?.toString() ?? '');
-                          if (uri != null) {
-                            await launchUrl(uri,
-                                mode: LaunchMode.externalApplication);
-                          }
-                        } catch (_) {}
-                        _reload();
-                      },
-                      icon: const Icon(Icons.credit_card_rounded),
-                      label: const Text('Pagar con Mercado Pago'),
-                    ),
-                  ],
-                  if (order['payment_method'] == 'global_qr') ...[
-                    const SizedBox(height: 10),
-                    _GlobalQrPaymentCard(
-                      service: widget.service,
-                      order: order,
-                      onChanged: _reload,
-                    ),
-                  ],
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      color: _dSurface(context),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: _dBorderColor(context)),
-                    ),
-                    child: Column(
-                      children: [
-                        Material(type: MaterialType.transparency, child: ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(
-                            Icons.storefront_rounded,
-                            color: _dBlue,
+                        ),
+                        subtitle: Text(
+                          merchant['address']?.toString() ?? 'Local del pedido',
+                          style: TextStyle(
+                            color: _dMutedText(context),
+                            fontSize: 11,
                           ),
-                          title: Text(
-                            merchant['name']?.toString() ??
-                                order['merchant_name']?.toString() ??
-                                'Express Delivery',
-                            style: TextStyle(
-                              color: _dText(context),
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          subtitle: Text(
-                            merchant['address']?.toString() ??
-                                'Local del pedido',
-                            style: TextStyle(
-                              color: _dMutedText(context),
-                              fontSize: 11,
-                            ),
-                          ),
-                        )),
-                        const Divider(height: 1),
-                        Material(type: MaterialType.transparency, child: ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: const Icon(
-                            Icons.location_on_rounded,
-                            color: _dBlue,
-                          ),
-                          title: const Text('Dirección de entrega'),
-                          subtitle: Text(
-                            order['dropoff_address']?.toString() ?? '—',
-                          ),
-                        )),
-                      ],
-                    ),
-                  ),
-                  if (driver.isNotEmpty && !done) ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.all(14),
-                      decoration: BoxDecoration(
-                        color: _dSurface(context),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: _dBorderColor(context)),
+                        ),
                       ),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: _dBrandSoft(context),
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              Icons.two_wheeler_rounded,
-                              color: _dBrand(context),
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  (driver['full_name'] ??
-                                          driver['display_name'] ??
-                                          driver['name'] ??
-                                          'Tu repartidor')
-                                      .toString(),
+                    ),
+                    const Divider(height: 1),
+                    Material(
+                      type: MaterialType.transparency,
+                      child: ListTile(
+                        contentPadding: EdgeInsets.zero,
+                        leading: const Icon(
+                          Icons.location_on_rounded,
+                          color: _dBlue,
+                        ),
+                        title: const Text('Dirección de entrega'),
+                        subtitle: Text(
+                          order['dropoff_address']?.toString() ?? '—',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (items.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.all(13),
+                  decoration: BoxDecoration(
+                    color: _dSurface(context),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(color: _dBorderColor(context)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Tu pedido',
+                        style: TextStyle(
+                          color: _dText(context),
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      for (final item in items)
+                        Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            children: [
+                              Text(
+                                (item['quantity'] ?? 1).toString() + '×',
+                                style: const TextStyle(
+                                  color: _dBlue,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                              const SizedBox(width: 7),
+                              Expanded(
+                                child: Text(
+                                  item['product_name']?.toString() ??
+                                      'Producto',
                                   style: TextStyle(
                                     color: _dText(context),
-                                    fontWeight: FontWeight.w900,
-                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  driver['vehicle_summary']?.toString() ??
-                                      'Ubicación en tiempo real',
-                                  style: TextStyle(
-                                    color: _dMutedText(context),
-                                    fontSize: 12,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          if (status == 'driver_assigned' ||
-                              status == 'picked_up' ||
-                              status == 'delivering')
-                            FilledButton.tonalIcon(
-                              onPressed: _showDeliveryCode,
-                              icon: const Icon(Icons.pin_rounded, size: 18),
-                              label: const Text('Código'),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  if (items.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Container(
-                      padding: const EdgeInsets.all(13),
-                      decoration: BoxDecoration(
-                        color: _dSurface(context),
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(color: _dBorderColor(context)),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Tu pedido',
-                            style: TextStyle(
-                              color: _dText(context),
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          for (final item in items)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 4),
-                              child: Row(
-                                children: [
-                                  Text(
-                                    (item['quantity'] ?? 1).toString() + '×',
-                                    style: const TextStyle(
-                                      color: _dBlue,
-                                      fontWeight: FontWeight.w900,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 7),
-                                  Expanded(
-                                    child: Text(
-                                      item['product_name']?.toString() ??
-                                          'Producto',
-                                      style: TextStyle(
-                                        color: _dText(context),
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ),
-                                  Text(
-                                    _dMoney(item['line_total'], currency),
-                                    style: TextStyle(
-                                      color: _dText(context),
-                                      fontWeight: FontWeight.w800,
-                                    ),
-                                  ),
-                                ],
                               ),
-                            ),
-                        ],
+                              Text(
+                                _dMoney(item['line_total'], currency),
+                                style: TextStyle(
+                                  color: _dText(context),
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(13),
+                decoration: BoxDecoration(
+                  color: _dSurface(context),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(color: _dBorderColor(context)),
+                ),
+                child: Column(
+                  children: [
+                    _trackingInfoRow(
+                      context,
+                      'Pago',
+                      _deliveryPaymentMethodLabel(
+                        order['payment_method']?.toString() ?? '',
                       ),
                     ),
-                  ],
-                  const SizedBox(height: 10),
-                  Container(
-                    padding: const EdgeInsets.all(13),
-                    decoration: BoxDecoration(
-                      color: _dSurface(context),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: _dBorderColor(context)),
+                    _trackingInfoRow(
+                      context,
+                      'Estado de pago',
+                      _deliveryPaymentStatusLabel(
+                        order['payment_status']?.toString() ?? '',
+                      ),
                     ),
-                    child: Column(
-                      children: [
-                        _trackingInfoRow(
-                          context,
-                          'Pago',
-                          _deliveryPaymentMethodLabel(
-                            order['payment_method']?.toString() ?? '',
-                          ),
-                        ),
-                        _trackingInfoRow(
-                          context,
-                          'Estado de pago',
-                          _deliveryPaymentStatusLabel(
-                            order['payment_status']?.toString() ?? '',
-                          ),
-                        ),
-                        const Divider(height: 14),
-                        _trackingInfoRow(
-                          context,
-                          'Total',
-                          _dMoney(order['total_amount'], currency),
-                          strong: true,
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (status == 'driver_assigned' ||
-                      status == 'picked_up' ||
-                      status == 'delivering') ...[
-                    const SizedBox(height: 10),
-                    OutlinedButton.icon(
-                      onPressed: _showDeliveryCode,
-                      icon: const Icon(Icons.pin_rounded),
-                      label: const Text('Ver código de entrega'),
+                    const Divider(height: 14),
+                    _trackingInfoRow(
+                      context,
+                      'Total',
+                      _dMoney(order['total_amount'], currency),
+                      strong: true,
                     ),
                   ],
-                ],
+                ),
               ),
+            ];
+            if (done) {
+              final sheetChildren = <Widget>[
+                _trackingActiveCard(order, merchant, driver, status),
+                ...paymentActions,
+                ...orderInfo,
+              ];
+              return RefreshIndicator(
+                onRefresh: () async {
+                  final next = await _load();
+                  if (mounted) {
+                    setState(() {
+                      future = Future.value(next);
+                    });
+                  }
+                },
+                child: ListView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  padding: const EdgeInsets.fromLTRB(14, 10, 14, 22),
+                  children: sheetChildren,
+                ),
+              );
+            }
+            // Igual que el viaje de taxi: mapa a pantalla completa y, abajo,
+            // la tarjeta en un panel fijo (Align), no en una hoja deslizable.
+            // La tarjeta sube y baja con el dedo desde cualquier parte, también
+            // desde las etapas, y la información del pedido va en su detalle.
+            return LayoutBuilder(
+              builder: (context, box) {
+                const mapInset = 0.46;
+                return Stack(
+                  children: [
+                    Positioned.fill(
+                      child: _DeliveryOrderLiveMap(
+                        merchant: merchant,
+                        order: order,
+                        driver: driver,
+                        status: status,
+                        bottomInset: _mapFullscreen
+                            ? 0
+                            : box.maxHeight * mapInset,
+                        fullscreen: _mapFullscreen,
+                        onToggleFullscreen: () =>
+                            setState(() => _mapFullscreen = !_mapFullscreen),
+                      ),
+                    ),
+                    if (!_mapFullscreen)
+                      ExpressTripPanel(
+                        maxHeight: box.maxHeight * 0.92,
+                        color: _dCanvas(context),
+                        builder: (context, scroll) => [
+                          _trackingActiveCard(
+                            order,
+                            merchant,
+                            driver,
+                            status,
+                            extraDetails: orderInfo,
+                            scrollController: scroll,
+                          ),
+                          ...paymentActions,
+                        ],
+                      ),
+                  ],
+                );
+              },
             );
           },
         ),
@@ -5193,10 +6180,7 @@ class _DeliveryOrderTrackingPageState
           Expanded(
             child: Text(
               label,
-              style: TextStyle(
-                color: _dMutedText(context),
-                fontSize: 11,
-              ),
+              style: TextStyle(color: _dMutedText(context), fontSize: 11),
             ),
           ),
           Text(
@@ -5236,6 +6220,12 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
       widget.order['channel']?.toString() == 'preview' &&
       widget.order['provider_data'] is Map &&
       (widget.order['provider_data'] as Map)['preview_test_qr'] == true;
+
+  /// Prueba real: QR de Veripagos real por un monto fijo en Bs (no se simula).
+  bool get _realTest =>
+      widget.order['channel']?.toString() == 'preview' &&
+      widget.order['provider_data'] is Map &&
+      (widget.order['provider_data'] as Map)['preview_real_qr'] == true;
 
   @override
   void initState() {
@@ -5278,7 +6268,9 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
         ),
       );
     }
-    final payload = raw.contains(',') ? raw.substring(raw.indexOf(',') + 1) : raw;
+    final payload = raw.contains(',')
+        ? raw.substring(raw.indexOf(',') + 1)
+        : raw;
     if (payload.isEmpty) {
       return Container(
         width: 210,
@@ -5326,11 +6318,11 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
           content: Text(
             _previewTest
                 ? 'Se quitará este QR de prueba y podrás crear otro pedido. '
-                    'No se realizará ningún cobro.'
+                      'No se realizará ningún cobro.'
                 : 'Se deshabilitará este QR para este pedido y se quitará del bloqueo '
-                    'de Express para que puedas crear otro pedido o cambiar el monto. '
-                    'VeriPagos no anula el código y podría seguir cobrable hasta que '
-                    'venza. No pagues con el QR anterior.',
+                      'de Express para que puedas crear otro pedido o cambiar el monto. '
+                      'VeriPagos no anula el código y podría seguir cobrable hasta que '
+                      'venza. No pagues con el QR anterior.',
           ),
           actions: [
             TextButton(
@@ -5360,24 +6352,26 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
       setState(() {
         _message = status == 'paid'
             ? _previewTest
-                ? 'Pago de prueba confirmado. No se hizo ningún cobro.'
-                : 'Pago confirmado.'
+                  ? 'Pago de prueba confirmado. No se hizo ningún cobro.'
+                  : 'Pago confirmado.'
             : status == 'disabled'
-                ? _previewTest
-                    ? 'QR de prueba quitado. No se hizo ningún cobro.'
-                    : 'QR deshabilitado para este pedido. Ya puedes iniciar otro; '
+            ? _previewTest
+                  ? 'QR de prueba quitado. No se hizo ningún cobro.'
+                  : 'QR deshabilitado para este pedido. Ya puedes iniciar otro; '
                         'no uses el código anterior.'
-                : status == 'expired'
-                    ? 'El QR venció. Puedes realizar otro pedido.'
-                    : action == 'verify'
-                        ? 'El pago todavía está pendiente.'
-                        : null;
+            : status == 'expired'
+            ? 'El QR venció. Puedes realizar otro pedido.'
+            : action == 'verify'
+            ? 'El pago todavía está pendiente.'
+            : null;
       });
       widget.onChanged();
     } catch (_) {
       if (mounted) {
-        setState(() => _message =
-            'No se pudo actualizar el pago. Inténtalo nuevamente.');
+        setState(
+          () =>
+              _message = 'No se pudo actualizar el pago. Inténtalo nuevamente.',
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -5390,7 +6384,8 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
     final pending = paymentStatus == 'qr_pending';
     final paid = paymentStatus == 'paid';
     final orderCancelled = widget.order['status']?.toString() == 'cancelled';
-    final canVerifyOldQr = orderCancelled &&
+    final canVerifyOldQr =
+        orderCancelled &&
         (widget.order['provider_reference']?.toString() ?? '').isNotEmpty;
     final currency = widget.order['currency_code']?.toString() ?? 'BOB';
     return Container(
@@ -5404,20 +6399,22 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
         children: [
           Row(
             children: [
-              Icon(paid ? Icons.verified_rounded : Icons.qr_code_2_rounded,
-                  color: paid ? const Color(0xFF14804A) : _dBlue),
+              Icon(
+                paid ? Icons.verified_rounded : Icons.qr_code_2_rounded,
+                color: paid ? const Color(0xFF14804A) : _dBlue,
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   paid
                       ? _previewTest
-                          ? 'Pago de prueba confirmado'
-                          : 'Pago confirmado'
+                            ? 'Pago de prueba confirmado'
+                            : 'Pago confirmado'
                       : paymentStatus == 'disabled'
-                          ? 'QR deshabilitado'
-                          : _previewTest
-                              ? 'QR de prueba'
-                              : 'Paga con QR Global',
+                      ? 'QR deshabilitado'
+                      : _previewTest
+                      ? 'QR de prueba'
+                      : 'Paga con QR Global',
                   style: TextStyle(
                     color: _dText(context),
                     fontWeight: FontWeight.w900,
@@ -5431,6 +6428,25 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
             const SizedBox(height: 12),
             _qrImage(),
             const SizedBox(height: 10),
+            if (_realTest) ...[
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF4D6),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: const Text(
+                  'Prueba real: este QR cobra 1 Bs con Veripagos.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Color(0xFF7A5200),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             Text(
               '${_dMoney(widget.order['total_amount'], currency)} · vence en ${_timeLeft()}',
               textAlign: TextAlign.center,
@@ -5467,9 +6483,11 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
                             dimension: 15,
                             child: CircularProgressIndicator(strokeWidth: 2),
                           )
-                        : Icon(_previewTest
-                            ? Icons.check_circle_outline_rounded
-                            : Icons.refresh_rounded),
+                        : Icon(
+                            _previewTest
+                                ? Icons.check_circle_outline_rounded
+                                : Icons.refresh_rounded,
+                          ),
                     label: Text(_previewTest ? 'Simular pago' : 'Verificar'),
                   ),
                 ),
@@ -5478,11 +6496,12 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
           ] else if (paid) ...[
             const SizedBox(height: 8),
             Text(
-                orderCancelled
-                    ? 'El QR anterior se pagó después de cancelar el pedido. '
+              orderCancelled
+                  ? 'El QR anterior se pagó después de cancelar el pedido. '
                         'Contacta con soporte para resolverlo.'
-                    : 'El local ya puede preparar tu pedido.',
-                style: TextStyle(color: _dMutedText(context))),
+                  : 'El local ya puede preparar tu pedido.',
+              style: TextStyle(color: _dMutedText(context)),
+            ),
           ] else ...[
             const SizedBox(height: 8),
             Text(
@@ -5490,10 +6509,10 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
                   ? 'El QR venció. Puedes realizar otro pedido.'
                   : paymentStatus == 'disabled'
                   ? _previewTest
-                      ? 'El QR de prueba se quitó y no hubo ningún cobro. Puedes iniciar otro pedido.'
-                      : 'El QR quedó deshabilitado para este pedido y se quitó del '
-                          'bloqueo de Express. El banco podría mantener el código '
-                          'anterior activo hasta que venza. Puedes iniciar otro pedido.'
+                        ? 'El QR de prueba se quitó y no hubo ningún cobro. Puedes iniciar otro pedido.'
+                        : 'El QR quedó deshabilitado para este pedido y se quitó del '
+                              'bloqueo de Express. El banco podría mantener el código '
+                              'anterior activo hasta que venza. Puedes iniciar otro pedido.'
                   : 'El pedido se cerró en Express. Puedes iniciar otro pedido.',
               style: TextStyle(color: _dMutedText(context)),
             ),
@@ -5508,12 +6527,29 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
           ],
           if (_message != null) ...[
             const SizedBox(height: 8),
-            Text(_message!, textAlign: TextAlign.center,
-                style: TextStyle(color: _dMutedText(context))),
+            Text(
+              _message!,
+              textAlign: TextAlign.center,
+              style: TextStyle(color: _dMutedText(context)),
+            ),
           ],
         ],
       ),
     );
+  }
+}
+
+/// Ruta por calles (mismo proveedor que el viaje de taxi: `ExpressMapProvider.
+/// drivingRoute`, el que envuelve `_expressRoadRoute` en video_style_home.dart).
+/// Si falla o solo hay línea recta, devuelve vacío y el mapa dibuja recta.
+Future<List<LatLng>> _dRoadRoute(LatLng from, LatLng to) async {
+  try {
+    final route = await ExpressMapProvider.drivingRoute(from: from, to: to);
+    return route.provider == 'direct' || route.points.length < 2
+        ? const <LatLng>[]
+        : route.points;
+  } catch (_) {
+    return const <LatLng>[];
   }
 }
 
@@ -5523,11 +6559,19 @@ class _DeliveryOrderLiveMap extends StatefulWidget {
   final Map<String, dynamic> driver;
   final String status;
 
+  /// Alto de la hoja inferior que tapa el mapa (para encuadrar la ruta).
+  final double bottomInset;
+  final bool fullscreen;
+  final VoidCallback? onToggleFullscreen;
+
   const _DeliveryOrderLiveMap({
     required this.merchant,
     required this.order,
     required this.driver,
     required this.status,
+    this.bottomInset = 0,
+    this.fullscreen = false,
+    this.onToggleFullscreen,
   });
 
   @override
@@ -5539,8 +6583,15 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
   // conductor y las teselas volvían a cargarse desde cero (parpadeo en negro).
   final MapController _mapController = MapController();
   bool _userMoved = false;
-  LatLng? _lastCenter;
-  double? _lastZoom;
+  String? _fitKey;
+  double? _fitInset;
+
+  // Ruta por calles: se recalcula solo al cambiar de etapa o si el repartidor
+  // se mueve más de ~80 m desde el último cálculo.
+  List<LatLng> _road = const [];
+  String? _roadStage;
+  LatLng? _roadFrom;
+  bool _roadLoading = false;
 
   @override
   void dispose() {
@@ -5548,36 +6599,90 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
     super.dispose();
   }
 
-  void _followCamera(LatLng center, double zoom) {
-    final changed = _lastCenter == null ||
-        _lastZoom != zoom ||
-        (_lastCenter!.latitude - center.latitude).abs() > 0.00002 ||
-        (_lastCenter!.longitude - center.longitude).abs() > 0.00002;
-    final first = _lastCenter == null;
-    _lastCenter = center;
-    _lastZoom = zoom;
-    if (first || !changed || _userMoved) return;
+  LatLng? _point(Object? latRaw, Object? lngRaw) {
+    final lat = _dNumber(latRaw);
+    final lng = _dNumber(lngRaw);
+    if (lat == 0 || lng == 0) return null;
+    return LatLng(lat, lng);
+  }
+
+  void _syncRoad(String stage, LatLng from, LatLng to) {
+    final moved = _roadFrom == null
+        ? 1.0
+        : _distanceKm(
+            _roadFrom!.latitude,
+            _roadFrom!.longitude,
+            from.latitude,
+            from.longitude,
+          );
+    if (_roadLoading || (_roadStage == stage && moved < 0.08)) return;
+    _roadLoading = true;
+    final stageChanged = _roadStage != stage;
+    _roadStage = stage;
+    _roadFrom = from;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final points = await _dRoadRoute(from, to);
+      _roadLoading = false;
+      if (!mounted || _roadStage != stage) return;
+      setState(() {
+        _road = points;
+        if (stageChanged) _fitKey = null;
+      });
+    });
+  }
+
+  void _fit(List<LatLng> points, {bool force = false}) {
+    if (points.length < 2) return;
+    if (force) _userMoved = false;
+    final key =
+        '$_roadStage:${points.length}:${_road.length}:${widget.bottomInset.round()}';
+    if (!force &&
+        (_userMoved || (_fitKey == key && _fitInset == widget.bottomInset))) {
+      return;
+    }
+    _fitKey = key;
+    _fitInset = widget.bottomInset;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || _userMoved) return;
+      if (!mounted) return;
       try {
-        _mapController.move(center, zoom);
+        _mapController.fitCamera(
+          CameraFit.coordinates(
+            coordinates: points,
+            padding: EdgeInsets.fromLTRB(48, 90, 48, widget.bottomInset + 40),
+            maxZoom: 17,
+          ),
+        );
       } catch (_) {}
     });
   }
 
+  Widget _mapButton(IconData icon, String tooltip, VoidCallback? onTap) {
+    return Material(
+      color: Colors.white,
+      elevation: 3,
+      shape: const CircleBorder(),
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onTap,
+        icon: Icon(icon, color: const Color(0xFF101828)),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    LatLng? point(Object? latRaw, Object? lngRaw) {
-      final lat = _dNumber(latRaw);
-      final lng = _dNumber(lngRaw);
-      if (lat == 0 || lng == 0) return null;
-      return LatLng(lat, lng);
-    }
-
-    final store = point(widget.merchant['latitude'], widget.merchant['longitude']);
-    final customer =
-        point(widget.order['dropoff_latitude'], widget.order['dropoff_longitude']);
-    final driverPoint = point(widget.driver['latitude'], widget.driver['longitude']);
+    final store = _point(
+      widget.merchant['latitude'],
+      widget.merchant['longitude'],
+    );
+    final customer = _point(
+      widget.order['dropoff_latitude'],
+      widget.order['dropoff_longitude'],
+    );
+    final driverPoint = _point(
+      widget.driver['latitude'],
+      widget.driver['longitude'],
+    );
     final available = <LatLng>[
       if (store != null) store,
       if (customer != null) customer,
@@ -5586,13 +6691,8 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
 
     if (available.isEmpty) {
       return Container(
-        height: 150,
         alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: _dSurface(context),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: _dBorderColor(context)),
-        ),
+        color: _dSurface(context),
         child: Text(
           'Esperando coordenadas para mostrar el seguimiento.',
           textAlign: TextAlign.center,
@@ -5601,113 +6701,132 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
       );
     }
 
+    // Objetivo de la ruta: repartidor → local antes de recoger; repartidor →
+    // cliente después; sin repartidor, local → cliente.
+    LatLng? routeFrom;
+    LatLng? routeTo;
+    String routeStage = 'none';
+    if (driverPoint != null &&
+        widget.status == 'driver_assigned' &&
+        store != null) {
+      routeFrom = driverPoint;
+      routeTo = store;
+      routeStage = 'to_store';
+    } else if (driverPoint != null &&
+        (widget.status == 'picked_up' || widget.status == 'delivering') &&
+        customer != null) {
+      routeFrom = driverPoint;
+      routeTo = customer;
+      routeStage = 'to_customer';
+    } else if (store != null && customer != null) {
+      routeFrom = store;
+      routeTo = customer;
+      routeStage = 'store_to_customer';
+    }
+    if (routeFrom != null && routeTo != null) {
+      _syncRoad(routeStage, routeFrom, routeTo);
+    }
+    // Si el enrutamiento falla (o aún no responde), línea recta.
+    final straight = <LatLng>[
+      if (routeFrom != null) routeFrom,
+      if (routeTo != null) routeTo,
+    ];
+    final route = _road.length >= 2 && _roadStage == routeStage
+        ? _road
+        : straight;
+    final fitPoints = route.length >= 2 ? route : available;
+    _fit(fitPoints);
+
     final center = LatLng(
       available.map((p) => p.latitude).reduce((a, b) => a + b) /
           available.length,
       available.map((p) => p.longitude).reduce((a, b) => a + b) /
           available.length,
     );
-    var maxKm = 0.0;
-    for (var i = 0; i < available.length; i++) {
-      for (var j = i + 1; j < available.length; j++) {
-        maxKm = math.max(
-          maxKm,
-          _distanceKm(
-            available[i].latitude,
-            available[i].longitude,
-            available[j].latitude,
-            available[j].longitude,
-          ),
-        );
-      }
-    }
-    final zoom = maxKm > 20
-        ? 9.5
-        : maxKm > 10
-            ? 10.5
-            : maxKm > 5
-                ? 11.5
-                : maxKm > 2
-                    ? 12.5
-                    : 13.5;
 
-    _followCamera(center, zoom);
-
-    final route = <LatLng>[];
-    if (driverPoint != null) {
-      if (widget.status == 'driver_assigned' && store != null) {
-        route.addAll([driverPoint, store]);
-      } else if ((widget.status == 'picked_up' || widget.status == 'delivering') &&
-          customer != null) {
-        route.addAll([driverPoint, customer]);
-      }
-    } else if (store != null && customer != null) {
-      route.addAll([store, customer]);
-    }
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(18),
-      child: SizedBox(
-        height: 235,
-        child: FlutterMap(
-          mapController: _mapController,
-          options: MapOptions(
-            initialCenter: center,
-            initialZoom: zoom,
-            onPositionChanged: (camera, hasGesture) {
-              if (hasGesture) _userMoved = true;
-            },
-          ),
-          children: [
-            const ExpressBaseTileLayer(),
-            if (route.length >= 2)
-              PolylineLayer(
-                polylines: [
-                  Polyline(
-                    points: route,
-                    color: _dBlue,
-                    strokeWidth: 4,
-                  ),
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: FlutterMap(
+            mapController: _mapController,
+            options: MapOptions(
+              initialCenter: center,
+              initialZoom: 14,
+              onPositionChanged: (camera, hasGesture) {
+                if (hasGesture) _userMoved = true;
+              },
+            ),
+            children: [
+              const ExpressBaseTileLayer(),
+              if (route.length >= 2)
+                PolylineLayer(
+                  polylines: [
+                    Polyline(points: route, color: _dBlue, strokeWidth: 5),
+                  ],
+                ),
+              MarkerLayer(
+                markers: [
+                  if (store != null)
+                    Marker(
+                      point: store,
+                      width: 42,
+                      height: 42,
+                      child: _DeliveryMapBubble(
+                        icon: Icons.storefront_rounded,
+                        color: _dBlue,
+                      ),
+                    ),
+                  if (customer != null)
+                    Marker(
+                      point: customer,
+                      width: 42,
+                      height: 42,
+                      child: const _DeliveryMapBubble(
+                        icon: Icons.home_rounded,
+                        color: Color(0xFF14804A),
+                      ),
+                    ),
+                  if (driverPoint != null)
+                    Marker(
+                      point: driverPoint,
+                      width: 46,
+                      height: 46,
+                      child: const _DeliveryMapBubble(
+                        icon: Icons.two_wheeler_rounded,
+                        color: Color(0xFFFF8A00),
+                      ),
+                    ),
                 ],
               ),
-            MarkerLayer(
-              markers: [
-                if (store != null)
-                  Marker(
-                    point: store,
-                    width: 42,
-                    height: 42,
-                    child: _DeliveryMapBubble(
-                      icon: Icons.storefront_rounded,
-                      color: _dBlue,
-                    ),
-                  ),
-                if (customer != null)
-                  Marker(
-                    point: customer,
-                    width: 42,
-                    height: 42,
-                    child: const _DeliveryMapBubble(
-                      icon: Icons.home_rounded,
-                      color: Color(0xFF14804A),
-                    ),
-                  ),
-                if (driverPoint != null)
-                  Marker(
-                    point: driverPoint,
-                    width: 46,
-                    height: 46,
-                    child: const _DeliveryMapBubble(
-                      icon: Icons.two_wheeler_rounded,
-                      color: Color(0xFFFF8A00),
-                    ),
-                  ),
-              ],
-            ),
-            const ExpressMapAttribution(),
-          ],
+              const ExpressMapAttribution(),
+            ],
+          ),
         ),
-      ),
+        Positioned(
+          top: 12,
+          right: 12,
+          child: Column(
+            children: [
+              if (widget.onToggleFullscreen != null)
+                _mapButton(
+                  widget.fullscreen
+                      ? Icons.fullscreen_exit_rounded
+                      : Icons.fullscreen_rounded,
+                  widget.fullscreen
+                      ? 'Salir de pantalla completa'
+                      : 'Mapa a pantalla completa',
+                  widget.onToggleFullscreen,
+                ),
+              const SizedBox(height: 8),
+              _mapButton(
+                Icons.my_location_rounded,
+                'Centrar ruta',
+                () => _fit(fitPoints, force: true),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -5716,10 +6835,7 @@ class _DeliveryMapBubble extends StatelessWidget {
   final IconData icon;
   final Color color;
 
-  const _DeliveryMapBubble({
-    required this.icon,
-    required this.color,
-  });
+  const _DeliveryMapBubble({required this.icon, required this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -5728,12 +6844,7 @@ class _DeliveryMapBubble extends StatelessWidget {
         color: color,
         shape: BoxShape.circle,
         border: Border.all(color: Colors.white, width: 2),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x33000000),
-            blurRadius: 7,
-          ),
-        ],
+        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 7)],
       ),
       child: Icon(icon, color: Colors.white, size: 22),
     );
@@ -5954,10 +7065,7 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
                 ),
                 trailing: Text(
                   'Cambiar país',
-                  style: TextStyle(
-                    color: _dBlue,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: TextStyle(color: _dBlue, fontWeight: FontWeight.w800),
                 ),
                 onTap: _pickZone,
               ),
@@ -5969,15 +7077,10 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
                       (row) => RadioListTile<String>(
                         value: row['id'].toString(),
                         groupValue: selectedAddressId,
-                        onChanged: (value) => setState(
-                          () => selectedAddressId = value,
-                        ),
-                        title: Text(
-                          row['label']?.toString() ?? 'Dirección',
-                        ),
-                        subtitle: Text(
-                          row['address']?.toString() ?? '',
-                        ),
+                        onChanged: (value) =>
+                            setState(() => selectedAddressId = value),
+                        title: Text(row['label']?.toString() ?? 'Dirección'),
+                        subtitle: Text(row['address']?.toString() ?? ''),
                       ),
                     ),
                     ListTile(
@@ -5999,13 +7102,10 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
                 child: FilledButton(
                   onPressed: selectedZoneId == null
                       ? null
-                      : () => Navigator.pop(
-                            context,
-                            {
-                              'zone_id': selectedZoneId,
-                              'address_id': selectedAddressId,
-                            },
-                          ),
+                      : () => Navigator.pop(context, {
+                          'zone_id': selectedZoneId,
+                          'address_id': selectedAddressId,
+                        }),
                   child: Text('Usar esta ubicación'),
                 ),
               ),
@@ -6026,9 +7126,7 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
               .map(
                 (zone) => ListTile(
                   leading: Icon(Icons.location_city_rounded),
-                  title: Text(
-                    zone['city']?.toString() ?? 'Zona',
-                  ),
+                  title: Text(zone['city']?.toString() ?? 'Zona'),
                   subtitle: Text(
                     (zone['country']?.toString() ?? '') +
                         ' · ' +
@@ -6037,8 +7135,7 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
                   trailing: selectedZoneId == zone['id']?.toString()
                       ? Icon(Icons.check_rounded, color: _dBlue)
                       : null,
-                  onTap: () =>
-                      Navigator.pop(context, zone['id']?.toString()),
+                  onTap: () => Navigator.pop(context, zone['id']?.toString()),
                 ),
               )
               .toList(),
@@ -6115,8 +7212,7 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
                   SwitchListTile.adaptive(
                     contentPadding: EdgeInsets.zero,
                     value: makeDefault,
-                    onChanged: (value) =>
-                        setLocal(() => makeDefault = value),
+                    onChanged: (value) => setLocal(() => makeDefault = value),
                     title: Text('Dirección predeterminada'),
                   ),
                 ],
@@ -6157,16 +7253,15 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(friendlyAppError(e))),
-          );
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(friendlyAppError(e))));
         }
       }
     }
     label.dispose();
     instructions.dispose();
   }
-
 }
 
 /// Portada del inicio: azul de marca con mensaje corto y botón.
@@ -6410,7 +7505,9 @@ class _DPlusBanner extends StatelessWidget {
                     children: [
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFFFD166),
                           borderRadius: BorderRadius.circular(8),
@@ -6490,7 +7587,10 @@ class _DMiniMerchantCard extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      MarketClosedDim(merchant: merchant, child: _card(context));
+
+  Widget _card(BuildContext context) {
     final currency = merchant['currency_code']?.toString() ?? 'CLP';
     final fee = _dNumber(merchant['delivery_fee']);
     return SizedBox(
@@ -6507,18 +7607,16 @@ class _DMiniMerchantCard extends StatelessWidget {
             children: [
               Stack(
                 children: [
-                  _NetworkHero(
-                    url: merchant['image_url']?.toString(),
-                    icon: Icons.storefront_rounded,
-                    height: 104,
-                  ),
+                  _MerchantCoverHero(merchant: merchant, height: 104),
                   if (merchant['has_deals'] == true)
                     Positioned(
                       left: 8,
                       top: 8,
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 3),
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
                           color: _dAmberSoft(context),
                           borderRadius: BorderRadius.circular(8),
@@ -6615,33 +7713,35 @@ class _DeliverySearchBarState extends State<_DeliverySearchBar> {
     final normalized = query.trim().toLowerCase();
     final merchants = normalized.isEmpty
         ? const <Map<String, dynamic>>[]
-        : widget.merchants.where((row) {
-            return [
-              row['name'],
-              row['description'],
-              row['category_name'],
-              row['search_terms'],
-            ]
-                .whereType<Object>()
-                .map((e) => e.toString())
-                .join(' ')
-                .toLowerCase()
-                .contains(normalized);
-          }).take(6).toList();
+        : widget.merchants
+              .where((row) {
+                return [
+                      row['name'],
+                      row['description'],
+                      row['category_name'],
+                      row['search_terms'],
+                    ]
+                    .whereType<Object>()
+                    .map((e) => e.toString())
+                    .join(' ')
+                    .toLowerCase()
+                    .contains(normalized);
+              })
+              .take(6)
+              .toList();
     final products = normalized.isEmpty
         ? const <Map<String, dynamic>>[]
-        : widget.products.where((row) {
-            return [
-              row['name'],
-              row['merchant_name'],
-              row['tags'],
-            ]
-                .whereType<Object>()
-                .map((e) => e.toString())
-                .join(' ')
-                .toLowerCase()
-                .contains(normalized);
-          }).take(8).toList();
+        : widget.products
+              .where((row) {
+                return [row['name'], row['merchant_name'], row['tags']]
+                    .whereType<Object>()
+                    .map((e) => e.toString())
+                    .join(' ')
+                    .toLowerCase()
+                    .contains(normalized);
+              })
+              .take(8)
+              .toList();
 
     return Column(
       children: [
@@ -6652,8 +7752,10 @@ class _DeliverySearchBarState extends State<_DeliverySearchBar> {
             prefixIcon: Icon(Icons.search_rounded, color: _dMutedText(context)),
             filled: true,
             fillColor: _dSurface(context),
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 14,
+            ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
               borderSide: BorderSide(color: _dBorderColor(context)),
@@ -6679,28 +7781,36 @@ class _DeliverySearchBarState extends State<_DeliverySearchBar> {
             child: Column(
               children: [
                 ...merchants.map(
-                  (row) => Material(type: MaterialType.transparency, child: ListTile(
-                    dense: true,
-                    leading: Icon(Icons.storefront_rounded),
-                    title: Text(row['name']?.toString() ?? 'Local'),
-                    subtitle: Text('Local'),
-                    onTap: () => widget.onMerchant(row),
-                  )),
+                  (row) => Material(
+                    type: MaterialType.transparency,
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(Icons.storefront_rounded),
+                      title: Text(row['name']?.toString() ?? 'Local'),
+                      subtitle: Text('Local'),
+                      onTap: () => widget.onMerchant(row),
+                    ),
+                  ),
                 ),
                 ...products.map(
-                  (row) => Material(type: MaterialType.transparency, child: ListTile(
-                    dense: true,
-                    leading: Icon(Icons.fastfood_rounded),
-                    title: Text(row['name']?.toString() ?? 'Producto'),
-                    subtitle:
-                        Text(row['merchant_name']?.toString() ?? 'Producto'),
-                    onTap: () => widget.onProduct(row),
-                  )),
+                  (row) => Material(
+                    type: MaterialType.transparency,
+                    child: ListTile(
+                      dense: true,
+                      leading: Icon(Icons.fastfood_rounded),
+                      title: Text(row['name']?.toString() ?? 'Producto'),
+                      subtitle: Text(
+                        row['merchant_name']?.toString() ?? 'Producto',
+                      ),
+                      onTap: () => widget.onProduct(row),
+                    ),
+                  ),
                 ),
                 if (merchants.isEmpty && products.isEmpty)
-                  const Material(type: MaterialType.transparency, child: ListTile(
-                    title: Text('No encontramos resultados'),
-                  )),
+                  const Material(
+                    type: MaterialType.transparency,
+                    child: ListTile(title: Text('No encontramos resultados')),
+                  ),
               ],
             ),
           ),
@@ -6752,9 +7862,9 @@ class _ModifierGroup extends StatelessWidget {
               Text(
                 min > 0
                     ? 'Elige ' +
-                        (min == max
-                            ? min.toString()
-                            : min.toString() + '-' + max.toString())
+                          (min == max
+                              ? min.toString()
+                              : min.toString() + '-' + max.toString())
                     : 'Opcional',
                 style: TextStyle(
                   color: _dMutedText(context),
@@ -6792,9 +7902,7 @@ class _ModifierGroup extends StatelessWidget {
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: on
-                            ? _dBrand(context)
-                            : _dBorderColor(context),
+                        color: on ? _dBrand(context) : _dBorderColor(context),
                       ),
                     ),
                     child: Row(
@@ -6804,9 +7912,12 @@ class _ModifierGroup extends StatelessWidget {
                           height: 20,
                           decoration: BoxDecoration(
                             color: on ? _dBrand(context) : Colors.transparent,
-                            shape: single ? BoxShape.circle : BoxShape.rectangle,
-                            borderRadius:
-                                single ? null : BorderRadius.circular(6),
+                            shape: single
+                                ? BoxShape.circle
+                                : BoxShape.rectangle,
+                            borderRadius: single
+                                ? null
+                                : BorderRadius.circular(6),
                             border: Border.all(
                               color: on
                                   ? _dBrand(context)
@@ -6861,13 +7972,13 @@ class _MerchantCard extends StatelessWidget {
   final Map<String, dynamic> merchant;
   final VoidCallback onTap;
 
-  const _MerchantCard({
-    required this.merchant,
-    required this.onTap,
-  });
+  const _MerchantCard({required this.merchant, required this.onTap});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      MarketClosedDim(merchant: merchant, child: _card(context));
+
+  Widget _card(BuildContext context) {
     final currency = merchant['currency_code']?.toString() ?? 'CLP';
     return Material(
       color: _dSurface(context),
@@ -6880,11 +7991,7 @@ class _MerchantCard extends StatelessWidget {
           children: [
             Stack(
               children: [
-                _NetworkHero(
-                  url: merchant['image_url']?.toString(),
-                  icon: Icons.storefront_rounded,
-                  height: 108,
-                ),
+                _MerchantCoverHero(merchant: merchant, height: 108),
                 if (merchant['is_sponsored'] == true)
                   const Positioned(
                     left: 8,
@@ -6895,10 +8002,7 @@ class _MerchantCard extends StatelessWidget {
                   const Positioned(
                     right: 8,
                     top: 8,
-                    child: _TinyTag(
-                      label: 'PROMO',
-                      highlighted: true,
-                    ),
+                    child: _TinyTag(label: 'PROMO', highlighted: true),
                   ),
               ],
             ),
@@ -6927,9 +8031,9 @@ class _MerchantCard extends StatelessWidget {
                         icon: Icons.schedule_rounded,
                         label:
                             (merchant['eta_min_minutes'] ?? 15).toString() +
-                                '-' +
-                                (merchant['eta_max_minutes'] ?? 40).toString() +
-                                ' min',
+                            '-' +
+                            (merchant['eta_max_minutes'] ?? 40).toString() +
+                            ' min',
                       ),
                       if (_dNumber(merchant['delivery_fee']) <= 0)
                         const _MiniPill(
@@ -6939,10 +8043,7 @@ class _MerchantCard extends StatelessWidget {
                       else
                         _MiniPill(
                           icon: Icons.delivery_dining_rounded,
-                          label: _dMoney(
-                            merchant['delivery_fee'],
-                            currency,
-                          ),
+                          label: _dMoney(merchant['delivery_fee'], currency),
                         ),
                       if (merchant['plus_enabled'] == true)
                         const _MiniPill(
@@ -6968,13 +8069,13 @@ class _MerchantCompactRow extends StatelessWidget {
   final Map<String, dynamic> merchant;
   final VoidCallback onTap;
 
-  const _MerchantCompactRow({
-    required this.merchant,
-    required this.onTap,
-  });
+  const _MerchantCompactRow({required this.merchant, required this.onTap});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      MarketClosedDim(merchant: merchant, child: _card(context));
+
+  Widget _card(BuildContext context) {
     final currency = merchant['currency_code']?.toString() ?? 'CLP';
     final fee = _dNumber(merchant['delivery_fee']);
     return Material(
@@ -6997,10 +8098,10 @@ class _MerchantCompactRow extends StatelessWidget {
                 child: SizedBox(
                   width: 56,
                   height: 56,
-                  child: _NetworkHero(
+                  child: _MerchantLogoBox(
                     url: merchant['image_url']?.toString(),
-                    icon: Icons.storefront_rounded,
-                    height: 56,
+                    size: 56,
+                    radius: 14,
                   ),
                 ),
               ),
@@ -7024,8 +8125,11 @@ class _MerchantCompactRow extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 8),
-                        Icon(Icons.star_rounded,
-                            size: 15, color: _dText(context)),
+                        Icon(
+                          Icons.star_rounded,
+                          size: 15,
+                          color: _dText(context),
+                        ),
                         const SizedBox(width: 2),
                         Text(
                           (merchant['rating'] ?? '5.0').toString(),
@@ -7103,7 +8207,11 @@ class _MerchantListSectionState extends State<_MerchantListSection> {
   bool compact = false;
 
   Widget _toggleButton(
-      IconData icon, String tooltip, bool selected, bool value) {
+    IconData icon,
+    String tooltip,
+    bool selected,
+    bool value,
+  ) {
     return Tooltip(
       message: tooltip,
       child: InkWell(
@@ -7128,7 +8236,13 @@ class _MerchantListSectionState extends State<_MerchantListSection> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) =>
+      ValueListenableBuilder<Map<String, bool>>(
+        valueListenable: MarketMerchantLive.notifier,
+        builder: (context, live, _) => _content(context, live),
+      );
+
+  Widget _content(BuildContext context, Map<String, bool> live) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -7149,17 +8263,25 @@ class _MerchantListSectionState extends State<_MerchantListSection> {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _toggleButton(Icons.view_agenda_outlined,
-                      'Ver con fotos grandes', !compact, false),
-                  _toggleButton(Icons.view_list_rounded, 'Ver lista compacta',
-                      compact, true),
+                  _toggleButton(
+                    Icons.view_agenda_outlined,
+                    'Ver con fotos grandes',
+                    !compact,
+                    false,
+                  ),
+                  _toggleButton(
+                    Icons.view_list_rounded,
+                    'Ver lista compacta',
+                    compact,
+                    true,
+                  ),
                 ],
               ),
             ),
           ],
         ),
         const SizedBox(height: 10),
-        ...widget.merchants.map(
+        ...marketClosedLast(widget.merchants, live).map(
           (merchant) => Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: compact
@@ -7182,17 +8304,12 @@ class _ProductCard extends StatelessWidget {
   final Map<String, dynamic> product;
   final VoidCallback onTap;
 
-  const _ProductCard({
-    required this.product,
-    required this.onTap,
-  });
+  const _ProductCard({required this.product, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
     final currency = product['currency_code']?.toString() ?? 'CLP';
-    final effective = _dNumber(
-      product['effective_price'] ?? product['price'],
-    );
+    final effective = _dNumber(product['effective_price'] ?? product['price']);
     final regular = _dNumber(product['price']);
     final discount = _dNumber(product['discount_percent']).round();
 
@@ -7245,10 +8362,7 @@ class _ProductCard extends StatelessWidget {
                   const SizedBox(height: 4),
                   Text(
                     product['merchant_name']?.toString() ?? '',
-                    style: TextStyle(
-                      color: _dMutedText(context),
-                      fontSize: 10,
-                    ),
+                    style: TextStyle(color: _dMutedText(context), fontSize: 10),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -7281,10 +8395,7 @@ class _MerchantProductRow extends StatelessWidget {
   final Map<String, dynamic> product;
   final VoidCallback onTap;
 
-  const _MerchantProductRow({
-    required this.product,
-    required this.onTap,
-  });
+  const _MerchantProductRow({required this.product, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -7408,10 +8519,7 @@ class _MerchantProductRow extends StatelessWidget {
                       decoration: BoxDecoration(
                         color: _dBrand(context),
                         borderRadius: BorderRadius.circular(11),
-                        border: Border.all(
-                          color: _dSurface(context),
-                          width: 2,
-                        ),
+                        border: Border.all(color: _dSurface(context), width: 2),
                       ),
                       child: const Icon(
                         Icons.add_rounded,
@@ -7464,10 +8572,7 @@ class _PreviewReviewCard extends StatelessWidget {
                 ),
               const Spacer(),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 7,
-                  vertical: 3,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
                   color: _dSoftBlue(context),
                   borderRadius: BorderRadius.circular(99),
@@ -7525,9 +8630,7 @@ class _ReviewCard extends StatelessWidget {
               children: [
                 for (var i = 0; i < 5; i++)
                   Icon(
-                    i < rating
-                        ? Icons.star_rounded
-                        : Icons.star_border_rounded,
+                    i < rating ? Icons.star_rounded : Icons.star_border_rounded,
                     color: const Color(0xFFFFB020),
                     size: 17,
                   ),
@@ -7556,10 +8659,7 @@ class _CartQtyButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
 
-  const _CartQtyButton({
-    required this.icon,
-    required this.onTap,
-  });
+  const _CartQtyButton({required this.icon, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -7569,11 +8669,7 @@ class _CartQtyButton extends StatelessWidget {
       child: SizedBox(
         width: 30,
         height: 28,
-        child: Icon(
-          icon,
-          size: 17,
-          color: _dText(context),
-        ),
+        child: Icon(icon, size: 17, color: _dText(context)),
       ),
     );
   }
@@ -7663,11 +8759,7 @@ class _PaymentChoiceCard extends StatelessWidget {
                 ),
               ),
               if (selected)
-                const Icon(
-                  Icons.check_circle_rounded,
-                  color: _dBlue,
-                  size: 17,
-                ),
+                const Icon(Icons.check_circle_rounded, color: _dBlue, size: 17),
             ],
           ),
         ),
@@ -7761,19 +8853,12 @@ class _CheckoutMiniMap extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(
-              Icons.map_outlined,
-              color: _dBlue,
-              size: 26,
-            ),
+            const Icon(Icons.map_outlined, color: _dBlue, size: 26),
             const SizedBox(height: 5),
             Text(
               'El mapa aparecerá al confirmar la ubicación',
               textAlign: TextAlign.center,
-              style: TextStyle(
-                color: _dMutedText(context),
-                fontSize: 10,
-              ),
+              style: TextStyle(color: _dMutedText(context), fontSize: 10),
             ),
           ],
         ),
@@ -7795,12 +8880,12 @@ class _CheckoutMiniMap extends StatelessWidget {
     final zoom = km > 20
         ? 9.5
         : km > 10
-            ? 10.5
-            : km > 5
-                ? 11.5
-                : km > 2
-                    ? 12.5
-                    : 13.5;
+        ? 10.5
+        : km > 5
+        ? 11.5
+        : km > 2
+        ? 12.5
+        : 13.5;
 
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
@@ -7819,11 +8904,7 @@ class _CheckoutMiniMap extends StatelessWidget {
             const ExpressMapAttribution(),
             PolylineLayer(
               polylines: [
-                Polyline(
-                  points: [store, user],
-                  color: _dBlue,
-                  strokeWidth: 3,
-                ),
+                Polyline(points: [store, user], color: _dBlue, strokeWidth: 3),
               ],
             ),
             MarkerLayer(
@@ -7838,10 +8919,7 @@ class _CheckoutMiniMap extends StatelessWidget {
                       shape: BoxShape.circle,
                       border: Border.all(color: _dBlue, width: 2),
                       boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x26000000),
-                          blurRadius: 5,
-                        ),
+                        BoxShadow(color: Color(0x26000000), blurRadius: 5),
                       ],
                     ),
                     child: const Icon(
@@ -7861,10 +8939,7 @@ class _CheckoutMiniMap extends StatelessWidget {
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white, width: 2),
                       boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x26000000),
-                          blurRadius: 5,
-                        ),
+                        BoxShadow(color: Color(0x26000000), blurRadius: 5),
                       ],
                     ),
                     child: const Icon(
@@ -7921,10 +8996,7 @@ class _DeliveryQuickDrawer extends StatelessWidget {
                       color: _dBlue,
                       borderRadius: BorderRadius.circular(13),
                     ),
-                    child: const Icon(
-                      Icons.bolt_rounded,
-                      color: Colors.white,
-                    ),
+                    child: const Icon(Icons.bolt_rounded, color: Colors.white),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
@@ -7968,12 +9040,12 @@ class _DeliveryQuickDrawer extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               if (!kIsWeb || ExpressRuntimeChannel.webDriverModeAllowed)
-              _QuickDrawerTile(
-                icon: Icons.delivery_dining_rounded,
-                title: 'Conductor',
-                subtitle: 'Cambiar al modo conductor',
-                onTap: () => _closeThen(context, onDriver),
-              ),
+                _QuickDrawerTile(
+                  icon: Icons.delivery_dining_rounded,
+                  title: 'Conductor',
+                  subtitle: 'Cambiar al modo conductor',
+                  onTap: () => _closeThen(context, onDriver),
+                ),
               const SizedBox(height: 8),
               if (onServices != null) ...[
                 const Divider(height: 18),
@@ -8130,10 +9202,15 @@ class _NetworkHero extends StatelessWidget {
   final IconData icon;
   final double height;
 
+  /// false (por defecto): la foto llena todo el recuadro (BoxFit.cover, sin
+  /// padding ni fondo). true: foto completa y centrada (solo si se pide).
+  final bool contain;
+
   const _NetworkHero({
     required this.url,
     required this.icon,
     required this.height,
+    this.contain = false,
   });
 
   @override
@@ -8148,18 +9225,139 @@ class _NetworkHero extends StatelessWidget {
         child: Icon(icon, color: _dBlue, size: 42),
       );
     }
+    Widget errorBox(BuildContext _) => Container(
+      color: _dSoftBlue(context),
+      alignment: Alignment.center,
+      child: Icon(icon, color: _dBlue, size: 42),
+    );
+    if (!contain) {
+      return SizedBox(
+        height: height,
+        width: double.infinity,
+        child: Image.network(
+          value,
+          fit: BoxFit.cover,
+          errorBuilder: (c, __, ___) => errorBox(c),
+        ),
+      );
+    }
     return SizedBox(
       height: height,
       width: double.infinity,
-      child: Image.network(
-        value,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => Container(
-          color: _dSoftBlue(context),
-          alignment: Alignment.center,
-          child: Icon(icon, color: _dBlue, size: 42),
+      child: ColoredBox(
+        color: _dSurfaceAlt(context),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Image.network(
+            value,
+            fit: BoxFit.contain,
+            alignment: Alignment.center,
+            errorBuilder: (c, __, ___) => errorBox(c),
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// Cabecera/imagen de un local: portada (`cover_image_url`) con cover; si no
+/// hay portada, con [logoFallback] el logo entero (contain) sobre blanco y,
+/// si no, un fondo neutro del tema.
+class _MerchantCoverHero extends StatelessWidget {
+  final Map<String, dynamic> merchant;
+  final double height;
+  final bool logoFallback;
+
+  const _MerchantCoverHero({
+    required this.merchant,
+    required this.height,
+    this.logoFallback = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final cover = merchant['cover_image_url']?.toString().trim() ?? '';
+    final logo = merchant['image_url']?.toString().trim() ?? '';
+    if (cover.isNotEmpty) {
+      return _NetworkHero(
+        url: cover,
+        icon: Icons.storefront_rounded,
+        height: height,
+        contain: false,
+      );
+    }
+    if (logoFallback && logo.isNotEmpty) {
+      return Container(
+        height: height,
+        width: double.infinity,
+        color: Colors.white,
+        padding: const EdgeInsets.all(10),
+        child: Image.network(
+          logo,
+          fit: BoxFit.contain,
+          errorBuilder: (_, __, ___) =>
+              Icon(Icons.storefront_rounded, color: _dBlue, size: 42),
+        ),
+      );
+    }
+    return Container(
+      height: height,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [_dSoftBlue(context), _dSurfaceAlt(context)],
+        ),
+      ),
+      alignment: Alignment.center,
+      child: Icon(Icons.storefront_rounded, color: _dBlue, size: 42),
+    );
+  }
+}
+
+/// Logo del local en recuadro blanco con esquinas redondeadas (contain).
+class _MerchantLogoBox extends StatelessWidget {
+  final String? url;
+  final double size;
+  final double radius;
+
+  const _MerchantLogoBox({this.url, this.size = 80, this.radius = 18});
+
+  @override
+  Widget build(BuildContext context) {
+    final value = url?.trim() ?? '';
+    final fallback = Icon(
+      Icons.storefront_rounded,
+      color: _dBlue,
+      size: size * 0.45,
+    );
+    return Container(
+      width: size,
+      height: size,
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: _dBorderColor(context)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1F000000),
+            blurRadius: 10,
+            offset: Offset(0, 3),
+          ),
+        ],
+      ),
+      child: value.isEmpty
+          ? fallback
+          : ClipRRect(
+              borderRadius: BorderRadius.circular(radius * 0.6),
+              child: Image.network(
+                value,
+                fit: BoxFit.contain,
+                errorBuilder: (_, __, ___) => fallback,
+              ),
+            ),
     );
   }
 }
@@ -8180,9 +9378,7 @@ class _MiniPill extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: highlighted
-            ? _dSoftBlue(context)
-            : _dSurfaceAlt(context),
+        color: highlighted ? _dSoftBlue(context) : _dSurfaceAlt(context),
         borderRadius: BorderRadius.circular(99),
       ),
       child: Row(
@@ -8212,10 +9408,7 @@ class _TinyTag extends StatelessWidget {
   final String label;
   final bool highlighted;
 
-  const _TinyTag({
-    required this.label,
-    this.highlighted = false,
-  });
+  const _TinyTag({required this.label, this.highlighted = false});
 
   @override
   Widget build(BuildContext context) {
@@ -8241,10 +9434,7 @@ class _SectionTitle extends StatelessWidget {
   final String title;
   final String? subtitle;
 
-  const _SectionTitle({
-    required this.title,
-    this.subtitle,
-  });
+  const _SectionTitle({required this.title, this.subtitle});
 
   @override
   Widget build(BuildContext context) {
@@ -8342,10 +9532,7 @@ class _Skeleton extends StatelessWidget {
   final double height;
   final double? width;
 
-  const _Skeleton({
-    required this.height,
-    this.width,
-  });
+  const _Skeleton({required this.height, this.width});
 
   @override
   Widget build(BuildContext context) {
@@ -8409,10 +9596,7 @@ class _DeliveryEmpty extends StatelessWidget {
             ),
             if (actionLabel != null && onAction != null) ...[
               const SizedBox(height: 12),
-              FilledButton(
-                onPressed: onAction,
-                child: Text(actionLabel!),
-              ),
+              FilledButton(onPressed: onAction, child: Text(actionLabel!)),
             ],
           ],
         ),
@@ -8425,10 +9609,7 @@ class _DeliveryError extends StatelessWidget {
   final String error;
   final VoidCallback? onRetry;
 
-  const _DeliveryError({
-    required this.error,
-    this.onRetry,
-  });
+  const _DeliveryError({required this.error, this.onRetry});
 
   @override
   Widget build(BuildContext context) {
@@ -8482,7 +9663,7 @@ String _orderStatusLabel(String status) {
     case 'awaiting_payment':
       return 'Esperando pago QR';
     case 'awaiting_merchant':
-      case 'awaiting_transfer':
+    case 'awaiting_transfer':
       return 'Esperando transferencia';
     case 'payment_review':
       return 'Verificando pago';
