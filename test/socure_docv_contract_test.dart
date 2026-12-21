@@ -67,6 +67,7 @@ void main() {
   test('webhook exige token en tiempo constante y re-consulta la evaluacion', () {
     expect(webhook, contains('SOCURE_WEBHOOK_TOKEN'));
     expect(webhook, contains('timingSafeEqual(supplied, expected)'));
+    expect(webhook, contains("request.headers.get('authorization')"));
     expect(webhook, contains("'unauthorized' }, 401"));
     expect(webhook, contains('/api/evaluation/\${encodeURIComponent(evalId)}'));
     expect(webhook, contains("'evaluation_completed'"));
