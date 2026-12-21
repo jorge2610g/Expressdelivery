@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR pendiente) **Maqueta del pasajero: animación de inicio elegida, «Logo que se dibuja».** Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: abre con la animación de inicio** y queda primera en la lista de pantallas. Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: un personaje navideño por servicio y arranque con gorrito y nieve.** Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: Viajes muestra a una persona pidiendo y el vehículo cambia según los servicios activos** (hoy, solo moto). Solo diseño. Sin interruptor.

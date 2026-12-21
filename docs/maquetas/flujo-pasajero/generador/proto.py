@@ -548,7 +548,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 class Component extends DCLogic {{
   constructor(props) {{
     super(props);
-    this.state = {{ ...this.fresh(), ln: 3, lnN: 3 }};
+    this.state = {{ ...this.fresh(), ln: 2, lnN: 2 }};
   }}
   // al abrir la maqueta se ve la animación de inicio, como en la app
   componentDidMount() {{ this.lnT = setTimeout(() => this.setState({{ ln: 0 }}), 2500); }}
@@ -1046,7 +1046,7 @@ class Component extends DCLogic {{
     }});
     for (const k of Object.keys(jumps)) {{
       const on = current === k;
-      v['jump_' + k] = k === 'open' ? () => {{ this.setState(jumps.home); lnPlay(st.lnPick || 3); }} : () => set(jumps[k]);
+      v['jump_' + k] = k === 'open' ? () => {{ this.setState(jumps.home); lnPlay(st.lnPick || 2); }} : () => set(jumps[k]);
       v['stepStyle_' + k] = 'min-height: 34px; border: none; border-radius: 10px; text-align: left; padding: 0 12px; font-size: 14px; cursor: pointer; font-weight: ' + (on ? '800' : '500') + '; color: ' + (on ? '{BLUE}' : '#111827') + '; background: ' + (on ? '#E6EEFC' : 'transparent');
     }}
     return v;
