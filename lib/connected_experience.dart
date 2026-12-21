@@ -1021,6 +1021,10 @@ class _CustomerShellState extends State<_CustomerShell> {
   // Barra de servicios (interruptor por alcance `passenger_service_bar_enabled`).
   // null = todavía no se sabe: todo se comporta como siempre.
   bool? serviceBarOn;
+
+  /// Barra en uso con un solo servicio activo: accesos Inicio/Historial/
+  /// Billetera/Perfil en lugar de la barra de servicios.
+  bool barSingleService = false;
   String marketCategoryKey = 'restaurants';
   String? serviceBarInitial;
 
@@ -1147,6 +1151,7 @@ class _CustomerShellState extends State<_CustomerShell> {
         passengerServiceBarState(
       modules,
       marketModules: passengerMarketModulesOf(data),
+      order: passengerServiceBarOrderOf(data),
     );
     return state.initial == null ? null : modules;
   }
@@ -1562,7 +1567,7 @@ class _CustomerShellState extends State<_CustomerShell> {
         initialCategoryKey: inBar ? marketCategoryKey : null,
         embeddedInServiceBar: inBar,
         sharedCart: inBar ? _marketCart : null,
-        trailingAction: inBar && !passengerTripNavigationLocked
+        trailingAction: inBar && !barSingleService && !passengerTripNavigationLocked
             ? PassengerAccountButton(onPressed: _openProfile)
             : null,
         latitude: passengerLandingLatitude,
@@ -1642,6 +1647,7 @@ class _CustomerShellState extends State<_CustomerShell> {
           : replayTrip['destination_address']?.toString(),
       initialServiceType: module == 'delivery' ? 'delivery' : 'ride',
       topRightAction: serviceBarOn == true &&
+              !barSingleService &&
               !passengerTripNavigationLocked &&
               !passengerFlowActive
           ? PassengerAccountButton(onPressed: _openProfile)
@@ -1889,10 +1895,13 @@ class _CustomerShellState extends State<_CustomerShell> {
         final barZoneKey = zone['id']?.toString();
         final barModules = _barModulesOf(data, barZoneKey);
         if (barModules != null) {
-          final initialKey = passengerServiceBarState(
+          final barState = passengerServiceBarState(
             barModules,
             marketModules: passengerMarketModulesOf(data),
-          ).initial!;
+            order: passengerServiceBarOrderOf(data),
+          );
+          final initialKey = barState.initial!;
+          barSingleService = barState.visible.length == 1;
           serviceBarInitial = initialKey;
           final target = passengerServiceBarModule(initialKey);
           if (target != 'market') _lastMapModule = target;
@@ -2020,22 +2029,31 @@ class _CustomerShellState extends State<_CustomerShell> {
                 passengerFlowActive &&
                 selectedHomeModule != 'market');
 
-        final barSoon = useBar
+        final barState = useBar
             ? passengerServiceBarState(
                 barModules,
                 marketModules: passengerMarketModulesOf(landingData),
-              ).soon
-            : const <String>{};
+                order: passengerServiceBarOrderOf(landingData),
+              )
+            : null;
+        final barSoon = barState?.soon ?? const <String>{};
+        // Con un solo servicio activo en la zona, la barra de servicios se
+        // cambia por los accesos Inicio / Historial / Billetera / Perfil.
+        final singleService = barState != null && barState.visible.length == 1;
+        if (barSingleService != singleService) barSingleService = singleService;
 
         Widget? bottom;
         if (useBar) {
-          bottom = barVisible
-              ? PassengerServiceBar(
-                  selectedKey: _currentServiceKey(),
-                  soon: barSoon,
-                  onSelect: (key) => _selectServiceBarKey(key, zoneKey, barSoon),
-                )
-              : null;
+          bottom = !barVisible
+              ? null
+              : singleService
+                  ? _classicNavigationBar(walletLabel: 'Billetera')
+                  : PassengerServiceBar(
+                      selectedKey: _currentServiceKey(),
+                      keys: barState!.visible,
+                      onSelect: (key) =>
+                          _selectServiceBarKey(key, zoneKey, barSoon),
+                    );
         } else if (serviceBarOn == null ||
             (serviceBarOn == true && landingData == null)) {
           // Con la barra encendida, o sin saber aún si lo está (valor en
@@ -2091,7 +2109,7 @@ class _CustomerShellState extends State<_CustomerShell> {
     );
   }
 
-  Widget _classicNavigationBar() {
+  Widget _classicNavigationBar({String walletLabel = 'Pagos'}) {
     return NavigationBar(
       height: 72,
       labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
@@ -2100,29 +2118,34 @@ class _CustomerShellState extends State<_CustomerShell> {
         if (passengerTripNavigationLocked) return;
         setState(() {
           if (value == 0 && index == 0) {
-            selectedHomeModule = null;
+            if (barSingleService) {
+              // Un solo servicio: Inicio vuelve al inicio de ese servicio.
+              passengerHomeEpoch++;
+            } else {
+              selectedHomeModule = null;
+            }
             passengerFlowActive = false;
           }
           index = value;
         });
       },
-      destinations: const [
-        NavigationDestination(
+      destinations: [
+        const NavigationDestination(
           icon: Icon(Icons.home_outlined),
           selectedIcon: Icon(Icons.home_rounded),
           label: 'Inicio',
         ),
-        NavigationDestination(
+        const NavigationDestination(
           icon: Icon(Icons.receipt_long_outlined),
           selectedIcon: Icon(Icons.receipt_long_rounded),
           label: 'Historial',
         ),
         NavigationDestination(
-          icon: Icon(Icons.account_balance_wallet_outlined),
-          selectedIcon: Icon(Icons.account_balance_wallet_rounded),
-          label: 'Pagos',
+          icon: const Icon(Icons.account_balance_wallet_outlined),
+          selectedIcon: const Icon(Icons.account_balance_wallet_rounded),
+          label: walletLabel,
         ),
-        NavigationDestination(
+        const NavigationDestination(
           icon: Icon(Icons.person_outline_rounded),
           selectedIcon: Icon(Icons.person_rounded),
           label: 'Perfil',

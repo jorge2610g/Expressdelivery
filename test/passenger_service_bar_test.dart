@@ -71,6 +71,46 @@ void main() {
       expect(passengerServiceBarState([]).initial, isNull);
     });
 
+    test('visible respeta el orden del panel y omite Muy pronto', () {
+      final s = passengerServiceBarState(
+        [_m('ride'), _m('delivery', soon: true), _m('market')],
+        marketModules: {'restaurants': 'active', 'markets': 'active'},
+        order: ['markets', 'ride', 'delivery', 'restaurants'],
+      );
+      expect(s.visible, ['markets', 'ride', 'restaurants']);
+      expect(s.initial, 'markets');
+      expect(s.soon, {'delivery'});
+    });
+
+    test('un solo servicio activo: visible de largo 1', () {
+      final s = passengerServiceBarState([_m('ride')]);
+      expect(s.visible, ['ride']);
+      expect(s.initial, 'ride');
+    });
+
+    test('sin orden: visible en el orden normal', () {
+      final s = passengerServiceBarState(
+        [_m('ride'), _m('delivery'), _m('market')],
+      );
+      expect(s.visible, ['ride', 'restaurants', 'delivery', 'markets']);
+    });
+
+    test('passengerServiceBarOrderOf normaliza el orden', () {
+      const normal = ['ride', 'restaurants', 'delivery', 'markets'];
+      expect(passengerServiceBarOrderOf(null), normal);
+      expect(passengerServiceBarOrderOf({'landing': {}}), normal);
+      expect(passengerServiceBarOrderOf({'landing': {'service_bar_order': 'x'}}),
+          normal);
+      expect(
+        passengerServiceBarOrderOf({
+          'landing': {
+            'service_bar_order': ['delivery', 'zzz', 'delivery', 'ride']
+          }
+        }),
+        ['delivery', 'ride', 'restaurants', 'markets'],
+      );
+    });
+
     test('passengerMarketModulesOf lee landing.market_modules', () {
       expect(passengerMarketModulesOf(null), isNull);
       expect(passengerMarketModulesOf({'landing': {}}), isNull);
@@ -100,6 +140,25 @@ void main() {
       ));
       return selected;
     }
+
+    testWidgets('solo dibuja las claves visibles, en orden', (t) async {
+      await t.pumpWidget(MaterialApp(
+        home: Scaffold(
+          bottomNavigationBar: PassengerServiceBar(
+            selectedKey: 'delivery',
+            keys: const ['delivery', 'ride'],
+            onSelect: (_) {},
+          ),
+        ),
+      ));
+      expect(find.text('Envíos'), findsOneWidget);
+      expect(find.text('Viajes'), findsOneWidget);
+      expect(find.text('Restaurante'), findsNothing);
+      expect(find.text('Supermercado'), findsNothing);
+      expect(find.text('Muy pronto'), findsNothing);
+      expect(t.getTopLeft(find.text('Envíos')).dx,
+          lessThan(t.getTopLeft(find.text('Viajes')).dx));
+    });
 
     testWidgets('muestra las 4 etiquetas, tachado y Muy pronto', (t) async {
       await pump(t);
