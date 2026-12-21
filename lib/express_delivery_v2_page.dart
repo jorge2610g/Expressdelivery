@@ -205,8 +205,13 @@ class ExpressDeliveryV2Page extends StatefulWidget {
   /// servicios. Null = la página usa el suyo.
   final SharedMarketCart? sharedCart;
 
+  /// Campana de Avisos que se muestra en la portada (Restaurante / Súper).
+  /// Null = la campana de siempre de esta pantalla.
+  final Widget? bell;
+
   const ExpressDeliveryV2Page({
     super.key,
+    this.bell,
     this.initialTab = 0,
     this.sharedCart,
     this.restoreOrderId,
@@ -471,154 +476,189 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
           );
         }
 
+        // Portada de Restaurante o Súper: barra y carrito de la maqueta.
+        final isCover = widget.initialCategoryKey != null && tab == 0;
         return Scaffold(
           backgroundColor: _dCanvas(context),
-          appBar: AppBar(
-            backgroundColor: _dSurface(context),
-            surfaceTintColor: _dSurface(context),
-            foregroundColor: _dText(context),
-            titleSpacing: widget.onOpenServices == null ? 16 : 4,
-            automaticallyImplyLeading: false,
-            leading: widget.onOpenServices == null
-                ? null
-                : IconButton(
-                    tooltip: 'Volver al inicio',
-                    onPressed: widget.onOpenServices,
-                    icon: Icon(
-                      Icons.arrow_back_rounded,
-                      color: _dText(context),
-                    ),
-                  ),
-            title: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: loading ? null : () => _pickAddressAndZone(home),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Entregar en',
-                      style: TextStyle(
-                        color: _dMutedText(context),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
+          appBar: isCover
+              ? _coverAppBar(context, home)
+              : AppBar(
+                  backgroundColor: _dSurface(context),
+                  surfaceTintColor: _dSurface(context),
+                  foregroundColor: _dText(context),
+                  titleSpacing: widget.onOpenServices == null ? 16 : 4,
+                  automaticallyImplyLeading: false,
+                  leading: widget.onOpenServices == null
+                      ? null
+                      : IconButton(
+                          tooltip: 'Volver al inicio',
+                          onPressed: widget.onOpenServices,
+                          icon: Icon(
+                            Icons.arrow_back_rounded,
+                            color: _dText(context),
+                          ),
+                        ),
+                  title: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: loading ? null : () => _pickAddressAndZone(home),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 4,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Entregar en',
+                            style: TextStyle(
+                              color: _dMutedText(context),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.location_on_rounded,
+                                size: 16,
+                                color: _dBrand(context),
+                              ),
+                              const SizedBox(width: 3),
+                              Flexible(
+                                child: Text(
+                                  selectedAddress['label']?.toString() ??
+                                      selectedAddress['address']?.toString() ??
+                                      zone['city']?.toString() ??
+                                      'Seleccionar dirección',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: _dText(context),
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                              Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 18,
+                                color: _dMutedText(context),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
+                  ),
+                  actions: [
+                    if (widget.trailingAction != null) ...[
+                      widget.trailingAction!,
+                      const SizedBox(width: 4),
+                    ],
+                    Stack(
                       children: [
-                        Icon(
-                          Icons.location_on_rounded,
-                          size: 16,
-                          color: _dBrand(context),
+                        IconButton(
+                          tooltip: 'Notificaciones',
+                          onPressed: () => _openNotifications(home),
+                          icon: Icon(
+                            Icons.notifications_none_rounded,
+                            color: _dText(context),
+                          ),
                         ),
-                        const SizedBox(width: 3),
-                        Flexible(
-                          child: Text(
-                            selectedAddress['label']?.toString() ??
-                                selectedAddress['address']?.toString() ??
-                                zone['city']?.toString() ??
-                                'Seleccionar dirección',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: _dText(context),
-                              fontSize: 15,
-                              fontWeight: FontWeight.w900,
+                        if (_dNumber(home['unread_notifications']) > 0)
+                          Positioned(
+                            right: 8,
+                            top: 8,
+                            child: Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                color: PassengerPalette.red,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    Stack(
+                      children: [
+                        IconButton(
+                          tooltip: 'Carrito',
+                          onPressed: cart.isEmpty
+                              ? null
+                              : () => _openCart(home),
+                          icon: Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: _dSoftBlue(context),
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: Icon(
+                              Icons.shopping_bag_rounded,
+                              color: cart.isEmpty
+                                  ? _dMutedText(context)
+                                  : _dBlue,
+                              size: 20,
                             ),
                           ),
                         ),
-                        Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          size: 18,
-                          color: _dMutedText(context),
-                        ),
+                        if (cartCount > 0)
+                          Positioned(
+                            right: 5,
+                            top: 5,
+                            child: Container(
+                              constraints: const BoxConstraints(minWidth: 18),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _dBlue,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                cartCount.toString(),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ],
                 ),
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: loading
+                    ? const _DeliveryHomeSkeleton()
+                    : _bodyForTab(home),
               ),
-            ),
-            actions: [
-              if (widget.trailingAction != null) ...[
-                widget.trailingAction!,
-                const SizedBox(width: 4),
-              ],
-              Stack(
-                children: [
-                  IconButton(
-                    tooltip: 'Notificaciones',
-                    onPressed: () => _openNotifications(home),
-                    icon: Icon(
-                      Icons.notifications_none_rounded,
-                      color: _dText(context),
-                    ),
+              if (isCover && cart.isNotEmpty)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: widget.embeddedInServiceBar
+                      ? passengerBarClearance - 4
+                      : 16,
+                  child: _CoverCartBar(
+                    count: cartCount,
+                    total: cart.fold<double>(0, (t, i) => t + i.total),
+                    currency:
+                        cart.first.product['currency_code']?.toString() ??
+                        'CLP',
+                    onTap: () => _openCart(home),
                   ),
-                  if (_dNumber(home['unread_notifications']) > 0)
-                    Positioned(
-                      right: 8,
-                      top: 8,
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: PassengerPalette.red,
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              Stack(
-                children: [
-                  IconButton(
-                    tooltip: 'Carrito',
-                    onPressed: cart.isEmpty ? null : () => _openCart(home),
-                    icon: Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: _dSoftBlue(context),
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: Icon(
-                        Icons.shopping_bag_rounded,
-                        color: cart.isEmpty ? _dMutedText(context) : _dBlue,
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                  if (cartCount > 0)
-                    Positioned(
-                      right: 5,
-                      top: 5,
-                      child: Container(
-                        constraints: const BoxConstraints(minWidth: 18),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _dBlue,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          cartCount.toString(),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+                ),
             ],
           ),
-          body: loading ? const _DeliveryHomeSkeleton() : _bodyForTab(home),
           bottomNavigationBar: widget.embeddedInServiceBar
               ? null
               : NavigationBarTheme(
@@ -692,6 +732,73 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
                 ),
         );
       },
+    );
+  }
+
+  /// Barra de la portada: volver, título, campana de Avisos y carrito
+  /// (siempre a la vista, con su contador).
+  PreferredSizeWidget _coverAppBar(
+    BuildContext context,
+    Map<String, dynamic> home,
+  ) {
+    final isMarket = widget.initialCategoryKey == 'markets';
+    final unread = _dNumber(home['unread_notifications']).round();
+    return AppBar(
+      backgroundColor: _dCanvas(context),
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: _dText(context),
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      automaticallyImplyLeading: false,
+      titleSpacing: widget.onOpenServices == null ? 16 : 0,
+      leading: widget.onOpenServices == null
+          ? null
+          : IconButton(
+              tooltip: 'Volver al inicio',
+              onPressed: widget.onOpenServices,
+              icon: Icon(Icons.arrow_back_rounded, color: _dText(context)),
+            ),
+      title: Text(
+        isMarket ? 'Súper' : 'Restaurante',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          color: _dText(context),
+          fontSize: 20,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+      actions: [
+        if (widget.trailingAction != null) ...[
+          widget.trailingAction!,
+          const SizedBox(width: 4),
+        ],
+        widget.bell ??
+            IconButton(
+              tooltip: 'Notificaciones',
+              onPressed: () => _openNotifications(home),
+              icon: Badge(
+                isLabelVisible: unread > 0,
+                backgroundColor: PassengerPalette.red,
+                label: Text(unread.toString()),
+                child: Icon(
+                  Icons.notifications_rounded,
+                  color: _dText(context),
+                ),
+              ),
+            ),
+        IconButton(
+          tooltip: 'Carrito',
+          onPressed: cart.isEmpty ? null : () => _openCart(home),
+          icon: Badge(
+            isLabelVisible: cartCount > 0,
+            backgroundColor: PassengerPalette.red,
+            label: Text(cartCount.toString()),
+            child: Icon(Icons.shopping_bag_rounded, color: _dText(context)),
+          ),
+        ),
+        const SizedBox(width: 4),
+      ],
     );
   }
 
@@ -919,7 +1026,10 @@ class _DeliveryHomeTab extends StatelessWidget {
                           restaurantCategory['name']?.toString() ??
                           'Restaurantes',
                       subtitle: merchants.length.toString() + ' locales',
-                      colors: const [PassengerPalette.blue, PassengerPalette.blueDark],
+                      colors: const [
+                        PassengerPalette.blue,
+                        PassengerPalette.blueDark,
+                      ],
                       onTap: () => onCategory(restaurantCategory),
                     ),
                   ),
@@ -931,7 +1041,10 @@ class _DeliveryHomeTab extends StatelessWidget {
                       icon: Icons.shopping_basket_rounded,
                       title: marketCategory['name']?.toString() ?? 'Mercados',
                       subtitle: 'Compras del día',
-                      colors: const [PassengerPalette.green, PassengerPalette.green],
+                      colors: const [
+                        PassengerPalette.green,
+                        PassengerPalette.green,
+                      ],
                       onTap: () => onCategory(marketCategory),
                     ),
                   ),
@@ -2378,7 +2491,12 @@ class _DeliveryCategoryPageV2State extends State<_DeliveryCategoryPageV2> {
               : <String>{};
 
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              12,
+              16,
+              widget.embedded ? passengerBarClearance + 70 : 28,
+            ),
             children: [
               MarketServiceHomeHeader(
                 showSearch:
@@ -3222,6 +3340,60 @@ class _DTheme extends StatelessWidget {
         dividerTheme: DividerThemeData(color: _dBorderColor(context)),
       ),
       child: child,
+    );
+  }
+}
+
+/// Barra flotante «Ver carrito · N · total» de las portadas.
+class _CoverCartBar extends StatelessWidget {
+  final int count;
+  final double total;
+  final String currency;
+  final VoidCallback onTap;
+
+  const _CoverCartBar({
+    required this.count,
+    required this.total,
+    required this.currency,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: PassengerPalette.blue,
+      elevation: 6,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: SizedBox(
+          height: 52,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.shopping_bag_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'Ver carrito · $count · ${_dMoney(total, currency)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -4246,7 +4418,7 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
     await _requote();
   }
 
-  Future<void> _requote() async {
+  Future<void> _requote({bool notifyCoupon = false}) async {
     try {
       final distance = _distanceKm(
         _dNumber(merchant['latitude']) == 0
@@ -4272,6 +4444,18 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
         donation: donation,
       );
       if (mounted) setState(() => quote = value);
+      // Aviso de cupón que no sirve (solo al tocar «Aplicar»).
+      if (notifyCoupon && mounted && coupon.text.trim().isNotEmpty) {
+        final info = value['coupon'];
+        if (info is Map && info['valid'] != true) {
+          final reason = info['reason']?.toString().trim() ?? '';
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(reason.isEmpty ? 'Cupón no válido.' : reason),
+            ),
+          );
+        }
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -4463,7 +4647,9 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
                       : Text(
                           closed
                               ? kMarketClosedButton
-                              : (_willPayWithQr ? 'Pagar con QR · ' : 'Confirmar · ') +
+                              : (_willPayWithQr
+                                        ? 'Pagar con QR · '
+                                        : 'Confirmar · ') +
                                     _dMoney(quote?['total_amount'], currency),
                           style: const TextStyle(fontWeight: FontWeight.w900),
                         ),
@@ -4662,7 +4848,7 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
                 ),
                 const SizedBox(width: 7),
                 FilledButton.tonal(
-                  onPressed: _requote,
+                  onPressed: () => _requote(notifyCoupon: true),
                   child: const Text('Aplicar'),
                 ),
               ],
