@@ -134,7 +134,7 @@ En la app hoy: `PassengerMapHome` y `_PassengerInitialPanel` (`lib/video_style_h
      - nombre (15 px, peso 600) y dirección (13 px, `#4B5563`, una línea con «…»);
      - flecha › a la derecha.
      - Ejemplo: Casa · Bolívar 471, Iquique / Trabajo · Av. Arturo Prat 1050 / Mall Zofri. Al tocar, va directo a 4 «Tu ruta y pedir» con ese destino.
-  4. **«Servicios»** (18 px, peso 800): cuadrícula de 4 recuadros `#F1F3F6`, 84 px de alto, radio 16, ícono azul de 30 px arriba y nombre de 12 px abajo.
+  4. **«Servicios»** (18 px, peso 800): cuadrícula de 2 columnas (separación 10). Cada una: dibujo 3D de 84 px de alto que sobresale de una base `#F1F3F6` de 62 px (radio 26) y nombre de 15 px centrado abajo. Dibujos navideños y versión para el resto del año (`01-inicio`, `01c-inicio-sin-navidad`; ver 4.24).
      - Viajes: abre 2 «Fija tu destino».
      - Envíos: abre 2 en modo envío (4.17).
      - Restaurante y Súper: cada uno abre su propia portada (4.16). **No se fusionan** (decisión del propietario, 2026-12-21).
@@ -787,6 +787,19 @@ En la app: `_logout` (`lib/mobile_main.dart`) y `ExpressAuthPage` (`lib/auth_ent
 
 Los mensajes que empiezan con «(Maqueta)» y los botones «Simular» no pasan a la app.
 
+### 4.24 Dibujos de categorías, arranque e ícono navideño (capturas `01`, `01c`, `30` y `30a`)
+
+Fuente: `generador/arranque.py`, `generador/ilustraciones/` (modelos 3D) y `generador/img/cat_*.webp`.
+
+1. **Dibujos.** Son propios, inspirados en el estilo que mandó el propietario; no se copian los de la otra app. Hay dos juegos: Navidad (reno, gorro y luces) y resto del año (los mismos objetos sin adornos). Pesan entre 11 y 33 KB cada uno.
+2. **Arranque** (`30-arranque`, cuadros en `30a-arranque-cuadros`). Seis animaciones y la de hoy (`lib/express_splash.dart`). Todas se hacen con Flutter, sin paquetes nuevos: `AnimationController` más `ScaleTransition`, `ClipPath` y `CustomPainter`. La lista «Arranque de la app» y los botones «Ver otra» y «Repetir» son solo de la maqueta.
+   - Recomendada: **Círculo que se abre**. El cuadro azul del logo crece, llena la pantalla y se abre sobre Inicio o Entrar. Dura unos 2 segundos (hoy, cerca de 1).
+   - Si la app sigue cargando, se queda en el azul con el logo y se abre al terminar; nunca muestra un Inicio vacío.
+   - Con «reducir movimiento» activado en el teléfono, solo se desvanece.
+3. **Ícono navideño** (`docs/maquetas/icono-navidad/`): opciones A (gorrito), B (gorrito y bolitas) y C (nieve), en PNG de 512 × 512. No reemplazan a `assets/branding/express_app_icon.png` hasta que el propietario elija.
+   - El ícono del teléfono solo cambia con una versión nueva de la app, y hace falta otra para quitarlo. El de la ficha de Play se sube aparte en Play Console.
+   - Hoy `flutter_launcher_icons` genera solo el ícono clásico, sin capas adaptables; al implementar hay que agregar fondo y primer plano para que llene bien los íconos redondos (imprescindible en la opción C).
+
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
 - **D1 – Letra.** La maqueta usa Inter en el inicio y el mapa, y Roboto en el resto; la app usa la letra del sistema. ¿Se agrega Inter o todo queda con la del sistema?
@@ -809,6 +822,7 @@ Los mensajes que empiezan con «(Maqueta)» y los botones «Simular» no pasan a
 - **D17 – Editar perfil.** Resuelto (propietario, 2026-12-21): errores dentro de la ventana, «Perfil actualizado», guardar el nombre aunque se cierre la verificación, y foto del pasajero solo con la cámara y con verificación de persona real, sin comparar (4.21).
 - **D18 – Métodos de pago.** Resuelto (propietario, 2026-12-21): saldo en Billetera Express, botón «Reintentar» y sin la etiqueta «Preferido / Seleccionar» (4.15).
 - **D19 – Cuenta.** (a) ¿Preguntar antes de cerrar sesión (sugerido)? (b) Iquique: ¿activar un servicio para conductores o cerrar el registro ahí hasta que lo haya (hoy se quedan trabados en el paso 1)?
+- **D20 – Navidad y arranque.** (a) ¿Qué animación de arranque? (b) ¿Qué ícono: A, B o C? (c) ¿Desde y hasta qué fecha se ven los dibujos navideños?
 
 ## 6. Lista de verificación final (todas deben quedar ✅)
 
