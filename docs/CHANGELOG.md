@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR pendiente) **Maqueta del pasajero: mejoras en Editar perfil y foto del pasajero.** Los errores salen dentro de la ventana, se avisa al guardar, el nombre se guarda aunque el número quede sin verificar y el pasajero puede tomarse su foto. Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: Editar perfil y verificación por WhatsApp**, copiados como están hoy en la app, con sus errores y el chip «WhatsApp sin verificar»; inventario en `ESPECIFICACION.md` 4.21. Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: notificaciones de viajes y pedidos terminados abren el Historial.** Completado, entregado o cancelado abre ese mismo viaje o pedido; lo que solo sirve durante el viaje abre el viaje activo o Inicio. Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: Avisos solo para promociones y comunicados.** Las notificaciones de viajes y pedidos no se guardan en Avisos: llevan al viaje o pedido activo, al pedido entregado o a Inicio. Solo diseño. Sin interruptor.
