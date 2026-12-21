@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:share_plus/share_plus.dart';
 
 import 'driver_payment_qr.dart';
+import 'trip_qr_image_saver.dart';
 
 const _qrBlue = Color(0xFF2E6BFF);
 const _qrInk = Color(0xFF101828);
@@ -21,28 +22,25 @@ const _qrMuted = Color(0xFF667085);
   return (ext: 'webp', mime: 'image/webp');
 }
 
-/// Guarda o comparte la imagen del QR con el menú del sistema (galería,
-/// archivos, WhatsApp...). En la web la descarga el navegador.
+/// Descarga la imagen del QR al teléfono: en Android e iPhone queda en la
+/// galería de fotos; en la web el navegador baja el archivo.
 Future<void> downloadTripPaymentQr(
   BuildContext context,
   Uint8List bytes,
 ) async {
   final type = tripQrFileType(bytes);
-  final name = 'qr_pago_express.${type.ext}';
-  try {
-    await SharePlus.instance.share(
-      ShareParams(
-        files: [XFile.fromData(bytes, mimeType: type.mime, name: name)],
-        fileNameOverrides: [name],
-        subject: 'QR de pago',
+  final name = 'qr_pago_express_${DateTime.now().millisecondsSinceEpoch}.${type.ext}';
+  final saved = await saveTripQrImage(name, bytes);
+  if (!context.mounted) return;
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: Text(
+        saved
+            ? (kIsWeb ? 'QR descargado.' : 'QR guardado en tu galería.')
+            : 'No se pudo guardar el QR. Revisa el permiso de fotos.',
       ),
-    );
-  } catch (_) {
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('No se pudo guardar el QR.')));
-  }
+    ),
+  );
 }
 
 /// Botón redondo «QR de pago» del viaje. Solo aparece si el conductor tiene
