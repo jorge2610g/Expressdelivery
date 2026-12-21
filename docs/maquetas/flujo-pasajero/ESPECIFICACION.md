@@ -63,7 +63,7 @@ Toda la app usa **la misma paleta de la pantalla principal**, de principio a fin
 |---|---|
 | Rojo: cancelar, SOS, error, «No tenía» | `#D92D20` sobre `#FEF2F2`; borde suave `#E8A0A0` |
 | Verde: cupón aplicado, «Tu tarifa», viaje terminado, conductor aceptó, efectivo | `#16A34A` sobre `#ECFDF3` (franja `#DCFCE7`, borde `#B5E1C8`) |
-| Niveles de demanda | Los 6 colores de la tabla de 4.5.6 |
+| Niveles de demanda | Los 6 colores de la tabla de 4.4.6 |
 | Tiempo por acabar en una oferta | Naranja `#F79009` |
 | Estrellas | `#F59E0B` |
 | Mapa | Colores propios del mapa real |
@@ -94,14 +94,14 @@ Toda la app usa **la misma paleta de la pantalla principal**, de principio a fin
 
 ```
 1 Inicio ──(¿A dónde vas? / Viajes / Cerca de ti / Tu próximo viaje es gratis)──▶ 2 Fija tu destino
-1 Inicio ──(lugar guardado Casa/Trabajo/Mall Zofri)──▶ 4 Punto de partida
+1 Inicio ──(lugar guardado Casa/Trabajo/Mall Zofri)──▶ 4 Tu ruta y pedir
 1 Inicio ──(reloj «Ahora»)──▶ hoja «¿Cuándo lo necesitas?» ──(hora ≠ Ahora)──▶ 2 Fija tu destino
 2 Fija tu destino ──(campo de dirección o «Buscar destino»)──▶ 3 Escribir la dirección
-2 Fija tu destino ──(arrastrar el mapa + «Confirmar destino»)──▶ 4 Punto de partida
-3 Escribir la dirección ──(elegir resultado)──▶ 4 Punto de partida
-4 Punto de partida ──(«Confirma el inicio de viaje»)──▶ 5 Tu ruta y pedir
-5 Tu ruta y pedir ──(«Confirmar…», cuándo = Ahora)──▶ 6 Buscando conductor ──▶ 7 Ofertas
-5 Tu ruta y pedir ──(«Confirmar…», cuándo = hora programada)──▶ 12 Viaje programado
+2 Fija tu destino ──(arrastrar el mapa + «Confirmar destino»)──▶ 4 Tu ruta y pedir
+3 Escribir la dirección ──(elegir resultado)──▶ 4 Tu ruta y pedir
+4 Tu ruta y pedir ──(«Confirmar…»)──▶ 5 Punto de partida
+5 Punto de partida ──(«Confirma el inicio de viaje», cuándo = Ahora)──▶ 6 Buscando conductor ──▶ 7 Ofertas
+5 Punto de partida ──(«Confirma el inicio de viaje», cuándo = hora programada)──▶ 12 Viaje programado
 7 Ofertas ──(Aceptar)──▶ 8 Conductor en camino ──▶ 9 Tu conductor llegó ──▶ 10 En viaje ──▶ 11 Llegaste
 12 Viaje programado ──(un conductor acepta)──▶ tarjeta verde ──(llega la hora)──▶ 8 Conductor en camino
 ```
@@ -110,7 +110,9 @@ Pantallas que **salen** del flujo actual:
 
 - el mapa de fondo del inicio: el inicio es blanco y el mapa aparece al tocar «¿A dónde vas?»;
 - escribir primero: la hoja para escribir solo sube si se toca el campo de dirección, «Buscar destino» o la ruta;
-- «Confirma tu viaje»: del punto de partida se pasa directo al precio.
+- «Confirma tu viaje»: del destino se pasa directo al precio.
+
+**Orden (propietario, 2026-12-21): primero el precio, después el punto de partida.** Al elegir el destino se ve 4 «Tu ruta y pedir»; el punto de partida se confirma al final, justo antes de buscar conductor. El pedido se envía al tocar «Confirma el inicio de viaje», no antes.
 
 ## 4. Pantalla por pantalla
 
@@ -129,7 +131,7 @@ En la app hoy: `PassengerMapHome` y `_PassengerInitialPanel` (`lib/video_style_h
      - círculo gris de 38 px con ícono (casa / maletín / reloj para el reciente);
      - nombre (15 px, peso 600) y dirección (13 px, `#4B5563`, una línea con «…»);
      - flecha › a la derecha.
-     - Ejemplo: Casa · Bolívar 471, Iquique / Trabajo · Av. Arturo Prat 1050 / Mall Zofri. Al tocar, va directo a 4 «Punto de partida» con ese destino.
+     - Ejemplo: Casa · Bolívar 471, Iquique / Trabajo · Av. Arturo Prat 1050 / Mall Zofri. Al tocar, va directo a 4 «Tu ruta y pedir» con ese destino.
   4. **«Servicios»** (18 px, peso 800): cuadrícula de 4 recuadros `#F1F3F6`, 84 px de alto, radio 16, ícono azul de 30 px arriba y nombre de 12 px abajo.
      - Viajes: abre 2 «Fija tu destino».
      - Restaurante y Súper: abren el Market actual.
@@ -181,7 +183,7 @@ En la app hoy: `LocationPickerPage` (`lib/location_picker.dart`, título «Fija 
     - Al tocar el campo, abre 3.
   - Botón azul de marca, 56 px de alto, radio 28, 18 px, peso 600:
     - antes de mover el mapa: **«Buscar destino»** o «Buscar dirección», y abre 3;
-    - después de mover: **«Confirmar destino»** o «Confirmar punto de encuentro», y pasa a 4. Si se estaba cambiando el origen, pasa directo a 5.
+    - después de mover: **«Confirmar destino»** o «Confirmar punto de encuentro», y pasa a 4. Si se vino desde 5 para cambiar el origen, vuelve a 5.
 
 ### 4.3 Escribir la dirección (hoja que sube) (captura `03-escribir-direccion`)
 
@@ -201,39 +203,10 @@ En la app hoy: el buscador de `location_picker.dart` y `_HomeDestinationSearch`.
 - Al elegir un resultado:
   - si ya hay origen y destino, va a 4;
   - si falta uno, pasa el foco al campo que falta;
-  - si se vino desde un viaje en curso, vuelve a ese viaje.
+  - si se vino desde un viaje en curso, vuelve a ese viaje;
+  - si se vino desde 5 y se cambia el origen, vuelve a 5; si se cambia el destino, va a 4, porque cambia el precio.
 
-### 4.4 Punto de partida: puntos fijos de recogida, hasta 200 m (capturas `04` a `04c`)
-
-En la app hoy: `PickupConfirmationPage` (`lib/location_picker.dart`).
-
-**Regla (propietario, 2026-12-21): el punto de partida nunca puede quedar dentro de un edificio.** Solo se puede elegir uno de los puntos fijos sobre la calle.
-
-- Cada cuadra tiene **8 puntos**: sus 4 esquinas y la mitad de cada uno de sus 4 lados. Dos cuadras vecinas comparten los puntos de la calle que las separa.
-- Se muestran como círculos blancos con borde azul, solo los que están a 200 m o menos de tu ubicación (círculo punteado).
-- El marcador queda fijo en el centro y **se arrastra el mapa**. Al soltar, el mapa salta solo al punto más cercano. También se puede tocar un punto. No hay forma de confirmar un lugar que no sea un punto.
-- Al entrar ya viene elegido el punto más cercano a tu ubicación.
-- Si sueltas fuera de los 200 m, salta al punto permitido más cercano y aparece arriba el aviso azul oscuro `#0B3E91`: «Puedes mover el punto hasta 200 m de tu ubicación.»
-- Una línea azul punteada une tu ubicación con el punto.
-- Marcador azul de marca con una etiqueta azul oscuro `#0B3E91`: **«Inicio de viaje · Esquina»** o **«Inicio de viaje · Mitad de cuadra»**. Se oculta mientras arrastras.
-- Botón «volver», que vuelve a 2, y botón «Mi ubicación», que elige otra vez el punto más cercano a ti.
-- Hoja inferior:
-  - Título centrado **«Confirma el punto de partida»** (17 px, peso 700) con una lupa a la derecha, que abre 3 para cambiar el origen. Debajo, «El conductor te espera en la calle» (13 px, gris).
-  - Caja con borde `#E5E7EB` y radio 10:
-    - arriba, el lugar (15 px): «{calle} con {calle}» en una esquina o «{calle}, entre {calle} y {calle}» a mitad de cuadra;
-    - abajo, «Esquina · a N m de ti» o «Mitad de cuadra · a N m de ti» (12 px).
-  - Botón azul de marca de 56 px: **«Confirma el inicio de viaje»**. Lleva a 5.
-
-**Para pasarlo a la app:**
-
-- La app ya tiene un comienzo: `lib/street_corners.dart` (`StreetCorners`) y `_snapPickupToCorner`, que pega el punto a la esquina más cercana. Hoy **no hace nada**, porque depende de `ExpressMapProvider.osmEnabled`, que está en `false`, y aun encendido solo usa esquinas, a 70 m como máximo.
-- **Las calles salen de Mapbox**, el único proveedor de mapas de la app. No usar OpenStreetMap, Overpass, Nominatim ni OSRM: están apagados por orden del propietario y no se encienden para esto. `StreetCorners.around` consulta Overpass, así que esa parte se reemplaza; el cálculo de cruces sirve de base.
-- Los puntos son los cruces y la mitad de cada tramo entre cruces. Antes de programar hay que confirmar en los términos de Mapbox si se pueden guardar en nuestra base de datos o si se calculan en el momento con su mapa.
-- Quedan fuera los pasajes peatonales y las autopistas. En cuadras muy cortas, de menos de unos 60 m, no hace falta el punto del medio.
-- Si no hay puntos cerca (zona sin calles registradas), queda pendiente qué hacer (D11).
-- El servidor debe comprobar que el origen del viaje sea un punto válido, no solo la app.
-
-### 4.5 Tu ruta y pedir (capturas `05-…` a `05i-…`)
+### 4.4 Tu ruta y pedir (capturas `04-…` a `04i-…`)
 
 En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottomPanel`. Precio y oferta: alrededor de las líneas 20094 a 20510. Cupón: `_couponBanner` y `_CouponSheet`. Pago: `_choosePayment`. Demanda: `_DemandMeter`, `_DemandBar` y `_DemandLevelInfo`.
 
@@ -251,13 +224,13 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
      - a la izquierda, el ícono del vehículo del servicio elegido (`two_wheeler`, `directions_car` o `local_taxi`);
      - en el centro, una barra de 48 px con relleno y un botón redondo de 20 px con «$⚡», del color del nivel;
      - a la derecha, el ícono `emoji_people`.
-     - Al tocar, abre la hoja de demanda (4.5.6).
+     - Al tocar, abre la hoja de demanda (4.4.6).
      - Solo se muestra con `dynamic_pricing_enabled`, igual que hoy.
 
 **Tarjeta** (fondo blanco, radio 28 arriba, padding 7/12/12):
 
 1. **Handle** de 36 × 4 px `#D1D5DB` con el texto **«Desliza hacia abajo para ver menos»** (ícono `expand_more`) o **«Desliza hacia arriba para ver más»** (ícono `expand_less`), 11 px, peso 600, `#4B5563`. Al tocarlo o deslizarlo, la tarjeta se abre o se cierra.
-2. **Carrusel de servicios** (captura `05i-varios-servicios`). **Solo aparece si hay 2 o más servicios activos en la zona y la tarjeta está abierta.** Con uno solo, no se muestra.
+2. **Carrusel de servicios** (captura `04i-varios-servicios`). **Solo aparece si hay 2 o más servicios activos en la zona y la tarjeta está abierta.** Con uno solo, no se muestra.
    - Fila horizontal deslizable, con 8 px entre recuadros.
    - Cada recuadro toma **el ancho de su nombre en una sola línea** (mínimo 64 px; 10 px a cada lado), con al menos 52 px de alto y radio 14. Es bajo a propósito, para no tapar el mapa.
    - Dentro, **la ilustración del vehículo arriba (44 px de ancho, el mismo tamaño que en las filas de precio) y el nombre abajo** (11 px, peso 800, centrado, sin cortar).
@@ -288,21 +261,22 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
      - sin cupón: «Disfruta los cupones disponibles», en azul sobre `#E6EEFC`;
      - con cupón y precio fijo elegido: «Cupón aplicado · −$ 1.000» en verde sobre `#ECFDF3` y, al lado, **«Cambiar»** en azul;
      - con cupón y oferta elegida: «Tu cupón se aplica al precio fijo».
-     - Al tocar, abre la hoja de cupones (4.5.3).
+     - Al tocar, abre la hoja de cupones (4.4.3).
    - Solo con la oferta elegida: el texto «{Servicio} · mínimo $ 2.000» (11,5 px, peso 700, gris).
    - Una línea divisoria.
    - **Fila de pago y cuándo**:
-     - a la izquierda, el ícono `payments` verde `#16A34A`, el método («Efectivo») en 15 px peso 800 y una flecha ›; abre la hoja de pago (4.5.4);
-     - a la derecha, el reloj y «Ahora» o «21/12/2026 · 19:30»; abre la hoja de cuándo (4.5.5).
+     - a la izquierda, el ícono `payments` verde `#16A34A`, el método («Efectivo») en 15 px peso 800 y una flecha ›; abre la hoja de pago (4.4.4);
+     - a la derecha, el reloj y «Ahora» o «21/12/2026 · 19:30»; abre la hoja de cuándo (4.4.5).
 6. **Con la tarjeta cerrada**: solo se ve la fila elegida (oferta o precio fijo) y el botón. No se ven el carrusel, los cupones ni la fila de pago.
 7. **Botón principal**: azul, 52 px de alto, radio 26, 16 px, peso 900.
    - Oferta: **«Confirmar · ofreces $ 2.500»**.
    - Precio fijo: **«Confirmar · precio fijo $ 2.500»**.
    - Precio fijo con cupón: **«Confirmar · pagas $ 1.500»**.
+   - Al tocarlo pasa a 5 «Punto de partida». Todavía no se envía el pedido.
    - Con «Ahora», va a 6. Con una hora programada, va a 12.
 8. Al poner un cupón desde la hoja, se elige solo la fila «Precio fijo».
 
-#### 4.5.3 Hoja «Tus cupones» (capturas `05d-cupones`, `05e-cupon-aplicado`)
+#### 4.4.3 Hoja «Tus cupones» (capturas `04d-cupones`, `04e-cupon-aplicado`)
 
 - Fondo oscuro; al tocarlo, se cierra. Hoja con handle.
 - Título «Tus cupones» (20 px, peso 900).
@@ -314,7 +288,7 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
 - Nota al pie: «Solo se usa un cupón por viaje. Los de regalo se cargan en una sola cuenta.»
 - Los cupones y sus reglas son los reales de `_CouponSheet` y `coupon_payment_policy.dart`.
 
-#### 4.5.4 Hoja «Métodos de pago» (captura `05f-metodos-pago`)
+#### 4.4.4 Hoja «Métodos de pago» (captura `04f-metodos-pago`)
 
 - Título «Métodos de pago» (20 px, peso 900) y subtítulo «Elige cómo prefieres pagar tu viaje.»
 - Opciones de 60 px de alto y radio 16, con ícono de color, nombre (15 px, peso 800) y una línea de detalle:
@@ -324,7 +298,7 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
 - La elegida lleva borde azul de 2 px y `check_circle` azul.
 - Al elegir, se cierra. Los métodos disponibles son los reales de `_choosePayment`.
 
-#### 4.5.5 Hoja de cuándo (captura `05g-cuando`)
+#### 4.4.5 Hoja de cuándo (captura `04g-cuando`)
 
 - Opciones de 56 px: «Ahora» (ícono `flash_on`) y «Programar viaje» (ícono `event`).
 - Al tocar «Programar viaje»:
@@ -332,7 +306,7 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
   - debajo, una cuadrícula de 2 columnas con horarios (46 px, radio 12, borde `#D1D5DB`).
 - Al elegir un horario, se cierra y el botón muestra la fecha «dd/mm/aaaa · HH:MM». Ver la decisión pendiente D3.
 
-#### 4.5.6 Hoja de demanda (captura `05h-demanda`)
+#### 4.4.6 Hoja de demanda (captura `04h-demanda`)
 
 En la app hoy: `_showDemandExplanation` y `_DemandLevelInfo`. Los textos son exactamente los de la app.
 
@@ -353,12 +327,42 @@ En la app hoy: `_showDemandExplanation` y `_DemandLevelInfo`. Los textos son exa
 | high | 0,78 | `#EA6A0A` | Alta demanda | Hay muchos más pedidos que conductores en tu zona. El precio aumentó para atraer conductores. Este aumento es temporal. |
 | critical | 0,95 | `#DC2626` | Demanda muy alta | Casi no hay conductores libres para tantos pedidos. El precio está en su punto más alto para traer conductores a tu zona. Es temporal. |
 
+### 4.5 Punto de partida: puntos fijos de recogida, hasta 200 m (capturas `05` a `05c`)
+
+En la app hoy: `PickupConfirmationPage` (`lib/location_picker.dart`).
+
+**Regla (propietario, 2026-12-21): el punto de partida nunca puede quedar dentro de un edificio.** Solo se puede elegir uno de los puntos fijos sobre la calle.
+
+- Cada cuadra tiene **8 puntos**: sus 4 esquinas y la mitad de cada uno de sus 4 lados. Dos cuadras vecinas comparten los puntos de la calle que las separa.
+- Se muestran como círculos blancos con borde azul, solo los que están a 200 m o menos de tu ubicación (círculo punteado).
+- El marcador queda fijo en el centro y **se arrastra el mapa**. Al soltar, el mapa salta solo al punto más cercano. También se puede tocar un punto. No hay forma de confirmar un lugar que no sea un punto.
+- Al entrar ya viene elegido el punto más cercano a tu ubicación.
+- Si sueltas fuera de los 200 m, salta al punto permitido más cercano y aparece arriba el aviso azul oscuro `#0B3E91`: «Puedes mover el punto hasta 200 m de tu ubicación.»
+- Una línea azul punteada une tu ubicación con el punto.
+- Marcador azul de marca con una etiqueta azul oscuro `#0B3E91`: **«Inicio de viaje · Esquina»** o **«Inicio de viaje · Mitad de cuadra»**. Se oculta mientras arrastras.
+- Botón «volver», que vuelve a 4, y botón «Mi ubicación», que elige otra vez el punto más cercano a ti.
+- Hoja inferior:
+  - Título centrado **«Confirma el punto de partida»** (17 px, peso 700) con una lupa a la derecha, que abre 3 para cambiar el origen. Debajo, «El conductor te espera en la calle» (13 px, gris).
+  - Caja con borde `#E5E7EB` y radio 10:
+    - arriba, el lugar (15 px): «{calle} con {calle}» en una esquina o «{calle}, entre {calle} y {calle}» a mitad de cuadra;
+    - abajo, «Esquina · a N m de ti» o «Mitad de cuadra · a N m de ti» (12 px).
+  - Botón azul de marca de 56 px: **«Confirma el inicio de viaje»**. Envía el pedido: lleva a 6, o a 12 si el viaje es programado.
+
+**Para pasarlo a la app:**
+
+- La app ya tiene un comienzo: `lib/street_corners.dart` (`StreetCorners`) y `_snapPickupToCorner`, que pega el punto a la esquina más cercana. Hoy **no hace nada**, porque depende de `ExpressMapProvider.osmEnabled`, que está en `false`, y aun encendido solo usa esquinas, a 70 m como máximo.
+- **Las calles salen de Mapbox**, el único proveedor de mapas de la app. No usar OpenStreetMap, Overpass, Nominatim ni OSRM: están apagados por orden del propietario y no se encienden para esto. `StreetCorners.around` consulta Overpass, así que esa parte se reemplaza; el cálculo de cruces sirve de base.
+- Los puntos son los cruces y la mitad de cada tramo entre cruces. Antes de programar hay que confirmar en los términos de Mapbox si se pueden guardar en nuestra base de datos o si se calculan en el momento con su mapa.
+- Quedan fuera los pasajes peatonales y las autopistas. En cuadras muy cortas, de menos de unos 60 m, no hace falta el punto del medio.
+- Si no hay puntos cerca (zona sin calles registradas), queda pendiente qué hacer (D11).
+- El servidor debe comprobar que el origen del viaje sea un punto válido, no solo la app.
+
 ### 4.6 Buscando conductor (captura `06-buscando`)
 
 En la app hoy: `_PassengerSearchStatusCard` (≈ línea 22633) y `_MapSearchRadar`. Se queda **como está hoy en la app**; la maqueta solo lo copia.
 
 - En el mapa, dos círculos azules translúcidos (de 260 y 150 px) alrededor del marcador azul cuadrado con una persona.
-- Botón «volver», que cancela la búsqueda y vuelve a 5.
+- Botón «volver», que cancela la búsqueda y vuelve a 4.
 - Hoja con fondo `#F1F3F6`:
   1. Caja blanca:
      - círculo `#E6EEFC` con un ícono de radar;
@@ -588,6 +592,7 @@ En la maqueta no abren nada los botones de pago y de revisión.
 - **D9 – Historial único.** ¿Hace falta algún filtro por estado (solo cancelados)?
 - **D10 – Billetera.** Qué se queda, qué se quita y qué cambia del inventario de 4.15.
 - **D11 – Puntos de recogida.** Si no hay puntos registrados cerca, ¿se deja el punto libre o no se permite pedir? ¿El panel podrá agregar, mover o quitar puntos (terminal, hospital, mall)? ¿El destino también usa puntos fijos? Al ser un cambio grande, ¿lleva interruptor por zona?
+- **D12 – Precio y punto de partida.** El precio se ve antes de elegir el punto exacto, que puede moverse hasta 200 m. ¿Se mantiene el precio mostrado (sugerido) o se recalcula?
 
 ## 6. Lista de verificación final (todas deben quedar ✅)
 
