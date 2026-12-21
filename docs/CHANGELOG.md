@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR pendiente) **Maqueta: corregir solo lo rechazado (carné, foto y vehículo) y una sola foto de perfil** para el conductor. Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta: registro de conductor rediseñado**, una pantalla por paso y «Mototaxi» en lugar de Moto Express y Moto Plus. Solo diseño. Sin interruptor.
 - (PR pendiente) **Ícono navideño elegido: C, nieve.** Archivos finales listos en `docs/maquetas/icono-navidad/final/`; el ícono de la app no cambia todavía. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: animación de inicio elegida, «Logo que se dibuja».** Solo diseño. Sin interruptor.
