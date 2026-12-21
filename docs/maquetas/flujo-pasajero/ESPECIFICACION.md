@@ -141,10 +141,12 @@ En la app hoy: `PassengerMapHome` y `_PassengerInitialPanel` (`lib/video_style_h
      - Botón blanco: «Pedir viaje».
      - A la derecha, un regalo dentro de un círculo translúcido.
      - Al tocar, abre 2. Solo se muestra si el pasajero tiene el beneficio (misma lógica de hoy).
-- **Barra inferior** de 4 pestañas: Inicio / Billetera / Historial / Perfil.
-  - Ícono de 22 px y texto de 11 px.
-  - La pestaña activa va en azul, sobre una píldora `#E6EEFC`, con texto de peso 800.
-  - Solo aparece en Inicio, Billetera, Historial, Perfil y Market.
+- **Barra inferior flotante** de 4 pestañas: Inicio / Billetera / Historial / Perfil. **Igual a la barra flotante que ya tiene la app** (`PassengerServiceBar`, `lib/passenger_service_bar.dart`):
+  - separada 12 px de los lados y 16 px de abajo (flota sobre el contenido, que pasa por detrás);
+  - 72 px de alto, fondo blanco, esquinas de 36 px y sombra `0 6px 18px rgba(0,0,0,.15)`; 6 px de relleno;
+  - cada pestaña ocupa lo mismo; ícono de 22 px y texto de 11 px;
+  - la activa va en azul de marca, peso 900, sobre una píldora `#E6EEFC` de 60 px de alto y radio 30; las demás en `#4B5563`, peso 700.
+  - Solo aparece en Inicio, Billetera, Historial, Perfil y Market. El contenido de esas pantallas deja 104 px libres abajo para que nada quede tapado al final.
   - Ver la decisión pendiente D2 sobre la convivencia con la barra de servicios.
 
 #### 4.1.1 Hoja «¿Cuándo lo necesitas?» (captura `01b-cuando`)
@@ -479,9 +481,9 @@ En la app hoy: `_ScheduledRideCard` y `_ReservedScheduledRideCard` (≈ líneas 
 - Botón **«✕ Cancelar viaje programado»**: 48 px, borde `#D1D5DB`, texto azul.
 - A la hora programada, el viaje pasa a 8 «Conductor en camino».
 
-### 4.13 Perfil (captura `13-perfil`): IGUAL QUE LA APP HOY, pendiente de decidir
+### 4.13 Perfil (captura `13-perfil`): contenido igual que la app, con la paleta única
 
-En la app hoy: `ExpressProfileHubPage` (`lib/express_account_pages.dart`, ≈ línea 2945). La maqueta lo copia **tal como está hoy** (con sus colores actuales `#101828`, `#667085`, `#E8EBF0`, `#F6F7F9`, que no son todavía la paleta única) para que el propietario decida qué se queda, qué se quita y qué cambia. **No se implementa ningún cambio aquí hasta que el propietario lo decida.**
+En la app hoy: `ExpressProfileHubPage` (`lib/express_account_pages.dart`, ≈ línea 2945). Se mantiene **todo el contenido y el orden de hoy** (inventario abajo); lo único que cambia son los colores, que pasan a la paleta única (2026-12-21): texto `#111827`, gris `#4B5563`, bordes `#E5E7EB`, fondo blanco, «Cerrar sesión» en rojo `#D92D20` y el chip de WhatsApp verificado en verde `#16A34A` sobre `#ECFDF3` (sin verificar: se mantiene el ámbar de hoy, porque es un aviso). Qué opciones se quitan o mueven sigue pendiente (D8).
 
 Inventario (pasajero), de arriba hacia abajo:
 
@@ -496,7 +498,7 @@ Inventario (pasajero), de arriba hacia abajo:
 9. Caja final: «Conducir con Express» (el texto cambia según el estado de conductor: Cambiar de modo, Continuar registro de conductor, Solicitud de conductor en revisión, Revisar registro de conductor o Corregir documentos; en la web solo para cuentas de Prueba) y «Cerrar sesión» en rojo.
 10. «Versión 1.6.16 (205)» (con « · Preview» en cuentas de Prueba).
 
-Cada opción: tarjeta blanca de radio 20 con borde `#E8EBF0`, filas de 56 px, ícono gris de 24 px, texto de 16 px peso 700, flecha › y una división desde los 55 px.
+Cada opción: tarjeta blanca de radio 20 con borde `#E5E7EB`, filas de 56 px, ícono `#4B5563` de 24 px, texto de 16 px peso 700, flecha › y una división desde los 55 px.
 
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
@@ -507,7 +509,7 @@ Cada opción: tarjeta blanca de radio 20 con borde `#E8EBF0`, filas de 56 px, í
 - **D5 – Inventario del viaje.** Hay elementos de la app que la maqueta no muestra: lluvia, desglose de cupón y billetera, emergencia, modo QR, identidad de socio («SOCIOS»/«Pertenece a…»), foto del vehículo y botón de candado. ¿Cuáles se quedan?
 - **D6 – Conductor Moto Express / Plus.** ¿El conductor elige al conectarse o en cada oferta?
 - **D7 – Nombre «Mototaxi».** La maqueta llama «Mototaxi» al servicio del pasajero (sin la fila Moto Plus). Para cambiarlo en la app hace falta una migración nueva para el nombre y cambiar los textos fijos.
-- **D8 – Perfil.** Qué se queda, qué se quita y qué cambia del inventario de 4.13 (y si pasa a la paleta única).
+- **D8 – Perfil.** Qué se queda, qué se quita y qué cambia del inventario de 4.13 (los colores ya pasaron a la paleta única).
 
 ## 6. Lista de verificación final (todas deben quedar ✅)
 
