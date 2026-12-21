@@ -697,16 +697,17 @@ El grupo «Soporte y seguridad» del Perfil queda: Avisos (contador rojo de sin 
    - Tocar un aviso lo marca como leído y lo abre.
    - **Notificaciones de viajes, envíos y pedidos** (paso «Tocar una notificación del teléfono», `22c-notificaciones`, solo de la maqueta). Llegan al teléfono, **no suman al contador ni aparecen en Avisos**, y al tocarlas se revisa el estado actual en el servidor:
 
-     | Estado al tocar | A dónde lleva |
+     | Notificación | A dónde lleva |
      |---|---|
-     | El viaje o envío sigue activo | Viaje en curso, en su estado actual |
-     | El viaje o envío ya no está activo | Inicio |
-     | El pedido sigue activo | Seguimiento de ese pedido |
-     | El pedido fue entregado | Ese pedido entregado |
-     | El pedido fue cancelado | Inicio |
+     | Solo sirve durante el servicio (conductor asignado, en camino, llegó; pedido preparando, en camino…) y **sigue activo** | Viaje o envío en curso, o seguimiento de ese pedido |
+     | Lo mismo, pero **ya no está activo** | Inicio |
+     | Viaje, envío o pedido **completado o entregado** | Ese mismo viaje, envío o pedido en Historial |
+     | Viaje, envío o pedido **cancelado** | Ese mismo viaje, envío o pedido en Historial |
      | Promoción, cupón o comunicado | Ese aviso |
 
-     En la app: `_handlePushEvent` (`lib/connected_experience.dart`). El servidor puede seguir guardando el registro en `notifications`; la app no lo lista.
+     Se abre siempre por su ID; al volver, queda en Historial. Si no se encuentra ese ID, abre Historial.
+
+     En la app: `_handlePushEvent` (`lib/connected_experience.dart`) y `ExpressPushEvent`. **Falta el ID (comprobado en la base el 2026-12-21, últimos 30 días):** los pedidos guardan `marketplace_order_id` (88 de 88), pero los avisos de viaje no guardan `trip_id` (`trip_cancelled` 0 de 101, `trip_completed` 0 de 275, `trip_status` 8 de 839) y los de envío tampoco guardan ninguno. Para implementarlo hace falta: (1) una migración nueva que guarde el ID del viaje, envío o solicitud en `metadata`; (2) que `express-push-dispatch` envíe también el ID del pedido y del envío (hoy envía `trip_id` y `ride_request_id`); (3) que `ExpressPushEvent` lea esos ID (hoy solo `ride_request_id`). La pantalla se decide con el tipo de aviso y el estado actual en el servidor.
    - Se mantienen: deslizar para actualizar, abrir un aviso desde la notificación del teléfono, «Este aviso ya no está disponible.», vacío, filtro vacío y error con «Reintentar».
 2. **Aviso abierto** (`22b-aviso-abierto`; `AvisoDetailPage`): imagen si tiene, tipo, fecha, título, texto completo, hasta 3 botones con enlace y «Este aviso se elimina automáticamente el …». En la lista ya no van los botones con enlace; están dentro del aviso.
 3. **Ayuda y soporte** (`23-ayuda`): el contacto pasa arriba; luego las 6 preguntas frecuentes del pasajero y Legal (Términos y Privacidad), con los textos de la app. La última respuesta dice «Perfil → Historial» (antes «Historial de viajes»).
