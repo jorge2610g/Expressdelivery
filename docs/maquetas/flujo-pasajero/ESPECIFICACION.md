@@ -28,10 +28,11 @@ Este documento dice **qué** hay que pasar de la maqueta a la app y **cómo**, p
   - «Simular otro nivel de demanda ›»;
   - «Simular: ofreció sombrilla ✓» / «Simular: sin sombrilla»;
   - «Simular: de noche…» / «Simular: de día…»;
+  - «Simular: con viajes ›» / «sin viajes» / «error al cargar» (en Historial);
   - «Simular: 4 servicios activos ›» / «Simular: solo Viajes activo ›» / «Simular: Viajes y Restaurante ›» (en el inicio).
 
   Son controles para probar la maqueta. En la app, esos cambios los produce la realidad: el conductor avanza el viaje, la hora, la demanda real o la respuesta del conductor.
-- Las pantallas de Restaurante/Súper, Billetera, Historial y Perfil son **cuadros de texto de relleno**. En la app se mantienen las pantallas actuales, sin cambios.
+- Las pantallas de Restaurante/Súper y Billetera son **cuadros de texto de relleno**. En la app se mantienen las pantallas actuales, sin cambios. Perfil (4.13) e Historial (4.14) sí están copiadas de la app.
 - El dibujo del mapa, la ruta dibujada y las motos dibujadas. En la app van el mapa, la ruta y los conductores reales.
 - El código QR dibujado. En la app va la imagen real que subió el conductor.
 - El temporizador fijo «2:53», «Tienes 4:23 para abordar» y «Aceptar · 24 s». En la app son cuentas regresivas reales.
@@ -500,6 +501,32 @@ Inventario (pasajero), de arriba hacia abajo:
 
 Cada opción: tarjeta blanca de radio 20 con borde `#E5E7EB`, filas de 56 px, ícono `#4B5563` de 24 px, texto de 16 px peso 700, flecha › y una división desde los 55 px.
 
+### 4.14 Historial («Actividad») (capturas `14` a `14i`): copia de la app de hoy
+
+En la app: `ExpressHistoryPage` (`lib/express_account_pages.dart`, ≈ línea 221) y `ExpressTripDetailPage` (≈ línea 850). Se copió **tal como está hoy**, con sus colores actuales, para que el propietario decida qué cambia (D9). Hasta esa decisión no se modifica nada en la app.
+
+**Lista** (fondo `#F6F7F9`):
+
+1. Barra blanca con el título «Actividad» (peso 900) y el botón «Actualizar».
+2. Periodo: «Hoy» (al entrar) · «Semana» (desde el lunes) · «Mes» (desde el día 1). No aparece en «Programados».
+3. Filtros: «Todos (N)» · «Completados (N)» · «Cancelados (N)» · «Programados» (su número solo aparece al elegirlo, y trae todas las fechas). El elegido lleva fondo blanco y línea azul de 3 px.
+4. Tarjeta (radio 24, borde `#E8EBF0`): ícono de auto en círculo; servicio («Moto Express», «Moto Plus», «Comfort», «XL», «Viaje Express» o «Envío»); fecha «dd/mm/aaaa · hh:mm»; estado (Completado verde, Cancelado rojo, los demás en gris o azul); flecha; origen (verde) y destino (rojo). Solo si se completó: precio, kilómetros, minutos y método de pago.
+5. Sin viajes: «Todavía no hay viajes ni envíos aquí». En Programados: «No tienes viajes programados.».
+6. Error: «No pudimos cargar esta sección.» y «Reintentar».
+
+**Detalle** (al tocar una tarjeta; sin barra inferior):
+
+1. Barra con flecha de volver y el código (8 primeros caracteres).
+2. Recuadro de estado: ícono, estado, fecha y precio.
+3. «Mapa del viaje» («Mapa del envío»): 230 px, con la ruta y los dos puntos. En la app se mueve y se acerca.
+4. «Ruta»: Origen y Destino.
+5. «Detalles del viaje» («Detalles del envío»): código, distancia, duración estimada, tarifa («Tarifa del viaje» si hubo cupón), método de pago, conductor y, si se canceló, el motivo en rojo.
+6. Viaje completado: Recibo · Soporte · Repetir viaje · Ruta de regreso. En los demás casos, solo «Soporte».
+
+En la maqueta, «Recibo» y «Soporte» no abren nada: en la app abren `TripReceiptPage` y `ExpressCenterPage`.
+
+Detalles de la app de hoy que conviene decidir en D9: un viaje programado muestra la fecha en que se pidió, no la hora programada; todos los servicios usan el ícono de auto, también la moto; un viaje programado pendiente sale en el detalle con un ✓; el precio se ve como «CLP 2.500» y en el resto de la maqueta como «$ 2.500»; los nombres de servicio son los antiguos (ver D7).
+
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
 - **D1 – Letra.** La maqueta usa Inter en el inicio y el mapa, y Roboto en el resto; la app usa la letra del sistema. ¿Se agrega Inter o todo queda con la del sistema?
@@ -510,6 +537,7 @@ Cada opción: tarjeta blanca de radio 20 con borde `#E5E7EB`, filas de 56 px, í
 - **D6 – Conductor Moto Express / Plus.** ¿El conductor elige al conectarse o en cada oferta?
 - **D7 – Nombre «Mototaxi».** La maqueta llama «Mototaxi» al servicio del pasajero (sin la fila Moto Plus). Para cambiarlo en la app hace falta una migración nueva para el nombre y cambiar los textos fijos.
 - **D8 – Perfil.** Qué se queda, qué se quita y qué cambia del inventario de 4.13 (los colores ya pasaron a la paleta única).
+- **D9 – Historial.** Qué se queda, qué se quita y qué cambia del inventario de 4.14, y si pasa a la paleta única.
 
 ## 6. Lista de verificación final (todas deben quedar ✅)
 
