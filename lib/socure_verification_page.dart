@@ -106,8 +106,10 @@ class _SocureVerificationPageState extends State<SocureVerificationPage>
       if (uri == null) {
         failure = _messageFor(data is Map ? data['error']?.toString() : null);
       } else {
-        final opened =
-            await launchUrl(uri, mode: LaunchMode.externalApplication);
+        final opened = await launchUrl(
+          uri,
+          mode: LaunchMode.externalApplication,
+        );
         if (!opened) failure = _messageFor(null);
       }
     } on FunctionException catch (e) {
@@ -211,12 +213,13 @@ class _SocureVerificationPageState extends State<SocureVerificationPage>
                     const SizedBox(height: ExpressSpace.md),
                     Text(
                       _error!,
-                      style: ExpressType.body
-                          .copyWith(color: ExpressColors.danger),
+                      style: ExpressType.body.copyWith(
+                        color: ExpressColors.danger,
+                      ),
                     ),
                   ],
                   const SizedBox(height: ExpressSpace.xxl),
-                  if (!accepted) ...[
+                  ...[
                     Text('País de tu carnet', style: ExpressType.bodyStrong),
                     const SizedBox(height: ExpressSpace.sm),
                     Wrap(
@@ -237,33 +240,38 @@ class _SocureVerificationPageState extends State<SocureVerificationPage>
                     ),
                     const SizedBox(height: ExpressSpace.lg),
                   ],
-                  if (!accepted)
-                    SizedBox(
-                      height: 52,
-                      child: FilledButton(
-                        style: FilledButton.styleFrom(
-                          backgroundColor: ExpressColors.blue,
-                          foregroundColor: ExpressColors.surface,
-                          shape: RoundedRectangleBorder(
-                            borderRadius:
-                                BorderRadius.circular(ExpressRadii.button),
+                  SizedBox(
+                    height: 52,
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: ExpressColors.blue,
+                        foregroundColor: ExpressColors.surface,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(
+                            ExpressRadii.button,
                           ),
                         ),
-                        onPressed: _starting ? null : _start,
-                        child: _starting
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: ExpressColors.surface,
-                                ),
-                              )
-                            : Text('Empezar verificación',
-                                style: ExpressType.bodyStrong
-                                    .copyWith(color: ExpressColors.surface)),
                       ),
+                      onPressed: _starting ? null : _start,
+                      child: _starting
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: ExpressColors.surface,
+                              ),
+                            )
+                          : Text(
+                              accepted
+                                  ? 'Verificar de nuevo'
+                                  : 'Empezar verificación',
+                              style: ExpressType.bodyStrong.copyWith(
+                                color: ExpressColors.surface,
+                              ),
+                            ),
                     ),
+                  ),
                   const SizedBox(height: ExpressSpace.md),
                   SizedBox(
                     height: 52,
@@ -272,13 +280,16 @@ class _SocureVerificationPageState extends State<SocureVerificationPage>
                         backgroundColor: ExpressColors.control,
                         foregroundColor: ExpressColors.text,
                         shape: RoundedRectangleBorder(
-                          borderRadius:
-                              BorderRadius.circular(ExpressRadii.button),
+                          borderRadius: BorderRadius.circular(
+                            ExpressRadii.button,
+                          ),
                         ),
                       ),
                       onPressed: _loading ? null : _loadStatus,
-                      child: Text('Ya terminé, revisar resultado',
-                          style: ExpressType.bodyStrong),
+                      child: Text(
+                        'Ya terminé, revisar resultado',
+                        style: ExpressType.bodyStrong,
+                      ),
                     ),
                   ),
                 ],
