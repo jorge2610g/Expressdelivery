@@ -303,7 +303,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:900">{{{{of.name}}}}</span><span style="font-size:12px;font-weight:700;color:#667085">★ {{{{of.rating}}}} · {{{{of.trips}}}} viajes</span><span style="font-size:12px;color:#667085">{{{{of.vehicle}}}}</span></span>
 <span style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none"><span style="font-size:26px;font-weight:900;color:{BLUE}">{{{{of.price}}}}</span><sc-if value="{{{{of.yours}}}}" hint-placeholder-val="{{{{true}}}}"><span style="background:rgba(18,183,106,0.14);color:#027A48;border-radius:99px;padding:4px 8px;font-size:11px;font-weight:800">Tu tarifa</span></sc-if></span>
 </div>
-<span style="{{{{of.umbStyle}}}}"><span class="mi" style="{{{{of.umbIconStyle}}}}">{{{{of.umbIcon}}}}</span>{{{{of.umbText}}}}</span>
+<sc-if value="{{{{umbHours}}}}" hint-placeholder-val="{{{{true}}}}"><span style="{{{{of.umbStyle}}}}"><span class="mi" style="{{{{of.umbIconStyle}}}}">{{{{of.umbIcon}}}}</span>{{{{of.umbText}}}}</span></sc-if>
 <div style="display:flex;gap:8px;margin-top:10px">
 <span style="flex:1;display:flex;align-items:center;justify-content:center;gap:5px;background:#F7F8FA;border-radius:12px;padding:9px 8px;font-size:12.5px;font-weight:800"><span class="mi" style="font-size:15px;color:{BLUE}">schedule</span>{{{{of.eta}}}}</span>
 <span style="flex:1;display:flex;align-items:center;justify-content:center;gap:5px;background:#F7F8FA;border-radius:12px;padding:9px 8px;font-size:12.5px;font-weight:800"><span class="mi" style="font-size:15px;color:{BLUE}">near_me</span>{{{{of.km}}}}</span>
@@ -315,6 +315,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 </div>
 </div>
 </sc-for>
+<button type="button" onClick="{{{{toggleNight}}}}" style="align-self:center;flex:none;min-height:36px;padding:0 14px;border-radius:18px;border:1px dashed #6B7280;background:#FFFFFF;font-size:12px;font-weight:700;color:#374151;cursor:pointer">{{{{nightSimLabel}}}}</button>
 </div>
 </sc-if>
 
@@ -764,8 +765,10 @@ class Component extends DCLogic {{
         umbStyle: 'align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; margin-top: 10px; padding: 5px 10px; border-radius: 99px; font-size: 12px; font-weight: 800; ' + (o.umb ? 'background: rgba(46,144,250,0.18); color: {BLUE};' : 'background: rgba(245,196,81,0.18); color: #111827;'),
         umbIcon: o.umb ? 'beach_access' : 'two_wheeler', umbIconStyle: 'font-size: 15px; color: ' + (o.umb ? '{BLUE}' : '#111827'),
         umbText: o.umb ? 'Moto con sombrilla' : 'Moto sin sombrilla',
-        accept: () => set({{ screen: 'assigned', plus: o.umb, drv: o.id, tripOpen: false, ack: false }}),
+        accept: () => set({{ screen: 'assigned', plus: !st.night && o.umb, drv: o.id, tripOpen: false, ack: false }}),
         reject: () => {{ const r = [...(st.rejected || []), o.id]; set(r.length >= OFFERS.length ? {{ rejected: r, screen: 'searching' }} : {{ rejected: r }}); }} }})),
+      umbHours: !st.night, toggleNight: () => set({{ night: !st.night }}),
+      nightSimLabel: st.night ? 'Simular: de día (6:00 a 18:00) ›' : 'Simular: de noche (después de las 18:00) ›',
       toggleAuto: () => set({{ auto: !st.auto }}),
       autoChecked: st.auto ? 'true' : 'false',
       autoTrack: 'width: 48px; height: 28px; border-radius: 14px; flex: none; box-sizing: border-box; display: flex; align-items: center; padding: 0 4px; border: 2px solid ' + (st.auto ? '{BLUE}' : '#6B7280') + '; background: ' + (st.auto ? '{BLUE}' : '#F3F4F6') + '; justify-content: ' + (st.auto ? 'flex-end' : 'flex-start'),

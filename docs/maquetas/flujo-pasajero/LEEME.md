@@ -4,11 +4,14 @@ Copia en el repositorio de la maqueta interactiva «Express · Editar origen y d
 
 - Artifact: https://claude.ai/artifact/LSo89XUuLrchi3nLBeosJ3
 - Es solo diseño: no es código de la app ni se publica en la web.
+- **Para pasar la maqueta a la app, leer primero [`ESPECIFICACION.md`](ESPECIFICACION.md)**: reglas, pantalla por pantalla, dónde está cada cosa en el código, decisiones pendientes y lista de verificación.
 
 ## Qué hay
 
 | Ruta | Qué es |
 |---|---|
+| `ESPECIFICACION.md` | Qué y cómo pasar de la maqueta al código, sin inventar nada. |
+| `capturas/` | Una imagen por pantalla y estado de la maqueta (mismo número que en la especificación). |
 | `proyecto/Prototipo.dc.html` | Prototipo interactivo (modelo E): inicio, buscar destino, «Fija tu destino», tu ruta y pedir (con carrusel de servicios, precio ofertado y precio fijo, cupón, demanda), buscando conductor, ofertas, conductor en camino, llegó, en viaje, QR de pago, viaje programado y calificación. Arriba tiene los pasos para saltar a cada pantalla. |
 | `proyecto/Main.dc.html`, `proyecto/Inicio-A…E.dc.html` | Primeras pantallas y los cinco modelos de inicio que se compararon. |
 | `proyecto/canvas.json` | Posición de cada tablero en el lienzo. Lo guarda la propia página: no editar a mano. |
@@ -22,6 +25,7 @@ Los archivos `.dc.html` necesitan el lienzo de diseño de Claude para verse; abi
 1. Cambiar `generador/proto.py` (es un f-string de Python: las llaves de JS y de las plantillas van dobladas).
 2. Generar: `python3 -I docs/maquetas/flujo-pasajero/generador/proto.py` desde la raíz del repo.
 3. Subir `proyecto/Prototipo.dc.html` al artifact.
-4. Guardar aquí, en un PR, el `proto.py` y la maqueta tal como quedó en el artifact (si la página guardó cambios propios, se copian del artifact).
+4. Rehacer las capturas que cambiaron y actualizar `ESPECIFICACION.md`.
+5. Guardar aquí, en un PR, el `proto.py` y la maqueta tal como quedó en el artifact (si la página guardó cambios propios, se copian del artifact).
 
 Regla del propietario (2026-12-21): cada cambio de la maqueta se guarda también en este repositorio.
