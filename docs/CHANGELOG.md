@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR pendiente) **Maqueta: el vehículo no se rechaza ni se revisa**, solo se edita (decisión del propietario). Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta: el mapa de «Cerca de ti» no se puede arrastrar**, solo sigue la ubicación del pasajero. Solo diseño. Sin interruptor.
 - (PR pendiente) **Conductores cercanos con precisión de unos 11 m** en el mapa del pasajero (antes 110 m), migración `20261221230000` (aplicada, registrada como `20261221224941`). En la maqueta, el punto del pasajero también se rastrea y el mapa lo sigue. En la maqueta, el conductor con el vehículo rechazado no recibe viajes. Sin interruptor.
 - (PR pendiente) **Maqueta: «Cerca de ti» en vivo**, con conductores que se mueven y minutos calculados, y cómo conectarlo a los conductores reales. Solo diseño. Sin interruptor.

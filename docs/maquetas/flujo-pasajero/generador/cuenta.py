@@ -53,7 +53,7 @@ JS = r"""
     Object.assign(v, {
       cuRow: ['Conducir con Express', 'Continuar registro de conductor', 'Solicitud de conductor en revisión', 'Corregir documentos', 'Cambiar de modo'][cuS],
       cuSim: () => set({ cuSim: (cuS + 1) % 5, oToast: '' }), cuSimLabel: ['Simular: no es conductor ›', 'Simular: registro a medias ›', 'Simular: registro en revisión ›', 'Simular: documentos rechazados ›', 'Simular: conductor aprobado ›'][cuS],
-      cuDrive: () => set(cuS === 2 || cuS === 3 ? { screen: 'drvdoc', vdS: 'list', vdEd: false, drCam: '', vd: cuS === 2 ? { idF: 'rev', idB: 'rev', face: 'rev', veh: 'rev' } : { idF: 'bad' }, oToast: '' } : { screen: 'mode', oToast: '' }),
+      cuDrive: () => set(cuS === 2 || cuS === 3 ? { screen: 'drvdoc', vdS: 'list', vdEd: false, drCam: '', vd: cuS === 2 ? { idF: 'rev', idB: 'rev', face: 'rev' } : { idF: 'bad' }, oToast: '' } : { screen: 'mode', oToast: '' }),
       cuMode: st.screen === 'mode', cuBack: () => set(cuLeave), cuPass: () => set(cuLeave),
       cuDrvText: cuS ? 'Entra a conducir con Express' : 'Regístrate para conducir con Express',
       cuDrv: () => set(cuS === 4 ? { ...cuLeave, ...cuNote('Aquí se abre el modo Conductor.') } : { screen: 'drvreg', vdEd: false, drS: 'intro', drCam: '', drEdit: false, oToast: '' }),
