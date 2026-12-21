@@ -6,7 +6,7 @@ from PIL import Image
 for k in('hat','balls'):
     m=Image.open(k+'_1.png').convert('RGBA');m.crop(m.split()[3].getbbox()).save(k+'_c.png')
 D=A.D;B='#0B57D0'
-fl=''.join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#FFFFFF" fill-opacity=".85"/>' for x,y,r in((110,150,6),(150,400,5),(420,250,6),(300,95,5),(95,330,7),(440,400,6),(210,440,5),(200,110,7),(430,120,5)))
+fl=''.join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#FFFFFF" fill-opacity=".85"/>' for x,y,r in((110,150,6),(150,400,5),(420,250,6),(300,95,5),(95,330,7),(440,400,6),(210,440,5),(200,110,7)))
 def pg(bg,body): return f'<body style="margin:0"><svg width="1024" height="1024" viewBox="0 0 512 512" style="display:block;background:{bg}">{body}</svg>'
 # el logo va al 84 % para dejar sitio al gorro dentro de la zona segura
 L=lambda c,tx=62,ty=72,s=.78:f'<g transform="translate({tx} {ty}) scale({s})"><path d="{D}" fill="{c}" fill-rule="evenodd"/></g>'
@@ -17,7 +17,7 @@ defs='<defs><radialGradient id="r" cx=".35" cy=".3" r=".85"><stop offset="0" sto
 Z=lambda b,cx,cy,s,tx=256,ty=256:f'<g transform="translate({tx} {ty}) scale({s}) translate({-cx} {-cy})">{b}</g>'
 P={'a':pg('#FFFFFF',defs+Z(L(B,66,78)+hat(262,92,172,12),292,238,1.32)),
  'b':pg('#FFFFFF',defs+Z(L(B,66,58)+ball(252,336,372,21,'r',0)+ball(300,336,392,25,'y',0)+ball(348,336,368,20,'r',0)+hat(262,72,172,12),292,252,1.18)),
- 'c':pg(B,defs+fl+'<path d="M0 452C90 412 170 420 256 440S430 468 512 426V512H0Z" fill="#FFFFFF"/>'+Z(L('#FFFFFF',66,72)+hat(262,86,172,12),292,238,1.28,256,238))}
+ 'c':pg(B,defs+fl+'<path d="M0 452C90 412 170 420 256 440S430 468 512 426V512H0Z" fill="#FFFFFF"/>'+Z(L('#FFFFFF',66,72)+hat(262,86,172,12),292,238,1.21,256,238))}
 for k,h in P.items():open(f'icon_{k}.html','w').write(h)
 css=A.CSS
 for n,h in A.AN.items():
