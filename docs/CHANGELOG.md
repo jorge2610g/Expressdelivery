@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR pendiente) **El aviso de viaje ya no depende del GPS al día**: todo conductor en línea y dentro del rango (según su última ubicación) recibe el aviso; antes se dejaba de avisar a los 3 minutos sin señal. En ofertado, un pedido nuevo ya no se salta por el bloqueo de 15 segundos. En precio fijo, quien lleva más de 30 minutos sin señal va al final de la fila. Migración `20261221235000` (aplicada, registrada como `20261221234313`). Sin interruptor ni versión nueva de la app.
 - (PR pendiente) **Editar el vehículo ya no manda al conductor a revisión ni lo saca de línea** (migración `20261221233000_editar_vehiculo_sin_revision`). Carné, licencia y foto de perfil siguen con revisión. Sin interruptor ni versión nueva de la app.
 - (PR pendiente) **Maqueta: el vehículo no se rechaza ni se revisa**, solo se edita (decisión del propietario). Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta: el mapa de «Cerca de ti» no se puede arrastrar**, solo sigue la ubicación del pasajero. Solo diseño. Sin interruptor.
