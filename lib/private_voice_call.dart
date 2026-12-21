@@ -17,6 +17,7 @@ import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'services/express_service.dart';
 import 'voice_call_error_message.dart';
+import 'design/express_tokens.dart';
 import 'voice_call_browser_stub.dart'
     if (dart.library.js_interop) 'voice_call_browser.dart' as browser_voice;
 
@@ -137,7 +138,7 @@ class ExpressPrivateVoiceCall {
             children: [
               const Text('¿A quién quieres llamar?',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
               ListTile(
                 leading: const Icon(Icons.call_rounded),
@@ -759,9 +760,14 @@ class ExpressPrivateVoiceCall {
   }
 
   /// Muestra el número y ofrece llamar por el teléfono del dispositivo.
+  ///
+  /// [confirm] pide la confirmación con el número solo cuando la persona no
+  /// eligió la llamada normal (plan B de una llamada por internet). Si ya la
+  /// eligió en la hoja «Llamar», se llama directo sin un diálogo intermedio.
   Future<void> _offerPhoneCall(
     BuildContext context, {
     required _CounterpartContact? counterpart,
+    bool confirm = true,
   }) async {
     final phone = counterpart?.phone;
     if (counterpart == null || phone == null) {
@@ -769,7 +775,7 @@ class ExpressPrivateVoiceCall {
       return;
     }
     final name = counterpart.name.isEmpty ? 'la otra persona' : counterpart.name;
-    final call = await showDialog<bool>(
+    final call = !confirm ? true : await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('¿Quieres llamar a $name?'),
@@ -781,7 +787,7 @@ class ExpressPrivateVoiceCall {
             const SizedBox(height: 10),
             SelectableText(
               phone,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
             ),
           ],
         ),
@@ -829,7 +835,7 @@ class ExpressPrivateVoiceCall {
       delivery: trip[deliveryCallMarker] == true,
     );
     if (!context.mounted) return;
-    await _offerPhoneCall(context, counterpart: counterpart);
+    await _offerPhoneCall(context, counterpart: counterpart, confirm: false);
   }
 
   /// Llamada normal a un número externo (destinatario de un envío).
@@ -932,7 +938,7 @@ class ExpressPrivateVoiceCall {
               children: [
                 const Text('¿Cómo quieres llamar?',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 10),
                 ListTile(
                   leading: const Icon(Icons.wifi_calling_3_rounded),
@@ -953,7 +959,7 @@ class ExpressPrivateVoiceCall {
       );
       if (choice == null || !context.mounted) return;
       if (choice == 'phone') {
-        await _offerPhoneCall(context, counterpart: counterpart);
+        await _offerPhoneCall(context, counterpart: counterpart, confirm: false);
         return;
       }
     }
@@ -1329,7 +1335,7 @@ class _ExpressCallConnectingOverlayState
                 borderRadius: BorderRadius.circular(26),
                 boxShadow: const [
                   BoxShadow(
-                    color: Color(0x33000000),
+                    color: ExpressOverlay.blackA1F,
                     blurRadius: 28,
                     offset: Offset(0, 12),
                   ),
@@ -1369,7 +1375,7 @@ class _ExpressCallConnectingOverlayState
                     'Conectando llamada…',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                   ),
                   const SizedBox(height: 7),

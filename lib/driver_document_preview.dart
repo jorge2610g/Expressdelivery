@@ -4,6 +4,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'core/supabase_client.dart';
 import 'driver_photo_upload.dart';
 
+import 'design/express_tokens.dart';
 /// Resuelve un enlace temporal para un archivo del bucket driver-onboarding.
 typedef DriverDocumentUrlResolver = Future<String> Function(String path);
 
@@ -75,7 +76,7 @@ class DriverDocumentsSummaryBar extends StatelessWidget {
         children: [
           Text(
             '$approved de $total documentos aprobados',
-            style: const TextStyle(fontWeight: FontWeight.w900),
+            style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 8),
           ClipRRect(
@@ -252,13 +253,13 @@ class DriverDocumentSlotRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(label,
-                    style: const TextStyle(fontWeight: FontWeight.w800)),
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
                 Text(
                   statusLabel,
                   style: TextStyle(
                     color: statusColor,
                     fontSize: 12,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 if (reason != null && reason!.isNotEmpty)
@@ -380,9 +381,9 @@ class _DriverDocumentPreviewPageState extends State<DriverDocumentPreviewPage> {
     final item = _current;
     final isImage = isDriverDocumentImagePath(item.path);
     return Scaffold(
-      backgroundColor: const Color(0xFF101418),
+      backgroundColor: ExpressColors.text,
       appBar: AppBar(
-        backgroundColor: const Color(0xFF101418),
+        backgroundColor: ExpressColors.text,
         foregroundColor: Colors.white,
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -493,7 +494,7 @@ class _DriverDocumentPreviewPageState extends State<DriverDocumentPreviewPage> {
                 margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF7A271A),
+                  color: ExpressColors.text,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
@@ -532,7 +533,7 @@ class _DriverDocumentPreviewPageState extends State<DriverDocumentPreviewPage> {
                             border: Border.all(
                               width: 2,
                               color: selected
-                                  ? const Color(0xFF4F8DF5)
+                                  ? ExpressColors.blue
                                   : Colors.transparent,
                             ),
                           ),

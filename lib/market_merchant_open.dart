@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'design/express_tokens.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show
         PostgresChangeEvent,
@@ -183,7 +184,7 @@ class MarketClosedDim extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF111827),
+                    color: ExpressColors.textSoft,
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: const Text(
@@ -191,7 +192,7 @@ class MarketClosedDim extends StatelessWidget {
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 11,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -214,18 +215,18 @@ class MarketClosedNotice extends StatelessWidget {
       margin: const EdgeInsets.fromLTRB(14, 10, 14, 4),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEF3C7),
+        color: ExpressColors.tile,
         borderRadius: BorderRadius.circular(14),
       ),
       child: const Row(
         children: [
-          Icon(Icons.storefront_rounded, color: Color(0xFF92400E)),
+          Icon(Icons.storefront_rounded, color: ExpressColors.text),
           SizedBox(width: 10),
           Expanded(
             child: Text(
               kMarketClosedNotice,
               style: TextStyle(
-                color: Color(0xFF92400E),
+                color: ExpressColors.text,
                 fontWeight: FontWeight.w700,
               ),
             ),

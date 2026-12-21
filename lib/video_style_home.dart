@@ -112,9 +112,9 @@ import 'marketplace_settlement_cards.dart';
 part 'express_moto_demo_widgets.dart';
 
 
-const Color expressBlue = Color(0xFF0B57D0);
-const Color expressDark = Color(0xFF101828);
-const Color expressMuted = Color(0xFF667085);
+const Color expressBlue = ExpressColors.blue;
+const Color expressDark = ExpressColors.text;
+const Color expressMuted = ExpressColors.textSoft;
 const LatLng expressFallback = LatLng(-14.8333, -64.9000);
 const bool expressPreviewDemandMode = bool.fromEnvironment(
   'EXPRESS_PREVIEW_MODE',
@@ -363,9 +363,9 @@ class _ExpressTransitionOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
-    final surface = dark ? const Color(0xFF171717) : Colors.white;
+    final surface = dark ? ExpressColors.text : Colors.white;
     final text = dark ? Colors.white : expressDark;
-    final muted = dark ? const Color(0xFFB0B6C2) : expressMuted;
+    final muted = dark ? ExpressColors.textFaint : expressMuted;
     final success = view.phase == _ExpressTransitionPhase.success;
     final failed = view.phase == _ExpressTransitionPhase.error;
 
@@ -393,7 +393,7 @@ class _ExpressTransitionOverlay extends StatelessWidget {
               borderRadius: BorderRadius.circular(26),
               boxShadow: const [
                 BoxShadow(
-                  color: Color(0x33000000),
+                  color: ExpressOverlay.blackA1F,
                   blurRadius: 28,
                   offset: Offset(0, 12),
                 ),
@@ -414,7 +414,7 @@ class _ExpressTransitionOverlay extends StatelessWidget {
                           width: 64,
                           height: 64,
                           decoration: const BoxDecoration(
-                            color: Color(0xFF12B76A),
+                            color: ExpressColors.ok,
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(
@@ -429,7 +429,7 @@ class _ExpressTransitionOverlay extends StatelessWidget {
                               width: 64,
                               height: 64,
                               decoration: const BoxDecoration(
-                                color: Color(0xFFD92D20),
+                                color: ExpressColors.danger,
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(
@@ -458,7 +458,7 @@ class _ExpressTransitionOverlay extends StatelessWidget {
                     style: TextStyle(
                       color: text,
                       fontSize: 20,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -471,7 +471,7 @@ class _ExpressTransitionOverlay extends StatelessWidget {
                       color: muted,
                       fontSize: 14,
                       height: 1.35,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ],
@@ -519,11 +519,11 @@ void showExpressStateBanner(
                   vertical: 14,
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF101828),
+                  color: ExpressColors.blue,
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: const [
                     BoxShadow(
-                      color: Color(0x33000000),
+                      color: ExpressOverlay.blackA1F,
                       blurRadius: 18,
                       offset: Offset(0, 8),
                     ),
@@ -550,16 +550,16 @@ void showExpressStateBanner(
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 16,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             subtitle,
                             style: const TextStyle(
-                              color: Color(0xFFD0D5DD),
+                              color: ExpressColors.border,
                               fontSize: 13,
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ],
@@ -694,7 +694,7 @@ Future<void> raiseExpressTripEmergency(
         ),
         FilledButton.icon(
           onPressed: () => Navigator.pop(dialogContext, true),
-          style: FilledButton.styleFrom(backgroundColor: Colors.red),
+          style: FilledButton.styleFrom(backgroundColor: ExpressColors.danger),
           icon: const Icon(Icons.sos_rounded),
           label: const Text('Activar SOS'),
         ),
@@ -734,10 +734,13 @@ Future<void> raiseExpressTripEmergency(
   }
 }
 
+/// Hoja de motivos de cancelación. Si hay cobro, [feeNotice] lo muestra dentro
+/// de la misma hoja, antes de «Cancelar ahora» (sin un diálogo aparte).
 Future<String?> askExpressCancellationReason(
   BuildContext context,
-  String serviceLabel,
-) async {
+  String serviceLabel, {
+  String? feeNotice,
+}) async {
   const reasons = [
     'Cambié de planes',
     'El tiempo de espera es muy largo',
@@ -756,12 +759,12 @@ Future<String?> askExpressCancellationReason(
     backgroundColor: Colors.transparent,
     builder: (sheetContext) {
       final dark = _riderHomeDark(sheetContext);
-      final surface = dark ? const Color(0xFF171717) : Colors.white;
-      final soft = dark ? const Color(0xFF222222) : const Color(0xFFF8FAFC);
+      final surface = dark ? ExpressColors.text : Colors.white;
+      final soft = dark ? ExpressColors.text : ExpressColors.tile;
       final text = dark ? Colors.white : expressDark;
-      final muted = dark ? const Color(0xFF9CA3AF) : expressMuted;
+      final muted = dark ? ExpressColors.textFaint : expressMuted;
       final border =
-          dark ? const Color(0xFF363636) : const Color(0xFFD0D5DD);
+          dark ? ExpressColors.text : ExpressColors.border;
 
       return StatefulBuilder(
         builder: (context, setLocalState) {
@@ -799,7 +802,7 @@ Future<String?> askExpressCancellationReason(
                               style: TextStyle(
                                 color: text,
                                 fontSize: 20,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -892,6 +895,39 @@ Future<String?> askExpressCancellationReason(
                           ),
                         ),
                       ),
+                      if (feeNotice != null) ...[
+                        const SizedBox(height: 4),
+                        Container(
+                          key: const ValueKey('cancel-fee-notice'),
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: ExpressColors.danger.withValues(alpha: .08),
+                            borderRadius: BorderRadius.circular(ExpressRadii.tile),
+                            border: Border.all(
+                              color: ExpressColors.danger.withValues(alpha: .35),
+                            ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(Icons.warning_amber_rounded,
+                                  size: 20, color: ExpressColors.danger),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  feeNotice,
+                                  style: TextStyle(
+                                    color: text,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 10),
                       Row(
                         children: [
@@ -913,7 +949,7 @@ Future<String?> askExpressCancellationReason(
                                 Navigator.pop(sheetContext, reason);
                               },
                               style: FilledButton.styleFrom(
-                                backgroundColor: const Color(0xFFD92D20),
+                                backgroundColor: ExpressColors.danger,
                                 foregroundColor: Colors.white,
                               ),
                               icon: const Icon(Icons.close_rounded, size: 18),
@@ -937,57 +973,114 @@ Future<String?> askExpressCancellationReason(
   return result;
 }
 
+/// Hoja de cancelación del pasajero: consulta el cobro al servidor y, si lo hay,
+/// lo muestra dentro de la hoja de motivos. Devuelve el motivo y el cobro que
+/// aceptó, o null si no cancela (o si no se pudo verificar el cobro).
+Future<({String reason, num fee})?> askPassengerCancellationWithFee(
+  BuildContext context,
+  ExpressService service,
+  String serviceLabel, {
+  String? tripId,
+  String? rideRequestId,
+}) async {
+  final quote = await loadCancellationQuote(
+    context,
+    () => tripId != null
+        ? service.cancellationFeeQuote(tripId)
+        : service.cancellationFeeQuoteForRideRequest(rideRequestId!),
+  );
+  if (quote == null || !context.mounted) return null;
+  final reason = await askExpressCancellationReason(
+    context,
+    serviceLabel,
+    feeNotice: cancellationFeeNotice(quote),
+  );
+  if (reason == null) return null;
+  return (reason: reason, fee: cancellationQuoteFee(quote));
+}
+
+/// Hoja de fin de viaje: estrellas, comentario y, si aplica, la pregunta de la
+/// sombrilla (Moto Plus), todo en una sola hoja. [askUmbrella] solo se pasa
+/// cuando el servidor tiene esa pregunta pendiente para este viaje.
 Future<bool> showExpressRatingDialog(
   BuildContext context,
   ExpressService service,
   Map<String, dynamic> pending, {
   required String counterpartLabel,
+  Future<void> Function(bool hadUmbrella)? askUmbrella,
 }) async {
   final kind = pending['kind']?.toString() ?? 'trip';
   final toUserId = pending['to_user_id']?.toString();
   if (toUserId == null || toUserId.isEmpty) return false;
   final label = kind == 'delivery' ? 'repartidor' : counterpartLabel;
 
-  final saved = await showDialog<bool>(
+  final saved = await showModalBottomSheet<bool>(
     context: context,
-    builder: (_) => _ExpressRatingDialog(
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    backgroundColor: ExpressColors.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius:
+          BorderRadius.vertical(top: Radius.circular(ExpressRadii.sheet)),
+    ),
+    builder: (_) => _ExpressRatingSheet(
       service: service,
       pending: pending,
       toUserId: toUserId,
       title: 'Califica al $label',
+      onUmbrellaAnswer: askUmbrella,
     ),
   );
   return saved == true;
 }
 
-/// Diálogo de calificación. Su controlador de comentario vive en el State y se
-/// libera en dispose(), cuando la ruta ya cerró; liberarlo justo después de
-/// `await showDialog` dejaba el TextField usando un controlador descartado.
-class _ExpressRatingDialog extends StatefulWidget {
-  const _ExpressRatingDialog({
+/// Hoja de calificación. Su controlador de comentario vive en el State y se
+/// libera en dispose(), cuando la ruta ya cerró.
+class _ExpressRatingSheet extends StatefulWidget {
+  const _ExpressRatingSheet({
     required this.service,
     required this.pending,
     required this.toUserId,
     required this.title,
+    this.onUmbrellaAnswer,
   });
 
   final ExpressService service;
   final Map<String, dynamic> pending;
   final String toUserId;
   final String title;
+  final Future<void> Function(bool hadUmbrella)? onUmbrellaAnswer;
 
   @override
-  State<_ExpressRatingDialog> createState() => _ExpressRatingDialogState();
+  State<_ExpressRatingSheet> createState() => _ExpressRatingSheetState();
 }
 
-class _ExpressRatingDialogState extends State<_ExpressRatingDialog> {
+class _ExpressRatingSheetState extends State<_ExpressRatingSheet> {
   int _score = 5;
+  bool? _hadUmbrella;
   final TextEditingController _comment = TextEditingController();
 
   @override
   void dispose() {
     _comment.dispose();
     super.dispose();
+  }
+
+  Future<void> _reportUmbrella() async {
+    final had = _hadUmbrella;
+    final report = widget.onUmbrellaAnswer;
+    if (had == null || report == null) return;
+    try {
+      await report(had);
+    } catch (_) {
+      // La pregunta es opcional: un fallo no debe interrumpir la calificación.
+    }
+  }
+
+  Future<void> _later() async {
+    await _reportUmbrella();
+    if (mounted) Navigator.pop(context, false);
   }
 
   Future<void> _submit() async {
@@ -1003,6 +1096,7 @@ class _ExpressRatingDialogState extends State<_ExpressRatingDialog> {
         score: _score,
         comment: comment.isEmpty ? null : comment,
       );
+      await _reportUmbrella();
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
@@ -1014,61 +1108,152 @@ class _ExpressRatingDialogState extends State<_ExpressRatingDialog> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.title),
-      content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'La calificación es privada: la otra persona no verá quién la envió y no recibirá un push.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: expressMuted),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(5, (index) {
-                final value = index + 1;
-                return IconButton(
-                  tooltip: value.toString(),
-                  onPressed: () => setState(() => _score = value),
-                  icon: Icon(
-                    value <= _score
-                        ? Icons.star_rounded
-                        : Icons.star_outline_rounded,
-                    color: const Color(0xFFF5A623),
-                    size: 32,
-                  ),
-                );
-              }),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _comment,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Comentario opcional',
-                hintText: 'Cuéntanos cómo fue el servicio',
+  Widget _umbrellaChoice(String label, bool value) {
+    final selected = _hadUmbrella == value;
+    return Expanded(
+      child: Material(
+        color: selected ? ExpressColors.blue : ExpressColors.control,
+        borderRadius: BorderRadius.circular(ExpressRadii.button),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(ExpressRadii.button),
+          onTap: () => setState(() => _hadUmbrella = value),
+          child: SizedBox(
+            height: ExpressSpace.touch,
+            child: Center(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: selected ? Colors.white : ExpressColors.text,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-          ],
+          ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Después'),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final askUmbrella = widget.onUmbrellaAnswer != null;
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 180),
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: ExpressColors.text,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'La calificación es privada: la otra persona no verá quién la envió y no recibirá un push.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: ExpressColors.textSoft, fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(5, (index) {
+                  final value = index + 1;
+                  return IconButton(
+                    tooltip: value.toString(),
+                    onPressed: () => setState(() => _score = value),
+                    icon: Icon(
+                      value <= _score
+                          ? Icons.star_rounded
+                          : Icons.star_outline_rounded,
+                      color: ExpressColors.blue,
+                      size: 32,
+                    ),
+                  );
+                }),
+              ),
+              if (askUmbrella) ...[
+                const SizedBox(height: 8),
+                Container(
+                  key: const ValueKey('rating-umbrella-question'),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: ExpressColors.tile,
+                    borderRadius: BorderRadius.circular(ExpressRadii.tile),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        '¿El conductor tenía sombrilla?',
+                        style: TextStyle(
+                          color: ExpressColors.text,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'El conductor se ofreció con sombrilla. Si dices que no tenía, revisamos al conductor.',
+                        style: TextStyle(
+                          color: ExpressColors.textSoft,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          _umbrellaChoice('Sí, tenía', true),
+                          const SizedBox(width: 8),
+                          _umbrellaChoice('No tenía', false),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: _comment,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Comentario opcional',
+                  hintText: 'Cuéntanos cómo fue el servicio',
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _later,
+                      child: const Text('Después'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton.icon(
+                      onPressed: _submit,
+                      icon: const Icon(Icons.star_rounded),
+                      label: const Text('Enviar calificación'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-        FilledButton.icon(
-          onPressed: _submit,
-          icon: const Icon(Icons.star_rounded),
-          label: const Text('Enviar calificación'),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -4077,7 +4262,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
               builder: (dialogContext) => AlertDialog(
                 icon: const Icon(
                   Icons.health_and_safety_outlined,
-                  color: Color(0xFFF79009),
+                  color: ExpressColors.blue,
                   size: 34,
                 ),
                 title: const Text('Aviso de seguridad'),
@@ -4096,10 +4281,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                           margin: const EdgeInsets.only(bottom: 7),
                           padding: const EdgeInsets.all(11),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFFFF7E8),
+                            color: ExpressColors.tile,
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: const Color(0xFFF7D9A5),
+                              color: ExpressColors.blue,
                             ),
                           ),
                           child: Column(
@@ -4111,7 +4296,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                                     (warning['name'] ?? 'Zona de precaución')
                                         .toString(),
                                 style: const TextStyle(
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                               if (warning['message']?.toString().trim().isNotEmpty ==
@@ -4553,14 +4738,39 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
   }
 
+  /// Viaje de Moto Plus con la pregunta de la sombrilla pendiente, solo si es
+  /// el mismo que se va a calificar (así va dentro de la hoja de fin de viaje).
+  Future<String?> _umbrellaTripIdFor(Map<String, dynamic> pending) async {
+    if (pending['kind']?.toString() != 'trip') return null;
+    try {
+      final raw = await supabase
+          .rpc('passenger_pending_umbrella_trip_v1')
+          .timeout(const Duration(seconds: 3));
+      if (raw is! Map || raw['trip_id'] == null) return null;
+      final tripId = raw['trip_id'].toString();
+      if (tripId != pending['id']?.toString()) return null;
+      // Se marca como preguntada: si la deja sin responder no se repite ahora.
+      return _umbrellaAskedTrips.add(tripId) ? tripId : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _ratePending(Map<String, dynamic> pending) async {
+    final umbrellaTripId = await _umbrellaTripIdFor(pending);
+    if (!mounted) return;
     final saved = await showExpressRatingDialog(
       context,
       widget.service,
       pending,
       counterpartLabel: 'conductor',
+      askUmbrella: umbrellaTripId == null
+          ? null
+          : (had) async {
+              await supabase.rpc('passenger_report_umbrella_v1',
+                  params: {'p_trip_id': umbrellaTripId, 'p_had_umbrella': had});
+            },
     );
-    if (mounted) unawaited(_askUmbrellaIfPending());
     if (saved && mounted) {
       final ratedId = pending['id']?.toString();
       if (ratedId != null && ratedId.isNotEmpty) {
@@ -6214,16 +6424,16 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   }
 
   Future<void> _cancelOpenRide(Map<String, dynamic> ride) async {
-    final reason = await askExpressCancellationReason(context, 'solicitud');
-    if (reason == null || !mounted) return;
-
     final rideId = ride['id'].toString();
-    final confirmedFee = await confirmRideRequestCancellationFee(
+    final choice = await askPassengerCancellationWithFee(
       context,
       widget.service,
-      rideId,
+      'solicitud',
+      rideRequestId: rideId,
     );
-    if (confirmedFee == null || !mounted) return;
+    if (choice == null || !mounted) return;
+    final reason = choice.reason;
+    final confirmedFee = choice.fee;
     final previous = cachedData;
 
     setState(() {
@@ -6299,16 +6509,16 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   }
 
   Future<void> _cancelActiveTrip(Map<String, dynamic> trip) async {
-    final reason = await askExpressCancellationReason(context, 'viaje');
-    if (reason == null || !mounted) return;
-
     final tripId = trip['id'].toString();
-    final confirmedFee = await confirmTripCancellationFee(
+    final choice = await askPassengerCancellationWithFee(
       context,
       widget.service,
-      tripId,
+      'viaje',
+      tripId: tripId,
     );
-    if (confirmedFee == null || !mounted) return;
+    if (choice == null || !mounted) return;
+    final reason = choice.reason;
+    final confirmedFee = choice.fee;
     final previous = cachedData;
 
     setState(() {
@@ -6544,7 +6754,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 leading: ExpressOfficialLogo(size: 48, radius: 15),
                 title: Text(
                   'Express',
-                  style: TextStyle(fontWeight: FontWeight.w900),
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
                 subtitle: Text('Viajes'),
                 trailing: ExpressSocialLinksRow(audience: 'passenger'),
@@ -7223,7 +7433,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 point: target,
                 width: 50,
                 height: 50,
-                color: beforePickup ? expressBlue : const Color(0xFF12B76A),
+                color: beforePickup ? expressBlue : ExpressColors.ok,
                 label: beforePickup ? 'A' : 'B',
                 stick: true,
                 // Mismo lenguaje visual que el conductor: A azul (recogida),
@@ -7235,7 +7445,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                       )
                     : const _RoutePointMapPin(
                         label: 'B',
-                        background: Color(0xFF12B76A),
+                        background: ExpressColors.ok,
                       ),
               ),
             );
@@ -7339,13 +7549,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 ),
                 width: 50,
                 height: 50,
-                color: const Color(0xFF12B76A),
+                color: ExpressColors.ok,
                 label: 'B',
                 stick: true,
                 // Destino con la misma B verde que usa el conductor.
                 classic: const _RoutePointMapPin(
                   label: 'B',
-                  background: Color(0xFF12B76A),
+                  background: ExpressColors.ok,
                 ),
               ),
             );
@@ -7421,7 +7631,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     opacity: .5,
                     child: ColorFiltered(
                       colorFilter: const ColorFilter.mode(
-                        Color(0xFF98A2B3),
+                        ExpressColors.textFaint,
                         BlendMode.modulate,
                       ),
                       child: ExpressMapVehicleMarker(
@@ -7441,7 +7651,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                   Polyline(
                     points: [point, LatLng(pLat, pLng)],
                     strokeWidth: 3,
-                    color: const Color(0xFF2E6BFF),
+                    color: ExpressColors.blue,
                     pattern: StrokePattern.dashed(segments: const [8, 7]),
                   ),
                 );
@@ -7602,14 +7812,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 child: IgnorePointer(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.white.withValues(alpha: .86),
-                          Colors.white.withValues(alpha: 0),
-                        ],
-                      ),
+                      color: Colors.white.withValues(alpha: .86),
                     ),
                   ),
                 ),
@@ -7913,7 +8116,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                                       minimizedFlowTitle,
                                       style: TextStyle(
                                         color: _riderText(context),
-                                        fontWeight: FontWeight.w900,
+                                        fontWeight: FontWeight.w700,
                                       ),
                                     ),
                                     Text(
@@ -7921,7 +8124,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                                       style: TextStyle(
                                         color: _riderMuted(context),
                                         fontSize: 12,
-                                        fontWeight: FontWeight.w600,
+                                        fontWeight: FontWeight.w500,
                                       ),
                                     ),
                                   ],
@@ -8000,7 +8203,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                             borderRadius: BorderRadius.circular(16),
                             boxShadow: const [
                               BoxShadow(
-                                color: Color(0x33000000),
+                                color: ExpressOverlay.blackA1F,
                                 blurRadius: 10,
                                 offset: Offset(0, 3),
                               ),
@@ -8613,7 +8816,7 @@ class _PassengerBottomPanel extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 color: _riderMuted(context),
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
               ),
             ),
             const SizedBox(height: 2),
@@ -8626,7 +8829,7 @@ class _PassengerBottomPanel extends StatelessWidget {
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 25,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   color: _riderText(context),
                   height: 1.02,
                 ),
@@ -8675,7 +8878,7 @@ class _PassengerBottomPanel extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 22,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
                 color: _riderText(context),
               ),
               ),
@@ -8862,21 +9065,21 @@ class _PassengerBottomPanel extends StatelessWidget {
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
         final dark = _riderHomeDark(sheetContext);
-        final surface = dark ? const Color(0xFF171717) : Colors.white;
+        final surface = dark ? ExpressColors.text : Colors.white;
         final options = <Map<String, Object>>[
           if (settings['allow_cash'] != false)
             {
               'value': 'cash',
               'label': 'Efectivo',
               'icon': Icons.payments_rounded,
-              'color': const Color(0xFF22C55E),
+              'color': ExpressColors.ok,
             },
           if (settings['allow_driver_qr'] == true)
             {
               'value': 'driver_qr',
               'label': 'QR del conductor',
               'icon': Icons.qr_code_2_rounded,
-              'color': const Color(0xFF0E9384),
+              'color': ExpressColors.blue,
             },
           if (settings['allow_card'] == true)
             {
@@ -8890,42 +9093,42 @@ class _PassengerBottomPanel extends StatelessWidget {
               'value': 'wallet',
               'label': 'Billetera Express',
               'icon': Icons.account_balance_wallet_rounded,
-              'color': const Color(0xFF7A2CF3),
+              'color': ExpressColors.blue,
             },
           if (settings['allow_pagorut'] == true)
             {
               'value': 'pagorut',
               'label': 'QR Bolivia',
               'icon': Icons.account_balance_rounded,
-              'color': const Color(0xFF0E9384),
+              'color': ExpressColors.blue,
             },
           if (settings['allow_mercadopago'] == true)
             {
               'value': 'mercado_pago',
               'label': 'Mercado Pago',
               'icon': Icons.wallet_rounded,
-              'color': const Color(0xFF159BD7),
+              'color': ExpressColors.blue,
             },
           if (settings['allow_santander'] == true)
             {
               'value': 'santander',
               'label': 'Banco Santander',
               'icon': Icons.account_balance_rounded,
-              'color': const Color(0xFFD92D20),
+              'color': ExpressColors.danger,
             },
           if (settings['allow_mach'] == true)
             {
               'value': 'mach',
               'label': 'MACH',
               'icon': Icons.phone_android_rounded,
-              'color': const Color(0xFF6941C6),
+              'color': ExpressColors.blue,
             },
           if (settings['allow_tenpo'] == true)
             {
               'value': 'tenpo',
               'label': 'Tenpo',
               'icon': Icons.phone_android_rounded,
-              'color': const Color(0xFFF79009),
+              'color': ExpressColors.blue,
             },
         ];
 
@@ -8950,8 +9153,8 @@ class _PassengerBottomPanel extends StatelessWidget {
                     height: 4,
                     decoration: BoxDecoration(
                       color: dark
-                          ? const Color(0xFF4B5563)
-                          : const Color(0xFFD0D5DD),
+                          ? ExpressColors.textSoft
+                          : ExpressColors.border,
                       borderRadius: BorderRadius.circular(99),
                     ),
                   ),
@@ -8965,7 +9168,7 @@ class _PassengerBottomPanel extends StatelessWidget {
                             style: TextStyle(
                               color: _riderText(sheetContext),
                               fontSize: 21,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -9047,7 +9250,7 @@ class _PassengerBottomPanel extends StatelessWidget {
                                 color: walletBlocked
                                     ? _riderMuted(sheetContext)
                                     : _riderText(sheetContext),
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                             subtitle: walletSubtitle == null
@@ -9057,10 +9260,10 @@ class _PassengerBottomPanel extends StatelessWidget {
                                     key: const ValueKey('wallet-balance-line'),
                                     style: TextStyle(
                                       color: walletBlocked
-                                          ? const Color(0xFFD92D20)
+                                          ? ExpressColors.danger
                                           : _riderMuted(sheetContext),
                                       fontSize: 12,
-                                      fontWeight: FontWeight.w600,
+                                      fontWeight: FontWeight.w500,
                                     ),
                                   ),
                             trailing: selectedOption
@@ -9222,11 +9425,11 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
     final maxHeight = math.max(
         180.0, media.size.height - top - media.padding.bottom - 12.0);
     final dark = _riderHomeDark(context);
-    final surfaceColor = dark ? const Color(0xFF202329) : Colors.white;
-    final foregroundColor = dark ? const Color(0xFFF8FAFC)
-        : const Color(0xFF101828);
-    final mutedColor = dark ? const Color(0xFFBBC2CF)
-        : const Color(0xFF475467);
+    final surfaceColor = dark ? ExpressColors.text : Colors.white;
+    final foregroundColor = dark ? ExpressColors.tile
+        : ExpressColors.text;
+    final mutedColor = dark ? ExpressColors.textFaint
+        : ExpressColors.textSoft;
     _summaryEntry = OverlayEntry(
       builder: (overlayContext) => Material(
         color: Colors.transparent,
@@ -9247,8 +9450,8 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(28),
                   side: BorderSide(
-                    color: dark ? const Color(0xFF454B56)
-                        : const Color(0xFFE5E7EB),
+                    color: dark ? ExpressColors.textSoft
+                        : ExpressColors.border,
                   ),
                 ),
                 clipBehavior: Clip.antiAlias,
@@ -9261,7 +9464,7 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
                       Row(children: [
                         Expanded(child: Text('Resumen de hoy',
                           style: TextStyle(color: foregroundColor,
-                            fontSize: 20, fontWeight: FontWeight.w800))),
+                            fontSize: 20, fontWeight: FontWeight.w700))),
                         IconButton(
                           tooltip: showAmount
                               ? 'Ocultar ganancias' : 'Mostrar ganancias',
@@ -9274,8 +9477,8 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
                       ]),
                       const SizedBox(height: 14),
                       Divider(height: 1,
-                        color: dark ? const Color(0xFF414751)
-                            : const Color(0xFFE5E7EB)),
+                        color: dark ? ExpressColors.text
+                            : ExpressColors.border),
                       const SizedBox(height: 22),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -9288,7 +9491,7 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
                               const SizedBox(height: 10),
                               Text(loaded ? '$rides' : '—', style: TextStyle(
                                 color: foregroundColor, fontSize: 27,
-                                fontWeight: FontWeight.w800)),
+                                fontWeight: FontWeight.w700)),
                               if (loaded && deliveries > 0) ...[
                                 const SizedBox(height: 8),
                                 Text('Entregas completadas: $deliveries',
@@ -9314,7 +9517,7 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
                                   maxLines: 1,
                                   style: TextStyle(color: foregroundColor,
                                     fontSize: 26,
-                                    fontWeight: FontWeight.w800),
+                                    fontWeight: FontWeight.w700),
                                 ),
                               ),
                             ],
@@ -9325,7 +9528,7 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
                         const SizedBox(height: 12),
                         const Text(
                           'No se pudieron actualizar las ganancias.',
-                          style: TextStyle(color: Color(0xFFEF4444)),
+                          style: TextStyle(color: ExpressColors.danger),
                         ),
                       ],
                       const SizedBox(height: 22),
@@ -9343,7 +9546,7 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
                               'Ver detalle diario y semanal',
                               style: TextStyle(
                                 color: mutedColor, fontSize: 13,
-                                fontWeight: FontWeight.w600))),
+                                fontWeight: FontWeight.w500))),
                             Icon(Icons.arrow_forward_rounded,
                               size: 20, color: foregroundColor),
                           ]),
@@ -9374,11 +9577,11 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
     // Width is defined by the independently centered header slot, not by
     // the online-status badge or the amount's number of digits.
     return Material(
-      color: const Color(0xFF22252D).withValues(alpha: .98),
+      color: ExpressColors.blue,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(44),
         side: BorderSide(
-          color: const Color(0xFF7B8390).withValues(alpha: .75),
+          color: ExpressColors.textSoft.withValues(alpha: .75),
           width: 1.2,
         ),
       ),
@@ -9406,7 +9609,7 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
                       maxLines: 1,
                       style: const TextStyle(
                         color: Colors.white, fontSize: 21,
-                        fontWeight: FontWeight.w900)),
+                        fontWeight: FontWeight.w700)),
                   )),
                   const SizedBox(width: 2),
                   const Icon(Icons.keyboard_arrow_down_rounded,
@@ -9416,7 +9619,7 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
                 const Text('Ganancia de hoy', maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11, color: Color(0xFFE5E7EB),
+                    fontSize: 11, color: ExpressColors.border,
                     fontWeight: FontWeight.w500)),
               ],
             ),
@@ -10430,9 +10633,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
       final multiplier = asDouble(cell['multiplier']);
       if (latitude == null || longitude == null ||
           multiplier == null || multiplier <= 1.05) continue;
-      final level = multiplier >= 4 ? const Color(0xFFEF4444)
-          : multiplier >= 3 ? const Color(0xFFF97316)
-          : const Color(0xFFF59E0B);
+      final level = multiplier >= 4 ? ExpressColors.danger
+          : multiplier >= 3 ? ExpressColors.blue
+          : ExpressColors.blue;
       final point = LatLng(latitude, longitude);
       heatCircles.add(CircleMarker(
         point: point,
@@ -10454,7 +10657,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
             border: Border.all(color: Colors.white,width: 1.5),
           ),
           child: Text('x$label',style: const TextStyle(
-            color: Colors.white,fontWeight: FontWeight.w900)),
+            color: Colors.white,fontWeight: FontWeight.w700)),
         ),
       ));
     }
@@ -11130,10 +11333,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
               width: double.infinity,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: const Color(0xFF0B57D0).withValues(alpha: .08),
+                color: ExpressColors.blue.withValues(alpha: .08),
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
-                  color: const Color(0xFF0B57D0).withValues(alpha: .14),
+                  color: ExpressColors.blue.withValues(alpha: .14),
                 ),
               ),
               child: Column(
@@ -11147,7 +11350,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       letterSpacing: .5,
                       fontSize: 11,
                     ),
@@ -11159,7 +11362,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                       cashBig,
                       style: TextStyle(
                         fontSize: 32,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         color: Theme.of(dialogContext).colorScheme.onSurface,
                       ),
                     ),
@@ -11169,7 +11372,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     Text(
                       'Viaje ' + _rideMoney(fare - rainExtra, currency),
                       style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w800),
+                          fontSize: 13, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 6),
                     RainSurchargeLine(
@@ -12686,7 +12889,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: const Color(0x1FFF5A4A),
+                      color: ExpressOverlay.dangerA1F,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Text(
@@ -14007,7 +14210,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 ),
                 title: Text(
                   'Modo Conductor',
-                  style: TextStyle(fontWeight: FontWeight.w900),
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
                 subtitle: Text('Viajes'),
                 trailing: ExpressSocialLinksRow(audience: 'driver'),
@@ -14899,8 +15102,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   height: 4,
                   decoration: BoxDecoration(
                     color: dark
-                        ? const Color(0xFF4A4A4A)
-                        : const Color(0xFFD0D5DD),
+                        ? ExpressColors.text
+                        : ExpressColors.border,
                     borderRadius: BorderRadius.circular(99),
                   ),
                 ),
@@ -14914,7 +15117,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                           style: TextStyle(
                             color: textColor,
                             fontSize: 22,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -14931,7 +15134,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                           visibleRequests.length.toString(),
                           style: const TextStyle(
                             color: Colors.white,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -15008,8 +15211,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                 ),
                                 decoration: BoxDecoration(
                                   color: dark
-                                      ? const Color(0xFF292929)
-                                      : const Color(0xFFF2F4F7),
+                                      ? ExpressColors.text
+                                      : ExpressColors.tile,
                                   borderRadius: BorderRadius.circular(9),
                                   border: Border.all(color: border),
                                 ),
@@ -15064,8 +15267,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                         height: 42,
                                         decoration: BoxDecoration(
                                           color: dark
-                                              ? const Color(0xFF17315E)
-                                              : const Color(0xFFEAF2FF),
+                                              ? ExpressColors.text
+                                              : ExpressColors.tile,
                                           shape: BoxShape.circle,
                                         ),
                                         child: Icon(
@@ -15073,7 +15276,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                                ? Icons.local_shipping_rounded
                                                : Icons.local_taxi_rounded,
                                           color: dark
-                                              ? const Color(0xFF79A8FF)
+                                              ? ExpressDarkColors.blue
                                               : expressBlue,
                                           size: 23,
                                         ),
@@ -15120,7 +15323,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                                     fontSize: 19,
                                                     height: 1,
                                                     fontWeight:
-                                                        FontWeight.w900,
+                                                        FontWeight.w700,
                                                   ),
                                                 ),
                                               ],
@@ -15144,7 +15347,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                                       color: textColor,
                                                       fontSize: 13.5,
                                                       fontWeight:
-                                                          FontWeight.w900,
+                                                          FontWeight.w700,
                                                     ),
                                                   ),
                                                 ),
@@ -15169,7 +15372,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                                       color: muted,
                                                       fontSize: 12,
                                                       fontWeight:
-                                                          FontWeight.w600,
+                                                          FontWeight.w500,
                                                     ),
                                                   ),
                                                 ),
@@ -15394,11 +15597,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 point: popupDestination,
                 width: 46,
                 height: 46,
-                color: const Color(0xFF12B76A),
+                color: ExpressColors.ok,
                 label: 'B',
                 classic: const _RoutePointMapPin(
                   label: 'B',
-                  background: Color(0xFF12B76A),
+                  background: ExpressColors.ok,
                 ),
               ),
             );
@@ -15442,7 +15645,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 height: 50,
                 color: activeTripBeforePickup
                     ? expressBlue
-                    : const Color(0xFF12B76A),
+                    : ExpressColors.ok,
                 label: activeTripBeforePickup ? 'A' : 'B',
                 stick: true,
                 classic: _MapPin(
@@ -15503,7 +15706,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 height: 50,
                 color: activeTripBeforePickup
                     ? expressBlue
-                    : const Color(0xFF12B76A),
+                    : ExpressColors.ok,
                 label: (activeTripBeforePickup && restaurant)
                     ? null
                     : (activeTripBeforePickup ? 'A' : 'B'),
@@ -15533,7 +15736,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   point: drop,
                   width: 46,
                   height: 46,
-                  color: const Color(0xFF3A476A),
+                  color: ExpressColors.textSoft,
                   icon: Icons.location_on_rounded,
                   classic: const _MapPin(
                       icon: Icons.location_on_rounded, dark: true),
@@ -15596,8 +15799,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   key: const ValueKey('driver-vector-basemap'),
                   child: ColoredBox(
                     color: _riderHomeDark(context)
-                        ? const Color(0xFF17233A)
-                        : const Color(0xFFF2EFE9),
+                        ? ExpressColors.text
+                        : ExpressColors.tile,
                     child: ExpressVectorBasemap(
                       controller: driverVectorMap,
                       token: ExpressMapProvider.publicTokenForVectorMap,
@@ -15673,7 +15876,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                               points: driverPopupRoadRoute
                                   .sublist(driverPopupRouteSplit - 1),
                               strokeWidth: 5,
-                              color: const Color(0xFF12B76A),
+                              color: ExpressColors.ok,
                             ),
                           ] else if (driverPopupRoadRoute.length > 1)
                             Polyline(
@@ -15693,7 +15896,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                           Polyline(
                             points: restaurantLegRoute,
                             strokeWidth: 4,
-                            color: const Color(0xFF6F7FA8),
+                            color: ExpressColors.textSoft,
                           ),
                         ],
                       ),
@@ -15742,7 +15945,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                   Polyline(
                                     points: driverNav.altRoute,
                                     strokeWidth: 7,
-                                    color: const Color(0xFF8E98AA),
+                                    color: ExpressColors.textSoft,
                                   ),
                                 Polyline(
                                   points: ahead,
@@ -15830,7 +16033,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 11,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -15898,7 +16101,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                 child: Container(
                                   padding: const EdgeInsets.all(10),
                                   decoration: BoxDecoration(
-                                    color: const Color(0xF2161616),
+                                    color: ExpressOverlay.blackAF2,
                                     borderRadius: BorderRadius.circular(14),
                                   ),
                                   child: const Text(
@@ -15944,7 +16147,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                 height: 50,
                                 child: data == null
                                     ? Center(child: Material(
-                                        color: const Color(0xFF22252D),
+                                        color: ExpressColors.blue,
                                         borderRadius:
                                             BorderRadius.circular(30),
                                         child: const Padding(
@@ -16288,8 +16491,8 @@ class _DriverOfferWaitingOverlay extends StatelessWidget {
     final seconds = remainingSeconds.clamp(0, 30);
     final progress = seconds / 30;
     final dark = _riderHomeDark(context);
-    final surface = dark ? const Color(0xFF171717) : Colors.white;
-    final muted = dark ? const Color(0xFFB7BDC8) : expressMuted;
+    final surface = dark ? ExpressColors.text : Colors.white;
+    final muted = dark ? ExpressColors.textFaint : expressMuted;
 
     // Tarjeta centrada con velo transparente que absorbe todos los toques:
     // mientras la oferta espera respuesta no se usan mapa, botones ni navegación.
@@ -16322,7 +16525,7 @@ class _DriverOfferWaitingOverlay extends StatelessWidget {
                 borderRadius: BorderRadius.circular(28),
                 boxShadow: const [
                   BoxShadow(
-                    color: Color(0x33000000),
+                    color: ExpressOverlay.blackA1F,
                     blurRadius: 30,
                     offset: Offset(0, 12),
                   ),
@@ -16346,7 +16549,7 @@ class _DriverOfferWaitingOverlay extends StatelessWidget {
                           '$seconds',
                           style: const TextStyle(
                             fontSize: 22,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
@@ -16359,7 +16562,7 @@ class _DriverOfferWaitingOverlay extends StatelessWidget {
                     style: TextStyle(
                       color: _riderText(context),
                       fontSize: 20,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -16540,7 +16743,7 @@ class _DriverRequestPopup extends StatelessWidget {
                   borderRadius: BorderRadius.circular(ExpressRadii.sheet),
                   boxShadow: const [
                     BoxShadow(
-                      color: Color(0x1F000000),
+                      color: ExpressOverlay.blackA1F,
                       blurRadius: 16,
                       offset: Offset(0, -4),
                     ),
@@ -17484,7 +17687,7 @@ class _DriverBottomPanel extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFEAF2FF),
+                  color: ExpressColors.tile,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(
@@ -17501,7 +17704,7 @@ class _DriverBottomPanel extends StatelessWidget {
                       'Estás fuera de línea',
                       style: TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     SizedBox(height: 2),
@@ -17599,7 +17802,7 @@ class _DriverRequestsButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = _riderHomeDark(context);
-    final surface = dark ? const Color(0xFF1E1E1E) : Colors.white;
+    final surface = dark ? ExpressColors.text : Colors.white;
     final border = _riderBorder(context);
     final textColor = _riderText(context);
     final muted = _riderMuted(context);
@@ -17625,8 +17828,8 @@ class _DriverRequestsButton extends StatelessWidget {
                 height: 44,
                 decoration: BoxDecoration(
                   color: dark
-                      ? const Color(0xFF17315E)
-                      : const Color(0xFFEAF2FF),
+                      ? ExpressColors.text
+                      : ExpressColors.tile,
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(
@@ -17644,7 +17847,7 @@ class _DriverRequestsButton extends StatelessWidget {
                       style: TextStyle(
                         color: textColor,
                         fontSize: 17,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -17668,8 +17871,8 @@ class _DriverRequestsButton extends StatelessWidget {
                   color: count > 0
                       ? expressBlue
                       : dark
-                          ? const Color(0xFF2A2A2A)
-                          : const Color(0xFFF2F4F7),
+                          ? ExpressColors.text
+                          : ExpressColors.tile,
                   borderRadius: BorderRadius.circular(99),
                 ),
                 child: Text(
@@ -17677,7 +17880,7 @@ class _DriverRequestsButton extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: count > 0 ? Colors.white : muted,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -17721,13 +17924,13 @@ class _RouteSummary extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
       decoration: BoxDecoration(
         color: _riderHomeDark(context)
-            ? const Color(0xFF15233D)
-            : const Color(0xFFEAF2FF),
+            ? ExpressColors.text
+            : ExpressColors.tile,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: _riderHomeDark(context)
-              ? const Color(0xFF284A7F)
-              : const Color(0xFFCFE0FF),
+              ? ExpressColors.blue
+              : ExpressColors.tile,
         ),
       ),
       child: Row(
@@ -17794,7 +17997,7 @@ class _RouteMetric extends StatelessWidget {
           style: TextStyle(
             color: _riderText(context),
             fontSize: 11,
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ],
@@ -17822,17 +18025,17 @@ class _PendingRatingCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFF8E6),
+          color: ExpressColors.tile,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFFFE2A8)),
+          border: Border.all(color: ExpressColors.blue),
         ),
         child: Row(
           children: [
             const CircleAvatar(
-              backgroundColor: Color(0xFFFFEBC2),
+              backgroundColor: ExpressColors.tile,
               child: Icon(
                 Icons.star_rounded,
-                color: Color(0xFFD98A00),
+                color: ExpressColors.blue,
               ),
             ),
             const SizedBox(width: 11),
@@ -17844,7 +18047,7 @@ class _PendingRatingCard extends StatelessWidget {
                     'Califica al ${kind == 'delivery' ? 'repartidor' : counterpartLabel}',
                     style: const TextStyle(
                       color: expressDark,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -17897,12 +18100,12 @@ class _PanelShell extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: darkSurface ? const Color(0xFF121212) : Colors.white,
+        color: darkSurface ? ExpressColors.text : Colors.white,
         borderRadius:
             const BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x22000000),
+            color: ExpressOverlay.blackA1F,
             blurRadius: 24,
             offset: Offset(0, -5),
           ),
@@ -17918,8 +18121,8 @@ class _PanelShell extends StatelessWidget {
                   height: 4,
                   decoration: BoxDecoration(
                     color: darkSurface
-                        ? const Color(0xFF3A3A3A)
-                        : const Color(0xFFD0D5DD),
+                        ? ExpressColors.text
+                        : ExpressColors.border,
                     borderRadius: BorderRadius.circular(99),
                   ),
                 ),
@@ -17971,7 +18174,7 @@ class _RiderSectionTitle extends StatelessWidget {
       text,
       style: TextStyle(
         fontSize: 14,
-        fontWeight: FontWeight.w900,
+        fontWeight: FontWeight.w700,
         color: _riderText(context),
       ),
     );
@@ -18007,8 +18210,8 @@ class _HomeDestinationSearch extends StatelessWidget {
               height: 44,
               decoration: BoxDecoration(
                 color: _riderHomeDark(context)
-                    ? const Color(0xFF262626)
-                    : const Color(0xFFF2F4F7),
+                    ? ExpressColors.text
+                    : ExpressColors.tile,
                 borderRadius: BorderRadius.circular(11),
               ),
               child: Icon(
@@ -18026,7 +18229,7 @@ class _HomeDestinationSearch extends StatelessWidget {
                 style: TextStyle(
                   color: _riderMuted(context),
                   fontSize: 16,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
@@ -18105,7 +18308,7 @@ class _HomeFoldHandle extends StatelessWidget {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: dark ? const Color(0xFF444444) : const Color(0xFFD0D5DD),
+                color: dark ? ExpressColors.text : ExpressColors.border,
                 borderRadius: BorderRadius.circular(99),
               ),
             ),
@@ -18186,7 +18389,7 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
     final remaining = (row['remaining'] as num?)?.toInt() ?? threshold;
     final available = row['coupon_available'] == true;
     final value = threshold <= 0 ? 0.0 : (done / threshold).clamp(0.0, 1.0);
-    final accent = available ? const Color(0xFF12B76A) : expressBlue;
+    final accent = available ? ExpressColors.ok : expressBlue;
     final title = available
         ? '¡Tienes un viaje gratis!'
         : 'Te faltan $remaining ${remaining == 1 ? 'viaje' : 'viajes'} para tu viaje gratis';
@@ -18204,7 +18407,7 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
         padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
         decoration: BoxDecoration(
           color: floating
-              ? (dark ? const Color(0x66000000) : const Color(0x59FFFFFF))
+              ? (dark ? ExpressOverlay.blackA66 : ExpressOverlay.whiteA59)
               : accent.withValues(alpha: .08),
           borderRadius: BorderRadius.circular(18),
           border: Border.all(color: accent.withValues(alpha: floating ? .5 : .35)),
@@ -18236,7 +18439,7 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
                     style: TextStyle(
                       color: _riderText(context),
                       fontSize: 14,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       height: 1.15,
                     ),
                   ),
@@ -18272,10 +18475,7 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
     if (!floating) return bar;
     return ClipRRect(
       borderRadius: BorderRadius.circular(18),
-      child: BackdropFilter(
-        filter: dui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-        child: Material(type: MaterialType.transparency, child: bar),
-      ),
+      child: Material(type: MaterialType.transparency, child: bar),
     );
   }
 }
@@ -18362,8 +18562,8 @@ class _SavedPlaceTile extends StatelessWidget {
               height: 36,
               decoration: BoxDecoration(
                 color: _riderHomeDark(context)
-                    ? const Color(0xFF262626)
-                    : const Color(0xFFF2F4F7),
+                    ? ExpressColors.text
+                    : ExpressColors.tile,
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(icon, color: _riderText(context), size: 18),
@@ -18377,7 +18577,7 @@ class _SavedPlaceTile extends StatelessWidget {
                     title,
                     style: TextStyle(
                       color: _riderText(context),
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       fontSize: 13,
                     ),
                   ),
@@ -18469,8 +18669,8 @@ class _AddressTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: prominent
               ? (_riderHomeDark(context)
-                  ? const Color(0xFF262626)
-                  : const Color(0xFFF2F4F7))
+                  ? ExpressColors.text
+                  : ExpressColors.tile)
               : _riderSoftSurface(context),
           borderRadius: BorderRadius.circular(16),
           border: Border.all(color: _riderBorder(context)),
@@ -18490,19 +18690,19 @@ class _AddressTile extends StatelessWidget {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 8, vertical: 2),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF22A06B).withValues(alpha: 0.16),
+                        color: ExpressColors.ok.withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(999),
                         border: Border.all(
                           color:
-                              const Color(0xFF22A06B).withValues(alpha: 0.5),
+                              ExpressColors.ok.withValues(alpha: 0.5),
                         ),
                       ),
                       child: Text(
                         badge!,
                         style: const TextStyle(
                           fontSize: 10.5,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF22A06B),
+                          fontWeight: FontWeight.w700,
+                          color: ExpressColors.ok,
                         ),
                       ),
                     ),
@@ -18512,7 +18712,7 @@ class _AddressTile extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       fontWeight:
-                          prominent ? FontWeight.w900 : FontWeight.w700,
+                          prominent ? FontWeight.w700 : FontWeight.w700,
                       color: prominent
                           ? _riderText(context)
                           : _riderMuted(context),
@@ -18584,13 +18784,13 @@ class _ParcelCollapsedFieldsState extends State<_ParcelCollapsedFields> {
           child: Row(children: [
             Icon(ready ? Icons.check_circle_rounded :
                 Icons.circle_outlined, size: 17,
-                color: ready ? const Color(0xFF17975A) : expressBlue),
+                color: ready ? ExpressColors.ok : expressBlue),
             const SizedBox(width: 8),
             Expanded(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: TextStyle(color: _riderText(context),
-                  fontWeight: FontWeight.w800, fontSize: 13)),
+                  fontWeight: FontWeight.w700, fontSize: 13)),
                 if (open != which) Text(summary,
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: _riderMuted(context), fontSize: 11)),
@@ -18619,7 +18819,7 @@ class _ParcelCollapsedFieldsState extends State<_ParcelCollapsedFields> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Datos del paquete', style: TextStyle(
-            color: _riderText(context), fontWeight: FontWeight.w900)),
+            color: _riderText(context), fontWeight: FontWeight.w700)),
           header(0, 'Remitente',
             fromReady ? widget.fromName.text.trim() :
               'Completar contacto de recogida', fromReady),
@@ -18705,10 +18905,10 @@ class _ParcelDetailsSecondPanel extends StatelessWidget {
     final dark = _riderHomeDark(context);
     return Container(
       decoration: BoxDecoration(
-        color: dark ? const Color(0xFF121212) : Colors.white,
+        color: dark ? ExpressColors.text : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         boxShadow: const [BoxShadow(
-          color: Color(0x26000000), blurRadius: 28,
+          color: ExpressOverlay.blackA1F, blurRadius: 28,
           offset: Offset(0, -6))],
       ),
       child: SafeArea(
@@ -18733,7 +18933,7 @@ class _ParcelDetailsSecondPanel extends StatelessWidget {
                   tooltip: 'Volver al precio'),
                 Expanded(child: Text('Detalles de la solicitud',
                   style: TextStyle(color: _riderText(context),
-                    fontSize: 19, fontWeight: FontWeight.w900))),
+                    fontSize: 19, fontWeight: FontWeight.w700))),
               ]),
             ),
             Padding(
@@ -18755,8 +18955,8 @@ class _ParcelDetailsSecondPanel extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(
                 18, 10, 18, 10 + MediaQuery.viewPaddingOf(context).bottom),
               decoration: BoxDecoration(
-                color: dark ? const Color(0xFF151515)
-                    : const Color(0xFFFDFDFD),
+                color: dark ? ExpressColors.text
+                    : ExpressColors.tile,
                 border: Border(top: BorderSide(
                   color: _riderBorder(context)))),
               child: SizedBox(
@@ -18775,7 +18975,7 @@ class _ParcelDetailsSecondPanel extends StatelessWidget {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18)),
                     textStyle: const TextStyle(fontSize: 16,
-                      fontWeight: FontWeight.w900))),
+                      fontWeight: FontWeight.w700))),
               ),
             ),
           ],
@@ -18953,8 +19153,8 @@ class _RideServiceChooserPanel extends StatelessWidget {
 
   Widget _buildChooser(BuildContext context, {VoidCallback? onDetails}) {
     final dark = _riderHomeDark(context);
-    final surface = dark ? const Color(0xFF121212) : Colors.white;
-    final footer = dark ? const Color(0xFF151515) : const Color(0xFFFDFDFD);
+    final surface = dark ? ExpressColors.text : Colors.white;
+    final footer = dark ? ExpressColors.text : ExpressColors.tile;
 
     if (services.isEmpty && !(serviceType == 'delivery' && parcelAvailable)) {
       return Container(
@@ -18963,7 +19163,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x26000000),
+              color: ExpressOverlay.blackA1F,
               blurRadius: 28,
               offset: Offset(0, -6),
             ),
@@ -18981,18 +19181,18 @@ class _RideServiceChooserPanel extends StatelessWidget {
                   height: 4,
                   decoration: BoxDecoration(
                     color: dark
-                        ? const Color(0xFF444444)
-                        : const Color(0xFFD0D5DD),
+                        ? ExpressColors.text
+                        : ExpressColors.border,
                     borderRadius: BorderRadius.circular(99),
                   ),
                 ),
                 const SizedBox(height: 22),
                 const CircleAvatar(
                   radius: 30,
-                  backgroundColor: Color(0xFFFFF4E5),
+                  backgroundColor: ExpressColors.tile,
                   child: Icon(
                     Icons.location_off_outlined,
-                    color: Color(0xFFB54708),
+                    color: ExpressColors.text,
                     size: 30,
                   ),
                 ),
@@ -19002,7 +19202,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
                   style: TextStyle(
                     color: _riderText(context),
                     fontSize: 21,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -19041,7 +19241,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x26000000),
+            color: ExpressOverlay.blackA1F,
             blurRadius: 28,
             offset: Offset(0, -6),
           ),
@@ -19058,8 +19258,8 @@ class _RideServiceChooserPanel extends StatelessWidget {
               height: 4,
               decoration: BoxDecoration(
                 color: dark
-                    ? const Color(0xFF444444)
-                    : const Color(0xFFD0D5DD),
+                    ? ExpressColors.text
+                    : ExpressColors.border,
                 borderRadius: BorderRadius.circular(99),
               ),
             ),
@@ -19082,7 +19282,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
                           style: TextStyle(
                             color: _riderText(context),
                             fontSize: 22,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         if (zoneName != null)
@@ -19182,7 +19382,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
                 children: [
                   Text('Servicios', style: TextStyle(
                     color: _riderMuted(context),
-                    fontSize: 11, fontWeight: FontWeight.w800)),
+                    fontSize: 11, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 7),
                   _RideServiceSlots(
                     // Same position, card widget and sizing for Taxi/Envíos.
@@ -19232,7 +19432,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
                 ),
                 boxShadow: const [
                   BoxShadow(
-                    color: Color(0x14000000),
+                    color: ExpressOverlay.blackA14,
                     blurRadius: 12,
                     offset: Offset(0, -4),
                   ),
@@ -19320,7 +19520,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
                         ),
                         textStyle: const TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -19414,7 +19614,7 @@ class _CouponSheetState extends State<_CouponSheet> {
     required VoidCallback onTap,
   }) {
     final dark = _riderHomeDark(context);
-    final green = const Color(0xFF16A34A);
+    final green = ExpressColors.ok;
     final accent = applied ? green : expressBlue;
     final label = info == null
         ? code
@@ -19430,7 +19630,7 @@ class _CouponSheetState extends State<_CouponSheet> {
     return Material(
       color: applied
           ? green.withValues(alpha: .10)
-          : (dark ? const Color(0xFF1E1E1E) : const Color(0xFFF8FAFC)),
+          : (dark ? ExpressColors.text : ExpressColors.tile),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         key: ValueKey('coupon-sheet-card-$code'),
@@ -19475,7 +19675,7 @@ class _CouponSheetState extends State<_CouponSheet> {
                           style: TextStyle(
                             color: _riderText(context),
                             fontSize: 14.5,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         if (origin != null)
@@ -19491,7 +19691,7 @@ class _CouponSheetState extends State<_CouponSheet> {
                               style: TextStyle(
                                 color: accent,
                                 fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 letterSpacing: .4,
                               ),
                             ),
@@ -19514,9 +19714,9 @@ class _CouponSheetState extends State<_CouponSheet> {
               Text(
                 actionLabel,
                 style: TextStyle(
-                  color: applied ? const Color(0xFFDC2626) : expressBlue,
+                  color: applied ? ExpressColors.danger : expressBlue,
                   fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
@@ -19564,7 +19764,7 @@ class _CouponSheetState extends State<_CouponSheet> {
                         style: TextStyle(
                           color: _riderText(context),
                           fontSize: 20,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -19592,7 +19792,7 @@ class _CouponSheetState extends State<_CouponSheet> {
                         },
                         style: const TextStyle(
                           fontSize: 17,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           letterSpacing: 1,
                         ),
                         decoration: InputDecoration(
@@ -19696,7 +19896,7 @@ class _CouponSheetState extends State<_CouponSheet> {
       style: TextStyle(
         color: _riderMuted(context),
         fontSize: 11.5,
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w700,
         letterSpacing: .8,
       ),
     );
@@ -19771,8 +19971,7 @@ class _RideShimmerState extends State<_RideShimmer>
   @override
   Widget build(BuildContext context) {
     final dark = _riderHomeDark(context);
-    final base = dark ? const Color(0xFF262626) : const Color(0xFFF1F5F9);
-    final glow = dark ? const Color(0xFF343434) : const Color(0xFFE3E8F0);
+    final base = dark ? ExpressColors.text : ExpressColors.tile;
     return AnimatedBuilder(
       animation: _c,
       builder: (context, _) => Container(
@@ -19780,11 +19979,7 @@ class _RideShimmerState extends State<_RideShimmer>
         height: widget.height,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(widget.radius),
-          gradient: LinearGradient(
-            begin: Alignment(-1.5 + 3 * _c.value, 0),
-            end: Alignment(-0.5 + 3 * _c.value, 0),
-            colors: [base, glow, base],
-          ),
+          color: base,
         ),
       ),
     );
@@ -19863,7 +20058,7 @@ class _RideListCardState extends State<_RideListCard>
   Widget build(BuildContext context) {
     final p = widget.panel;
     final dark = _riderHomeDark(context);
-    final sheet = dark ? const Color(0xFF161616) : Colors.white;
+    final sheet = dark ? ExpressColors.text : Colors.white;
     final choice = p.priceChoice;
     final offerMode = choice != null && choice.selected == 'offer';
     final couponApplied = p.benefitCouponDiscount > 0 &&
@@ -19991,8 +20186,8 @@ class _RideListCardState extends State<_RideListCard>
                 final muted = _riderMuted(context);
                 return Material(
                   color: dark
-                      ? const Color(0xFF262626)
-                      : const Color(0xFFF1F5F9),
+                      ? ExpressColors.text
+                      : ExpressColors.tile,
                   shape: const StadiumBorder(),
                   child: InkWell(
                     customBorder: const StadiumBorder(),
@@ -20021,7 +20216,7 @@ class _RideListCardState extends State<_RideListCard>
                                 style: TextStyle(
                                   color: muted,
                                   fontSize: 14,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   decoration: TextDecoration.lineThrough,
                                   decorationThickness: 2,
                                 ),
@@ -20049,8 +20244,8 @@ class _RideListCardState extends State<_RideListCard>
                 color: on
                     ? expressBlue.withValues(alpha: .12)
                     : (dark
-                        ? const Color(0xFF262626)
-                        : const Color(0xFFF1F5F9)),
+                        ? ExpressColors.text
+                        : ExpressColors.tile),
                 shape: StadiumBorder(
                   side: BorderSide(
                     color: on ? expressBlue : Colors.transparent,
@@ -20080,7 +20275,7 @@ class _RideListCardState extends State<_RideListCard>
                           style: TextStyle(
                             color: on ? expressBlue : _riderText(context),
                             fontSize: 14,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
@@ -20103,7 +20298,7 @@ class _RideListCardState extends State<_RideListCard>
           style: TextStyle(
             color: expressBlue,
             fontSize: 20,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
           ),
         );
         price = p.quoting
@@ -20123,7 +20318,7 @@ class _RideListCardState extends State<_RideListCard>
                                 horizontal: 5, vertical: 1),
                             decoration: BoxDecoration(
                               color:
-                                  const Color(0xFF16A34A).withValues(alpha: .12),
+                                  ExpressColors.ok.withValues(alpha: .12),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -20131,9 +20326,9 @@ class _RideListCardState extends State<_RideListCard>
                                   _rideMoney(
                                       p.benefitCouponDiscount, p.currencyCode),
                               style: const TextStyle(
-                                color: Color(0xFF16A34A),
+                                color: ExpressColors.ok,
                                 fontSize: 11,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -20158,7 +20353,7 @@ class _RideListCardState extends State<_RideListCard>
           style: TextStyle(
             color: _riderText(context),
             fontSize: 15,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
           ),
         );
       } else if (p.quoting) {
@@ -20230,12 +20425,12 @@ class _RideListCardState extends State<_RideListCard>
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: on
-                    ? (dark ? const Color(0xFF3A3A3A) : Colors.white)
+                    ? (dark ? ExpressColors.text : Colors.white)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(10),
                 boxShadow: on
                     ? const [
-                        BoxShadow(color: Color(0x1F000000), blurRadius: 4),
+                        BoxShadow(color: ExpressOverlay.blackA1F, blurRadius: 4),
                       ]
                     : null,
               ),
@@ -20244,7 +20439,7 @@ class _RideListCardState extends State<_RideListCard>
                 style: TextStyle(
                   color: on ? _riderText(context) : _riderMuted(context),
                   fontSize: 14,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -20256,7 +20451,7 @@ class _RideListCardState extends State<_RideListCard>
         margin: const EdgeInsets.only(top: 4, bottom: 8),
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
-          color: dark ? const Color(0xFF262626) : const Color(0xFFF1F5F9),
+          color: dark ? ExpressColors.text : ExpressColors.tile,
           borderRadius: BorderRadius.circular(13),
         ),
         child: Row(
@@ -20357,7 +20552,7 @@ class _RideListCardState extends State<_RideListCard>
                     style: TextStyle(
                       color: _riderMuted(context),
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ),
@@ -20411,7 +20606,7 @@ class _RideListCardState extends State<_RideListCard>
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
             boxShadow: const [
               BoxShadow(
-                color: Color(0x26000000),
+                color: ExpressOverlay.blackA1F,
                 blurRadius: 24,
                 offset: Offset(0, -6),
               ),
@@ -20444,8 +20639,8 @@ class _RideListCardState extends State<_RideListCard>
                             height: 4,
                             decoration: BoxDecoration(
                               color: dark
-                                  ? const Color(0xFF444444)
-                                  : const Color(0xFFD0D5DD),
+                                  ? ExpressColors.text
+                                  : ExpressColors.border,
                               borderRadius: BorderRadius.circular(99),
                             ),
                           ),
@@ -20513,8 +20708,8 @@ class _RideListCardState extends State<_RideListCard>
                   Divider(
                     height: 1,
                     color: dark
-                        ? const Color(0xFF2A2A2A)
-                        : const Color(0xFFE8EBF0),
+                        ? ExpressColors.text
+                        : ExpressColors.border,
                   ),
                   Row(
                     children: [
@@ -20526,14 +20721,14 @@ class _RideListCardState extends State<_RideListCard>
                             child: Row(
                               children: [
                                 const Icon(Icons.payments_rounded,
-                                    size: 22, color: Color(0xFFF5A623)),
+                                    size: 22, color: ExpressColors.blue),
                                 const SizedBox(width: 10),
                                 Text(
                                   _paymentLabel(p.payment),
                                   style: TextStyle(
                                     color: _riderText(context),
                                     fontSize: 15,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 const Spacer(),
@@ -20564,7 +20759,7 @@ class _RideListCardState extends State<_RideListCard>
                                 style: TextStyle(
                                   color: _riderText(context),
                                   fontSize: 13,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ],
@@ -20591,7 +20786,7 @@ class _RideListCardState extends State<_RideListCard>
                         shape: const StadiumBorder(),
                         textStyle: const TextStyle(
                           fontSize: 17,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       child: p.creating
@@ -20672,10 +20867,10 @@ class _RideListCardState extends State<_RideListCard>
       padding: const EdgeInsets.only(bottom: 6),
       child: Material(
         color: active
-            ? (dark ? const Color(0xFF1F1F1F) : Colors.white)
+            ? (dark ? ExpressColors.text : Colors.white)
             : Colors.transparent,
         elevation: active ? 3 : 0,
-        shadowColor: const Color(0x33000000),
+        shadowColor: ExpressOverlay.blackA33,
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
@@ -20714,8 +20909,8 @@ class _RideListCardState extends State<_RideListCard>
                 color: active
                     ? expressBlue.withValues(alpha: .10)
                     : (dark
-                        ? const Color(0xFF262626)
-                        : const Color(0xFFF1F5F9)),
+                        ? ExpressColors.text
+                        : ExpressColors.tile),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Icon(
@@ -20732,7 +20927,7 @@ class _RideListCardState extends State<_RideListCard>
               child: Container(
                 padding: const EdgeInsets.all(3),
                 decoration: const BoxDecoration(
-                  color: Color(0xFF16A34A),
+                  color: ExpressColors.ok,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(badge, size: 11, color: Colors.white),
@@ -20764,7 +20959,7 @@ class _RideListCardState extends State<_RideListCard>
                 style: TextStyle(
                   color: _riderText(context),
                   fontSize: 17,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -20777,7 +20972,7 @@ class _RideListCardState extends State<_RideListCard>
                 style: TextStyle(
                   color: _riderMuted(context),
                   fontSize: 12,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
@@ -20791,7 +20986,7 @@ class _RideListCardState extends State<_RideListCard>
             style: TextStyle(
               color: _riderMuted(context),
               fontSize: 12.5,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
             ),
           ),
       ],
@@ -20893,7 +21088,7 @@ class _RideListCardState extends State<_RideListCard>
     VoidCallback? onTap,
     String? actionLabel,
   }) {
-    final color = applied ? const Color(0xFF16A34A) : expressBlue;
+    final color = applied ? ExpressColors.ok : expressBlue;
     return Material(
       color: color.withValues(alpha: .10),
       borderRadius: BorderRadius.circular(12),
@@ -20915,7 +21110,7 @@ class _RideListCardState extends State<_RideListCard>
                   style: TextStyle(
                     color: color,
                     fontSize: 13,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -20926,7 +21121,7 @@ class _RideListCardState extends State<_RideListCard>
                   style: const TextStyle(
                     color: expressBlue,
                     fontSize: 13,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
@@ -21046,7 +21241,7 @@ class _RideListCardState extends State<_RideListCard>
                   style: TextStyle(
                     color: _riderText(context),
                     fontSize: 22,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 if (showEdit) ...[
@@ -21071,10 +21266,8 @@ class _RideListCardState extends State<_RideListCard>
     final dark = _riderHomeDark(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(99),
-      child: BackdropFilter(
-        filter: dui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: Material(
-          color: dark ? const Color(0x99000000) : const Color(0xA6FFFFFF),
+      child: Material(
+          color: dark ? ExpressDarkColors.card : ExpressColors.surface,
           child: InkWell(
             onTap: onTap,
             child: Padding(
@@ -21083,14 +21276,13 @@ class _RideListCardState extends State<_RideListCard>
                 style: TextStyle(
                   color: _riderText(context),
                   fontSize: 12,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                 ),
                 child: child,
               ),
             ),
           ),
         ),
-      ),
     );
   }
 
@@ -21099,7 +21291,7 @@ class _RideListCardState extends State<_RideListCard>
     return Opacity(
       opacity: onTap == null ? .4 : 1,
       child: Material(
-        color: dark ? const Color(0xFF262626) : const Color(0xFFF1F5F9),
+        color: dark ? ExpressColors.text : ExpressColors.tile,
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -21120,7 +21312,7 @@ class _RideListCardState extends State<_RideListCard>
                     style: TextStyle(
                       color: _riderText(context),
                       fontSize: 18,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -21245,9 +21437,9 @@ class _RideServiceSlotButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = _riderHomeDark(context);
     final baseSurface =
-        dark ? const Color(0xFF1B1B1B) : const Color(0xFFF7F8FA);
+        dark ? ExpressColors.text : ExpressColors.tile;
     final selectedSurface =
-        dark ? const Color(0xFF17243A) : const Color(0xFFF1F6FF);
+        dark ? ExpressColors.text : ExpressColors.tile;
     final foreground = selected
         ? expressBlue
         : available
@@ -21287,7 +21479,7 @@ class _RideServiceSlotButton extends StatelessWidget {
                     style: TextStyle(
                       color: foreground,
                       fontSize: 10,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -21356,8 +21548,8 @@ class _RideFareControlCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = _riderHomeDark(context);
     final surface = dark
-        ? const Color(0xFF222222)
-        : const Color(0xFFF7F8FA);
+        ? ExpressColors.text
+        : ExpressColors.tile;
     // Solo precio fijo: el precio va en la tarjeta del vehículo, sin lápiz ni
     // barra con − y +.
     // También mientras se calcula la tarifa: así la tarjeta no salta entre el
@@ -21399,7 +21591,7 @@ class _RideFareControlCard extends StatelessWidget {
                               ? Icons.local_offer_rounded
                               : Icons.local_offer_outlined,
                           color: couponApplied
-                              ? const Color(0xFF22C55E)
+                              ? ExpressColors.ok
                               : _riderMuted(context),
                           size: 19,
                         ),
@@ -21445,8 +21637,8 @@ class _RideFareControlCard extends StatelessWidget {
                   height: 42,
                   decoration: BoxDecoration(
                     color: dark
-                        ? const Color(0xFF2D2D2D)
-                        : const Color(0xFFEAF2FF),
+                        ? ExpressColors.text
+                        : ExpressColors.tile,
                     borderRadius: BorderRadius.circular(13),
                   ),
                   child: Icon(icon, color: expressBlue, size: 26),
@@ -21461,7 +21653,7 @@ class _RideFareControlCard extends StatelessWidget {
                         style: TextStyle(
                           color: _riderText(context),
                           fontSize: 17,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -21539,7 +21731,7 @@ class _RideFareControlCard extends StatelessWidget {
                           style: TextStyle(
                             color: _riderText(context),
                             fontSize: 19,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         Text(
@@ -21557,7 +21749,7 @@ class _RideFareControlCard extends StatelessWidget {
                   onPressed: quoting || !fareReady ? null : onCoupon,
                   icon: Icon(
                     couponApplied ? Icons.local_offer_rounded : Icons.local_offer_outlined,
-                    color: couponApplied ? const Color(0xFF22C55E) : _riderMuted(context),
+                    color: couponApplied ? ExpressColors.ok : _riderMuted(context),
                     size: 19,
                   ),
                 ),
@@ -21601,7 +21793,7 @@ class _RideFareControlCard extends StatelessWidget {
                         style: TextStyle(
                           color: _riderText(context),
                           fontSize: 23,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 1),
@@ -21660,7 +21852,7 @@ class _PriceHalf extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const accent = Color(0xFF01339E);
+    const accent = ExpressColors.blue;
     return Semantics(
       button: true,
       selected: selected,
@@ -21720,7 +21912,7 @@ class _PriceHalf extends StatelessWidget {
                       style: TextStyle(
                         color: _riderText(context),
                         fontSize: 17,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
@@ -21748,8 +21940,8 @@ class _FareRoundButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: _riderHomeDark(context)
-          ? const Color(0xFF2A2A2A)
-          : const Color(0xFFF0F2F5),
+          ? ExpressColors.text
+          : ExpressColors.tile,
       shape: const CircleBorder(),
       child: InkWell(
         onTap: onTap,
@@ -21814,7 +22006,7 @@ class _MiniSetting extends StatelessWidget {
                     style: TextStyle(
                       color: _riderText(context),
                       fontSize: 13,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
@@ -21859,20 +22051,20 @@ class _ReservedScheduledRideCard extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: const Color(0xFFEAF7F0),
+            color: ExpressColors.tile,
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFFB5E1C8)),
+            border: Border.all(color: ExpressColors.ok),
           ),
           // Fondo verde claro fijo: el texto es oscuro también en modo oscuro.
           child: DefaultTextStyle.merge(
-            style: const TextStyle(color: Color(0xFF12372F)),
+            style: const TextStyle(color: ExpressColors.text),
             child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
                   const CircleAvatar(
-                    backgroundColor: Color(0xFF0B6B5F),
+                    backgroundColor: ExpressColors.blue,
                     child: Icon(Icons.verified_rounded, color: Colors.white),
                   ),
                   const SizedBox(width: 12),
@@ -21882,7 +22074,7 @@ class _ReservedScheduledRideCard extends StatelessWidget {
                       key: const ValueKey('passenger-scheduled-reserved-title'),
                       style: const TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -21950,27 +22142,27 @@ class _DriverScheduledReservationCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFEAF7F0),
+        color: ExpressColors.tile,
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFB5E1C8)),
+        border: Border.all(color: ExpressColors.ok),
       ),
       // Fondo verde claro fijo: el texto es oscuro también en modo oscuro.
       child: DefaultTextStyle.merge(
-        style: const TextStyle(color: Color(0xFF12372F)),
+        style: const TextStyle(color: ExpressColors.text),
         child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'PROGRAMADO · $when',
             style: const TextStyle(
-              color: Color(0xFF0B6B5F),
-              fontWeight: FontWeight.w900,
+              color: ExpressColors.text,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 6),
           const Text(
             'Viaje programado aceptado',
-            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
           _driverScheduleBanner(
@@ -21987,7 +22179,7 @@ class _DriverScheduledReservationCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               'Precio fijo ${fare.toStringAsFixed(2)}',
-              style: const TextStyle(fontWeight: FontWeight.w900),
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ],
           const SizedBox(height: 12),
@@ -21996,8 +22188,8 @@ class _DriverScheduledReservationCard extends StatelessWidget {
             child: FilledButton(
               onPressed: null,
               style: FilledButton.styleFrom(
-                disabledBackgroundColor: const Color(0xFFCFE6DA),
-                disabledForegroundColor: const Color(0xFF4A6B5F),
+                disabledBackgroundColor: ExpressColors.ok,
+                disabledForegroundColor: ExpressColors.ok,
               ),
               child: const Text('Aún no puedes iniciar el viaje'),
             ),
@@ -22009,8 +22201,8 @@ class _DriverScheduledReservationCard extends StatelessWidget {
               child: OutlinedButton.icon(
                 key: const ValueKey('driver-scheduled-release'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF0B6B5F),
-                  side: const BorderSide(color: Color(0xFF0B6B5F)),
+                  foregroundColor: ExpressColors.text,
+                  side: const BorderSide(color: ExpressColors.text),
                 ),
                 onPressed: onRelease,
                 icon: const Icon(Icons.undo_rounded),
@@ -22045,9 +22237,9 @@ class _ScheduledRideCard extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: const Color(0xFFEAF2FF),
+            color: ExpressColors.tile,
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFFB8D4FF)),
+            border: Border.all(color: ExpressColors.border),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -22064,7 +22256,7 @@ class _ScheduledRideCard extends StatelessWidget {
                       'Viaje programado',
                       style: TextStyle(
                         fontSize: 19,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -22078,7 +22270,7 @@ class _ScheduledRideCard extends StatelessWidget {
                 style: const TextStyle(
                   color: expressBlue,
                   fontSize: 18,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 5),
@@ -22175,7 +22367,7 @@ class _RadarPulseState extends State<_RadarPulse>
                 width: 36,
                 height: 36,
                 decoration: const BoxDecoration(
-                  color: Color(0xFFEAF2FF),
+                  color: ExpressColors.tile,
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
@@ -22512,7 +22704,7 @@ class _PassengerSearchStatusCardState
                   style: TextStyle(
                     color: _riderText(context),
                     fontSize: 11,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -22560,7 +22752,7 @@ class _PassengerSearchStatusCardState
                           style: TextStyle(
                             color: _riderText(context),
                             fontSize: 17,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -22580,7 +22772,7 @@ class _PassengerSearchStatusCardState
                       style: TextStyle(
                         color: _riderText(context),
                         fontSize: 14,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                 ],
@@ -22613,7 +22805,7 @@ class _PassengerSearchStatusCardState
                   style: const TextStyle(
                     color: expressBlue,
                     fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
@@ -22639,7 +22831,7 @@ class _PassengerSearchStatusCardState
                       style: TextStyle(
                         color: _riderText(context),
                         fontSize: 10.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -22670,9 +22862,9 @@ class _PassengerSearchStatusCardState
             icon: const Icon(Icons.close_rounded, size: 18),
             label: const Text('Cancelar búsqueda'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFD92D20),
+              foregroundColor: ExpressColors.danger,
               side: BorderSide(
-                color: const Color(0xFFD92D20).withValues(alpha: .55),
+                color: ExpressColors.danger.withValues(alpha: .55),
               ),
             ),
           ),
@@ -22959,14 +23151,14 @@ class _OffersCardState extends State<_OffersCard> {
               icon: const Icon(Icons.close_rounded, size: 22),
               label: const Text('Cancelar solicitud'),
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFB42318),
+                backgroundColor: ExpressColors.danger,
                 foregroundColor: Colors.white,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
                 shape: const StadiumBorder(),
                 textStyle: const TextStyle(
                   fontSize: 15,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ),
@@ -22977,10 +23169,10 @@ class _OffersCardState extends State<_OffersCard> {
             style: TextStyle(
               color: _riderText(context),
               fontSize: 24,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               shadows: const [
                 Shadow(
-                  color: Color(0x99000000),
+                  color: ExpressOverlay.blackA99,
                   blurRadius: 8,
                 ),
               ],
@@ -23001,10 +23193,10 @@ class _OffersCardState extends State<_OffersCard> {
                   style: TextStyle(
                     color: _riderText(context),
                     fontSize: 12,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     shadows: const [
                       Shadow(
-                        color: Color(0x99000000),
+                        color: ExpressOverlay.blackA99,
                         blurRadius: 7,
                       ),
                     ],
@@ -23037,7 +23229,7 @@ class _OffersCardState extends State<_OffersCard> {
                   style: TextStyle(
                     color: _riderText(context),
                     fontSize: 11,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -23085,7 +23277,7 @@ class _OffersCardState extends State<_OffersCard> {
                           style: TextStyle(
                             color: _riderText(context),
                             fontSize: 17,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -23105,7 +23297,7 @@ class _OffersCardState extends State<_OffersCard> {
                       style: TextStyle(
                         color: _riderText(context),
                         fontSize: 14,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                 ],
@@ -23130,7 +23322,7 @@ class _OffersCardState extends State<_OffersCard> {
                   style: const TextStyle(
                     color: expressBlue,
                     fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
@@ -23155,7 +23347,7 @@ class _OffersCardState extends State<_OffersCard> {
               style: TextStyle(
                 color: _riderText(context),
                 fontSize: 10.5,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
               ),
             ),
             subtitle: Text(
@@ -23176,9 +23368,9 @@ class _OffersCardState extends State<_OffersCard> {
             icon: const Icon(Icons.close_rounded, size: 18),
             label: const Text('Cancelar búsqueda'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFD92D20),
+              foregroundColor: ExpressColors.danger,
               side: BorderSide(
-                color: const Color(0xFFD92D20).withValues(alpha: .55),
+                color: ExpressColors.danger.withValues(alpha: .55),
               ),
             ),
           ),
@@ -23252,7 +23444,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                 style: TextStyle(
                   color: _riderText(context),
                   fontSize: 23,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               if (eta != null) ...[
@@ -23262,7 +23454,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                   style: TextStyle(
                     color: _riderText(context),
                     fontSize: 17,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ],
@@ -23286,7 +23478,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                     style: const TextStyle(
                       color: expressBlue,
                       fontSize: 11,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   if (matchesPassengerFare)
@@ -23305,7 +23497,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                         style: TextStyle(
                           color: expressBlue,
                           fontSize: 10,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -23321,8 +23513,8 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                     const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   color: (offer['moto_umbrella'] == true
-                          ? const Color(0xFF2E90FA)
-                          : const Color(0xFFF5C451))
+                          ? ExpressColors.blue
+                          : ExpressColors.blue)
                       .withValues(alpha: .18),
                   borderRadius: BorderRadius.circular(99),
                 ),
@@ -23344,7 +23536,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                       style: TextStyle(
                         color: _riderText(context),
                         fontSize: 12,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ],
@@ -23371,7 +23563,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                       style: TextStyle(
                         color: _riderText(context),
                         fontSize: 14,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -23412,7 +23604,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                               style: TextStyle(
                                 color: expressBlue,
                                 fontSize: 11,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ],
@@ -23501,7 +23693,7 @@ class _OffersHeaderV2 extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: _riderBorder(context)),
         boxShadow: const [
-          BoxShadow(color: Color(0x26000000), blurRadius: 16, offset: Offset(0, 5)),
+          BoxShadow(color: ExpressOverlay.blackA1F, blurRadius: 16, offset: Offset(0, 5)),
         ],
       ),
       child: Row(
@@ -23515,7 +23707,7 @@ class _OffersHeaderV2 extends StatelessWidget {
                   style: TextStyle(
                     color: _riderText(context),
                     fontSize: 20,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -23545,11 +23737,11 @@ class _OffersHeaderV2 extends StatelessWidget {
           TextButton(
             onPressed: onCancel,
             style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFFB42318),
-              backgroundColor: const Color(0xFFB42318).withValues(alpha: .10),
+              foregroundColor: ExpressColors.danger,
+              backgroundColor: ExpressColors.danger.withValues(alpha: .10),
               shape: const StadiumBorder(),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
             ),
             child: const Text('Cancelar'),
           ),
@@ -23624,7 +23816,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                     style: TextStyle(
                       color: _riderText(context),
                       fontSize: 12.5,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -23641,7 +23833,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: _riderBorder(context)),
         boxShadow: const [
-          BoxShadow(color: Color(0x26000000), blurRadius: 16, offset: Offset(0, 5)),
+          BoxShadow(color: ExpressOverlay.blackA1F, blurRadius: 16, offset: Offset(0, 5)),
         ],
       ),
       child: Column(
@@ -23652,7 +23844,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
             minHeight: 4,
             backgroundColor: _riderBorder(context),
             valueColor: AlwaysStoppedAnimation<Color>(
-              secs <= 8 ? const Color(0xFFF79009) : expressBlue,
+              secs <= 8 ? ExpressColors.blue : expressBlue,
             ),
           ),
           Padding(
@@ -23684,7 +23876,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                             style: TextStyle(
                               color: _riderText(context),
                               fontSize: 16,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -23723,7 +23915,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                           style: const TextStyle(
                             color: expressBlue,
                             fontSize: 26,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         if (matchesPassengerFare)
@@ -23732,16 +23924,16 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF12B76A)
+                              color: ExpressColors.ok
                                   .withValues(alpha: .14),
                               borderRadius: BorderRadius.circular(99),
                             ),
                             child: const Text(
                               'Tu tarifa',
                               style: TextStyle(
-                                color: Color(0xFF027A48),
+                                color: ExpressColors.text,
                                 fontSize: 11,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -23756,8 +23948,8 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                       color: (plus
-                              ? const Color(0xFF2E90FA)
-                              : const Color(0xFFF5C451))
+                              ? ExpressColors.blue
+                              : ExpressColors.blue)
                           .withValues(alpha: .18),
                       borderRadius: BorderRadius.circular(99),
                     ),
@@ -23777,7 +23969,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                           style: TextStyle(
                             color: plus ? expressBlue : _riderText(context),
                             fontSize: 12,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
@@ -23824,7 +24016,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16)),
                           textStyle: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w900),
+                              fontSize: 16, fontWeight: FontWeight.w700),
                         ),
                         child: Text('Aceptar · $secs s'),
                       ),
@@ -23893,7 +24085,7 @@ class _DriverViewerStack extends StatelessWidget {
                   style: TextStyle(
                     color: _riderText(context),
                     fontSize: 9,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -23968,7 +24160,7 @@ class _DriverViewerAvatar extends StatelessWidget {
             style: const TextStyle(
               color: Colors.white,
               fontSize: 10,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
         );
@@ -23984,7 +24176,7 @@ class _DriverViewerAvatar extends StatelessWidget {
         ),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x22000000),
+            color: ExpressOverlay.blackA1F,
             blurRadius: 3,
             offset: Offset(0, 1),
           ),
@@ -24094,7 +24286,7 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
         border: Border.all(color: _riderBorder(context)),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x16000000),
+            color: ExpressOverlay.blackA16,
             blurRadius: 10,
             offset: Offset(0, 4),
           ),
@@ -24116,7 +24308,7 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
                       style: TextStyle(
                         color: _riderText(context),
                         fontSize: 22,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         height: 1,
                       ),
                     ),
@@ -24128,7 +24320,7 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
                         style: TextStyle(
                           color: _riderMuted(context),
                           fontSize: 16,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -24140,7 +24332,7 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
                     const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                 decoration: BoxDecoration(
                   color: remaining <= 5
-                      ? const Color(0xFFFFE4E6)
+                      ? ExpressColors.tile
                       : expressBlue.withValues(alpha: .10),
                   borderRadius: BorderRadius.circular(99),
                 ),
@@ -24148,9 +24340,9 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
                   '${remaining}s',
                   style: TextStyle(
                     color: remaining <= 5
-                        ? const Color(0xFFBE123C)
+                        ? ExpressColors.danger
                         : expressBlue,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     fontSize: 11,
                   ),
                 ),
@@ -24178,7 +24370,7 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
                       style: TextStyle(
                         color: _riderText(context),
                         fontSize: 12.5,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
@@ -24255,18 +24447,18 @@ class _SosPausedNotice extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFEF3F2),
+        color: ExpressColors.tile,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFFECDCA)),
+        border: Border.all(color: ExpressColors.tile),
       ),
       child: Text(
         parcel
             ? 'Alerta SOS activa. El envío está pausado mientras el administrador revisa la alerta. Llamar y chat siguen disponibles.'
             : 'Alerta SOS activa. El viaje está pausado mientras el administrador revisa la alerta. Llamar y chat siguen disponibles.',
         style: const TextStyle(
-          color: Color(0xFFB42318),
+          color: ExpressColors.danger,
           fontSize: 12,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
           height: 1.3,
         ),
       ),
@@ -24454,12 +24646,12 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: dark ? const Color(0xFF141414) : Colors.white,
+          color: dark ? ExpressColors.text : Colors.white,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(color: _riderBorder(context)),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x1A000000),
+              color: ExpressOverlay.blackA1A,
               blurRadius: 22,
               offset: Offset(0, 8),
             ),
@@ -24509,7 +24701,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                             style: const TextStyle(
                               color: expressBlue,
                               fontSize: 20,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         )
@@ -24519,7 +24711,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                           style: const TextStyle(
                             color: expressBlue,
                             fontSize: 20,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         )
                       : Icon(
@@ -24541,10 +24733,10 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: status == 'emergency'
-                              ? const Color(0xFFD92D20)
+                              ? ExpressColors.danger
                               : _riderText(context),
                           fontSize: 16,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -24555,7 +24747,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                         style: TextStyle(
                           color: _riderMuted(context),
                           fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],
@@ -24582,7 +24774,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                       style: const TextStyle(
                         color: expressBlue,
                         fontSize: 15,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -24661,15 +24853,15 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                         key: DriverTourKeys.exit,
                         onPressed: widget.onExitNavigation,
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFFD62839),
-                          side: const BorderSide(color: Color(0xFFD62839), width: 2),
+                          foregroundColor: ExpressColors.danger,
+                          side: const BorderSide(color: ExpressColors.danger, width: 2),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
                         ),
                         child: const Text(
                           'Salir',
-                          style: TextStyle(fontWeight: FontWeight.w800),
+                          style: TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
                     ),
@@ -24691,7 +24883,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                           ),
                           child: Text(
                             primaryLabel,
-                            style: const TextStyle(fontWeight: FontWeight.w800),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                         ),
                       ),
@@ -24733,7 +24925,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                     primaryLabel,
                     style: const TextStyle(
                       fontSize: 15,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -24886,7 +25078,7 @@ class _TripSheetGrip extends StatelessWidget {
                         style: TextStyle(
                           color: _riderMuted(context),
                           fontSize: 11,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ],
@@ -24967,37 +25159,37 @@ class _DriverPickupWaitNoticeState
 
     final background = dark
         ? passengerOnWay
-            ? const Color(0xFF0B2B21)
+            ? ExpressColors.text
             : expired
-                ? const Color(0xFF351817)
-                : const Color(0xFF332713)
+                ? ExpressColors.text
+                : ExpressColors.text
         : passengerOnWay
-            ? const Color(0xFFEAFBF3)
+            ? ExpressColors.tile
             : expired
-                ? const Color(0xFFFFF1F0)
-                : const Color(0xFFFFF8E8);
+                ? ExpressColors.tile
+                : ExpressColors.tile;
     final border = dark
         ? passengerOnWay
-            ? const Color(0xFF176B52)
+            ? ExpressColors.text
             : expired
-                ? const Color(0xFF8C3A35)
-                : const Color(0xFF805F22)
+                ? ExpressColors.danger
+                : ExpressColors.text
         : passengerOnWay
-            ? const Color(0xFFABEFC6)
+            ? ExpressColors.ok
             : expired
-                ? const Color(0xFFFDA29B)
-                : const Color(0xFFFEDC89);
+                ? ExpressColors.danger
+                : ExpressColors.blue;
     final accent = dark
         ? passengerOnWay
-            ? const Color(0xFF6CE9A6)
+            ? ExpressColors.ok
             : expired
-                ? const Color(0xFFFF8A82)
-                : const Color(0xFFFEC84B)
+                ? ExpressColors.danger
+                : ExpressColors.blue
         : passengerOnWay
-            ? const Color(0xFF067647)
+            ? ExpressColors.text
             : expired
-                ? const Color(0xFFB42318)
-                : const Color(0xFFB54708);
+                ? ExpressColors.danger
+                : ExpressColors.text;
 
     return Container(
       width: double.infinity,
@@ -25028,7 +25220,7 @@ class _DriverPickupWaitNoticeState
               style: TextStyle(
                 color: _riderText(context),
                 fontSize: 12,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -25078,6 +25270,7 @@ class _PassengerQrPaymentCard extends StatelessWidget {
     required this.bytes,
     required this.driverName,
     required this.plate,
+    required this.vehicleLine,
     required this.amountText,
     required this.dark,
   });
@@ -25085,13 +25278,13 @@ class _PassengerQrPaymentCard extends StatelessWidget {
   final Uint8List bytes;
   final String driverName;
   final String? plate;
+  final String vehicleLine;
   final String amountText;
   final bool dark;
 
   @override
   Widget build(BuildContext context) {
-    final surface = dark ? const Color(0xFF141414) : Colors.white;
-    final soft = dark ? const Color(0xFF1E1E1E) : const Color(0xFFF7F9FC);
+    final surface = dark ? ExpressColors.text : Colors.white;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -25108,7 +25301,7 @@ class _PassengerQrPaymentCard extends StatelessWidget {
             style: TextStyle(
               color: _riderText(context),
               fontSize: 20,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 4),
@@ -25132,44 +25325,43 @@ class _PassengerQrPaymentCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Monto a pagar',
-                    style: TextStyle(color: _riderText(context), fontWeight: FontWeight.w800),
+                    style: TextStyle(color: _riderText(context), fontWeight: FontWeight.w700),
                   ),
                 ),
                 Text(
                   amountText,
-                  style: const TextStyle(color: expressBlue, fontSize: 20, fontWeight: FontWeight.w900),
+                  style: const TextStyle(color: expressBlue, fontSize: 20, fontWeight: FontWeight.w700),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: soft,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  'QR de pago del conductor',
-                  style: TextStyle(
-                    color: _riderText(context),
-                    fontWeight: FontWeight.w800,
-                  ),
+          Text(
+            'Escanea el QR del conductor para pagarle.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: _riderMuted(context), fontSize: 12),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 48,
+            child: FilledButton.icon(
+              key: const ValueKey('passenger-pay-with-qr'),
+              onPressed: () => showTripPaymentQrSheet(
+                context,
+                bytes: bytes,
+                driverName: driverName,
+                vehicleLine: vehicleLine,
+                amountText: amountText,
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: ExpressColors.blue,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(ExpressRadii.button),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'Escanea este QR para pagar al conductor.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: _riderMuted(context), fontSize: 12),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  height: 240,
-                  child: Image.memory(bytes, fit: BoxFit.contain),
-                ),
-              ],
+              ),
+              icon: const Icon(Icons.qr_code_2_rounded),
+              label: const Text('Pagar con QR',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
             ),
           ),
         ],
@@ -25281,7 +25473,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
         .toString()
         .replaceFirst('#', '');
     final value = int.tryParse(raw, radix: 16);
-    return value == null ? const Color(0xFFED6B1F) : Color(0xFF000000 | value);
+    return value == null ? ExpressColors.blue : Color(0xFF000000 | value);
   }
 
   Widget _partnerLogoFallback() => Container(
@@ -25391,6 +25583,8 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
         bytes: qrBytes,
         driverName: (name == null || name.isEmpty) ? 'Conductor' : name,
         plate: (plate == null || plate.isEmpty) ? null : plate,
+        vehicleLine: _vehicleLabel() +
+            (plate == null || plate.isEmpty ? '' : ' · $plate'),
         amountText: _rideMoney(passengerDue ?? fare ?? 0, currency),
         dark: dark,
       );
@@ -25444,7 +25638,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
       }
     }
 
-    final soft = dark ? const Color(0xFF1E1E1E) : const Color(0xFFF7F9FC);
+    final soft = dark ? ExpressColors.text : ExpressColors.tile;
     final vehicleLine = _vehicleLabel() +
         (plate == null || plate.isEmpty ? '' : ' · $plate');
     final showEta = eta != null && status != 'driver_waiting' && !isParcel;
@@ -25486,7 +25680,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                 ),
               ),
       title: compactTitle,
-      titleColor: status == 'emergency' ? const Color(0xFFD92D20) : null,
+      titleColor: status == 'emergency' ? ExpressColors.danger : null,
       subtitle: vehicleLine,
       trailing: [
               if ((trip['driver_id']?.toString() ?? '').isNotEmpty)
@@ -25505,7 +25699,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                         style: TextStyle(
                           color: expressBlue,
                           fontSize: 9,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                           letterSpacing: .8,
                         ),
                       ),
@@ -25514,7 +25708,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                         style: const TextStyle(
                           color: expressBlue,
                           fontSize: 18,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                           letterSpacing: 2,
                         ),
                       ),
@@ -25529,7 +25723,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                     style: const TextStyle(
                       color: expressBlue,
                       fontSize: 15,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -25552,6 +25746,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
         if (widget.contactVisible)
           _TripQuickAction(icon: Icons.phone_outlined, label: 'Llamar', onTap: onCall),
         _TripQuickAction(icon: Icons.share_outlined, label: 'Compartir', onTap: onShare),
+        _TripQuickAction(icon: Icons.navigation_rounded, label: 'Waze', onTap: onMap),
         _TripQuickAction(icon: Icons.warning_amber_rounded, label: 'SOS', danger: true, onTap: onEmergency),
       ],
       belowActions: Column(
@@ -25587,7 +25782,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
               style: TextStyle(
                 color: _riderMuted(context),
                 fontSize: 12,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ],
@@ -25613,7 +25808,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                       passengerDue != null ? 'Pagas al conductor' : 'Tarifa del viaje',
                       style: TextStyle(
                         color: _riderText(context),
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -25622,7 +25817,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                     style: const TextStyle(
                       color: expressBlue,
                       fontSize: 18,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ],
@@ -25671,7 +25866,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                         style: TextStyle(
                           color: _riderText(context),
                           fontSize: 16,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -25706,7 +25901,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                                 style: TextStyle(
                                   color: expressBlue,
                                   fontSize: 11,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ],
@@ -25734,7 +25929,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 9,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                             letterSpacing: .45,
                           ),
                         ),
@@ -25746,7 +25941,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                               color: Colors.white,
                               fontSize: 27,
                               height: 1.05,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -25754,8 +25949,6 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                     ),
                   ),
                 ],
-                const SizedBox(width: 10),
-                _TripWazeTile(onTap: onMap),
               ],
             ),
           ),
@@ -25798,7 +25991,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                           TextSpan(
                             text: partnerIdentity!['partner_name']?.toString() ??
                                 'Sindicato',
-                            style: const TextStyle(fontWeight: FontWeight.w800),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
                         ],
                       ),
@@ -25818,58 +26011,21 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
               child: OutlinedButton(
                 onPressed: onCancel,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFFD92D20),
+                  foregroundColor: ExpressColors.danger,
                   side: const BorderSide(
-                    color: Color(0xFFD92D20),
+                    color: ExpressColors.danger,
                     width: 1.2,
                   ),
                   shape: const StadiumBorder(),
                 ),
                 child: const Text(
                   'Cancelar viaje',
-                  style: TextStyle(fontWeight: FontWeight.w800),
+                  style: TextStyle(fontWeight: FontWeight.w700),
                 ),
               ),
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _TripWazeTile extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _TripWazeTile({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    const wazeColor = Color(0xFF0B7FA8);
-    return Material(
-      color: const Color(0xFF33CCFF).withValues(alpha: .16),
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.navigation_rounded, size: 20, color: wazeColor),
-              SizedBox(height: 2),
-              Text(
-                'Waze',
-                style: TextStyle(
-                  color: wazeColor,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -25893,11 +26049,11 @@ class _TripQuickAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = danger
-        ? const Color(0xFFD92D20)
+        ? ExpressColors.danger
         : (accent ?? _riderText(context));
     return Material(
       color: danger
-          ? const Color(0xFFD92D20).withValues(alpha: .08)
+          ? ExpressColors.danger.withValues(alpha: .08)
           : accent != null
               ? accent!.withValues(alpha: .12)
               : _riderBorder(context).withValues(alpha: .35),
@@ -25919,7 +26075,7 @@ class _TripQuickAction extends StatelessWidget {
                   style: TextStyle(
                     color: color,
                     fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -26038,7 +26194,7 @@ class _PassengerPickupWaitNoticeState
                           : 'Tienes $time para abordar',
                   style: TextStyle(
                     color: _riderText(context),
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -26084,7 +26240,7 @@ class _NoticeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = _riderHomeDark(context);
-    final surface = dark ? const Color(0xFF1E1E1E) : const Color(0xFFF8FAFC);
+    final surface = dark ? ExpressColors.text : ExpressColors.tile;
     final border = _riderBorder(context);
     final textColor = _riderText(context);
     final muted = _riderMuted(context);
@@ -26098,7 +26254,7 @@ class _NoticeCard extends StatelessWidget {
       child: Row(
         children: [
           CircleAvatar(
-            backgroundColor: const Color(0xFFEAF2FF),
+            backgroundColor: ExpressColors.tile,
             child: Icon(icon, color: expressBlue),
           ),
           const SizedBox(width: 12),
@@ -26111,7 +26267,7 @@ class _NoticeCard extends StatelessWidget {
                   style: TextStyle(
                     color: textColor,
                     fontSize: 17,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -26153,7 +26309,7 @@ class _DriverCompassButton extends StatelessWidget {
           : 'Brújula: cambiar a rumbo arriba',
       child: Material(
         elevation: 5,
-        color: dark ? const Color(0xFF151515) : Colors.white,
+        color: dark ? ExpressColors.text : Colors.white,
         shape: const CircleBorder(),
         child: InkWell(
           onTap: onPressed,
@@ -26202,7 +26358,7 @@ class _CompassNeedlePainter extends CustomPainter {
       ..lineTo(0, size.height / 2)
       ..close();
     canvas.drawPath(south, Paint()..color = southColor);
-    canvas.drawPath(north, Paint()..color = const Color(0xFFE5483B));
+    canvas.drawPath(north, Paint()..color = ExpressColors.danger);
   }
 
   @override
@@ -26231,7 +26387,7 @@ class _CircleButton extends StatelessWidget {
       child: Material(
         elevation: 5,
         color: _riderHomeDark(context)
-            ? const Color(0xFF151515)
+            ? ExpressColors.text
             : Colors.white,
         shape: const CircleBorder(),
         child: InkWell(
@@ -26279,15 +26435,15 @@ class _MotoModePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final off = blocked || suspended;
     final bg = off
-        ? const Color(0xFF475467)
+        ? ExpressColors.textSoft
         : comfort
-            ? const Color(0xFF2E90FA)
-            : const Color(0xFFF5C451);
+            ? ExpressColors.blue
+            : ExpressColors.blue;
     final fg = off
         ? Colors.white
         : comfort
             ? Colors.white
-            : const Color(0xFF3A2A00);
+            : ExpressColors.text;
     final label = blocked
         ? 'Plus inhabilitado'
         : suspended
@@ -26322,7 +26478,7 @@ class _MotoModePill extends StatelessWidget {
                 style: TextStyle(
                   color: fg,
                   fontSize: 12,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
@@ -26353,7 +26509,7 @@ class _OnlineBadge extends StatelessWidget {
     final active = approved && online && !locked;
     return Material(
       elevation: 5,
-      color: active ? const Color(0xFF12B76A) : Colors.white,
+      color: active ? ExpressColors.ok : Colors.white,
       borderRadius: BorderRadius.circular(99),
       child: InkWell(
         onTap: busy || locked ? null : onPressed,
@@ -26376,7 +26532,7 @@ class _OnlineBadge extends StatelessWidget {
                 Icon(
                   Icons.circle,
                   size: 10,
-                  color: active ? Colors.white : const Color(0xFF98A2B3),
+                  color: active ? Colors.white : ExpressColors.textFaint,
                 ),
               const SizedBox(width: 6),
               Text(
@@ -26393,7 +26549,7 @@ class _OnlineBadge extends StatelessWidget {
                                 : 'Fuera de línea',
                 style: TextStyle(
                   color: active ? Colors.white : expressDark,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
             ],
@@ -26502,7 +26658,7 @@ class _MapSearchRadarState extends State<_MapSearchRadar>
                 border: Border.all(color: Colors.white, width: 3),
                 boxShadow: const [
                   BoxShadow(
-                    color: Color(0x44000000),
+                    color: ExpressOverlay.blackA1F,
                     blurRadius: 7,
                     offset: Offset(0, 2),
                   ),
@@ -26586,42 +26742,42 @@ class _DemandLevelInfo {
       case 'low':
         return const _DemandLevelInfo(
           .06,
-          Color(0xFF16A34A),
+          ExpressColors.ok,
           'Hay conductores de sobra',
           'Hay más conductores que pedidos en tu zona, por eso el precio baja un poco.',
         );
       case 'elevated':
         return const _DemandLevelInfo(
           .34,
-          Color(0xFF84A60E),
+          ExpressColors.text,
           'Algo más de pedidos',
           'Hay un poco más de pedidos que conductores en tu zona. El precio sube ligeramente y es temporal.',
         );
       case 'medium':
         return const _DemandLevelInfo(
           .56,
-          Color(0xFFD99A00),
+          ExpressColors.blue,
           'Precio un poco mayor',
           'Ahora hay más pedidos que conductores disponibles en tu zona. Subimos el precio para que más conductores vengan hacia ti. Es temporal.',
         );
       case 'high':
         return const _DemandLevelInfo(
           .78,
-          Color(0xFFEA6A0A),
+          ExpressColors.blue,
           'Alta demanda',
           'Hay muchos más pedidos que conductores en tu zona. El precio aumentó para atraer conductores. Este aumento es temporal.',
         );
       case 'critical':
         return const _DemandLevelInfo(
           .95,
-          Color(0xFFDC2626),
+          ExpressColors.danger,
           'Demanda muy alta',
           'Casi no hay conductores libres para tantos pedidos. El precio está en su punto más alto para traer conductores a tu zona. Es temporal.',
         );
       default:
         return const _DemandLevelInfo(
           .14,
-          Color(0xFF16A34A),
+          ExpressColors.ok,
           'Precio normal',
           'Hay conductores suficientes para los pedidos de tu zona, por eso el precio es el habitual.',
         );
@@ -26655,14 +26811,14 @@ class _DemandMeter extends StatelessWidget {
             borderRadius: BorderRadius.circular(26),
             boxShadow: const [
               BoxShadow(
-                  color: Color(0x2E000000), blurRadius: 14, offset: Offset(0, 5)),
+                  color: ExpressOverlay.blackA1F, blurRadius: 14, offset: Offset(0, 5)),
             ],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(Icons.directions_car_rounded,
-                  size: 17, color: Color(0xFF111827)),
+                  size: 17, color: ExpressColors.text),
               const SizedBox(width: 8),
               _DemandBar(position: info.position, color: info.color, width: 70),
               const SizedBox(width: 8),
@@ -26674,7 +26830,7 @@ class _DemandMeter extends StatelessWidget {
                   style: TextStyle(
                     color: info.color,
                     fontSize: 11.5,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -26722,16 +26878,7 @@ class _DemandBar extends StatelessWidget {
                     height: 8,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(5),
-                      gradient: scale
-                          ? const LinearGradient(colors: [
-                              Color(0xFF16A34A),
-                              Color(0xFF84A60E),
-                              Color(0xFFD99A00),
-                              Color(0xFFEA6A0A),
-                              Color(0xFFDC2626),
-                            ])
-                          : null,
-                      color: scale ? null : const Color(0xFFE5E7EB),
+                      color: ExpressColors.border,
                     ),
                   ),
                   if (!scale)
@@ -26788,7 +26935,7 @@ Future<void> _showDemandExplanation(
           children: [
             Text(info.title,
                 style: TextStyle(
-                    fontSize: 20, fontWeight: FontWeight.w900, color: text)),
+                    fontSize: 20, fontWeight: FontWeight.w700, color: text)),
             const SizedBox(height: 8),
             Text(info.detail,
                 style: TextStyle(fontSize: 14, height: 1.4, color: text)),
@@ -26827,7 +26974,7 @@ Future<void> _showDemandExplanation(
                       borderRadius: BorderRadius.circular(14)),
                 ),
                 child: const Text('Entendido',
-                    style: TextStyle(fontWeight: FontWeight.w800)),
+                    style: TextStyle(fontWeight: FontWeight.w700)),
               ),
             ),
           ],
@@ -26857,7 +27004,7 @@ class _RoutePointMapPin extends StatelessWidget {
         border: Border.all(color: Colors.white, width: 3),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x33000000),
+            color: ExpressOverlay.blackA1F,
             blurRadius: 8,
             offset: Offset(0, 3),
           ),
@@ -26867,7 +27014,7 @@ class _RoutePointMapPin extends StatelessWidget {
         label,
         style: const TextStyle(
           color: Colors.white,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w700,
           fontSize: 17,
         ),
       ),
@@ -26893,7 +27040,7 @@ class _MapPin extends StatelessWidget {
         border: Border.all(color: Colors.white, width: 3),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x33000000),
+            color: ExpressOverlay.blackA1F,
             blurRadius: 8,
             offset: Offset(0, 3),
           ),
@@ -27077,26 +27224,26 @@ Color _riderText(BuildContext context) {
 
 Color _riderMuted(BuildContext context) {
   return _riderHomeDark(context)
-      ? const Color(0xFF9CA3AF)
+      ? ExpressColors.textFaint
       : expressMuted;
 }
 
 Color _riderSurface(BuildContext context) {
   return _riderHomeDark(context)
-      ? const Color(0xFF141414)
+      ? ExpressColors.text
       : Colors.white;
 }
 
 Color _riderSoftSurface(BuildContext context) {
   return _riderHomeDark(context)
-      ? const Color(0xFF1E1E1E)
-      : const Color(0xFFF8FAFC);
+      ? ExpressColors.text
+      : ExpressColors.tile;
 }
 
 Color _riderBorder(BuildContext context) {
   return _riderHomeDark(context)
-      ? const Color(0xFF303030)
-      : const Color(0xFFE4E7EC);
+      ? ExpressColors.text
+      : ExpressColors.border;
 }
 
 String _passengerGreeting() {
@@ -27213,7 +27360,7 @@ class _PriceModeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const accent = Color(0xFF2F6BFF);
+    const accent = ExpressColors.blue;
     final dark = _riderHomeDark(context);
     return Semantics(
       button: true,
@@ -27227,7 +27374,7 @@ class _PriceModeCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: selected
                 ? accent.withOpacity(dark ? 0.18 : 0.10)
-                : (dark ? const Color(0xFF222222) : const Color(0xFFF7F8FA)),
+                : (dark ? ExpressColors.text : ExpressColors.tile),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected ? accent : _riderBorder(context),
@@ -27249,7 +27396,7 @@ class _PriceModeCard extends StatelessWidget {
                       style: TextStyle(
                         color: _riderText(context),
                         fontSize: 12.5,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -27268,7 +27415,7 @@ class _PriceModeCard extends StatelessWidget {
                 style: TextStyle(
                   color: _riderText(context),
                   fontSize: 20,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 2),
@@ -27376,12 +27523,12 @@ class _PassengerQueuedTripView extends StatelessWidget {
           key: const ValueKey('queued-wait-banner'),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           decoration: BoxDecoration(
-            color: const Color(0xFFFEF0C7),
+            color: ExpressColors.tile,
             borderRadius: BorderRadius.circular(14),
           ),
           child: Row(children: [
             const Icon(Icons.hourglass_top_rounded,
-                size: 18, color: Color(0xFFB54708)),
+                size: 18, color: ExpressColors.text),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -27390,8 +27537,8 @@ class _PassengerQueuedTripView extends StatelessWidget {
                     : 'En espera · tu conductor está dejando a otro pasajero · llega en ~$eta min',
                 style: const TextStyle(
                   fontSize: 12.5,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF93370D),
+                  fontWeight: FontWeight.w700,
+                  color: ExpressColors.text,
                 ),
               ),
             ),
@@ -27448,7 +27595,7 @@ class _AppliedCouponBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const green = Color(0xFF22C55E);
+    const green = ExpressColors.ok;
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
       decoration: BoxDecoration(
@@ -27469,7 +27616,7 @@ class _AppliedCouponBanner extends StatelessWidget {
                   style: TextStyle(
                     color: _riderText(context),
                     fontSize: 13,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 Text(
@@ -27618,17 +27765,17 @@ class _MixedWalletToggleState extends State<_MixedWalletToggle> {
       padding: const EdgeInsets.only(top: 9),
       child: Container(
         decoration: BoxDecoration(
-          color: const Color(0xFF7A2CF3).withValues(alpha: .07),
+          color: ExpressColors.blue.withValues(alpha: .07),
           borderRadius: BorderRadius.circular(16),
         ),
         child: SwitchListTile.adaptive(
           dense: true,
           contentPadding: const EdgeInsets.symmetric(horizontal: 12),
           secondary: const Icon(Icons.account_balance_wallet_rounded,
-              color: Color(0xFF7A2CF3)),
+              color: ExpressColors.blue),
           title: Text(
             'Usar mi billetera · ${_rideMoney(_apply, widget.currency)}',
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
           ),
           subtitle: Text(
             widget.value
@@ -27728,7 +27875,7 @@ class _WalletPaymentSummaryState extends State<_WalletPaymentSummary> {
       warning = true;
       lines.add(('Saldo insuficiente', 'tienes ${_rideMoney(_available, currency)}'));
     }
-    final color = warning ? const Color(0xFFD92D20) : const Color(0xFF7A2CF3);
+    final color = warning ? ExpressColors.danger : ExpressColors.blue;
     return Padding(
       padding: const EdgeInsets.only(top: 9),
       child: Container(
@@ -27758,7 +27905,7 @@ class _WalletPaymentSummaryState extends State<_WalletPaymentSummary> {
                               style: TextStyle(
                                 color: color,
                                 fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
+                                fontWeight: FontWeight.w500,
                               ),
                             ),
                           ),
@@ -27768,7 +27915,7 @@ class _WalletPaymentSummaryState extends State<_WalletPaymentSummary> {
                               color: color,
                               fontSize: 13,
                               fontWeight: i == lines.length - 1
-                                  ? FontWeight.w900
+                                  ? FontWeight.w700
                                   : FontWeight.w700,
                               fontFeatures: const [FontFeature.tabularFigures()],
                             ),
@@ -27918,7 +28065,7 @@ class _OrderDetailLine extends StatelessWidget {
             style: TextStyle(
               color: strong ? _riderText(context) : _riderMuted(context),
               fontSize: 12,
-              fontWeight: strong ? FontWeight.w900 : FontWeight.w700,
+              fontWeight: strong ? FontWeight.w700 : FontWeight.w700,
             ),
           ),
         ),
@@ -27928,7 +28075,7 @@ class _OrderDetailLine extends StatelessWidget {
           style: TextStyle(
             color: strong ? expressBlue : _riderText(context),
             fontSize: strong ? 14 : 12,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ],

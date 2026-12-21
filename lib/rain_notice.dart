@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'design/express_tokens.dart';
 /// Aviso de lluvia en Trinidad, Beni. Solo informa: no cambia tarifas ni viajes.
 const LatLng kTrinidadBeni = LatLng(-14.8333, -64.9);
 const double kRainNoticeRadiusMeters = 40000;
@@ -186,9 +187,9 @@ class _RainNoticeBannerState extends State<RainNoticeBanner>
           margin: widget.margin,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           decoration: BoxDecoration(
-            color: const Color(0xFFE8F1FF),
+            color: ExpressColors.tile,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFB9D3FF)),
+            border: Border.all(color: ExpressColors.border),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
@@ -196,7 +197,7 @@ class _RainNoticeBannerState extends State<RainNoticeBanner>
               const Icon(
                 Icons.water_drop_rounded,
                 size: 18,
-                color: Color(0xFF1769E0),
+                color: ExpressColors.blue,
               ),
               const SizedBox(width: 8),
               Flexible(
@@ -207,7 +208,7 @@ class _RainNoticeBannerState extends State<RainNoticeBanner>
                   style: const TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF12315F),
+                    color: ExpressColors.text,
                   ),
                 ),
               ),
@@ -321,8 +322,8 @@ class _RainSurchargeNoticeState extends State<RainSurchargeNotice> {
             '💧 Está lloviendo: se suma un adicional por lluvia para el conductor',
             style: TextStyle(
               fontSize: 12.5,
-              color: Color(0xFF0B2A55),
-              fontWeight: FontWeight.w800,
+              color: ExpressColors.text,
+              fontWeight: FontWeight.w700,
               shadows: shadow,
             ),
           ),
@@ -330,8 +331,8 @@ class _RainSurchargeNoticeState extends State<RainSurchargeNotice> {
             'Adicional por lluvia + ${widget.format(_amount)} · Total ${widget.format(widget.baseFare + _amount)}',
             style: const TextStyle(
               fontSize: 12.5,
-              color: Color(0xFF0B2A55),
-              fontWeight: FontWeight.w900,
+              color: ExpressColors.text,
+              fontWeight: FontWeight.w700,
               shadows: shadow,
             ),
           ),
@@ -357,19 +358,19 @@ class RainSurchargeLine extends StatelessWidget {
       width: double.infinity,
       padding: EdgeInsets.symmetric(horizontal: 12, vertical: compact ? 6 : 8),
       decoration: BoxDecoration(
-        color: const Color(0xFFE8F1FB),
+        color: ExpressColors.tile,
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
-          const Icon(Icons.water_drop, size: 18, color: Color(0xFF1565C0)),
+          const Icon(Icons.water_drop, size: 18, color: ExpressColors.blue),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
               style: const TextStyle(
-                color: Color(0xFF0D3C73),
-                fontWeight: FontWeight.w900,
+                color: ExpressColors.text,
+                fontWeight: FontWeight.w700,
                 fontSize: 13,
               ),
             ),

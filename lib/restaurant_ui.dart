@@ -8,32 +8,23 @@ import 'design/express_tokens.dart';
 class RUi {
   RUi._();
 
-  static const navy = Color(0xFF0B1A3A);
-  static const amber = Color(0xFFD97706);
-  static const purple = Color(0xFF7C3AED);
+  static const navy = ExpressColors.text;
+  static const amber = ExpressColors.blue;
+  static const purple = ExpressColors.blue;
   static const green = ExpressColors.mint;
   static const blue = ExpressColors.blue;
   static const red = ExpressColors.coral;
   static const radius = 16.0;
 
-  static const heroGradient = LinearGradient(
-    colors: [Color(0xFF0B2A7A), ExpressColors.blue, Color(0xFF2F6BFF)],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
-
-  static const foodGradient = LinearGradient(
-    colors: [Color(0xFFFDE7C8), Color(0xFFF8C99A)],
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-  );
+  static const heroColor = ExpressColors.blue;
+  static const foodColor = ExpressColors.tile;
 
   static BoxDecoration card({Color? color, Color? border}) => BoxDecoration(
         color: color ?? ExpressColors.surface,
         border: Border.all(color: border ?? ExpressColors.border),
         borderRadius: BorderRadius.circular(radius),
         boxShadow: const [
-          BoxShadow(color: Color(0x0A0F172A), blurRadius: 12, offset: Offset(0, 4)),
+          BoxShadow(color: ExpressOverlay.textA0A, blurRadius: 12, offset: Offset(0, 4)),
         ],
       );
 }
@@ -95,7 +86,7 @@ class RSectionTitle extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(text,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: ExpressColors.text)),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: ExpressColors.text)),
               if (sub != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 3),
@@ -127,7 +118,7 @@ class RStat extends StatelessWidget {
               child: Text(label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ExpressColors.textMuted)),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: ExpressColors.textMuted)),
             ),
             Container(
               width: 34,
@@ -140,13 +131,13 @@ class RStat extends StatelessWidget {
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(value, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: ExpressColors.text)),
+            child: Text(value, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: ExpressColors.text)),
           ),
           const SizedBox(height: 2),
           Text(hint ?? ' ',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: hintColor ?? ExpressColors.textFaint)),
+              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: hintColor ?? ExpressColors.textFaint)),
         ]),
       );
 }
@@ -173,7 +164,7 @@ class RChip extends StatelessWidget {
           Icon(icon, size: 13, color: solid ? Colors.white : c),
           const SizedBox(width: 4),
         ],
-        Text(text, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: solid ? Colors.white : c)),
+        Text(text, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: solid ? Colors.white : c)),
       ]),
     );
   }
@@ -227,7 +218,7 @@ class REmpty extends StatelessWidget {
           const SizedBox(height: 14),
           Text(title,
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: ExpressColors.text)),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: ExpressColors.text)),
           if (sub != null) ...[
             const SizedBox(height: 4),
             Text(sub!, textAlign: TextAlign.center, style: const TextStyle(color: ExpressColors.textMuted)),
@@ -271,7 +262,7 @@ class RBar extends StatelessWidget {
             Expanded(
                 child: Text(label,
                     maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, color: ExpressColors.textSoft))),
-            Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+            Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
           ]),
           const SizedBox(height: 5),
           ClipRRect(
@@ -298,9 +289,9 @@ class RHero extends StatelessWidget {
         width: double.infinity,
         padding: padding,
         decoration: BoxDecoration(
-          gradient: RUi.heroGradient,
+          color: RUi.heroColor,
           borderRadius: BorderRadius.circular(20),
-          boxShadow: [BoxShadow(color: RUi.blue.withValues(alpha: .18), blurRadius: 18, offset: const Offset(0, 6))],
+          boxShadow: [BoxShadow(color: RUi.blue.withValues(alpha: .12), blurRadius: 18, offset: const Offset(0, 6))],
         ),
         child: DefaultTextStyle.merge(style: const TextStyle(color: Colors.white), child: child),
       );

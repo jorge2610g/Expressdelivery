@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'design/express_tokens.dart';
 /// Carga temporal al publicar una solicitud del pasajero.
 ///
 /// Solo existe durante la llamada que publica la solicitud. Un velo transparente
@@ -14,9 +15,9 @@ class ExpressPublishLoader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final surface = dark ? const Color(0xFF171717) : Colors.white;
-    final text = dark ? Colors.white : const Color(0xFF0B1F3A);
-    final muted = dark ? const Color(0xFFB0B6C2) : const Color(0xFF5B6B7F);
+    final surface = dark ? ExpressColors.text : Colors.white;
+    final text = dark ? Colors.white : ExpressColors.text;
+    final muted = dark ? ExpressColors.textFaint : ExpressColors.textSoft;
 
     // El overlay raíz no tiene Material ni tema: el estilo se fija aquí y el
     // escalado de fuente del sistema se limita para que el texto no se corte.
@@ -42,7 +43,7 @@ class ExpressPublishLoader extends StatelessWidget {
                     borderRadius: BorderRadius.circular(24),
                     boxShadow: const [
                       BoxShadow(
-                        color: Color(0x33000000),
+                        color: ExpressOverlay.blackA1F,
                         blurRadius: 28,
                         offset: Offset(0, 12),
                       ),
@@ -66,7 +67,7 @@ class ExpressPublishLoader extends StatelessWidget {
                           color: text,
                           fontSize: 18,
                           height: 1.25,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                           fontFamily: 'Roboto',
                         ),
                       ),

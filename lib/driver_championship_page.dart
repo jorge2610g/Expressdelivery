@@ -4,6 +4,7 @@ import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'championship_prize_format.dart';
 
+import 'design/express_tokens.dart';
 class DriverChampionshipPage extends StatefulWidget {
   const DriverChampionshipPage({super.key});
   @override
@@ -14,16 +15,16 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
   // Share the same inherited app theme as the driver profile.
   // No route-level forced dark mode: colors update when the app switches theme.
   bool get _dark => Theme.of(context).brightness == Brightness.dark;
-  Color get bg => _dark ? const Color(0xFF0F1115) : const Color(0xFFF6F7F9);
-  Color get surface => _dark ? const Color(0xFF22252B) : const Color(0xFFFFFFFF);
-  Color get stroke => _dark ? const Color(0xFF343840) : const Color(0xFFE8EBF0);
-  Color get gold => _dark ? const Color(0xFFFFD33B) : const Color(0xFF996600);
-  Color get muted => _dark ? const Color(0xFFB3BBC8) : const Color(0xFF667085);
-  Color get ink => _dark ? const Color(0xFFF5F7FA) : const Color(0xFF101828);
-  Color get statSurface => _dark ? const Color(0xFF303540) : const Color(0xFFF3F5F9);
-  Color get podiumSurface => _dark ? const Color(0xFF514222) : const Color(0xFFFFF6DE);
-  Color get firstRankSurface => _dark ? const Color(0xFF76591B) : const Color(0xFFF3E1B1);
-  Color get rankSurface => _dark ? const Color(0xFF404859) : const Color(0xFFE6EAF0);
+  Color get bg => _dark ? ExpressColors.text : ExpressColors.tile;
+  Color get surface => _dark ? ExpressColors.text : ExpressColors.surface;
+  Color get stroke => _dark ? ExpressColors.text : ExpressColors.border;
+  Color get gold => _dark ? ExpressColors.blue : ExpressColors.text;
+  Color get muted => _dark ? ExpressColors.textFaint : ExpressColors.textSoft;
+  Color get ink => _dark ? ExpressColors.tile : ExpressColors.text;
+  Color get statSurface => _dark ? ExpressColors.text : ExpressColors.tile;
+  Color get podiumSurface => _dark ? ExpressColors.text : ExpressColors.tile;
+  Color get firstRankSurface => _dark ? ExpressColors.text : ExpressColors.blue;
+  Color get rankSurface => _dark ? ExpressColors.textSoft : ExpressColors.border;
   late Future<Map<String,dynamic>> _future;
   int _tab=0;
   Map<String,dynamic> _last=const {};
@@ -34,7 +35,7 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
       Text(icon,style:const TextStyle(fontSize:20)),
       const SizedBox(width:10),
       Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Text(title,style:TextStyle(color:ink,fontWeight:FontWeight.w800,fontSize:13)),
+        Text(title,style:TextStyle(color:ink,fontWeight:FontWeight.w700,fontSize:13)),
         const SizedBox(height:2),
         Text(body,style:TextStyle(color:muted,fontSize:12)),
       ])),
@@ -53,7 +54,7 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
           child:Column(mainAxisSize:MainAxisSize.min,
             crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text('Reglas del campeonato',style:TextStyle(color:ink,
-              fontSize:18,fontWeight:FontWeight.w900)),
+              fontSize:18,fontWeight:FontWeight.w700)),
             const SizedBox(height:2),
             Text(mustAccept?'Léelas y acéptalas para participar.':
               'Léelas antes de participar.',
@@ -82,7 +83,7 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
                 title:Text('He leído y acepto las reglas del campeonato.',
                   style:TextStyle(color:ink,fontSize:13))),
               if(error!=null)
-                Text(error!,style:const TextStyle(color:Colors.redAccent,fontSize:12)),
+                Text(error!,style:const TextStyle(color:ExpressColors.danger,fontSize:12)),
             ],
             const SizedBox(height:8),
             SizedBox(width:double.infinity,child:FilledButton(
@@ -114,7 +115,7 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
       child:_card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
         _heading('Tu mes'),
         Row(crossAxisAlignment:CrossAxisAlignment.end,children:[
-          Text('$rides',style:TextStyle(color:gold,fontSize:27,fontWeight:FontWeight.w900)),
+          Text('$rides',style:TextStyle(color:gold,fontSize:27,fontWeight:FontWeight.w700)),
           const SizedBox(width:6),
           Text('viajes válidos',style:TextStyle(color:muted,fontSize:12)),
         ]),
@@ -133,7 +134,7 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
           style:TextStyle(color:muted,fontSize:11)),
         const Divider(height:22),
         Text('Solicitudes que te llegaron',style:TextStyle(color:ink,
-          fontWeight:FontWeight.w800,fontSize:13)),
+          fontWeight:FontWeight.w700,fontSize:13)),
         const SizedBox(height:6),
         Text('Avisos recibidos: $notices · Abiertas: $viewed · Completadas: $rides',
           style:TextStyle(color:muted,fontSize:12)),
@@ -179,7 +180,7 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
       border:Border.all(color:stroke)),child:child);
   Widget _heading(String title)=>Padding(padding:const EdgeInsets.only(bottom:12),
     child:Text(title,style:TextStyle(color:ink,
-      fontSize:17,fontWeight:FontWeight.w900)));
+      fontSize:17,fontWeight:FontWeight.w700)));
   Widget _tabItem(String label,int value,IconData icon)=>Expanded(
     child:Padding(padding:const EdgeInsets.symmetric(horizontal:3),
       child:InkWell(
@@ -187,14 +188,14 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
         borderRadius:BorderRadius.circular(12),
         child:Container(padding:const EdgeInsets.symmetric(vertical:13),
           decoration:BoxDecoration(
-            color:_tab==value?const Color(0xFF205FCB):surface,
+            color:_tab==value?ExpressColors.blue:surface,
             borderRadius:BorderRadius.circular(12)),
           child:Row(mainAxisAlignment:MainAxisAlignment.center,children:[
             Icon(icon,size:16,color:_tab==value?Colors.white:muted),
             const SizedBox(width:5),
             Flexible(child:Text(label,maxLines:1,overflow:TextOverflow.ellipsis,
               style:TextStyle(color:_tab==value?Colors.white:muted,
-                fontSize:12,fontWeight:FontWeight.w800))),
+                fontSize:12,fontWeight:FontWeight.w700))),
           ])))));
   Widget _podium(List<Map<String,dynamic>> rows)=>Row(
     crossAxisAlignment:CrossAxisAlignment.end,children:[
@@ -214,7 +215,7 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
                 maxLines:2,textAlign:TextAlign.center,
                 overflow:TextOverflow.ellipsis,
                 style:TextStyle(color:ink,fontSize:12,
-                  fontWeight:FontWeight.w800)),
+                  fontWeight:FontWeight.w700)),
               const SizedBox(height:6),
               Text(rows.length>rank
                 ?rows[rank]['rides'].toString()+' viajes':'Sin participantes',
@@ -235,7 +236,7 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
         Text(label,style:TextStyle(color:muted,fontSize:12)),
         const SizedBox(height:5),
         Text(value,style:TextStyle(color:color,fontSize:25,
-          fontWeight:FontWeight.w900))
+          fontWeight:FontWeight.w700))
       ])));
     return _card(Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
       _heading('Tu participación'),
@@ -273,13 +274,13 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
                 borderRadius:BorderRadius.circular(9)),
               child:Text(row['position'].toString(),
                 style:TextStyle(color:ink,
-                  fontWeight:FontWeight.w900))),
+                  fontWeight:FontWeight.w700))),
             const SizedBox(width:10),
             Expanded(child:Text(row['name'].toString(),
               style:TextStyle(color:row['is_me']==true?gold:ink,
                 fontWeight:FontWeight.w700))),
             Text(row['rides'].toString(),style:TextStyle(
-              color:ink,fontWeight:FontWeight.w900)),
+              color:ink,fontWeight:FontWeight.w700)),
             const SizedBox(width:5),
             Text('viajes',style:TextStyle(color:muted,fontSize:11)),
           ]),
@@ -304,7 +305,7 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
             Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,
               children:[
               Text(prize[1].toString(),style:TextStyle(
-                color:ink,fontWeight:FontWeight.w800,fontSize:14)),
+                color:ink,fontWeight:FontWeight.w700,fontSize:14)),
               const SizedBox(height:4),
               Text(prize[2]?.toString().isNotEmpty==true
                 ?championshipPrizeLabel(prize[2],d['currency']):'Premio por anunciar',
@@ -326,7 +327,7 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
     backgroundColor:bg,
     appBar:AppBar(backgroundColor:bg,foregroundColor:ink,
       title:Text('Campeonato Express',
-        style:TextStyle(fontWeight:FontWeight.w900)),
+        style:TextStyle(fontWeight:FontWeight.w700)),
       actions:[
         IconButton(tooltip:'Reglas del campeonato',
           icon:Icon(Icons.info_outline,color:gold),
@@ -373,7 +374,7 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
             const SizedBox(height:17),
             Text('Próximamente: Campeonato Express',
               textAlign:TextAlign.center,style:TextStyle(
-                color:ink,fontSize:19,fontWeight:FontWeight.w900)),
+                color:ink,fontSize:19,fontWeight:FontWeight.w700)),
             const SizedBox(height:10),
             Text(d['message']?.toString()??
               'Aún no hay un campeonato activo en tu ciudad.',
@@ -393,10 +394,10 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
               const SizedBox(width:9),
               Expanded(child:Text(d['title']?.toString()??'Campeonato Express',
                 style:TextStyle(color:ink,fontSize:20,
-                  fontWeight:FontWeight.w900))),
+                  fontWeight:FontWeight.w700))),
               Chip(label:Text(finalized?'Finalizado':'Activo',
                   style:const TextStyle(color:Colors.white,fontSize:11)),
-                backgroundColor:finalized?const Color(0xFF64748B):const Color(0xFF1BAA72)),
+                backgroundColor:finalized?ExpressColors.textSoft:ExpressColors.ok),
             ]),
             const SizedBox(height:9),
             Text((d['zone_name']?.toString()??'')+' · '+

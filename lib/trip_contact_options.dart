@@ -4,6 +4,7 @@ import 'private_voice_call.dart';
 import 'services/express_service.dart';
 import 'trip_whatsapp.dart';
 
+import 'design/express_tokens.dart';
 /// Las tres formas de contactar a la otra persona de un viaje o envío.
 enum TripContactOption { internet, phone, whatsapp }
 
@@ -118,7 +119,7 @@ Future<TripContactOption?> _showContactSheet(
           children: [
             const Text('Llamar',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
             for (final option in options)
               ListTile(
@@ -130,7 +131,7 @@ Future<TripContactOption?> _showContactSheet(
                     TripContactOption.whatsapp => Icons.chat_rounded,
                   },
                   color: option == TripContactOption.whatsapp
-                      ? const Color(0xFF1FA855)
+                      ? ExpressColors.ok
                       : null,
                 ),
                 title: Text(switch (option) {
@@ -167,7 +168,7 @@ Future<bool?> _askRecipient(BuildContext context, String senderName,
           children: [
             const Text('¿A quién quieres contactar?',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
             ListTile(
               leading: const Icon(Icons.person_rounded),

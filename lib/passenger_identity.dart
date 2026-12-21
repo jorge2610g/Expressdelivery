@@ -10,6 +10,7 @@ import 'driver_guided_capture.dart';
 import 'driver_photo_upload.dart';
 import 'passenger_verification.dart';
 
+import 'design/express_tokens.dart';
 /// Versión del texto de aceptación que ve el pasajero. Se guarda con la fecha.
 const String kPassengerIdentityConsentVersion = 'pasajero-2026-12';
 
@@ -498,7 +499,7 @@ class _PassengerIdentityGateSheetState
     Widget title(String value) => Text(
       value,
       textAlign: TextAlign.center,
-      style: text.titleLarge?.copyWith(fontWeight: FontWeight.w800),
+      style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
     );
     Widget icon(IconData data, Color color) => Container(
       width: 56,
@@ -546,8 +547,8 @@ class _PassengerIdentityGateSheetState
                     margin: const EdgeInsets.symmetric(horizontal: 3),
                     decoration: BoxDecoration(
                       color: i < left
-                          ? const Color(0xFF1565C0)
-                          : const Color(0xFFD0D5DC),
+                          ? ExpressColors.blue
+                          : ExpressColors.border,
                       borderRadius: BorderRadius.circular(9),
                     ),
                   ),
@@ -556,7 +557,7 @@ class _PassengerIdentityGateSheetState
             const SizedBox(height: 8),
             Text(
               'Te quedan $left de $max intentos',
-              style: const TextStyle(fontWeight: FontWeight.w800),
+              style: const TextStyle(fontWeight: FontWeight.w700),
             ),
           ],
         ),
@@ -569,7 +570,7 @@ class _PassengerIdentityGateSheetState
       case _GatePhase.consent:
         key = 'passenger-identity-consent';
         children = [
-          icon(Icons.badge_outlined, const Color(0xFF1565C0)),
+          icon(Icons.badge_outlined, ExpressColors.blue),
           title(passengerIdentityTitle),
           body(documentReviewConsentText),
           body(passengerIdentityExplainText),
@@ -587,7 +588,7 @@ class _PassengerIdentityGateSheetState
       case _GatePhase.selfie:
         key = 'passenger-identity-selfie';
         children = [
-          icon(Icons.face_retouching_natural, const Color(0xFF1565C0)),
+          icon(Icons.face_retouching_natural, ExpressColors.blue),
           title('Selfie de hoy'),
           body(
             'Para tu seguridad, toma una selfie rápida antes de pedir tu viaje.',
@@ -598,7 +599,7 @@ class _PassengerIdentityGateSheetState
       case _GatePhase.verifying:
         key = 'passenger-identity-verifying';
         children = [
-          icon(Icons.badge_outlined, const Color(0xFF1565C0)),
+          icon(Icons.badge_outlined, ExpressColors.blue),
           title('Estamos verificando tu documento'),
           body('Esto toma unos segundos. No cierres la app.'),
           const Padding(
@@ -609,7 +610,7 @@ class _PassengerIdentityGateSheetState
       case _GatePhase.slow:
         key = 'passenger-identity-slow';
         children = [
-          icon(Icons.hourglass_bottom_rounded, const Color(0xFFEF6C00)),
+          icon(Icons.hourglass_bottom_rounded, ExpressColors.blue),
           title('Está tardando más de lo normal'),
           body(
             'Seguimos verificando tu documento. Vuelve a pedir tu viaje en unos minutos.',
@@ -619,7 +620,7 @@ class _PassengerIdentityGateSheetState
       case _GatePhase.success:
         key = 'passenger-identity-success';
         children = [
-          icon(Icons.check_circle_rounded, const Color(0xFF17A34A)),
+          icon(Icons.check_circle_rounded, ExpressColors.ok),
           title('Documento verificado exitosamente'),
           body('Ya puedes pedir tu viaje.'),
           button(
@@ -631,21 +632,21 @@ class _PassengerIdentityGateSheetState
       case _GatePhase.failed:
         key = 'passenger-identity-failed';
         children = [
-          icon(Icons.warning_amber_rounded, const Color(0xFFD92D20)),
+          icon(Icons.warning_amber_rounded, ExpressColors.danger),
           title('No pudimos verificar tu documento'),
           Container(
             margin: const EdgeInsets.only(top: 10),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: const Color(0xFFFDECEA),
+              color: ExpressColors.tile,
               borderRadius: BorderRadius.circular(12),
             ),
             child: Text(
               'Motivo: ${passengerIdentityReasonText(_state.reasons)}',
               textAlign: TextAlign.center,
               style: const TextStyle(
-                color: Color(0xFFB3261E),
-                fontWeight: FontWeight.w800,
+                color: ExpressColors.danger,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -661,7 +662,7 @@ class _PassengerIdentityGateSheetState
         key = 'passenger-identity-locked';
         final until = _state.lockedUntil;
         children = [
-          icon(Icons.hourglass_top_rounded, const Color(0xFFEF6C00)),
+          icon(Icons.hourglass_top_rounded, ExpressColors.blue),
           title('Llegaste al límite de intentos'),
           attempts(),
           body('Intenta de nuevo en 24 horas.'),
@@ -675,7 +676,7 @@ class _PassengerIdentityGateSheetState
       case _GatePhase.sendError:
         key = 'passenger-identity-send-error';
         children = [
-          icon(Icons.cloud_off_rounded, const Color(0xFFD92D20)),
+          icon(Icons.cloud_off_rounded, ExpressColors.danger),
           title('No se pudo enviar tu documento'),
           body('Revisa tu conexión e intenta de nuevo.'),
           button('Intentar de nuevo', () {

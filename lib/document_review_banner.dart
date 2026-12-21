@@ -50,7 +50,7 @@ class _DocumentReviewBannerState extends State<DocumentReviewBanner> {
                 children: [
                   Text(
                     documentReviewPendingTitle,
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                    style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                   SizedBox(height: 4),
                   Text(documentReviewPendingText),

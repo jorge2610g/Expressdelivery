@@ -206,7 +206,7 @@ class _ExpressTripCardState extends State<ExpressTripCard>
           borderRadius: BorderRadius.circular(ExpressRadii.sheet),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x1F000000),
+              color: ExpressOverlay.blackA1F,
               blurRadius: 16,
               offset: Offset(0, -4),
             ),

@@ -9,6 +9,7 @@ import 'services/express_service.dart';
 import 'express_ad_live_updates.dart';
 import 'banner_creatives.dart';
 
+import 'design/express_tokens.dart';
 /// Banner a pantalla completa. [placement] elige el lugar: `popup` (al abrir
 /// el lanzador), `popup_ride`, `popup_parcel`, `popup_market` (al entrar a un
 /// servicio del pasajero) o `popup_driver` (al entrar el conductor, con
@@ -538,7 +539,7 @@ class _AdFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const ColoredBox(color: Color(0xFF1B2A41));
+    return const ColoredBox(color: ExpressColors.tile);
   }
 }
 

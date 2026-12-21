@@ -8,6 +8,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'services/express_service.dart';
 
+import 'design/express_tokens.dart';
 double marketNumber(Object? value) {
   if (value is num) return value.toDouble();
   return double.tryParse(value?.toString() ?? '') ?? 0;
@@ -133,21 +134,21 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
           width: 44,
           height: 44,
           decoration: BoxDecoration(
-            color: const Color(0xFFECF3FF),
+            color: ExpressColors.tile,
             borderRadius: BorderRadius.circular(14),
           ),
-          child: Icon(icon, color: const Color(0xFF1769E0)),
+          child: Icon(icon, color: ExpressColors.blue),
         ),
         const SizedBox(width: 13),
         Expanded(child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(title, style: const TextStyle(
-                fontSize: 14, fontWeight: FontWeight.w800,
-                color: Color(0xFF182238))),
+                fontSize: 14, fontWeight: FontWeight.w700,
+                color: ExpressColors.text)),
             const SizedBox(height: 4),
             Text(description, style: const TextStyle(
-                fontSize: 12, color: Color(0xFF667085), height: 1.3)),
+                fontSize: 12, color: ExpressColors.textSoft, height: 1.3)),
           ],
         )),
       ]),
@@ -157,11 +158,11 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FC),
+      backgroundColor: ExpressColors.tile,
       appBar: AppBar(
         backgroundColor: Colors.white,
         title: const Text('Express Plus',
-            style: TextStyle(fontWeight: FontWeight.w900)),
+            style: TextStyle(fontWeight: FontWeight.w700)),
       ),
       body: FutureBuilder<Map<String, dynamic>>(
         future: future,
@@ -175,7 +176,7 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
               padding: const EdgeInsets.all(24),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.wifi_off_rounded,
-                    color: Color(0xFF1769E0), size: 44),
+                    color: ExpressColors.blue, size: 44),
                 const SizedBox(height: 12),
                 const Text('No pudimos cargar Express Plus.'),
                 const SizedBox(height: 12),
@@ -222,29 +223,21 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                     borderRadius: BorderRadius.only(
                         bottomLeft: Radius.circular(32),
                         bottomRight: Radius.circular(32)),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        Color(0xFF4A2CC8),
-                        Color(0xFF2B1B8F),
-                        Color(0xFF01339E),
-                      ],
-                    ),
+                    color: ExpressColors.blue,
                   ),
                   child: Column(children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF7EC8FF).withValues(alpha: .18),
+                        color: ExpressDarkColors.blue.withValues(alpha: .18),
                         borderRadius: BorderRadius.circular(40),
                         border: Border.all(
                             color: Colors.white.withValues(alpha: .38)),
                       ),
                       child: const Text('EXPRESS  ✦  PLUS',
                           style: TextStyle(color: Colors.white,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                               letterSpacing: 2)),
                     ),
                     const SizedBox(height: 16),
@@ -255,19 +248,19 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                         borderRadius: BorderRadius.circular(28),
                       ),
                       child: const Icon(Icons.card_giftcard_rounded,
-                          color: Color(0xFFFFD46E), size: 62),
+                          color: ExpressColors.blue, size: 62),
                     ),
                     const SizedBox(height: 20),
                     const Text('Más beneficios en cada pedido',
                         textAlign: TextAlign.center,
                         style: TextStyle(color: Colors.white,
-                            fontSize: 27, fontWeight: FontWeight.w900,
+                            fontSize: 27, fontWeight: FontWeight.w700,
                             height: 1.12)),
                     const SizedBox(height: 10),
                     const Text(
                         'Disfruta las ventajas disponibles en los locales participantes de tu zona.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Color(0xFFDBEAFE),
+                        style: TextStyle(color: ExpressColors.tile,
                             fontSize: 13, height: 1.4)),
                   ]),
                 ),
@@ -281,14 +274,14 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                           width: double.infinity,
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE8F8EF),
+                            color: ExpressColors.tile,
                             borderRadius: BorderRadius.circular(18),
                             border: Border.all(
-                                color: const Color(0xFFB5E2C8)),
+                                color: ExpressColors.ok),
                           ),
                           child: Row(children: [
                             const Icon(Icons.verified_rounded,
-                                color: Color(0xFF087443), size: 29),
+                                color: ExpressColors.text, size: 29),
                             const SizedBox(width: 12),
                             Expanded(child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -297,7 +290,7 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                                   subscription['plan_name']?.toString()
                                       ?? 'Express Plus activo',
                                   style: const TextStyle(
-                                      fontWeight: FontWeight.w900),
+                                      fontWeight: FontWeight.w700),
                                 ),
                                 const SizedBox(height: 4),
                                 Text('Activo hasta ' +
@@ -311,14 +304,14 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                       ],
                       const Text('Tus beneficios Plus',
                           style: TextStyle(fontSize: 20,
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFF182238))),
+                              fontWeight: FontWeight.w700,
+                              color: ExpressColors.text)),
                       const SizedBox(height: 6),
                       Text(
                         selected == null
                             ? 'Consulta los beneficios que se activen en tu zona.'
                             : 'Beneficios incluidos en el plan seleccionado:',
-                        style: const TextStyle(color: Color(0xFF667085)),
+                        style: const TextStyle(color: ExpressColors.textSoft),
                       ),
                       const SizedBox(height: 12),
                       if (selected != null && selected['free_delivery'] == true)
@@ -338,8 +331,8 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                       const SizedBox(height: 18),
                       const Text('Elige tu plan',
                           style: TextStyle(fontSize: 20,
-                              fontWeight: FontWeight.w900,
-                              color: Color(0xFF182238))),
+                              fontWeight: FontWeight.w700,
+                              color: ExpressColors.text)),
                       const SizedBox(height: 12),
                       if (plans.isEmpty)
                         Container(
@@ -352,7 +345,7 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                           child: const Text(
                               'Todavía no hay planes Plus habilitados en tu zona. '
                               'Puedes seguir comprando sin suscribirte.',
-                              style: TextStyle(color: Color(0xFF667085))),
+                              style: TextStyle(color: ExpressColors.textSoft)),
                         )
                       else
                         ...plans.map((plan) {
@@ -373,8 +366,8 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                                     borderRadius: BorderRadius.circular(18),
                                     border: Border.all(
                                       color: chosen
-                                          ? const Color(0xFF1769E0)
-                                          : const Color(0xFFE0E6EF),
+                                          ? ExpressColors.blue
+                                          : ExpressColors.border,
                                       width: chosen ? 2 : 1,
                                     ),
                                   ),
@@ -382,7 +375,7 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                                     Icon(chosen
                                         ? Icons.radio_button_checked_rounded
                                         : Icons.radio_button_unchecked_rounded,
-                                        color: const Color(0xFF1769E0)),
+                                        color: ExpressColors.blue),
                                     const SizedBox(width: 12),
                                     Expanded(child: Column(
                                       crossAxisAlignment:
@@ -391,13 +384,13 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                                         Text(plan['name']?.toString()
                                                 ?? 'Express Plus',
                                             style: const TextStyle(
-                                                fontWeight: FontWeight.w900)),
+                                                fontWeight: FontWeight.w700)),
                                         const SizedBox(height: 4),
                                         Text(plan['description']?.toString()
                                                 ?? 'Plan Plus',
                                             style: const TextStyle(
                                                 fontSize: 12,
-                                                color: Color(0xFF667085))),
+                                                color: ExpressColors.textSoft)),
                                       ],
                                     )),
                                     const SizedBox(width: 8),
@@ -406,8 +399,8 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                                           plan['currency_code']?.toString()
                                               ?? 'CLP'),
                                       style: const TextStyle(
-                                          fontWeight: FontWeight.w900,
-                                          color: Color(0xFF1769E0)),
+                                          fontWeight: FontWeight.w700,
+                                          color: ExpressColors.blue),
                                     ),
                                   ]),
                                 ),
@@ -418,12 +411,12 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                       const SizedBox(height: 14),
                       const Row(children: [
                         Icon(Icons.lock_outline_rounded,
-                            color: Color(0xFF667085), size: 18),
+                            color: ExpressColors.textSoft, size: 18),
                         SizedBox(width: 9),
                         Expanded(child: Text(
                           'El pago se realiza en la pasarela segura del proveedor de tu zona.',
                           style: TextStyle(
-                              fontSize: 12, color: Color(0xFF667085)),
+                              fontSize: 12, color: ExpressColors.textSoft),
                         )),
                       ]),
                     ],
@@ -434,7 +427,7 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
             Container(
               decoration: const BoxDecoration(
                 color: Colors.white,
-                border: Border(top: BorderSide(color: Color(0xFFE6EAF1))),
+                border: Border(top: BorderSide(color: ExpressColors.border)),
               ),
               child: SafeArea(top: false, child: Padding(
                 padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
@@ -452,7 +445,7 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                                     fontSize: 13, fontWeight: FontWeight.w700)),
                             Text('$selectedPrice / mes',
                                 style: const TextStyle(
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w700,
                                     fontSize: 17)),
                           ],
                         ),
@@ -463,7 +456,7 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                           ? null
                           : () => _buy(selected),
                       style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF1769E0)),
+                          backgroundColor: ExpressColors.blue),
                       child: Text(paying
                           ? 'Abriendo el pago…'
                           : subscription != null
@@ -605,7 +598,7 @@ class MarketplaceBankDetailsCard extends StatelessWidget {
               Icon(Icons.account_balance_outlined),
               SizedBox(width: 8),
               Text('Datos para transferir',
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15)),
+                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
             ]),
             const SizedBox(height: 8),
             SelectableText(body, style: const TextStyle(height: 1.45)),

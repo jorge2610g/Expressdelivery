@@ -9,6 +9,7 @@ import 'phone_country_location.dart';
 import 'whatsapp_verification_gate.dart';
 import 'services/express_service.dart';
 
+import 'design/express_tokens.dart';
 /// Código telefónico por país de la zona. Null si el país no está soportado.
 String? dialCodeForCountry(String? countryCode) {
   switch (countryCode?.trim().toUpperCase()) {
@@ -308,7 +309,7 @@ class _ExpressDriverRegistrationWebPortalState
                             children: [
                               const Icon(
                                 Icons.local_taxi_rounded,
-                                color: Color(0xFF0B57D0),
+                                color: ExpressColors.blue,
                                 size: 38,
                               ),
                               const SizedBox(height: 12),
@@ -317,7 +318,7 @@ class _ExpressDriverRegistrationWebPortalState
                                 style: Theme.of(context)
                                     .textTheme
                                     .headlineSmall
-                                    ?.copyWith(fontWeight: FontWeight.w900),
+                                    ?.copyWith(fontWeight: FontWeight.w700),
                               ),
                               const SizedBox(height: 8),
                               Text('Cuenta: $email'),
@@ -367,14 +368,14 @@ class _ExpressDriverRegistrationWebPortalState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Icon(Icons.verified_rounded,
-                    color: Color(0xFF16803C), size: 38),
+                    color: ExpressColors.text, size: 38),
                 const SizedBox(height: 10),
                 Text(
                   '¡Bienvenido a Express!',
                   style: Theme.of(context)
                       .textTheme
                       .titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w900),
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 const Text(
@@ -407,7 +408,7 @@ class _ExpressDriverRegistrationWebPortalState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Icon(Icons.hourglass_top_rounded,
-                    color: Color(0xFF0B57D0), size: 38),
+                    color: ExpressColors.blue, size: 38),
                 const SizedBox(height: 10),
                 Text(
                   _needsCorrection
@@ -416,7 +417,7 @@ class _ExpressDriverRegistrationWebPortalState
                   style: Theme.of(context)
                       .textTheme
                       .titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w900),
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -456,14 +457,14 @@ class _ExpressDriverRegistrationWebPortalState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Icon(Icons.error_outline_rounded,
-                    color: Color(0xFFB3261E), size: 38),
+                    color: ExpressColors.danger, size: 38),
                 const SizedBox(height: 10),
                 Text(
                   'Falta corregir un documento',
                   style: Theme.of(context)
                       .textTheme
                       .titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w900),
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 const Text(
@@ -497,7 +498,7 @@ class _ExpressDriverRegistrationWebPortalState
                   style: Theme.of(context)
                       .textTheme
                       .titleLarge
-                      ?.copyWith(fontWeight: FontWeight.w900),
+                      ?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 8),
                 const Text(

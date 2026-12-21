@@ -4,6 +4,7 @@ import 'core/runtime_channel.dart';
 import 'core/driver_work_scope.dart';
 import 'core/supabase_client.dart';
 
+import 'design/express_tokens.dart';
 /// Estado visible de un servicio en «Mis servicios autorizados».
 enum DriverServiceState {
   approved,
@@ -38,10 +39,10 @@ String driverServiceDate(Object? raw) {
   return '${date.day} ${_months[date.month - 1]} ${date.year}';
 }
 
-const _blue = Color(0xFF0B57D0);
-const _ink = Color(0xFF1B1F24);
-const _muted = Color(0xFF5F6368);
-const _line = Color(0xFFE3E6EA);
+const _blue = ExpressColors.blue;
+const _ink = ExpressColors.text;
+const _muted = ExpressColors.textSoft;
+const _line = ExpressColors.border;
 
 class DriverWorkPermissionsPage extends StatefulWidget {
   const DriverWorkPermissionsPage({super.key});
@@ -147,7 +148,7 @@ class _DriverWorkPermissionsPageState
 
   @override
   Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xFFF6F7F9),
+        backgroundColor: ExpressColors.tile,
         appBar: AppBar(
           backgroundColor: Colors.white,
           foregroundColor: _ink,
@@ -217,16 +218,16 @@ class _ServiceCard extends StatelessWidget {
     final muted = state == DriverServiceState.unavailable;
     final (pillText, pillBg, pillFg) = switch (state) {
       DriverServiceState.approved =>
-        ('Aprobado', const Color(0xFFE6F4EA), const Color(0xFF146C2E)),
+        ('Aprobado', ExpressColors.tile, ExpressColors.text),
       DriverServiceState.pending =>
-        ('En revisión', const Color(0xFFFFF4D6), const Color(0xFF7A4F00)),
+        ('En revisión', ExpressColors.tile, ExpressColors.text),
       DriverServiceState.rejected =>
-        ('Rechazado', const Color(0xFFFDE8E6), const Color(0xFFB3261E)),
+        ('Rechazado', ExpressColors.tile, ExpressColors.danger),
       DriverServiceState.notRequested =>
-        ('Sin solicitar', const Color(0xFFEEF0F3), const Color(0xFF3C4043)),
+        ('Sin solicitar', ExpressColors.tile, ExpressColors.text),
       DriverServiceState.unavailable => (
           city.isEmpty ? 'No disponible' : 'No disponible en $city',
-          const Color(0xFFEEF0F3),
+          ExpressColors.tile,
           _muted,
         ),
     };
@@ -264,8 +265,8 @@ class _ServiceCard extends StatelessWidget {
                   height: 44,
                   decoration: BoxDecoration(
                     color: muted
-                        ? const Color(0xFFEEF0F3)
-                        : const Color(0xFFE8F0FE),
+                        ? ExpressColors.tile
+                        : ExpressColors.tile,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Icon(icon, color: muted ? _muted : _blue),
@@ -277,7 +278,7 @@ class _ServiceCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w500,
-                      color: muted ? const Color(0xFF3C4043) : _ink,
+                      color: muted ? ExpressColors.text : _ink,
                     ),
                   ),
                 ),
@@ -298,7 +299,7 @@ class _ServiceCard extends StatelessWidget {
                 const SizedBox(height: 12),
                 Text('Motivo: $reason',
                     style: const TextStyle(
-                        fontSize: 14, color: Color(0xFF3C4043))),
+                        fontSize: 14, color: ExpressColors.text)),
               ],
               const SizedBox(height: 12),
               _ActionButton(
@@ -378,7 +379,7 @@ class _RequestSheet extends StatelessWidget {
                   width: 40,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: const Color(0xFFC9CED6),
+                    color: ExpressColors.border,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -393,7 +394,7 @@ class _RequestSheet extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 16, vertical: 12),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF6F7F9),
+                    color: ExpressColors.tile,
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
@@ -453,11 +454,11 @@ class _DoneSheet extends StatelessWidget {
                   width: 56,
                   height: 56,
                   decoration: const BoxDecoration(
-                    color: Color(0xFFFFF4D6),
+                    color: ExpressColors.tile,
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(Icons.schedule,
-                      color: Color(0xFF7A4F00), size: 28),
+                      color: ExpressColors.text, size: 28),
                 ),
               ),
               const SizedBox(height: 12),
@@ -471,12 +472,12 @@ class _DoneSheet extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 12, vertical: 6),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFF4D6),
+                    color: ExpressColors.tile,
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: const Text('En revisión',
                       style: TextStyle(
-                          color: Color(0xFF7A4F00),
+                          color: ExpressColors.text,
                           fontSize: 13,
                           fontWeight: FontWeight.w500)),
                 ),

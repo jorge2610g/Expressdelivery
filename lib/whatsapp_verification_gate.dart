@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 
 import 'core/supabase_client.dart';
 
+import 'design/express_tokens.dart';
 /// Estado que devuelve `whatsapp_verification_status_v1`.
 class WhatsAppVerificationStatus {
   const WhatsAppVerificationStatus({
@@ -379,7 +380,7 @@ class _WhatsAppVerificationPageState extends State<WhatsAppVerificationPage>
                   const Icon(
                     Icons.verified_user_rounded,
                     size: 56,
-                    color: Color(0xFF22A06B),
+                    color: ExpressColors.ok,
                   ),
                   const SizedBox(height: 16),
                   Text(
@@ -388,7 +389,7 @@ class _WhatsAppVerificationPageState extends State<WhatsAppVerificationPage>
                         : 'Verifica tu WhatsApp',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -411,7 +412,7 @@ class _WhatsAppVerificationPageState extends State<WhatsAppVerificationPage>
                       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                       style: const TextStyle(
                         fontSize: 28,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                         letterSpacing: 8,
                       ),
                       decoration: const InputDecoration(
@@ -547,7 +548,7 @@ class _WhatsAppStatusChipState extends State<WhatsAppStatusChip> {
     final ok = status.verified;
     // Verificación apagada (nada se exige): no mostrar «sin verificar».
     if (!ok && !status.required) return const SizedBox.shrink();
-    final color = ok ? const Color(0xFF1B8A4B) : const Color(0xFFB26A00);
+    final color = ok ? ExpressColors.ok : ExpressColors.text;
     return Center(
       child: Padding(
         padding: const EdgeInsets.only(top: 8),
@@ -562,7 +563,7 @@ class _WhatsAppStatusChipState extends State<WhatsAppStatusChip> {
             ok
                 ? 'WhatsApp verificado'
                 : 'WhatsApp sin verificar · toca para verificar',
-            style: TextStyle(color: color, fontWeight: FontWeight.w800),
+            style: TextStyle(color: color, fontWeight: FontWeight.w700),
           ),
           side: BorderSide(color: color.withValues(alpha: .45)),
           backgroundColor: color.withValues(alpha: .08),

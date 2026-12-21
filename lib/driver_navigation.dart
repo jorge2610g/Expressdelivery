@@ -11,7 +11,8 @@ import 'driver_navigation_core.dart';
 import 'map_provider.dart';
 import 'map_vehicle_heading.dart';
 
-const _expressBlue = Color(0xFF0B57D0);
+import 'design/express_tokens.dart';
+const _expressBlue = ExpressColors.blue;
 
 typedef NavRoutesFetcher = Future<List<Map<String, dynamic>>?> Function(
     LatLng from, LatLng to);
@@ -296,7 +297,7 @@ class DriverNavOverlay extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Material(
-              color: arrived ? const Color(0xFF12805C) : Colors.black,
+              color: ExpressColors.blue,
               elevation: 6,
               borderRadius: BorderRadius.circular(14),
               child: Padding(
@@ -322,7 +323,7 @@ class DriverNavOverlay extends StatelessWidget {
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 22,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           Text(
@@ -341,7 +342,7 @@ class DriverNavOverlay extends StatelessWidget {
             if (controller.rerouting) ...[
               const SizedBox(height: 8),
               Material(
-                color: const Color(0xFFB45309),
+                color: ExpressColors.blue,
                 borderRadius: BorderRadius.circular(10),
                 child: const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -391,7 +392,7 @@ class DriverNavFloatingButton extends StatelessWidget {
                   'Navegar',
                   style: TextStyle(
                     color: Colors.white,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     fontSize: 14,
                   ),
                 ),
@@ -440,7 +441,7 @@ class _DriverNavArrowState extends State<DriverNavArrow> {
         width: 40,
         height: 40,
         decoration: BoxDecoration(
-          color: const Color(0xFF2F6BFF),
+          color: ExpressColors.blue,
           shape: BoxShape.circle,
           border: Border.all(color: Colors.white, width: 3),
           boxShadow: const [BoxShadow(blurRadius: 6, color: Colors.black45)],

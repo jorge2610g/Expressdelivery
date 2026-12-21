@@ -255,18 +255,18 @@ class _ExpressMobileAppState extends State<ExpressMobileApp> with WidgetsBinding
         fontFamily: 'Inter',
         colorScheme: const ColorScheme(
           brightness: Brightness.dark,
-          primary: Color(0xFF004AAD),
+          primary: ExpressColors.blue,
           onPrimary: Colors.white,
-          secondary: Color(0xFF2A2A2C),
-          onSecondary: Color(0xFFF5F5F5),
-          surface: Color(0xFF000000),
-          onSurface: Color(0xFFF5F5F5),
-          surfaceContainerHighest: Color(0xFF1C1C1E),
-          outline: Color(0xFF2A2A2C),
-          error: Color(0xFFE5736D),
+          secondary: ExpressDarkColors.control,
+          onSecondary: ExpressColors.tile,
+          surface: ExpressDarkColors.bg,
+          onSurface: ExpressColors.tile,
+          surfaceContainerHighest: ExpressDarkColors.card,
+          outline: ExpressDarkColors.control,
+          error: ExpressColors.danger,
           onError: Colors.white,
         ),
-        scaffoldBackgroundColor: const Color(0xFF000000),
+        scaffoldBackgroundColor: ExpressDarkColors.bg,
         pageTransitionsTheme: const PageTransitionsTheme(
           builders: {
             TargetPlatform.android: ExpressPageTransitionsBuilder(),
@@ -276,20 +276,20 @@ class _ExpressMobileAppState extends State<ExpressMobileApp> with WidgetsBinding
             TargetPlatform.linux: ExpressPageTransitionsBuilder(),
           },
         ),
-        canvasColor: const Color(0xFF1C1C1E),
-        cardColor: const Color(0xFF1C1C1E),
-        dividerColor: const Color(0xFF2A2A2C),
-        iconTheme: const IconThemeData(size: 24, color: Color(0xFF7FB0F5)),
+        canvasColor: ExpressDarkColors.card,
+        cardColor: ExpressDarkColors.card,
+        dividerColor: ExpressDarkColors.control,
+        iconTheme: const IconThemeData(size: 24, color: ExpressDarkColors.blue),
         textTheme: const TextTheme(
-          headlineSmall: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: Color(0xFFF5F5F5)),
-          titleLarge: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: Color(0xFFF5F5F5)),
-          bodyLarge: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: Color(0xFFF5F5F5)),
-          bodyMedium: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: Color(0xFFF5F5F5)),
-          bodySmall: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFFA6A6A6)),
+          headlineSmall: TextStyle(fontSize: 28, fontWeight: FontWeight.w700, color: ExpressColors.tile),
+          titleLarge: TextStyle(fontSize: 22, fontWeight: FontWeight.w700, color: ExpressColors.tile),
+          bodyLarge: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: ExpressColors.tile),
+          bodyMedium: TextStyle(fontSize: 16, fontWeight: FontWeight.w500, color: ExpressColors.tile),
+          bodySmall: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: ExpressColors.textFaint),
         ),
         appBarTheme: const AppBarTheme(
-          backgroundColor: Color(0xFF000000),
-          foregroundColor: Color(0xFFF5F5F5),
+          backgroundColor: ExpressDarkColors.bg,
+          foregroundColor: ExpressColors.tile,
           surfaceTintColor: Colors.transparent,
           elevation: 0,
           scrolledUnderElevation: 0,
@@ -297,7 +297,7 @@ class _ExpressMobileAppState extends State<ExpressMobileApp> with WidgetsBinding
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
             minimumSize: const Size(64, 52),
-            backgroundColor: const Color(0xFF004AAD),
+            backgroundColor: ExpressColors.blue,
             foregroundColor: Colors.white,
             elevation: 0,
             shape: RoundedRectangleBorder(
@@ -309,7 +309,7 @@ class _ExpressMobileAppState extends State<ExpressMobileApp> with WidgetsBinding
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
             minimumSize: const Size(64, 52),
-            backgroundColor: const Color(0xFF004AAD),
+            backgroundColor: ExpressColors.blue,
             foregroundColor: Colors.white,
             elevation: 0,
             shape: RoundedRectangleBorder(
@@ -320,12 +320,12 @@ class _ExpressMobileAppState extends State<ExpressMobileApp> with WidgetsBinding
         ),
         textButtonTheme: TextButtonThemeData(
           style: TextButton.styleFrom(
-            foregroundColor: const Color(0xFF7FB0F5),
+            foregroundColor: ExpressDarkColors.blue,
             textStyle: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w700),
           ),
         ),
         cardTheme: CardThemeData(
-          color: const Color(0xFF1C1C1E),
+          color: ExpressDarkColors.card,
           surfaceTintColor: Colors.transparent,
           shadowColor: Colors.transparent,
           elevation: 0,
@@ -335,14 +335,14 @@ class _ExpressMobileAppState extends State<ExpressMobileApp> with WidgetsBinding
           ),
         ),
         dialogTheme: DialogThemeData(
-          backgroundColor: const Color(0xFF1C1C1E),
+          backgroundColor: ExpressDarkColors.card,
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(ExpressRadii.sheet),
           ),
         ),
         bottomSheetTheme: const BottomSheetThemeData(
-          backgroundColor: Color(0xFF1C1C1E),
+          backgroundColor: ExpressDarkColors.card,
           surfaceTintColor: Colors.transparent,
           showDragHandle: true,
           shape: RoundedRectangleBorder(
@@ -351,28 +351,28 @@ class _ExpressMobileAppState extends State<ExpressMobileApp> with WidgetsBinding
           ),
         ),
         chipTheme: ChipThemeData(
-          backgroundColor: const Color(0xFF2A2A2C),
-          selectedColor: const Color(0xFF004AAD),
+          backgroundColor: ExpressDarkColors.control,
+          selectedColor: ExpressColors.blue,
           side: BorderSide.none,
-          labelStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w500, color: Color(0xFFF5F5F5)),
+          labelStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w500, color: ExpressColors.tile),
           secondaryLabelStyle: const TextStyle(fontFamily: 'Inter', fontSize: 13, fontWeight: FontWeight.w500, color: Colors.white),
           shape: const StadiumBorder(),
         ),
         navigationBarTheme: NavigationBarThemeData(
-          backgroundColor: const Color(0xFF000000),
+          backgroundColor: ExpressDarkColors.bg,
           surfaceTintColor: Colors.transparent,
           indicatorColor: Colors.transparent,
           iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
                 size: 24,
                 color: states.contains(WidgetState.selected)
-                    ? const Color(0xFF7FB0F5)
-                    : const Color(0xFFA6A6A6),
+                    ? ExpressDarkColors.blue
+                    : ExpressColors.textFaint,
               )),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: const Color(0xFF2A2A2C),
-          hintStyle: const TextStyle(color: Color(0xFFA6A6A6)),
+          fillColor: ExpressDarkColors.control,
+          hintStyle: const TextStyle(color: ExpressColors.textFaint),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(ExpressRadii.button),
             borderSide: BorderSide.none,
@@ -507,7 +507,7 @@ class _RuntimeAccessGateState extends State<_RuntimeAccessGate> {
                             'No pudimos validar tu sesión',
                             style: TextStyle(
                               fontSize: 23,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                             ),
                             textAlign: TextAlign.center,
                           ),
@@ -523,7 +523,7 @@ class _RuntimeAccessGateState extends State<_RuntimeAccessGate> {
                               textAlign: TextAlign.center,
                               style: const TextStyle(
                                 fontSize: 11,
-                                color: Color(0xFF98A2B3),
+                                color: ExpressColors.textFaint,
                               ),
                             ),
                           ],
@@ -587,7 +587,7 @@ class _RuntimeAccessGateState extends State<_RuntimeAccessGate> {
                           title,
                           style: const TextStyle(
                             fontSize: 24,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                           textAlign: TextAlign.center,
                         ),
@@ -647,7 +647,7 @@ class _MobileStartupError extends StatelessWidget {
                     'Express no pudo iniciar',
                     style: TextStyle(
                       fontSize: 24,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -664,7 +664,7 @@ class _MobileStartupError extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         fontSize: 10,
-                        color: Color(0xFF98A2B3),
+                        color: ExpressColors.textFaint,
                       ),
                     ),
                   ],

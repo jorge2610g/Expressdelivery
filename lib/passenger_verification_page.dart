@@ -7,6 +7,7 @@ import 'passenger_identity.dart';
 import 'passenger_verification.dart';
 import 'whatsapp_verification_gate.dart';
 
+import 'design/express_tokens.dart';
 /// Pide al pasajero los pasos pendientes antes de pedir un viaje.
 /// Devuelve true cuando ya no falta ninguno.
 class PassengerVerificationPage extends StatefulWidget {
@@ -123,7 +124,7 @@ class _PassengerVerificationPageState extends State<PassengerVerificationPage> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: Text(_error!, style: const TextStyle(color: Colors.redAccent)),
+              child: Text(_error!, style: const TextStyle(color: ExpressColors.danger)),
             ),
           for (final step in pending)
             Card(

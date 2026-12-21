@@ -475,13 +475,13 @@ class _CourierFormState extends State<_CourierForm> {
               decoration: const BoxDecoration(color: ExpressColors.blueInk, shape: BoxShape.circle),
               child: Text('$n',
                   style: const TextStyle(
-                      fontWeight: FontWeight.w900, fontSize: 14, color: RUi.blue)),
+                      fontWeight: FontWeight.w700, fontSize: 14, color: RUi.blue)),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(title,
                   style: const TextStyle(
-                      fontSize: 17, fontWeight: FontWeight.w900, color: ExpressColors.text)),
+                      fontSize: 17, fontWeight: FontWeight.w700, color: ExpressColors.text)),
             ),
           ]),
           if (sub != null)
@@ -517,7 +517,7 @@ class _CourierFormState extends State<_CourierForm> {
                     Text('Ver mapa grande',
                         style: TextStyle(
                             fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                             color: ExpressColors.text)),
                   ]),
                 ),
@@ -580,7 +580,7 @@ class _CourierFormState extends State<_CourierForm> {
           Text(v,
               style: TextStyle(
                   fontSize: big ? 24 : 15,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   color: ExpressColors.text)),
         ]),
       );
@@ -650,7 +650,7 @@ class _CourierFormState extends State<_CourierForm> {
           padding: const EdgeInsets.all(18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Resumen',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             const SizedBox(height: 10),
             body,
             const SizedBox(height: 16),
@@ -666,7 +666,7 @@ class _CourierFormState extends State<_CourierForm> {
                         child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.delivery_dining_rounded),
                 label: const Text('Pedir repartidor',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
               ),
             ),
           ]),
@@ -1046,7 +1046,7 @@ class _BigMapPickerState extends State<_BigMapPicker> {
               width: 44,
               height: 52,
               alignment: Alignment.topCenter,
-              child: const Icon(Icons.location_pin, size: 44, color: Colors.green),
+              child: const Icon(Icons.location_pin, size: 44, color: ExpressColors.ok),
             ),
         ]),
       ],
@@ -1075,7 +1075,7 @@ class _BigMapPickerState extends State<_BigMapPicker> {
           child: Row(children: [
             const Expanded(
               child: Text('Elige el punto de entrega',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
             ),
             IconButton(
                 tooltip: 'Cerrar',
@@ -1159,7 +1159,7 @@ class _BigMapPickerState extends State<_BigMapPicker> {
                   Text(_point == null ? 'Sin dirección elegida' : _label,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w800)),
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 2),
                   Text(info,
                       style: TextStyle(
@@ -1221,7 +1221,7 @@ class _Choice extends StatelessWidget {
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   Text(title,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 2),
                   Text(sub,
                       style: const TextStyle(fontSize: 12.5, color: ExpressColors.textMuted)),
@@ -1503,7 +1503,7 @@ class _CourierRequestsState extends State<_CourierRequests> {
                     child: Text(r['customer_name']?.toString() ?? '',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16)),
+                        style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
                   ),
                 ]),
                 const SizedBox(height: 6),
@@ -1612,7 +1612,7 @@ class _Pill extends StatelessWidget {
           child: Text(text,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: c)),
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: c)),
         ),
       ]),
     );
@@ -1694,7 +1694,7 @@ class _SearchCountdownState extends State<_SearchCountdown> {
           Text(courierCountdownText(left),
               style: TextStyle(
                   fontSize: 20,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: color,
                   fontFeatures: const [FontFeature.tabularFigures()])),
       ]),
@@ -1783,7 +1783,7 @@ class _TrackBarState extends State<_TrackBar> with SingleTickerProviderStateMixi
   @override
   Widget build(BuildContext context) {
     final finished = widget.step >= 3;
-    const green = Color(0xFF2E9E5B);
+    const green = ExpressColors.ok;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
         for (var i = 0; i < _labels.length; i++)
@@ -1809,7 +1809,7 @@ class _TrackBarState extends State<_TrackBar> with SingleTickerProviderStateMixi
                   textAlign: TextAlign.center,
                   style: TextStyle(
                       fontSize: 10.5,
-                      fontWeight: i == widget.step ? FontWeight.w800 : FontWeight.w500,
+                      fontWeight: i == widget.step ? FontWeight.w700 : FontWeight.w500,
                       color: i <= widget.step
                           ? ExpressColors.textSoft
                           : ExpressColors.textFaint)),
@@ -1842,7 +1842,7 @@ class _TrackBarState extends State<_TrackBar> with SingleTickerProviderStateMixi
             color: RUi.blue,
             boxShadow: [
               BoxShadow(
-                  color: RUi.blue.withValues(alpha: .5 * (1 - _pulse.value)),
+                  color: RUi.blue.withValues(alpha: .12 * (1 - _pulse.value)),
                   blurRadius: 2 + 10 * _pulse.value,
                   spreadRadius: 1 + 4 * _pulse.value)
             ],
@@ -1880,7 +1880,7 @@ class CourierDetailsDialog extends StatelessWidget {
             Flexible(
                 child: Text(v,
                     textAlign: TextAlign.right,
-                    style: const TextStyle(fontWeight: FontWeight.w800))),
+                    style: const TextStyle(fontWeight: FontWeight.w700))),
           ]),
         );
     return AlertDialog(

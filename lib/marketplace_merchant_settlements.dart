@@ -166,18 +166,18 @@ class _MarketplaceMerchantSettlementsPageState
       RHero(padding:const EdgeInsets.all(24),child:Column(
         crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(upToDate?'ESTÁS AL DÍA CON EXPRESS':'POR PAGAR A EXPRESS',
-            style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800,
-              letterSpacing:.6,color:Color(0xCCFFFFFF))),
+            style:const TextStyle(fontSize:13,fontWeight:FontWeight.w700,
+              letterSpacing:.6,color:ExpressOverlay.whiteACC)),
           const SizedBox(height:6),
           FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,
             child:Text(_money(upToDate?last['amount']:_sum(due),currency),
-              style:const TextStyle(fontSize:44,fontWeight:FontWeight.w900,
+              style:const TextStyle(fontSize:44,fontWeight:FontWeight.w700,
                 color:Colors.white))),
           const SizedBox(height:4),
           Text(upToDate
             ?'Último corte: ${last['week_start']} – ${last['week_end']}'
             :'${due.length} ${due.length==1?'corte pendiente':'cortes pendientes'}',
-            style:const TextStyle(fontSize:15,color:Color(0xE6FFFFFF))),
+            style:const TextStyle(fontSize:15,color:ExpressOverlay.whiteAE6)),
           const SizedBox(height:14),
           Wrap(spacing:8,runSpacing:8,children:[
             _heroChip('${_orders(upToDate?[last]:due)} pedidos entregados'),
@@ -205,7 +205,7 @@ class _MarketplaceMerchantSettlementsPageState
     padding:const EdgeInsets.symmetric(horizontal:11,vertical:5),
     decoration:BoxDecoration(color:Colors.white.withValues(alpha:.16),
       borderRadius:BorderRadius.circular(ExpressRadii.pill)),
-    child:Text(t,style:const TextStyle(fontSize:12.5,fontWeight:FontWeight.w800,
+    child:Text(t,style:const TextStyle(fontSize:12.5,fontWeight:FontWeight.w700,
       color:Colors.white)));
   Widget _cutCard(Map<String,dynamic> cut){
     final status=cut['status']?.toString()??'';
@@ -219,7 +219,7 @@ class _MarketplaceMerchantSettlementsPageState
     final canReport=status=='pending'||status=='rejected';
     final amount=FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,
       child:Text(_money(cut['amount'],cut['currency_code']),
-        style:const TextStyle(fontSize:26,fontWeight:FontWeight.w900,
+        style:const TextStyle(fontSize:26,fontWeight:FontWeight.w700,
           color:ExpressColors.text)));
     final button=canReport?FilledButton.icon(
       onPressed:busy?null:()=>_report(cut),
@@ -236,7 +236,7 @@ class _MarketplaceMerchantSettlementsPageState
           const SizedBox(width:12),
           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text('${cut['week_start']} – ${cut['week_end']}',
-              style:const TextStyle(fontSize:15,fontWeight:FontWeight.w900,
+              style:const TextStyle(fontSize:15,fontWeight:FontWeight.w700,
                 color:ExpressColors.text)),
             Text('${cut['orders']??0} pedidos entregados',
               style:const TextStyle(fontSize:12.5,color:ExpressColors.textMuted)),
@@ -254,7 +254,7 @@ class _MarketplaceMerchantSettlementsPageState
         ],
         if(note!=null)Padding(padding:const EdgeInsets.only(top:8),
           child:Text(note,style:TextStyle(fontSize:12.5,
-            fontWeight:FontWeight.w600,color:color))),
+            fontWeight:FontWeight.w500,color:color))),
       ]);
     }));
   }

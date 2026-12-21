@@ -8,6 +8,7 @@ import 'core/supabase_client.dart';
 import 'express_branding.dart';
 import 'map_provider.dart';
 
+import 'design/express_tokens.dart';
 class PublicTripSharePage extends StatefulWidget {
   final String token;
 
@@ -224,7 +225,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
                             ? Icons.link_off_rounded
                             : Icons.check_circle_outline_rounded,
                         size: 52,
-                        color: const Color(0xFF667085),
+                        color: ExpressColors.textSoft,
                       ),
                       const SizedBox(height: 14),
                       Text(
@@ -234,7 +235,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 24,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 10),
@@ -242,7 +243,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
                         'Por seguridad, Express deja de compartir la ubicación cuando el viaje finaliza, se cancela o vence el enlace.',
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: Color(0xFF667085),
+                          color: ExpressColors.textSoft,
                           height: 1.45,
                         ),
                       ),
@@ -276,7 +277,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
                       const Icon(
                         Icons.lock_outline_rounded,
                         size: 52,
-                        color: Color(0xFF667085),
+                        color: ExpressColors.textSoft,
                       ),
                       const SizedBox(height: 14),
                       const Text(
@@ -284,14 +285,14 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 24,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 10),
                       const Text(
                         'El enlace no es válido o ya fue desactivado.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Color(0xFF667085)),
+                        style: TextStyle(color: ExpressColors.textSoft),
                       ),
                     ],
                   ),
@@ -325,7 +326,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
                   const SizedBox(height: 14),
                   const Text(
                     'No pudimos actualizar el viaje',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 12),
@@ -403,7 +404,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
                       _statusLabel(status),
                       style: const TextStyle(
                         fontSize: 22,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     if (_approachLabel(status, driverLocation, pickup) != null) ...[
@@ -411,8 +412,8 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
                       Text(
                         _approachLabel(status, driverLocation, pickup)!,
                         style: const TextStyle(
-                          color: Color(0xFF0B57D0),
-                          fontWeight: FontWeight.w800,
+                          color: ExpressColors.blue,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
@@ -430,7 +431,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
                           if (vehicleParts.isNotEmpty) vehicleParts.join(' '),
                           if (plate?.isNotEmpty == true) 'Patente ' + plate!,
                         ].join(' · '),
-                        style: const TextStyle(color: Color(0xFF667085)),
+                        style: const TextStyle(color: ExpressColors.textSoft),
                       ),
                     ],
                     const SizedBox(height: 8),
@@ -439,14 +440,14 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
                         const Icon(
                           Icons.my_location_rounded,
                           size: 18,
-                          color: Color(0xFF0B57D0),
+                          color: ExpressColors.blue,
                         ),
                         const SizedBox(width: 7),
                         Expanded(
                           child: Text(
                             _locationFreshness(driverLocation['updated_at']),
                             style: const TextStyle(
-                              color: Color(0xFF667085),
+                              color: ExpressColors.textSoft,
                               fontSize: 13,
                             ),
                           ),
@@ -485,7 +486,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
                               height: 52,
                               child: Container(
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFF0B57D0),
+                                  color: ExpressColors.blue,
                                   shape: BoxShape.circle,
                                   border: Border.all(
                                     color: Colors.white,
@@ -494,7 +495,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
                                   boxShadow: const [
                                     BoxShadow(
                                       blurRadius: 10,
-                                      color: Color(0x33000000),
+                                      color: ExpressOverlay.blackA1F,
                                     ),
                                   ],
                                 ),
@@ -513,7 +514,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
                               height: 42,
                               child: const Icon(
                                 Icons.trip_origin_rounded,
-                                color: Color(0xFF16A34A),
+                                color: ExpressColors.ok,
                                 size: 36,
                               ),
                             ),
@@ -526,7 +527,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
                               height: 42,
                               child: const Icon(
                                 Icons.location_on_rounded,
-                                color: Color(0xFFD92D20),
+                                color: ExpressColors.danger,
                                 size: 40,
                               ),
                             ),
@@ -555,7 +556,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
               'Este enlace es seguro y temporal. No muestra teléfonos, datos de pago ni información privada del pasajero. Se desactiva cuando el viaje termina, se cancela o vence.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: Color(0xFF667085),
+                color: ExpressColors.textSoft,
                 fontSize: 12,
                 height: 1.45,
               ),
@@ -582,12 +583,12 @@ class _RouteCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: ListTile(
-        leading: Icon(icon, color: const Color(0xFF0B57D0)),
+        leading: Icon(icon, color: ExpressColors.blue),
         title: Text(
           label,
           style: const TextStyle(
             fontSize: 12,
-            color: Color(0xFF667085),
+            color: ExpressColors.textSoft,
             fontWeight: FontWeight.w700,
           ),
         ),

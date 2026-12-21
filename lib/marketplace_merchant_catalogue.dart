@@ -241,7 +241,7 @@ class _MarketplaceMerchantCataloguePageState
        const SizedBox(width:12),
        Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
          const Text('Estado del restaurante',style:TextStyle(
-           fontSize:15,fontWeight:FontWeight.w900,color:ExpressColors.text)),
+           fontSize:15,fontWeight:FontWeight.w700,color:ExpressColors.text)),
          const SizedBox(height:2),
          RChip(open?'Abierto':'Cerrado',color:color),
        ])),
@@ -284,8 +284,8 @@ class _MarketplaceMerchantCataloguePageState
    final img=item['image_url']?.toString().trim()??'';
    final sold=(item['sold_count'] is num)?(item['sold_count'] as num).toInt():0;
    final placeholder=Container(
-     decoration:const BoxDecoration(gradient:RUi.foodGradient),
-     child:const Center(child:Icon(Icons.restaurant,size:40,color:Color(0xFFC2763A))));
+     decoration:const BoxDecoration(color:RUi.foodColor),
+     child:const Center(child:Icon(Icons.restaurant,size:40,color:ExpressColors.blue)));
    return Opacity(opacity:active?1:.6,child:Container(
      decoration:RUi.card(),
      clipBehavior:Clip.antiAlias,
@@ -308,7 +308,7 @@ class _MarketplaceMerchantCataloguePageState
            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
              SizedBox(height:40,child:Text(item['name']?.toString()??'Producto',
                maxLines:2,overflow:TextOverflow.ellipsis,
-               style:const TextStyle(fontSize:15,fontWeight:FontWeight.w800,
+               style:const TextStyle(fontSize:15,fontWeight:FontWeight.w700,
                  height:1.3,color:ExpressColors.text))),
              Text(sold>0?'$sold vendidos':(active?'Disponible':'No disponible'),
                style:const TextStyle(fontSize:12,color:ExpressColors.textMuted)),
@@ -317,7 +317,7 @@ class _MarketplaceMerchantCataloguePageState
                Expanded(child:FittedBox(fit:BoxFit.scaleDown,
                  alignment:Alignment.centerLeft,
                  child:Text(expressMoney(item['price']??0,currency),
-                   style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,
+                   style:const TextStyle(fontSize:20,fontWeight:FontWeight.w700,
                      color:ExpressColors.text)))),
                if(canEdit)Switch(value:active,
                  activeThumbColor:Colors.white,activeTrackColor:RUi.green,

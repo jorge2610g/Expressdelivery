@@ -116,7 +116,7 @@ class MerchantSettlementCard extends StatelessWidget {
             cash
                 ? 'El repartidor te paga: ${settlementMoney(amount, currency)}'
                 : 'Pagar al repartidor: ${settlementMoney(amount, currency)}',
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 4),
           Text(
@@ -211,7 +211,7 @@ class MerchantReleaseCard extends StatelessWidget {
         children: [
           const Text(
             'Liberar pedido al repartidor',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 4),
           Text(
@@ -352,8 +352,8 @@ class _DriverSettlementCardState extends State<DriverSettlementCard> {
         child: Text(
           ok ? 'Listo: $text · Sí' : 'Avisamos a administración',
           style: TextStyle(
-              fontWeight: FontWeight.w800,
-              color: ok ? const Color(0xFF14A05A) : const Color(0xFFDC2626)),
+              fontWeight: FontWeight.w700,
+              color: ok ? ExpressColors.ok : ExpressColors.danger),
         ),
       );
     }
@@ -414,17 +414,17 @@ class _DriverSettlementCardState extends State<DriverSettlementCard> {
         children: [
           if (cash) ...[
             Text('Paga al local: $pay',
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
             Text('Cobra al cliente: $total',
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             if (atPickup || _check('paid_merchant') != null)
               _question('paid_merchant', '¿Pagaste $pay al local?'),
             if (atDelivery || _check('collected_customer') != null)
               _question('collected_customer', '¿Cobraste $total al cliente?'),
           ] else ...[
             Text('El local te paga: $get',
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
             const Text('No cobres al cliente.',
                 style: TextStyle(color: ExpressColors.textMuted)),
@@ -435,7 +435,7 @@ class _DriverSettlementCardState extends State<DriverSettlementCard> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(_error!,
-                  style: const TextStyle(color: Color(0xFFDC2626))),
+                  style: const TextStyle(color: ExpressColors.danger)),
             ),
         ],
       ),

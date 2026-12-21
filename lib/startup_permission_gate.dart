@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'express_splash.dart';
 import 'location_service.dart';
 
+import 'design/express_tokens.dart';
 const _startupPlatformTimeout = Duration(seconds: 8);
 const _startupPermissionPromptTimeout = Duration(seconds: 30);
 
@@ -359,7 +360,7 @@ class _ExpressStartupPermissionGateState
                                   ? Icons.location_off_rounded
                                   : Icons.location_searching_rounded,
                               size: 50,
-                              color: const Color(0xFF0B57D0),
+                              color: ExpressColors.blue,
                             ),
                             const SizedBox(height: 14),
                             const Text(
@@ -367,7 +368,7 @@ class _ExpressStartupPermissionGateState
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                 fontSize: 21,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                             const SizedBox(height: 10),
@@ -435,13 +436,13 @@ class _PermissionReason extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, color: const Color(0xFF0B57D0)),
+        Icon(icon, color: ExpressColors.blue),
         const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 2),
               Text(text, style: const TextStyle(height: 1.35)),
             ],

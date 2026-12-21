@@ -6,6 +6,7 @@ import 'package:latlong2/latlong.dart' show LatLng;
 
 import 'map_vehicle_heading.dart';
 
+import 'design/express_tokens.dart';
 /// Medidas de los marcadores compactos del mapa: círculo pequeño con palito;
 /// el punto exacto es la punta del palito. Siempre activos (sin interruptor).
 class CompactMapMarkers {
@@ -35,8 +36,8 @@ class CompactMapPin extends StatelessWidget {
   Widget build(BuildContext context) {
     // Modo oscuro: palito, base y etiqueta en blanco para que se vean sobre el mapa.
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final line = dark ? Colors.white : const Color(0xFF16181D);
-    final tagText = dark ? const Color(0xFF16181D) : Colors.white;
+    final line = dark ? Colors.white : ExpressColors.text;
+    final tagText = dark ? ExpressColors.text : Colors.white;
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
@@ -55,7 +56,7 @@ class CompactMapPin extends StatelessWidget {
               style: TextStyle(
                 color: tagText,
                 fontSize: 10,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 height: 1.1,
               ),
             ),
@@ -69,7 +70,7 @@ class CompactMapPin extends StatelessWidget {
             color: color,
             border: Border.all(color: Colors.white, width: 2),
             boxShadow: const [
-              BoxShadow(color: Color(0x66000000), blurRadius: 3, offset: Offset(0, 1)),
+              BoxShadow(color: ExpressOverlay.blackA1F, blurRadius: 3, offset: Offset(0, 1)),
             ],
           ),
           child: icon != null
@@ -79,7 +80,7 @@ class CompactMapPin extends StatelessWidget {
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 10,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     height: 1,
                   ),
                 ),
@@ -209,7 +210,7 @@ class _ExpressMapVehicleMarkerState extends State<ExpressMapVehicleMarker> {
               ? const Icon(
                   Icons.location_on_rounded,
                   size: 34,
-                  color: Color(0xFF0B57D0),
+                  color: ExpressColors.blue,
                 )
               : TopDownVehicle(
                   kind: mapVehicleKind(vehicleType: type),
@@ -231,7 +232,7 @@ class _NavigationArrow extends CustomPainter {
     canvas.drawCircle(
       const Offset(26, 26),
       24,
-      Paint()..color = const Color(0x220B57D0),
+      Paint()..color = ExpressOverlay.blueA22,
     );
     final arrow = Path()
       ..moveTo(26, 5)
@@ -244,7 +245,7 @@ class _NavigationArrow extends CustomPainter {
       ..lineTo(24, 8)
       ..quadraticBezierTo(25, 5, 26, 5)
       ..close();
-    canvas.drawShadow(arrow, const Color(0xAA001E4A), 4, false);
+    canvas.drawShadow(arrow, ExpressOverlay.textAAA, 4, false);
     canvas.drawPath(
       arrow,
       Paint()
@@ -256,11 +257,7 @@ class _NavigationArrow extends CustomPainter {
     canvas.drawPath(
       arrow,
       Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF24B6FF), Color(0xFF0753D9)],
-        ).createShader(const Rect.fromLTWH(8, 5, 36, 42)),
+        ..color = ExpressColors.blue,
     );
     canvas.drawPath(
       Path()
@@ -268,7 +265,7 @@ class _NavigationArrow extends CustomPainter {
         ..lineTo(26, 36)
         ..lineTo(40, 45)
         ..close(),
-      Paint()..color = const Color(0x55002D8F),
+      Paint()..color = ExpressOverlay.textA55,
     );
     canvas.restore();
   }
@@ -426,16 +423,16 @@ class _TopDownVehicleMarkerState extends State<_TopDownVehicleMarker> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: dark ? Colors.white : const Color(0xFF16181D),
+                color: dark ? Colors.white : ExpressColors.text,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
                 tag,
                 maxLines: 1,
                 style: TextStyle(
-                  color: dark ? const Color(0xFF16181D) : Colors.white,
+                  color: dark ? ExpressColors.text : Colors.white,
                   fontSize: 10,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   height: 1.1,
                 ),
               ),
@@ -494,10 +491,10 @@ class _MeDotState extends State<_MeDot> {
           height: 18,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: const Color(0xFF2F6BFF),
+            color: ExpressColors.blue,
             border: Border.all(color: Colors.white, width: 3),
             boxShadow: const [
-              BoxShadow(color: Color(0x66000000), blurRadius: 5, offset: Offset(0, 2)),
+              BoxShadow(color: ExpressOverlay.blackA1F, blurRadius: 5, offset: Offset(0, 2)),
             ],
           ),
         ),
@@ -520,11 +517,7 @@ class _ConePainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.bottomCenter,
-          end: Alignment.topCenter,
-          colors: [Color(0xA62F6BFF), Color(0x002F6BFF)],
-        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height / 2)),
+        ..color = ExpressOverlay.blueA44,
     );
   }
 
@@ -540,7 +533,7 @@ class SquarePointPin extends StatelessWidget {
   final IconData icon;
   final bool dark;
 
-  static const Color _blue = Color(0xFF0B57D0);
+  static const Color _blue = ExpressColors.blue;
 
   @override
   Widget build(BuildContext context) {
@@ -555,7 +548,7 @@ class SquarePointPin extends StatelessWidget {
             borderRadius: BorderRadius.circular(13),
             border: Border.all(color: Colors.white, width: 3),
             boxShadow: const [
-              BoxShadow(color: Color(0x55000000), blurRadius: 8, offset: Offset(0, 4)),
+              BoxShadow(color: ExpressOverlay.blackA1F, blurRadius: 8, offset: Offset(0, 4)),
             ],
           ),
           child: Icon(icon, size: 26, color: Colors.white),

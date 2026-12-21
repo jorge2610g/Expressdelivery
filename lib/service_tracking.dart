@@ -7,6 +7,7 @@ import 'map_provider.dart';
 import 'map_vehicle_marker.dart';
 import 'map_vehicle_heading.dart';
 
+import 'design/express_tokens.dart';
 class ServiceTrackingPage extends StatefulWidget {
   final String title;
   final String status;
@@ -256,7 +257,7 @@ class _ServiceTrackingPageState extends State<ServiceTrackingPage> {
                         Polyline(
                           points: _drivingRoutePoints!,
                           strokeWidth: 5,
-                          color: const Color(0xFF0B57D0),
+                          color: ExpressColors.blue,
                         ),
                       ],
                     ),
@@ -325,14 +326,14 @@ class _ServiceTrackingPageState extends State<ServiceTrackingPage> {
                             width: 46,
                             height: 46,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEAF2FF),
+                              color: ExpressColors.tile,
                               borderRadius: BorderRadius.circular(14),
                             ),
                             child: Icon(
                               driverPoint == null
                                   ? Icons.location_searching_rounded
                                   : Icons.two_wheeler_rounded,
-                              color: const Color(0xFF0B57D0),
+                              color: ExpressColors.blue,
                             ),
                           ),
                           const SizedBox(width: 11),
@@ -345,7 +346,7 @@ class _ServiceTrackingPageState extends State<ServiceTrackingPage> {
                                   _statusLabel(widget.status),
                                   style: const TextStyle(
                                     fontSize: 16,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 const SizedBox(height: 3),
@@ -370,7 +371,7 @@ class _ServiceTrackingPageState extends State<ServiceTrackingPage> {
                           if (driverPoint != null)
                             const Icon(
                               Icons.gps_fixed_rounded,
-                              color: Color(0xFF0B57D0),
+                              color: ExpressColors.blue,
                             ),
                         ],
                       ),
@@ -431,10 +432,10 @@ class _MapMarker extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           shape: BoxShape.circle,
-          border: Border.all(color: const Color(0xFF0B57D0), width: 2),
+          border: Border.all(color: ExpressColors.blue, width: 2),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x33000000),
+              color: ExpressOverlay.blackA1F,
               blurRadius: 8,
               offset: Offset(0, 3),
             ),
@@ -442,7 +443,7 @@ class _MapMarker extends StatelessWidget {
         ),
         child: Icon(
           icon,
-          color: driver ? Colors.white : const Color(0xFF0B57D0),
+          color: driver ? Colors.white : ExpressColors.blue,
         ),
       ),
     );

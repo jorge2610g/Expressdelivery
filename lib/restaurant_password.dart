@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'core/supabase_client.dart';
 
+import 'design/express_tokens.dart';
 const int kMerchantMinPasswordLength = 8;
 
 /// Valida la nueva contraseña del comercio. Devuelve el mensaje de error o null si es válida.
@@ -130,7 +131,7 @@ class _MerchantPasswordDialogState extends State<MerchantPasswordDialog> {
           if (_error != null)
             Padding(
               padding: const EdgeInsets.only(top: 10),
-              child: Text(_error!, style: const TextStyle(color: Colors.red)),
+              child: Text(_error!, style: const TextStyle(color: ExpressColors.danger)),
             ),
         ],
       ),

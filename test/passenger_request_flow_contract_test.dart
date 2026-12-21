@@ -118,7 +118,7 @@ void main() {
       'Future<void> _cancelOpenRide(Map<String, dynamic> ride) async {',
       'Future<void> _cancelActiveTrip(',
     );
-    expect('askExpressCancellationReason('.allMatches(cancel).length, 1);
+    expect('askPassengerCancellationWithFee('.allMatches(cancel).length, 1);
     expect(cancel, isNot(contains('showDialog')));
   });
 }

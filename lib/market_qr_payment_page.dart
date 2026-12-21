@@ -7,6 +7,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 
 import 'services/express_service.dart';
 
+import 'design/express_tokens.dart';
 /// Resultado del pago QR de un pedido del Market.
 enum MarketQrOutcome { pending, paid, expired, cancelled }
 
@@ -366,7 +367,7 @@ class _MarketQrPaymentPageState extends State<MarketQrPaymentPage> {
         appBar: AppBar(
           title: const Text(
             'Paga con QR',
-            style: TextStyle(fontWeight: FontWeight.w900),
+            style: TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
         body: SafeArea(
@@ -415,15 +416,15 @@ class _MarketQrPaymentPageState extends State<MarketQrPaymentPage> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFF4D6),
+                          color: ExpressColors.tile,
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: const Text(
                           'Prueba real: este QR cobra 1 Bs con Veripagos.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Color(0xFF7A5200),
-                            fontWeight: FontWeight.w900,
+                            color: ExpressColors.text,
+                            fontWeight: FontWeight.w700,
                             fontSize: 13,
                           ),
                         ),
@@ -433,7 +434,7 @@ class _MarketQrPaymentPageState extends State<MarketQrPaymentPage> {
                     Text(
                       _money(_order['total_amount'], _order['currency_code']),
                       textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
+                      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
                     ),
                     const SizedBox(height: 4),
                     Text(
@@ -518,7 +519,7 @@ class MarketQrStepsBar extends StatelessWidget {
                     labels[i],
                     style: TextStyle(
                       fontSize: 11,
-                      fontWeight: i + 1 == step ? FontWeight.w900 : FontWeight.w500,
+                      fontWeight: i + 1 == step ? FontWeight.w700 : FontWeight.w500,
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
@@ -590,13 +591,13 @@ class _MarketQrPaidPageState extends State<MarketQrPaidPage> {
                 const Spacer(),
                 const CircleAvatar(
                   radius: 44,
-                  backgroundColor: Color(0xFF14804A),
+                  backgroundColor: ExpressColors.ok,
                   child: Icon(Icons.check_rounded, size: 56, color: Colors.white),
                 ),
                 const SizedBox(height: 20),
                 const Text(
                   '¡Pago recibido!',
-                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
+                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 10),
                 Text(
@@ -619,7 +620,7 @@ class _MarketQrPaidPageState extends State<MarketQrPaidPage> {
                       const Text('Pagado con QR Veripagos'),
                       Text(
                         widget.amountText,
-                        style: const TextStyle(fontWeight: FontWeight.w900),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                     ],
                   ),
@@ -674,7 +675,7 @@ class MarketQrFailedPage extends StatelessWidget {
       appBar: AppBar(
         title: Text(
           cancelled ? 'Pago cancelado' : 'El QR venció',
-          style: const TextStyle(fontWeight: FontWeight.w900),
+          style: const TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
       body: SafeArea(
@@ -691,7 +692,7 @@ class MarketQrFailedPage extends StatelessWidget {
               const SizedBox(height: 18),
               Text(
                 cancelled ? 'Pago cancelado' : 'El QR venció',
-                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
+                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 10),
               Text(

@@ -145,7 +145,7 @@ class _MarketDeliveryCodeDialogState extends State<MarketDeliveryCodeDialog> {
         textAlign: TextAlign.center,
         style: const TextStyle(
           fontSize: 28,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w700,
           letterSpacing: 6,
         ),
         onChanged: (_) {

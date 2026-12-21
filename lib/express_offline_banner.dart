@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'offline_status.dart';
 
+import 'design/express_tokens.dart';
 /// Indicador discreto de conexión: arriba, sin velo y sin absorber toques.
 /// Muestra la antigüedad de los últimos datos válidos. Nunca dice "en línea"
 /// mientras la conexión no esté confirmada.
@@ -39,7 +40,7 @@ class ExpressOfflineBanner extends StatelessWidget {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF101828),
+                      color: ExpressColors.blue,
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Text(

@@ -261,7 +261,7 @@ class _RestaurantProductEditorPageState
       children: [
         const Text('Editar producto',
             style: TextStyle(
-                fontSize: 22, fontWeight: FontWeight.w900, color: ExpressColors.text)),
+                fontSize: 22, fontWeight: FontWeight.w700, color: ExpressColors.text)),
         Text(
           'Productos › ${widget.categoryName ?? _categoryName() ?? 'Sin categoría'} › ${_name.text}',
           maxLines: 1,
@@ -308,7 +308,7 @@ class _RestaurantProductEditorPageState
             final titleText = Text(title,
                 style: const TextStyle(
                     fontSize: 17,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     color: ExpressColors.text));
             if (trailing == null) return titleText;
             if (c.maxWidth < 520) {
@@ -509,7 +509,7 @@ class _RestaurantProductEditorPageState
               children: [
                 Text('${g['name']}',
                     style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w800)),
+                        fontSize: 16, fontWeight: FontWeight.w700)),
                 RChip(req ? 'Obligatorio' : 'Opcional',
                     color: req ? RUi.red : null),
                 RChip(rule, color: RUi.blue),
@@ -544,7 +544,7 @@ class _RestaurantProductEditorPageState
           TextSpan(
               text: '  +${expressMoney(delta, _currency)}',
               style: const TextStyle(
-                  color: RUi.green, fontWeight: FontWeight.w800)),
+                  color: RUi.green, fontWeight: FontWeight.w700)),
       ])),
     );
   }
@@ -609,7 +609,7 @@ class _RestaurantProductEditorPageState
         child: Text('ASÍ LO VE EL CLIENTE',
             style: TextStyle(
                 fontSize: 13,
-                fontWeight: FontWeight.w800,
+                fontWeight: FontWeight.w700,
                 color: ExpressColors.textMuted)),
       ),
       Container(
@@ -619,9 +619,9 @@ class _RestaurantProductEditorPageState
           Container(
             height: 150,
             width: double.infinity,
-            decoration: const BoxDecoration(gradient: RUi.foodGradient),
+            decoration: const BoxDecoration(color: RUi.foodColor),
             child: _image.text.trim().isEmpty
-                ? const Icon(Icons.restaurant, size: 44, color: Color(0xFFC2763A))
+                ? const Icon(Icons.restaurant, size: 44, color: ExpressColors.blue)
                 : Image.network(_image.text.trim(),
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) =>
@@ -634,7 +634,7 @@ class _RestaurantProductEditorPageState
                 Flexible(
                   child: Text(_name.text,
                       style: const TextStyle(
-                          fontSize: 17, fontWeight: FontWeight.w900)),
+                          fontSize: 17, fontWeight: FontWeight.w700)),
                 ),
                 if (promo) ...[
                   const SizedBox(width: 8),
@@ -650,7 +650,7 @@ class _RestaurantProductEditorPageState
               Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Text(expressMoney(price, _currency),
                     style: const TextStyle(
-                        fontSize: 20, fontWeight: FontWeight.w900)),
+                        fontSize: 20, fontWeight: FontWeight.w700)),
                 if (promo) ...[
                   const SizedBox(width: 8),
                   Text(expressMoney(_priceValue, _currency),
@@ -687,7 +687,7 @@ class _RestaurantProductEditorPageState
         child: Row(children: [
           Expanded(
               child: Text('${g['name']}',
-                  style: const TextStyle(fontWeight: FontWeight.w800))),
+                  style: const TextStyle(fontWeight: FontWeight.w700))),
           g['required'] == true
               ? const RChip('Obligatorio', color: RUi.red)
               : Text('Hasta ${_n(g['max_select']).toInt()}',
@@ -848,7 +848,7 @@ class _RestaurantOptionGroupDialogState
               Row(children: [
                 const Expanded(
                   child: Text('Grupo de opciones',
-                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
                 ),
                 IconButton(
                     onPressed: () => Navigator.pop(context),
@@ -884,7 +884,7 @@ class _RestaurantOptionGroupDialogState
               const Text('OPCIONES',
                   style: TextStyle(
                       fontSize: 12,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: ExpressColors.textMuted)),
               const SizedBox(height: 8),
               for (final r in _rows) _optionRow(r),

@@ -327,7 +327,7 @@ class _MarketplaceMerchantPanelPageState
                     style: TextStyle(
                       color: _ink,
                       fontSize: 20,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 4),
@@ -486,7 +486,7 @@ class _MarketplaceMerchantPanelPageState
                             id.isEmpty ? 'Pedido' : '#${_orderCode(id)}',
                             style: const TextStyle(
                               fontSize: 16,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                               color: _ink,
                             ),
                           ),
@@ -503,7 +503,7 @@ class _MarketplaceMerchantPanelPageState
                             _merchantMoney(row['total_amount'], currency),
                             style: const TextStyle(
                               fontSize: 16,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                               color: _ink,
                             ),
                           ),
@@ -605,7 +605,7 @@ class _MarketplaceMerchantPanelPageState
               elevation: 0,
               title: const Text(
                 'Panel del restaurante',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
               ),
               actions: [
                 IconButton(
@@ -1018,7 +1018,7 @@ class _MarketplaceMerchantOrderPageState
           child: Text(
             text,
             style: TextStyle(
-                color: fg, fontWeight: FontWeight.w900, fontSize: 14),
+                color: fg, fontWeight: FontWeight.w700, fontSize: 14),
           ),
         );
     String? lastBank;
@@ -1036,21 +1036,21 @@ class _MarketplaceMerchantOrderPageState
               style: TextStyle(color: ExpressColors.textMuted)),
         ),
         Text(_merchantMoney(total, currency),
-            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
       ]),
     );
     final children = <Widget>[];
     Color border = ExpressColors.border;
 
     if (status == 'awaiting_merchant') {
-      border = const Color(0xFFF59E0B);
+      border = ExpressColors.blue;
       final accounts = _payOn
           ? _payList('bank_accounts').where((a) => a['active'] != false).toList()
           : <Map<String, dynamic>>[];
       children.add(banner(
           'Paso 1 de 3 · Envía tus datos para que el cliente te pague',
-          const Color(0xFFFEF0C7),
-          const Color(0xFF93370D)));
+          ExpressColors.tile,
+          ExpressColors.text));
       children.add(const SizedBox(height: 10));
       if (accounts.isNotEmpty) {
         final a = accounts[_accIdx % accounts.length];
@@ -1067,7 +1067,7 @@ class _MarketplaceMerchantOrderPageState
             .trim();
         children.addAll([
           Text(a['label']?.toString() ?? 'Cuenta guardada',
-              style: const TextStyle(fontWeight: FontWeight.w900)),
+              style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           Container(
             width: double.infinity,
@@ -1134,10 +1134,10 @@ class _MarketplaceMerchantOrderPageState
         ),
       ]);
     } else if (paymentStatus == 'under_review') {
-      border = const Color(0xFFEA580C);
+      border = ExpressColors.blue;
       children.addAll([
         banner('Paso 3 de 3 · Revisa en tu banco que llegó el dinero',
-            const Color(0xFFFFEDD5), const Color(0xFF9A3412)),
+            ExpressColors.tile, ExpressColors.danger),
         const SizedBox(height: 10),
         if (receiptPath.isNotEmpty)
           Center(
@@ -1153,36 +1153,36 @@ class _MarketplaceMerchantOrderPageState
         const SizedBox(height: 8),
         FilledButton.icon(
           style: FilledButton.styleFrom(
-            backgroundColor: const Color(0xFF16A34A),
+            backgroundColor: ExpressColors.ok,
             minimumSize: const Size(0, 56),
           ),
           onPressed: busy ? null : () => _review(true),
           icon: const Icon(Icons.check_rounded),
           label: const Text('Sí, recibí el pago',
-              style: TextStyle(fontWeight: FontWeight.w800)),
+              style: TextStyle(fontWeight: FontWeight.w700)),
         ),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           style: OutlinedButton.styleFrom(
-            foregroundColor: const Color(0xFFDC2626),
-            side: const BorderSide(color: Color(0xFFDC2626), width: 2),
+            foregroundColor: ExpressColors.danger,
+            side: const BorderSide(color: ExpressColors.danger, width: 2),
             minimumSize: const Size(0, 56),
           ),
           onPressed: busy ? null : () => _review(false),
           icon: const Icon(Icons.close_rounded),
           label: const Text('No llegó · pedir otro comprobante',
-              style: TextStyle(fontWeight: FontWeight.w800)),
+              style: TextStyle(fontWeight: FontWeight.w700)),
         ),
       ]);
     } else if (status == 'awaiting_transfer') {
       border = ExpressColors.blue;
       children.addAll([
         banner('Paso 2 de 3 · El cliente está transfiriendo',
-            const Color(0xFFDBEAFE), const Color(0xFF1E40AF)),
+            ExpressColors.tile, ExpressColors.blue),
         const SizedBox(height: 10),
         if (lastBank != null) ...[
           const Text('Datos enviados ✓',
-              style: TextStyle(fontWeight: FontWeight.w900)),
+              style: TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           Container(
             width: double.infinity,
@@ -1203,10 +1203,10 @@ class _MarketplaceMerchantOrderPageState
         ),
       ]);
     } else if (status == 'preparing' && paymentStatus == 'paid') {
-      border = const Color(0xFF16A34A);
+      border = ExpressColors.ok;
       children.addAll([
         banner('Pedido pagado · ya está en Preparando',
-            const Color(0xFFDCFCE7), const Color(0xFF166534)),
+            ExpressColors.tile, ExpressColors.text),
         const SizedBox(height: 8),
         const Text('No cobres al repartidor ni al cliente.',
             style: TextStyle(fontWeight: FontWeight.w700)),
@@ -1376,7 +1376,7 @@ class _MarketplaceMerchantOrderPageState
               style: TextStyle(
                 fontSize: 13.5,
                 color: strong ? ExpressColors.text : ExpressColors.textSoft,
-                fontWeight: strong ? FontWeight.w800 : FontWeight.w500,
+                fontWeight: strong ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
           ),
@@ -1384,7 +1384,7 @@ class _MarketplaceMerchantOrderPageState
             _merchantMoney(value, currency),
             style: TextStyle(
               fontSize: 13.5,
-              fontWeight: strong ? FontWeight.w900 : FontWeight.w700,
+              fontWeight: strong ? FontWeight.w700 : FontWeight.w700,
             ),
           ),
         ],
@@ -1411,7 +1411,7 @@ class _MarketplaceMerchantOrderPageState
       style: const TextStyle(
         fontSize: 11.5,
         letterSpacing: .6,
-        fontWeight: FontWeight.w800,
+        fontWeight: FontWeight.w700,
         color: ExpressColors.textMuted,
       ),
     ),
@@ -1451,7 +1451,7 @@ class _MarketplaceMerchantOrderPageState
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight:
-                            i == current ? FontWeight.w800 : FontWeight.w600,
+                            i == current ? FontWeight.w700 : FontWeight.w500,
                         color: i == current
                             ? color
                             : ExpressColors.textFaint,
@@ -1485,7 +1485,7 @@ class _MarketplaceMerchantOrderPageState
         TextStyle(
           fontFamily: ExpressType.family,
           fontSize: 15,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -1532,7 +1532,7 @@ class _MarketplaceMerchantOrderPageState
             appBar: AppBar(
               title: const Text(
                 'Gestionar pedido',
-                style: TextStyle(fontWeight: FontWeight.w900),
+                style: TextStyle(fontWeight: FontWeight.w700),
               ),
               actions: [
                 IconButton(
@@ -1705,7 +1705,7 @@ class _MarketplaceMerchantOrderPageState
                     style: TextStyle(
                       fontSize: 12,
                       letterSpacing: .5,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: color,
                     ),
                   ),
@@ -1718,7 +1718,7 @@ class _MarketplaceMerchantOrderPageState
                         '#$code',
                         style: const TextStyle(
                           fontSize: 28,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                           color: ExpressColors.text,
                         ),
                       ),
@@ -1758,7 +1758,7 @@ class _MarketplaceMerchantOrderPageState
                     _merchantMoney(total, currency),
                     style: const TextStyle(
                       fontSize: 28,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       color: ExpressColors.text,
                     ),
                   ),
@@ -1795,7 +1795,7 @@ class _MarketplaceMerchantOrderPageState
             children: [
               const Text(
                 'Productos',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
               if (items.isEmpty)
@@ -1816,7 +1816,7 @@ class _MarketplaceMerchantOrderPageState
                           '${items[i]['product_name'] ?? 'Producto'}',
                           style: const TextStyle(
                             fontSize: 15,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ),
@@ -1824,7 +1824,7 @@ class _MarketplaceMerchantOrderPageState
                         _merchantMoney(items[i]['line_total'], currency),
                         style: const TextStyle(
                           fontSize: 15,
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
@@ -1872,7 +1872,7 @@ class _MarketplaceMerchantOrderPageState
                 address.isEmpty ? 'Dirección no disponible' : address,
                 style: const TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               if (distance > 0)
@@ -1959,7 +1959,7 @@ class _MarketplaceMerchantOrderPageState
             children: [
               const Text(
                 'Estado del pedido',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
               ),
               const SizedBox(height: 8),
               for (final line in statusLines)
@@ -1974,7 +1974,7 @@ class _MarketplaceMerchantOrderPageState
                             : Icons.radio_button_unchecked_rounded,
                         size: 18,
                         color: line.$1
-                            ? const Color(0xFF16A34A)
+                            ? ExpressColors.ok
                             : ExpressColors.textMuted,
                       ),
                       const SizedBox(width: 8),

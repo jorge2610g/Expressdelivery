@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'design/express_tokens.dart';
 /// Express-branded, responsive dialog for important trip decisions.
 ///
 /// Keeps the action logic in the caller and only improves the presentation.
@@ -26,7 +27,7 @@ class ExpressJourneyDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    const blue = Color(0xFF0B57D0);
+    const blue = ExpressColors.blue;
     final viewportHeight = MediaQuery.sizeOf(context).height;
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 18, vertical: 18),
@@ -65,7 +66,7 @@ class ExpressJourneyDialog extends StatelessWidget {
                 style: TextStyle(
                   color: colors.onSurface,
                   fontSize: 22,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   height: 1.15,
                 ),
               ),
