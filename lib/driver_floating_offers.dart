@@ -390,6 +390,23 @@ class DriverFloatingOfferBridge {
     } catch (_) {}
   }
 
+  /// Android 14 o más pide un permiso para encender la pantalla con la oferta
+  /// y mostrarla sobre el bloqueo. En versiones anteriores ya viene permitido.
+  Future<bool> canShowOnLockScreen() async {
+    try {
+      return await _channel.invokeMethod<bool>('canShowOnLockScreen') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Abre el ajuste oficial de Android para ese permiso. No lo concede.
+  Future<void> openLockScreenSettings() async {
+    try {
+      await _channel.invokeMethod<void>('openLockScreenSettings');
+    } catch (_) {}
+  }
+
   Future<bool> show(FloatingOfferCard card) async {
     try {
       return await _channel.invokeMethod<bool>('show', card.toMap()) ?? false;

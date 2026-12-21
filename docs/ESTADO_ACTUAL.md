@@ -70,6 +70,8 @@ Tiempo real del local (2026-12-20, migración `market_pedido_en_vivo_local`): la
 
 En la 206 (sin generar): ofertas que encienden la pantalla bloqueada (`LockOfferActivity`). El código nativo solo compila al generar el APK; falta probarlo en teléfonos (Android 14 o más con y sin el permiso de pantalla completa, y un Xiaomi o Samsung).
 
+En la 206 (sin generar): ofertas que encienden la pantalla bloqueada (`LockOfferActivity`). El código nativo solo compila al generar el APK; falta probarlo en teléfonos (Android 14 o más con y sin el permiso de pantalla completa, y un Xiaomi o Samsung).
+
 ## Pendientes
 
 1. **PRs abiertos de Expressdelivery** (todos de antes del 2026-12-13; revisar con el propietario antes de tocarlos):
