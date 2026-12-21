@@ -37,12 +37,12 @@ TAG = lambda a: f'<span style="{{{{{a}.tag}}}}">{{{{{a}.cat}}}}</span>'
 AVISOS = IF('spAvisos', f'''<div style="{PAGE}">{bar('spBack','Avisos', sim('spASim','{{spASimLabel}}') + BT('spOpenF','{{spFBtn}}','<span class="mi" style="font-size:24px">tune</span>','aria-label="Elegir qué avisos ver"'))}
 {BODY}{err('spAErr','No se pudieron cargar los avisos.','spARetry')}
 {IF('spFOn', f'<div style="display:flex;flex:none">' + BT('spFClear', f'min-height:36px;padding:0 8px 0 14px;border:none;border-radius:18px;background:#E6EEFC;color:{B};font-size:13px;font-weight:800;display:flex;align-items:center;gap:6px', '{{spFName}}' + I('close',18,B), 'aria-label="Quitar filtro"') + '</div>')}
-{none('spANone','campaign','{{spANoneT}}','Aquí verás eventos, novedades y comunicados de Express, y las novedades de tus pedidos.')}
+{none('spANone','campaign','{{spANoneT}}','Aquí verás promociones, cupones, eventos y novedades de Express.')}
 {FOR('spARows','a', BT('a.open', '{{a.style}}', '<span style="{{a.tile}}"><span class="mi" style="font-size:28px">{{a.icon}}</span></span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><span style="display:flex;align-items:center;justify-content:space-between;gap:8px">' + TAG('a') + '<span style="font-size:11px;color:#4B5563;white-space:nowrap">{{a.date}}</span></span><span style="display:flex;align-items:center;gap:6px"><span style="{{a.tst}}">{{a.title}}</span>' + IF('a.fresh','<span aria-label="Sin leer" style="{{a.dot}}"></span>') + '</span><span style="font-size:12.5px;color:#4B5563;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{a.body}}</span></span>'),5)}
 {IF('spASome','<span style="font-size:11.5px;color:#4B5563;text-align:center;padding-top:4px">Los avisos se eliminan solos cuando llega la fecha indicada en cada uno.</span>','true')}</div></div>
 {IF('spFOpen', f'<div onClick="{{{{spFClose}}}}" style="{SCRIM}align-items:flex-end;z-index:9"><div role="dialog" aria-label="Qué avisos quieres ver" onClick="{{{{mkStop}}}}" style="width:100%;box-sizing:border-box;background:#FFFFFF;border-radius:26px 26px 0 0;padding:10px 12px 24px;display:flex;flex-direction:column"><span style="width:36px;height:4px;border-radius:2px;background:#D1D5DB;align-self:center;margin-bottom:12px"></span><span style="padding:0 8px 8px;font-size:18px;font-weight:900">¿Qué avisos quieres ver?</span>' + FOR('spFs','f',BT('f.pick','{{f.style}}','<span class="mi" style="font-size:24px">{{f.icon}}</span><span style="flex:1">{{f.name}}</span>' + IF('f.on',I('check',24,B)),'aria-pressed="{{f.on}}"'),7) + '</div></div>')}''')
 
-AVISO = IF('spAviso', f'''<div style="{PAGE}background:#FFFFFF">{bar('spBack','{{sa.cat}}')}
+AVISO = IF('spAviso', f'''<div style="{PAGE};background:#FFFFFF">{bar('spBack','{{sa.cat}}')}
 {BODY}<span style="height:150px;flex:none;border-radius:16px;background:#E6EEFC;display:flex;align-items:center;justify-content:center"><span class="mi" style="font-size:60px;color:{B}">{{{{sa.icon}}}}</span></span>
 <span style="display:flex;align-items:center;gap:10px;margin-top:4px">{TAG('sa')}<span style="font-size:12px;color:#4B5563">{{{{sa.date}}}}</span></span>
 <span style="font-size:22px;font-weight:900;line-height:1.2">{{{{sa.title}}}}</span><span style="font-size:15px;line-height:1.45;white-space:pre-line">{{{{sa.body}}}}</span>
@@ -90,21 +90,25 @@ PRIV = IF('spPriv', f'''<div style="{PAGE}">{bar('spBack','Privacidad y datos')}
   + dialog('spD1','Eliminar cuenta permanentemente','<span style="font-size:14px;color:#4B5563;line-height:1.45">Esta acción elimina tu cuenta de Express y los datos personales asociados, incluyendo perfil, direcciones guardadas, tokens de notificación, soporte, calificaciones y actividad vinculada a tu cuenta. No se puede deshacer.</span>',TX('spDNo','Cancelar') + BT('spDGo', OKB + ';background:#D92D20','Continuar'))
   + dialog('spD2','Confirmación final',f'<span style="font-size:14px;color:#4B5563;line-height:1.45">Escribe ELIMINAR para confirmar que deseas borrar tu cuenta.</span><input value="{{{{spDTxt}}}}" onInput="{{{{spDT}}}}" onChange="{{{{spDT}}}}" placeholder="Escribe ELIMINAR" aria-label="Escribe ELIMINAR" style="{FIELD}height:50px;font-family:inherit">',TX('spDNo','Cancelar') + BT('spDYes', OKB + ';background:#D92D20','Eliminar definitivamente')))
 
-HTML = '\n'.join((AVISOS, AVISO, HELP, CHAT, RATES, RDLG, CONT, PRIV))
-STEPS = [('homerate','Inicio con un viaje sin calificar'),('avisos','Avisos'),('aviso','Aviso abierto'),('soporte','Ayuda y soporte'),('chat','Chat con soporte'),('ratings','Calificaciones'),('contacts','Contactos de confianza'),('privacy','Privacidad y datos')]
+# ---- Solo maqueta: notificaciones del teléfono y a dónde lleva cada una ----
+PUSH = IF('spPush', f'<div style="{PAGE};background:#0B3E91"><div class="nosb" style="flex:1;min-height:0;overflow-y:auto;padding:24px 14px;display:flex;flex-direction:column;gap:10px"><span style="font-size:20px;font-weight:900;color:#FFFFFF">Notificaciones del teléfono</span><span style="font-size:13px;color:#DCE6FA;line-height:1.4">Toca una para ver a dónde lleva. Esta pantalla es solo de la maqueta.</span>'
+  + FOR('spPs','n','<span style="font-size:12px;font-weight:800;color:#DCE6FA;margin-top:6px">{{n.when}}</span>' + BT('n.go', 'width:100%;box-sizing:border-box;border:none;border-radius:18px;background:#FFFFFF;padding:12px 14px;display:flex;align-items:center;gap:12px;text-align:left;color:#111827', f'<span style="width:38px;height:38px;flex:none;border-radius:10px;background:{B};color:#FFFFFF;font-size:19px;font-weight:900;display:flex;align-items:center;justify-content:center">E</span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;font-weight:800">{{{{n.t}}}}</span><span style="font-size:12.5px;color:#4B5563">{{{{n.b}}}}</span></span>','aria-label="{{n.aria}}"'),6) + '</div></div>')
+
+HTML = '\n'.join((PUSH, AVISOS, AVISO, HELP, CHAT, RATES, RDLG, CONT, PRIV))
+STEPS = [('homerate','Inicio con un viaje sin calificar'),('push','Tocar una notificación del teléfono'),('avisos','Avisos'),('aviso','Aviso abierto'),('soporte','Ayuda y soporte'),('chat','Chat con soporte'),('ratings','Calificaciones'),('contacts','Contactos de confianza'),('privacy','Privacidad y datos')]
 
 JS = r'''
     // ---- Avisos, soporte y calificaciones (datos de ejemplo) ----
     // Cada pantalla recuerda desde dónde se abrió, para volver ahí.
     const spDef = { avisos: 'home', aviso: 'avisos', soporte: 'profile', chat: 'soporte', ratings: 'profile', contacts: 'profile', privacy: 'profile', places: 'profile' };
     const spGo = (to, x) => set({ screen: to, spFrom: { ...(st.spFrom || {}), [to]: st.screen }, oToast: '', ...x });
-    const SCAT = { aviso: ['Aviso', 'campaign'], evento: ['Evento', 'celebration'], importante: ['Importante', 'priority_high'], novedad: ['Novedad', 'auto_awesome'], pedido: ['Pedido', 'receipt_long'] };
+    const SCAT = { aviso: ['Aviso', 'campaign'], evento: ['Evento', 'celebration'], importante: ['Importante', 'priority_high'], novedad: ['Novedad', 'auto_awesome'], promo: ['Promoción', 'local_offer'], cupon: ['Cupón', 'confirmation_number'] };
     // aviso: [id, tipo, título, texto, fecha, botón, se elimina el]
     const SAV = [
-      ['a1', 'pedido', 'Tu pedido está en camino', 'Tu pedido va hacia tu dirección.', '21/12/2026', '', ''],
+      ['a1', 'cupon', 'Cupón de ejemplo', 'Aquí va el código, cuánto descuenta y hasta cuándo se puede usar.', '21/12/2026', '', '31/12/2026'],
       ['a2', 'importante', 'Aviso importante de ejemplo', 'Aquí va el mensaje completo que escribe el equipo de Express desde el panel.', '21/12/2026', '', '28/12/2026'],
       ['a3', 'evento', 'Evento de ejemplo', 'Aquí va la invitación con la fecha, la hora y el lugar.\n\nPuede llevar una imagen y hasta 3 botones con enlace.', '20/12/2026', 'Botón con enlace', '24/12/2026'],
-      ['a4', 'pedido', 'Pedido entregado', 'La entrega fue completada.', '20/12/2026', '', ''],
+      ['a4', 'promo', 'Promoción de ejemplo', 'Aquí va el mensaje de la promoción que envía Express desde el panel.', '20/12/2026', '', '31/12/2026'],
       ['a5', 'novedad', 'Novedad de ejemplo', 'Aquí va el mensaje completo que escribe el equipo de Express desde el panel.', '18/12/2026', '', '17/01/2027'],
       ['a6', 'aviso', 'Aviso de ejemplo', 'Aquí va el mensaje completo que escribe el equipo de Express desde el panel.', '15/12/2026', '', '14/01/2027'],
     ].map((a) => ({ id: a[0], k: a[1], title: a[2], body: a[3], date: a[4], btn: a[5], exp: a[6], cat: SCAT[a[1]][0], icon: SCAT[a[1]][1], hot: a[1] === 'importante' }));
@@ -113,7 +117,7 @@ JS = r'''
     const spNew = spAll.filter((a) => !spRd[a.id]).length;
     const spList = spAll.filter((a) => spF === 'all' || (spF === 'unread' ? !spRd[a.id] : a.k === spF));
     const spTag = (a) => 'padding: 3px 8px; border-radius: 10px; font-size: 10.5px; font-weight: 800; ' + (a.hot ? 'color: #D92D20; background: #FEF2F2' : 'color: #0B57D0; background: #E6EEFC');
-    const SFL = [['all', 'Todos', 'notifications'], ['unread', 'Sin leer', 'mark_email_unread'], ['pedido', 'Pedidos', 'receipt_long'], ['aviso', 'Avisos', 'campaign'], ['evento', 'Eventos', 'celebration'], ['importante', 'Importantes', 'priority_high'], ['novedad', 'Novedades', 'auto_awesome']];
+    const SFL = [['all', 'Todos', 'notifications'], ['unread', 'Sin leer', 'mark_email_unread'], ['promo', 'Promociones', 'local_offer'], ['cupon', 'Cupones', 'confirmation_number'], ['aviso', 'Avisos', 'campaign'], ['evento', 'Eventos', 'celebration'], ['importante', 'Importantes', 'priority_high'], ['novedad', 'Novedades', 'auto_awesome']];
     const spCur = SAV.find((a) => a.id === (st.spId || 'a3'));
     const SFAQ = [
       ['¿Cómo pido un viaje?', 'Selecciona origen y destino, confirma la recogida, elige la categoría y la tarifa. Express buscará conductores cercanos.'],
@@ -149,7 +153,7 @@ JS = r'''
       spASim: () => set({ spASim: (spS + 1) % 3, spF: 'all' }), spASimLabel: ['Simular: normal ›', 'Simular: vacío ›', 'Simular: error ›'][spS], spAErr: spS === 2, spARetry: () => set({ spASim: 0 }),
       spANone: spS !== 2 && !spList.length, spANoneT: spAll.length ? 'No hay avisos en este filtro' : 'No tienes avisos', spASome: spList.length > 0,
       spARows: spList.map((a) => { const u = !spRd[a.id], rd = { spRead: { ...(st.spRead || {}), [a.id]: true } }; return { ...a, fresh: u, tag: spTag(a),
-        open: () => a.k === 'pedido' ? set({ ...rd, ...jumps[a.id === 'a1' ? 'o_way' : 'o_done'], oFrom: 'avisos' }) : spGo('aviso', { ...rd, spId: a.id }),
+        open: () => spGo('aviso', { ...rd, spId: a.id }),
         style: 'width: 100%; box-sizing: border-box; flex: none; display: flex; align-items: flex-start; gap: 12px; padding: 12px; border-radius: 16px; background: #FFFFFF; font-family: inherit; color: #111827; text-align: left; cursor: pointer; border: 1px solid ' + (u ? (a.hot ? '#D92D20' : '#A9C2F0') : '#E5E7EB'),
         tile: 'width: 56px; height: 56px; flex: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; ' + (a.hot ? 'color: #D92D20; background: #FEF2F2' : 'color: #0B57D0; background: #E6EEFC'),
         tst: 'flex: 1; font-size: 15px; line-height: 1.25; font-weight: ' + (u ? 900 : 700), dot: 'width: 9px; height: 9px; flex: none; border-radius: 5px; background: ' + (a.hot ? '#D92D20' : '#0B57D0') }; }),
@@ -173,9 +177,18 @@ JS = r'''
       spDel: () => set({ spD: 1 }), spD1: st.screen === 'privacy' && st.spD === 1, spD2: st.screen === 'privacy' && st.spD === 2, spDNo: () => set({ spD: 0 }), spDGo: () => set({ spD: 2, spDTxt: '' }), spDTxt: st.spDTxt || '', spDT: spVal('spDTxt'),
       spDYes: () => set((st.spDTxt || '').trim().toUpperCase() === 'ELIMINAR' ? { spD: 0, screen: 'home', ...oToast('Tu cuenta y datos asociados fueron eliminados.') } : { spD: 0, ...oToast('La confirmación no coincide. No se eliminó la cuenta.') }),
     });
+    // Las notificaciones de viajes y pedidos no se guardan en Avisos: solo llevan a su pantalla.
+    v.spPush = st.screen === 'push';
+    v.spPs = [
+      ['Viaje activo', 'Tu conductor llegó', 'Lleva al viaje en curso', () => set(jumps.arrived)],
+      ['El viaje ya terminó', 'Tu conductor llegó', 'Lleva a Inicio', () => set(jumps.home)],
+      ['Pedido activo', 'Tu pedido está en camino', 'Lleva al seguimiento del pedido', () => set({ ...jumps.o_way, oFrom: '' })],
+      ['Pedido entregado', 'Pedido entregado', 'Lleva al pedido entregado', () => set({ ...jumps.o_done, oFrom: '' })],
+      ['Enviada por Express', 'Promoción de ejemplo', 'Abre la promoción en Avisos', () => set({ screen: 'aviso', spId: 'a4', spFrom: {} })],
+    ].map(([when, t, b, go]) => ({ when, t, b, go, aria: when + ': ' + t }));
     const spZ = { plan: false, sched: false, hId: null, spFrom: {}, srId: '', oToast: '', spFOpen: false, spKO: false, spD: 0, spL: 0 };
     jumps.homerate = { ...spZ, screen: 'home', homeSet: 0, spPd: true, spDone: {} };
     for (const k of ['home', 'homeone']) jumps[k] = { ...jumps[k], spPd: false, srId: '' };
-    Object.assign(jumps, { avisos: { ...spZ, screen: 'avisos', spASim: 0, spF: 'all', spRead: {} }, aviso: { ...spZ, screen: 'aviso', spId: 'a3' }, soporte: { ...spZ, screen: 'soporte', spQ: 0 }, chat: { ...spZ, screen: 'chat', spCSim: 0 }, ratings: { ...spZ, screen: 'ratings', spRSim: 0, spDone: {} }, contacts: { ...spZ, screen: 'contacts' }, privacy: { ...spZ, screen: 'privacy' } });
+    Object.assign(jumps, { push: { ...spZ, screen: 'push' }, avisos: { ...spZ, screen: 'avisos', spASim: 0, spF: 'all', spRead: {} }, aviso: { ...spZ, screen: 'aviso', spId: 'a3' }, soporte: { ...spZ, screen: 'soporte', spQ: 0 }, chat: { ...spZ, screen: 'chat', spCSim: 0 }, ratings: { ...spZ, screen: 'ratings', spRSim: 0, spDone: {} }, contacts: { ...spZ, screen: 'contacts' }, privacy: { ...spZ, screen: 'privacy' } });
     if (st.screen === 'home' && st.spPd && !st.homeSet && !st.sched) current = 'homerate';
 '''
