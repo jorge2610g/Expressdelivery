@@ -7,6 +7,8 @@ import lugares
 import perfil
 import pagos
 import cuenta
+import arranque
+from arranque import tile
 VEH=[MOTO(), ECON(), PLUS()]
 root=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','proyecto')
 BLUE='#0B57D0'
@@ -58,8 +60,6 @@ PK_H=['Tarapacá','Thompson','Serrano','Pérez Canto','San Martín','Bolívar','
 PK_V=['Labbé','Ramírez','Vivar','B. Arana','Amunátegui','Martínez','Fernández']
 TILE_D={'ride':'M5 17h14l-1.5-6a2 2 0 0 0-2-1.5h-7a2 2 0 0 0-2 1.5zM7 17v2M17 17v2','restaurants':'M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 1-3 4-3 7h3v11','delivery':'M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10','markets':'M3 4h2l2.4 11h10.8L21 7H6'}
 TAB_D={'home':'M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z','wallet':'M3 6h18v13H3zM3 10h18M16 15h2','history':'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2','profile':'M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c1.5-4 4.5-6 8-6s6.5 2 8 6'}
-def tile(key,label):
-    return f'<button type="button" onClick="{{{{go_{key}}}}}" style="min-height:84px;border:none;border-radius:16px;background:#F1F3F6;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:12px 8px;cursor:pointer;text-align:left"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="{BLUE}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="{TILE_D[key]}"></path></svg><span style="font-size:12px;font-weight:700;color:#111827;letter-spacing:-0.01em">{label}</span></button>'
 def row(icon,name,addr,handler):
     return f'<button type="button" onClick="{{{{{handler}}}}}" style="min-height:56px;border:none;border-bottom:1px solid #F0F1F3;background:transparent;display:flex;align-items:center;gap:14px;padding:6px 2px;cursor:pointer;text-align:left;width:100%"><span style="width:38px;height:38px;flex:none;border-radius:19px;background:#F1F3F6;display:flex;align-items:center;justify-content:center">{ic(icon,18)}</span><span style="display:flex;flex-direction:column;gap:2px;min-width:0;flex:1"><span style="font-size:15px;font-weight:600">{name}</span><span style="font-size:13px;color:#4B5563;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{addr}</span></span>{ic("chev",18,"#6B7280")}</button>'
 def tab(key,label):
@@ -75,7 +75,7 @@ def placeholder(title, text):
 <p style="margin:0;font-size:26px;font-weight:800">{title}</p>
 <div style="border:1px dashed #9CA3AF;border-radius:16px;padding:18px;font-size:14px;line-height:1.5;color:#374151">{text}</div></div>'''
 
-STEPS=[('home','1. Inicio'),('homeone','1b. Inicio con un solo servicio activo'),('map','2. Fija tu destino en el mapa'),('plan','3. Escribir la dirección (hoja que sube)'),('route','4. Tu ruta y pedir'),('routemulti','4b. Tu ruta con varios servicios'),('pickup','5. Punto de partida (hasta 200 m)'),('searching','6. Buscando conductor'),('offers','7. Ofertas de conductores'),('assigned','8. Conductor en camino'),('arrived','9. Tu conductor llegó (PIN)'),('ontrip','10. En viaje'),('done','11. Llegaste: total y calificar'),('schedule','Programar («Ahora»)'),('scheduled','Viaje programado (después de confirmar)'),('e_map','Envío 1. Dónde se entrega'),('e_route','Envío 2. Vehículo y precio'),('e_parcel','Envío 3. Datos del paquete'),('e_pickup','Envío 4. Punto de recogida'),('e_searching','Envío 5. Buscando repartidor'),('e_offers','Envío 6. Ofertas de repartidores'),('e_assigned','Envío 7. Repartidor camino a recoger'),('e_arrived','Envío 8. Repartidor en la recogida'),('e_ontrip','Envío 9. Paquete en camino'),('e_done','Envío 10. Entregado y calificar'),*pedidos.STEPS,('wallet','Billetera'),('history','Historial'),('profile','Perfil'),*pagos.STEPS,*perfil.STEPS,*cuenta.STEPS,*lugares.STEPS,*soporte.STEPS]
+STEPS=[('home','1. Inicio'),('homeone','1b. Inicio con un solo servicio activo'),('map','2. Fija tu destino en el mapa'),('plan','3. Escribir la dirección (hoja que sube)'),('route','4. Tu ruta y pedir'),('routemulti','4b. Tu ruta con varios servicios'),('pickup','5. Punto de partida (hasta 200 m)'),('searching','6. Buscando conductor'),('offers','7. Ofertas de conductores'),('assigned','8. Conductor en camino'),('arrived','9. Tu conductor llegó (PIN)'),('ontrip','10. En viaje'),('done','11. Llegaste: total y calificar'),('schedule','Programar («Ahora»)'),('scheduled','Viaje programado (después de confirmar)'),('e_map','Envío 1. Dónde se entrega'),('e_route','Envío 2. Vehículo y precio'),('e_parcel','Envío 3. Datos del paquete'),('e_pickup','Envío 4. Punto de recogida'),('e_searching','Envío 5. Buscando repartidor'),('e_offers','Envío 6. Ofertas de repartidores'),('e_assigned','Envío 7. Repartidor camino a recoger'),('e_arrived','Envío 8. Repartidor en la recogida'),('e_ontrip','Envío 9. Paquete en camino'),('e_done','Envío 10. Entregado y calificar'),*pedidos.STEPS,('wallet','Billetera'),('history','Historial'),('profile','Perfil'),*pagos.STEPS,*perfil.STEPS,*cuenta.STEPS,*arranque.STEPS,*lugares.STEPS,*soporte.STEPS]
 steps_html=''.join(f'<button type="button" onClick="{{{{jump_{k}}}}}" style="{{{{stepStyle_{k}}}}}">{l}</button>' for k,l in STEPS)
 
 html=f'''<!doctype html>
@@ -96,6 +96,7 @@ body{{margin:0}}
 button,input{{font-family:inherit}}
 @keyframes hspin{{to{{transform:rotate(360deg)}}}}
 .hspin{{width:20px;height:20px;box-sizing:border-box;border-radius:50%;border:3px solid #D1D5DB;border-top-color:#0B57D0;animation:hspin .9s linear infinite}}
+{arranque.CSS}
 .nosb{{scrollbar-width:none}}
 .nosb::-webkit-scrollbar{{display:none}}
 .mio{{font-family:'Material Icons Outlined';font-weight:normal;font-style:normal;line-height:1;display:inline-block;white-space:nowrap;font-feature-settings:'liga';-webkit-font-smoothing:antialiased}}
@@ -142,8 +143,8 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 </div>
 {soporte.PEND}
 <sc-if value="{{{{showServices}}}}" hint-placeholder-val="{{{{true}}}}"><div style="padding:12px 18px 0;display:flex;flex-direction:column;gap:10px">
-<p style="margin:0;font-size:18px;font-weight:800">Servicios</p>
-<div style="display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:8px"><sc-if value="{{{{svcOn_ride}}}}" hint-placeholder-val="{{{{true}}}}">{tile('ride','Viajes')}</sc-if><sc-if value="{{{{svcOn_delivery}}}}" hint-placeholder-val="{{{{true}}}}">{tile('delivery','Envíos')}</sc-if><sc-if value="{{{{svcOn_restaurants}}}}" hint-placeholder-val="{{{{true}}}}">{tile('restaurants','Restaurante')}</sc-if><sc-if value="{{{{svcOn_markets}}}}" hint-placeholder-val="{{{{true}}}}">{tile('markets','Súper')}</sc-if></div>
+<div style="display:flex;align-items:center;justify-content:space-between"><p style="margin:0;font-size:18px;font-weight:800">Servicios</p>{arranque.XSIM}</div>
+<div class="{{{{lnCls}}}}" style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:10px"><sc-if value="{{{{svcOn_ride}}}}" hint-placeholder-val="{{{{true}}}}">{tile('ride','Viajes')}</sc-if><sc-if value="{{{{svcOn_delivery}}}}" hint-placeholder-val="{{{{true}}}}">{tile('delivery','Envíos')}</sc-if><sc-if value="{{{{svcOn_restaurants}}}}" hint-placeholder-val="{{{{true}}}}">{tile('restaurants','Restaurante')}</sc-if><sc-if value="{{{{svcOn_markets}}}}" hint-placeholder-val="{{{{true}}}}">{tile('markets','Súper')}</sc-if></div>
 </div></sc-if>
 <div style="padding:12px 18px 0;display:flex;flex-direction:column;gap:10px">
 <p style="margin:0;font-size:18px;font-weight:800">Cerca de ti</p>
@@ -493,6 +494,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 {perfil.HTML}
 {pagos.HTML}
 {cuenta.HTML}
+{arranque.HTML}
 
 <sc-if value="{{{{showTabs}}}}" hint-placeholder-val="{{{{true}}}}">
 <nav aria-label="Barra inferior" style="position:absolute;left:12px;right:12px;bottom:16px;height:72px;box-sizing:border-box;background:#FFFFFF;border-radius:36px;box-shadow:0 6px 18px rgba(0,0,0,0.15);padding:6px;display:flex;gap:4px;z-index:4">{tab('home','Inicio')}{tab('wallet','Billetera')}{tab('history','Historial')}{tab('profile','Perfil')}</nav>
@@ -1021,7 +1023,7 @@ class Component extends DCLogic {{
       mkCount: mkList.length + ' disponibles', mkNone: !mkList.length, mkBig: () => set({{ mkSmall: false }}), mkSmall: () => set({{ mkSmall: true }}), mkBigSt: mkTg(!st.mkSmall), mkSmallSt: mkTg(!!st.mkSmall),
       mkShops: mkList.map((m) => ({{ food: m[0] !== 'markets', sup: m[0] === 'markets', name: m[1], rating: m[2], eta: m[3].join('-') + ' min', fee: m[4] ? money(m[4]) : 'Envío según zona', feeLong: m[4] ? 'Envío ' + money(m[4]) : 'Envío según zona', feeIcon: m[4] ? 'delivery_dining' : 'local_shipping', promo: m[5], plus: m[6], tags: m[5] || m[6], big: !st.mkSmall, small: !!st.mkSmall, open: mkOpen(m[1]) }})),
     }});
-{pedidos.JS}{soporte.JS}{lugares.JS}{perfil.JS}{pagos.JS}{cuenta.JS}    // Billetera (datos de ejemplo): [tipo que muestra la app, referencia, monto]
+{pedidos.JS}{soporte.JS}{lugares.JS}{perfil.JS}{pagos.JS}{cuenta.JS}{arranque.JS}    // Billetera (datos de ejemplo): [tipo que muestra la app, referencia, monto]
     const wS = st.wlSim || 0;
     const WM = [[], [['Ajuste de billetera', 'Ajuste administrativo: deuda pendiente', -2000]]];
     const WR = wS === 1 ? WM[0] : wS === 2 ? WM[1] : [

@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR pendiente) **Maqueta del pasajero: categorías con dibujos navideños, 6 animaciones de arranque y 3 opciones de ícono navideño.** Solo diseño; el ícono de la app no cambia. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: Conducir con Express, cerrar sesión, entrar y crear cuenta**, copiados de la app. En Métodos de pago se ve el saldo, hay «Reintentar» y se quita la etiqueta repetida. Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: Métodos de pago completo.** Se abre desde el Perfil, con los casos sin métodos, error al cargar y error al guardar; el preferido se separa del elegido para un viaje. Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: la foto de perfil pasa por verificación de persona real.** Cámara guiada con óvalo, comprobación y rechazo de dibujos o fotos sin cara; no se compara con otra foto. Solo diseño. Sin interruptor.
