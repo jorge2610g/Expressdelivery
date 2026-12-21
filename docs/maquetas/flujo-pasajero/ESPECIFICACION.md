@@ -125,12 +125,12 @@ En cada pantalla, **«En la app hoy»** dice dónde está el código actual que 
 En la app hoy: `PassengerMapHome` y `_PassengerInitialPanel` (`lib/video_style_home.dart`); barra de servicios en `lib/passenger_service_bar.dart`.
 
 - Fondo blanco, sin mapa. De arriba hacia abajo, con 18 px a los lados:
-  1. **«Express»**, 26 px, peso 800.
+  1. **«Express»**, 26 px, peso 800; a la derecha, campana de avisos de 44 px con contador rojo (4.19).
   2. **Buscador**: píldora `#F1F3F6` de 58 px de alto y radio 29.
      - A la izquierda: lupa y **«¿A dónde vas?»** (18 px, peso 700). Al tocar, abre 2 «Fija tu destino».
      - A la derecha: botón blanco de 44 px de alto y radio 22, con reloj y el texto de cuándo («Ahora» o la hora elegida), 13 px, peso 700. Al tocar, abre la hoja «¿Cuándo lo necesitas?» (4.1.1).
   3. **Lugares guardados**, filas de 56 px con línea inferior `#F0F1F3`:
-     - círculo gris de 38 px con ícono (casa / maletín / reloj para el reciente);
+     - círculo gris de 38 px con ícono (casa / maletín / reloj para el reciente); si falta Casa o Trabajo, la dirección dice «Agregar» (4.20);
      - nombre (15 px, peso 600) y dirección (13 px, `#4B5563`, una línea con «…»);
      - flecha › a la derecha.
      - Ejemplo: Casa · Bolívar 471, Iquique / Trabajo · Av. Arturo Prat 1050 / Mall Zofri. Al tocar, va directo a 4 «Tu ruta y pedir» con ese destino.
@@ -514,9 +514,9 @@ Inventario (pasajero), de arriba hacia abajo:
 3. Solo conductor: tarjeta de cambios de perfil en revisión o rechazados (foto, nombre, teléfono).
 4. Nombre (21 px, peso 900; «Usuario Express» si no tiene) y correo (gris).
 5. Chip «WhatsApp verificado» (verde `#1B8A4B`) o «WhatsApp sin verificar · toca para verificar» (ámbar `#B26A00`).
-6. Tres datos: **Viajes** (completados), **Calificación** (pasajero «—»; conductor su nota) y **Miembro desde** (año).
+6. Tres datos: **Viajes** (completados), **Calificación** (su nota; hoy el pasajero ve «—»; al tocarla abre Calificaciones) y **Miembro desde** (año).
 7. **Cuenta**: Editar perfil · Métodos de pago · Mi billetera · Lugares guardados · **Historial** (abre el historial único, 4.14). **Se quitó «Mis pedidos de comida y súper»** y «Historial de viajes» pasa a llamarse «Historial» (propietario, 2026-12-21); no quitarlo de la app hasta que el historial único incluya los pedidos. Solo conductor: Mis servicios autorizados · Plan/Suscripción · Mi nivel · Campeonato Express (si hay campeonato); sin Lugares guardados ni pedidos.
-8. **Soporte y seguridad**: Ayuda · Contactos de confianza · Privacidad y datos. Solo conductor: Mi QR de pago (Bolivia) · Vehículo y documentos.
+8. **Soporte y seguridad**: Avisos · Calificaciones · Ayuda y soporte · Contactos de confianza · Privacidad y datos (4.19; hoy: Ayuda · Contactos · Privacidad). Solo conductor: Mi QR de pago (Bolivia) · Vehículo y documentos.
 9. Caja final: «Conducir con Express» (el texto cambia según el estado de conductor: Cambiar de modo, Continuar registro de conductor, Solicitud de conductor en revisión, Revisar registro de conductor o Corregir documentos; en la web solo para cuentas de Prueba) y «Cerrar sesión» en rojo.
 10. «Versión 1.6.16 (205)» (con « · Preview» en cuentas de Prueba).
 
@@ -676,6 +676,48 @@ Diferencias con la app de hoy, a propósito:
 
 Se mantienen aunque la maqueta no los dibuje: local cerrado («Local cerrado», sin poder pedir), opiniones de cada producto, «QR Veripagos» de la prueba real y errores de conexión.
 
+### 4.19 Avisos, soporte, calificaciones, contactos y privacidad (capturas `22` a `25a`, `13a-perfil-soporte`)
+
+Fuente en la maqueta: `generador/soporte.py`. Hoy todo está en «Centro Express» (`lib/connected_center.dart`), una página con tres pestañas que se abre desde el menú ☰ o desde Ayuda. En la maqueta ese centro **se separa en tres pantallas** y se conserva su contenido.
+
+| Hoy | Maqueta |
+|---|---|
+| Menú ☰ → Centro Express → Avisos | **Avisos**: campana con contador en Inicio, Restaurante y Súper; y Perfil → Avisos |
+| Campana de pedidos → «Notificaciones» (`_DeliveryNotificationsPage`) | El mismo buzón **Avisos**, con tipo «Pedido» |
+| Centro Express → Chat | **Ayuda y soporte** → «Contactar soporte» |
+| Perfil → Ayuda (`ExpressHelpPage`) | Perfil → **Ayuda y soporte** |
+| Centro Express → Calificaciones | Perfil → **Calificaciones** (también al tocar la nota del Perfil) |
+| Detalle del viaje → Soporte: abre Centro Express en la pestaña Avisos | Abre directo el **chat** |
+
+El grupo «Soporte y seguridad» del Perfil queda: Avisos (contador rojo de sin leer) · Calificaciones («N por calificar») · Ayuda y soporte · Contactos de confianza · Privacidad y datos. Cada pantalla vuelve al lugar desde donde se abrió. El Centro Express del **conductor** no cambia.
+
+1. **Avisos** (`22-avisos`; `AvisosList`, `myAnnouncements`, `marketplaceDeliveryNotifications`): una sola lista, del más nuevo al más viejo.
+   - Tarjeta: ícono o imagen del aviso, tipo, fecha, título (2 líneas), texto (2 líneas). Sin leer: borde azul, título más grueso y punto. «Importante» va en rojo; los demás, en azul (paleta única; hoy evento es morado y novedad verde).
+   - Los seis botones de filtro pasan a una hoja que abre el botón de rayitas (`22a-avisos-elegir`), igual que en Historial: Todos, Sin leer, Pedidos, Avisos, Eventos, Importantes, Novedades.
+   - Tocar un aviso lo marca como leído y lo abre. Tocar uno de pedido lo marca como leído y abre el seguimiento del pedido (**nuevo**: hoy solo lo marca; el dato `marketplace_order_id` ya viene en la notificación). Las promociones de comida (`marketplace_promo`, `marketplace_plus`) van en Pedidos y solo se marcan como leídas.
+   - Se mantienen: deslizar para actualizar, abrir un aviso desde la notificación del teléfono, «Este aviso ya no está disponible.», vacío, filtro vacío y error con «Reintentar».
+2. **Aviso abierto** (`22b-aviso-abierto`; `AvisoDetailPage`): imagen si tiene, tipo, fecha, título, texto completo, hasta 3 botones con enlace y «Este aviso se elimina automáticamente el …». En la lista ya no van los botones con enlace; están dentro del aviso.
+3. **Ayuda y soporte** (`23-ayuda`): el contacto pasa arriba; luego las 6 preguntas frecuentes del pasajero y Legal (Términos y Privacidad), con los textos de la app. La última respuesta dice «Perfil → Historial» (antes «Historial de viajes»).
+4. **Chat con soporte** (`23a-chat`, `23b-chat-primera-vez`; `_ChatsTab`, tabla `support_messages`): aviso de que es solo con el equipo, mensajes, campo de hasta 2000 caracteres y enviar. Con error de envío: «No se pudo enviar a soporte».
+5. **Calificaciones** (`24-calificaciones`; `_RatingsTab`, `my_rating_summary`): resumen privado (nota, rango y cantidad), **Por calificar** arriba y **Ya calificados** abajo. Suma los pedidos de Restaurante y Súper, que hoy se califican aparte. Cada fila muestra con quién o qué local, destino, fecha y precio (hoy: «Viaje completado» y precio). Cargar de 10 en 10, como el Historial.
+   - Rango: 4,8 Excelente · 4,5 Muy buena · 4,0 Buena · 3,0 En desarrollo · menos: Necesita mejorar · sin notas: «—» y Sin rango todavía.
+   - La nota del pasajero se muestra en el Perfil (hoy sale «—» aunque el dato existe).
+6. **Calificar** (`24a-calificar`): una sola ventana. Viaje o envío: texto de privacidad, 5 estrellas ya marcadas y comentario privado opcional. Pedido: elegir comercio o producto, estrellas y opinión (no es privada; sale en Opiniones). «Después» o «Enviar».
+7. **Inicio con un viaje sin calificar** (`24b-inicio-sin-calificar`; `_PendingRatingCard`): la tarjeta «Califica al conductor» (o «al repartidor») sale bajo los lugares guardados solo si hay uno pendiente.
+8. **Contactos de confianza** (`25-contactos`; `_SafetyPage`): lista, vacío y «Agregar contacto» (nombre y teléfono con el código del país). El SOS sigue solo dentro del viaje.
+9. **Privacidad y datos** (`25a-privacidad`; `ExpressPrivacyDataPage`): mismos textos, enlaces, correo y las dos confirmaciones para eliminar la cuenta (escribir ELIMINAR).
+
+### 4.20 Lugares guardados (capturas `26` a `26d`)
+
+Fuente en la maqueta: `generador/lugares.py`. En la app hoy: `SavedAddressesPage` (`lib/saved_addresses_page.dart`, tabla `saved_addresses`), con título «Mis direcciones» o «Elige tu destino», una lista simple y solo agregar y eliminar.
+
+1. **Lista** (`26-lugares`, `26d-lugares-vacio`): **Casa** y **Trabajo** siempre arriba, con «Agregar» si faltan; debajo, **Otros lugares**. Casa y Trabajo se reconocen por el nombre, como hoy en el Inicio.
+2. **Tocar un lugar** lleva a «Tu ruta y pedir» con ese destino (hoy, desde el Perfil no pasa nada; desde el Inicio sí).
+3. **Opciones ⋮** (`26a-lugares-opciones`): Ir a este lugar, Cambiar nombre, Cambiar ubicación y Eliminar (con confirmación). **Cambiar nombre y ubicación son nuevos**: hoy hay que eliminar y volver a guardar. Casa y Trabajo no cambian de nombre.
+4. **Agregar lugar** (`26b-lugares-mapa`, `26c-lugares-nombre`): el mismo mapa que se arrastra o la búsqueda, y después el nombre. Si se tocó «Agregar» en Casa o Trabajo, no se pide el nombre.
+5. En el Inicio, Casa y Trabajo salen de esta lista; si falta uno, su fila dice «Agregar» y abre el mapa.
+6. Error de carga con «Reintentar» (hoy un error se ve como lista vacía). Se mantiene el aviso de dirección sin ubicación en el mapa.
+
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
 - **D1 – Letra.** La maqueta usa Inter en el inicio y el mapa, y Roboto en el resto; la app usa la letra del sistema. ¿Se agrega Inter o todo queda con la del sistema?
@@ -692,6 +734,9 @@ Se mantienen aunque la maqueta no los dibuje: local cerrado («Local cerrado», 
 - **D12 – Precio y punto de partida.** El precio se ve antes de elegir el punto exacto, que puede moverse hasta 200 m. ¿Se mantiene el precio mostrado (sugerido) o se recalcula?
 - **D13 – Envíos.** (a) En la app hay que elegir el vehículo; la maqueta entra con Moto ya elegida. (b) ¿Llenar solo el remitente con el nombre y teléfono de la cuenta? (c) ¿Pedir un código al destinatario para confirmar la entrega? Hoy los envíos no tienen PIN. (d) ¿Qué métodos de pago admite un envío y puede pagar el destinatario?
 - **D14 – Pedidos.** (a) Hoy el cliente no puede cancelar un pedido desde el seguimiento: ¿se permite hasta que el local lo acepte (sugerido)? (b) Al agregar de otro local el carrito se vacía sin avisar: ¿se pregunta antes (sugerido)? (c) Un cupón que no sirve no muestra ningún aviso: ¿se agrega (sugerido)? (d) La compra mínima solo se muestra: ¿debe impedir pagar?
+
+- **D15 – Avisos, soporte y calificaciones.** (a) ¿Se juntan los avisos de Express y los de pedidos en un solo buzón, como en la maqueta (sugerido)? (b) ¿El pasajero ve su nota en el Perfil (sugerido)? (c) ¿El chat abierto desde un viaje le dice a soporte de qué viaje se trata (sugerido)? Hoy no lo dice. (d) ¿Se avisa cuando soporte responde, con un contador? (e) ¿Poder eliminar o cambiar un contacto de confianza? Hoy solo se agregan.
+- **D16 – Lugares guardados.** ¿Se agregan «Cambiar nombre» y «Cambiar ubicación» (sugerido)?
 
 ## 6. Lista de verificación final (todas deben quedar ✅)
 
