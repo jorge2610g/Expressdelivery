@@ -1,5 +1,5 @@
 ---
-name: explore
+name: explorador
 description: Solo lectura. Explora el código (dónde está algo, cómo funciona) y revisa los cambios del programador buscando errores, sin modificar nada.
 model: haiku
 tools: Read, Grep, Glob, Bash
