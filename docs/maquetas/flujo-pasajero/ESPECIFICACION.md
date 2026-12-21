@@ -799,9 +799,9 @@ Fuente: `generador/arranque.py`, `generador/ilustraciones/` (modelos 3D) y `gene
    - Si la app sigue cargando, se queda con el logo ya dibujado y se desvanece al terminar; nunca muestra un Inicio vacío.
    - En Navidad, a las seis se les suma un gorrito que cae sobre el logo (en la elegida, al segundo 1,05) y nieve suave; fuera de esas fechas no aparecen. Usan las mismas fechas que los dibujos.
    - Con «reducir movimiento» activado en el teléfono, solo se desvanece.
-3. **Ícono navideño** (`docs/maquetas/icono-navidad/`): opciones A (gorrito), B (gorrito y bolitas) y C (nieve), en PNG de 512 × 512. No reemplazan a `assets/branding/express_app_icon.png` hasta que el propietario elija.
+3. **Ícono navideño** (`docs/maquetas/icono-navidad/`): opciones A (gorrito), B (gorrito y bolitas) y C (nieve), en PNG de 512 × 512. **Elegida por el propietario (2026-12-21): C, nieve.** Archivos en `final/`: `play-store-512.png` (ficha de Play), `icono-1024.png`, y las capas `android-fondo.png` y `android-frente.png`. Todavía no reemplazan a `assets/branding/express_app_icon.png`; esa imagen también la usan Entrar y el arranque, así que el ícono navideño va en un archivo aparte.
    - El ícono del teléfono solo cambia con una versión nueva de la app, y hace falta otra para quitarlo. El de la ficha de Play se sube aparte en Play Console.
-   - Hoy `flutter_launcher_icons` genera solo el ícono clásico, sin capas adaptables; al implementar hay que agregar fondo y primer plano para que llene bien los íconos redondos (imprescindible en la opción C).
+   - Hoy `flutter_launcher_icons` genera solo el ícono clásico, sin capas adaptables; al implementar se agregan `adaptive_icon_background` y `adaptive_icon_foreground` con las dos capas (sin margen extra: el dibujo ya entra en la zona segura de 66 dp).
 
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
@@ -825,7 +825,7 @@ Fuente: `generador/arranque.py`, `generador/ilustraciones/` (modelos 3D) y `gene
 - **D17 – Editar perfil.** Resuelto (propietario, 2026-12-21): errores dentro de la ventana, «Perfil actualizado», guardar el nombre aunque se cierre la verificación, y foto del pasajero solo con la cámara y con verificación de persona real, sin comparar (4.21).
 - **D18 – Métodos de pago.** Resuelto (propietario, 2026-12-21): saldo en Billetera Express, botón «Reintentar» y sin la etiqueta «Preferido / Seleccionar» (4.15).
 - **D19 – Cuenta.** (a) ¿Preguntar antes de cerrar sesión (sugerido)? (b) Iquique: ¿activar un servicio para conductores o cerrar el registro ahí hasta que lo haya (hoy se quedan trabados en el paso 1)?
-- **D20 – Navidad y arranque.** (a) Animación de arranque: resuelto, «Logo que se dibuja». (b) ¿Qué ícono: A, B o C? (c) ¿Desde y hasta qué fecha se ven los dibujos navideños?
+- **D20 – Navidad y arranque.** (a) Animación de arranque: resuelto, «Logo que se dibuja». (b) Ícono: resuelto, C. (c) ¿Desde y hasta qué fecha se ven los dibujos navideños?
 
 ## 6. Lista de verificación final (todas deben quedar ✅)
 
