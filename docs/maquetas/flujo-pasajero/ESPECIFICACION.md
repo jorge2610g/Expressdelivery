@@ -882,6 +882,7 @@ Pedido del propietario (2026-12-21): el mapa debe ser real, mostrar a los conduc
 
 **Los dos se rastrean: conductores y pasajero** (pedido del propietario, 2026-12-21)
 
+- **El mapa de «Cerca de ti» no lo puede mover el usuario** (propietario, 2026-12-21): ni arrastrar, ni acercar, ni girar. Se mueve solo, siguiendo su ubicación. Deslizar el dedo encima solo desplaza el inicio; un toque abre «Fija tu destino», que es el único de los dos que se arrastra.
 - El punto azul es la ubicación real del pasajero y avanza con él; no es un punto fijo. En «Cerca de ti» y en «Fija tu destino» el mapa lo sigue.
 - En «Fija tu destino», si arrastra el mapa, el mapa deja de seguirlo y queda donde lo puso, pero el punto azul sigue moviéndose. «Mi ubicación» vuelve a seguirlo.
 - Al moverse, la búsqueda, la cantidad y los minutos se rehacen **desde donde está ahora**, y el punto de partida automático se actualiza. Si eligió un punto de partida a mano, ese no se toca.
