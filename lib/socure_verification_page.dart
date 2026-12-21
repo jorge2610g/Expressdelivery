@@ -19,6 +19,14 @@ class _SocureVerificationPageState extends State<SocureVerificationPage>
   bool _loading = true;
   bool _starting = false;
   String? _error;
+  String _country = 'BO';
+
+  static const _countries = <(String, String)>[
+    ('BO', 'Bolivia'),
+    ('CL', 'Chile'),
+    ('PE', 'Perú'),
+    ('AR', 'Argentina'),
+  ];
 
   SupabaseClient get _supabase => Supabase.instance.client;
 
@@ -69,6 +77,8 @@ class _SocureVerificationPageState extends State<SocureVerificationPage>
     switch (code) {
       case 'feature_off':
         return 'La verificación no está disponible para tu cuenta.';
+      case 'invalid_country':
+        return 'Elige un país válido.';
       case 'too_many':
         return 'Hiciste muchos intentos hoy. Prueba mañana.';
       default:
@@ -85,7 +95,10 @@ class _SocureVerificationPageState extends State<SocureVerificationPage>
     try {
       final res = await _supabase.functions.invoke(
         'socure-docv-start',
-        body: {'redirect_url': 'https://expressviajes.online/'},
+        body: {
+          'redirect_url': 'https://expressviajes.online/',
+          'document_country': _country,
+        },
       );
       final data = res.data;
       final url = data is Map ? data['capture_url']?.toString() : null;
@@ -203,6 +216,27 @@ class _SocureVerificationPageState extends State<SocureVerificationPage>
                     ),
                   ],
                   const SizedBox(height: ExpressSpace.xxl),
+                  if (!accepted) ...[
+                    Text('País de tu carnet', style: ExpressType.bodyStrong),
+                    const SizedBox(height: ExpressSpace.sm),
+                    Wrap(
+                      spacing: ExpressSpace.sm,
+                      runSpacing: ExpressSpace.sm,
+                      children: [
+                        for (final c in _countries)
+                          ChoiceChip(
+                            label: Text(c.$2, style: ExpressType.body),
+                            selected: _country == c.$1,
+                            backgroundColor: ExpressColors.control,
+                            selectedColor: ExpressColors.tile,
+                            onSelected: _starting
+                                ? null
+                                : (_) => setState(() => _country = c.$1),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: ExpressSpace.lg),
+                  ],
                   if (!accepted)
                     SizedBox(
                       height: 52,
