@@ -1,4 +1,5 @@
 import sys,re
+sys.dont_write_bytecode=True
 sys.path.insert(0,'/home/user/expressdelivery/docs/maquetas/flujo-pasajero/generador')
 import arranque as A
 from PIL import Image
@@ -20,4 +21,4 @@ P={'a':pg('#FFFFFF',defs+Z(L(B,66,78)+hat(262,92,172,12),292,238,1.32)),
 for k,h in P.items():open(f'icon_{k}.html','w').write(h)
 css=A.CSS
 for n,h in A.AN.items():
-    open(f'an_{n}.html','w').write(f'<style>body{{margin:0}}{css}</style><div style="position:relative;width:370px;height:824px;overflow:hidden;background:#dfeee0"><b style="position:absolute;left:18px;top:26px;font:800 26px Roboto">Express</b><p style="position:absolute;top:300px;left:100px;font-size:30px">INICIO</p><div class="ln">{h}</div></div>')
+    open(f'an_{n}.html','w').write(f'<style>body{{margin:0}}{css}</style><div style="position:relative;width:370px;height:824px;overflow:hidden;background:#dfeee0"><b style="position:absolute;left:18px;top:26px;font:800 26px Roboto">Express</b><p style="position:absolute;top:300px;left:100px;font-size:30px">INICIO</p><div class="ln nav">{h}</div></div>')

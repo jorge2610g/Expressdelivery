@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR pendiente) **Maqueta del pasajero: un personaje navideño por servicio y arranque con gorrito y nieve.** Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: Viajes muestra a una persona pidiendo y el vehículo cambia según los servicios activos** (hoy, solo moto). Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: categorías con dibujos navideños, 6 animaciones de arranque y 3 opciones de ícono navideño.** Solo diseño; el ícono de la app no cambia. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: Conducir con Express, cerrar sesión, entrar y crear cuenta**, copiados de la app. En Métodos de pago se ve el saldo, hay «Reintentar» y se quita la etiqueta repetida. Solo diseño. Sin interruptor.
