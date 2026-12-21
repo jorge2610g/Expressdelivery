@@ -142,7 +142,7 @@ En la app hoy: `PassengerMapHome` y `_PassengerInitialPanel` (`lib/video_style_h
      - Solo se muestran los servicios **activos** de la zona (los que no están en «Muy pronto» ni apagados en el panel), en el orden del panel, como ya hace `passenger_service_bar.dart`. Los recuadros mantienen su tamaño (cuadrícula de 4 columnas) y se alinean a la izquierda.
      - **Con un solo servicio activo (por ejemplo, solo Viajes), la sección «Servicios» entera desaparece**: título y recuadros. El inicio pasa del buscador y los lugares guardados directo a «Cerca de ti» (captura `01a-inicio-un-servicio`).
      - Cuando se vuelve a activar otro servicio en el panel, la sección reaparece sola, con los servicios activos.
-  5. **«Cerca de ti»** (18 px, peso 800): mini mapa de 110 px de alto y radio 16, con las motos cercanas y tu punto azul. Abajo a la izquierda, una píldora blanca: «6 motos cerca · llegan en 3 min» (número y minutos reales). Al tocar, abre 2.
+  5. **«Cerca de ti»** (18 px, peso 800): mapa **real y en vivo** de 178 px de alto y radio 16, con los conductores en línea alrededor y tu punto azul. Abajo a la izquierda, una píldora blanca: «6 motos cerca · la más cercana a 3 min», calculada con sus posiciones. Al tocar, abre 2. Ver 4.27.
   6. **Banner «Tu próximo viaje es gratis»**: fondo `#0B3E91`, radio 18, 96 px de alto.
      - Subtítulo: «Se aplica solo al pedir tu viaje».
      - Botón blanco: «Pedir viaje».
@@ -862,6 +862,36 @@ La maqueta no muestra lo que sigue y debe conservarse: los avisos de vencimiento
 
 Los avisos de carné y foto abren hoy el formulario del carné; deben abrir la lista. Los conductores con dos fotos distintas no se tocan sin decidir antes cuál queda (D22).
 
+### 4.27 «Cerca de ti» en vivo (capturas `01`, `01a`, `01d`, `01e`, `01f`, `02`)
+
+Pedido del propietario (2026-12-21): el mapa debe ser real, mostrar a los conductores en tiempo real, buscarlos de verdad y decir a cuántos minutos están. **Está prohibido implementarlo como dibujo o con números fijos.** Fuente en la maqueta: `generador/cerca.py`; ahí las posiciones son simuladas, pero el número y los minutos se calculan con ellas.
+
+**Qué se ve**
+
+| Estado | Texto de la píldora |
+|---|---|
+| Buscando (primera consulta) | «Buscando conductores cerca…», con un pulso en tu punto |
+| Con conductores | «6 motos cerca · la más cercana a 3 min»; con uno, «1 moto cerca · a 3 min». Punto verde «En vivo» |
+| Nadie (`01e-cerca-nadie`) | «Ahora no hay conductores cerca» |
+| Sin permiso o sin GPS (`01f-cerca-sin-ubicacion`) | «Activa tu ubicación para ver quién está cerca». Al tocar, pide el permiso |
+
+- Dice «motos», «autos» o «conductores» según los servicios activos de la zona, y solo muestra esos vehículos.
+- «Fija tu destino» muestra los mismos conductores y la misma píldora sobre el mapa grande.
+- El vehículo es el marcador de la app (`mapVehicleMarker`, `assets/map_markers/`), girado hacia donde avanza.
+
+**Cómo se conecta (ya existe en la app)**
+
+- Conductores: `nearbyOnlineDriverMarkers` → `nearby_online_driver_markers`. Devuelve solo aprobados, en línea (no los ocupados en un viaje), con GPS de hace menos de 3 minutos, de la misma zona y del mismo entorno (Prueba o Producción), hasta 16. El radio sale de `max_driver_request_radius_km`. No hace falta tocar la base.
+- Mapa: el mismo de `ExpressMapProvider` (Mapbox), centrado en la persona, sin gestos dentro de la tarjeta para no trabar el desplazamiento del inicio.
+
+**Qué falta**
+
+1. La tarjeta en el nuevo inicio.
+2. **Refresco:** hoy el inicio consulta cada 15 segundos. Bajar a 5 segundos solo mientras el mapa está a la vista (inicio o «Fija tu destino»), y parar con la app en segundo plano. Entre una consulta y otra el vehículo se desliza, no salta. Para poder deslizarlo hace falta emparejar cada vehículo con el de la consulta anterior por cercanía, porque la función no entrega identificadores (es a propósito, por privacidad).
+3. **Minutos:** para el más cercano, tiempo de ruta de Mapbox; se recalcula solo si cambia el más cercano o se movió más de 200 m. Si la ruta falla, distancia a 22 km/h, como `courierEtaMinutes`. Nunca menos de 1 minuto.
+4. Si una consulta falla, se conserva la última lista hasta 25 segundos (`_nearbyDriversStaleGrace`); después no se muestra un número viejo.
+5. **Precisión:** la función redondea la posición a 3 decimales (unos 110 m), así que un vehículo puede verse fuera de la calle o moverse a saltos. Ver D23.
+
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
 - **D1 – Letra.** La maqueta usa Inter en el inicio y el mapa, y Roboto en el resto; la app usa la letra del sistema. ¿Se agrega Inter o todo queda con la del sistema?
@@ -886,6 +916,7 @@ Los avisos de carné y foto abren hoy el formulario del carné; deben abrir la l
 - **D19 – Cuenta.** (a) ¿Preguntar antes de cerrar sesión (sugerido)? (b) Iquique: ¿activar un servicio para conductores o cerrar el registro ahí hasta que lo haya (hoy se quedan trabados en el paso 1)?
 - **D20 – Navidad y arranque.** (a) Animación de arranque: resuelto, «Logo que se dibuja». (b) Ícono: resuelto, C. (c) ¿Desde y hasta qué fecha se ven los dibujos navideños?
 - **D21 – Registro de conductor.** (a) ¿Se aprueba el rediseño? (b) Bolivia no pide licencia de conducir: ¿es a propósito? (c) «Vehículo y documentos»: rediseñado, ver 4.26.
+- **D23 – Precisión en «Cerca de ti».** Hoy la posición de los conductores se entrega redondeada a unos 110 m, para cuidar su privacidad. Para que se vean sobre la calle haría falta redondear a unos 11 m (una migración nueva). ¿Se cambia?
 - **D22 – Correcciones y foto única.** (a) ¿Se aprueba 4.26? (b) A los 11 conductores que tienen dos fotos con contenido distinto, ¿se les deja la de perfil o la facial? (c) Si se rechaza el vehículo de un conductor que ya trabaja, ¿deja de recibir viajes hasta corregirlo?
 
 ## 6. Lista de verificación final (todas deben quedar ✅)

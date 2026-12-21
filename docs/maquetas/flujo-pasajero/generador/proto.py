@@ -9,6 +9,7 @@ import pagos
 import cuenta
 import registro
 import vehdoc
+import cerca
 import arranque
 from arranque import tile
 VEH=[MOTO(), ECON(), PLUS()]
@@ -43,7 +44,6 @@ MAP = f'''<div aria-hidden="true" style="position:absolute;inset:0;background:#E
 <div style="position:absolute;left:320px;top:-700px;width:14px;height:2200px;background:#F6D58E;transform:rotate(14deg)"></div>
 {moto(90,120,20)}{moto(190,150,-30)}{moto(70,260,60)}{moto(290,230,30)}{moto(-120,60,10)}{moto(470,330,-20)}{moto(200,-160,40)}{moto(120,620,-10)}
 </div></div>'''
-MINIMAP = f'''<div aria-hidden="true" style="position:absolute;inset:0"><div style="position:absolute;left:-20px;top:40px;width:400px;height:10px;background:#FFFFFF;transform:rotate(-8deg)"></div><div style="position:absolute;left:-20px;top:86px;width:400px;height:8px;background:#FFFFFF;transform:rotate(4deg)"></div><div style="position:absolute;left:120px;top:-20px;width:9px;height:200px;background:#FFFFFF;transform:rotate(10deg)"></div><div style="position:absolute;left:250px;top:-20px;width:11px;height:200px;background:#F6D58E;transform:rotate(-14deg)"></div>{moto(40,14,20)}{moto(170,20,-30)}{moto(220,62,40)}{moto(290,18,10)}{moto(80,70,-60)}<div style="position:absolute;left:150px;top:50px;width:18px;height:18px;border-radius:50%;box-sizing:border-box;background:{BLUE};border:3px solid #FFFFFF;box-shadow:0 0 0 7px rgba(11,87,208,0.18)"></div></div>'''
 # Punto de partida: cuadras de 100 m (110 px), giradas 8 grados. La persona está en (0,0), dentro de una cuadra.
 PK_S, PK_X, PK_Y, PK_A = 110, -62, -40, -8
 def pk_map():
@@ -100,6 +100,7 @@ button,input{{font-family:inherit}}
 .hspin{{width:20px;height:20px;box-sizing:border-box;border-radius:50%;border:3px solid #D1D5DB;border-top-color:#0B57D0;animation:hspin .9s linear infinite}}
 {arranque.CSS}
 {registro.CSS}
+{cerca.CSS}
 .nosb{{scrollbar-width:none}}
 .nosb::-webkit-scrollbar{{display:none}}
 .mio{{font-family:'Material Icons Outlined';font-weight:normal;font-style:normal;line-height:1;display:inline-block;white-space:nowrap;font-feature-settings:'liga';-webkit-font-smoothing:antialiased}}
@@ -150,8 +151,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 <div class="{{{{lnCls}}}}" style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:10px"><sc-if value="{{{{svcOn_ride}}}}" hint-placeholder-val="{{{{true}}}}">{tile('ride','Viajes')}</sc-if><sc-if value="{{{{svcOn_delivery}}}}" hint-placeholder-val="{{{{true}}}}">{tile('delivery','Envíos')}</sc-if><sc-if value="{{{{svcOn_restaurants}}}}" hint-placeholder-val="{{{{true}}}}">{tile('restaurants','Restaurante')}</sc-if><sc-if value="{{{{svcOn_markets}}}}" hint-placeholder-val="{{{{true}}}}">{tile('markets','Súper')}</sc-if></div>
 </div></sc-if>
 <div style="padding:12px 18px 0;display:flex;flex-direction:column;gap:10px">
-<p style="margin:0;font-size:18px;font-weight:800">Cerca de ti</p>
-<button type="button" onClick="{{{{openPlan}}}}" aria-label="Abrir el mapa para fijar tu destino" style="position:relative;display:block;width:100%;height:110px;border:none;padding:0;border-radius:16px;overflow:hidden;background:#ECEEF1;cursor:pointer;text-align:left">{MINIMAP}<span style="position:absolute;left:10px;bottom:10px;min-height:32px;padding:0 12px;border-radius:16px;background:#FFFFFF;box-shadow:0 2px 8px rgba(17,24,39,0.16);display:flex;align-items:center;font-size:12px;font-weight:700">6 motos cerca · llegan en 3 min</span></button>
+{cerca.CARD}
 </div>
 <div style="padding:12px 18px 0">
 <button type="button" onClick="{{{{openPlan}}}}" style="width:100%;min-height:96px;border:none;border-radius:18px;background:#0B3E91;display:flex;align-items:center;gap:14px;padding:14px 16px;cursor:pointer;text-align:left">
@@ -170,6 +170,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 <sc-if value="{{{{showMap}}}}" hint-placeholder-val="{{{{false}}}}">{MAP}</sc-if>
 
 <sc-if value="{{{{isMap}}}}" hint-placeholder-val="{{{{false}}}}">
+{cerca.BIG}{cerca.PILL}
 <div role="application" aria-label="Mapa: arrástralo para mover el marcador" onPointerDown="{{{{panStart}}}}" onPointerMove="{{{{panMove}}}}" onPointerUp="{{{{panEnd}}}}" onPointerCancel="{{{{panEnd}}}}" style="position:absolute;left:0;right:0;top:0;bottom:0;background:transparent;cursor:grab;z-index:1;touch-action:none"></div>
 <div aria-hidden="true" style="position:absolute;left:50%;top:300px;transform:translate(-50%, -100%);display:flex;flex-direction:column;align-items:center;z-index:2;pointer-events:none"><div style="width:30px;height:30px;border-radius:15px;background:{BLUE};display:flex;align-items:center;justify-content:center"><div style="width:7px;height:7px;background:#FFFFFF;border-radius:1px"></div></div><div style="width:3px;height:22px;background:{BLUE}"></div></div>
 <sc-if value="{{{{showMyDot}}}}" hint-placeholder-val="{{{{true}}}}"><div aria-hidden="true" style="position:absolute;left:50%;top:304px;width:16px;height:16px;margin-left:-8px;margin-top:-8px;border-radius:50%;background:{BLUE};border:2px solid #FFFFFF;box-sizing:border-box;box-shadow:0 0 0 6px rgba(11,87,208,0.18);z-index:1;pointer-events:none"></div></sc-if>
@@ -556,8 +557,9 @@ class Component extends DCLogic {{
     this.state = {{ ...this.fresh(), ln: 2, lnN: 2 }};
   }}
   // al abrir la maqueta se ve la animación de inicio, como en la app
-  componentDidMount() {{ this.lnT = setTimeout(() => this.setState({{ ln: 0 }}), 2500); }}
-  componentWillUnmount() {{ clearTimeout(this.lnT); }}
+  componentDidMount() {{ this.lnT = setTimeout(() => this.setState({{ ln: 0 }}), 2500); this.nbI = setInterval(() => this.nbTick(), 1000); }}
+{cerca.CLASS}
+  componentWillUnmount() {{ clearTimeout(this.lnT); clearInterval(this.nbI); }}
   fresh() {{
     return {{ screen: 'home', plan: false, sched: false, origin: 'Calle Arturo Pérez Canto 2062', dest: '', focus: 'dest', query: '', when: 'Ahora', service: 'ride' }};
   }}
@@ -653,7 +655,7 @@ class Component extends DCLogic {{
     const v = {{
       isHome: st.screen === 'home', isMarket: st.screen === 'market', isWallet: st.screen === 'wallet', isHistory: st.screen === 'history', isProfile: st.screen === 'profile',
       isMap: st.screen === 'map', isRoute: st.screen === 'route', isSearching: st.screen === 'searching',
-      showMap: ['map', 'pickup', 'parcel', 'route', 'searching', 'offers', 'assigned', 'arrived', 'ontrip', 'scheduled'].includes(st.screen),
+      showMap: ['pickup', 'parcel', 'route', 'searching', 'offers', 'assigned', 'arrived', 'ontrip', 'scheduled'].includes(st.screen),
       isTripState: ['assigned', 'arrived', 'ontrip'].includes(st.screen),
       isDone: st.screen === 'done',
       tripTitle: delivery ? {{ assigned: 'Repartidor camino a recoger', arrived: 'Repartidor en la recogida', ontrip: 'Paquete en camino' }}[st.screen] || '' : {{ assigned: 'Conductor en camino · ' + DRV.etaN + ' min', arrived: 'Tu conductor llegó', ontrip: 'Viaje en curso' }}[st.screen] || '',
@@ -1031,7 +1033,7 @@ class Component extends DCLogic {{
       mkCount: mkList.length + ' disponibles', mkNone: !mkList.length, mkBig: () => set({{ mkSmall: false }}), mkSmall: () => set({{ mkSmall: true }}), mkBigSt: mkTg(!st.mkSmall), mkSmallSt: mkTg(!!st.mkSmall),
       mkShops: mkList.map((m) => ({{ food: m[0] !== 'markets', sup: m[0] === 'markets', name: m[1], rating: m[2], eta: m[3].join('-') + ' min', fee: m[4] ? money(m[4]) : 'Envío según zona', feeLong: m[4] ? 'Envío ' + money(m[4]) : 'Envío según zona', feeIcon: m[4] ? 'delivery_dining' : 'local_shipping', promo: m[5], plus: m[6], tags: m[5] || m[6], big: !st.mkSmall, small: !!st.mkSmall, open: mkOpen(m[1]) }})),
     }});
-{pedidos.JS}{soporte.JS}{lugares.JS}{perfil.JS}{pagos.JS}{cuenta.JS}{registro.JS}{vehdoc.JS}{arranque.JS}    // Billetera (datos de ejemplo): [tipo que muestra la app, referencia, monto]
+{pedidos.JS}{soporte.JS}{lugares.JS}{perfil.JS}{pagos.JS}{cuenta.JS}{registro.JS}{vehdoc.JS}{cerca.JS}{arranque.JS}    // Billetera (datos de ejemplo): [tipo que muestra la app, referencia, monto]
     const wS = st.wlSim || 0;
     const WM = [[], [['Ajuste de billetera', 'Ajuste administrativo: deuda pendiente', -2000]]];
     const WR = wS === 1 ? WM[0] : wS === 2 ? WM[1] : [
