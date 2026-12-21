@@ -173,7 +173,6 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 {cerca.BIG}{cerca.PILL}
 <div role="application" aria-label="Mapa: arrástralo para mover el marcador" onPointerDown="{{{{panStart}}}}" onPointerMove="{{{{panMove}}}}" onPointerUp="{{{{panEnd}}}}" onPointerCancel="{{{{panEnd}}}}" style="position:absolute;left:0;right:0;top:0;bottom:0;background:transparent;cursor:grab;z-index:1;touch-action:none"></div>
 <div aria-hidden="true" style="position:absolute;left:50%;top:300px;transform:translate(-50%, -100%);display:flex;flex-direction:column;align-items:center;z-index:2;pointer-events:none"><div style="width:30px;height:30px;border-radius:15px;background:{BLUE};display:flex;align-items:center;justify-content:center"><div style="width:7px;height:7px;background:#FFFFFF;border-radius:1px"></div></div><div style="width:3px;height:22px;background:{BLUE}"></div></div>
-<sc-if value="{{{{showMyDot}}}}" hint-placeholder-val="{{{{true}}}}"><div aria-hidden="true" style="position:absolute;left:50%;top:304px;width:16px;height:16px;margin-left:-8px;margin-top:-8px;border-radius:50%;background:{BLUE};border:2px solid #FFFFFF;box-sizing:border-box;box-shadow:0 0 0 6px rgba(11,87,208,0.18);z-index:1;pointer-events:none"></div></sc-if>
 {backbtn('mapBack')}
 <button type="button" onClick="{{{{centerMe}}}}" aria-label="Mi ubicación" style="position:absolute;right:14px;bottom:264px;width:48px;height:48px;border-radius:24px;border:none;background:#FFFFFF;box-shadow:0 4px 12px rgba(17,24,39,0.16);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:3">{ic("loc",22,"#111827")}</button>
 <div style="{SHEET}padding:10px 18px 24px;display:flex;flex-direction:column;z-index:3">
@@ -714,7 +713,6 @@ class Component extends DCLogic {{
       pinButton: delivery ? (!st.pinMoved ? 'Buscar dirección' : st.focus === 'origin' ? 'Confirmar punto de recogida' : 'Confirmar entrega') : !st.pinMoved ? (st.focus === 'origin' ? 'Buscar dirección' : 'Buscar destino') : (st.focus === 'origin' ? 'Confirmar punto de encuentro' : 'Confirmar destino'),
       pinFieldText: st.pinMoved ? 'Calle Ernesto Riquelme 1360' : (st.focus === 'origin' ? '¿Dónde te recogemos?' : delivery ? '¿A dónde enviamos?' : '¿A dónde vas?'),
       pinFieldStyle: 'flex: 1; color: ' + (st.pinMoved ? '#111827' : '#6B7280'),
-      showMyDot: !st.pinMoved,
       mapPan: 'position: absolute; inset: 0; transform: translate(' + (['map', 'pickup'].includes(st.screen) ? (st.mx || 0) : 0) + 'px, ' + (['map', 'pickup'].includes(st.screen) ? (st.my || 0) : 0) + 'px);',
       panStart: (e) => {{ try {{ e.currentTarget.setPointerCapture(e.pointerId); }} catch (_) {{}} this.drag = {{ x: e.clientX, y: e.clientY, mx: st.mx || 0, my: st.my || 0, moved: false }}; }},
       panMove: (e) => {{ const d = this.drag; if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true; this.setState({{ mx: Math.max(-420, Math.min(420, d.mx + dx)), my: Math.max(-420, Math.min(420, d.my + dy)), pinMoved: true }}); }},

@@ -841,6 +841,7 @@ Pedido del propietario (2026-12-21). Fuente en la maqueta: `generador/vehdoc.py`
 2. **Lista** (`32a-documentos-corregir`): arriba, cuántas cosas hay por corregir; cada una con su motivo y un botón que abre directamente la cámara de esa foto. Debajo, el resto con su estado, «Editar» en el vehículo y «Cambiar» en país y zona (igual que hoy). Lo aprobado no se vuelve a pedir.
 3. **Foto nueva** (`32b-documentos-foto-nueva`): queda «Foto nueva, sin enviar» y aparece «Enviar a revisión». Se envía lo que esté listo; lo demás sigue por corregir.
 4. **Vehículo** (`32c-documentos-vehiculo`): el formulario del registro con el motivo arriba. No se guarda si no cambió nada.
+   - **Decidido por el propietario (2026-12-21):** con el vehículo rechazado, el conductor **deja de recibir viajes** hasta que se apruebe la corrección, aunque ya estuviera trabajando. Rechazarlo pone `approval_status = pending` y `online_status = offline`, igual que hoy al editar el vehículo. Un viaje en curso se termina normalmente. La pantalla lo dice: «No recibirás viajes hasta que aprobemos tu vehículo.»
 5. **En revisión** (`32d-documentos-revision`).
 
 La maqueta no muestra lo que sigue y debe conservarse: los avisos de vencimiento («Documento vencido», «Tu documento se vencerá pronto») y los demás documentos de la zona (licencia en Chile), que se corrigen de la misma forma por frente y reverso.
@@ -879,6 +880,21 @@ Pedido del propietario (2026-12-21): el mapa debe ser real, mostrar a los conduc
 - «Fija tu destino» muestra los mismos conductores y la misma píldora sobre el mapa grande.
 - El vehículo es el marcador de la app (`mapVehicleMarker`, `assets/map_markers/`), girado hacia donde avanza.
 
+**Los dos se rastrean: conductores y pasajero** (pedido del propietario, 2026-12-21)
+
+- El punto azul es la ubicación real del pasajero y avanza con él; no es un punto fijo. En «Cerca de ti» y en «Fija tu destino» el mapa lo sigue.
+- En «Fija tu destino», si arrastra el mapa, el mapa deja de seguirlo y queda donde lo puso, pero el punto azul sigue moviéndose. «Mi ubicación» vuelve a seguirlo.
+- Al moverse, la búsqueda, la cantidad y los minutos se rehacen **desde donde está ahora**, y el punto de partida automático se actualiza. Si eligió un punto de partida a mano, ese no se toca.
+
+| Quién | Hoy | Debe ser |
+|---|---|---|
+| Pasajero | GPS cada 8 s o 15 m (`_startPassengerMapFollow`). Guarda `current` y mueve la cámara, pero no actualiza `pickup` | Igual, y además actualizar `pickup` mientras `_pickupFromGps` sea verdadero |
+| Búsqueda de cercanos | Usa `pickup` antes que `current`: si el pasajero caminó, sigue buscando desde donde abrió la app | Buscar desde la posición actual; repetir al moverse 30 m o cada 5 s |
+| Conductor libre en línea | GPS cada **20 s**, precisión media (`driverHeartbeat`), para cuidar la batería | En movimiento, cada 5 s o 15 m con precisión alta; quieto, se mantiene el latido de 20 s |
+| Conductor con viaje | Fuera de esta tarjeta: no aparece en «Cerca de ti» | Sin cambios |
+
+Sin el cambio del conductor libre, consultar más seguido no sirve: la posición guardada seguiría teniendo hasta 20 segundos. Gasta algo más de batería, así que se mide en un teléfono antes de publicarlo. Con la app en segundo plano o sin permiso no se rastrea al pasajero, y su ubicación no se muestra a ningún conductor antes de pedir.
+
 **Cómo se conecta (ya existe en la app)**
 
 - Conductores: `nearbyOnlineDriverMarkers` → `nearby_online_driver_markers`. Devuelve solo aprobados, en línea (no los ocupados en un viaje), con GPS de hace menos de 3 minutos, de la misma zona y del mismo entorno (Prueba o Producción), hasta 16. El radio sale de `max_driver_request_radius_km`. No hace falta tocar la base.
@@ -890,7 +906,7 @@ Pedido del propietario (2026-12-21): el mapa debe ser real, mostrar a los conduc
 2. **Refresco:** hoy el inicio consulta cada 15 segundos. Bajar a 5 segundos solo mientras el mapa está a la vista (inicio o «Fija tu destino»), y parar con la app en segundo plano. Entre una consulta y otra el vehículo se desliza, no salta. Para poder deslizarlo hace falta emparejar cada vehículo con el de la consulta anterior por cercanía, porque la función no entrega identificadores (es a propósito, por privacidad).
 3. **Minutos:** para el más cercano, tiempo de ruta de Mapbox; se recalcula solo si cambia el más cercano o se movió más de 200 m. Si la ruta falla, distancia a 22 km/h, como `courierEtaMinutes`. Nunca menos de 1 minuto.
 4. Si una consulta falla, se conserva la última lista hasta 25 segundos (`_nearbyDriversStaleGrace`); después no se muestra un número viejo.
-5. **Precisión:** la función redondea la posición a 3 decimales (unos 110 m), así que un vehículo puede verse fuera de la calle o moverse a saltos. Ver D23.
+5. **Precisión: hecho.** La posición se entrega con 4 decimales (unos 11 m; antes 110 m) desde la migración `20261221230000_conductores_cerca_precision_11m` (D23).
 
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
@@ -916,8 +932,8 @@ Pedido del propietario (2026-12-21): el mapa debe ser real, mostrar a los conduc
 - **D19 – Cuenta.** (a) ¿Preguntar antes de cerrar sesión (sugerido)? (b) Iquique: ¿activar un servicio para conductores o cerrar el registro ahí hasta que lo haya (hoy se quedan trabados en el paso 1)?
 - **D20 – Navidad y arranque.** (a) Animación de arranque: resuelto, «Logo que se dibuja». (b) Ícono: resuelto, C. (c) ¿Desde y hasta qué fecha se ven los dibujos navideños?
 - **D21 – Registro de conductor.** (a) ¿Se aprueba el rediseño? (b) Bolivia no pide licencia de conducir: ¿es a propósito? (c) «Vehículo y documentos»: rediseñado, ver 4.26.
-- **D23 – Precisión en «Cerca de ti».** Hoy la posición de los conductores se entrega redondeada a unos 110 m, para cuidar su privacidad. Para que se vean sobre la calle haría falta redondear a unos 11 m (una migración nueva). ¿Se cambia?
-- **D22 – Correcciones y foto única.** (a) ¿Se aprueba 4.26? (b) A los 11 conductores que tienen dos fotos con contenido distinto, ¿se les deja la de perfil o la facial? (c) Si se rechaza el vehículo de un conductor que ya trabaja, ¿deja de recibir viajes hasta corregirlo?
+- **D23 – Precisión en «Cerca de ti»: DECIDIDO (2026-12-21).** De unos 110 m a unos 11 m. Ya aplicado en la base.
+- **D22 – Correcciones y foto única.** (a) ¿Se aprueba 4.26? (b) A los 11 conductores que tienen dos fotos con contenido distinto, ¿se les deja la de perfil o la facial?
 
 ## 6. Lista de verificación final (todas deben quedar ✅)
 

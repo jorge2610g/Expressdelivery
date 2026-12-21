@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR pendiente) **Conductores cercanos con precisión de unos 11 m** en el mapa del pasajero (antes 110 m), migración `20261221230000` (aplicada, registrada como `20261221224941`). En la maqueta, el punto del pasajero también se rastrea y el mapa lo sigue. En la maqueta, el conductor con el vehículo rechazado no recibe viajes. Sin interruptor.
 - (PR pendiente) **Maqueta: «Cerca de ti» en vivo**, con conductores que se mueven y minutos calculados, y cómo conectarlo a los conductores reales. Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta: corregir solo lo rechazado (carné, foto y vehículo) y una sola foto de perfil** para el conductor. Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta: registro de conductor rediseñado**, una pantalla por paso y «Mototaxi» en lugar de Moto Express y Moto Plus. Solo diseño. Sin interruptor.
