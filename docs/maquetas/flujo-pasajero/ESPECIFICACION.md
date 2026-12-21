@@ -28,11 +28,11 @@ Este documento dice **qué** hay que pasar de la maqueta a la app y **cómo**, p
   - «Simular otro nivel de demanda ›»;
   - «Simular: ofreció sombrilla ✓» / «Simular: sin sombrilla»;
   - «Simular: de noche…» / «Simular: de día…»;
-  - «Simular: con viajes ›» / «sin viajes» / «error al cargar» (en Historial);
+  - «Simular: normal ›» / «vacío» / «error» / «falla al bajar» (en Historial);
   - «Simular: 4 servicios activos ›» / «Simular: solo Viajes activo ›» / «Simular: Viajes y Restaurante ›» (en el inicio).
 
   Son controles para probar la maqueta. En la app, esos cambios los produce la realidad: el conductor avanza el viaje, la hora, la demanda real o la respuesta del conductor.
-- Las pantallas de Restaurante/Súper y Billetera son **cuadros de texto de relleno**. En la app se mantienen las pantallas actuales, sin cambios. Perfil (4.13) e Historial (4.14) sí están copiadas de la app.
+- Las pantallas de Restaurante/Súper y Billetera son **cuadros de texto de relleno**. En la app se mantienen las pantallas actuales, sin cambios. Perfil (4.13) e Historial (4.14) sí están dibujadas.
 - El dibujo del mapa, la ruta dibujada y las motos dibujadas. En la app van el mapa, la ruta y los conductores reales.
 - El código QR dibujado. En la app va la imagen real que subió el conductor.
 - El temporizador fijo «2:53», «Tienes 4:23 para abordar» y «Aceptar · 24 s». En la app son cuentas regresivas reales.
@@ -501,31 +501,43 @@ Inventario (pasajero), de arriba hacia abajo:
 
 Cada opción: tarjeta blanca de radio 20 con borde `#E5E7EB`, filas de 56 px, ícono `#4B5563` de 24 px, texto de 16 px peso 700, flecha › y una división desde los 55 px.
 
-### 4.14 Historial («Actividad») (capturas `14` a `14i`): copia de la app de hoy
+### 4.14 Historial único (capturas `14` a `14j`)
 
-En la app: `ExpressHistoryPage` (`lib/express_account_pages.dart`, ≈ línea 221) y `ExpressTripDetailPage` (≈ línea 850). Se copió **tal como está hoy**, con sus colores actuales, para que el propietario decida qué cambia (D9). Hasta esa decisión no se modifica nada en la app.
+**Un solo historial** para viajes, envíos, restaurante y súper (decisión del propietario, 2026-12-21). Reemplaza la pantalla «Actividad» de la app (`ExpressHistoryPage`, `lib/express_account_pages.dart`, ≈ línea 221) para el **pasajero**. El historial del conductor no cambia. Usa la paleta única.
 
-**Lista** (fondo `#F6F7F9`):
+**Barra de arriba:** título «Historial», botón de rayitas (`tune`, «Elegir servicio») y «Actualizar». Ya **no** hay botones Hoy / Semana / Mes ni Todos / Completados / Cancelados / Programados, ni botones de servicio a la vista.
 
-1. Barra blanca con el título «Actividad» (peso 900) y el botón «Actualizar».
-2. Periodo: «Hoy» (al entrar) · «Semana» (desde el lunes) · «Mes» (desde el día 1). No aparece en «Programados».
-3. Filtros: «Todos (N)» · «Completados (N)» · «Cancelados (N)» · «Programados» (su número solo aparece al elegirlo, y trae todas las fechas). El elegido lleva fondo blanco y línea azul de 3 px.
-4. Tarjeta (radio 24, borde `#E8EBF0`): ícono de auto en círculo; servicio («Moto Express», «Moto Plus», «Comfort», «XL», «Viaje Express» o «Envío»); fecha «dd/mm/aaaa · hh:mm»; estado (Completado verde, Cancelado rojo, los demás en gris o azul); flecha; origen (verde) y destino (rojo). Solo si se completó: precio, kilómetros, minutos y método de pago.
-5. Sin viajes: «Todavía no hay viajes ni envíos aquí». En Programados: «No tienes viajes programados.».
-6. Error: «No pudimos cargar esta sección.» y «Reintentar».
+**Elegir servicio:** el botón de rayitas abre una hoja desde abajo, «¿Qué quieres ver?»: Todos los servicios (al entrar) · Viajes · Envíos · Restaurante · Súper. Solo se listan los servicios activos de la zona. Al elegir, la hoja se cierra, el botón queda en azul y arriba de la lista aparece el nombre con una ✕ para volver a «Todos los servicios». Tocar fuera cierra la hoja.
 
-**Detalle** (al tocar una tarjeta; sin barra inferior):
+**Lista:**
 
-1. Barra con flecha de volver y el código (8 primeros caracteres).
-2. Recuadro de estado: ícono, estado, fecha y precio.
-3. «Mapa del viaje» («Mapa del envío»): 230 px, con la ruta y los dos puntos. En la app se mueve y se acerca.
+1. «En curso y programados», siempre primero. El programado muestra **para cuándo es**, no cuándo se pidió.
+2. Luego por fecha: «Hoy», «Este mes» y el nombre de cada mes anterior.
+3. Fila: ilustración o ícono del servicio; nombre del servicio (Mototaxi, Económico, Confort, Envío) o del local; «A [destino]» o «N productos»; fecha y hora; precio. El estado solo se escribe si está en curso, programado o cancelado. Un cancelado no muestra precio.
+
+**Carga de 10 en 10 (obligatoria):**
+
+- Al entrar se piden solo los 10 más recientes, ya mezclados y ordenados por el servidor. Lo que está en curso o programado se pide aparte.
+- Poco antes del final se piden los 10 siguientes, con filas grises y «Cargando más…». Nunca dos pedidos a la vez.
+- Al elegir un servicio se piden los 10 últimos **de ese servicio**; no se filtra en el teléfono.
+- Al terminar: «Ya viste todo tu historial» y no se pregunta más.
+- Si falla al bajar: se conserva lo ya cargado y sale «No pudimos cargar más.» con «Reintentar».
+- En la app hace falta una función nueva en el servidor (migración nueva) que una los servicios, devuelva solo los datos de la fila, solo los del propio usuario y de su entorno, y continúe desde la fecha y el id del último registro recibido (no por número de página, para no repetir ni saltar filas). Hoy la app pide hasta 250 viajes y 250 solicitudes por periodo, y hasta 80 pedidos.
+
+**Vacío:** «Todavía no hay nada aquí» / «Tus viajes, envíos y pedidos aparecerán aquí.». **Error al entrar:** «No pudimos cargar esta sección.» y «Reintentar».
+
+**Detalle de un viaje o envío** (al tocar la fila; sin barra inferior): igual en contenido a `ExpressTripDetailPage` (≈ línea 850).
+
+1. Flecha de volver y código (8 primeros caracteres).
+2. Recuadro de estado: ícono, estado, fecha y precio. El programado lleva un reloj.
+3. «Mapa del viaje» («Mapa del envío»), 230 px. En la app se mueve y se acerca.
 4. «Ruta»: Origen y Destino.
 5. «Detalles del viaje» («Detalles del envío»): código, distancia, duración estimada, tarifa («Tarifa del viaje» si hubo cupón), método de pago, conductor y, si se canceló, el motivo en rojo.
-6. Viaje completado: Recibo · Soporte · Repetir viaje · Ruta de regreso. En los demás casos, solo «Soporte».
+6. Completado: Recibo · Soporte · Repetir viaje · Ruta de regreso. En los demás casos, solo «Soporte».
 
-En la maqueta, «Recibo» y «Soporte» no abren nada: en la app abren `TripReceiptPage` y `ExpressCenterPage`.
+**Detalle de un pedido** (restaurante o súper): se abre la pantalla que ya tiene la app (`_DeliveryOrderTrackingPage`, `lib/express_delivery_v2_page.dart`). «Código de entrega» y «Calificar pedido», que hoy están en «Mis pedidos», no se pueden perder.
 
-Detalles de la app de hoy que conviene decidir en D9: un viaje programado muestra la fecha en que se pidió, no la hora programada; todos los servicios usan el ícono de auto, también la moto; un viaje programado pendiente sale en el detalle con un ✓; el precio se ve como «CLP 2.500» y en el resto de la maqueta como «$ 2.500»; los nombres de servicio son los antiguos (ver D7).
+En la maqueta no abren nada: las filas de restaurante y súper, «Recibo» y «Soporte».
 
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
@@ -537,7 +549,7 @@ Detalles de la app de hoy que conviene decidir en D9: un viaje programado muestr
 - **D6 – Conductor Moto Express / Plus.** ¿El conductor elige al conectarse o en cada oferta?
 - **D7 – Nombre «Mototaxi».** La maqueta llama «Mototaxi» al servicio del pasajero (sin la fila Moto Plus). Para cambiarlo en la app hace falta una migración nueva para el nombre y cambiar los textos fijos.
 - **D8 – Perfil.** Qué se queda, qué se quita y qué cambia del inventario de 4.13 (los colores ya pasaron a la paleta única).
-- **D9 – Historial.** Qué se queda, qué se quita y qué cambia del inventario de 4.14, y si pasa a la paleta única.
+- **D9 – Historial único.** ¿Se quita «Mis pedidos de comida y súper» del Perfil, ahora que los pedidos están en el Historial? ¿Hace falta algún filtro por estado (solo cancelados)?
 
 ## 6. Lista de verificación final (todas deben quedar ✅)
 
