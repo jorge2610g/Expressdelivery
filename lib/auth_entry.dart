@@ -17,7 +17,6 @@ import 'email_typo_guard.dart';
 import 'phone_utils.dart';
 import 'sales_advisor.dart';
 
-import 'design/express_tokens.dart';
 const _googleAuthEnabled = bool.fromEnvironment(
   'EXPRESS_GOOGLE_AUTH_ENABLED',
   defaultValue: true,
@@ -489,7 +488,7 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: dark ? ExpressColors.text : ExpressColors.tile,
+      backgroundColor: dark ? const Color(0xFF0F1115) : const Color(0xFFF5F7FB),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -539,10 +538,10 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
 
   Widget _authCard() {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final titleColor = dark ? ExpressColors.tile : ExpressColors.text;
-    final bodyColor = dark ? ExpressColors.textFaint : ExpressColors.textSoft;
-    final cardColor = dark ? ExpressColors.text : Colors.white;
-    final borderColor = dark ? ExpressColors.text : ExpressColors.border;
+    final titleColor = dark ? const Color(0xFFF8FAFC) : const Color(0xFF101828);
+    final bodyColor = dark ? const Color(0xFFB9C0CC) : const Color(0xFF667085);
+    final cardColor = dark ? const Color(0xFF17191E) : Colors.white;
+    final borderColor = dark ? const Color(0xFF2B2F36) : const Color(0xFFE4E9F0);
 
     return Container(
       width: double.infinity,
@@ -553,7 +552,7 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
         border: Border.all(color: borderColor),
         boxShadow: [
           BoxShadow(
-            color: dark ? ExpressOverlay.blackA1F : ExpressOverlay.textA0A,
+            color: dark ? const Color(0x66000000) : const Color(0x0A0F172A),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -578,7 +577,7 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
                   style: TextStyle(
                     color: titleColor,
                     fontSize: 27,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -728,8 +727,8 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
               child: TextButton(
                 style: TextButton.styleFrom(
                   foregroundColor: dark
-                      ? ExpressColors.border
-                      : ExpressColors.blue,
+                      ? const Color(0xFF9CC2FF)
+                      : const Color(0xFF01339E),
                 ),
                 onPressed: busy ? null : _resetPassword,
                 child: const Text('¿Olvidaste tu contraseña?'),
@@ -771,8 +770,8 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
                     'o',
                     style: TextStyle(
                       color: dark
-                          ? ExpressColors.textFaint
-                          : ExpressColors.textFaint,
+                          ? const Color(0xFFAAB2C0)
+                          : const Color(0xFF98A2B3),
                     ),
                   ),
                 ),
@@ -786,12 +785,12 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
                   foregroundColor: dark
-                      ? ExpressColors.tile
-                      : ExpressColors.text,
+                      ? const Color(0xFFF1F5F9)
+                      : const Color(0xFF101828),
                   side: BorderSide(
                     color: dark
-                        ? ExpressColors.text
-                        : ExpressColors.border,
+                        ? const Color(0xFF3B424E)
+                        : const Color(0xFFD0D5DD),
                   ),
                 ),
                 onPressed: busy ? null : _signInWithGoogle,
@@ -801,9 +800,9 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
                     const Text(
                       'G',
                       style: TextStyle(
-                        color: ExpressColors.blue,
+                        color: Color(0xFF4285F4),
                         fontSize: 21,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                     const SizedBox(width: 10),
@@ -970,13 +969,13 @@ class _ExpressPasswordRecoveryPageState
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final cardColor = dark ? ExpressColors.text : Colors.white;
-    final borderColor = dark ? ExpressColors.text : ExpressColors.border;
-    final titleColor = dark ? ExpressColors.tile : ExpressColors.text;
-    final bodyColor = dark ? ExpressColors.textFaint : ExpressColors.textSoft;
+    final cardColor = dark ? const Color(0xFF17191E) : Colors.white;
+    final borderColor = dark ? const Color(0xFF2B2F36) : const Color(0xFFE4E9F0);
+    final titleColor = dark ? const Color(0xFFF8FAFC) : const Color(0xFF101828);
+    final bodyColor = dark ? const Color(0xFFB9C0CC) : const Color(0xFF667085);
 
     return Scaffold(
-      backgroundColor: dark ? ExpressColors.text : ExpressColors.tile,
+      backgroundColor: dark ? const Color(0xFF0F1115) : const Color(0xFFF5F7FB),
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -992,8 +991,8 @@ class _ExpressPasswordRecoveryPageState
                   boxShadow: [
                     BoxShadow(
                       color: dark
-                          ? ExpressOverlay.blackA1F
-                          : ExpressOverlay.textA0A,
+                          ? const Color(0x66000000)
+                          : const Color(0x0A0F172A),
                       blurRadius: 30,
                       offset: const Offset(0, 12),
                     ),
@@ -1009,7 +1008,7 @@ class _ExpressPasswordRecoveryPageState
                       style: TextStyle(
                         color: titleColor,
                         fontSize: 26,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -1069,11 +1068,11 @@ class _ExpressPasswordRecoveryPageState
                       height: 54,
                       child: FilledButton(
                         style: FilledButton.styleFrom(
-                          backgroundColor: ExpressColors.blue,
+                          backgroundColor: const Color(0xFF01339E),
                           foregroundColor: Colors.white,
                           disabledBackgroundColor: dark
-                              ? ExpressColors.text
-                              : ExpressColors.border,
+                              ? const Color(0xFF293B5F)
+                              : const Color(0xFFAFC4F7),
                         ),
                         onPressed: busy ? null : _save,
                         child: busy
@@ -1092,8 +1091,8 @@ class _ExpressPasswordRecoveryPageState
                       child: TextButton(
                         style: TextButton.styleFrom(
                           foregroundColor: dark
-                              ? ExpressColors.border
-                              : ExpressColors.blue,
+                              ? const Color(0xFF9CC2FF)
+                              : const Color(0xFF01339E),
                         ),
                         onPressed: busy ? null : _cancel,
                         child: const Text('Cancelar y volver al inicio de sesión'),
@@ -1118,7 +1117,11 @@ class _BrandPanel extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(54),
       decoration: const BoxDecoration(
-        color: ExpressColors.blue,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFF073B8C), Color(0xFF0B57D0), Color(0xFF39A0FF)],
+        ),
       ),
       child: const Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1127,15 +1130,15 @@ class _BrandPanel extends StatelessWidget {
           Spacer(),
           Text(
             'Muévete. Envía.\nTrabaja con Express.',
-            style: TextStyle(color: Colors.white, fontSize: 44, height: 1.05, fontWeight: FontWeight.w700),
+            style: TextStyle(color: Colors.white, fontSize: 44, height: 1.05, fontWeight: FontWeight.w900),
           ),
           SizedBox(height: 18),
           Text(
             'Una sola plataforma para clientes y conductores.',
-            style: TextStyle(color: ExpressColors.tile, fontSize: 17, height: 1.5),
+            style: TextStyle(color: Color(0xFFDCEAFF), fontSize: 17, height: 1.5),
           ),
           Spacer(),
-          Text('Express · Viajes', style: TextStyle(color: ExpressColors.border)),
+          Text('Express · Viajes', style: TextStyle(color: Color(0xFFBFD8FF))),
         ],
       ),
     );
@@ -1155,7 +1158,7 @@ class _CompactBrand extends StatelessWidget {
         Text(
           'Viajes en una sola app',
           style: TextStyle(
-            color: dark ? ExpressColors.textFaint : ExpressColors.textSoft,
+            color: dark ? const Color(0xFFB9C0CC) : const Color(0xFF667085),
           ),
         ),
       ],
@@ -1180,9 +1183,9 @@ class _LogoMark extends StatelessWidget {
           style: TextStyle(
             color: light
                 ? Colors.white
-                : (dark ? ExpressColors.tile : ExpressColors.text),
+                : (dark ? const Color(0xFFF8FAFC) : const Color(0xFF101828)),
             fontSize: 30,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w900,
           ),
         ),
       ],

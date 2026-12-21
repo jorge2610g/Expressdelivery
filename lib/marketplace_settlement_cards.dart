@@ -116,7 +116,7 @@ class MerchantSettlementCard extends StatelessWidget {
             cash
                 ? 'El repartidor te paga: ${settlementMoney(amount, currency)}'
                 : 'Pagar al repartidor: ${settlementMoney(amount, currency)}',
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 4),
           Text(
@@ -148,118 +148,6 @@ class MerchantSettlementCard extends StatelessWidget {
             style: const TextStyle(
                 fontSize: 12, color: ExpressColors.textMuted),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Tarjeta «Liberar pedido al repartidor» del local (interruptor
-/// `marketplace_pickup_release_enabled`). El repartidor no puede recoger el
-/// pedido hasta que el local lo libera.
-class MerchantReleaseCard extends StatelessWidget {
-  const MerchantReleaseCard({
-    super.key,
-    required this.state,
-    this.busy = false,
-    this.onPaidDriver,
-    this.onCash,
-    this.onRelease,
-    this.onChangePayment,
-  });
-
-  /// Respuesta de `marketplace_order_release_state_v1`.
-  final Map<String, dynamic> state;
-  final bool busy;
-
-  /// «Ya le pagué el envío» (cobró el local).
-  final VoidCallback? onPaidDriver;
-
-  /// «El cliente paga en efectivo» (cobró el local).
-  final VoidCallback? onCash;
-
-  /// «Liberar pedido» (pedido en efectivo).
-  final VoidCallback? onRelease;
-
-  /// Cambiar a efectivo / transferencia. Recibe el método nuevo.
-  final void Function(String method)? onChangePayment;
-
-  @override
-  Widget build(BuildContext context) {
-    if (state['applies'] != true) return const SizedBox.shrink();
-    final currency = state['currency']?.toString() ?? 'CLP';
-    final released = state['released'] == true;
-    final merchantCollects = state['collector'] == 'merchant';
-    final owes = _n(state['owes_driver_amount']);
-    final canRelease = state['can_release'] == true;
-    final canChange = state['can_change_payment'] == true;
-    final method = state['payment_method']?.toString();
-    // Ya no se puede liberar (p. ej. el pedido ya fue retirado): sin tarjeta.
-    if (!released && !canRelease) return const SizedBox.shrink();
-    return Container(
-      key: const ValueKey('merchant-release-card'),
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: ExpressColors.surface,
-        border: Border.all(color: ExpressColors.border),
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Text(
-            'Liberar pedido al repartidor',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            released
-                ? 'Pedido liberado: el repartidor ya puede retirarlo.'
-                : 'El repartidor no puede retirar el pedido hasta que lo liberes.',
-            style: const TextStyle(color: ExpressColors.textMuted),
-          ),
-          if (!released && canRelease) ...[
-            const SizedBox(height: 12),
-            if (merchantCollects) ...[
-              FilledButton.icon(
-                key: const ValueKey('release-paid-driver'),
-                onPressed: busy ? null : onPaidDriver,
-                icon: const Icon(Icons.payments_outlined),
-                label: Text(owes > 0
-                    ? 'Ya le pagué el envío (${settlementMoney(owes, currency)})'
-                    : 'Liberar pedido'),
-              ),
-              if (method == 'transfer') ...[
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  key: const ValueKey('release-cash'),
-                  onPressed: busy ? null : onCash,
-                  icon: const Icon(Icons.attach_money_rounded),
-                  label: const Text('El cliente paga en efectivo'),
-                ),
-              ],
-            ] else
-              FilledButton.icon(
-                key: const ValueKey('release-order'),
-                onPressed: busy ? null : onRelease,
-                icon: const Icon(Icons.lock_open_rounded),
-                label: const Text('Liberar pedido'),
-              ),
-          ],
-          if (canChange && onChangePayment != null) ...[
-            const SizedBox(height: 8),
-            TextButton(
-              key: const ValueKey('release-change-payment'),
-              onPressed: busy
-                  ? null
-                  : () => onChangePayment!(method == 'cash' ? 'transfer' : 'cash'),
-              child: Text(method == 'cash'
-                  ? 'Cambiar a transferencia'
-                  : 'Cambiar a efectivo'),
-            ),
-          ],
         ],
       ),
     );
@@ -352,8 +240,8 @@ class _DriverSettlementCardState extends State<DriverSettlementCard> {
         child: Text(
           ok ? 'Listo: $text · Sí' : 'Avisamos a administración',
           style: TextStyle(
-              fontWeight: FontWeight.w700,
-              color: ok ? ExpressColors.ok : ExpressColors.danger),
+              fontWeight: FontWeight.w800,
+              color: ok ? const Color(0xFF14A05A) : const Color(0xFFDC2626)),
         ),
       );
     }
@@ -414,17 +302,17 @@ class _DriverSettlementCardState extends State<DriverSettlementCard> {
         children: [
           if (cash) ...[
             Text('Paga al local: $pay',
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
             const SizedBox(height: 2),
             Text('Cobra al cliente: $total',
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
             if (atPickup || _check('paid_merchant') != null)
               _question('paid_merchant', '¿Pagaste $pay al local?'),
             if (atDelivery || _check('collected_customer') != null)
               _question('collected_customer', '¿Cobraste $total al cliente?'),
           ] else ...[
             Text('El local te paga: $get',
-                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
             const SizedBox(height: 2),
             const Text('No cobres al cliente.',
                 style: TextStyle(color: ExpressColors.textMuted)),
@@ -435,7 +323,7 @@ class _DriverSettlementCardState extends State<DriverSettlementCard> {
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Text(_error!,
-                  style: const TextStyle(color: ExpressColors.danger)),
+                  style: const TextStyle(color: Color(0xFFDC2626))),
             ),
         ],
       ),

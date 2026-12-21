@@ -5,7 +5,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'core/runtime_channel.dart';
 import 'services/express_service.dart';
 
-import 'design/express_tokens.dart';
 /// Avisos de la empresa: invitaciones, novedades y comunicados que el usuario
 /// puede abrir cuando quiera. La notificación push solo avisa; el contenido
 /// vive aquí hasta que el aviso caduca.
@@ -18,11 +17,11 @@ class AvisoCategory {
   const AvisoCategory(this.label, this.icon, this.color);
 
   static const _all = <String, AvisoCategory>{
-    'aviso': AvisoCategory('Aviso', Icons.campaign_outlined, ExpressColors.blue),
-    'evento': AvisoCategory('Evento', Icons.celebration_outlined, ExpressColors.blue),
+    'aviso': AvisoCategory('Aviso', Icons.campaign_outlined, Color(0xFF0B57D0)),
+    'evento': AvisoCategory('Evento', Icons.celebration_outlined, Color(0xFF7C3AED)),
     'importante':
-        AvisoCategory('Importante', Icons.priority_high_rounded, ExpressColors.danger),
-    'novedad': AvisoCategory('Novedad', Icons.auto_awesome_outlined, ExpressColors.text),
+        AvisoCategory('Importante', Icons.priority_high_rounded, Color(0xFFD92D20)),
+    'novedad': AvisoCategory('Novedad', Icons.auto_awesome_outlined, Color(0xFF15803D)),
   };
 
   static AvisoCategory of(Object? key) =>
@@ -227,7 +226,7 @@ class _AvisosListState extends State<AvisosList> {
                             : 'No hay avisos en este filtro',
                         style: const TextStyle(
                           fontSize: 18,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -334,7 +333,7 @@ class _AvisoCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               fontWeight:
-                                  unread ? FontWeight.w700 : FontWeight.w700,
+                                  unread ? FontWeight.w900 : FontWeight.w700,
                               fontSize: 15,
                             ),
                           ),
@@ -419,7 +418,7 @@ class _CategoryTag extends StatelessWidget {
         style: TextStyle(
           color: category.color,
           fontSize: 10,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w800,
         ),
       ),
     );
@@ -489,7 +488,7 @@ class _AvisoDetailPageState extends State<AvisoDetailPage> {
           const SizedBox(height: 10),
           Text(
             aviso['title']?.toString() ?? 'Aviso',
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 12),
           SelectableText(
@@ -564,13 +563,13 @@ class AvisosMenuTile extends StatelessWidget {
           trailing: unread > 0
               ? CircleAvatar(
                   radius: 12,
-                  backgroundColor: ExpressColors.danger,
+                  backgroundColor: const Color(0xFFD92D20),
                   child: Text(
                     unread > 99 ? '99+' : '$unread',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 10,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
                 )

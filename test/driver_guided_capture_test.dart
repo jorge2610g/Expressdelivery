@@ -3,7 +3,6 @@ import 'dart:io';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:expressdelivery/design/express_tokens.dart';
 import 'package:expressdelivery/driver_capture_analysis.dart';
 import 'package:expressdelivery/driver_guided_capture.dart';
 import 'package:expressdelivery/driver_manual_identity_capture.dart';
@@ -619,8 +618,8 @@ void main() {
         for (var i = 0; i < 6; i++) {
           await tester.pump(const Duration(milliseconds: 60));
         }
-        expect(frameColor(tester), ExpressColors.ok);
-        expect(shutterColor(tester), ExpressColors.ok);
+        expect(frameColor(tester), const Color(0xFF3ECF8E));
+        expect(shutterColor(tester), const Color(0xFF3ECF8E));
         expect(find.text('Listo, toma la foto'), findsOneWidget);
       },
     );
@@ -640,14 +639,14 @@ void main() {
       for (var i = 0; i < 4; i++) {
         await tester.pump(const Duration(milliseconds: 60));
       }
-      expect(frameColor(tester), ExpressColors.blue);
+      expect(frameColor(tester), const Color(0xFFF5A524));
       expect(find.text('Muy oscuro. Busca más luz'), findsOneWidget);
       final torch = tester.widget<IconButton>(
         find.byKey(const Key('driver-guided-torch')),
       );
       expect(
         torch.style!.backgroundColor!.resolve({}),
-        ExpressColors.blue,
+        const Color(0xFFF5A524),
       );
       await tester.tap(find.byKey(const Key('driver-guided-torch')));
       await tester.pump();
@@ -683,7 +682,7 @@ void main() {
       for (var i = 0; i < 4; i++) {
         await tester.pump(const Duration(milliseconds: 60));
       }
-      expect(frameColor(tester), ExpressColors.blue);
+      expect(frameColor(tester), const Color(0xFFF5A524));
       await tester.tap(find.byKey(const Key('driver-guided-shutter')));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Usar esta foto'));

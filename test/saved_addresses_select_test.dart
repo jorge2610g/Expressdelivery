@@ -23,7 +23,7 @@ void main() {
     final start = home.indexOf('void _applySavedPlace');
     final body = home.substring(start, start + 900);
     expect(body, contains('routeConfirmed = false'));
-    expect(body, contains('_fitRouteAndConfirm()'));
+    expect(body, contains('_fitRoute()'));
   });
 
   test('el menú de lugares guardados sigue siendo solo de gestión', () {
@@ -39,7 +39,7 @@ void menuYQr() {
     final home = File('lib/video_style_home.dart').readAsStringSync();
     final menu = home.substring(
       home.indexOf('void _showPassengerMenu()'),
-      home.indexOf('Cambiar de modo'),
+      home.indexOf('Cambiar a modo Conductor'),
     );
     for (final repetida in [
       'Lugares guardados',
@@ -55,7 +55,7 @@ void menuYQr() {
     expect(menu, isNot(contains("Text('Avisos')")));
     final driver = home.substring(
       home.indexOf('void _showDriverMenu()'),
-      home.indexOf('Cambiar de modo', home.indexOf('void _showDriverMenu()')),
+      home.indexOf('Cambiar a modo Pasajero'),
     );
     expect(driver, contains('AvisosMenuTile'));
   });

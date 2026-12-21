@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import 'design/express_tokens.dart';
 /// Guided manual identity intake. Captures are NOT automatically verified.
 /// The caller uploads directly to the existing private driver-onboarding bucket.
 class DriverManualIdentityCaptureResult {
@@ -108,7 +107,7 @@ class _DriverManualIdentityCapturePageState
         const SizedBox(height: 15),
         Text(title,
             textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+            style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
         const SizedBox(height: 12),
         Text(hint, textAlign: TextAlign.center),
         const SizedBox(height: 25),
@@ -125,7 +124,7 @@ class _DriverManualIdentityCapturePageState
               ? const Column(mainAxisAlignment: MainAxisAlignment.center,
                   children: [
                     Icon(Icons.check_circle_rounded, size: 45,
-                        color: ExpressColors.text),
+                        color: Color(0xFF067647)),
                     SizedBox(height: 9),
                     Text('Documento cargado'),
                   ])
@@ -177,11 +176,11 @@ class _DriverManualIdentityCapturePageState
       default:
         return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           const Icon(Icons.fact_check_outlined, size: 63,
-              color: ExpressColors.text),
+              color: Color(0xFF067647)),
           const SizedBox(height: 12),
           const Text('Revisa tus documentos',
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
           const SizedBox(height: 15),
           Text('País del documento: ${widget.countryName}'),
           const Text('Tipo: Carné de identidad'),

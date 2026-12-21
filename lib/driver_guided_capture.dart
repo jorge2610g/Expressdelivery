@@ -14,7 +14,6 @@ import 'driver_guided_camera_stub.dart'
     if (dart.library.io) 'driver_guided_camera_native.dart';
 import 'driver_guided_camera_types.dart';
 
-import 'design/express_tokens.dart';
 export 'driver_guided_camera_types.dart';
 
 /// Qué foto se va a tomar.
@@ -94,8 +93,8 @@ Future<XFile?> showDriverGuidedCapture(
 
 enum _Stage { prep, camera, review }
 
-const Color _kOk = ExpressColors.ok;
-const Color _kWarn = ExpressColors.blue;
+const Color _kOk = Color(0xFF3ECF8E);
+const Color _kWarn = Color(0xFFF5A524);
 
 /// Captura guiada: consejos, cámara con marco que reacciona en vivo y
 /// revisión de la foto. La foto se saca con el botón (nunca sola) y el botón
@@ -441,7 +440,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                           textAlign: TextAlign.center,
                           style: text.headlineSmall?.copyWith(
                             fontSize: 24,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -594,7 +593,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                       if (live)
                         _session!.buildPreview()
                       else
-                        const ColoredBox(color: ExpressColors.text),
+                        const ColoredBox(color: Color(0xFF15151A)),
                       CustomPaint(
                         key: const Key('driver-guided-frame'),
                         painter: _FramePainter(
@@ -706,7 +705,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                                   Icons.photo_camera_rounded,
                                   size: 30,
                                   color: level == CaptureLevel.ready
-                                      ? ExpressColors.text
+                                      ? const Color(0xFF05261A)
                                       : Colors.black87,
                                 ),
                         ),
@@ -728,9 +727,9 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                                 style: IconButton.styleFrom(
                                   backgroundColor: torchHot
                                       ? _kWarn
-                                      : ExpressColors.text,
+                                      : const Color(0xFF2B2B33),
                                   foregroundColor: torchHot
-                                      ? ExpressColors.text
+                                      ? const Color(0xFF1A1200)
                                       : Colors.white,
                                 ),
                                 onPressed: _toggleTorch,
@@ -802,7 +801,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
     child: Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
-        color: ExpressOverlay.blackAB3,
+        color: const Color(0xB314141A),
         borderRadius: BorderRadius.circular(14),
       ),
       child: child,
@@ -818,7 +817,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
     key: key,
     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
     decoration: BoxDecoration(
-      color: ExpressOverlay.blackACC,
+      color: const Color(0xCC14141A),
       borderRadius: BorderRadius.circular(14),
     ),
     child: Text(
@@ -877,7 +876,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                 textAlign: TextAlign.center,
                 style: const TextStyle(
                   fontSize: 22,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 12),
@@ -888,7 +887,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                   margin: const EdgeInsets.only(bottom: 12),
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: ExpressOverlay.blueA29,
+                    color: const Color(0x29F5A524),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(color: _kWarn),
                   ),
@@ -896,7 +895,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                     children: [
                       const Icon(
                         Icons.wb_twilight_rounded,
-                        color: ExpressColors.text,
+                        color: Color(0xFFB54708),
                       ),
                       const SizedBox(width: 10),
                       Expanded(
@@ -905,7 +904,7 @@ class _DriverGuidedCapturePageState extends State<DriverGuidedCapturePage> {
                           style: TextStyle(
                             fontSize: 16,
                             color: scheme.onSurface,
-                            fontWeight: FontWeight.w500,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                       ),
@@ -1013,7 +1012,7 @@ class _FramePainter extends CustomPainter {
     } else {
       shade.addRRect(RRect.fromRectAndRadius(rect, const Radius.circular(12)));
     }
-    canvas.drawPath(shade, Paint()..color = ExpressOverlay.blackA8C);
+    canvas.drawPath(shade, Paint()..color = const Color(0x8C000000));
     final stroke = Paint()
       ..color = color
       ..style = PaintingStyle.stroke
@@ -1085,16 +1084,16 @@ class _PrepIllustrationPainter extends CustomPainter {
           const Rect.fromLTWH(40, 40, 70, 44),
           const Radius.circular(6),
         ),
-        fill..color = ExpressColors.blue,
+        fill..color = const Color(0xFFE8E4D8),
       );
       canvas.drawRRect(
         RRect.fromRectAndRadius(
           const Rect.fromLTWH(45, 47, 20, 26),
           const Radius.circular(3),
         ),
-        fill..color = ExpressColors.textSoft,
+        fill..color = const Color(0xFF9A94A8),
       );
-      fill.color = ExpressColors.blue;
+      fill.color = const Color(0xFFC9C4B4);
       canvas.drawRect(const Rect.fromLTWH(70, 50, 34, 4), fill);
       canvas.drawRect(const Rect.fromLTWH(70, 60, 28, 4), fill);
       canvas.drawRect(const Rect.fromLTWH(70, 70, 32, 4), fill);
@@ -1120,7 +1119,7 @@ class _PrepIllustrationPainter extends CustomPainter {
       canvas.drawCircle(
         const Offset(75, 66),
         12,
-        fill..color = ExpressColors.textSoft,
+        fill..color = const Color(0xFF6B6B86),
       );
       canvas.drawPath(
         Path()
@@ -1128,7 +1127,7 @@ class _PrepIllustrationPainter extends CustomPainter {
           ..cubicTo(55, 90, 64, 86, 75, 86)
           ..cubicTo(86, 86, 95, 90, 98, 104)
           ..close(),
-        fill..color = ExpressColors.textSoft,
+        fill..color = const Color(0xFF55556E),
       );
     }
     canvas.drawCircle(const Offset(75, 142), 11, fill..color = line);

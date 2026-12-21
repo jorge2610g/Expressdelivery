@@ -33,7 +33,7 @@ void main() {
   test('scope applies to all three driver realtime sources', () {
     final src=File('lib/video_style_home.dart').readAsStringSync();
     final start=src.indexOf("table: 'ride_requests',");
-    final end=src.indexOf("void _refreshDriverHome(", start);
+    final end=src.indexOf("void _refreshDriverHome()", start);
     final callbacks=src.substring(start,end);
     expect(RegExp('expressDriverRealtimeShouldRefresh\\(')
         .allMatches(callbacks).length, 3);

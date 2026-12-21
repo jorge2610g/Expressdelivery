@@ -4,12 +4,11 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 
-import 'design/express_tokens.dart';
 import 'driver_payment_qr.dart';
 
-const _qrBlue = ExpressColors.blue;
-const _qrInk = ExpressColors.text;
-const _qrMuted = ExpressColors.textSoft;
+const _qrBlue = Color(0xFF2E6BFF);
+const _qrInk = Color(0xFF101828);
+const _qrMuted = Color(0xFF667085);
 
 /// Extensión y tipo del archivo según sus primeros bytes.
 ({String ext, String mime}) tripQrFileType(Uint8List bytes) {
@@ -110,12 +109,16 @@ class _TripPaymentQrButtonState extends State<TripPaymentQrButton> {
       button: true,
       label: 'QR de pago',
       child: GestureDetector(
-        onTap: () => showTripPaymentQrSheet(
-          context,
-          bytes: bytes,
-          driverName: widget.driverName,
-          vehicleLine: widget.vehicleLine,
-          amountText: widget.amountText,
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            fullscreenDialog: true,
+            builder: (_) => TripPaymentQrScreen(
+              bytes: bytes,
+              driverName: widget.driverName,
+              vehicleLine: widget.vehicleLine,
+              amountText: widget.amountText,
+            ),
+          ),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -129,7 +132,7 @@ class _TripPaymentQrButtonState extends State<TripPaymentQrButton> {
                 boxShadow: [
                   BoxShadow(
                     blurRadius: 12,
-                    color: ExpressOverlay.blackA1F,
+                    color: Color(0x40000000),
                     offset: Offset(0, 3),
                   ),
                 ],
@@ -147,14 +150,14 @@ class _TripPaymentQrButtonState extends State<TripPaymentQrButton> {
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(99),
                 boxShadow: const [
-                  BoxShadow(blurRadius: 6, color: ExpressOverlay.blackA1F),
+                  BoxShadow(blurRadius: 6, color: Color(0x33000000)),
                 ],
               ),
               child: const Text(
                 'QR de pago',
                 style: TextStyle(
                   fontSize: 11.5,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                   color: _qrInk,
                 ),
               ),
@@ -166,36 +169,8 @@ class _TripPaymentQrButtonState extends State<TripPaymentQrButton> {
   }
 }
 
-/// Abre el QR de pago en una hoja inferior (con «Ampliar» y «Descargar»). Es el
-/// único lugar donde se ve el QR: lo abren el botón flotante y la tarjeta del viaje.
-Future<void> showTripPaymentQrSheet(
-  BuildContext context, {
-  required Uint8List bytes,
-  required String driverName,
-  required String vehicleLine,
-  String? amountText,
-}) {
-  return showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    backgroundColor: ExpressColors.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius:
-          BorderRadius.vertical(top: Radius.circular(ExpressRadii.sheet)),
-    ),
-    builder: (_) => TripPaymentQrSheet(
-      bytes: bytes,
-      driverName: driverName,
-      vehicleLine: vehicleLine,
-      amountText: amountText,
-    ),
-  );
-}
-
-/// Contenido de la hoja del QR de pago, con «Ampliar» y «Descargar».
-class TripPaymentQrSheet extends StatefulWidget {
+/// QR a pantalla completa, con «Ampliar» y «Descargar».
+class TripPaymentQrScreen extends StatefulWidget {
   final Uint8List bytes;
   final String driverName;
   final String vehicleLine;
@@ -203,7 +178,7 @@ class TripPaymentQrSheet extends StatefulWidget {
   final Future<void> Function(BuildContext context, Uint8List bytes)?
   onDownload;
 
-  const TripPaymentQrSheet({
+  const TripPaymentQrScreen({
     super.key,
     required this.bytes,
     required this.driverName,
@@ -213,10 +188,10 @@ class TripPaymentQrSheet extends StatefulWidget {
   });
 
   @override
-  State<TripPaymentQrSheet> createState() => _TripPaymentQrSheetState();
+  State<TripPaymentQrScreen> createState() => _TripPaymentQrScreenState();
 }
 
-class _TripPaymentQrSheetState extends State<TripPaymentQrSheet> {
+class _TripPaymentQrScreenState extends State<TripPaymentQrScreen> {
   bool _enlarged = false;
 
   Widget _qr(double size) => Container(
@@ -225,8 +200,8 @@ class _TripPaymentQrSheetState extends State<TripPaymentQrSheet> {
     padding: EdgeInsets.all(size * .05),
     decoration: BoxDecoration(
       color: Colors.white,
-      borderRadius: BorderRadius.circular(ExpressRadii.sheet),
-      border: Border.all(color: ExpressColors.border, width: 1.5),
+      borderRadius: BorderRadius.circular(18),
+      border: Border.all(color: const Color(0xFFD0D5DD), width: 1.5),
     ),
     child: Image.memory(widget.bytes, fit: BoxFit.contain),
   );
@@ -238,7 +213,7 @@ class _TripPaymentQrSheetState extends State<TripPaymentQrSheet> {
     bool filled = false,
   }) => Expanded(
     child: SizedBox(
-      height: 48,
+      height: 50,
       child: filled
           ? FilledButton.icon(
               onPressed: onTap,
@@ -247,11 +222,11 @@ class _TripPaymentQrSheetState extends State<TripPaymentQrSheet> {
               style: FilledButton.styleFrom(
                 backgroundColor: _qrBlue,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(ExpressRadii.button),
+                  borderRadius: BorderRadius.circular(16),
                 ),
                 textStyle: const TextStyle(
                   fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             )
@@ -260,13 +235,13 @@ class _TripPaymentQrSheetState extends State<TripPaymentQrSheet> {
               icon: Icon(icon, size: 20, color: _qrInk),
               label: Text(label, style: const TextStyle(color: _qrInk)),
               style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: ExpressColors.border),
+                side: const BorderSide(color: Color(0xFFD0D5DD)),
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(ExpressRadii.button),
+                  borderRadius: BorderRadius.circular(16),
                 ),
                 textStyle: const TextStyle(
                   fontSize: 14.5,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
@@ -281,126 +256,146 @@ class _TripPaymentQrSheetState extends State<TripPaymentQrSheet> {
     final name = widget.driverName.trim().isEmpty
         ? 'Conductor'
         : widget.driverName.trim();
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'QR de pago',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: _qrInk,
-              ),
-            ),
-            SizedBox(height: _enlarged ? 8 : 12),
-            if (!_enlarged) ...[
-              const Text(
-                'Pagar a',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: _qrMuted,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              Text(
-                name,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: _qrInk,
-                ),
-              ),
-              if (widget.vehicleLine.trim().isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    widget.vehicleLine,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                      fontSize: 13,
-                      color: _qrMuted,
-                      fontWeight: FontWeight.w500,
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Cerrar',
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded, size: 28),
+                  ),
+                  const SizedBox(width: 4),
+                  const Text(
+                    'QR de pago',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w900,
+                      color: _qrInk,
                     ),
                   ),
+                ],
+              ),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
+                      SizedBox(height: _enlarged ? 8 : 20),
+                      if (!_enlarged) ...[
+                        const Text(
+                          'Pagar a',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: _qrMuted,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        Text(
+                          name,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w900,
+                            color: _qrInk,
+                          ),
+                        ),
+                        if (widget.vehicleLine.trim().isNotEmpty)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Text(
+                              widget.vehicleLine,
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                color: _qrMuted,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ),
+                        const SizedBox(height: 20),
+                      ],
+                      Center(
+                        child: _qr(
+                          _enlarged
+                              ? width - 32
+                              : (width - 70).clamp(200.0, 340.0),
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      if (_enlarged)
+                        Text(
+                          name,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 17,
+                            fontWeight: FontWeight.w900,
+                            color: _qrInk,
+                          ),
+                        ),
+                      if (amount != null && amount.isNotEmpty)
+                        Container(
+                          margin: const EdgeInsets.only(top: 6),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 9,
+                          ),
+                          decoration: BoxDecoration(
+                            color: _qrBlue.withValues(alpha: .09),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Text(
+                            'Tarifa del viaje · $amount',
+                            style: const TextStyle(
+                              color: _qrBlue,
+                              fontWeight: FontWeight.w900,
+                              fontSize: 14.5,
+                            ),
+                          ),
+                        ),
+                      if (!_enlarged)
+                        const Padding(
+                          padding: EdgeInsets.fromLTRB(8, 12, 8, 0),
+                          child: Text(
+                            'Puedes pagar antes de subir o al llegar. '
+                            'Escanea este código con la app de tu banco.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              color: _qrMuted,
+                              height: 1.4,
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
-              const SizedBox(height: 16),
+              ),
+              Row(
+                children: [
+                  _button(
+                    icon: _enlarged
+                        ? Icons.zoom_in_map_rounded
+                        : Icons.zoom_out_map_rounded,
+                    label: _enlarged ? 'Reducir' : 'Ampliar QR',
+                    onTap: () => setState(() => _enlarged = !_enlarged),
+                  ),
+                  const SizedBox(width: 10),
+                  _button(
+                    icon: Icons.download_rounded,
+                    label: 'Descargar',
+                    filled: true,
+                    onTap: () => download(context, widget.bytes),
+                  ),
+                ],
+              ),
             ],
-            Center(
-              child: _qr(
-                _enlarged ? width - 32 : (width - 70).clamp(200.0, 300.0),
-              ),
-            ),
-            const SizedBox(height: 12),
-            if (_enlarged)
-              Text(
-                name,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                  color: _qrInk,
-                ),
-              ),
-            if (amount != null && amount.isNotEmpty)
-              Container(
-                margin: const EdgeInsets.only(top: 6),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 9,
-                ),
-                decoration: BoxDecoration(
-                  color: _qrBlue.withValues(alpha: .09),
-                  borderRadius: BorderRadius.circular(ExpressRadii.pill),
-                ),
-                child: Text(
-                  'Tarifa del viaje · $amount',
-                  style: const TextStyle(
-                    color: _qrBlue,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14.5,
-                  ),
-                ),
-              ),
-            if (!_enlarged)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(8, 12, 8, 0),
-                child: Text(
-                  'Puedes pagar antes de subir o al llegar. '
-                  'Escanea este código con la app de tu banco.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12.5,
-                    color: _qrMuted,
-                    height: 1.4,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                _button(
-                  icon: _enlarged
-                      ? Icons.zoom_in_map_rounded
-                      : Icons.zoom_out_map_rounded,
-                  label: _enlarged ? 'Reducir' : 'Ampliar QR',
-                  onTap: () => setState(() => _enlarged = !_enlarged),
-                ),
-                const SizedBox(width: 10),
-                _button(
-                  icon: Icons.download_rounded,
-                  label: 'Descargar',
-                  filled: true,
-                  onTap: () => download(context, widget.bytes),
-                ),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );

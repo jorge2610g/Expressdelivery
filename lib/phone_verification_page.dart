@@ -5,7 +5,6 @@ import 'package:flutter/services.dart';
 
 import 'services/express_service.dart';
 
-import 'design/express_tokens.dart';
 /// Verificación del teléfono por SMS (Unimatrix, solo Bolivia +591).
 /// Se muestra únicamente a cuentas nuevas con teléfono de Bolivia cuando el
 /// interruptor del servidor está activo.
@@ -145,19 +144,19 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     const Icon(Icons.sms_outlined,
-                        size: 54, color: ExpressColors.blue),
+                        size: 54, color: Color(0xFF2563EB)),
                     const SizedBox(height: 14),
                     const Text(
                       'Verifica tu teléfono',
                       textAlign: TextAlign.center,
                       style:
-                          TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+                          TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
                     ),
                     const SizedBox(height: 8),
                     const Text(
                       'Te enviaremos un código por SMS para confirmar que el número es tuyo.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: ExpressColors.textSoft, height: 1.4),
+                      style: TextStyle(color: Color(0xFF667085), height: 1.4),
                     ),
                     const SizedBox(height: 22),
                     TextField(
@@ -197,7 +196,7 @@ class _PhoneVerificationPageState extends State<PhoneVerificationPage> {
                         message!,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
-                            color: ExpressColors.textSoft, height: 1.35),
+                            color: Color(0xFF475467), height: 1.35),
                       ),
                     ],
                     const SizedBox(height: 16),

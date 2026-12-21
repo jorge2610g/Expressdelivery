@@ -55,7 +55,7 @@ class _ExpressBoardingPinDialogState extends State<ExpressBoardingPinDialog> {
         textAlign: TextAlign.center,
         style: const TextStyle(
           fontSize: 28,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w900,
           letterSpacing: 8,
         ),
         onChanged: (_) {

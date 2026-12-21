@@ -4,14 +4,13 @@ import 'core/runtime_channel.dart';
 import 'driver_priority_page.dart';
 import 'services/express_service.dart';
 
-import 'design/express_tokens.dart';
 /// «Mi nivel»: Inicio, Pro o Élite según los últimos 30 días, y lo que falta para subir.
 /// El nivel pesa en quién recibe primero los avisos de precio fijo y en el orden de la lista de solicitudes.
 
 const _levelColors = {
-  'inicio': ExpressColors.textSoft,
-  'pro': ExpressColors.blue,
-  'elite': ExpressColors.blue,
+  'inicio': Color(0xFF667085),
+  'pro': Color(0xFF2563EB),
+  'elite': Color(0xFF7C3AED),
 };
 
 String driverLevelLabel(String? level) => switch (level) {
@@ -129,7 +128,7 @@ class _DriverLevelPageState extends State<DriverLevelPage> {
                       driverLevelLabel(level),
                       style: TextStyle(
                         fontSize: 34,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                         color: color,
                       ),
                     ),
@@ -161,7 +160,7 @@ class _DriverLevelPageState extends State<DriverLevelPage> {
                     children: [
                       Text(
                         'Para llegar a ${driverLevelLabel(next)}',
-                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                        style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
                       ),
                       const SizedBox(height: 12),
                       for (final c in criteria) _CriterionRow(criterion: c),
@@ -210,7 +209,7 @@ class _CriterionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final met = criterion['met'] == true;
-    final color = met ? ExpressColors.text : ExpressColors.text;
+    final color = met ? const Color(0xFF15803D) : const Color(0xFFB45309);
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(
@@ -223,10 +222,10 @@ class _CriterionRow extends StatelessWidget {
               const SizedBox(width: 8),
               Expanded(
                 child: Text(criterion['label']?.toString() ?? '',
-                    style: const TextStyle(fontWeight: FontWeight.w700)),
+                    style: const TextStyle(fontWeight: FontWeight.w800)),
               ),
               Text(driverLevelCriterionText(criterion),
-                  style: TextStyle(color: color, fontWeight: FontWeight.w700, fontSize: 13)),
+                  style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 13)),
             ],
           ),
           const SizedBox(height: 6),

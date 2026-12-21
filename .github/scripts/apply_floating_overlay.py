@@ -15,15 +15,6 @@ MESSAGING_SERVICE = (
     '<intent-filter><action android:name="com.google.firebase.MESSAGING_EVENT" />'
     '</intent-filter></service>'
 )
-# Fondo de pantalla bloqueada: enciende la pantalla y deja ver la barra de oferta
-# encima del bloqueo. Tarea propia para no tocar la pila de MainActivity (singleInstance).
-LOCK_ACTIVITY = (
-    '<activity android:name=".LockOfferActivity" android:exported="false"'
-    ' android:showWhenLocked="true" android:turnScreenOn="true"'
-    ' android:excludeFromRecents="true" android:launchMode="singleInstance"'
-    ' android:taskAffinity="com.express.usuario1.lockoffer"'
-    ' android:theme="@android:style/Theme.Black.NoTitleBar" />'
-)
 REGISTER = 'flutterEngine.plugins.add(FloatingOfferPlugin())'
 
 
@@ -70,8 +61,6 @@ def patch_manifest(manifest: Path) -> None:
         text = text.replace('</application>', '    ' + SERVICE + '\n    </application>', 1)
     if BUBBLE_SERVICE not in text:
         text = text.replace('</application>', '    ' + BUBBLE_SERVICE + '\n    </application>', 1)
-    if 'LockOfferActivity' not in text:
-        text = text.replace('</application>', '    ' + LOCK_ACTIVITY + '\n    </application>', 1)
     if 'ExpressMessagingService' not in text:
         text = text.replace('</application>', '    ' + MESSAGING_SERVICE + '\n    </application>', 1)
     manifest.write_text(text)

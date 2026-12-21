@@ -38,7 +38,7 @@ void main() {
       ).readAsStringSync();
 
       expect(page, contains('_resumePendingGlobalQrOrder()'));
-      expect(page, contains('Págalo o cancélalo para hacer otro pedido.'));
+      expect(page, contains('Te llevo a ese pedido.'));
       expect(page, contains('Deshabilitar QR'));
       expect(page, contains('Se deshabilitará este QR para este pedido'));
       expect(page, contains('VeriPagos no anula el código'));

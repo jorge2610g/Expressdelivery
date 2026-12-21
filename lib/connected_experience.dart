@@ -1,44 +1,52 @@
-import 'design/express_tokens.dart';
 import 'startup_profile.dart';
-import 'mode_chooser.dart';
-import 'driver_registration_web_portal.dart';
 import 'driver_profile_complete.dart';
+import 'profile_phone_save.dart';
+import 'whatsapp_verification_gate.dart';
 import 'dart:async';
+import 'friendly_app_error.dart';
 import 'app_update_push.dart';
 import 'connected_center.dart';
 import 'live_meeting_bubble.dart';
+import 'cancellation_fee_confirmation.dart';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart' show Position;
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'core/local_cache.dart';
 import 'core/runtime_channel.dart';
 import 'cancellation_debt_messages.dart';
 import 'core/supabase_client.dart';
 import 'sales_advisor.dart';
 import 'driver_floating_offers.dart';
 import 'driver_setup.dart';
+import 'document_review_banner.dart';
+import 'driver_photo_reupload_banner.dart';
+import 'driver_subscription_page.dart';
 import 'express_account_pages.dart';
 import 'express_branding.dart';
 import 'express_delivery_v2_page.dart';
-import 'tracked_market_order.dart';
 import 'location_picker.dart';
 import 'saved_addresses_page.dart';
 import 'location_service.dart';
+import 'location_permission_disclosure.dart';
+import 'driver_background_location.dart';
 import 'map_provider.dart';
 import 'money_format.dart';
 import 'passenger_landing_decision.dart';
-import 'passenger_service_bar.dart';
+import 'passenger_landing_artwork.dart';
 import 'passenger_ads.dart';
 import 'content_sized_collections.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'phone_utils.dart';
 import 'phone_country_location.dart';
+import 'edit_profile_dialog.dart';
+import 'private_voice_call.dart';
 import 'push_notifications.dart';
 import 'push_permission_prompt.dart';
 import 'services/express_service.dart';
+import 'service_tracking.dart';
 import 'video_style_home.dart';
 
 bool _usablePassengerLocationLabel(String? value) {
@@ -54,24 +62,34 @@ bool _usablePassengerLocationLabel(String? value) {
       .hasMatch(label);
 }
 
-const _blue = ExpressColors.blue;
-const _blueDark = ExpressColors.text;
-const _bg = ExpressColors.tile;
-const _muted = ExpressColors.textSoft;
+const _blue = Color(0xFF0B57D0);
+const _blueDark = Color(0xFF073B8C);
+const _bg = Color(0xFFF5F7FB);
+const _muted = Color(0xFF667085);
 
 bool _experienceDark(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark;
 
 Color _experienceSurface(BuildContext context) =>
-    _experienceDark(context) ? ExpressColors.text : Colors.white;
+    _experienceDark(context) ? const Color(0xFF17191D) : Colors.white;
 
 Color _experienceMuted(BuildContext context) =>
-    _experienceDark(context) ? ExpressColors.textFaint : ExpressColors.textSoft;
+    _experienceDark(context) ? const Color(0xFFB7BDC8) : const Color(0xFF475467);
 
 Color _experienceBorder(BuildContext context) =>
     _experienceDark(context)
-        ? ExpressColors.text
-        : ExpressColors.border;
+        ? const Color(0xFF343840)
+        : const Color(0xFFE4E9F0);
+
+bool _voiceCallAvailableForTrip(Object? statusRaw) {
+  final status = statusRaw?.toString() ?? '';
+  return const {
+    'driver_assigned',
+    'driver_arriving',
+    'driver_waiting',
+    'in_progress',
+  }.contains(status);
+}
 
 double? _asDouble(Object? value) {
   if (value is num) return value.toDouble();
@@ -274,7 +292,7 @@ class _ExpressPhoneRequiredGateState
                 color: _blue, size: 46),
               const SizedBox(height: 16),
               const Text('Completa tu teléfono', style: TextStyle(
-                fontSize: 24, fontWeight: FontWeight.w700)),
+                fontSize: 24, fontWeight: FontWeight.w900)),
               const SizedBox(height: 10),
               const Text(
                 'Para seguir usando Express debes registrar un número '
@@ -329,7 +347,7 @@ class _ExpressPhoneRequiredGateState
               ),
               if (error != null) ...[
                 const SizedBox(height: 12),
-                Text(error!, style: const TextStyle(color: ExpressColors.danger)),
+                Text(error!, style: const TextStyle(color: Colors.red)),
               ],
               const SizedBox(height: 16),
               SizedBox(width: double.infinity, child: FilledButton(
@@ -355,8 +373,6 @@ class ConnectedExperience extends StatefulWidget {
   final Map<String, dynamic>? initialPassengerLanding;
   final double? initialPassengerLatitude;
   final double? initialPassengerLongitude;
-  // Elegido «Conductor» en la pantalla inicial: abre el registro de conductor.
-  final bool startAsDriverRequest;
 
   const ConnectedExperience({
     super.key,
@@ -367,7 +383,6 @@ class ConnectedExperience extends StatefulWidget {
     this.initialPassengerLanding,
     this.initialPassengerLatitude,
     this.initialPassengerLongitude,
-    this.startAsDriverRequest = false,
   });
 
   @override
@@ -396,7 +411,6 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
     _listenToAccountMode();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _setupPushNotifications();
-      if (widget.startAsDriverRequest) unawaited(_switchMode('driver'));
       final pending = takePendingExpressPushEvent();
       if (pending != null) {
         unawaited(_handlePushEvent(pending));
@@ -686,55 +700,6 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
     return true;
   }
 
-  /// «Cambiar de modo»: abre la pantalla «¿Cómo quieres usar Express?».
-  /// Reutiliza _switchMode (que ya valida servicio activo y registro).
-  bool _openingModeChooser = false;
-
-  Future<void> _openModeChooser() async {
-    if (_openingModeChooser) return;
-    _openingModeChooser = true;
-    try {
-      await _openModeChooserInner();
-    } finally {
-      _openingModeChooser = false;
-    }
-  }
-
-  Future<void> _openModeChooserInner() async {
-    // ¿Ya es conductor? Falla en abierto: sin dato se muestra «Regístrate».
-    var hasDriverProfile = mode == 'driver';
-    if (!hasDriverProfile) {
-      try {
-        hasDriverProfile = await service
-                .myDriverProfile()
-                .timeout(const Duration(seconds: 8)) !=
-            null;
-      } catch (_) {}
-    }
-    if (!mounted) return;
-    await Navigator.of(context).push(MaterialPageRoute<void>(
-      builder: (routeContext) => ModeChooserPage(
-        currentMode: mode,
-        isDriver: hasDriverProfile,
-        onPassenger: () {
-          Navigator.of(routeContext).pop();
-          if (mode != 'passenger') unawaited(_switchMode('passenger'));
-        },
-        onDriver: () async {
-          if (kIsWeb && !ExpressRuntimeChannel.webDriverModeAllowed) {
-            // Web producción: el modo conductor está bloqueado; va al registro web.
-            await Navigator.of(routeContext).push(MaterialPageRoute<void>(
-              builder: (_) => const ExpressDriverRegistrationWebPortal(),
-            ));
-            return;
-          }
-          Navigator.of(routeContext).pop();
-          if (mode != 'driver') unawaited(_switchMode('driver'));
-        },
-      ),
-    ));
-  }
-
   Future<void> _switchMode(String value) async {
     if (kIsWeb && !ExpressRuntimeChannel.webDriverModeAllowed) {
       if (mode != 'passenger' && mounted) {
@@ -780,10 +745,10 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final brightness = dark ? Brightness.dark : Brightness.light;
-    final surface = dark ? ExpressColors.text : Colors.white;
-    final background = dark ? ExpressColors.text : _bg;
+    final surface = dark ? const Color(0xFF17191D) : Colors.white;
+    final background = dark ? const Color(0xFF0F1115) : _bg;
     final border =
-        dark ? ExpressColors.text : ExpressColors.border;
+        dark ? const Color(0xFF343840) : const Color(0xFFD9E0EA);
     final scheme = ColorScheme.fromSeed(
       seedColor: _blue,
       brightness: brightness,
@@ -810,17 +775,17 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
         thickness: 1,
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: dark ? ExpressColors.text : ExpressColors.tile,
-        selectedColor: dark ? ExpressColors.text : ExpressColors.tile,
-        disabledColor: dark ? ExpressColors.text : ExpressColors.tile,
+        backgroundColor: dark ? const Color(0xFF22252B) : const Color(0xFFF5F7FA),
+        selectedColor: dark ? const Color(0xFF17315E) : const Color(0xFFEAF2FF),
+        disabledColor: dark ? const Color(0xFF1B1D22) : const Color(0xFFF2F4F7),
         side: BorderSide(color: border),
         labelStyle: TextStyle(
-          color: dark ? ExpressColors.tile : ExpressColors.text,
+          color: dark ? const Color(0xFFF5F7FA) : const Color(0xFF101828),
         ),
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: surface,
-        foregroundColor: dark ? Colors.white : ExpressColors.text,
+        foregroundColor: dark ? Colors.white : const Color(0xFF101828),
         surfaceTintColor: surface,
         elevation: 0,
       ),
@@ -831,10 +796,10 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
             color: selected
-                ? (dark ? ExpressDarkColors.blue : _blue)
+                ? (dark ? const Color(0xFF7EB3FF) : _blue)
                 : (dark
-                    ? ExpressColors.textFaint
-                    : ExpressColors.textSoft),
+                    ? const Color(0xFFB7BDC8)
+                    : const Color(0xFF667085)),
             size: 24,
           );
         }),
@@ -842,11 +807,11 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
             color: selected
-                ? (dark ? ExpressColors.border : _blue)
+                ? (dark ? const Color(0xFF9BC3FF) : _blue)
                 : (dark
-                    ? ExpressColors.textFaint
-                    : ExpressColors.textSoft),
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w700,
+                    ? const Color(0xFFB7BDC8)
+                    : const Color(0xFF475467)),
+            fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
             fontSize: 12,
           );
         }),
@@ -855,10 +820,10 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
         filled: true,
         fillColor: surface,
         labelStyle: TextStyle(
-          color: dark ? ExpressColors.textFaint : ExpressColors.textSoft,
+          color: dark ? const Color(0xFFB7BDC8) : const Color(0xFF475467),
         ),
         hintStyle: TextStyle(
-          color: dark ? ExpressColors.textSoft : ExpressColors.textSoft,
+          color: dark ? const Color(0xFF8F98A6) : const Color(0xFF667085),
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
@@ -924,13 +889,13 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
           ? _DriverShell(
               key: ValueKey('driver-push-$_pushEpoch'),
               service: service,
-              onSwitchMode: _openModeChooser,
+              onSwitchMode: () => _switchMode('passenger'),
               onExit: widget.onExit,
             )
           : _CustomerShell(
               key: ValueKey('passenger-push-$_pushEpoch'),
               service: service,
-              onSwitchMode: _openModeChooser,
+              onSwitchMode: () => _switchMode('driver'),
               onExit: widget.onExit,
               initialPassengerState: widget.initialPassengerState,
               initialPassengerLanding: widget.initialPassengerLanding,
@@ -976,14 +941,7 @@ class _CustomerShellState extends State<_CustomerShell> {
   bool passengerFlowActive = false;
   int passengerLandingModuleCount = 0;
   bool passengerTripNavigationLocked = false;
-  String? _selectedHomeModule;
-  String? get selectedHomeModule => _selectedHomeModule;
-  set selectedHomeModule(String? value) {
-    _selectedHomeModule = value;
-    if (value == 'ride' || value == 'delivery') _lastMapModule = value!;
-  }
-
-  String? restoreMarketOrderId;
+  String? selectedHomeModule;
   String? _directEntryAdShownFor;
   bool quickDestinationOnEntry = false;
   Map<String, dynamic>? repeatTripRoute;
@@ -995,44 +953,9 @@ class _CustomerShellState extends State<_CustomerShell> {
   Map<String, dynamic>? passengerLandingZone;
   late Future<Map<String, dynamic>> passengerLandingFuture;
 
-  // Barra de servicios (interruptor por alcance `passenger_service_bar_enabled`).
-  // null = todavía no se sabe: todo se comporta como siempre.
-  bool? serviceBarOn;
-  String marketCategoryKey = 'restaurants';
-  String? serviceBarInitial;
-
-  @override
-  void dispose() {
-    _marketCart.dispose();
-    super.dispose();
-  }
-
-  // Anuncio de entrada: solo la primera vez por servicio en la sesión.
-  final Set<String> _barAdShown = <String>{};
-  // Carrito de restaurante/súper: sobrevive a cambiar de servicio o categoría.
-  final SharedMarketCart _marketCart = SharedMarketCart();
-
   @override
   void initState() {
     super.initState();
-    // Si la configuración ya está en memoria se decide de inmediato, sin
-    // mostrar un instante la portada clásica. Apagado = nada cambia.
-    final cachedConfig = LocalJsonCache.peek('runtime_config_v1')?.value;
-    if (cachedConfig is Map && cachedConfig['settings'] is Map) {
-      serviceBarOn =
-          (cachedConfig['settings'] as Map)['passenger_service_bar_enabled'] ==
-              true;
-    }
-    // Último valor resuelto (sobrevive entre sesiones): evita pintar un
-    // instante el inicio clásico mientras llega la configuración.
-    if (serviceBarOn == null) {
-      final last = LocalJsonCache.peek(_serviceBarLastKey)?.value;
-      if (last is bool) serviceBarOn = last;
-    }
-    final restored = serviceBarOn == null
-        ? _restoreServiceBarLast()
-        : Future<void>.value();
-    unawaited(_loadServiceBarSwitch(restored));
 
     passengerLandingLatitude = widget.initialPassengerLatitude;
     passengerLandingLongitude = widget.initialPassengerLongitude;
@@ -1044,7 +967,7 @@ class _CustomerShellState extends State<_CustomerShell> {
     }
 
     final initial = widget.initialPassengerState;
-    if (passengerActiveDeliveryOrNull(initial?['active_delivery']) != null) {
+    if (initial?['active_delivery'] is Map) {
       selectedHomeModule = 'delivery_tracking';
     } else if (initial?['open_ride'] is Map ||
         initial?['active_trip'] is Map ||
@@ -1053,142 +976,12 @@ class _CustomerShellState extends State<_CustomerShell> {
       selectedHomeModule = 'ride';
     }
 
-    unawaited(_restoreTrackedMarketOrder());
-
     final initialLanding = widget.initialPassengerLanding;
     passengerLandingFuture = initialLanding == null
         ? _loadPassengerLanding()
         : Future<Map<String, dynamic>>.value(
             Map<String, dynamic>.from(initialLanding),
           );
-  }
-
-  static const String _serviceBarLastKey = 'passenger_service_bar_last_v1';
-
-  Future<void> _restoreServiceBarLast() async {
-    try {
-      final cached = await LocalJsonCache.read(_serviceBarLastKey);
-      final value = cached?.value;
-      if (mounted && serviceBarOn == null && value is bool) {
-        setState(() => serviceBarOn = value);
-      }
-    } catch (_) {}
-  }
-
-  Future<void> _loadServiceBarSwitch(Future<void> restored) async {
-    var on = false;
-    var resolved = true;
-    try {
-      final config = await widget.service
-          .runtimeConfig()
-          .timeout(const Duration(seconds: 6));
-      final settings = config['settings'];
-      on = settings is Map &&
-          settings['passenger_service_bar_enabled'] == true;
-    } catch (_) {
-      resolved = false;
-      // Primero termina de leer el valor guardado: sin red y con barra
-      // encendida no se debe caer al inicio clásico.
-      await restored;
-      on = serviceBarOn ?? false;
-    }
-    if (resolved) {
-      unawaited(LocalJsonCache.write(_serviceBarLastKey, on).catchError((_) {}));
-    }
-    if (!mounted || serviceBarOn == on) return;
-    setState(() => serviceBarOn = on);
-  }
-
-  /// Módulos del aterrizaje si la barra de servicios se puede usar (zona con
-  /// cobertura y al menos un servicio que no esté en «Muy pronto»); si no,
-  /// null y se muestra lo de siempre.
-  List<Map<String, dynamic>>? _barModulesOf(
-    Map<String, dynamic>? data,
-    String? zoneKey,
-  ) {
-    if (serviceBarOn != true || data == null) return null;
-    if (data['country_change_declined'] == true ||
-        data['location_unavailable'] == true ||
-        data['inside_coverage'] != true) {
-      return null;
-    }
-    final landing = data['landing'];
-    final raw = landing is Map ? landing['modules'] : null;
-    if (raw is! List) return null;
-    final modules = raw
-        .whereType<Map>()
-        .map((row) => Map<String, dynamic>.from(row))
-        .toList();
-    if (modules.isEmpty) return null;
-    final state =
-        passengerServiceBarState(
-      modules,
-      marketModules: passengerMarketModulesOf(data),
-    );
-    return state.initial == null ? null : modules;
-  }
-
-  String _currentServiceKey() {
-    switch (selectedHomeModule) {
-      case 'market':
-        return marketCategoryKey;
-      case 'delivery':
-      case 'delivery_tracking':
-        return 'delivery';
-      case 'ride':
-        return 'ride';
-      default:
-        return serviceBarInitial ?? 'ride';
-    }
-  }
-
-  void _selectServiceBarKey(String key, String? zoneId, Set<String> soon) {
-    if (passengerTripNavigationLocked) return;
-    if (key == _currentServiceKey()) {
-      if (index != 0) setState(() => index = 0);
-      return;
-    }
-    final adTarget = passengerServiceBarModule(key);
-    setState(() {
-      index = 0;
-      quickDestinationOnEntry = false;
-      passengerFlowActive = false;
-      selectedHomeModule = adTarget;
-      if (adTarget == 'market') marketCategoryKey = key;
-    });
-    if (_barAdShown.add(key)) _showServiceEntryAd(adTarget, zoneId);
-  }
-
-  /// El botón de cuenta abre directamente la pantalla Perfil.
-  void _openProfile() {
-    if (passengerTripNavigationLocked) return;
-    setState(() => index = 3);
-  }
-
-  void _openMyMarketOrders() {
-    if (!mounted || passengerTripNavigationLocked) return;
-    Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => MyMarketOrdersPage(
-          service: widget.service,
-          countryCode: passengerLandingZone?['country_code']?.toString(),
-        ),
-      ),
-    );
-  }
-
-  /// Si el cliente estaba viendo el seguimiento de un pedido de restaurante,
-  /// vuelve a la sección Delivery y reabre ese seguimiento.
-  Future<void> _restoreTrackedMarketOrder() async {
-    final info = await restorableTrackedMarketOrderInfo(widget.service);
-    if (info == null || !mounted || selectedHomeModule != null) return;
-    setState(() {
-      restoreMarketOrderId = info.id;
-      selectedHomeModule = 'market';
-      // Supermercado si el local del pedido es de esa categoría; si no, Restaurante.
-      marketCategoryKey = info.categoryKey == 'markets' ? 'markets' : 'restaurants';
-    });
   }
 
   @override
@@ -1466,7 +1259,7 @@ class _CustomerShellState extends State<_CustomerShell> {
       builder: (dialogContext) => AlertDialog(
         icon: const Icon(
           Icons.location_off_rounded,
-          color: ExpressColors.text,
+          color: Color(0xFFB54708),
           size: 42,
         ),
         title: const Text(
@@ -1529,19 +1322,8 @@ class _CustomerShellState extends State<_CustomerShell> {
           if (mounted) setState(() {});
         });
       }
-      final restoreId = restoreMarketOrderId;
-      restoreMarketOrderId = null;
-      final inBar = serviceBarOn == true;
-      final marketPage = ExpressDeliveryV2Page(
-        key: inBar ? ValueKey('market-$marketCategoryKey') : null,
+      return ExpressDeliveryV2Page(
         service: widget.service,
-        restoreOrderId: restoreId,
-        initialCategoryKey: inBar ? marketCategoryKey : null,
-        embeddedInServiceBar: inBar,
-        sharedCart: inBar ? _marketCart : null,
-        trailingAction: inBar && !passengerTripNavigationLocked
-            ? PassengerAccountButton(onPressed: _openProfile)
-            : null,
         latitude: passengerLandingLatitude,
         longitude: passengerLandingLongitude,
         onOpenRide: () {
@@ -1554,7 +1336,7 @@ class _CustomerShellState extends State<_CustomerShell> {
         },
         onOpenDriver: widget.onSwitchMode,
         // Si Delivery es el único servicio, no hay a dónde volver: sin botón.
-        onOpenServices: serviceBarOn == true || passengerLandingModuleCount <= 1
+        onOpenServices: passengerLandingModuleCount <= 1
             ? null
             : () {
                 if (!mounted) return;
@@ -1565,34 +1347,17 @@ class _CustomerShellState extends State<_CustomerShell> {
                 });
               },
       );
-      if (!inBar) return marketPage;
-      // Con la barra, el mapa del inicio queda montado (fuera de pantalla)
-      // mientras se ve Restaurante/Supermercado: al volver está al instante.
-      return IndexedStack(
-        index: 1,
-        children: [_passengerMapHome(_lastMapModule), marketPage],
-      );
     }
 
-    final mapHome = _passengerMapHome(module);
-    if (serviceBarOn != true) return mapHome;
-    return IndexedStack(
-      index: 0,
-      children: [mapHome, const SizedBox.shrink()],
-    );
-  }
-
-  // Último servicio de mapa (ride/delivery) mostrado; el mapa montado bajo
-  // Restaurante/Supermercado conserva su modo.
-  String _lastMapModule = 'ride';
-
-  Widget _passengerMapHome(String module) {
     final replayTrip = repeatTripRoute;
     repeatTripRoute = null;
     return PassengerMapHome(
-      // Sin el módulo en la llave: cambiar entre Viajes y Envíos conserva el
-      // mapa (el modo se cambia en PassengerMapHome.didUpdateWidget).
-      key: ValueKey('passenger-home-$passengerHomeEpoch'),
+      key: ValueKey(
+        'passenger-home-' +
+            passengerHomeEpoch.toString() +
+            '-' +
+            module,
+      ),
       service: widget.service,
       initialState:
           passengerHomeEpoch == 0 ? widget.initialPassengerState : null,
@@ -1618,11 +1383,6 @@ class _CustomerShellState extends State<_CustomerShell> {
           ? null
           : replayTrip['destination_address']?.toString(),
       initialServiceType: module == 'delivery' ? 'delivery' : 'ride',
-      topRightAction: serviceBarOn == true &&
-              !passengerTripNavigationLocked &&
-              !passengerFlowActive
-          ? PassengerAccountButton(onPressed: _openProfile)
-          : null,
       openDestinationPickerOnStart: quickDestinationOnEntry,
       onDestinationPickerOpened: () {
         if (mounted && quickDestinationOnEntry) {
@@ -1716,22 +1476,12 @@ class _CustomerShellState extends State<_CustomerShell> {
   }
 
   Widget _passengerEntryPage() {
-    // Siempre el mismo FutureBuilder como padre: si con un módulo elegido se
-    // devolviera la página directamente, al pasar de Viajes a Envíos el mapa
-    // cambiaría de padre en el árbol y se recrearía (teselas desde cero).
+    final selected = selectedHomeModule;
+    if (selected != null) return _passengerModulePage(selected);
+
     return FutureBuilder<Map<String, dynamic>>(
       future: passengerLandingFuture,
       builder: (context, snapshot) {
-        final selected = selectedHomeModule;
-        if (selected != null) return _passengerModulePage(selected);
-        // Con la barra encendida (o aún sin saberlo) no se pinta la portada
-        // clásica ni su esqueleto: fondo neutro hasta resolver.
-        if (serviceBarOn != false &&
-            ((snapshot.connectionState == ConnectionState.waiting &&
-                    !snapshot.hasData) ||
-                (serviceBarOn == null && snapshot.hasData))) {
-          return const _PassengerNeutralLoading();
-        }
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
           // Do not briefly open the Trips map while the landing decision is
@@ -1861,28 +1611,6 @@ class _CustomerShellState extends State<_CustomerShell> {
           );
         }
 
-        // Con la barra de servicios no hay portada de selección: se entra al
-        // primer servicio activo y la barra hace de selector.
-        final barZoneKey = zone['id']?.toString();
-        final barModules = _barModulesOf(data, barZoneKey);
-        if (barModules != null) {
-          final initialKey = passengerServiceBarState(
-            barModules,
-            marketModules: passengerMarketModulesOf(data),
-          ).initial!;
-          serviceBarInitial = initialKey;
-          final target = passengerServiceBarModule(initialKey);
-          if (target != 'market') _lastMapModule = target;
-          if (target == 'market') marketCategoryKey = initialKey;
-          if (_directEntryAdShownFor != target) {
-            _directEntryAdShownFor = target;
-            if (_barAdShown.add(initialKey)) {
-              _showServiceEntryAd(target, barZoneKey);
-            }
-          }
-          return _passengerModulePage(target);
-        }
-
         if (choice == PassengerLandingDecision.directService) {
           var target = defaultModule;
           if (!modules.any(
@@ -1977,134 +1705,70 @@ class _CustomerShellState extends State<_CustomerShell> {
           ),
         ),
         onStartTripFromHistory: _startTripFromHistory,
-        onMyMarketOrders: _openMyMarketOrders,
       ),
     ];
 
-    return FutureBuilder<Map<String, dynamic>>(
-      future: passengerLandingFuture,
-      builder: (context, landingSnapshot) {
-        final landingData = landingSnapshot.data;
-        final zoneKey = (landingData?['zone'] is Map
-                ? (landingData!['zone'] as Map)['id']?.toString()
-                : null) ??
-            passengerLandingZone?['id']?.toString();
-        final barModules = _barModulesOf(landingData, zoneKey);
-        final useBar = barModules != null;
-        final barVisible = useBar &&
-            !passengerTripNavigationLocked &&
-            !(index == 0 &&
-                passengerFlowActive &&
-                selectedHomeModule != 'market');
-
-        final barSoon = useBar
-            ? passengerServiceBarState(
-                barModules,
-                marketModules: passengerMarketModulesOf(landingData),
-              ).soon
-            : const <String>{};
-
-        Widget? bottom;
-        if (useBar) {
-          bottom = barVisible
-              ? PassengerServiceBar(
-                  selectedKey: _currentServiceKey(),
-                  soon: barSoon,
-                  onSelect: (key) => _selectServiceBarKey(key, zoneKey, barSoon),
-                )
-              : null;
-        } else if (serviceBarOn == null ||
-            (serviceBarOn == true && landingData == null)) {
-          // Con la barra encendida, o sin saber aún si lo está (valor en
-          // espera), y el aterrizaje sin resolver: sin barra, para no mostrar
-          // la clásica (Inicio / Historial / Pagos / Perfil) un instante.
-          bottom = null;
-        } else {
-          bottom = passengerTripNavigationLocked ||
-                  (index == 0 &&
-                      (passengerFlowActive ||
-                          selectedHomeModule == 'market'))
-              ? null
-              : _classicNavigationBar();
-        }
-
-        return PopScope(
-          canPop: useBar
-              ? (!passengerTripNavigationLocked &&
-                  index == 0 &&
-                  (selectedHomeModule == 'market' || !passengerFlowActive))
-              : (!passengerTripNavigationLocked &&
-                  selectedHomeModule == null &&
-                  index == 0),
-          onPopInvokedWithResult: (didPop, result) {
-            if (didPop || !mounted || passengerTripNavigationLocked) return;
-            setState(() {
-              if (index != 0) {
-                index = 0;
-                return;
-              }
-              if (useBar) {
-                // Con la barra no hay portada: se vuelve al inicio del
-                // servicio actual sin cambiar de servicio.
-                passengerHomeEpoch++;
-                passengerFlowActive = false;
-                return;
-              }
-              selectedHomeModule = null;
-              passengerFlowActive = false;
-            });
-          },
-          child: Scaffold(
-            body: Stack(
-              fit: StackFit.expand,
-              children: [
-                IndexedStack(index: index, children: pages),
-              ],
-            ),
-            bottomNavigationBar: bottom,
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _classicNavigationBar() {
-    return NavigationBar(
-      height: 72,
-      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      selectedIndex: index,
-      onDestinationSelected: (value) {
-        if (passengerTripNavigationLocked) return;
+    return PopScope(
+      canPop: !passengerTripNavigationLocked &&
+          selectedHomeModule == null &&
+          index == 0,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop || !mounted || passengerTripNavigationLocked) return;
         setState(() {
-          if (value == 0 && index == 0) {
-            selectedHomeModule = null;
-            passengerFlowActive = false;
+          if (index != 0) {
+            index = 0;
+            return;
           }
-          index = value;
+          selectedHomeModule = null;
+          passengerFlowActive = false;
         });
       },
-      destinations: const [
-        NavigationDestination(
-          icon: Icon(Icons.home_outlined),
-          selectedIcon: Icon(Icons.home_rounded),
-          label: 'Inicio',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.receipt_long_outlined),
-          selectedIcon: Icon(Icons.receipt_long_rounded),
-          label: 'Historial',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.account_balance_wallet_outlined),
-          selectedIcon: Icon(Icons.account_balance_wallet_rounded),
-          label: 'Pagos',
-        ),
-        NavigationDestination(
-          icon: Icon(Icons.person_outline_rounded),
-          selectedIcon: Icon(Icons.person_rounded),
-          label: 'Perfil',
-        ),
-      ],
+      child: Scaffold(
+        body: IndexedStack(index: index, children: pages),
+        bottomNavigationBar:
+            passengerTripNavigationLocked ||
+                    (index == 0 &&
+                        (passengerFlowActive ||
+                            selectedHomeModule == 'market'))
+                ? null
+                : NavigationBar(
+              height: 72,
+              labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
+              selectedIndex: index,
+              onDestinationSelected: (value) {
+                if (passengerTripNavigationLocked) return;
+                setState(() {
+                  if (value == 0 && index == 0) {
+                    selectedHomeModule = null;
+                    passengerFlowActive = false;
+                  }
+                  index = value;
+                });
+              },
+              destinations: const [
+                NavigationDestination(
+                  icon: Icon(Icons.home_outlined),
+                  selectedIcon: Icon(Icons.home_rounded),
+                  label: 'Inicio',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.receipt_long_outlined),
+                  selectedIcon: Icon(Icons.receipt_long_rounded),
+                  label: 'Historial',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.account_balance_wallet_outlined),
+                  selectedIcon: Icon(Icons.account_balance_wallet_rounded),
+                  label: 'Pagos',
+                ),
+                NavigationDestination(
+                  icon: Icon(Icons.person_outline_rounded),
+                  selectedIcon: Icon(Icons.person_rounded),
+                  label: 'Perfil',
+                ),
+              ],
+            ),
+      ),
     );
   }
 }
@@ -2144,7 +1808,7 @@ class _PassengerCountryChangeNotice extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 19,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -2205,7 +1869,7 @@ class _PassengerLocationRequired extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 19,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -2237,21 +1901,6 @@ class _PassengerLocationRequired extends StatelessWidget {
   }
 }
 
-/// Fondo neutro (color del mapa) mientras se resuelve si va la barra de
-/// servicios; evita el destello del inicio clásico.
-class _PassengerNeutralLoading extends StatelessWidget {
-  const _PassengerNeutralLoading();
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = _experienceDark(context);
-    return ColoredBox(
-      color: dark ? ExpressColors.text : ExpressColors.border,
-      child: const SizedBox.expand(),
-    );
-  }
-}
-
 class _PassengerLandingLoadingPage extends StatelessWidget {
   final String zoneName;
 
@@ -2260,9 +1909,9 @@ class _PassengerLandingLoadingPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = _experienceDark(context);
-    final text = dark ? Colors.white : ExpressColors.text;
+    final text = dark ? Colors.white : const Color(0xFF101828);
     final muted = _experienceMuted(context);
-    final skeleton = dark ? ExpressColors.text : ExpressColors.tile;
+    final skeleton = dark ? const Color(0xFF343A46) : const Color(0xFFD9E1EE);
 
     return SafeArea(
       child: ListView(
@@ -2279,14 +1928,14 @@ class _PassengerLandingLoadingPage extends StatelessWidget {
                   Text('EXPRESS', style: TextStyle(
                     color: text,
                     fontSize: 21,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w900,
                   )),
                   Text(zoneName, maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: muted,
                       fontSize: 12,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w600,
                     )),
                 ],
               ),
@@ -2297,7 +1946,7 @@ class _PassengerLandingLoadingPage extends StatelessWidget {
             color: text,
             fontSize: 28,
             height: 1.08,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w900,
           )),
           const SizedBox(height: 5),
           Text('Estamos preparando Express para tu zona.', style: TextStyle(
@@ -2326,7 +1975,7 @@ class _PassengerLandingLoadingPage extends StatelessWidget {
           Text('Accesos rápidos', style: TextStyle(
             color: text,
             fontSize: 18,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w900,
           )),
           const SizedBox(height: 11),
           Container(
@@ -2390,10 +2039,10 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
     );
   }
 
-  static const _cardIcons = <String, IconData>{
-    'ride': Icons.two_wheeler_rounded,
-    'delivery': Icons.inventory_2_outlined,
-    'market': Icons.shopping_bag_outlined,
+  static const _cardColors = <String, List<Color>>{
+    'ride': [Color(0xFF155DD5), Color(0xFF4BA8FF)],
+    'delivery': [Color(0xFFFFA446), Color(0xFFFFCA79)],
+    'market': [Color(0xFF188665), Color(0xFF61C98E)],
   };
 
   String _moduleName(String key, String defaultName) => switch (key) {
@@ -2405,7 +2054,7 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
 
   Widget _serviceCard(Map<String, dynamic> module, double width) {
     final key = module['module_key']?.toString() ?? 'ride';
-    final cardIcon = _cardIcons[key] ?? _cardIcons['ride']!;
+    final colors = _cardColors[key] ?? _cardColors['ride']!;
     final name = _moduleName(key, module['title']?.toString() ?? 'Express');
     final subtitle = switch (key) {
       'ride' => 'Taxi y mototaxi',
@@ -2415,35 +2064,25 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
     };
     final soon = module['coming_soon'] == true;
     final card = Material(
-      color: ExpressColors.tile,
-      borderRadius: BorderRadius.circular(ExpressRadii.tile),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => widget.onSelect(key),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(cardIcon, color: ExpressColors.blue, size: 32),
-              const SizedBox(height: 24),
-              Text(name, style: TextStyle(
-                fontFamily: ExpressType.family,
-                color: ExpressColors.text,
-                fontSize: 16, fontWeight: FontWeight.w700,
-                decoration: soon ? TextDecoration.lineThrough : null,
-                decorationThickness: 2)),
-              const SizedBox(height: 4),
-              Text(soon ? 'Muy pronto' : subtitle,
-                style: TextStyle(
-                  fontFamily: ExpressType.family,
-                  color: ExpressColors.textSoft, fontSize: 13,
-                  fontWeight: FontWeight.w500)),
-            ],
-          ),
-        ),
-      ),
+      borderRadius: BorderRadius.circular(24), clipBehavior: Clip.antiAlias,
+      child: InkWell(onTap: () => widget.onSelect(key), child: Ink(
+        decoration: BoxDecoration(gradient: LinearGradient(colors: colors)),
+        padding: const EdgeInsets.all(16),
+        child: Column(mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(name, style: TextStyle(color: Colors.white,
+            fontSize: 22, fontWeight: FontWeight.w900,
+            decoration: soon ? TextDecoration.lineThrough : null,
+            decorationThickness: 2)),
+          const SizedBox(height: 4),
+          Text(soon ? 'Muy pronto' : subtitle,
+            style: const TextStyle(color: Colors.white, fontSize: 12,
+              fontWeight: FontWeight.w700)),
+          Align(alignment: Alignment.centerRight,
+            child: ExpressLandingArtwork(kind: key, size: 110)),
+          const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 20),
+        ]),
+      )),
     );
     return SizedBox(width: width, child: soon
         ? Opacity(opacity: 0.55, child: GestureDetector(
@@ -2484,8 +2123,8 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
     required String module,
     required bool dark,
   }) => Material(
-        color: ExpressColors.tile,
-        borderRadius: BorderRadius.circular(ExpressRadii.tile),
+        color: dark ? const Color(0xFF1E2A3D) : Colors.white,
+        borderRadius: BorderRadius.circular(20),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => widget.onQuickDestination(module),
@@ -2493,26 +2132,31 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
             padding: const EdgeInsets.symmetric(
               horizontal: 14, vertical: 15),
             child: Row(children: [
-              Icon(icon, color: ExpressColors.blue, size: 32),
+              Container(
+                width: 48, height: 48,
+                decoration: BoxDecoration(
+                  color: module == 'ride'
+                      ? const Color(0xFFE5F0FF) : const Color(0xFFFFEFDA),
+                  borderRadius: BorderRadius.circular(15),
+                ),
+                child: Icon(icon,
+                    color: module == 'ride'
+                      ? const Color(0xFF1C62BB) : const Color(0xFFDC8531)),
+              ),
               const SizedBox(width: 12),
               Expanded(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: TextStyle(
-                    fontFamily: ExpressType.family,
-                    color: ExpressColors.text,
-                    fontSize: 16, fontWeight: FontWeight.w700,
+                  Text(title, style: const TextStyle(
+                    fontSize: 15, fontWeight: FontWeight.w900,
                   )),
                   const SizedBox(height: 3),
                   Text(subtitle, style: TextStyle(
-                    fontFamily: ExpressType.family,
-                    fontSize: 13, fontWeight: FontWeight.w500,
-                    color: ExpressColors.textSoft,
+                    fontSize: 11, color: _experienceMuted(context),
                   )),
                 ],
               )),
-              const Icon(Icons.arrow_forward_ios_rounded, size: 16,
-                color: ExpressColors.textSoft),
+              const Icon(Icons.arrow_forward_ios_rounded, size: 16),
             ]),
           ),
         ),
@@ -2521,7 +2165,7 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
   @override
   Widget build(BuildContext context) {
     final dark = _experienceDark(context);
-    final text = dark ? Colors.white : ExpressColors.text;
+    final text = dark ? Colors.white : const Color(0xFF101828);
     final muted = _experienceMuted(context);
     final modules = widget.modules;
     return SafeArea(
@@ -2554,7 +2198,7 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
                             Text('EXPRESS', style: TextStyle(
                               color: text,
                               fontSize: 21,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w900,
                             )),
                             Row(children: [
                               Flexible(
@@ -2565,7 +2209,7 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
                                   style: TextStyle(
                                     color: muted,
                                     fontSize: 12,
-                                    fontWeight: FontWeight.w500,
+                                    fontWeight: FontWeight.w600,
                                   ),
                                 ),
                               ),
@@ -2589,7 +2233,7 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
             const SizedBox(height: 22),
             Text(widget.title, style: TextStyle(
               color: text, fontSize: 28,
-              height: 1.08, fontWeight: FontWeight.w700)),
+              height: 1.08, fontWeight: FontWeight.w900)),
             const SizedBox(height: 5),
             Text(widget.subtitle, style: TextStyle(
               color: muted, fontSize: 14, fontWeight: FontWeight.w500)),
@@ -2610,11 +2254,11 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
             }),
             const SizedBox(height: 24),
             Text('Accesos rápidos', style: TextStyle(
-              color: text, fontSize: 18, fontWeight: FontWeight.w700)),
+              color: text, fontSize: 18, fontWeight: FontWeight.w900)),
             const SizedBox(height: 11),
             if (modules.any((m) => m['module_key'] == 'ride'))
               _quickAction(
-                dark: dark, icon: Icons.two_wheeler_rounded,
+                dark: dark, icon: Icons.location_on_rounded,
                 title: '¿A dónde vamos?',
                 subtitle: 'Buscar destino de tu viaje',
                 module: 'ride',
@@ -2624,7 +2268,7 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
               const SizedBox(height: 10),
             if (modules.any((m) => m['module_key'] == 'delivery'))
               _quickAction(
-                dark: dark, icon: Icons.inventory_2_outlined,
+                dark: dark, icon: Icons.inventory_2_rounded,
                 title: 'Enviar un paquete',
                 subtitle: 'Buscar dirección de entrega',
                 module: 'delivery',
@@ -2638,16 +2282,16 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
             if (modules.any((m) => m['module_key'] == 'market')) ...[
               const SizedBox(height: 23),
               Text('Explora cerca de ti', style: TextStyle(
-                color: text, fontSize: 18, fontWeight: FontWeight.w700)),
+                color: text, fontSize: 18, fontWeight: FontWeight.w900)),
               const SizedBox(height: 11),
               ContentSizedHorizontalList(
                 itemCount: 4,
                 itemBuilder: (context, i) {
                   const items = <(String, IconData, Color)>[
-                    ('Restaurantes', Icons.restaurant_rounded, ExpressColors.tile),
-                    ('Supermercados', Icons.shopping_basket_rounded, ExpressColors.tile),
-                    ('Farmacias', Icons.local_pharmacy_rounded, ExpressColors.tile),
-                    ('Tiendas', Icons.storefront_rounded, ExpressColors.tile),
+                    ('Restaurantes', Icons.restaurant_rounded, Color(0xFFFFE2C8)),
+                    ('Supermercados', Icons.shopping_basket_rounded, Color(0xFFDFF5E7)),
+                    ('Farmacias', Icons.local_pharmacy_rounded, Color(0xFFDDEBFF)),
+                    ('Tiendas', Icons.storefront_rounded, Color(0xFFF0E2FF)),
                   ];
                   final item = items[i];
                   return SizedBox(width: 132, child: Material(
@@ -2655,10 +2299,10 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
                     child: InkWell(onTap: () => widget.onSelect('market'),
                       child: Padding(padding: const EdgeInsets.all(12),
                         child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(item.$2, size: 48, color: ExpressColors.text),
+                          Icon(item.$2, size: 48, color: const Color(0xFF274766)),
                           const SizedBox(height: 10),
                           Text(item.$1, textAlign: TextAlign.center,
-                            style: const TextStyle(color: ExpressColors.text, fontWeight: FontWeight.w700)),
+                            style: const TextStyle(color: Color(0xFF1D3351), fontWeight: FontWeight.w900)),
                         ]),
                       ),
                     ),
@@ -2706,7 +2350,7 @@ Future<Map<String, dynamic>?> _chooseSavedAddress(
         children: [
           const Text(
             'Direcciones guardadas',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 10),
           ...rows.map(
@@ -2723,6 +2367,513 @@ Future<Map<String, dynamic>?> _chooseSavedAddress(
       ),
     ),
   );
+}
+
+// Legacy delivery orders can still reopen old offers in History.
+ // New passenger Envíos uses PassengerMapHome and the ride offer pipeline.
+class _ParcelOfferSelectionPage extends StatefulWidget {
+  final ExpressService service;
+  final Map<String,dynamic> delivery;
+  const _ParcelOfferSelectionPage({required this.service,required this.delivery});
+  @override State<_ParcelOfferSelectionPage> createState()=>_ParcelOfferSelectionPageState();
+}
+class _ParcelOfferSelectionPageState extends State<_ParcelOfferSelectionPage> {
+  late Future<List<Map<String,dynamic>>> offers;
+  Timer? timer;
+  bool accepting=false;
+  @override void initState(){
+    super.initState();_refresh();
+    timer=Timer.periodic(const Duration(seconds:4),(_){
+      if(mounted&&!accepting)_refresh();
+    });
+  }
+  void _refresh(){setState(()=>offers=widget.service.myDeliveryDriverOffers(
+    widget.delivery['id'].toString()));}
+  @override void dispose(){timer?.cancel();super.dispose();}
+  Future<void> _accept(Map<String,dynamic> offer) async {
+    if(accepting)return;
+    setState(()=>accepting=true);
+    try{
+      await widget.service.acceptDeliveryDriverOffer(offer['id'].toString());
+      if(mounted)Navigator.pop(context);
+    }catch(e){
+      if(mounted){
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content:Text(friendlyActionError('No se pudo aceptar la oferta', e))));
+        _refresh();
+      }
+    }finally{if(mounted)setState(()=>accepting=false);}
+  }
+  @override Widget build(BuildContext context)=>Scaffold(
+    appBar:AppBar(title:const Text('Ofertas de envío')),
+    body:FutureBuilder<List<Map<String,dynamic>>>(
+      future:offers,builder:(context,snapshot){
+        final items=snapshot.data??const <Map<String,dynamic>>[];
+        return ListView(padding:const EdgeInsets.all(18),children:[
+          const Icon(Icons.radar_rounded,size:40),
+          const SizedBox(height:10),
+          const Text('Buscando conductores autorizados',
+            style:TextStyle(fontSize:19,fontWeight:FontWeight.w900)),
+          const Text('Los conductores enviarán sus propuestas. Elige una para continuar.'),
+          const SizedBox(height:14),
+          if(snapshot.hasError)
+            const Text('No se pudieron consultar las ofertas. Reintentando…')
+          else if(items.isEmpty)
+            const Padding(padding:EdgeInsets.all(18),
+              child:Text('Esperando ofertas de repartidores…')),
+          for(final item in items)
+            Card(child:Padding(padding:const EdgeInsets.all(14),
+              child:Column(crossAxisAlignment:CrossAxisAlignment.stretch,children:[
+                Text(_serviceMoney(item['proposed_fare'],widget.delivery['currency']),
+                  style:const TextStyle(fontSize:23,fontWeight:FontWeight.w900)),
+                Text('Llegada aproximada: '+item['eta_minutes'].toString()+' min'),
+                const SizedBox(height:9),
+                FilledButton(onPressed:accepting?null:()=>_accept(item),
+                  child:const Text('Aceptar esta oferta')),
+              ]))),
+          const SizedBox(height:15),
+          OutlinedButton(onPressed:()=>Navigator.pop(context),
+            child:const Text('Volver a Mis envíos')),
+        ]);
+      },
+    ),
+  );
+}
+
+
+Future<String?> _askCancellationReason(
+  BuildContext context,
+  String serviceName,
+) async {
+  final controller = TextEditingController();
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => AlertDialog(
+      title: Text('Cancelar $serviceName'),
+      content: TextField(
+        controller: controller,
+        maxLines: 3,
+        decoration: const InputDecoration(
+          labelText: 'Motivo (opcional)',
+          hintText: 'Ej. Cambié de planes',
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(dialogContext, false),
+          child: const Text('Volver'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(dialogContext, true),
+          child: const Text('Confirmar cancelación'),
+        ),
+      ],
+    ),
+  );
+  final reason = confirmed == true ? controller.text.trim() : null;
+  controller.dispose();
+  return reason;
+}
+
+class _PaymentsPage extends StatefulWidget {
+  final ExpressService service;
+  final int revision;
+  const _PaymentsPage({required this.service, required this.revision});
+
+  @override
+  State<_PaymentsPage> createState() => _PaymentsPageState();
+}
+
+class _PaymentsPageState extends State<_PaymentsPage> {
+  int refresh = 0;
+
+  Future<_PaymentsBundle> _load() async {
+    final wallet = await widget.service.myWallet();
+    final walletMovements = await widget.service.walletTransactions();
+    final payments = await widget.service.myPayments();
+    return _PaymentsBundle(
+      wallet: wallet,
+      walletMovements: walletMovements,
+      payments: payments,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: FutureBuilder<_PaymentsBundle>(
+        key: ValueKey('${widget.revision}-$refresh'),
+        future: _load(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
+            return ListView(
+              padding: const EdgeInsets.all(18),
+              children: const [
+                _TopBrand(role: 'Pagos'),
+                SizedBox(height: 20),
+                Text(
+                  'Billetera Express',
+                  style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900),
+                ),
+                SizedBox(height: 14),
+                LinearProgressIndicator(),
+                SizedBox(height: 14),
+                _InfoCard(
+                  icon: Icons.account_balance_wallet_outlined,
+                  title: 'Actualizando billetera',
+                  text: 'Estamos sincronizando tu saldo y movimientos.',
+                ),
+              ],
+            );
+          }
+
+          if (snapshot.hasError) {
+            return _ErrorView(
+              error: snapshot.error,
+              onRetry: () => setState(() => refresh++),
+            );
+          }
+
+          final data = snapshot.data ??
+              const _PaymentsBundle(
+                wallet: <String, dynamic>{},
+                walletMovements: <Map<String, dynamic>>[],
+                payments: <Map<String, dynamic>>[],
+              );
+          final balance = data.wallet['balance'] ?? 0;
+          final currency = data.wallet['currency'] ?? 'BOB';
+
+          return RefreshIndicator(
+            onRefresh: () async => setState(() => refresh++),
+            child: ListView(
+              padding: const EdgeInsets.all(18),
+              children: [
+                const _TopBrand(role: 'Pagos'),
+                const SizedBox(height: 20),
+                Container(
+                  padding: const EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF0B1739), _blue],
+                    ),
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x22000000),
+                        blurRadius: 18,
+                        offset: Offset(0, 8),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Row(
+                        children: [
+                          Icon(
+                            Icons.account_balance_wallet_rounded,
+                            color: Colors.white,
+                          ),
+                          SizedBox(width: 8),
+                          Text(
+                            'Billetera Express',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 18),
+                      Text(
+                        '$currency $balance',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 34,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Saldo disponible',
+                        style: TextStyle(color: Color(0xFFDCEAFF)),
+                      ),
+                      const SizedBox(height: 14),
+                      const Text(
+                        'Los pagos hechos con Billetera Express se procesan automáticamente al completar el servicio.',
+                        style: TextStyle(
+                          color: Color(0xFFBFD8FF),
+                          fontSize: 12,
+                          height: 1.4,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 22),
+                const Text(
+                  'Movimientos de billetera',
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 10),
+                if (data.walletMovements.isEmpty)
+                  const _InfoCard(
+                    icon: Icons.receipt_long_outlined,
+                    title: 'Sin movimientos todavía',
+                    text:
+                        'Aquí aparecerán pagos, devoluciones y ganancias de la billetera.',
+                  )
+                else
+                  ...data.walletMovements.map((row) {
+                    final amount = row['amount'];
+                    final positive = amount is num
+                        ? amount >= 0
+                        : !amount.toString().startsWith('-');
+                    return _RecordCard(
+                      icon: positive
+                          ? Icons.add_circle_outline_rounded
+                          : Icons.remove_circle_outline_rounded,
+                      title:
+                          '${positive ? '+' : ''}${row['amount']} ${data.wallet['currency'] ?? 'BOB'}',
+                      subtitle:
+                          '${_walletMovementLabel(row['type']?.toString())} · ${row['status'] ?? ''}',
+                    );
+                  }),
+                const SizedBox(height: 22),
+                const Text(
+                  'Pagos de servicios',
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900),
+                ),
+                const SizedBox(height: 10),
+                if (data.payments.isEmpty)
+                  const _InfoCard(
+                    icon: Icons.payments_outlined,
+                    title: 'Sin pagos registrados',
+                    text: 'Los pagos de tus viajes aparecerán aquí.',
+                  )
+                else
+                  ...data.payments.map(
+                    (row) => _RecordCard(
+                      icon: row['method'] == 'cash'
+                          ? Icons.payments_outlined
+                          : row['method'] == 'wallet'
+                              ? Icons.account_balance_wallet_outlined
+                              : Icons.credit_card_rounded,
+                      title:
+                          '${row['currency'] ?? 'BOB'} ${row['amount']}',
+                      subtitle:
+                          '${_paymentMethodLabel(row['method']?.toString())} · ${row['status']}',
+                    ),
+                  ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  String _walletMovementLabel(String? type) {
+    switch (type) {
+      case 'topup':
+        return 'Recarga';
+      case 'payment':
+        return 'Pago';
+      case 'refund':
+        return 'Devolución';
+      case 'earning':
+        return 'Ganancia';
+      case 'adjustment':
+        return 'Ajuste';
+      default:
+        return type ?? 'Movimiento';
+    }
+  }
+
+  String _paymentMethodLabel(String? method) {
+    switch (method) {
+      case 'cash':
+        return 'Efectivo';
+      case 'wallet':
+        return 'Billetera';
+      case 'card':
+        return 'Tarjeta';
+      default:
+        return method ?? 'Pago';
+    }
+  }
+}
+
+class _PaymentsBundle {
+  final Map<String, dynamic> wallet;
+  final List<Map<String, dynamic>> walletMovements;
+  final List<Map<String, dynamic>> payments;
+
+  const _PaymentsBundle({
+    required this.wallet,
+    required this.walletMovements,
+    required this.payments,
+  });
+}
+
+class _ProfilePage extends StatefulWidget {
+  final ExpressService service;
+  final bool driver;
+  final VoidCallback onSwitchMode;
+  final VoidCallback onExit;
+  const _ProfilePage({required this.service, required this.driver, required this.onSwitchMode, required this.onExit});
+
+  @override
+  State<_ProfilePage> createState() => _ProfilePageState();
+}
+
+class _ProfilePageState extends State<_ProfilePage> {
+  int refresh = 0;
+
+  Future<void> _editProfile(Map<String, dynamic>? user) async {
+    final dial = await expressProfileInitialDial(
+        Supabase.instance.client, user);
+    if (!mounted) return;
+    final result = await showExpressEditProfileDialog(
+      context,
+      initialName: user?['full_name']?.toString() ?? '',
+      initialPhone:
+          expressProfileLocalPhone(user?['phone']?.toString(), dial),
+      initialDial: dial,
+    );
+    if (result == null || !mounted) return;
+    final name = result.name.trim();
+    final phone = expressNormalizeWithDial(result.dial, result.phone);
+
+    if (name.isEmpty || !RegExp(r'^\+?[0-9]{7,15}$').hasMatch(phone)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Ingresa un nombre y teléfono válidos.')),
+      );
+      return;
+    }
+
+    try {
+      final applied = await saveProfileWithPhoneVerification(
+        context,
+        widget.service,
+        fullName: name,
+        phone: phone,
+        currentName: user?['full_name']?.toString(),
+        currentPhone: user?['phone']?.toString(),
+      );
+      if (applied == null || !mounted) return;
+      setState(() => refresh++);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(applied
+            ? 'Perfil actualizado.'
+            : 'Solicitud enviada. Se aplicará cuando la administración la apruebe.')),
+      );
+    } on PhoneAlreadyRegisteredException {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(PhoneAlreadyRegisteredException.message)),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyActionError('No se pudo guardar', e))),
+      );
+    }
+  }
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: FutureBuilder<Map<String, dynamic>?>(
+        key: ValueKey(refresh),
+        future: widget.service.myUser(),
+        builder: (context, snapshot) {
+          final user = snapshot.data;
+          final email = supabase.auth.currentUser?.email ?? '';
+          return ListView(
+            padding: const EdgeInsets.all(18),
+            children: [
+              const _TopBrand(role: 'Perfil'),
+              const SizedBox(height: 20),
+              Container(
+                padding: const EdgeInsets.all(18),
+                decoration: _cardDecoration(context),
+                child: Row(children: [
+                  const CircleAvatar(radius: 28, backgroundColor: _blue, child: Icon(Icons.person_rounded, color: Colors.white)),
+                  const SizedBox(width: 14),
+                  Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text(user?['full_name']?.toString().trim().isNotEmpty == true ? user!['full_name'].toString() : 'Usuario Express', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                    Text(email, style: const TextStyle(color: _muted)),
+                  ])),
+                  IconButton(
+                    tooltip: 'Editar perfil',
+                    onPressed: () => _editProfile(user),
+                    icon: const Icon(Icons.edit_outlined),
+                  ),
+                ]),
+              ),
+              const SizedBox(height: 14),
+              if (widget.driver)
+                DriverPhotoReuploadBanner(service: widget.service),
+              if (widget.driver) const DocumentReviewBanner(),
+              if (!kIsWeb || ExpressRuntimeChannel.webDriverModeAllowed)
+              ListTile(
+                leading: const Icon(Icons.swap_horiz_rounded),
+                title: Text(widget.driver ? 'Cambiar a modo Cliente' : 'Cambiar a modo Conductor'),
+                subtitle: Text(widget.driver ? 'Volver a solicitar servicios' : 'Crear o abrir tu perfil de conductor'),
+                onTap: widget.onSwitchMode,
+              ),
+              if (widget.driver)
+                ListTile(
+                  leading: const Icon(Icons.directions_car_filled_outlined),
+                  title: const Text('Vehículo y documentos'),
+                  subtitle: const Text('Configura el vehículo activo que usa el mapa y el despacho'),
+                  onTap: () async {
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            DriverVehicleDocumentsPage(service: widget.service),
+                      ),
+                    );
+                    if (mounted) setState(() => refresh++);
+                  },
+                ),
+              if (widget.driver)
+                ListTile(
+                  leading: const Icon(Icons.workspace_premium_outlined),
+                  title: const Text('Suscripción'),
+                  subtitle: const Text(
+                    'Plan, tiempo restante, beneficios y pago según tu zona',
+                  ),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const DriverSubscriptionPage(),
+                    ),
+                  ),
+                ),
+              ListTile(
+                leading: const Icon(Icons.location_on_outlined),
+                title: const Text('Mis direcciones'),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SavedAddressesPage(service: widget.service))),
+              ),
+              ListTile(
+                leading: const Icon(Icons.security_outlined),
+                title: const Text('Contactos de confianza'),
+                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => _SafetyPage(service: widget.service))),
+              ),
+              ListTile(
+                leading: const Icon(Icons.logout_rounded),
+                title: const Text('Cerrar sesión'),
+                onTap: widget.onExit,
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
 }
 
 class _DriverShell extends StatefulWidget {
@@ -2749,13 +2900,13 @@ class _DriverShellState extends State<_DriverShell> {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final navActive =
-        dark ? ExpressColors.border : ExpressColors.blue;
+        dark ? const Color(0xFF9CC2FF) : const Color(0xFF0B57D0);
     final navInactive =
-        dark ? ExpressColors.textFaint : ExpressColors.textSoft;
+        dark ? const Color(0xFFB7BDC8) : const Color(0xFF667085);
     final navBackground =
-        dark ? ExpressColors.text : Colors.white;
+        dark ? const Color(0xFF121212) : Colors.white;
     final navIndicator =
-        dark ? ExpressColors.text : ExpressColors.tile;
+        dark ? const Color(0xFF17315E) : const Color(0xFFDDE8FF);
 
     final pages = [
       DriverMapHome(
@@ -2831,8 +2982,8 @@ class _DriverShellState extends State<_DriverShell> {
                     : navInactive,
                 fontSize: 12,
                 fontWeight: states.contains(WidgetState.selected)
-                    ? FontWeight.w700
-                    : FontWeight.w500,
+                    ? FontWeight.w800
+                    : FontWeight.w600,
               ),
             ),
           ),
@@ -3178,7 +3329,7 @@ class _DriverRequestsInboxState extends State<_DriverRequestsInbox>
                         'Solicitudes',
                         style: TextStyle(
                           fontSize: 26,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),
@@ -3190,7 +3341,7 @@ class _DriverRequestsInboxState extends State<_DriverRequestsInbox>
                       ),
                       decoration: BoxDecoration(
                         color: rides.isEmpty
-                            ? ExpressColors.tile
+                            ? const Color(0xFFF2F4F7)
                             : _blue,
                         borderRadius: BorderRadius.circular(99),
                       ),
@@ -3199,7 +3350,7 @@ class _DriverRequestsInboxState extends State<_DriverRequestsInbox>
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: rides.isEmpty ? _muted : Colors.white,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),
@@ -3257,8 +3408,8 @@ class _DriverRequestsInboxState extends State<_DriverRequestsInbox>
                         boxShadow: [
                           BoxShadow(
                             color: _experienceDark(context)
-                                ? ExpressOverlay.blackA1F
-                                : ExpressOverlay.blackA10,
+                                ? const Color(0x66000000)
+                                : const Color(0x10000000),
                             blurRadius: 14,
                             offset: const Offset(0, 5),
                           ),
@@ -3270,7 +3421,7 @@ class _DriverRequestsInboxState extends State<_DriverRequestsInbox>
                           Row(
                             children: [
                               const CircleAvatar(
-                                backgroundColor: ExpressColors.tile,
+                                backgroundColor: Color(0xFFEAF2FF),
                                 child: Icon(
                                   Icons.local_taxi_rounded,
                                   color: _blue,
@@ -3282,7 +3433,7 @@ class _DriverRequestsInboxState extends State<_DriverRequestsInbox>
                                   category,
                                   style: const TextStyle(
                                     fontSize: 16,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w900,
                                   ),
                                 ),
                               ),
@@ -3294,7 +3445,7 @@ class _DriverRequestsInboxState extends State<_DriverRequestsInbox>
                                     style: const TextStyle(
                                       color: _blue,
                                       fontSize: 17,
-                                      fontWeight: FontWeight.w700,
+                                      fontWeight: FontWeight.w900,
                                     ),
                                   ),
                                   Text(
@@ -3302,7 +3453,7 @@ class _DriverRequestsInboxState extends State<_DriverRequestsInbox>
                                     style: const TextStyle(
                                       color: _muted,
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w700,
+                                      fontWeight: FontWeight.w800,
                                     ),
                                   ),
                                 ],
@@ -3350,6 +3501,1008 @@ class _DriverRequestsInboxState extends State<_DriverRequestsInbox>
         },
       ),
     );
+  }
+}
+
+class _DriverHome extends StatefulWidget {
+  final ExpressService service;
+  final int revision;
+  final VoidCallback onChanged;
+  const _DriverHome({required this.service, required this.revision, required this.onChanged});
+
+  @override
+  State<_DriverHome> createState() => _DriverHomeState();
+}
+
+class _DriverHomeState extends State<_DriverHome> {
+  int refresh = 0;
+  bool busy = false;
+  StreamSubscription<Position>? _positionSubscription;
+  bool _locationWriteInFlight = false;
+  Position? _queuedDriverPosition;
+  final locationService = const ExpressLocationService();
+
+  void _startLocationTracking() {
+    if (_positionSubscription != null) return;
+    _positionSubscription = locationService.positionStream(driverBackgroundTracking: true, driverHeartbeat: true).listen(
+      (position) {
+        final allowMocked = ExpressRuntimeChannel.previewMode;
+        if (!locationService.isUsablePosition(
+          position,
+          maxAccuracyMeters: 120,
+          allowMocked: allowMocked,
+        )) {
+          return;
+        }
+        _queuedDriverPosition = position;
+        unawaited(_flushDriverLocation());
+      },
+      onError: (_) {
+        // El stream puede recuperarse por sí solo; no guardamos coordenadas
+        // incorrectas ni datos sensibles en logs.
+      },
+    );
+  }
+
+  Future<void> _flushDriverLocation() async {
+    if (_locationWriteInFlight) return;
+    _locationWriteInFlight = true;
+    try {
+      while (_queuedDriverPosition != null) {
+        final position = _queuedDriverPosition!;
+        _queuedDriverPosition = null;
+        try {
+          final heading = position.heading.isFinite &&
+                  position.heading >= 0 &&
+                  position.heading <= 360
+              ? position.heading
+              : null;
+          await widget.service.updateDriverDetails(
+            latitude: position.latitude,
+            longitude: position.longitude,
+            headingDegrees: heading,
+          );
+        } catch (_) {
+          // Conservamos solo la posición más reciente; el siguiente evento
+          // volverá a intentar sin crear una cola de escrituras al backend.
+        }
+      }
+    } finally {
+      _locationWriteInFlight = false;
+    }
+  }
+
+  Future<void> _stopLocationTracking() async {
+    await _positionSubscription?.cancel();
+    _positionSubscription = null;
+    _queuedDriverPosition = null;
+  }
+
+  @override
+  void dispose() {
+    _positionSubscription?.cancel();
+    super.dispose();
+  }
+
+  Future<_DriverBundle> load() async {
+    final profile = await widget.service.myDriverProfile() ??
+        await widget.service.ensureDriverProfile();
+    List<Map<String, dynamic>> rides = [];
+    List<Map<String, dynamic>> deliveries = [];
+
+    if (profile['approval_status'] == 'approved' &&
+        ['online', 'busy'].contains(profile['online_status'])) {
+      _startLocationTracking();
+
+      final vehicles = await widget.service.myVehicles();
+      final vehicleTypes = vehicles
+          .where((vehicle) => vehicle['is_active'] == true)
+          .map((vehicle) => vehicle['vehicle_type']?.toString())
+          .whereType<String>()
+          .toSet();
+
+      rides = (await widget.service.availableRideRequests())
+          .where((ride) => _rideMatchesVehicle(
+                ride['category']?.toString() ?? 'economy',
+                vehicleTypes,
+              ))
+          .toList();
+      deliveries = const [];
+
+      final latitude = _asDouble(profile['latitude']);
+      final longitude = _asDouble(profile['longitude']);
+      if (latitude != null && longitude != null) {
+        double distanceTo(Map<String, dynamic> row, String latKey, String lngKey) {
+          final lat = _asDouble(row[latKey]);
+          final lng = _asDouble(row[lngKey]);
+          if (lat == null || lng == null) return double.infinity;
+          return locationService.distanceMeters(
+            fromLatitude: latitude,
+            fromLongitude: longitude,
+            toLatitude: lat,
+            toLongitude: lng,
+          );
+        }
+
+        rides.sort(
+          (a, b) => distanceTo(a, 'pickup_latitude', 'pickup_longitude')
+              .compareTo(
+            distanceTo(b, 'pickup_latitude', 'pickup_longitude'),
+          ),
+        );
+        deliveries.sort(
+          (a, b) => distanceTo(a, 'pickup_latitude', 'pickup_longitude')
+              .compareTo(
+            distanceTo(b, 'pickup_latitude', 'pickup_longitude'),
+          ),
+        );
+      }
+    }
+
+    return _DriverBundle(profile, rides, deliveries);
+  }
+
+  bool _rideMatchesVehicle(String category, Set<String> vehicleTypes) {
+    if (vehicleTypes.isEmpty) return true;
+
+    switch (category) {
+      case 'motorcycle':
+        return vehicleTypes.contains('motorcycle');
+      case 'xl':
+        return vehicleTypes.contains('xl');
+      case 'comfort':
+      case 'economy':
+        return vehicleTypes.contains('car') || vehicleTypes.contains('xl');
+      default:
+        return true;
+    }
+  }
+
+  String? _distanceLabel(
+    Map<String, dynamic> profile,
+    Map<String, dynamic> row,
+  ) {
+    final fromLat = _asDouble(profile['latitude']);
+    final fromLng = _asDouble(profile['longitude']);
+    final toLat = _asDouble(row['pickup_latitude']);
+    final toLng = _asDouble(row['pickup_longitude']);
+    if (fromLat == null || fromLng == null || toLat == null || toLng == null) {
+      return null;
+    }
+    final meters = locationService.distanceMeters(
+      fromLatitude: fromLat,
+      fromLongitude: fromLng,
+      toLatitude: toLat,
+      toLongitude: toLng,
+    );
+    if (meters < 1000) return '${meters.round()} m';
+    return '${(meters / 1000).toStringAsFixed(1)} km';
+  }
+
+  Future<void> _showSubscriptionRequired(String serverMessage) async {
+    if (!mounted) return;
+    final lower = serverMessage.toLowerCase();
+    final expired = lower.contains('vencid') ||
+        lower.contains('caduc') || lower.contains('expir');
+    final openPlans = await showDialog<bool>(
+      context: context,
+      barrierDismissible: true,
+      builder: (dialogContext) => Dialog(
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(26),
+        ),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 420),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(24, 26, 24, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  height: 76,
+                  width: 76,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF2D5),
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: const Icon(
+                    Icons.workspace_premium_rounded,
+                    color: Color(0xFFB57916),
+                    size: 40,
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  expired ? 'Tu suscripción ha vencido'
+                      : 'Activa tu suscripción',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                const SizedBox(height: 9),
+                Text(
+                  expired
+                    ? 'Renueva tu plan para volver a conectarte y recibir '
+                      'solicitudes de viaje en esta zona.'
+                    : 'Para conectarte y comenzar a recibir viajes en '
+                      'esta zona necesitas un plan activo.',
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    height: 1.45,
+                    color: Color(0xFF64748B),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF0F6FF),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Row(
+                    children: [
+                      Icon(Icons.lock_clock_outlined,
+                          color: Color(0xFF2563EB)),
+                      SizedBox(width: 9),
+                      Expanded(child: Text(
+                        'Tu cuenta permanece segura y sin conexión hasta '
+                        'que actives un plan válido.',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF334155),
+                        ),
+                      )),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 22),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 15),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(13),
+                      ),
+                    ),
+                    onPressed: () => Navigator.of(dialogContext).pop(true),
+                    icon: const Icon(Icons.arrow_forward_rounded),
+                    label: Text(expired
+                        ? 'Renovar suscripción'
+                        : 'Ver planes y suscribirme'),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                TextButton(
+                  onPressed: () => Navigator.of(dialogContext).pop(false),
+                  child: const Text('Ahora no'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (openPlans == true && mounted) {
+      await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const DriverSubscriptionPage(),
+        ),
+      );
+      if (mounted) setState(() => refresh++);
+    }
+  }
+
+  Future<void> toggleOnline(Map<String, dynamic> profile) async {
+    setState(() => busy = true);
+    try {
+      final online = profile['online_status'] == 'online';
+      if (online) {
+        await widget.service.setDriverOnline(false);
+        await _stopLocationTracking();
+      } else {
+        final accepted = await confirmExpressLocationUse(
+          context,
+          continuousDriverTracking: true,
+        );
+        if (!accepted || !mounted) return;
+
+        final hasBackgroundLocation =
+            await ensureDriverBackgroundLocation(context);
+        if (!hasBackgroundLocation || !mounted) return;
+
+        final position = await locationService.currentPosition(
+          allowCachedFallback: false,
+        );
+        if (!locationService.isUsablePosition(
+          position,
+          maxAccuracyMeters: 180,
+          allowMocked: ExpressRuntimeChannel.previewMode,
+        )) {
+          throw StateError(
+            ExpressRuntimeChannel.previewMode
+                ? 'La señal GPS es demasiado imprecisa. Intenta nuevamente.'
+                : 'No pudimos validar una ubicación GPS precisa. Intenta nuevamente en un lugar con mejor señal.',
+          );
+        }
+        await widget.service.updateDriverDetails(
+          latitude: position.latitude,
+          longitude: position.longitude,
+          headingDegrees: position.heading.isFinite &&
+                  position.heading >= 0 &&
+                  position.heading <= 360
+              ? position.heading
+              : null,
+        );
+        await runWithWhatsAppVerification<void>(
+          context,
+          () => widget.service.setDriverOnline(true),
+        );
+        _startLocationTracking();
+      }
+      if (mounted) setState(() => refresh++);
+    } catch (e) {
+      if (!mounted) return;
+
+      final rawMessage = e is PostgrestException
+          ? e.message.trim()
+          : e.toString().replaceFirst('Exception: ', '').trim();
+
+      final lowerMessage = rawMessage.toLowerCase();
+      final isSubscriptionError =
+          lowerMessage.contains('suscripción') ||
+          lowerMessage.contains('suscripcion');
+      if (isSubscriptionError) {
+        await _showSubscriptionRequired(rawMessage);
+        return;
+      }
+
+      final isCoverageError =
+          lowerMessage.contains('todavía no está disponible') ||
+          lowerMessage.contains('todavia no esta disponible') ||
+          lowerMessage.contains('no coincide con tu zona') ||
+          lowerMessage.contains('activa el gps');
+
+      final title = isSubscriptionError
+          ? 'Suscripción requerida'
+          : isCoverageError
+              ? 'Zona no disponible'
+              : 'No pudimos cambiar tu estado';
+
+      final message = isSubscriptionError
+          ? 'Tu suscripción no está activa. Activa o renueva tu plan para conectarte.'
+          : isCoverageError
+              ? 'Express todavía no está disponible para conductores en tu ubicación actual. Revisa tu zona o vuelve a intentarlo cuando estés dentro de una ciudad activa.'
+              : ExpressRuntimeChannel.previewMode && rawMessage.isNotEmpty
+                  ? rawMessage
+                  : 'Inténtalo nuevamente en unos segundos.';
+
+      final messenger = ScaffoldMessenger.of(context);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            margin: const EdgeInsets.fromLTRB(16, 0, 16, 18),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            duration: const Duration(seconds: 5),
+            content: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  isSubscriptionError
+                      ? Icons.workspace_premium_rounded
+                      : Icons.info_outline_rounded,
+                  color: Colors.white,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 15,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(message),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> offerRide(Map<String, dynamic> ride) async {
+    final fareController = TextEditingController(
+      text: ride['proposed_fare']?.toString() ?? '',
+    );
+    final etaController = TextEditingController(text: '5');
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Enviar oferta'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              '${ride['pickup_address']} → ${ride['destination_address']}',
+              style: const TextStyle(fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 14),
+            TextField(
+              controller: fareController,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(
+                labelText: 'Tu tarifa',
+                prefixIcon: Icon(Icons.payments_outlined),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: etaController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(
+                labelText: 'Llegas en (minutos)',
+                prefixIcon: Icon(Icons.schedule_rounded),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Enviar oferta'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) {
+      fareController.dispose();
+      etaController.dispose();
+      return;
+    }
+
+    final fare = num.tryParse(
+      fareController.text.trim().replaceAll(',', '.'),
+    );
+    final eta = int.tryParse(etaController.text.trim());
+    fareController.dispose();
+    etaController.dispose();
+
+    if (fare == null || fare <= 0 || eta == null || eta <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Ingresa una tarifa y tiempo válidos.'),
+        ),
+      );
+      return;
+    }
+
+    try {
+      await widget.service.createRideOffer(
+        rideRequestId: ride['id'].toString(),
+        fare: fare,
+        etaMinutes: eta,
+          currencyCode: ride['currency']?.toString(),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Oferta enviada al pasajero.')),
+      );
+      setState(() => refresh++);
+    } catch (e) {
+      if (!mounted) return;
+      final debtAction = await showCancellationDebtBlock(
+        context,
+        e,
+        driver: true,
+      );
+      if (debtAction != null) {
+        if (debtAction) {
+          await Navigator.push<void>(
+            context,
+            MaterialPageRoute<void>(
+              builder: (_) => ExpressWalletPage(
+                service: widget.service,
+                driver: true,
+              ),
+            ),
+          );
+        }
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo enviar la oferta.')),
+      );
+    }
+  }
+
+  Future<void> claimDelivery(Map<String, dynamic> delivery) async {
+    try {
+      await widget.service.claimDelivery(delivery['id'].toString());
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Delivery aceptado.')));
+      widget.onChanged();
+      setState(() => refresh++);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyActionError('No se pudo aceptar', e))));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: FutureBuilder<_DriverBundle>(
+        key: ValueKey('${widget.revision}-$refresh'),
+        future: load(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+          if (snapshot.hasError) return _ErrorView(error: snapshot.error, onRetry: () => setState(() => refresh++));
+          final data = snapshot.data!;
+          final profile = data.profile;
+          final approved = profile['approval_status'] == 'approved';
+          final online = profile['online_status'] == 'online';
+          return RefreshIndicator(
+            onRefresh: () async => setState(() => refresh++),
+            child: ListView(
+              padding: const EdgeInsets.all(18),
+              children: [
+                const _TopBrand(role: 'Conductor'),
+                const SizedBox(height: 18),
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(colors: [_blueDark, _blue]),
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Text('Estado: ${profile['approval_status']}', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 18)),
+                    const SizedBox(height: 6),
+                    Text(profile['vehicle_summary']?.toString() ?? 'Completa tus datos de vehículo', style: const TextStyle(color: Color(0xFFDCEAFF))),
+                    const SizedBox(height: 14),
+                    if (approved)
+                      FilledButton.icon(
+                        onPressed: busy ? null : () => toggleOnline(profile),
+                        icon: Icon(online ? Icons.toggle_on_rounded : Icons.toggle_off_rounded),
+                        label: Text(online ? 'Quedar fuera de línea' : 'Ponerme en línea'),
+                        style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: _blueDark),
+                      )
+                    else
+                      const Text('Tu cuenta debe ser aprobada antes de recibir solicitudes.', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                  ]),
+                ),
+                const SizedBox(height: 18),
+                if (!approved)
+                  const _InfoCard(icon: Icons.hourglass_top_rounded, title: 'Aprobación pendiente', text: 'Completa tu perfil para comenzar. Te avisaremos cuando esté listo para recibir solicitudes.')
+                else if (!online)
+                  const _InfoCard(icon: Icons.visibility_off_outlined, title: 'Estás fuera de línea', text: 'Activa tu disponibilidad para recibir viajes.')
+                else ...[
+                  const Text('Viajes disponibles', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+                  const SizedBox(height: 10),
+                  if (data.rides.isEmpty) const Text('No hay viajes nuevos por ahora.', style: TextStyle(color: _muted)),
+                  ...data.rides.map((ride) => _JobCard(
+                        icon: Icons.local_taxi_rounded,
+                        title: '${ride['pickup_address']} → ${ride['destination_address']}',
+                        subtitle:
+                            _serviceMoney(ride['proposed_fare'], ride['currency']) + ' · ${ride['category']}'
+                            '${_distanceLabel(profile, ride) == null ? '' : ' · ${_distanceLabel(profile, ride)}'}',
+                        button: 'Enviar oferta',
+                        onTap: () => offerRide(ride),
+                      )),
+
+                ],
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _DriverServices extends StatefulWidget {
+  final ExpressService service;
+  final int revision;
+  final VoidCallback onChanged;
+  const _DriverServices({required this.service, required this.revision, required this.onChanged});
+
+  @override
+  State<_DriverServices> createState() => _DriverServicesState();
+}
+
+class _DriverServicesState extends State<_DriverServices> {
+  int refresh = 0;
+  late Future<_ActiveBundle> _servicesFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _servicesFuture = load();
+  }
+
+  @override
+  void didUpdateWidget(covariant _DriverServices oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.revision != widget.revision) {
+      _servicesFuture = load();
+    }
+  }
+
+  void _reloadServices() {
+    setState(() {
+      refresh++;
+      _servicesFuture = load();
+    });
+  }
+
+  Future<_ActiveBundle> load() async {
+    final trips = await widget.service.myTrips();
+    final deliveries = await widget.service.myDeliveries();
+    await Future.wait(trips.map((trip) async {
+      if (const {'completed', 'cancelled'}.contains(trip['status'])) return;
+      final ride = trip['ride_requests'];
+      if (ride is Map) {
+        final mutableRide = Map<String, dynamic>.from(ride);
+        await resolveExpressRouteAddressLabels(mutableRide);
+        trip['ride_requests'] = mutableRide;
+      }
+    }));
+    await Future.wait(deliveries.map((delivery) async {
+      if (const {'delivered', 'cancelled'}.contains(delivery['status'])) {
+        return;
+      }
+      await resolveExpressRouteAddressLabels(
+        delivery,
+        destinationAddressKey: 'dropoff_address',
+        destinationLatitudeKey: 'dropoff_latitude',
+        destinationLongitudeKey: 'dropoff_longitude',
+      );
+    }));
+    return _ActiveBundle(trips, deliveries);
+  }
+
+  String? nextTrip(String status) {
+    switch (status) {
+      case 'driver_assigned': return 'driver_waiting';
+      case 'driver_arriving': return 'driver_waiting';
+      case 'driver_waiting': return 'in_progress';
+      case 'in_progress': return 'completed';
+      default: return null;
+    }
+  }
+
+  String? nextDelivery(String status) {
+    switch (status) {
+      case 'accepted': return 'picked_up';
+      case 'picked_up': return 'in_transit';
+      case 'in_transit': return 'delivered';
+      default: return null;
+    }
+  }
+
+  Future<void> advanceTrip(Map<String, dynamic> trip) async {
+    final next = nextTrip(trip['status'].toString());
+    if (next == null) return;
+    try {
+      if (next == 'in_progress') {
+        final controller = TextEditingController();
+        final pin = await showDialog<String>(
+          context: context,
+          barrierDismissible: false,
+          builder: (dialogContext) => AlertDialog(
+            title: const Text('PIN de abordaje'),
+            content: TextField(
+              controller: controller,
+              autofocus: true,
+              maxLength: 4,
+              keyboardType: TextInputType.number,
+              textAlign: TextAlign.center,
+              decoration: const InputDecoration(
+                hintText: '0000',
+                helperText: 'Pide al pasajero su PIN de 4 dígitos.',
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogContext),
+                child: const Text('Cancelar'),
+              ),
+              FilledButton(
+                onPressed: () {
+                  final value = controller.text.trim();
+                  if (value.length == 4 && int.tryParse(value) != null) {
+                    Navigator.pop(dialogContext, value);
+                  }
+                },
+                child: const Text('Iniciar viaje'),
+              ),
+            ],
+          ),
+        );
+        controller.dispose();
+        if (pin == null || !mounted) return;
+        await widget.service.startTripWithPin(
+          tripId: trip['id'].toString(),
+          pin: pin,
+        );
+      } else {
+        await widget.service.advanceTrip(trip['id'].toString(), next);
+      }
+      if (mounted) _reloadServices();
+      widget.onChanged();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyActionError('No se pudo avanzar el viaje', e))),
+      );
+    }
+  }
+
+  Future<void> advanceDelivery(Map<String, dynamic> delivery) async {
+    final next = nextDelivery(delivery['status'].toString());
+    if (next == null) return;
+    try {
+      await widget.service.advanceDelivery(delivery['id'].toString(), next);
+      if (mounted) _reloadServices();
+      widget.onChanged();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(friendlyActionError('No se pudo avanzar el delivery', e))));
+    }
+  }
+
+  Future<void> cancelTrip(Map<String, dynamic> trip) async {
+    final reason = await _askCancellationReason(context, 'viaje');
+    if (reason == null || !mounted) return;
+    final tripId = trip['id'].toString();
+    final confirmedFee = await confirmTripCancellationFee(
+      context,
+      widget.service,
+      tripId,
+    );
+    if (confirmedFee == null || !mounted) return;
+    try {
+      await widget.service.cancelTrip(
+        tripId,
+        reason: reason.isEmpty ? null : reason,
+        confirmedFee: confirmedFee,
+      );
+      if (mounted) _reloadServices();
+      widget.onChanged();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyActionError('No se pudo cancelar el viaje', e))),
+      );
+    }
+  }
+
+  Future<void> cancelDelivery(Map<String, dynamic> delivery) async {
+    final reason = await _askCancellationReason(context, 'delivery');
+    if (reason == null || !mounted) return;
+    try {
+      await widget.service.cancelDelivery(
+        delivery['id'].toString(),
+        reason: reason.isEmpty ? null : reason,
+      );
+      if (mounted) _reloadServices();
+      widget.onChanged();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyActionError('No se pudo cancelar el delivery', e))),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: FutureBuilder<_ActiveBundle>(
+        future: _servicesFuture,
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting &&
+              !snapshot.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snapshot.hasError) {
+            return _ErrorView(error: snapshot.error, onRetry: _reloadServices);
+          }
+          final data = snapshot.data!;
+          return RefreshIndicator(
+            onRefresh: () async => _reloadServices(),
+            child: ListView(
+              padding: const EdgeInsets.all(18),
+              children: [
+                const _TopBrand(role: 'Servicios'),
+                const SizedBox(height: 20),
+                const Text('Servicios asignados', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w900)),
+                const SizedBox(height: 14),
+                ...data.trips.map((trip) {
+                  final ride = trip['ride_requests'];
+                  final rideMap = ride is Map
+                      ? Map<String, dynamic>.from(ride)
+                      : <String, dynamic>{};
+                  final route = ride is Map
+                      ? '${isExpressPlaceholderAddress(ride['pickup_address']) ? 'Resolviendo ubicación…' : ride['pickup_address']} → ${isExpressPlaceholderAddress(ride['destination_address']) ? 'Resolviendo ubicación…' : ride['destination_address']}'
+                      : 'Viaje';
+                  final next = nextTrip(trip['status'].toString());
+                  return _RecordCard(
+                    icon: Icons.local_taxi_rounded,
+                    title: route,
+                    subtitle: 'Viaje · ${trip['status']} · ' + _serviceMoney(trip['final_fare'], rideMap['currency']),
+                    action: next == null
+                        ? null
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (_voiceCallAvailableForTrip(trip['status']))
+                                IconButton(
+                                  tooltip: 'Llamar al pasajero',
+                                  onPressed: () =>
+                                      rideMap['service_mode'] == 'parcel'
+                                          ? ExpressPrivateVoiceCall.instance
+                                              .chooseParcelCallTarget(
+                                                context: context,
+                                                service: widget.service,
+                                                trip: trip,
+                                              )
+                                          : ExpressPrivateVoiceCall.instance
+                                              .startTripCall(
+                                                context: context,
+                                                service: widget.service,
+                                                trip: trip,
+                                              ),
+                                  icon: const Icon(Icons.call_rounded),
+                                ),
+                              IconButton(
+                                tooltip: 'Ver mapa',
+                                onPressed: () {
+                                  final rideMap = ride is Map
+                                      ? Map<String, dynamic>.from(ride)
+                                      : <String, dynamic>{};
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) => ServiceTrackingPage(
+                                        title: 'Ruta del viaje',
+                                        status: trip['status']?.toString() ?? '',
+                                        driverId: widget.service.userId,
+                                        pickupLatitude:
+                                            _asDouble(rideMap['pickup_latitude']),
+                                        pickupLongitude:
+                                            _asDouble(rideMap['pickup_longitude']),
+                                        destinationLatitude:
+                                            _asDouble(rideMap['destination_latitude']),
+                                        destinationLongitude:
+                                            _asDouble(rideMap['destination_longitude']),
+                                      ),
+                                    ),
+                                  );
+                                },
+                                icon: const Icon(Icons.map_outlined),
+                              ),
+                              FilledButton(
+                                onPressed: () => advanceTrip(trip),
+                                child: Text(_tripAction(next)),
+                              ),
+                              if (['driver_assigned', 'driver_arriving', 'driver_waiting']
+                                  .contains(trip['status']))
+                                IconButton(
+                                  tooltip: 'Cancelar viaje',
+                                  onPressed: () => cancelTrip(trip),
+                                  icon: const Icon(Icons.close_rounded),
+                                ),
+                            ],
+                          ),
+                  );
+                }),
+                ...data.deliveries.where((d) => d['courier_id'] == widget.service.userId).map((delivery) {
+                  final next = nextDelivery(delivery['status'].toString());
+                  return _RecordCard(
+                    icon: Icons.local_shipping_rounded,
+                    title: '${delivery['pickup_address']} → ${delivery['dropoff_address']}',
+                    subtitle: 'Delivery · ' +
+                        (delivery['status']?.toString() ?? '') +
+                        ' · ' +
+                        _serviceMoney(
+                          delivery['proposed_fare'],
+                          delivery['currency'],
+                        ),
+                    action: next == null
+                        ? null
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: 'Ver mapa',
+                                onPressed: () => Navigator.push(
+                                  context,
+                                  MaterialPageRoute(
+                                    builder: (_) => ServiceTrackingPage(
+                                      title: 'Ruta del delivery',
+                                      status: delivery['status']?.toString() ?? '',
+                                      driverId: widget.service.userId,
+                                      pickupLatitude:
+                                          _asDouble(delivery['pickup_latitude']),
+                                      pickupLongitude:
+                                          _asDouble(delivery['pickup_longitude']),
+                                      destinationLatitude:
+                                          _asDouble(delivery['dropoff_latitude']),
+                                      destinationLongitude:
+                                          _asDouble(delivery['dropoff_longitude']),
+                                    ),
+                                  ),
+                                ),
+                                icon: const Icon(Icons.map_outlined),
+                              ),
+                              FilledButton(
+                                onPressed: () => advanceDelivery(delivery),
+                                child: Text(_deliveryAction(next)),
+                              ),
+                              if (delivery['status'] == 'accepted')
+                                IconButton(
+                                  tooltip: 'Cancelar delivery',
+                                  onPressed: () => cancelDelivery(delivery),
+                                  icon: const Icon(Icons.close_rounded),
+                                ),
+                            ],
+                          ),
+                  );
+                }),
+                if (data.trips.isEmpty && data.deliveries.where((d) => d['courier_id'] == widget.service.userId).isEmpty)
+                  const _InfoCard(icon: Icons.route_outlined, title: 'Sin servicios asignados', text: 'Los viajes elegidos por pasajeros y los delivery aceptados aparecerán aquí.'),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+  }
+
+  String _tripAction(String status) {
+    switch (status) {
+      case 'driver_arriving': return 'Llegué';
+      case 'driver_waiting': return 'Llegué';
+      case 'in_progress': return 'Iniciar viaje';
+      case 'completed': return 'Completar';
+      default: return status;
+    }
+  }
+
+  String _deliveryAction(String status) {
+    switch (status) {
+      case 'picked_up': return 'Recogido';
+      case 'in_transit': return 'En camino';
+      case 'delivered': return 'Entregado';
+      default: return status;
+    }
   }
 }
 
@@ -3518,7 +4671,7 @@ class _DriverEarningsState extends State<_DriverEarnings> {
                   'Tus ganancias',
                   style: TextStyle(
                     fontSize: 27,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -3553,7 +4706,9 @@ class _DriverEarningsState extends State<_DriverEarnings> {
                 Container(
                   padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
-                    color: ExpressColors.blue,
+                    gradient: const LinearGradient(
+                      colors: [_blueDark, _blue],
+                    ),
                     borderRadius: BorderRadius.circular(24),
                   ),
                   child: Column(
@@ -3561,7 +4716,7 @@ class _DriverEarningsState extends State<_DriverEarnings> {
                     children: [
                       const Text(
                         'Ganancia registrada',
-                        style: TextStyle(color: ExpressColors.tile),
+                        style: TextStyle(color: Color(0xFFDCEAFF)),
                       ),
                       const SizedBox(height: 4),
                       if (totalEntries.isEmpty) ...[
@@ -3570,7 +4725,7 @@ class _DriverEarningsState extends State<_DriverEarnings> {
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 38,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -3596,7 +4751,7 @@ class _DriverEarningsState extends State<_DriverEarnings> {
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 38,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w900,
                                   ),
                                 ),
                                 Text(
@@ -3651,7 +4806,7 @@ class _DriverEarningsState extends State<_DriverEarnings> {
                     'Detalle',
                     style: TextStyle(
                       fontSize: 18,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -3715,13 +4870,13 @@ class _EarningsPeriodChip extends StatelessWidget {
         selected: selected,
         onSelected: (_) => onTap(),
         label: Text(label),
-        selectedColor: ExpressColors.tile,
+        selectedColor: const Color(0xFFEAF2FF),
         side: BorderSide(
-          color: selected ? _blue : ExpressColors.border,
+          color: selected ? _blue : const Color(0xFFE4E7EC),
         ),
         labelStyle: TextStyle(
           color: selected ? _blue : _muted,
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w700,
+          fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
         ),
       ),
     );
@@ -3760,7 +4915,7 @@ class _EarningMetric extends StatelessWidget {
             ),
             style: const TextStyle(
               fontSize: 19,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w900,
             ),
           ),
           Text(
@@ -3843,7 +4998,7 @@ class _SafetyPageState extends State<_SafetyPage> {
         return ListView(
           padding: const EdgeInsets.all(18),
           children: [
-            Row(children: [const Expanded(child: Text('Contactos de confianza', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700))), IconButton(onPressed: addContact, icon: const Icon(Icons.person_add_alt_1_rounded))]),
+            Row(children: [const Expanded(child: Text('Contactos de confianza', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900))), IconButton(onPressed: addContact, icon: const Icon(Icons.person_add_alt_1_rounded))]),
             if (snapshot.connectionState == ConnectionState.waiting) const Center(child: CircularProgressIndicator()),
             if (rows.isEmpty && snapshot.connectionState != ConnectionState.waiting) const Text('Todavía no tienes contactos guardados.'),
             ...rows.map((row) => ListTile(leading: const Icon(Icons.contact_phone_outlined), title: Text(row['name'].toString()), subtitle: Text(row['phone'].toString()))),
@@ -3852,6 +5007,19 @@ class _SafetyPageState extends State<_SafetyPage> {
       },
     ),
   );
+}
+
+class _DriverBundle {
+  final Map<String, dynamic> profile;
+  final List<Map<String, dynamic>> rides;
+  final List<Map<String, dynamic>> deliveries;
+  _DriverBundle(this.profile, this.rides, this.deliveries);
+}
+
+class _ActiveBundle {
+  final List<Map<String, dynamic>> trips;
+  final List<Map<String, dynamic>> deliveries;
+  _ActiveBundle(this.trips, this.deliveries);
 }
 
 class _EarningsBundle {
@@ -3882,7 +5050,7 @@ class _TopBrand extends StatelessWidget {
     Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('EXPRESS', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700)),
+        const Text('EXPRESS', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
         Text('Viajes', style: TextStyle(color: _experienceMuted(context), fontSize: 11)),
       ],
     ),
@@ -3891,16 +5059,16 @@ class _TopBrand extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: _experienceDark(context)
-            ? ExpressColors.text
-            : ExpressColors.tile,
+            ? const Color(0xFF17315E)
+            : const Color(0xFFEAF2FF),
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         role,
         style: TextStyle(
-          color: _experienceDark(context) ? ExpressColors.border : _blue,
+          color: _experienceDark(context) ? const Color(0xFF9BC3FF) : _blue,
           fontSize: 11,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w800,
         ),
       ),
     ),
@@ -3925,7 +5093,7 @@ class _InfoCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
               const SizedBox(height: 3),
               Text(text, style: TextStyle(color: _experienceMuted(context))),
             ],
@@ -3963,8 +5131,8 @@ class _RecordCard extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     backgroundColor: _experienceDark(context)
-                        ? ExpressColors.text
-                        : ExpressColors.tile,
+                        ? const Color(0xFF17315E)
+                        : const Color(0xFFEAF2FF),
                     child: Icon(icon, color: _blue),
                   ),
                   const SizedBox(width: 12),
@@ -3975,7 +5143,7 @@ class _RecordCard extends StatelessWidget {
                         Text(
                           title,
                           style: const TextStyle(
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         const SizedBox(height: 3),
@@ -3999,6 +5167,17 @@ class _RecordCard extends StatelessWidget {
           ),
         ),
       );
+}
+
+class _JobCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String button;
+  final VoidCallback onTap;
+  const _JobCard({required this.icon, required this.title, required this.subtitle, required this.button, required this.onTap});
+  @override
+  Widget build(BuildContext context) => _RecordCard(icon: icon, title: title, subtitle: subtitle, action: FilledButton(onPressed: onTap, child: Text(button)));
 }
 
 class _ErrorView extends StatelessWidget {
@@ -4039,8 +5218,8 @@ BoxDecoration _cardDecoration(BuildContext context) => BoxDecoration(
   boxShadow: [
     BoxShadow(
       color: _experienceDark(context)
-          ? ExpressOverlay.blackA1F
-          : ExpressOverlay.blackA0D,
+          ? const Color(0x66000000)
+          : const Color(0x0D000000),
       blurRadius: 18,
       offset: const Offset(0, 7),
     ),

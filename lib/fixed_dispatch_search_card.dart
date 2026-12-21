@@ -7,7 +7,6 @@ import 'queued_trip_ui.dart';
 import 'vehicle_color_badge.dart';
 import 'services/express_service.dart';
 
-import 'design/express_tokens.dart';
 /// Texto de la cuenta regresiva `00:15`.
 String fixedDispatchClock(int seconds) {
   final s = seconds < 0 ? 0 : seconds;
@@ -219,8 +218,8 @@ class _FixedDispatchSearchCardState extends State<FixedDispatchSearchCard> {
     final scheme = Theme.of(context).colorScheme;
     final muted = scheme.onSurface.withValues(alpha: .62);
     final amber = Theme.of(context).brightness == Brightness.dark
-        ? ExpressColors.blue
-        : ExpressColors.text;
+        ? const Color(0xFFF79009)
+        : const Color(0xFFB54708);
     final colorText = (shown['vehicle_color'] ?? '').toString().trim();
     final plate = (shown['vehicle_plate'] ?? '').toString().trim();
     final kind = shown['vehicle_type']?.toString() == 'car' ||
@@ -232,7 +231,7 @@ class _FixedDispatchSearchCardState extends State<FixedDispatchSearchCard> {
       if (plate.isNotEmpty) plate.toUpperCase(),
     ].join(' · ');
     final dotColor =
-        expressVehicleColorFromText(colorText) ?? ExpressColors.textFaint;
+        expressVehicleColorFromText(colorText) ?? const Color(0xFF98A2B3);
     final clockSeconds = _windowEnd != null ? _windowLeft : _secondsLeft;
 
     return Column(
@@ -242,7 +241,7 @@ class _FixedDispatchSearchCardState extends State<FixedDispatchSearchCard> {
         Text(title,
             style: TextStyle(
                 fontSize: 14,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
                 color: showLost ? amber : muted)),
         const SizedBox(height: 12),
         Opacity(
@@ -269,18 +268,18 @@ class _FixedDispatchSearchCardState extends State<FixedDispatchSearchCard> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
-                                fontSize: 16, fontWeight: FontWeight.w700),
+                                fontSize: 16, fontWeight: FontWeight.w800),
                           ),
                         ),
                         if (shown['rating'] != null) ...[
                           const SizedBox(width: 8),
                           const Icon(Icons.star_rounded,
-                              size: 16, color: ExpressColors.blue),
+                              size: 16, color: Color(0xFFFDB022)),
                           const SizedBox(width: 2),
                           Text((shown['rating'] as num).toStringAsFixed(2),
                               style: TextStyle(
                                   fontSize: 14,
-                                  fontWeight: FontWeight.w500,
+                                  fontWeight: FontWeight.w600,
                                   color: muted)),
                         ],
                       ],
@@ -315,7 +314,7 @@ class _FixedDispatchSearchCardState extends State<FixedDispatchSearchCard> {
                   child: Text(fixedDispatchClock(clockSeconds),
                       key: const ValueKey('fixed-window-clock'),
                       style: const TextStyle(
-                          fontSize: 26, fontWeight: FontWeight.w700)),
+                          fontSize: 26, fontWeight: FontWeight.w800)),
                 ),
             ],
           ),
@@ -345,7 +344,7 @@ class _FixedDispatchSearchCardState extends State<FixedDispatchSearchCard> {
             child: const Padding(
               padding: EdgeInsets.fromLTRB(8, 10, 2, 4),
               child: Text('Cancelar viaje',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800)),
             ),
           ),
         ),
@@ -419,7 +418,7 @@ class _FixedDispatchSearchCardState extends State<FixedDispatchSearchCard> {
             Expanded(
               child: Text(title,
                   style: const TextStyle(
-                      fontSize: 17, fontWeight: FontWeight.w700)),
+                      fontSize: 17, fontWeight: FontWeight.w900)),
             ),
             // El reloj de arriba es siempre el de los 3 minutos de búsqueda,
             // aunque cada conductor solo tenga unos segundos para responder.
@@ -427,11 +426,11 @@ class _FixedDispatchSearchCardState extends State<FixedDispatchSearchCard> {
               Text(fixedDispatchClock(_windowLeft),
                   key: const ValueKey('fixed-window-clock'),
                   style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w700))
+                      fontSize: 15, fontWeight: FontWeight.w800))
             else if (current != null)
               Text(fixedDispatchClock(_secondsLeft),
                   style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w700)),
+                      fontSize: 15, fontWeight: FontWeight.w800)),
           ],
         ),
         const SizedBox(height: 2),
@@ -456,7 +455,7 @@ class _FixedDispatchSearchCardState extends State<FixedDispatchSearchCard> {
                       '${shown['full_name'] ?? 'Conductor'}'
                       '${shown['rating'] != null ? '  ★ ${(shown['rating'] as num).toStringAsFixed(2)}' : ''}',
                       style: const TextStyle(
-                          fontSize: 15, fontWeight: FontWeight.w700),
+                          fontSize: 15, fontWeight: FontWeight.w800),
                     ),
                     if ((shown['vehicle_summary'] ?? '').toString().isNotEmpty)
                       Text(shown['vehicle_summary'].toString(),

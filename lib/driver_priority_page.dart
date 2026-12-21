@@ -4,7 +4,6 @@ import 'core/runtime_channel.dart';
 
 import 'services/express_service.dart';
 
-import 'design/express_tokens.dart';
 class DriverPriorityPage extends StatefulWidget {
   final ExpressService service;
 
@@ -18,11 +17,11 @@ class DriverPriorityPage extends StatefulWidget {
 }
 
 class _DriverPriorityPageState extends State<DriverPriorityPage> {
-  static const _green = ExpressColors.ok;
-  static const _orange = ExpressColors.blue;
-  static const _red = ExpressColors.danger;
-  static const _ink = ExpressColors.text;
-  static const _muted = ExpressColors.textSoft;
+  static const _green = Color(0xFF16A34A);
+  static const _orange = Color(0xFFF59E0B);
+  static const _red = Color(0xFFDC2626);
+  static const _ink = Color(0xFF101828);
+  static const _muted = Color(0xFF667085);
 
   late Future<Map<String, dynamic>> future;
 
@@ -101,7 +100,7 @@ class _DriverPriorityPageState extends State<DriverPriorityPage> {
                 style: const TextStyle(
                   color: _ink,
                   fontSize: 13,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
@@ -110,7 +109,7 @@ class _DriverPriorityPageState extends State<DriverPriorityPage> {
               style: TextStyle(
                 color: color,
                 fontSize: 12,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w900,
               ),
             ),
           ],
@@ -121,7 +120,7 @@ class _DriverPriorityPageState extends State<DriverPriorityPage> {
           child: LinearProgressIndicator(
             value: normalized / 100,
             minHeight: 8,
-            backgroundColor: ExpressColors.tile,
+            backgroundColor: const Color(0xFFF2F4F7),
             valueColor: AlwaysStoppedAnimation<Color>(color),
           ),
         ),
@@ -132,11 +131,11 @@ class _DriverPriorityPageState extends State<DriverPriorityPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ExpressColors.tile,
+      backgroundColor: const Color(0xFFF7F8FA),
       appBar: AppBar(
         title: const Text(
           'Mi prioridad',
-          style: TextStyle(fontWeight: FontWeight.w700),
+          style: TextStyle(fontWeight: FontWeight.w900),
         ),
         actions: [
           IconButton(
@@ -197,7 +196,7 @@ class _DriverPriorityPageState extends State<DriverPriorityPage> {
                     borderRadius: BorderRadius.circular(22),
                     boxShadow: const [
                       BoxShadow(
-                        color: ExpressOverlay.blackA12,
+                        color: Color(0x12000000),
                         blurRadius: 18,
                         offset: Offset(0, 6),
                       ),
@@ -213,7 +212,7 @@ class _DriverPriorityPageState extends State<DriverPriorityPage> {
                               style: TextStyle(
                                 color: _muted,
                                 fontSize: 14,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                           ),
@@ -224,8 +223,8 @@ class _DriverPriorityPageState extends State<DriverPriorityPage> {
                             ),
                             decoration: BoxDecoration(
                               color: enabled
-                                  ? ExpressColors.tile
-                                  : ExpressColors.tile,
+                                  ? const Color(0xFFE8F8EF)
+                                  : const Color(0xFFF2F4F7),
                               borderRadius: BorderRadius.circular(99),
                             ),
                             child: Text(
@@ -233,7 +232,7 @@ class _DriverPriorityPageState extends State<DriverPriorityPage> {
                               style: TextStyle(
                                 color: enabled ? _green : _muted,
                                 fontSize: 10,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w900,
                               ),
                             ),
                           ),
@@ -245,7 +244,7 @@ class _DriverPriorityPageState extends State<DriverPriorityPage> {
                         style: TextStyle(
                           color: levelColor,
                           fontSize: 36,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                       Text(
@@ -271,16 +270,16 @@ class _DriverPriorityPageState extends State<DriverPriorityPage> {
                           width: double.infinity,
                           padding: const EdgeInsets.all(11),
                           decoration: BoxDecoration(
-                            color: ExpressColors.tile,
+                            color: const Color(0xFFFFF7E8),
                             borderRadius: BorderRadius.circular(14),
                           ),
                           child: const Text(
                             'El ranking está visible, pero el filtro de despacho todavía está desactivado para este canal.',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: ExpressColors.text,
+                              color: Color(0xFF9A6700),
                               fontSize: 11,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
@@ -347,7 +346,7 @@ class _DriverPriorityPageState extends State<DriverPriorityPage> {
                 Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: ExpressColors.tile,
+                    color: const Color(0xFFEAF2FF),
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: const Row(
@@ -355,7 +354,7 @@ class _DriverPriorityPageState extends State<DriverPriorityPage> {
                     children: [
                       Icon(
                         Icons.privacy_tip_outlined,
-                        color: ExpressColors.blue,
+                        color: Color(0xFF1769E0),
                       ),
                       SizedBox(width: 10),
                       Expanded(
@@ -402,20 +401,20 @@ class _StatCard extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Icon(icon, color: ExpressColors.blue),
+          Icon(icon, color: const Color(0xFF1769E0)),
           const SizedBox(height: 8),
           Text(
             value,
             style: const TextStyle(
-              color: ExpressColors.text,
+              color: Color(0xFF101828),
               fontSize: 25,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w900,
             ),
           ),
           Text(
             label,
             style: const TextStyle(
-              color: ExpressColors.textSoft,
+              color: Color(0xFF667085),
               fontSize: 12,
             ),
           ),

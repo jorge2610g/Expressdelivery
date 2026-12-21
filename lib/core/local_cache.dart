@@ -21,9 +21,6 @@ class LocalJsonCache {
 
   static final Map<String, CachedJsonValue> _memory = <String, CachedJsonValue>{};
 
-  /// Lectura síncrona solo de la memoria (null si aún no se leyó del disco).
-  static CachedJsonValue? peek(String key) => _memory[key];
-
   static Future<CachedJsonValue?> read(String key) async {
     final memory = _memory[key];
     if (memory != null) return memory;

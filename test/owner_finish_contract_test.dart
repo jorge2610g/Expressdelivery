@@ -19,10 +19,8 @@ void main() {
   });
 
   test('the three search-expired options exist and cancel before dropping', () {
-    expect(home, contains("'¿Seguimos buscando?'"));
-    expect(home, contains("'Cancelar búsqueda'"));
-    // A los 30 s sin respuesta se cancela aunque el panel no esté a la vista.
-    expect(home, contains("() => prompt.onChoice(const _SearchRenewalChoice('cancel')),"));
+    expect(home, contains("title: '¿Seguimos buscando?'"));
+    expect(home, contains("Navigator.pop(context, 'cancel');"));
     expect(home, contains('await _searchAgainFor('));
   });
 

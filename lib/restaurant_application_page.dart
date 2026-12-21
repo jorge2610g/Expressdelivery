@@ -12,11 +12,10 @@ import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'map_provider.dart';
 
-import 'design/express_tokens.dart';
-const _ink = ExpressColors.text;
-const _blue = ExpressColors.textSoft;
-const _muted = ExpressColors.textSoft;
-const _line = ExpressColors.border;
+const _ink = Color(0xFF202432);
+const _blue = Color(0xFF536C9D);
+const _muted = Color(0xFF697181);
+const _line = Color(0xFFE4E6ED);
 
 class RestaurantApplicationPage extends StatefulWidget {
   const RestaurantApplicationPage({super.key, this.previous});
@@ -726,10 +725,10 @@ class _RestaurantApplicationPageState extends State<RestaurantApplicationPage> {
     if (_success) return _statusPage();
     return Theme(
       data: ThemeData.light(useMaterial3: true).copyWith(
-        scaffoldBackgroundColor: ExpressColors.tile,
+        scaffoldBackgroundColor: const Color(0xFFF6F7FB),
         colorScheme: ColorScheme.fromSeed(seedColor: _blue),
         appBarTheme: const AppBarTheme(
-          backgroundColor: ExpressColors.tile,
+          backgroundColor: Color(0xFFF6F7FB),
           foregroundColor: _ink,
         ),
       ),
@@ -737,7 +736,7 @@ class _RestaurantApplicationPageState extends State<RestaurantApplicationPage> {
         appBar: AppBar(
           title: const Text(
             'Datos del restaurante',
-            style: TextStyle(fontWeight: FontWeight.w700),
+            style: TextStyle(fontWeight: FontWeight.w800),
           ),
         ),
         body: Center(
@@ -977,7 +976,7 @@ class _RestaurantApplicationPageState extends State<RestaurantApplicationPage> {
                   child: Icon(
                     Icons.location_pin,
                     size: 52,
-                    color: ExpressColors.danger,
+                    color: Colors.red,
                     shadows: [Shadow(color: Colors.white, blurRadius: 4)],
                   ),
                 ),
@@ -1118,15 +1117,15 @@ class _RestaurantApplicationPageState extends State<RestaurantApplicationPage> {
                 children: [
                   CircleAvatar(
                     backgroundColor: selected == null && !previouslyUploaded
-                        ? ExpressColors.tile
-                        : ExpressColors.tile,
+                        ? const Color(0xFFFFF0E6)
+                        : const Color(0xFFE7F5EC),
                     child: Icon(
                       selected == null && !previouslyUploaded
                           ? Icons.description_outlined
                           : Icons.check_rounded,
                       color: selected == null
-                          ? ExpressColors.blue
-                          : ExpressColors.ok,
+                          ? const Color(0xFFC45E28)
+                          : const Color(0xFF278452),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -1137,7 +1136,7 @@ class _RestaurantApplicationPageState extends State<RestaurantApplicationPage> {
                         Text(
                           row['label']?.toString() ?? 'Documento',
                           style: const TextStyle(
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                             color: _ink,
                           ),
                         ),
@@ -1154,8 +1153,8 @@ class _RestaurantApplicationPageState extends State<RestaurantApplicationPage> {
                               : 'Opcional',
                           style: TextStyle(
                             color: selected != null || previouslyUploaded
-                                ? ExpressColors.ok
-                                : ExpressColors.blue,
+                                ? const Color(0xFF278452)
+                                : const Color(0xFFC45E28),
                             fontWeight: FontWeight.w700,
                             fontSize: 12,
                           ),
@@ -1201,7 +1200,7 @@ class _RestaurantApplicationPageState extends State<RestaurantApplicationPage> {
             children: [
               CircleAvatar(
                 radius: 20,
-                backgroundColor: ExpressColors.tile,
+                backgroundColor: const Color(0xFFE8EDF8),
                 child: Icon(icon, color: _blue),
               ),
               const SizedBox(width: 12),
@@ -1213,7 +1212,7 @@ class _RestaurantApplicationPageState extends State<RestaurantApplicationPage> {
                       title,
                       style: const TextStyle(
                         fontSize: 17,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                         color: _ink,
                       ),
                     ),
@@ -1241,7 +1240,7 @@ class _RestaurantApplicationPageState extends State<RestaurantApplicationPage> {
       borderRadius: BorderRadius.circular(18),
       boxShadow: const [
         BoxShadow(
-          color: ExpressOverlay.textA0B,
+          color: Color(0x0B202432),
           blurRadius: 8,
           offset: Offset(0, 2),
         ),
@@ -1251,7 +1250,7 @@ class _RestaurantApplicationPageState extends State<RestaurantApplicationPage> {
   );
 
   Widget _statusPage() => Scaffold(
-    backgroundColor: ExpressColors.tile,
+    backgroundColor: const Color(0xFFF6F7FB),
     body: Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 500),
@@ -1266,7 +1265,7 @@ class _RestaurantApplicationPageState extends State<RestaurantApplicationPage> {
                 style: TextStyle(
                   fontSize: 22,
                   color: _ink,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
               const SizedBox(height: 8),

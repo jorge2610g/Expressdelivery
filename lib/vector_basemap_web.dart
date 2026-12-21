@@ -1,12 +1,9 @@
-import 'dart:async';
 import 'dart:html' as html;
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 import 'dart:ui_web' as ui_web;
 
 import 'package:flutter/widgets.dart';
-
-import 'vector_basemap_bearing.dart';
 
 const bool vectorBasemapSupported = true;
 
@@ -17,14 +14,11 @@ JSObject? get _glue {
 
 /// Mueve el mapa vectorial para que siga la cámara de flutter_map.
 /// flutter_map mide el mundo en teselas de 256 px y Mapbox GL en 512 px:
-/// el zoom de GL es el de flutter_map menos 1. La rotación también se pasa
-/// (como `bearing`): sin ella, cuando el mapa gira, la ruta y los marcadores
-/// giran y el fondo se queda con el norte arriba.
+/// el zoom de GL es el de flutter_map menos 1.
 class VectorBasemapController {
   html.Element? _element;
 
-  void move(double latitude, double longitude, double flutterMapZoom,
-      {double rotation = 0}) {
+  void move(double latitude, double longitude, double flutterMapZoom) {
     final element = _element;
     final glue = _glue;
     if (element == null || glue == null) return;
@@ -33,7 +27,6 @@ class VectorBasemapController {
       latitude.toJS,
       longitude.toJS,
       (flutterMapZoom - 1).toJS,
-      vectorBasemapBearing(rotation).toJS,
     ]);
   }
 }
@@ -47,9 +40,7 @@ class ExpressVectorBasemap extends StatefulWidget {
     required this.latitude,
     required this.longitude,
     required this.zoom,
-    this.rotation = 0,
     this.onLoaded,
-    this.onFailed,
   });
 
   final VectorBasemapController controller;
@@ -58,11 +49,7 @@ class ExpressVectorBasemap extends StatefulWidget {
   final double latitude;
   final double longitude;
   final double zoom;
-  final double rotation;
   final void Function(int milliseconds)? onLoaded;
-
-  /// El mapa no cargó (error o demasiado lento): quien lo usa cae al raster.
-  final VoidCallback? onFailed;
 
   @override
   State<ExpressVectorBasemap> createState() => _ExpressVectorBasemapState();
@@ -72,20 +59,10 @@ class _ExpressVectorBasemapState extends State<ExpressVectorBasemap> {
   static int _counter = 0;
   late final String _viewType = 'express-vector-basemap-${_counter++}';
   late final html.DivElement _element;
-  Timer? _watchdog;
-  bool _loaded = false;
-  bool _failed = false;
-
-  void _fail() {
-    if (_loaded || _failed || !mounted) return;
-    _failed = true;
-    widget.onFailed?.call();
-  }
 
   @override
   void initState() {
     super.initState();
-    _watchdog = Timer(const Duration(seconds: 12), _fail);
     _element = html.DivElement()
       ..style.width = '100%'
       ..style.height = '100%'
@@ -106,13 +83,9 @@ class _ExpressVectorBasemapState extends State<ExpressVectorBasemap> {
       widget.longitude.toJS,
       (widget.zoom - 1).toJS,
       ((JSNumber ms) {
-        _loaded = true;
-        _watchdog?.cancel();
         final cb = widget.onLoaded;
         if (cb != null) cb(ms.toDartInt);
       }).toJS,
-      vectorBasemapBearing(widget.rotation).toJS,
-      (() => _fail()).toJS,
     ]);
   }
 
@@ -129,7 +102,6 @@ class _ExpressVectorBasemapState extends State<ExpressVectorBasemap> {
 
   @override
   void dispose() {
-    _watchdog?.cancel();
     _glue?.callMethodVarArgs<JSAny?>(
         'destroy'.toJS, <JSAny?>[_element as JSObject]);
     widget.controller._element = null;

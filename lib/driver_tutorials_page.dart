@@ -8,7 +8,6 @@ import 'package:video_player/video_player.dart';
 import 'friendly_app_error.dart';
 import 'services/express_service.dart';
 
-import 'design/express_tokens.dart';
 /// Categorías de los tutoriales (las mismas que valida el servidor).
 const Map<String, String> tutorialCategories = <String, String>{
   'primeros_pasos': 'Primeros pasos',
@@ -253,13 +252,13 @@ class _DriverTutorialsMenuTileState extends State<DriverTutorialsMenuTile> {
             builder: (context, fresh, _) => fresh > 0
                 ? CircleAvatar(
                     radius: 12,
-                    backgroundColor: ExpressColors.danger,
+                    backgroundColor: const Color(0xFFD92D20),
                     child: Text(
                       fresh > 99 ? '99+' : '$fresh',
                       style: const TextStyle(
                         color: Colors.white,
                         fontSize: 10,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                   )
@@ -535,7 +534,7 @@ class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                            fontWeight: FontWeight.w700, fontSize: 14)),
+                            fontWeight: FontWeight.w800, fontSize: 14)),
                     const SizedBox(height: 4),
                     Wrap(
                       spacing: 6,
@@ -584,7 +583,7 @@ class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
             BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
         child: Text(text,
             style: TextStyle(
-                color: fg, fontSize: 10, fontWeight: FontWeight.w700)),
+                color: fg, fontSize: 10, fontWeight: FontWeight.w800)),
       );
 }
 
@@ -808,7 +807,7 @@ class _DriverTutorialPlayerPageState extends State<DriverTutorialPlayerPage> {
           const SizedBox(height: 14),
           Text(t.title,
               style:
-                  const TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                  const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
           const SizedBox(height: 4),
           Text(tutorialCategoryLabel(t.category),
               style: TextStyle(color: scheme.onSurfaceVariant)),
@@ -825,7 +824,7 @@ class _DriverTutorialPlayerPageState extends State<DriverTutorialPlayerPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     const Text('En este video',
-                        style: TextStyle(fontWeight: FontWeight.w700)),
+                        style: TextStyle(fontWeight: FontWeight.w800)),
                     const SizedBox(height: 6),
                     for (var i = 0; i < t.steps.length; i++)
                       Padding(
@@ -996,7 +995,11 @@ class _TutorialFullscreenPageState extends State<_TutorialFullscreenPage> {
               top: 0,
               child: Container(
                 decoration: const BoxDecoration(
-                  color: Colors.black87,
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Colors.black87, Colors.transparent],
+                  ),
                 ),
                 child: SafeArea(
                   bottom: false,
@@ -1015,7 +1018,7 @@ class _TutorialFullscreenPageState extends State<_TutorialFullscreenPage> {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                               color: Colors.white,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w800,
                               fontSize: 16),
                         ),
                       ),
@@ -1030,7 +1033,11 @@ class _TutorialFullscreenPageState extends State<_TutorialFullscreenPage> {
               bottom: 0,
               child: Container(
                 decoration: const BoxDecoration(
-                  color: Colors.black87,
+                  gradient: LinearGradient(
+                    begin: Alignment.bottomCenter,
+                    end: Alignment.topCenter,
+                    colors: [Colors.black87, Colors.transparent],
+                  ),
                 ),
                 child: SafeArea(
                   top: false,
@@ -1045,7 +1052,7 @@ class _TutorialFullscreenPageState extends State<_TutorialFullscreenPage> {
                             c,
                             allowScrubbing: true,
                             colors: const VideoProgressColors(
-                              playedColor: ExpressColors.danger,
+                              playedColor: Colors.red,
                               bufferedColor: Colors.white38,
                               backgroundColor: Colors.white24,
                             ),

@@ -33,9 +33,8 @@ class DriverCounterOfferRules {
   /// Precio fijo (uno a uno, cupón fijo o cupón gratis): solo se acepta.
   bool get fixedMode => sequentialFixed || fixedCoupon || couponFree;
 
-  /// La ventana muestra «Pedir más por este viaje». Un pedido de restaurante
-  /// es siempre precio fijo: nunca la muestra.
-  bool get showCounter => !fixedMode && !marketplaceDelivery;
+  /// La ventana muestra «Pedir más por este viaje».
+  bool get showCounter => !fixedMode;
 
   /// El conductor puede contraofertar de verdad (no un pedido de restaurante).
   bool get allowed => showCounter && !marketplaceDelivery;
