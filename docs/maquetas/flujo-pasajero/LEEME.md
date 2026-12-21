@@ -22,6 +22,7 @@ Copia en el repositorio de la maqueta interactiva «Express · Editar origen y d
 | `generador/pagos.py` | Métodos de pago (preferido para viajes). |
 | `generador/cuenta.py`, `generador/img/` | Conducir con Express, cerrar sesión, entrar y crear cuenta. |
 | `generador/arranque.py`, `generador/ilustraciones/` | Dibujos de categorías, animaciones de arranque e ícono navideño (`docs/maquetas/icono-navidad/`). |
+| `generador/registro.py` | Registro de conductor rediseñado. |
 | `generador/perfil.py` | Editar perfil, foto y verificación por WhatsApp. |
 | `generador/gen.py` | Generador antiguo de `Main` e `Inicio-A…E`. Solo historia: si se corre, reescribe esos tableros y `canvas.json`. |
 
