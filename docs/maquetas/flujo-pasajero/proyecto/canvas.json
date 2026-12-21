@@ -1,0 +1,95 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "Inicio-A.dc.html": {
+      "h": 844,
+      "title": "Inicio A · Compacta",
+      "w": 390,
+      "x": 0,
+      "y": 1250
+    },
+    "Inicio-B.dc.html": {
+      "h": 844,
+      "title": "Inicio B · Tarjeta flotante",
+      "w": 390,
+      "x": 470,
+      "y": 1250
+    },
+    "Inicio-C.dc.html": {
+      "h": 844,
+      "title": "Inicio C · Lista",
+      "w": 390,
+      "x": 940,
+      "y": 1250
+    },
+    "Inicio-D.dc.html": {
+      "h": 844,
+      "title": "Inicio D · Mapa al máximo",
+      "w": 390,
+      "x": 1410,
+      "y": 1250
+    },
+    "Inicio-E.dc.html": {
+      "h": 844,
+      "title": "Inicio E · Estilo Uber",
+      "w": 390,
+      "x": 1880,
+      "y": 1250
+    },
+    "Main.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "Editar origen y destino desde la hoja",
+      "w": 900,
+      "x": 0,
+      "y": 0
+    },
+    "Prototipo.dc.html": {
+      "h": 900,
+      "is_interactive": true,
+      "title": "Prototipo interactivo · modelo E",
+      "w": 920,
+      "x": 0,
+      "y": 2440
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-21T16:50:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "file": "Prototipo.dc.html",
+    "view": "focused"
+  },
+  "notes": {
+    "inicio": {
+      "kind": "title1",
+      "maxW": 2270,
+      "text": "Modelos para la pantalla de inicio",
+      "w": 240,
+      "x": 0,
+      "y": 1020
+    },
+    "proto": {
+      "kind": "title1",
+      "maxW": 920,
+      "text": "Prototipo del modelo E",
+      "w": 240,
+      "x": 0,
+      "y": 2210
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Inicio-A.dc.html",
+    "Inicio-B.dc.html",
+    "Inicio-C.dc.html",
+    "Inicio-D.dc.html",
+    "Inicio-E.dc.html",
+    "Prototipo.dc.html"
+  ],
+  "pages": [],
+  "title": "Express · Editar origen y destino"
+}
