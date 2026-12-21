@@ -8,12 +8,19 @@ from soporte import BODY, LIST, MUT
 from cuenta import img
 
 # ---- Categorías del Inicio ----
-CATS = ('ride', 'delivery', 'restaurants', 'markets')
+CATS = ('rperson', 'rmoto', 'rcar', 'delivery', 'restaurants', 'markets')
 CSS_IMG = ''.join(f'.cat-{k}{{background-image:url({img("cat_" + k)})}}.nav .cat-{k}{{background-image:url({img("cat_" + k + "_navidad")})}}' for k in CATS)
+# Viajes: la persona queda fija y el vehículo cambia según los tipos activos (vm solo moto, vb moto y auto, va solo auto)
+CSS_IMG += '''.cat-rmoto,.cat-rcar{opacity:0}.vm .cat-rmoto,.va .cat-rcar{opacity:1}.vb .cat-rmoto{opacity:1;animation:lnVeh 6s linear infinite}.vb .cat-rcar{animation:lnVeh 6s -3s linear infinite}
+@keyframes lnVeh{0%{opacity:0;transform:translateX(-22px)}8%,42%{opacity:1;transform:none}50%{opacity:0;transform:translateX(18px)}50.1%,100%{opacity:0;transform:translateX(-22px)}}
+@media (prefers-reduced-motion:reduce){.vb .cat-rmoto,.vb .cat-rcar{animation:none}}
+'''
+def pic(k):
+    return f'<span class="cat-{k}" style="position:absolute;left:4px;right:4px;top:0;bottom:3px;background-size:contain;background-position:center bottom;background-repeat:no-repeat"></span>'
 def tile(key, label):
     return BT('go_' + key, 'min-width:0;border:none;background:transparent;padding:0;display:flex;flex-direction:column;align-items:center;gap:5px;color:#111827',
-      f'<span style="position:relative;width:100%;height:84px;display:block"><span style="position:absolute;left:0;right:0;bottom:0;height:62px;border-radius:26px;background:#F1F3F6"></span><span class="cat-{key}" style="position:absolute;left:4px;right:4px;top:0;bottom:3px;background-size:contain;background-position:center bottom;background-repeat:no-repeat"></span></span><span style="font-size:15px;font-weight:700">{label}</span>')
-XSIM = BT('lnXmas', SIM + 'min-height:30px;font-size:11px;', '{{lnXmasLabel}}')
+      f'<span style="position:relative;width:100%;height:84px;display:block"><span style="position:absolute;left:0;right:0;bottom:0;height:62px;border-radius:26px;background:#F1F3F6"></span>{''.join(map(pic, ('rmoto', 'rcar', 'rperson') if key == 'ride' else (key,)))}</span><span style="font-size:15px;font-weight:700">{label}</span>')
+XSIM = '<span style="display:flex;gap:6px">' + BT('lnXmas', SIM + 'min-height:30px;padding:0 9px;font-size:11px;', '{{lnXmasLabel}}') + BT('lnVeh', SIM + 'min-height:30px;padding:0 9px;font-size:11px;', '{{lnVehLabel}}') + '</span>'
 
 # ---- Logo de Express en vector (trazado de assets/branding/express_app_icon.png) ----
 D = 'M 196 168 L 196 183 214 183 C 259 183, 273 192, 301 239 C 324 278, 335 288, 354 290 C 363 291, 365 292, 368 297 C 370 302, 368 307, 363 310 C 361 312, 357 312, 321 312 L 282 312 278 309 C 274 304, 274 298, 278 294 L 281 291 261 291 L 242 291 238 288 C 234 283, 234 278, 238 273 L 240 270 218 270 L 196 270 196 314 L 196 358 298 358 L 401 358 401 256 L 401 154 298 154 L 196 154 196 168 M 95 207 C 92 210, 93 212, 96 214 C 98 216, 99 216, 160 216 C 229 216, 227 216, 227 210 C 227 205, 229 205, 160 205 L 96 205 95 207 M 134 239 C 132 241, 131 244, 134 246 C 135 248, 141 248, 196 248 C 236 248, 257 248, 258 247 C 261 246, 261 241, 258 239 C 256 237, 248 237, 196 237 C 137 237, 136 237, 134 239'
@@ -70,7 +77,7 @@ JS = r"""
     const lnPlay = (n) => { clearTimeout(this.lnT); set({ screen: 'home', ln: 0, lnN: n }); this.lnT = setTimeout(() => { this.setState({ ln: n }); this.lnT = setTimeout(() => this.setState({ ln: 0 }), 2500); }, 60); };
     const lnStop = { ln: 0, lnN: 0 };
     Object.assign(v, { lnMenu: st.screen === 'launch', lnChip: st.screen === 'home' && !!st.lnN && !st.ln && !st.plan && !st.sched, lnBack: () => set({ ...lnStop, screen: 'home' }), lnBackTo: () => set({ ...lnStop, screen: 'launch' }), lnAgain: () => lnPlay(st.lnN),
-      lnCls: st.lnPlain ? '' : 'nav', lnXmas: () => set({ lnPlain: !st.lnPlain }), lnXmasLabel: st.lnPlain ? 'Simular: resto del año ›' : 'Simular: Navidad ›' });
+      lnCls: ['vm', 'vb', 'va'][st.lnV || 0] + (st.lnPlain ? '' : ' nav'), lnVeh: () => set({ lnV: ((st.lnV || 0) + 1) % 3 }), lnVehLabel: ['Solo moto ›', 'Moto y auto ›', 'Solo auto ›'][st.lnV || 0], lnXmas: () => set({ lnPlain: !st.lnPlain }), lnXmasLabel: st.lnPlain ? 'Simular: normal ›' : 'Simular: Navidad ›' });
     for (let n = 1; n <= 7; n++) { v['ln' + n] = st.screen === 'home' && st.ln === n; v['lnGo' + n] = () => lnPlay(n); }
     Object.values(jumps).forEach((j) => Object.assign(j, lnStop));
     jumps.launch = { ...spZ, ...peShut, ...lnStop, wlMet: false, screen: 'launch' };

@@ -81,8 +81,23 @@ if(kind==='hat'){const g=grp();g.rotation.z=-.3;const rd=M(RD,.55,{cc:.1}),w=M('
  for(let a=0;a<14;a++)add(g,sph(.2),w,[1.72+Math.cos(a*2.4)*.17*Math.sqrt(1-((a/7)-1)**2),1.2+.17*((a/7)-1),.28+Math.sin(a*2.4)*.17]);add(g,sph(.31),w,[1.72,1.2,.28]);}
 if(kind==='balls'){for(const[x,y,r,c,l]of[[-1.0,1.35,.62,RD,1.4],[.35,.75,.72,YE,2],[1.55,1.6,.52,RD,1.1]]){const g=grp([x,y,0]);add(g,sph(r),M(c,.12,{cc:1,m:.25}));add(g,cyl(.13,.13,.16),M('#D9A93B',.25,{m:.7}),[0,r+.05,0]);add(g,tor(.09,.025),M('#D9A93B',.25,{m:.7}),[0,r+.2,0]);add(g,cyl(.02,.02,4),M('#C7CDD6',.5),[0,r+2.28,0]);}}
 const IC=kind==='hat'||kind==='balls';
+
+// persona que pide un viaje: mano derecha en alto y teléfono en la otra
+function person(g){const sk=M('#E0A77C',.65,{cc:.05}),hr=M('#33231B',.6),sh=M(BL,.7,{cc:0}),pt=M('#2B3648',.8,{cc:0}),wt=M('#fff',.6);const hd=new T.Group();hd.position.y=1.92;hd.rotation.z=-.06;g.add(hd);
+ add(hd,sph(.64),sk,[0,0,0],[0,0,0],[1,.98,.94]);for(const s of[-1,1]){add(hd,sph(.14),sk,[s*.64,-.05,0],[0,0,0],[.6,1,.8]);add(hd,sph(.078),M('#1A1410',.1,{cc:1}),[s*.23,.0,.575]);add(hd,sph(.024),M('#fff',.2,{e:'#fff'}),[s*.23+.03,.035,.645]);add(hd,sph(.1),M('#EE8F72',.8,{cc:0}),[s*.39,-.17,.47],[0,s*.65,0],[1,.65,.3]);tube(hd,[[s*.32,.19,.53],[s*.23,.225,.575],[s*.14,.2,.6]],.026,hr);}
+ add(hd,sph(.065),sk,[0,-.08,.625]);const mo=new T.Shape();mo.moveTo(-.17,0);mo.quadraticCurveTo(0,.03,.17,0);mo.quadraticCurveTo(.12,-.17,0,-.17);mo.quadraticCurveTo(-.12,-.17,-.17,0);add(hd,new T.ExtrudeGeometry(mo,{depth:.03,bevelEnabled:false}),M('#8E2F26',.6),[0,-.2,.555],[.32,0,0]);add(hd,box(.22,.04,.03,.012),wt,[0,-.212,.59],[.3,0,0]);
+ add(hd,new T.SphereGeometry(.69,48,32,0,7,0,Math.PI*.5),hr,[0,.06,-.05],[-.42,0,0],[1,.98,1]);if(!X)for(const p of[[-.38,.47,.36,.2],[-.13,.56,.42,.22],[.15,.57,.4,.22],[.4,.46,.33,.19]])add(hd,sph(p[3]),hr,[p[0],p[1],p[2]],[0,0,.3],[1.15,.7,.9]);
+ if(X){add(hd,tor(.5,.12),M('#fff',.95,{cc:0}),[0,.47,0],[Math.PI/2-.0,0,0]);add(hd,new T.ConeGeometry(.51,.62,48),M(BL,.7,{cc:0}),[.03,.82,0],[0,0,-.12]);tube(hd,[[.06,1.02,0],[.27,1.13,0],[.52,.88,.1]],.1,M(BL,.7,{cc:0}));add(hd,sph(.15),M('#fff',.95,{cc:0}),[.56,.79,.14]);}
+ add(g,cyl(.17,.19,.3),sk,[0,1.3,0]);add(g,cap(.4,.36),sh,[0,.9,0],[0,0,0],[1,1,.8]);add(g,box(.72,.2,.56,.09),pt,[0,.5,0]);
+ if(X){add(g,tor(.3,.125),M(WH,.85,{cc:0}),[0,1.3,.02],[Math.PI/2,0,0]);add(g,box(.2,.46,.1,.04),M(WH,.85,{cc:0}),[-.2,1.05,.36],[-.1,0,-.1]);}else{add(g,tor(.25,.06),M(DK,.7),[0,1.28,.02],[Math.PI/2,0,0]);add(g,box(.44,.1,.03,.012),wt,[0,.98,.335]);}
+ for(const s of[-1,1]){add(g,cap(.165,.26),pt,[s*.2,.34,0]);add(g,sph(.2),wt,[s*.21,.1,.08],[0,0,0],[1,.6,1.35]);}
+ // brazo en alto con la mano abierta
+ tube(g,[[-.36,1.12,.02],[-.68,1.3,.08],[-.92,1.74,.12]],.135,sh);tube(g,[[-.91,1.68,.12],[-.98,2.05,.13],[-.97,2.38,.14]],.095,sk);const h=new T.Group();h.position.set(-.97,2.54,.15);h.rotation.z=.1;g.add(h);add(h,sph(.17),sk,[0,0,0],[0,0,0],[1,1.05,.55]);[[-.125,.17,.35],[-.045,.225,.1],[.045,.225,-.1],[.12,.17,-.32]].forEach(([x,y,r])=>add(h,cap(.046,.15),sk,[x,y,0],[0,0,r]));add(h,cap(.05,.12),sk,[.2,.01,.02],[0,0,-1]);
+ tube(g,[[.36,1.12,.04],[.62,.82,.16],[.46,.8,.44]],.13,sh);add(g,sph(.135),sk,[.4,.82,.52]);add(g,box(.25,.44,.05,.03),M(BK,.3,{cc:1}),[.36,1.0,.58],[-.3,-.2,.1]);}
 let foc=1.35,wd=6.2;
-if(kind==='ride'){const c=grp([X?.75:0,0,0],-.42,1);car(c);if(X)deer(grp([-2.1,0,.75],.18,.98),{up:-1,tilt:.08});foc=1.36;}
+if(kind==='rperson')person(grp([-1.75,0,.75],.2,1.1));
+if(kind==='rmoto')moto(grp([.95,0,0],-.32,1.08),BL);
+if(kind==='rcar')car(grp([1.0,0,0],-.42,1));
 if(kind==='delivery'){moto(grp([X?.95:.7,0,0],-.32,1.06),'#EEF2F8');const c=grp([X?-1.75:-1.7,0,.55],.22,1);crate(c,1.55,1.18,X);if(X){const d=new T.Group();d.position.set(0,-.02,.02);d.scale.setScalar(.92);c.add(d);deer(d,{head:1,tilt:-.08});for(const s of[-1,1])add(c,sph(.17),M(HO,.6),[s*.42,1.2,.72],[0,0,0],[1,1,.9]);}}
 if(kind==='restaurants'){bag(grp([X?1.05:.95,0,-.35],-.22,1.08));burger(grp([X?-.35:-.95,0,.85],0,.98));if(X)deer(grp([-1.95,0,-.25],.22,.98),{tilt:.1});}
 if(kind==='markets'){basket(grp([X?.95:0,0,0],-.25,1.06));if(X)deer(grp([-1.6,0,.55],.2,.98),{up:1,tilt:-.06});}
