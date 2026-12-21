@@ -826,12 +826,41 @@ Fuente en la maqueta: `generador/registro.py`. En la app: `DriverSetupPage` (`li
    - Mototaxi registra `motorcycle`. No hace falta registrar `motorcycle_comfort`: el despacho mira el tipo de vehículo (`driver_vehicle_supports_ride`, `fixed_dispatch_vehicle_ok`) y la sombrilla se elige después, ya registrado (`driver_moto_mode_status_v1`). Comprobado en la base el 2026-12-21.
    - Los envíos (`delivery`, `parcel_moto`) no están activos para conductores en ninguna ciudad; si se activan, hay que decidir su nombre aquí.
    - Si hay uno solo, viene elegido (como hoy). Auto y Confort se pueden elegir juntos; pasar a otro tipo de vehículo reemplaza la elección, como hoy.
-3. **Perfil** (`31c-registro-perfil`): número, frente, reverso y foto de perfil. Las fotos usan la cámara guiada de hoy (`lib/driver_guided_capture.dart`, `31d-registro-camara`), con sus consejos previos, linterna y galería, que la maqueta no repite.
+3. **Perfil** (`31c-registro-perfil`): número, frente, reverso y foto de perfil, que es una sola (4.26). Las fotos usan la cámara guiada de hoy (`lib/driver_guided_capture.dart`, `31d-registro-camara`), con sus consejos previos, linterna y galería, que la maqueta no repite.
 4. **Vehículo** (`31e-registro-vehiculo`): marca, modelo, placa, año, color y de 1 a 4 fotos. Año y color siguen siendo opcionales. El color pasa de texto libre a muestras y guarda el nombre («Azul»); falta una opción «Otro» para colores que no están. Si la opción elegida admite más de un tipo de vehículo, aquí se pregunta cuál.
 5. **Documentos** (`31f-registro-documentos`): solo los que pide la ciudad además del carné. Hoy Chile pide la licencia (número, frente, reverso y vencimiento); Bolivia no pide nada más, así que el paso no aparece y son 4 en lugar de 5. La lista sale de `driver_document_requirements`.
 6. **Revisión** (`31g-registro-revision`) y **Registro enviado**. Al salir sin terminar, el Perfil avisa «Completa tus datos de conductor y vehículo para enviar la solicitud.» «Confirma que la información es correcta.» es el único mensaje nuevo.
 
-No cambia la base de datos. «Vehículo y documentos» (documentos rechazados y renovaciones) usa la misma página y todavía no está rediseñado.
+No cambia la base de datos, salvo la foto única (4.26).
+
+### 4.26 Vehículo y documentos: corregir lo rechazado (capturas `32` a `32d`)
+
+Pedido del propietario (2026-12-21). Fuente en la maqueta: `generador/vehdoc.py`. En la app: `DriverVehicleDocumentsPage` (`lib/driver_setup.dart`). Se abre desde el aviso o desde Perfil → «Corregir documentos» o «Solicitud de conductor en revisión».
+
+1. **Aviso** (`32-documentos-aviso`): uno por cada cosa rechazada, con el motivo escrito en el panel. Al tocarlo abre esta pantalla en la lista.
+2. **Lista** (`32a-documentos-corregir`): arriba, cuántas cosas hay por corregir; cada una con su motivo y un botón que abre directamente la cámara de esa foto. Debajo, el resto con su estado, «Editar» en el vehículo y «Cambiar» en país y zona (igual que hoy). Lo aprobado no se vuelve a pedir.
+3. **Foto nueva** (`32b-documentos-foto-nueva`): queda «Foto nueva, sin enviar» y aparece «Enviar a revisión». Se envía lo que esté listo; lo demás sigue por corregir.
+4. **Vehículo** (`32c-documentos-vehiculo`): el formulario del registro con el motivo arriba. No se guarda si no cambió nada.
+5. **En revisión** (`32d-documentos-revision`).
+
+La maqueta no muestra lo que sigue y debe conservarse: los avisos de vencimiento («Documento vencido», «Tu documento se vencerá pronto») y los demás documentos de la zona (licencia en Chile), que se corrigen de la misma forma por frente y reverso.
+
+**Una sola foto: perfil y reconocimiento facial**
+
+- Se toma una vez, con la cámara; es la que verifica el sistema, la que revisa el panel y la que ven los pasajeros. En toda la app y en el panel se llama **«Foto de perfil»**; desaparecen «Fotografía facial», «Foto facial» y «selfie» en los documentos del conductor.
+- Un solo archivo, un solo estado y un solo rechazo. Rechazarla pide una foto nueva, que reemplaza a la anterior en los dos lugares.
+- Cambiarla después desde Editar perfil reemplaza la misma foto única y pasa por la misma verificación.
+
+**Qué existe hoy y qué falta** (código y base revisados el 2026-12-21)
+
+| Parte | Hoy | Falta |
+|---|---|---|
+| Frente y reverso del carné | El panel los rechaza por separado con motivo (`admin_driver_kyc_bolivia_manual_review_part`) y avisa | Solo la pantalla nueva |
+| Licencia y otros documentos | Igual (`admin_driver_license_review_part`, `admin_driver_document_review_part_v2`) | Solo la pantalla nueva |
+| Vehículo | El conductor puede editarlo, pero no hay estado, motivo ni rechazo: `driver_vehicles` no tiene esas columnas | Migración nueva (estado y motivo del vehículo, función para aprobar o rechazar que avise), botones en el panel y aviso en la app |
+| Foto única | Se guarda en `selfie_object_path` y en `profile_photo_path`. En el panel salen dos tarjetas, «Fotografía facial» y «Foto de perfil», que se aprueban por separado. De 72 conductores con foto facial, 57 usan el mismo archivo y 15 tienen dos archivos distintos (4 de ellos con idéntico contenido) | Una sola tarjeta en el panel; en la base, que cambiar una cambie la otra; en la app, no subir la copia (`profileMirrorPath`) |
+
+Los avisos de carné y foto abren hoy el formulario del carné; deben abrir la lista. Los conductores con dos fotos distintas no se tocan sin decidir antes cuál queda (D22).
 
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
@@ -856,7 +885,8 @@ No cambia la base de datos. «Vehículo y documentos» (documentos rechazados y 
 - **D18 – Métodos de pago.** Resuelto (propietario, 2026-12-21): saldo en Billetera Express, botón «Reintentar» y sin la etiqueta «Preferido / Seleccionar» (4.15).
 - **D19 – Cuenta.** (a) ¿Preguntar antes de cerrar sesión (sugerido)? (b) Iquique: ¿activar un servicio para conductores o cerrar el registro ahí hasta que lo haya (hoy se quedan trabados en el paso 1)?
 - **D20 – Navidad y arranque.** (a) Animación de arranque: resuelto, «Logo que se dibuja». (b) Ícono: resuelto, C. (c) ¿Desde y hasta qué fecha se ven los dibujos navideños?
-- **D21 – Registro de conductor.** (a) ¿Se aprueba el rediseño? (b) Bolivia no pide licencia de conducir: ¿es a propósito? (c) ¿Se rediseña también «Vehículo y documentos»?
+- **D21 – Registro de conductor.** (a) ¿Se aprueba el rediseño? (b) Bolivia no pide licencia de conducir: ¿es a propósito? (c) «Vehículo y documentos»: rediseñado, ver 4.26.
+- **D22 – Correcciones y foto única.** (a) ¿Se aprueba 4.26? (b) A los 11 conductores que tienen dos fotos con contenido distinto, ¿se les deja la de perfil o la facial? (c) Si se rechaza el vehículo de un conductor que ya trabaja, ¿deja de recibir viajes hasta corregirlo?
 
 ## 6. Lista de verificación final (todas deben quedar ✅)
 

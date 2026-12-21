@@ -8,6 +8,7 @@ import perfil
 import pagos
 import cuenta
 import registro
+import vehdoc
 import arranque
 from arranque import tile
 VEH=[MOTO(), ECON(), PLUS()]
@@ -76,7 +77,7 @@ def placeholder(title, text):
 <p style="margin:0;font-size:26px;font-weight:800">{title}</p>
 <div style="border:1px dashed #9CA3AF;border-radius:16px;padding:18px;font-size:14px;line-height:1.5;color:#374151">{text}</div></div>'''
 
-STEPS=[*arranque.STEPS,('home','1. Inicio'),('homeone','1b. Inicio con un solo servicio activo'),('map','2. Fija tu destino en el mapa'),('plan','3. Escribir la dirección (hoja que sube)'),('route','4. Tu ruta y pedir'),('routemulti','4b. Tu ruta con varios servicios'),('pickup','5. Punto de partida (hasta 200 m)'),('searching','6. Buscando conductor'),('offers','7. Ofertas de conductores'),('assigned','8. Conductor en camino'),('arrived','9. Tu conductor llegó (PIN)'),('ontrip','10. En viaje'),('done','11. Llegaste: total y calificar'),('schedule','Programar («Ahora»)'),('scheduled','Viaje programado (después de confirmar)'),('e_map','Envío 1. Dónde se entrega'),('e_route','Envío 2. Vehículo y precio'),('e_parcel','Envío 3. Datos del paquete'),('e_pickup','Envío 4. Punto de recogida'),('e_searching','Envío 5. Buscando repartidor'),('e_offers','Envío 6. Ofertas de repartidores'),('e_assigned','Envío 7. Repartidor camino a recoger'),('e_arrived','Envío 8. Repartidor en la recogida'),('e_ontrip','Envío 9. Paquete en camino'),('e_done','Envío 10. Entregado y calificar'),*pedidos.STEPS,('wallet','Billetera'),('history','Historial'),('profile','Perfil'),*pagos.STEPS,*perfil.STEPS,*cuenta.STEPS,*registro.STEPS,*lugares.STEPS,*soporte.STEPS]
+STEPS=[*arranque.STEPS,('home','1. Inicio'),('homeone','1b. Inicio con un solo servicio activo'),('map','2. Fija tu destino en el mapa'),('plan','3. Escribir la dirección (hoja que sube)'),('route','4. Tu ruta y pedir'),('routemulti','4b. Tu ruta con varios servicios'),('pickup','5. Punto de partida (hasta 200 m)'),('searching','6. Buscando conductor'),('offers','7. Ofertas de conductores'),('assigned','8. Conductor en camino'),('arrived','9. Tu conductor llegó (PIN)'),('ontrip','10. En viaje'),('done','11. Llegaste: total y calificar'),('schedule','Programar («Ahora»)'),('scheduled','Viaje programado (después de confirmar)'),('e_map','Envío 1. Dónde se entrega'),('e_route','Envío 2. Vehículo y precio'),('e_parcel','Envío 3. Datos del paquete'),('e_pickup','Envío 4. Punto de recogida'),('e_searching','Envío 5. Buscando repartidor'),('e_offers','Envío 6. Ofertas de repartidores'),('e_assigned','Envío 7. Repartidor camino a recoger'),('e_arrived','Envío 8. Repartidor en la recogida'),('e_ontrip','Envío 9. Paquete en camino'),('e_done','Envío 10. Entregado y calificar'),*pedidos.STEPS,('wallet','Billetera'),('history','Historial'),('profile','Perfil'),*pagos.STEPS,*perfil.STEPS,*cuenta.STEPS,*registro.STEPS,*vehdoc.STEPS,*lugares.STEPS,*soporte.STEPS]
 steps_html=''.join(f'<button type="button" onClick="{{{{jump_{k}}}}}" style="{{{{stepStyle_{k}}}}}">{l}</button>' for k,l in STEPS)
 
 html=f'''<!doctype html>
@@ -496,6 +497,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 {perfil.HTML}
 {pagos.HTML}
 {cuenta.HTML}
+{vehdoc.HTML}
 {registro.HTML}
 {arranque.HTML}
 
@@ -1029,7 +1031,7 @@ class Component extends DCLogic {{
       mkCount: mkList.length + ' disponibles', mkNone: !mkList.length, mkBig: () => set({{ mkSmall: false }}), mkSmall: () => set({{ mkSmall: true }}), mkBigSt: mkTg(!st.mkSmall), mkSmallSt: mkTg(!!st.mkSmall),
       mkShops: mkList.map((m) => ({{ food: m[0] !== 'markets', sup: m[0] === 'markets', name: m[1], rating: m[2], eta: m[3].join('-') + ' min', fee: m[4] ? money(m[4]) : 'Envío según zona', feeLong: m[4] ? 'Envío ' + money(m[4]) : 'Envío según zona', feeIcon: m[4] ? 'delivery_dining' : 'local_shipping', promo: m[5], plus: m[6], tags: m[5] || m[6], big: !st.mkSmall, small: !!st.mkSmall, open: mkOpen(m[1]) }})),
     }});
-{pedidos.JS}{soporte.JS}{lugares.JS}{perfil.JS}{pagos.JS}{cuenta.JS}{registro.JS}{arranque.JS}    // Billetera (datos de ejemplo): [tipo que muestra la app, referencia, monto]
+{pedidos.JS}{soporte.JS}{lugares.JS}{perfil.JS}{pagos.JS}{cuenta.JS}{registro.JS}{vehdoc.JS}{arranque.JS}    // Billetera (datos de ejemplo): [tipo que muestra la app, referencia, monto]
     const wS = st.wlSim || 0;
     const WM = [[], [['Ajuste de billetera', 'Ajuste administrativo: deuda pendiente', -2000]]];
     const WR = wS === 1 ? WM[0] : wS === 2 ? WM[1] : [
