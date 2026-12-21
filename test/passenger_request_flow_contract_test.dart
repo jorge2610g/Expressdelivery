@@ -29,7 +29,25 @@ void main() {
     expect(body, isNot(contains('PickupConfirmationPage')));
     expect(body, isNot(contains('Navigator.push')));
     expect(body, contains('if (!await ensurePassengerVerified(context)) return;'));
-    expect(body, contains('final from = originalPickup;'));
+    // Pegado a esquina y límite de 200 m, automáticos y sin abrir pantalla.
+    expect(body, contains('final from = await _snapPickupForRequest(originalPickup);'));
+  });
+
+  test('el punto de recogida se ajusta solo con la misma función que la pantalla de ajuste', () {
+    final snap = section(
+      'Future<PickedLocation> _snapPickupForRequest(',
+      'Future<void> _pickDestination() async {',
+    );
+    expect(snap, contains('snapPickupAutomatically('));
+    expect(snap, contains('return current;'));
+    final picker = File('lib/location_picker.dart').readAsStringSync();
+    expect(picker, contains('snapPickupLatLng('));
+  });
+
+  test('el código muerto de la pantalla antigua «Elige tu viaje» ya no existe', () {
+    expect(home, isNot(contains('class _RideOfferCard')));
+    expect(home, isNot(contains('class _RideChoiceCard')));
+    expect(home, isNot(contains('_RideChoiceCard(')));
   });
 
   test('la ruta se confirma sola al elegir destino, origen o lugar guardado', () {

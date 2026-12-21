@@ -99,3 +99,44 @@ class StreetCorners {
     }
   }
 }
+
+/// Límite del punto de abordaje respecto a su ancla (metros).
+const double kPickupLimitMeters = 200;
+
+/// Reglas del punto de abordaje, las mismas de la pantalla «Punto de
+/// encuentro»: primero nunca queda a más de [kPickupLimitMeters] del [anchor] y
+/// luego se pega a la esquina más cercana (hasta 70 m). Sin esquinas queda donde
+/// está (o en el borde del límite si hubo que recortarlo).
+LatLng snapPickupLatLng({
+  required LatLng point,
+  required LatLng anchor,
+  required List<LatLng> corners,
+}) {
+  const distance = Distance();
+  var p = point;
+  var clamped = false;
+  if (distance(anchor, p) > kPickupLimitMeters) {
+    final bearing = distance.bearing(anchor, p);
+    p = distance.offset(anchor, kPickupLimitMeters - 5, bearing);
+    clamped = true;
+  }
+  final corner = StreetCorners.nearest(p, corners);
+  return corner ?? (clamped ? p : point);
+}
+
+/// Punto de abordaje ajustado con las reglas de arriba, sin abrir pantalla.
+/// Si no hay red, falla la consulta de calles o se agota el tiempo, devuelve
+/// el punto original (como antes de existir el pegado automático).
+Future<LatLng> snapPickupAutomatically(
+  LatLng point, {
+  Future<List<LatLng>> Function(LatLng point)? loadCorners,
+  Duration timeout = const Duration(seconds: 4),
+}) async {
+  try {
+    final corners =
+        await (loadCorners ?? StreetCorners.around)(point).timeout(timeout);
+    return snapPickupLatLng(point: point, anchor: point, corners: corners);
+  } catch (_) {
+    return point;
+  }
+}
