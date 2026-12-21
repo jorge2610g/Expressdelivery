@@ -1,39 +1,47 @@
 import 'package:flutter/material.dart';
 
-/// Rediseño Express · tokens de diseño.
+/// Express · guía de estilo v3 (estilo Uber con el azul del logo).
 ///
-/// Paleta de marca: azul Express 01339E sobre blanco, grises neutros. Colores de estado solo en texto y puntos pequeños y una rejilla de 4 px:
-/// azul = acción principal y precio fijo, ámbar = oferta, menta = en línea y
-/// pagado, coral = cancelar, error y SOS. Todo texto cumple contraste 4,5:1.
+/// Blanco, grises neutros y un solo color de marca: azul 004AAD. Sin degradados,
+/// sin sombras y sin naranja. Verde (ok) y rojo (danger) solo para estados.
+/// Rejilla de 4 px. Todo texto cumple contraste 4,5:1.
 abstract final class ExpressColors {
-  static const ground = Color(0xFFF5F7FB);
-  static const mapGround = Color(0xFFEEF1F6);
+  // Guía v3.
+  static const blue = Color(0xFF004AAD);
+  static const bluePressed = Color(0xFF003A8A);
+  static const text = Color(0xFF141414);
+  static const textSoft = Color(0xFF6B6B6B);
+  static const control = Color(0xFFEEEEEE); // buscador, botón secundario, chips
+  static const tile = Color(0xFFF3F3F3); // cuadros de servicios, tarjetas, placa
   static const surface = Color(0xFFFFFFFF);
-  static const card = Color(0xFFFFFFFF);
-  static const raised = Color(0xFFEEF1F7);
-  static const border = Color(0xFFE3E7EF);
-  static const borderStrong = Color(0xFFCDD4E2);
+  static const ok = Color(0xFF15803D);
+  static const danger = Color(0xFFC2413B);
 
-  static const blue = Color(0xFF01339E);
-  static const blueInk = Color(0xFFE8EEFB);
-  static const blueSoft = Color(0xFF3558B8);
-  static const blueText = Color(0xFF01339E);
+  // Nombres anteriores, reasignados a la guía.
+  static const ground = Color(0xFFFFFFFF);
+  static const mapGround = Color(0xFFF3F3F3);
+  static const card = Color(0xFFF3F3F3);
+  static const raised = Color(0xFFEEEEEE);
+  static const border = Color(0xFFE2E2E2);
+  static const borderStrong = Color(0xFFE2E2E2);
 
-  static const amber = Color(0xFFB7791F);
-  static const amberInk = Color(0xFFFBF3E2);
+  static const blueInk = Color(0xFFF3F3F3);
+  static const blueSoft = Color(0xFF003A8A);
+  static const blueText = Color(0xFF004AAD);
+
+  static const amber = Color(0xFF004AAD);
+  static const amberInk = Color(0xFFF3F3F3);
 
   static const mint = Color(0xFF15803D);
-  static const mintInk = Color(0xFFE7F4EC);
+  static const mintInk = Color(0xFFF3F3F3);
   static const mintOn = Color(0xFFFFFFFF);
 
   static const coral = Color(0xFFC2413B);
-  static const coralInk = Color(0xFFFBEBEA);
-  static const coralLine = Color(0xFFF0C9C6);
+  static const coralInk = Color(0xFFF3F3F3);
+  static const coralLine = Color(0xFFE2E2E2);
 
-  static const text = Color(0xFF0F172A);
-  static const textSoft = Color(0xFF475569);
-  static const textMuted = Color(0xFF64748B);
-  static const textFaint = Color(0xFF94A3B8);
+  static const textMuted = Color(0xFF6B6B6B);
+  static const textFaint = Color(0xFF9E9E9E);
 }
 
 /// Medidas (múltiplos de 4).
@@ -48,16 +56,19 @@ abstract final class ExpressSpace {
 }
 
 abstract final class ExpressRadii {
-  static const double sheet = 20;
-  static const double card = 14;
-  static const double control = 12;
-  static const double pill = 99;
+  static const double button = 8;
+  static const double tile = 12;
+  static const double sheet = 16;
+  static const double pill = 999;
+  // Alias anteriores.
+  static const double card = 12;
+  static const double control = 8;
 }
 
-/// Tipografía: una sola familia. `family` null usa la del sistema; para la
-/// identidad final se incluye Manrope en pubspec y se pasa aquí.
+/// Tipografía: una sola familia (Inter, empaquetada en assets/fonts/Inter) y
+/// solo grosores 500 y 700.
 abstract final class ExpressType {
-  static String? family;
+  static String? family = 'Inter';
 
   static TextStyle _s(double size, FontWeight weight, Color color,
           {double? height, double? letterSpacing}) =>
@@ -70,80 +81,106 @@ abstract final class ExpressType {
         letterSpacing: letterSpacing,
       );
 
-  static TextStyle get price =>
-      _s(40, FontWeight.w700, ExpressColors.text, letterSpacing: -.8);
+  static TextStyle get price => _s(28, FontWeight.w700, ExpressColors.text);
   static TextStyle get priceSmall =>
-      _s(26, FontWeight.w700, ExpressColors.text, letterSpacing: -.3);
-  static TextStyle get title =>
-      _s(24, FontWeight.w700, ExpressColors.text, letterSpacing: -.3);
-  static TextStyle get heading => _s(17, FontWeight.w700, ExpressColors.text);
+      _s(22, FontWeight.w700, ExpressColors.text);
+  static TextStyle get title => _s(28, FontWeight.w700, ExpressColors.text);
+  static TextStyle get headline => _s(22, FontWeight.w700, ExpressColors.text);
+  static TextStyle get heading => _s(16, FontWeight.w700, ExpressColors.text);
   static TextStyle get bodyStrong =>
-      _s(15, FontWeight.w700, ExpressColors.text);
+      _s(16, FontWeight.w700, ExpressColors.text);
   static TextStyle get body =>
-      _s(15, FontWeight.w500, ExpressColors.textSoft, height: 1.45);
+      _s(16, FontWeight.w500, ExpressColors.textSoft, height: 1.4);
   static TextStyle get caption =>
-      _s(12.5, FontWeight.w600, ExpressColors.textMuted, height: 1.4);
-  static TextStyle get label => _s(
-      12, FontWeight.w700, ExpressColors.textMuted,
-      letterSpacing: .96);
+      _s(13, FontWeight.w500, ExpressColors.textMuted, height: 1.4);
+  static TextStyle get label =>
+      _s(13, FontWeight.w700, ExpressColors.textMuted);
 }
 
-/// Tema oscuro base de Express.
+/// Tema claro único de Express.
 abstract final class ExpressTheme {
   static ThemeData light() {
-    final scheme = ColorScheme.fromSeed(
-      seedColor: ExpressColors.blue,
+    const scheme = ColorScheme(
       brightness: Brightness.light,
-    ).copyWith(
       primary: ExpressColors.blue,
       onPrimary: Colors.white,
+      secondary: ExpressColors.control,
+      onSecondary: ExpressColors.text,
       surface: ExpressColors.surface,
       onSurface: ExpressColors.text,
-      error: ExpressColors.coral,
+      surfaceContainerHighest: ExpressColors.tile,
+      outline: ExpressColors.control,
+      error: ExpressColors.danger,
+      onError: Colors.white,
+    );
+    final shape8 = RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(ExpressRadii.button),
+    );
+    final noBorder = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(ExpressRadii.button),
+      borderSide: BorderSide.none,
     );
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
       fontFamily: ExpressType.family,
-      scaffoldBackgroundColor: ExpressColors.ground,
-      dividerColor: ExpressColors.border,
+      scaffoldBackgroundColor: ExpressColors.surface,
+      dividerColor: ExpressColors.control,
+      textTheme: TextTheme(
+        headlineSmall: ExpressType.title,
+        titleLarge: ExpressType.headline,
+        bodyLarge: _t(16, FontWeight.w500, ExpressColors.text),
+        bodyMedium: _t(16, FontWeight.w500, ExpressColors.text),
+        bodySmall: _t(13, FontWeight.w500, ExpressColors.textSoft),
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: const Size(64, 56),
+          minimumSize: const Size(64, 52),
           backgroundColor: ExpressColors.blue,
           foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          textStyle: TextStyle(fontFamily: ExpressType.family, fontSize: 17, fontWeight: FontWeight.w700),
+          elevation: 0,
+          shape: shape8,
+          textStyle: _t(16, FontWeight.w700, Colors.white),
         ),
       ),
-      inputDecorationTheme: InputDecorationTheme(
-        filled: true,
-        fillColor: ExpressColors.card,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(ExpressRadii.control),
-          borderSide: const BorderSide(color: ExpressColors.border),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          minimumSize: const Size(64, 52),
+          backgroundColor: ExpressColors.control,
+          foregroundColor: ExpressColors.text,
+          elevation: 0,
+          shadowColor: Colors.transparent,
+          shape: shape8,
+          textStyle: _t(16, FontWeight.w700, ExpressColors.text),
         ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(ExpressRadii.control),
-          borderSide: const BorderSide(color: ExpressColors.border),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(ExpressRadii.control),
-          borderSide: const BorderSide(color: ExpressColors.blue, width: 1.5),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(64, 52),
+          foregroundColor: ExpressColors.text,
+          side: const BorderSide(color: ExpressColors.border),
+          shape: shape8,
+          textStyle: _t(16, FontWeight.w700, ExpressColors.text),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: ExpressColors.blue,
-          textStyle: TextStyle(
-              fontFamily: ExpressType.family,
-              fontSize: 14,
-              fontWeight: FontWeight.w600),
+          textStyle: _t(16, FontWeight.w700, ExpressColors.blue),
         ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: ExpressColors.control,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+        border: noBorder,
+        enabledBorder: noBorder,
+        focusedBorder: noBorder,
+        errorBorder: noBorder,
+        focusedErrorBorder: noBorder,
+        disabledBorder: noBorder,
+        hintStyle: _t(16, FontWeight.w500, ExpressColors.textSoft),
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: ExpressColors.surface,
@@ -152,17 +189,17 @@ abstract final class ExpressTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        titleTextStyle: ExpressType.heading,
-        iconTheme: const IconThemeData(size: 22, color: ExpressColors.text),
+        titleTextStyle: ExpressType.headline,
+        iconTheme: const IconThemeData(size: 24, color: ExpressColors.text),
       ),
       cardTheme: CardThemeData(
-        color: ExpressColors.card,
+        color: ExpressColors.tile,
         surfaceTintColor: Colors.transparent,
+        shadowColor: Colors.transparent,
         elevation: 0,
         margin: EdgeInsets.zero,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(ExpressRadii.card),
-          side: const BorderSide(color: ExpressColors.border),
+          borderRadius: BorderRadius.circular(ExpressRadii.tile),
         ),
       ),
       listTileTheme: const ListTileThemeData(
@@ -170,31 +207,34 @@ abstract final class ExpressTheme {
         minLeadingWidth: 28,
         contentPadding: EdgeInsets.symmetric(horizontal: 16),
       ),
-      iconTheme: const IconThemeData(size: 22),
+      iconTheme: const IconThemeData(size: 24, color: ExpressColors.blue),
       dividerTheme: const DividerThemeData(
-        color: ExpressColors.border,
+        color: ExpressColors.control,
         thickness: 1,
         space: 1,
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: ExpressColors.card,
-        selectedColor: ExpressColors.blueInk,
-        side: const BorderSide(color: ExpressColors.border),
-        labelStyle: ExpressType.caption.copyWith(color: ExpressColors.text),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(ExpressRadii.pill),
-        ),
+        backgroundColor: ExpressColors.control,
+        selectedColor: ExpressColors.blue,
+        side: BorderSide.none,
+        labelStyle: _t(13, FontWeight.w500, ExpressColors.text),
+        secondaryLabelStyle: _t(13, FontWeight.w500, Colors.white),
+        checkmarkColor: Colors.white,
+        shape: const StadiumBorder(),
       ),
       dialogTheme: DialogThemeData(
         backgroundColor: ExpressColors.surface,
         surfaceTintColor: Colors.transparent,
+        elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(ExpressRadii.card),
+          borderRadius: BorderRadius.circular(ExpressRadii.sheet),
         ),
       ),
-      bottomSheetTheme: BottomSheetThemeData(
+      bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: ExpressColors.surface,
         surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        showDragHandle: true,
         shape: RoundedRectangleBorder(
           borderRadius:
               BorderRadius.vertical(top: Radius.circular(ExpressRadii.sheet)),
@@ -203,18 +243,29 @@ abstract final class ExpressTheme {
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: ExpressColors.surface,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: ExpressColors.blueInk,
+        elevation: 0,
+        indicatorColor: Colors.transparent,
         height: 64,
-      ),
-      outlinedButtonTheme: OutlinedButtonThemeData(
-        style: OutlinedButton.styleFrom(
-          minimumSize: const Size(64, 52),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
-          ),
-          textStyle: TextStyle(fontFamily: ExpressType.family, fontSize: 16, fontWeight: FontWeight.w700),
-        ),
+        iconTheme: WidgetStateProperty.resolveWith((states) => IconThemeData(
+              size: 24,
+              color: states.contains(WidgetState.selected)
+                  ? ExpressColors.blue
+                  : ExpressColors.textSoft,
+            )),
+        labelTextStyle: WidgetStateProperty.resolveWith((states) => _t(
+            13,
+            FontWeight.w500,
+            states.contains(WidgetState.selected)
+                ? ExpressColors.blue
+                : ExpressColors.textSoft)),
       ),
     );
   }
+
+  static TextStyle _t(double size, FontWeight w, Color c) => TextStyle(
+        fontFamily: ExpressType.family,
+        fontSize: size,
+        fontWeight: w,
+        color: c,
+      );
 }

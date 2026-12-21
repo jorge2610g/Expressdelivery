@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'design/express_tokens.dart';
+
 /// Barra inferior de servicios del pasajero (interruptor por alcance
 /// `passenger_service_bar_enabled`). Reemplaza a Inicio/Historial/Pagos/Perfil.
 ///
@@ -24,8 +26,6 @@ const Map<String, IconData> passengerServiceBarIcons = {
   'delivery': Icons.inventory_2_rounded,
   'markets': Icons.local_grocery_store_rounded,
 };
-
-const Color _barBlue = Color(0xFF0B57D0);
 
 /// Resultado puro de «qué servicios están en Muy pronto y cuál es el inicial».
 class PassengerServiceBarState {
@@ -118,7 +118,6 @@ class PassengerServiceBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return SafeArea(
       top: false,
       child: Padding(
@@ -127,13 +126,13 @@ class PassengerServiceBar extends StatelessWidget {
           key: const ValueKey('passenger-service-bar'),
           height: 72,
           decoration: BoxDecoration(
-            color: dark ? const Color(0xFF17191D) : Colors.white,
+            color: ExpressColors.surface,
             borderRadius: BorderRadius.circular(36),
             boxShadow: const [
               BoxShadow(
-                color: Color(0x26000000),
-                blurRadius: 18,
-                offset: Offset(0, 6),
+                color: Color(0x1F000000),
+                blurRadius: 16,
+                offset: Offset(0, -4),
               ),
             ],
           ),
@@ -141,7 +140,7 @@ class PassengerServiceBar extends StatelessWidget {
           child: Row(
             children: [
               for (final key in passengerServiceBarOrder)
-                Expanded(child: _item(context, key, dark)),
+                Expanded(child: _item(context, key)),
             ],
           ),
         ),
@@ -149,19 +148,15 @@ class PassengerServiceBar extends StatelessWidget {
     );
   }
 
-  Widget _item(BuildContext context, String key, bool dark) {
+  Widget _item(BuildContext context, String key) {
     final name = passengerServiceBarLabels[key]!;
     final isSoon = soon.contains(key);
     final active = !isSoon && key == selectedKey;
-    final blue = dark ? const Color(0xFF8AB4F8) : _barBlue;
-    final muted = dark ? const Color(0xFF8E939B) : const Color(0xFF6B7280);
-    final color = isSoon ? muted : (active ? blue : muted);
+    final color = active ? ExpressColors.blue : ExpressColors.textSoft;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
       child: Material(
-        color: active
-            ? (dark ? const Color(0x331A73E8) : const Color(0xFFE6EEFC))
-            : Colors.transparent,
+        color: Colors.transparent,
         borderRadius: BorderRadius.circular(30),
         child: InkWell(
           key: ValueKey('passenger-service-$key'),
@@ -183,8 +178,9 @@ class PassengerServiceBar extends StatelessWidget {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: active ? FontWeight.w900 : FontWeight.w700,
+                  fontFamily: ExpressType.family,
+                  fontSize: 13,
+                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
                   color: color,
                   decoration:
                       isSoon ? TextDecoration.lineThrough : TextDecoration.none,
@@ -195,11 +191,10 @@ class PassengerServiceBar extends StatelessWidget {
                   'Muy pronto',
                   maxLines: 1,
                   style: TextStyle(
+                    fontFamily: ExpressType.family,
                     fontSize: 9,
-                    fontWeight: FontWeight.w800,
-                    color: dark
-                        ? const Color(0xFFFFB74D)
-                        : const Color(0xFFB54708),
+                    fontWeight: FontWeight.w500,
+                    color: ExpressColors.textSoft,
                   ),
                 ),
             ],
@@ -217,12 +212,11 @@ class PassengerAccountButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return Material(
-      color: dark ? const Color(0xFF17191D) : Colors.white,
+      color: ExpressColors.surface,
       shape: const CircleBorder(),
       elevation: 3,
-      shadowColor: const Color(0x55000000),
+      shadowColor: const Color(0x1F000000),
       child: InkWell(
         key: const ValueKey('passenger-account-button'),
         customBorder: const CircleBorder(),
@@ -233,7 +227,7 @@ class PassengerAccountButton extends StatelessWidget {
           child: Icon(
             Icons.person_rounded,
             size: 24,
-            color: dark ? const Color(0xFF8AB4F8) : _barBlue,
+            color: ExpressColors.blue,
             semanticLabel: 'Mi cuenta',
           ),
         ),

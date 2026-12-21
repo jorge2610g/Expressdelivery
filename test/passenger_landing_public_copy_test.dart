@@ -16,10 +16,15 @@ void main() {
     expect(source, isNot(contains('return _PassengerUnavailableArea(')));
   });
 
-  test('landing cards use responsive illustrated carousel rather than fixed icons', () {
+  test('landing cards use flat grey tiles with blue line icons (guide v3)', () {
     final source = File('lib/connected_experience.dart').readAsStringSync();
-    expect(source, contains('ListView.separated('));
-    expect(source, contains('ExpressLandingArtwork(kind: key'));
+    expect(source, contains('ContentSizedHorizontalList('));
+    expect(source, contains('color: ExpressColors.tile'));
+    expect(source, contains('Icons.two_wheeler_rounded'));
+    expect(source, contains('Icons.inventory_2_outlined'));
+    expect(source, contains('Icons.shopping_bag_outlined'));
+    expect(source, isNot(contains('_cardColors')));
+    expect(source, isNot(contains('ExpressLandingArtwork')));
     expect(source, isNot(contains('height: modules.length == 1 ? 150 : 158')));
     expect(source, isNot(contains(
       'Los servicios de esta pantalla dependen de la zona y de lo que administración tenga habilitado.',

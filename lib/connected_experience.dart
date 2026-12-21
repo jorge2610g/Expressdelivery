@@ -1,3 +1,4 @@
+import 'design/express_tokens.dart';
 import 'startup_profile.dart';
 import 'mode_chooser.dart';
 import 'driver_registration_web_portal.dart';
@@ -30,7 +31,6 @@ import 'map_provider.dart';
 import 'money_format.dart';
 import 'passenger_landing_decision.dart';
 import 'passenger_service_bar.dart';
-import 'passenger_landing_artwork.dart';
 import 'passenger_ads.dart';
 import 'content_sized_collections.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -2390,10 +2390,10 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
     );
   }
 
-  static const _cardColors = <String, List<Color>>{
-    'ride': [Color(0xFF155DD5), Color(0xFF4BA8FF)],
-    'delivery': [Color(0xFFFFA446), Color(0xFFFFCA79)],
-    'market': [Color(0xFF188665), Color(0xFF61C98E)],
+  static const _cardIcons = <String, IconData>{
+    'ride': Icons.two_wheeler_rounded,
+    'delivery': Icons.inventory_2_outlined,
+    'market': Icons.shopping_bag_outlined,
   };
 
   String _moduleName(String key, String defaultName) => switch (key) {
@@ -2405,7 +2405,7 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
 
   Widget _serviceCard(Map<String, dynamic> module, double width) {
     final key = module['module_key']?.toString() ?? 'ride';
-    final colors = _cardColors[key] ?? _cardColors['ride']!;
+    final cardIcon = _cardIcons[key] ?? _cardIcons['ride']!;
     final name = _moduleName(key, module['title']?.toString() ?? 'Express');
     final subtitle = switch (key) {
       'ride' => 'Taxi y mototaxi',
@@ -2415,25 +2415,35 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
     };
     final soon = module['coming_soon'] == true;
     final card = Material(
-      borderRadius: BorderRadius.circular(24), clipBehavior: Clip.antiAlias,
-      child: InkWell(onTap: () => widget.onSelect(key), child: Ink(
-        decoration: BoxDecoration(gradient: LinearGradient(colors: colors)),
-        padding: const EdgeInsets.all(16),
-        child: Column(mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(name, style: TextStyle(color: Colors.white,
-            fontSize: 22, fontWeight: FontWeight.w900,
-            decoration: soon ? TextDecoration.lineThrough : null,
-            decorationThickness: 2)),
-          const SizedBox(height: 4),
-          Text(soon ? 'Muy pronto' : subtitle,
-            style: const TextStyle(color: Colors.white, fontSize: 12,
-              fontWeight: FontWeight.w700)),
-          Align(alignment: Alignment.centerRight,
-            child: ExpressLandingArtwork(kind: key, size: 110)),
-          const Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 20),
-        ]),
-      )),
+      color: ExpressColors.tile,
+      borderRadius: BorderRadius.circular(ExpressRadii.tile),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => widget.onSelect(key),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(cardIcon, color: ExpressColors.blue, size: 32),
+              const SizedBox(height: 24),
+              Text(name, style: TextStyle(
+                fontFamily: ExpressType.family,
+                color: ExpressColors.text,
+                fontSize: 16, fontWeight: FontWeight.w700,
+                decoration: soon ? TextDecoration.lineThrough : null,
+                decorationThickness: 2)),
+              const SizedBox(height: 4),
+              Text(soon ? 'Muy pronto' : subtitle,
+                style: TextStyle(
+                  fontFamily: ExpressType.family,
+                  color: ExpressColors.textSoft, fontSize: 13,
+                  fontWeight: FontWeight.w500)),
+            ],
+          ),
+        ),
+      ),
     );
     return SizedBox(width: width, child: soon
         ? Opacity(opacity: 0.55, child: GestureDetector(
@@ -2474,8 +2484,8 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
     required String module,
     required bool dark,
   }) => Material(
-        color: dark ? const Color(0xFF1E2A3D) : Colors.white,
-        borderRadius: BorderRadius.circular(20),
+        color: ExpressColors.tile,
+        borderRadius: BorderRadius.circular(ExpressRadii.tile),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: () => widget.onQuickDestination(module),
@@ -2483,31 +2493,26 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
             padding: const EdgeInsets.symmetric(
               horizontal: 14, vertical: 15),
             child: Row(children: [
-              Container(
-                width: 48, height: 48,
-                decoration: BoxDecoration(
-                  color: module == 'ride'
-                      ? const Color(0xFFE5F0FF) : const Color(0xFFFFEFDA),
-                  borderRadius: BorderRadius.circular(15),
-                ),
-                child: Icon(icon,
-                    color: module == 'ride'
-                      ? const Color(0xFF1C62BB) : const Color(0xFFDC8531)),
-              ),
+              Icon(icon, color: ExpressColors.blue, size: 32),
               const SizedBox(width: 12),
               Expanded(child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(
-                    fontSize: 15, fontWeight: FontWeight.w900,
+                  Text(title, style: TextStyle(
+                    fontFamily: ExpressType.family,
+                    color: ExpressColors.text,
+                    fontSize: 16, fontWeight: FontWeight.w700,
                   )),
                   const SizedBox(height: 3),
                   Text(subtitle, style: TextStyle(
-                    fontSize: 11, color: _experienceMuted(context),
+                    fontFamily: ExpressType.family,
+                    fontSize: 13, fontWeight: FontWeight.w500,
+                    color: ExpressColors.textSoft,
                   )),
                 ],
               )),
-              const Icon(Icons.arrow_forward_ios_rounded, size: 16),
+              const Icon(Icons.arrow_forward_ios_rounded, size: 16,
+                color: ExpressColors.textSoft),
             ]),
           ),
         ),
@@ -2609,7 +2614,7 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
             const SizedBox(height: 11),
             if (modules.any((m) => m['module_key'] == 'ride'))
               _quickAction(
-                dark: dark, icon: Icons.location_on_rounded,
+                dark: dark, icon: Icons.two_wheeler_rounded,
                 title: '¿A dónde vamos?',
                 subtitle: 'Buscar destino de tu viaje',
                 module: 'ride',
@@ -2619,7 +2624,7 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
               const SizedBox(height: 10),
             if (modules.any((m) => m['module_key'] == 'delivery'))
               _quickAction(
-                dark: dark, icon: Icons.inventory_2_rounded,
+                dark: dark, icon: Icons.inventory_2_outlined,
                 title: 'Enviar un paquete',
                 subtitle: 'Buscar dirección de entrega',
                 module: 'delivery',

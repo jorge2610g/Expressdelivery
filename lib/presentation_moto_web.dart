@@ -1,6 +1,7 @@
 import 'dart:html' as html;
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'design/express_tokens.dart';
 import 'video_style_home.dart';
 
 void main(){
@@ -50,8 +51,7 @@ class _PresentationAppState extends State<_PresentationApp> {
   Widget build(BuildContext context){
     return MaterialApp(
       title:'Express Moto · Demostración',debugShowCheckedModeBanner:false,
-      theme:ThemeData(useMaterial3:true,colorScheme:ColorScheme.fromSeed(seedColor:const Color(0xFF0B57D0)),
-        scaffoldBackgroundColor:const Color(0xFFF5F7FB),fontFamily:'Roboto'),
+      theme:ExpressTheme.light(),
       // In a presentation phone iframe the CSS viewport can be only 250–300px
       // wide. Flutter's original mobile widgets are designed around a normal
       // phone width, so laying them out directly causes words to stack and
