@@ -10,6 +10,10 @@ Punto de partida: `docs/START_HERE.md`. Estado publicado, trabajo en curso y pen
 4. **Preview y Producción aislados por cuenta.** Una sola web y una sola app (`com.express.usuario1`); el entorno lo decide la cuenta, no la URL ni el build.
 5. **Hablar siempre en español (2026-12-18).** Toda respuesta, mensaje, informe o pregunta al propietario va en español, nunca en inglés. Vale también para los agentes (`programador`, `explorador`) y para textos de PR y commits.
 
+## Maquetas (2026-12-21)
+
+- La maqueta del flujo del pasajero vive en `docs/maquetas/flujo-pasajero/` (ver su `LEEME.md`); para pasarla a la app se sigue `ESPECIFICACION.md` al 100 %, sin inventar. Cada cambio que se haga en la maqueta se guarda también en el repositorio. Antes de recrear una pantalla, hacer el inventario completo de lo que tiene en el código.
+
 ## WhatsApp verificado (2026-12-06, actualizado 2026-12-18)
 
 - Interruptor por alcance `whatsapp_verification_enabled` (en `feature_switch_scoped_keys_v1()`): hoy encendido en Producción y apagado en Prueba. Apagado = no se exige nada. No crear interruptores nuevos.

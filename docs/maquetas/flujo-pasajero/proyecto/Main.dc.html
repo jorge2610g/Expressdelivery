@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Editar origen y destino</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font-family:inherit}
+input::placeholder{color:#6B7280}
+.sheet{transition:height .35s ease, border-radius .35s ease}
+@media (prefers-reduced-motion: reduce){.sheet{transition:none}}
+a{color:#0B57D0}a:hover{color:#083f99}
+</style>
+</helmet>
+<div style="width: 900px; height: 900px; box-sizing: border-box; padding: 28px 40px; display: flex; gap: 48px; align-items: flex-start; background: #F3F4F6; font-family: Inter, system-ui, sans-serif; color: #111827">
+
+  <div style="width: 380px; display: flex; flex-direction: column; gap: 18px; padding-top: 8px">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <p style="margin: 0; font-size: 13px; font-weight: 700; color: #0B57D0; text-transform: uppercase; letter-spacing: 0.06em">Maqueta · pasajero</p>
+      <h1 style="margin: 0; font-size: 30px; line-height: 1.15; font-weight: 800">Cambiar origen y destino desde la hoja de abajo</h1>
+      <p style="margin: 0; font-size: 15px; line-height: 1.5; color: #4B5563">Tócala en el teléfono: la hoja sube y puedes editar los dos puntos.</p>
+    </div>
+    <div style="background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+      <p style="margin: 0; font-size: 14px; font-weight: 700">Cómo se usa</p>
+      <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #374151">1. En el inicio toca «¿A dónde vas?»: la misma hoja sube a pantalla completa, sin pasar por el mapa.</p>
+      <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #374151">2. Arriba está tu origen y abajo el destino. Toca cualquiera de los dos para escribir; las sugerencias se filtran solas.</p>
+      <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #374151">3. Con los dos puntos listos se ve la ruta. Toca la cajita de arriba o «Cambiar» para volver a editar.</p>
+      <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #374151">4. El botón ⇅ intercambia origen y destino.</p>
+      <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #374151">5. El mapa con el marcador solo aparece si tocas «Fijar en el mapa».</p>
+    </div>
+    <button type="button" onClick="{{reset}}" style="align-self: flex-start; min-height: 44px; padding: 0 18px; border-radius: 22px; border: 1px solid #D1D5DB; background: #FFFFFF; font-size: 14px; font-weight: 600; cursor: pointer">Empezar de nuevo</button>
+  </div>
+
+  <div style="width: 390px; height: 844px; border-radius: 44px; border: 10px solid #111827; box-sizing: border-box; overflow: hidden; position: relative; background: #E8ECEF">
+    <div aria-hidden="true" style="position: absolute; inset: 0">
+      <div style="position: absolute; left: -40px; top: 190px; width: 520px; height: 16px; background: #FFFFFF; transform: rotate(-12deg)"></div>
+      <div style="position: absolute; left: 160px; top: -20px; width: 14px; height: 820px; background: #FFFFFF; transform: rotate(8deg)"></div>
+      <div style="position: absolute; left: -20px; top: 420px; width: 520px; height: 12px; background: #FFFFFF; transform: rotate(5deg)"></div>
+      <div style="position: absolute; left: 60px; top: -20px; width: 10px; height: 820px; background: #FFFFFF; transform: rotate(-4deg)"></div>
+    </div>
+
+    <sc-if value="{{isMap}}" hint-placeholder-val="{{true}}">
+      <div aria-hidden="true" style="position: absolute; left: 50%; top: 250px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center">
+        <div style="width: 34px; height: 34px; border-radius: 17px; background: #0B57D0; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 10px rgba(11,87,208,0.35)"><div style="width: 9px; height: 9px; background: #FFFFFF; border-radius: 2px"></div></div>
+        <div style="width: 3px; height: 18px; background: #0B57D0"></div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{isRoute}}" hint-placeholder-val="{{false}}">
+      <svg aria-hidden="true" width="370" height="520" viewBox="0 0 370 520" style="position: absolute; left: 0; top: 0">
+        <path d="M110 420 L110 330 L230 300 L250 190 L280 150" fill="none" stroke="#0B57D0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></path>
+        <circle cx="110" cy="420" r="8" fill="#FFFFFF" stroke="#111827" stroke-width="4"></circle>
+        <rect x="272" y="142" width="16" height="16" rx="3" fill="#0B57D0"></rect>
+      </svg>
+      <button type="button" onClick="{{editOrigin}}" aria-label="Editar origen y destino" style="position: absolute; left: 76px; right: 16px; top: 28px; min-height: 56px; border: none; border-radius: 16px; background: #FFFFFF; box-shadow: 0 4px 14px rgba(17,24,39,0.14); padding: 8px 14px; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; cursor: pointer; text-align: left">
+        <span style="font-size: 12px; color: #4B5563; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{origin}}</span>
+        <span style="font-size: 15px; font-weight: 700; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{dest}}</span>
+      </button>
+    </sc-if>
+
+    <sc-if value="{{showBack}}" hint-placeholder-val="{{true}}">
+      <button type="button" onClick="{{back}}" aria-label="Volver" style="position: absolute; left: 14px; top: 28px; width: 52px; height: 52px; border-radius: 26px; border: none; background: #FFFFFF; box-shadow: 0 4px 12px rgba(17,24,39,0.16); display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
+    </sc-if>
+
+    <div class="sheet" style="{{sheetStyle}}">
+      <sc-if value="{{isHome}}" hint-placeholder-val="{{true}}">
+        <div style="padding: 10px 18px 0; display: flex; flex-direction: column; gap: 12px; height: 100%; box-sizing: border-box">
+          <div style="width: 44px; height: 5px; border-radius: 3px; background: #D1D5DB; align-self: center; margin-bottom: 2px"></div>
+          <p style="margin: 0; font-size: 22px; font-weight: 800">Hola, ¿a dónde vas?</p>
+          <button type="button" onClick="{{openDest}}" style="min-height: 56px; border: none; border-radius: 28px; background: #F1F3F6; display: flex; align-items: center; gap: 12px; padding: 0 18px; cursor: pointer; font-size: 17px; font-weight: 600; color: #374151; text-align: left">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+            <span style="flex: 1">¿A dónde vas?</span>
+          </button>
+          <div style="display: flex; flex-direction: column">
+            <sc-for list="{{recent}}" as="r" hint-placeholder-count="2">
+              <button type="button" onClick="{{r.pick}}" style="min-height: 56px; border: none; border-bottom: 1px solid #F0F1F3; background: transparent; display: flex; align-items: center; gap: 14px; padding: 6px 2px; cursor: pointer; text-align: left">
+                <span style="width: 36px; height: 36px; flex: none; border-radius: 18px; background: #F1F3F6; display: flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span>
+                <span style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+                  <span style="font-size: 15px; font-weight: 600; color: #111827">{{r.name}}</span>
+                  <span style="font-size: 13px; color: #4B5563; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.addr}}</span>
+                </span>
+              </button>
+            </sc-for>
+          </div>
+          <nav aria-label="Barra inferior" style="margin-top: auto; border-top: 1px solid #E5E7EB; padding: 8px 0 14px; display: flex; gap: 4px">
+            <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+              <span style="{{t.style}}">{{t.label}}</span>
+            </sc-for>
+          </nav>
+        </div>
+      </sc-if>
+      <sc-if value="{{isMap}}" hint-placeholder-val="{{false}}">
+        <div style="padding: 10px 22px 22px; display: flex; flex-direction: column; gap: 4px">
+          <div style="width: 44px; height: 5px; border-radius: 3px; background: #D1D5DB; align-self: center; margin-bottom: 14px"></div>
+          <p style="margin: 0; font-size: 22px; font-weight: 700">{{pinTitle}}</p>
+          <p style="margin: 0 0 14px; font-size: 14px; color: #4B5563">Arrastra el mapa para mover el marcador</p>
+          <button type="button" onClick="{{openFocused}}" style="min-height: 56px; border: 1px solid #D1D5DB; border-radius: 10px; background: #FFFFFF; display: flex; align-items: center; gap: 14px; padding: 0 14px; cursor: pointer; font-size: 16px; color: #4B5563; text-align: left">
+            <span style="width: 12px; height: 12px; border-radius: 2px; background: #111827; flex: none"></span>
+            <span style="flex: 1">{{pinLabel}}</span>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+          </button>
+          <button type="button" onClick="{{confirmPin}}" style="margin-top: 14px; min-height: 56px; border: none; border-radius: 28px; background: #0B57D0; color: #FFFFFF; font-size: 17px; font-weight: 700; cursor: pointer">{{pinButton}}</button>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{isPlan}}" hint-placeholder-val="{{false}}">
+        <div style="padding: 24px 16px 16px; display: flex; flex-direction: column; gap: 14px; height: 100%; box-sizing: border-box">
+          <div style="display: flex; align-items: center; gap: 8px">
+            <button type="button" onClick="{{back}}" aria-label="Cerrar" style="width: 44px; height: 44px; border: none; background: transparent; border-radius: 22px; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
+            <p style="margin: 0; font-size: 19px; font-weight: 700">Planifica tu viaje</p>
+          </div>
+
+          <div style="display: flex; align-items: center; gap: 8px">
+            <div style="flex: 1; min-width: 0; border: 2px solid #111827; border-radius: 14px; padding: 4px 6px 4px 14px; display: flex; gap: 12px">
+              <div aria-hidden="true" style="display: flex; flex-direction: column; align-items: center; padding: 18px 0">
+                <div style="width: 9px; height: 9px; border-radius: 5px; border: 3px solid #111827"></div>
+                <div style="width: 2px; flex: 1; min-height: 26px; background: #111827"></div>
+                <div style="width: 11px; height: 11px; border-radius: 2px; background: #0B57D0"></div>
+              </div>
+              <div style="flex: 1; min-width: 0; display: flex; flex-direction: column">
+                <label for="origen" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Origen</label>
+                <input id="origen" value="{{originInput}}" onChange="{{typeOrigin}}" onFocus="{{focusOrigin}}" placeholder="¿Dónde te recogemos?" style="{{originStyle}}">
+                <div style="height: 1px; background: #E5E7EB"></div>
+                <label for="destino" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Destino</label>
+                <input id="destino" value="{{destInput}}" onChange="{{typeDest}}" onFocus="{{focusDest}}" placeholder="¿A dónde vas?" style="{{destStyle}}">
+              </div>
+            </div>
+            <button type="button" onClick="{{swap}}" aria-label="Intercambiar origen y destino" style="width: 44px; height: 44px; flex: none; border-radius: 22px; border: 1px solid #D1D5DB; background: #FFFFFF; display: flex; align-items: center; justify-content: center; cursor: pointer"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"></path></svg></button>
+          </div>
+
+          <p style="margin: 0; font-size: 12px; font-weight: 700; color: #0B57D0">{{editingLabel}}</p>
+
+          <div style="display: flex; gap: 8px; flex-wrap: wrap">
+            <sc-for list="{{saved}}" as="s" hint-placeholder-count="3">
+              <button type="button" onClick="{{s.pick}}" style="min-height: 40px; padding: 0 14px; border-radius: 20px; border: 1px solid #D1D5DB; background: #FFFFFF; font-size: 13px; font-weight: 600; cursor: pointer">{{s.label}}</button>
+            </sc-for>
+          </div>
+
+          <div style="flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column">
+            <sc-for list="{{results}}" as="r" hint-placeholder-count="5">
+              <button type="button" onClick="{{r.pick}}" style="min-height: 56px; border: none; border-bottom: 1px solid #F0F1F3; background: transparent; display: flex; align-items: center; gap: 14px; padding: 8px 4px; cursor: pointer; text-align: left">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4B5563" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"></path><circle cx="12" cy="9.5" r="2.5"></circle></svg>
+                <span style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+                  <span style="font-size: 15px; font-weight: 600; color: #111827">{{r.name}}</span>
+                  <span style="font-size: 13px; color: #4B5563; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{r.addr}}</span>
+                </span>
+              </button>
+            </sc-for>
+            <sc-if value="{{noResults}}" hint-placeholder-val="{{false}}">
+              <p style="margin: 12px 4px; font-size: 14px; color: #4B5563">Sin resultados. Prueba con otra dirección.</p>
+            </sc-if>
+            <button type="button" onClick="{{pinOnMap}}" style="min-height: 56px; border: none; background: transparent; display: flex; align-items: center; gap: 14px; padding: 8px 4px; cursor: pointer; text-align: left; font-size: 15px; font-weight: 600; color: #0B57D0">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0B57D0" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="8"></circle><path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path></svg>
+              Fijar en el mapa
+            </button>
+          </div>
+        </div>
+      </sc-if>
+
+      <sc-if value="{{isRoute}}" hint-placeholder-val="{{false}}">
+        <div style="padding: 10px 20px 22px; display: flex; flex-direction: column; gap: 12px">
+          <div style="width: 44px; height: 5px; border-radius: 3px; background: #D1D5DB; align-self: center; margin-bottom: 4px"></div>
+          <p style="margin: 0; font-size: 20px; font-weight: 700">Tu ruta</p>
+          <div style="border: 1px solid #E5E7EB; border-radius: 14px; padding: 12px 14px; display: flex; gap: 12px; align-items: center">
+            <div aria-hidden="true" style="display: flex; flex-direction: column; align-items: center; align-self: stretch; padding: 6px 0">
+              <div style="width: 8px; height: 8px; border-radius: 4px; border: 3px solid #111827"></div>
+              <div style="width: 2px; flex: 1; background: #111827"></div>
+              <div style="width: 10px; height: 10px; border-radius: 2px; background: #0B57D0"></div>
+            </div>
+            <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 10px">
+              <span style="font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{origin}}</span>
+              <span style="font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{dest}}</span>
+            </div>
+            <button type="button" onClick="{{editOrigin}}" style="min-height: 44px; padding: 0 14px; border-radius: 22px; border: none; background: #E6EEFC; color: #0B57D0; font-size: 14px; font-weight: 700; cursor: pointer">Cambiar</button>
+          </div>
+          <button type="button" style="min-height: 56px; border: none; border-radius: 28px; background: #0B57D0; color: #FFFFFF; font-size: 17px; font-weight: 700; cursor: pointer">Ver opciones de viaje</button>
+        </div>
+      </sc-if>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":900,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { screen: 'home', origin: 'Calle Arturo Pérez Canto 2062', dest: '', focus: 'dest', query: '' };
+  }
+  renderVals() {
+    const PLACES = [
+      { name: 'Calle Arturo Pérez Canto 2062', addr: 'Tu ubicación actual · Iquique' },
+      { name: 'Mall Zofri', addr: 'Recinto Amurallado, Zona Franca, Iquique' },
+      { name: 'Mallplaza Iquique', addr: 'Av. Héroes de la Concepción 2555, Iquique' },
+      { name: 'Playa Cavancha', addr: 'Av. Arturo Prat, Iquique' },
+      { name: 'Hospital Regional de Iquique', addr: 'Av. Héroes de la Concepción 502, Iquique' },
+      { name: 'Terminal Rodoviario', addr: 'Av. Patricio Lynch, Iquique' },
+    ];
+    const st = this.state;
+    const pick = (name) => () => {
+      const next = { ...st, query: '' };
+      next[st.focus === 'origin' ? 'origin' : 'dest'] = name;
+      if (next.origin && next.dest) next.screen = 'route';
+      else next.focus = next.origin ? 'dest' : 'origin';
+      this.setState(next);
+    };
+    const q = st.query.trim().toLowerCase();
+    const results = PLACES
+      .filter((p) => !q || (p.name + ' ' + p.addr).toLowerCase().includes(q))
+      .map((p) => ({ ...p, pick: pick(p.name) }));
+    const fieldStyle = (on) => 'border: none; outline: none; background: ' + (on ? '#EEF3FD' : 'transparent') + '; border-radius: 8px; min-height: 46px; padding: 0 10px; font-size: 15px; color: #111827; width: 100%; box-sizing: border-box; font-weight: ' + (on ? '600' : '400');
+    const plan = st.screen === 'plan';
+    const sheetH = st.screen === 'map' ? '300px' : st.screen === 'route' ? '290px' : st.screen === 'home' ? '350px' : '100%';
+    const pinPlace = 'Punto del mapa · Calle Bulnes 640';
+    const tabs = ['Viajes', 'Restaurante', 'Envíos', 'Supermercado'].map((label, i) => ({
+      label,
+      style: 'flex: 1; min-width: 0; min-height: 48px; border-radius: 24px; display: flex; align-items: center; justify-content: center; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; ' + (i === 0 ? 'background: #E6EEFC; color: #0B57D0; font-weight: 800' : 'color: #4B5563; font-weight: 600'),
+    }));
+    return {
+      isMap: st.screen === 'map',
+      isHome: st.screen === 'home',
+      tabs,
+      recent: [
+        { name: 'Mall Zofri', addr: 'Recinto Amurallado, Zona Franca, Iquique', pick: () => this.setState({ dest: 'Mall Zofri', screen: 'route', query: '' }) },
+        { name: 'Playa Cavancha', addr: 'Av. Arturo Prat, Iquique', pick: () => this.setState({ dest: 'Playa Cavancha', screen: 'route', query: '' }) },
+      ],
+      pinTitle: st.focus === 'origin' ? 'Fija el punto de encuentro' : 'Fija tu destino',
+      pinLabel: st.focus === 'origin' ? 'Mueve el mapa al punto de encuentro' : 'Mueve el mapa a tu destino',
+      pinButton: st.focus === 'origin' ? 'Confirmar punto de encuentro' : 'Confirmar destino',
+      openFocused: () => this.setState({ screen: 'plan', query: '' }),
+      confirmPin: () => {
+        const next = { ...st, query: '' };
+        next[st.focus === 'origin' ? 'origin' : 'dest'] = pinPlace;
+        next.screen = next.origin && next.dest ? 'route' : 'plan';
+        if (next.screen === 'plan') next.focus = next.origin ? 'dest' : 'origin';
+        this.setState(next);
+      },
+      isPlan: plan,
+      isRoute: st.screen === 'route',
+      showBack: st.screen === 'map' || st.screen === 'route',
+      origin: st.origin || 'Elige el origen',
+      dest: st.dest || 'Elige el destino',
+      originInput: st.focus === 'origin' ? st.query : st.origin,
+      destInput: st.focus === 'dest' ? st.query : st.dest,
+      originStyle: fieldStyle(st.focus === 'origin'),
+      destStyle: fieldStyle(st.focus === 'dest'),
+      editingLabel: st.focus === 'origin' ? 'Cambiando el origen' : 'Cambiando el destino',
+      results,
+      noResults: results.length === 0,
+      saved: [
+        { label: 'Casa', pick: pick('Casa · Pasaje Los Aromos 1180') },
+        { label: 'Trabajo', pick: pick('Trabajo · Av. Arturo Prat 1050') },
+        { label: 'Guardados', pick: pick('Mall Zofri') },
+      ],
+      sheetStyle: 'position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; overflow: hidden; box-shadow: 0 -6px 24px rgba(17,24,39,0.14); height: ' + sheetH + '; border-radius: ' + (plan ? '0' : '28px 28px 0 0'),
+      typeOrigin: (e) => this.setState({ query: e.target.value }),
+      typeDest: (e) => this.setState({ query: e.target.value }),
+      focusOrigin: () => { if (st.focus !== 'origin') this.setState({ focus: 'origin', query: '' }); },
+      focusDest: () => { if (st.focus !== 'dest') this.setState({ focus: 'dest', query: '' }); },
+      openDest: () => this.setState({ screen: 'plan', focus: 'dest', query: '' }),
+      editOrigin: () => this.setState({ screen: 'plan', focus: 'origin', query: '' }),
+      swap: () => this.setState({ origin: st.dest, dest: st.origin, query: '' }),
+      back: () => this.setState({ screen: st.screen === 'map' ? 'plan' : st.screen === 'plan' && st.origin && st.dest ? 'route' : 'home', query: '' }),
+      pinOnMap: () => this.setState({ screen: 'map', query: '' }),
+      reset: () => this.setState({ screen: 'home', origin: 'Calle Arturo Pérez Canto 2062', dest: '', focus: 'dest', query: '' }),
+    };
+  }
+}
+</script>
+</body>
+</html>

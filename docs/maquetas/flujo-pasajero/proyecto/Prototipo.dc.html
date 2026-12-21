@@ -1,0 +1,786 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Prototipo del inicio estilo Uber</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;family=Roboto:wght@400;500;700;900&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/icon?family=Material+Icons|Material+Icons+Outlined" rel="stylesheet">
+<style>
+body{margin:0}
+button,input{font-family:inherit}
+.mio{font-family:'Material Icons Outlined';font-weight:normal;font-style:normal;line-height:1;display:inline-block;white-space:nowrap;font-feature-settings:'liga';-webkit-font-smoothing:antialiased}
+.mi{font-family:'Material Icons';font-weight:normal;font-style:normal;line-height:1;letter-spacing:normal;text-transform:none;display:inline-block;white-space:nowrap;-webkit-font-feature-settings:'liga';font-feature-settings:'liga';-webkit-font-smoothing:antialiased}
+input::placeholder{color:#6B7280}
+.slide{transition:transform .35s ease}
+.bar-move{animation:barmove 1.4s ease-in-out infinite}
+@keyframes barmove{from{transform:translateX(-100%)}to{transform:translateX(250%)}}
+@media (prefers-reduced-motion: reduce){.slide{transition:none}.bar-move{animation:none}}
+a{color:#0B57D0}a:hover{color:#083f99}
+</style>
+</helmet>
+<div style="width:920px;height:900px;box-sizing:border-box;padding:28px 40px;display:flex;gap:44px;align-items:flex-start;background:#F3F4F6;font-family:Inter, system-ui, sans-serif;color:#111827">
+
+<div style="width:396px;display:flex;flex-direction:column;gap:16px;padding-top:6px">
+<div style="display:flex;flex-direction:column;gap:8px">
+<p style="margin:0;font-size:13px;font-weight:700;color:#0B57D0;text-transform:uppercase;letter-spacing:0.06em">Prototipo · modelo E</p>
+<h1 style="margin:0;font-size:28px;line-height:1.15;font-weight:800">Pedir un viaje, pantalla por pantalla</h1>
+<p style="margin:0;font-size:14px;line-height:1.5;color:#4B5563">Todo se puede tocar en el teléfono. También puedes saltar a cualquier pantalla desde esta lista.</p>
+</div>
+<div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:6px">
+<p style="margin:0 0 4px;font-size:13px;font-weight:700;color:#4B5563">Pantallas del flujo</p>
+<button type="button" onClick="{{jump_home}}" style="{{stepStyle_home}}">1. Inicio</button><button type="button" onClick="{{jump_homeone}}" style="{{stepStyle_homeone}}">1b. Inicio con un solo servicio activo</button><button type="button" onClick="{{jump_map}}" style="{{stepStyle_map}}">2. Fija tu destino en el mapa</button><button type="button" onClick="{{jump_plan}}" style="{{stepStyle_plan}}">3. Escribir la dirección (hoja que sube)</button><button type="button" onClick="{{jump_pickup}}" style="{{stepStyle_pickup}}">4. Punto de partida (hasta 200 m)</button><button type="button" onClick="{{jump_route}}" style="{{stepStyle_route}}">5. Tu ruta y pedir</button><button type="button" onClick="{{jump_routemulti}}" style="{{stepStyle_routemulti}}">5b. Tu ruta con varios servicios</button><button type="button" onClick="{{jump_searching}}" style="{{stepStyle_searching}}">6. Buscando conductor</button><button type="button" onClick="{{jump_offers}}" style="{{stepStyle_offers}}">7. Ofertas de conductores</button><button type="button" onClick="{{jump_assigned}}" style="{{stepStyle_assigned}}">8. Conductor en camino</button><button type="button" onClick="{{jump_arrived}}" style="{{stepStyle_arrived}}">9. Tu conductor llegó (PIN)</button><button type="button" onClick="{{jump_ontrip}}" style="{{stepStyle_ontrip}}">10. En viaje</button><button type="button" onClick="{{jump_done}}" style="{{stepStyle_done}}">11. Llegaste: total y calificar</button><button type="button" onClick="{{jump_schedule}}" style="{{stepStyle_schedule}}">Programar («Ahora»)</button><button type="button" onClick="{{jump_scheduled}}" style="{{stepStyle_scheduled}}">Viaje programado (después de confirmar)</button><button type="button" onClick="{{jump_market}}" style="{{stepStyle_market}}">Restaurante / Súper</button><button type="button" onClick="{{jump_wallet}}" style="{{stepStyle_wallet}}">Billetera</button><button type="button" onClick="{{jump_history}}" style="{{stepStyle_history}}">Historial</button><button type="button" onClick="{{jump_profile}}" style="{{stepStyle_profile}}">Perfil</button>
+</div>
+<div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:6px">
+<p style="margin:0;font-size:13px;font-weight:700;color:#4B5563">Pantallas que salen del proceso</p>
+<p style="margin:0;font-size:13px;line-height:1.5;color:#374151">• El mapa de fondo del inicio actual: el inicio es blanco y el mapa sale al tocar «¿A dónde vas?».</p>
+<p style="margin:0;font-size:13px;line-height:1.5;color:#374151">• Escribir primero: la hoja para escribir solo sube si tocas «Cambiar» o la dirección.</p>
+<p style="margin:0;font-size:13px;line-height:1.5;color:#374151">• «Confirma tu viaje»: del destino pasas directo al precio.</p>
+</div>
+</div>
+
+<div style="width:390px;height:844px;border-radius:44px;border:10px solid #111827;box-sizing:border-box;overflow:hidden;position:relative;background:#FFFFFF">
+
+<sc-if value="{{isHome}}" hint-placeholder-val="{{true}}">
+<div style="position:absolute;inset:0;bottom:76px;background:#FFFFFF;display:flex;flex-direction:column;overflow:hidden">
+<div style="padding:22px 18px 0;display:flex;align-items:center;justify-content:space-between;gap:8px"><p style="margin:0;font-size:26px;font-weight:800;letter-spacing:-0.02em">Express</p><button type="button" onClick="{{cycleSvcs}}" style="min-height:32px;padding:0 10px;border-radius:16px;border:1px dashed #6B7280;background:#FFFFFF;font-size:11px;font-weight:700;color:#374151;cursor:pointer">{{svcSimLabel}}</button></div>
+<div style="padding:14px 18px 0;display:flex;flex-direction:column;gap:4px">
+<div style="display:flex;align-items:center;gap:8px;min-height:58px;border-radius:29px;background:#F1F3F6;padding:0 6px 0 0">
+<button type="button" onClick="{{openPlan}}" style="flex:1;min-height:58px;border:none;background:transparent;display:flex;align-items:center;gap:12px;padding:0 0 0 18px;cursor:pointer;text-align:left"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg><span style="font-size:18px;font-weight:700">¿A dónde vas?</span></button>
+<button type="button" onClick="{{openSchedule}}" style="min-height:44px;padding:0 14px;border-radius:22px;border:none;background:#FFFFFF;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>{{whenLabel}}</button>
+</div>
+<div style="display:flex;flex-direction:column"><button type="button" onClick="{{pickCasa}}" style="min-height:56px;border:none;border-bottom:1px solid #F0F1F3;background:transparent;display:flex;align-items:center;gap:14px;padding:6px 2px;cursor:pointer;text-align:left;width:100%"><span style="width:38px;height:38px;flex:none;border-radius:19px;background:#F1F3F6;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg></span><span style="display:flex;flex-direction:column;gap:2px;min-width:0;flex:1"><span style="font-size:15px;font-weight:600">Casa</span><span style="font-size:13px;color:#4B5563;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Bolívar 471, Iquique</span></span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M9 6l6 6-6 6"></path></svg></button><button type="button" onClick="{{pickTrabajo}}" style="min-height:56px;border:none;border-bottom:1px solid #F0F1F3;background:transparent;display:flex;align-items:center;gap:14px;padding:6px 2px;cursor:pointer;text-align:left;width:100%"><span style="width:38px;height:38px;flex:none;border-radius:19px;background:#F1F3F6;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><rect x="3" y="7" width="18" height="13" rx="2"></rect><path d="M9 7V5h6v2"></path></svg></span><span style="display:flex;flex-direction:column;gap:2px;min-width:0;flex:1"><span style="font-size:15px;font-weight:600">Trabajo</span><span style="font-size:13px;color:#4B5563;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Av. Arturo Prat 1050, Iquique</span></span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M9 6l6 6-6 6"></path></svg></button><button type="button" onClick="{{pickZofri}}" style="min-height:56px;border:none;border-bottom:1px solid #F0F1F3;background:transparent;display:flex;align-items:center;gap:14px;padding:6px 2px;cursor:pointer;text-align:left;width:100%"><span style="width:38px;height:38px;flex:none;border-radius:19px;background:#F1F3F6;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg></span><span style="display:flex;flex-direction:column;gap:2px;min-width:0;flex:1"><span style="font-size:15px;font-weight:600">Mall Zofri</span><span style="font-size:13px;color:#4B5563;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Recinto Amurallado, Zona Franca</span></span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6B7280" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M9 6l6 6-6 6"></path></svg></button></div>
+</div>
+<sc-if value="{{showServices}}" hint-placeholder-val="{{true}}"><div style="padding:12px 18px 0;display:flex;flex-direction:column;gap:10px">
+<p style="margin:0;font-size:18px;font-weight:800">Servicios</p>
+<div style="display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:8px"><sc-if value="{{svcOn_ride}}" hint-placeholder-val="{{true}}"><button type="button" onClick="{{go_ride}}" style="min-height:84px;border:none;border-radius:16px;background:#F1F3F6;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:12px 8px;cursor:pointer;text-align:left"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0B57D0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17h14l-1.5-6a2 2 0 0 0-2-1.5h-7a2 2 0 0 0-2 1.5zM7 17v2M17 17v2"></path></svg><span style="font-size:12px;font-weight:700;color:#111827;letter-spacing:-0.01em">Viajes</span></button></sc-if><sc-if value="{{svcOn_restaurants}}" hint-placeholder-val="{{true}}"><button type="button" onClick="{{go_restaurants}}" style="min-height:84px;border:none;border-radius:16px;background:#F1F3F6;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:12px 8px;cursor:pointer;text-align:left"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0B57D0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 1-3 4-3 7h3v11"></path></svg><span style="font-size:12px;font-weight:700;color:#111827;letter-spacing:-0.01em">Restaurante</span></button></sc-if><sc-if value="{{svcOn_delivery}}" hint-placeholder-val="{{true}}"><button type="button" onClick="{{go_delivery}}" style="min-height:84px;border:none;border-radius:16px;background:#F1F3F6;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:12px 8px;cursor:pointer;text-align:left"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0B57D0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7l9-4 9 4v10l-9 4-9-4zM3 7l9 4 9-4M12 11v10"></path></svg><span style="font-size:12px;font-weight:700;color:#111827;letter-spacing:-0.01em">Envíos</span></button></sc-if><sc-if value="{{svcOn_markets}}" hint-placeholder-val="{{true}}"><button type="button" onClick="{{go_markets}}" style="min-height:84px;border:none;border-radius:16px;background:#F1F3F6;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;padding:12px 8px;cursor:pointer;text-align:left"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#0B57D0" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.4 11h10.8L21 7H6"></path></svg><span style="font-size:12px;font-weight:700;color:#111827;letter-spacing:-0.01em">Súper</span></button></sc-if></div>
+</div></sc-if>
+<div style="padding:12px 18px 0;display:flex;flex-direction:column;gap:10px">
+<p style="margin:0;font-size:18px;font-weight:800">Cerca de ti</p>
+<button type="button" onClick="{{openPlan}}" aria-label="Abrir el mapa para fijar tu destino" style="position:relative;display:block;width:100%;height:110px;border:none;padding:0;border-radius:16px;overflow:hidden;background:#ECEEF1;cursor:pointer;text-align:left"><div aria-hidden="true" style="position:absolute;inset:0"><div style="position:absolute;left:-20px;top:40px;width:400px;height:10px;background:#FFFFFF;transform:rotate(-8deg)"></div><div style="position:absolute;left:-20px;top:86px;width:400px;height:8px;background:#FFFFFF;transform:rotate(4deg)"></div><div style="position:absolute;left:120px;top:-20px;width:9px;height:200px;background:#FFFFFF;transform:rotate(10deg)"></div><div style="position:absolute;left:250px;top:-20px;width:11px;height:200px;background:#F6D58E;transform:rotate(-14deg)"></div><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" style="position:absolute;left:40px;top:14px;transform:rotate(20deg)"><circle cx="6" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><circle cx="18" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><path d="M6 16l5-6h4l3 6M11 10l-2-3h-2" fill="none" stroke="#0B57D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" style="position:absolute;left:170px;top:20px;transform:rotate(-30deg)"><circle cx="6" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><circle cx="18" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><path d="M6 16l5-6h4l3 6M11 10l-2-3h-2" fill="none" stroke="#0B57D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" style="position:absolute;left:220px;top:62px;transform:rotate(40deg)"><circle cx="6" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><circle cx="18" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><path d="M6 16l5-6h4l3 6M11 10l-2-3h-2" fill="none" stroke="#0B57D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" style="position:absolute;left:290px;top:18px;transform:rotate(10deg)"><circle cx="6" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><circle cx="18" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><path d="M6 16l5-6h4l3 6M11 10l-2-3h-2" fill="none" stroke="#0B57D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" style="position:absolute;left:80px;top:70px;transform:rotate(-60deg)"><circle cx="6" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><circle cx="18" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><path d="M6 16l5-6h4l3 6M11 10l-2-3h-2" fill="none" stroke="#0B57D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg><div style="position:absolute;left:150px;top:50px;width:18px;height:18px;border-radius:50%;box-sizing:border-box;background:#0B57D0;border:3px solid #FFFFFF;box-shadow:0 0 0 7px rgba(11,87,208,0.18)"></div></div><span style="position:absolute;left:10px;bottom:10px;min-height:32px;padding:0 12px;border-radius:16px;background:#FFFFFF;box-shadow:0 2px 8px rgba(17,24,39,0.16);display:flex;align-items:center;font-size:12px;font-weight:700">6 motos cerca · llegan en 3 min</span></button>
+</div>
+<div style="padding:12px 18px 0">
+<button type="button" onClick="{{openPlan}}" style="width:100%;min-height:96px;border:none;border-radius:18px;background:#0B3E91;display:flex;align-items:center;gap:14px;padding:14px 16px;cursor:pointer;text-align:left">
+<span style="flex:1;display:flex;flex-direction:column;gap:6px"><span style="font-size:17px;font-weight:800;color:#FFFFFF">Tu próximo viaje es gratis</span><span style="font-size:13px;color:#DCE6FA">Se aplica solo al pedir tu viaje</span><span style="align-self:flex-start;min-height:30px;padding:0 14px;border-radius:15px;background:#FFFFFF;color:#0B3E91;font-size:13px;font-weight:800;display:flex;align-items:center">Pedir viaje</span></span>
+<span style="width:60px;height:60px;border-radius:30px;background:rgba(255,255,255,0.14);display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><rect x="3" y="9" width="18" height="12" rx="2"></rect><path d="M3 13h18M12 9v12M12 9c-2-4-6-4-6-1s6 1 6 1zm0 0c2-4 6-4 6-1s-6 1-6 1z"></path></svg></span>
+</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isMarket}}" hint-placeholder-val="{{false}}"><div style="position:absolute;inset:0;bottom:76px;background:#FFFFFF;padding:28px 20px;display:flex;flex-direction:column;gap:12px">
+<p style="margin:0;font-size:26px;font-weight:800">{{marketTitle}}</p>
+<div style="border:1px dashed #9CA3AF;border-radius:16px;padding:18px;font-size:14px;line-height:1.5;color:#374151">Aquí entra la portada de {{marketTitle}} que ya tiene la app (locales, categorías y carrito), sin cambios. Toca Inicio para volver.</div></div></sc-if>
+<sc-if value="{{isWallet}}" hint-placeholder-val="{{false}}"><div style="position:absolute;inset:0;bottom:76px;background:#FFFFFF;padding:28px 20px;display:flex;flex-direction:column;gap:12px">
+<p style="margin:0;font-size:26px;font-weight:800">Billetera</p>
+<div style="border:1px dashed #9CA3AF;border-radius:16px;padding:18px;font-size:14px;line-height:1.5;color:#374151">Aquí entra la pantalla de Pagos/Billetera que ya tiene la app: saldo, métodos de pago y cupones.</div></div></sc-if>
+<sc-if value="{{isHistory}}" hint-placeholder-val="{{false}}"><div style="position:absolute;inset:0;bottom:76px;background:#FFFFFF;padding:28px 20px;display:flex;flex-direction:column;gap:12px">
+<p style="margin:0;font-size:26px;font-weight:800">Historial</p>
+<div style="border:1px dashed #9CA3AF;border-radius:16px;padding:18px;font-size:14px;line-height:1.5;color:#374151">Aquí entra el historial actual: viajes, envíos y pedidos anteriores, con «Repetir viaje».</div></div></sc-if>
+<sc-if value="{{isProfile}}" hint-placeholder-val="{{false}}"><div style="position:absolute;inset:0;bottom:76px;background:#FFFFFF;padding:28px 20px;display:flex;flex-direction:column;gap:12px">
+<p style="margin:0;font-size:26px;font-weight:800">Perfil</p>
+<div style="border:1px dashed #9CA3AF;border-radius:16px;padding:18px;font-size:14px;line-height:1.5;color:#374151">Aquí entra el perfil actual: datos, lugares guardados, seguridad y ajustes.</div></div></sc-if>
+
+<sc-if value="{{showMap}}" hint-placeholder-val="{{false}}"><div aria-hidden="true" style="position:absolute;inset:0;background:#ECEEF1;overflow:hidden"><div style="{{mapPan}}">
+<div style="position:absolute;left:-700px;top:-700px;width:1770px;height:2250px;background-image:linear-gradient(90deg, transparent 0 96px, #FFFFFF 96px 104px, transparent 104px), linear-gradient(0deg, transparent 0 116px, #FFFFFF 116px 124px, transparent 124px);background-size:180px 190px;opacity:0.85"></div>
+<div style="position:absolute;left:-120px;top:420px;width:240px;height:520px;border-radius:50%;background:#CFE3F5"></div>
+<div style="position:absolute;left:-600px;top:150px;width:1600px;height:14px;background:#FFFFFF;transform:rotate(-10deg)"></div>
+<div style="position:absolute;left:-600px;top:330px;width:1600px;height:12px;background:#FFFFFF;transform:rotate(-6deg)"></div>
+<div style="position:absolute;left:-600px;top:520px;width:1600px;height:16px;background:#FFFFFF;transform:rotate(4deg)"></div>
+<div style="position:absolute;left:150px;top:-700px;width:12px;height:2200px;background:#FFFFFF;transform:rotate(7deg)"></div>
+<div style="position:absolute;left:250px;top:-700px;width:10px;height:2200px;background:#FFFFFF;transform:rotate(-12deg)"></div>
+<div style="position:absolute;left:320px;top:-700px;width:14px;height:2200px;background:#F6D58E;transform:rotate(14deg)"></div>
+<svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" style="position:absolute;left:90px;top:120px;transform:rotate(20deg)"><circle cx="6" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><circle cx="18" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><path d="M6 16l5-6h4l3 6M11 10l-2-3h-2" fill="none" stroke="#0B57D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" style="position:absolute;left:190px;top:150px;transform:rotate(-30deg)"><circle cx="6" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><circle cx="18" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><path d="M6 16l5-6h4l3 6M11 10l-2-3h-2" fill="none" stroke="#0B57D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" style="position:absolute;left:70px;top:260px;transform:rotate(60deg)"><circle cx="6" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><circle cx="18" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><path d="M6 16l5-6h4l3 6M11 10l-2-3h-2" fill="none" stroke="#0B57D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" style="position:absolute;left:290px;top:230px;transform:rotate(30deg)"><circle cx="6" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><circle cx="18" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><path d="M6 16l5-6h4l3 6M11 10l-2-3h-2" fill="none" stroke="#0B57D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" style="position:absolute;left:-120px;top:60px;transform:rotate(10deg)"><circle cx="6" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><circle cx="18" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><path d="M6 16l5-6h4l3 6M11 10l-2-3h-2" fill="none" stroke="#0B57D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" style="position:absolute;left:470px;top:330px;transform:rotate(-20deg)"><circle cx="6" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><circle cx="18" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><path d="M6 16l5-6h4l3 6M11 10l-2-3h-2" fill="none" stroke="#0B57D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" style="position:absolute;left:200px;top:-160px;transform:rotate(40deg)"><circle cx="6" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><circle cx="18" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><path d="M6 16l5-6h4l3 6M11 10l-2-3h-2" fill="none" stroke="#0B57D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg><svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" style="position:absolute;left:120px;top:620px;transform:rotate(-10deg)"><circle cx="6" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><circle cx="18" cy="16" r="3.2" fill="none" stroke="#1E3A8A" stroke-width="2"></circle><path d="M6 16l5-6h4l3 6M11 10l-2-3h-2" fill="none" stroke="#0B57D0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"></path></svg>
+</div></div></sc-if>
+
+<sc-if value="{{isMap}}" hint-placeholder-val="{{false}}">
+<div role="application" aria-label="Mapa: arrástralo para mover el marcador" onPointerDown="{{panStart}}" onPointerMove="{{panMove}}" onPointerUp="{{panEnd}}" onPointerCancel="{{panEnd}}" style="position:absolute;left:0;right:0;top:0;bottom:0;background:transparent;cursor:grab;z-index:1;touch-action:none"></div>
+<div aria-hidden="true" style="position:absolute;left:50%;top:300px;transform:translate(-50%, -100%);display:flex;flex-direction:column;align-items:center;z-index:2;pointer-events:none"><div style="width:30px;height:30px;border-radius:15px;background:#111827;display:flex;align-items:center;justify-content:center"><div style="width:7px;height:7px;background:#FFFFFF;border-radius:1px"></div></div><div style="width:3px;height:22px;background:#111827"></div></div>
+<sc-if value="{{showMyDot}}" hint-placeholder-val="{{true}}"><div aria-hidden="true" style="position:absolute;left:50%;top:304px;width:16px;height:16px;margin-left:-8px;margin-top:-8px;border-radius:50%;background:#2563EB;border:2px solid #FFFFFF;box-sizing:border-box;box-shadow:0 0 0 6px rgba(37,99,235,0.15);z-index:1;pointer-events:none"></div></sc-if>
+<button type="button" onClick="{{mapBack}}" aria-label="Volver" style="position:absolute;left:14px;top:20px;width:52px;height:52px;border-radius:26px;border:none;background:#FFFFFF;box-shadow:0 4px 12px rgba(17,24,39,0.16);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:3"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
+<button type="button" onClick="{{centerMe}}" aria-label="Mi ubicación" style="position:absolute;right:14px;bottom:264px;width:48px;height:48px;border-radius:24px;border:none;background:#FFFFFF;box-shadow:0 4px 12px rgba(17,24,39,0.16);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:3"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="12" cy="12" r="7"></circle><circle cx="12" cy="12" r="2.5"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path></svg></button>
+<div style="position:absolute;left:0;right:0;bottom:0;background:#FFFFFF;border-radius:28px 28px 0 0;box-shadow:0 -6px 24px rgba(17,24,39,0.14);padding:10px 18px 24px;display:flex;flex-direction:column;z-index:3">
+<div style="width:44px;height:5px;border-radius:3px;background:#D1D5DB;align-self:center"></div>
+<p style="margin:16px 0 0;font-size:20px;font-weight:700;color:#111827">{{pinTitle}}</p>
+<p style="margin:4px 0 18px;font-size:14px;color:#4B5563">Arrastra el mapa para mover el marcador</p>
+<button type="button" onClick="{{typeHere}}" style="min-height:52px;border:1px solid #D1D5DB;border-radius:8px;background:#FFFFFF;display:flex;align-items:center;gap:16px;padding:0 14px;font-size:16px;cursor:pointer;text-align:left"><span style="width:14px;height:14px;border-radius:2px;background:#111827;display:flex;align-items:center;justify-content:center;flex:none"><span style="width:4px;height:4px;background:#FFFFFF"></span></span><span style="{{pinFieldStyle}}">{{pinFieldText}}</span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg></button>
+<button type="button" onClick="{{pinAction}}" style="margin-top:16px;min-height:56px;border:none;border-radius:28px;background:#111827;color:#FFFFFF;font-size:18px;font-weight:600;cursor:pointer;width:100%">{{pinButton}}</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isPickup}}" hint-placeholder-val="{{false}}">
+<button type="button" onClick="{{pickupTap}}" aria-label="Mover el punto de partida" style="position:absolute;left:0;top:0;width:370px;height:560px;border:none;padding:0;background:transparent;cursor:crosshair;z-index:1"></button>
+<div aria-hidden="true" style="position:absolute;left:75px;top:210px;width:220px;height:220px;border-radius:50%;border:1.5px dashed rgba(11,87,208,0.45);background:rgba(11,87,208,0.05);box-sizing:border-box;pointer-events:none"></div>
+<svg aria-hidden="true" width="370" height="560" viewBox="0 0 370 560" style="position:absolute;left:0;top:0;pointer-events:none"><sc-if value="{{showWalk}}" hint-placeholder-val="{{true}}"><path d="{{walkLine}}" fill="none" stroke="#2563EB" stroke-width="3" stroke-linecap="round" stroke-dasharray="0.1 7"></path></sc-if><circle cx="185" cy="320" r="7" fill="#2563EB" stroke="#FFFFFF" stroke-width="2.5"></circle></svg>
+<div style="{{pinStyle}}"><div style="background:#111827;color:#FFFFFF;font-size:12px;font-weight:600;padding:7px 12px;border-radius:16px;white-space:nowrap;margin-bottom:6px">Inicio de viaje en {{pickupStreet}}</div><div style="width:26px;height:26px;border-radius:13px;background:#111827;display:flex;align-items:center;justify-content:center"><div style="width:7px;height:7px;background:#FFFFFF;border-radius:1px"></div></div><div style="width:3px;height:18px;background:#111827"></div></div>
+<sc-if value="{{pLimit}}" hint-placeholder-val="{{false}}"><div style="position:absolute;left:16px;right:16px;top:84px;background:#111827;color:#FFFFFF;border-radius:12px;padding:10px 14px;font-size:13px;z-index:3">Puedes mover el punto hasta 200 m de tu ubicación.</div></sc-if>
+<button type="button" onClick="{{pickupBack}}" aria-label="Volver" style="position:absolute;left:14px;top:20px;width:52px;height:52px;border-radius:26px;border:none;background:#FFFFFF;box-shadow:0 4px 12px rgba(17,24,39,0.16);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:3"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
+<button type="button" onClick="{{pickupCenter}}" aria-label="Mi ubicación" style="position:absolute;right:14px;bottom:254px;width:48px;height:48px;border-radius:24px;border:none;background:#FFFFFF;box-shadow:0 4px 12px rgba(17,24,39,0.16);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:3"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="12" cy="12" r="7"></circle><circle cx="12" cy="12" r="2.5"></circle><path d="M12 2v3M12 19v3M2 12h3M19 12h3"></path></svg></button>
+<div style="position:absolute;left:0;right:0;bottom:0;background:#FFFFFF;border-radius:28px 28px 0 0;box-shadow:0 -6px 24px rgba(17,24,39,0.14);padding:16px 16px 24px;display:flex;flex-direction:column;gap:12px;z-index:3">
+<div style="position:relative;display:flex;align-items:center;justify-content:center;min-height:32px"><p style="margin:0;font-size:17px;font-weight:700;color:#111827">Confirma el punto de partida</p><button type="button" onClick="{{typeOther}}" aria-label="Buscar punto de partida" style="position:absolute;right:0;width:44px;height:44px;border:none;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg></button></div>
+<div style="border:1px solid #E5E7EB;border-radius:10px;padding:10px 14px;display:flex;flex-direction:column;gap:2px;min-height:52px;justify-content:center"><span style="font-size:15px;color:#111827">{{pickupStreet}}</span><span style="font-size:12px;color:#4B5563">{{pickupNear}}</span></div>
+<button type="button" onClick="{{confirmPickup}}" style="min-height:56px;border:none;border-radius:28px;background:#111827;color:#FFFFFF;font-size:17px;font-weight:600;cursor:pointer;width:100%">Confirma el inicio de viaje</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isRoute}}" hint-placeholder-val="{{false}}">
+<svg aria-hidden="true" width="370" height="520" viewBox="0 0 370 520" style="position:absolute;left:0;top:0"><path d="M110 420 L110 330 L230 300 L250 190 L280 150" fill="none" stroke="#0B57D0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="110" cy="420" r="8" fill="#FFFFFF" stroke="#111827" stroke-width="4"></circle><rect x="272" y="142" width="16" height="16" rx="3" fill="#0B57D0"></rect></svg>
+<button type="button" onClick="{{routeBack}}" aria-label="Volver" style="position:absolute;left:14px;top:20px;width:52px;height:52px;border-radius:26px;border:none;background:#FFFFFF;box-shadow:0 4px 12px rgba(17,24,39,0.16);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:3"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
+<button type="button" onClick="{{editTrip}}" aria-label="Editar origen y destino" style="position:absolute;left:76px;right:16px;top:20px;min-height:52px;border:none;border-radius:16px;background:#FFFFFF;box-shadow:0 4px 14px rgba(17,24,39,0.14);padding:6px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;text-align:left;z-index:3"><span style="flex:1;display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-size:12px;color:#4B5563;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{origin}}</span><span style="font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{dest}}</span></span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B5563" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg></button>
+<div style="position:absolute;left:0;right:0;bottom:0;font-family:Roboto, sans-serif;color:#111827;z-index:3">
+<div style="display:flex;gap:8px;padding:0 12px 8px">
+<span style="height:33px;border-radius:17px;background:#F1F3F6;display:flex;align-items:center;gap:6px;padding:0 11px;font-size:11.5px;font-weight:700;white-space:nowrap;flex:none"><span class="mi" style="font-size:14px">route</span>3.4 km · 9 min&nbsp; · Llegada {{arrival}}</span>
+<button type="button" onClick="{{openDemand}}" aria-label="Demanda en tu zona" style="height:33px;border-radius:17px;border:none;background:#FFFFFF;box-shadow:0 4px 12px rgba(0,0,0,0.16);display:flex;align-items:center;gap:5px;padding:0 9px;flex:none;cursor:pointer;font-family:inherit">
+<span class="mi" style="font-size:18px;color:#101828">{{demandVehicle}}</span>
+<span style="position:relative;width:48px;height:20px;display:flex;align-items:center">
+<span style="position:absolute;left:0;right:0;height:6px;border-radius:3px;background:#E5E7EB"></span>
+<span style="{{demandFill}}"></span>
+<span style="{{demandKnob}}">$<span class="mi" style="font-size:10px;margin-left:-1px">bolt</span></span>
+</span>
+<span class="mi" style="font-size:18px;color:#101828">emoji_people</span>
+</button>
+</div>
+<div style="background:#FFFFFF;border-radius:28px 28px 0 0;box-shadow:0 -6px 28px rgba(0,0,0,0.15), 0 -1px 0 4px rgba(0,0,0,0.12);padding:7px 12px 12px;display:flex;flex-direction:column">
+<div role="button" tabindex="0" aria-label="{{routeToggleLabel}}" onClick="{{routeTap}}" onPointerDown="{{routeDown}}" onPointerUp="{{routeUp}}" style="display:flex;flex-direction:column;align-items:center;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;padding-top:2px">
+<div style="width:36px;height:4px;border-radius:2px;background:#D0D5DD"></div>
+<div style="display:flex;align-items:center;justify-content:center;gap:4px;margin:6px 0 8px;font-size:11px;font-weight:600;color:#667085"><span class="mi" style="font-size:14px">{{routeHintIcon}}</span>{{routeHint}}</div>
+</div>
+<sc-if value="{{showCarousel}}" hint-placeholder-val="{{false}}">
+<div role="tablist" aria-label="Servicios" style="display:flex;gap:8px;overflow-x:auto;padding:0 2px 8px;scrollbar-width:none;flex:none">
+<sc-for list="{{svcTabs}}" as="sv" hint-placeholder-count="3">
+<button type="button" role="tab" aria-selected="{{sv.sel}}" onClick="{{sv.pick}}" style="{{sv.style}}"><span class="mi" style="font-size:24px;line-height:1">{{sv.icon}}</span><span style="line-height:1.15">{{sv.label}}</span></button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{showOfferRow}}" hint-placeholder-val="{{true}}"><div role="button" tabindex="0" aria-label="Tú eliges tu precio" onClick="{{pickOffer}}" style="{{rowOffer}}"><span style="{{tileOffer}}"><span class="mi" style="font-size:24px;color:#0B57D0">{{svcIcon}}</span></span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="display:flex;align-items:center;gap:6px;font-size:15.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{svcName}}<span style="display:flex;align-items:center;font-size:11px;font-weight:700;color:#667085"><span class="mi" style="font-size:12px">person</span>1</span></span><span style="font-size:12.5px;font-weight:500;color:#667085;line-height:1.4">Tú eliges tu precio</span></span><sc-if value="{{offerOn}}" hint-placeholder-val="{{true}}"><span style="display:flex;align-items:center;gap:5px;flex:none"><button type="button" onClick="{{fareDown}}" aria-label="Bajar 100" style="{{minusStyle}}"><span class="mi" style="font-size:18px">remove</span></button><span style="font-size:18px;font-weight:900;color:#0B57D0;white-space:nowrap;text-align:center">{{fareText}}</span><button type="button" onClick="{{fareUp}}" aria-label="Subir 100" style="width:28px;height:28px;border-radius:14px;border:none;background:#E6EEFC;color:#0B57D0;display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0"><span class="mi" style="font-size:18px">add</span></button></span></sc-if><sc-if value="{{offerOff}}" hint-placeholder-val="{{false}}"><span style="font-size:15px;font-weight:800;color:#111827;white-space:nowrap">{{fareText}}</span></sc-if></div></sc-if>
+<sc-if value="{{showFixedRow}}" hint-placeholder-val="{{true}}"><div role="button" tabindex="0" aria-label="Precio fijo" onClick="{{pickFixed}}" style="{{rowFixed}}"><span style="{{tileFixed}}"><span class="mi" style="font-size:24px;color:#0B57D0">{{svcIcon}}</span></span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="display:flex;align-items:center;gap:6px;font-size:15.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{svcName}}<span style="display:flex;align-items:center;font-size:11px;font-weight:700;color:#667085"><span class="mi" style="font-size:12px">person</span>1</span></span><span style="font-size:12.5px;font-weight:500;color:#667085;line-height:1.4">Precio fijo</span></span><sc-if value="{{noCoupon}}" hint-placeholder-val="{{true}}"><span style="{{fixedPriceStyle}}">{{fixedText}}</span></sc-if><sc-if value="{{hasCoupon}}" hint-placeholder-val="{{false}}"><span style="display:flex;flex-direction:column;align-items:flex-end;flex:none"><span style="{{fixedPriceStyle}}">{{couponPrice}}</span><span style="display:flex;align-items:center;gap:5px"><span style="background:rgba(22,163,74,0.12);color:#16A34A;border-radius:6px;padding:1px 5px;font-size:11px;font-weight:800">{{couponDisc}}</span><span style="font-size:11px;font-weight:700;color:#667085;text-decoration:line-through">{{couponBase}}</span></span></span></sc-if></div></sc-if>
+<sc-if value="{{routeOpen}}" hint-placeholder-val="{{true}}">
+<div style="display:flex;flex-direction:column">
+<div style="height:8px"></div>
+<button type="button" onClick="{{openCoupons}}" style="{{couponBarStyle}}"><span class="mi" style="font-size:16px">local_offer</span>{{couponBarText}}<sc-if value="{{couponAppliedFixed}}" hint-placeholder-val="{{false}}"><span style="color:#0B57D0;margin-left:2px">Cambiar</span></sc-if></button>
+<sc-if value="{{offerOn}}" hint-placeholder-val="{{true}}"><span style="margin:8px 6px 8px;font-size:11.5px;font-weight:700;color:#667085;display:block">{{minText}}</span></sc-if><sc-if value="{{offerOff}}" hint-placeholder-val="{{false}}"><div style="height:10px"></div></sc-if>
+<div style="height:1px;background:#E5E7EB;margin:0 2px"></div>
+<div style="display:flex;align-items:center;gap:6px;min-height:44px;padding:0 4px">
+<button type="button" onClick="{{openPay}}" style="flex:1;display:flex;align-items:center;gap:10px;border:none;background:transparent;padding:10px 0;cursor:pointer;font-family:inherit;color:#111827;text-align:left"><span class="mi" style="{{payIconStyle}}">{{payIcon}}</span><span style="flex:1;font-size:15px;font-weight:800">{{payLabel}}</span><span class="mi" style="font-size:18px;color:#667085">chevron_right</span></button>
+<button type="button" onClick="{{openWhen}}" aria-label="Cuándo" style="display:flex;align-items:center;gap:4px;border:none;background:transparent;padding:8px 10px;border-radius:99px;cursor:pointer;font-family:inherit;color:#111827"><span class="mi" style="font-size:18px;color:#667085">schedule</span><span style="font-size:13px;font-weight:800">{{routeWhenLabel}}</span></button>
+</div>
+</div>
+</sc-if>
+<button type="button" onClick="{{request}}" style="height:52px;margin:0 2px;border:none;border-radius:26px;background:#0B57D0;color:#FFFFFF;font-family:inherit;font-size:16px;font-weight:900;cursor:pointer">{{requestLabel}}</button>
+</div>
+</div>
+
+<sc-if value="{{demandOpen}}" hint-placeholder-val="{{false}}">
+<div aria-hidden="true" onClick="{{closeDemand}}" style="position:absolute;inset:0;background:rgba(17,24,39,0.35);z-index:8;cursor:pointer"></div>
+<div style="position:absolute;left:0;right:0;bottom:0;background:#FFFFFF;border-radius:24px 24px 0 0;padding:18px 20px 16px;z-index:9;font-family:Roboto,sans-serif;color:#101828;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;gap:10px"><span style="{{demandBadge}}">$<span class="mi" style="font-size:14px">bolt</span></span><span style="font-size:20px;font-weight:900">{{demandTitle}}</span></div>
+<p style="margin:8px 0 0;font-size:14px;line-height:1.4">{{demandDetail}}</p>
+<div style="position:relative;height:16px;margin-top:18px;display:flex;align-items:center"><span style="position:absolute;left:0;right:0;height:8px;border-radius:5px;background:linear-gradient(90deg,#16A34A,#84A60E,#D99A00,#EA6A0A,#DC2626)"></span><span style="{{demandScaleKnob}}"></span></div>
+<div style="display:flex;justify-content:space-between;margin-top:6px;font-size:11px;color:#667085"><span>Más conductores</span><span>Más pedidos</span></div>
+<p style="margin:12px 0 0;font-size:12px;line-height:1.4;color:#667085">Se actualiza solo. Si prefieres no pagar más, puedes esperar un momento o programar el viaje para más tarde.</p>
+<button type="button" onClick="{{closeDemand}}" style="{{demandBtn}}">Entendido</button>
+<button type="button" onClick="{{cycleDemand}}" style="margin-top:10px;align-self:center;min-height:36px;padding:0 14px;border-radius:18px;border:1px dashed #6B7280;background:#FFFFFF;font-size:12px;font-weight:700;color:#374151;cursor:pointer">Simular otro nivel de demanda ›</button>
+</div>
+</sc-if>
+<sc-if value="{{routeModal}}" hint-placeholder-val="{{false}}"><button type="button" aria-label="Cerrar" onClick="{{closeModal}}" style="position:absolute;inset:0;border:none;background:rgba(17,24,39,0.45);z-index:8;cursor:pointer"></button></sc-if>
+<sc-if value="{{payOpen}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;left:0;right:0;bottom:0;background:#FFFFFF;border-radius:28px 28px 0 0;padding:10px 18px 22px;z-index:9;font-family:Roboto, sans-serif;display:flex;flex-direction:column;gap:8px">
+<div style="width:42px;height:4px;border-radius:2px;background:#D0D5DD;align-self:center"></div>
+<p style="margin:10px 0 0;font-size:20px;font-weight:900">Métodos de pago</p>
+<p style="margin:0 0 6px;font-size:13px;color:#667085">Elige cómo prefieres pagar tu viaje.</p>
+<sc-for list="{{payOptions}}" as="o" hint-placeholder-count="3">
+<button type="button" onClick="{{o.pick}}" style="{{o.style}}"><span class="mi" style="{{o.iconStyle}}">{{o.icon}}</span><span style="flex:1;display:flex;flex-direction:column;gap:2px;text-align:left"><span style="font-size:15px;font-weight:800">{{o.label}}</span><span style="font-size:12px;color:#667085">{{o.sub}}</span></span><span class="mi" style="{{o.checkStyle}}">check_circle</span></button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{whenOpen}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;left:0;right:0;bottom:0;background:#FFFFFF;border-radius:28px 28px 0 0;padding:10px 18px 22px;z-index:9;font-family:Roboto, sans-serif;display:flex;flex-direction:column;gap:4px">
+<div style="width:42px;height:4px;border-radius:2px;background:#D0D5DD;align-self:center;margin-bottom:8px"></div>
+<sc-for list="{{whenOptions}}" as="w" hint-placeholder-count="2">
+<button type="button" onClick="{{w.pick}}" style="display:flex;align-items:center;gap:16px;min-height:56px;border:none;background:transparent;padding:0 6px;cursor:pointer;font-family:inherit;color:#111827;text-align:left"><span class="mi" style="font-size:24px;color:#475467">{{w.icon}}</span><span style="flex:1;font-size:16px">{{w.label}}</span></button>
+</sc-for>
+<sc-if value="{{whenTimes}}" hint-placeholder-val="{{false}}">
+<p style="margin:6px 6px 2px;font-size:13px;color:#667085">Programa el viaje con al menos 15 minutos de anticipación.</p>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:4px 6px">
+<sc-for list="{{slotOptions}}" as="t" hint-placeholder-count="4">
+<button type="button" onClick="{{t.pick}}" style="min-height:46px;border:1px solid #D0D5DD;border-radius:12px;background:#FFFFFF;font-family:inherit;font-size:14px;font-weight:700;cursor:pointer">{{t.label}}</button>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-if>
+<sc-if value="{{couponOpen}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;left:0;right:0;bottom:0;background:#FFFFFF;border-radius:28px 28px 0 0;padding:10px 18px 22px;z-index:9;font-family:Roboto, sans-serif;display:flex;flex-direction:column;gap:10px">
+<div style="width:42px;height:4px;border-radius:2px;background:#D0D5DD;align-self:center"></div>
+<p style="margin:8px 0 0;font-size:20px;font-weight:900">Tus cupones</p>
+<div style="display:flex;gap:8px;align-items:flex-start"><div style="flex:1;display:flex;flex-direction:column;gap:4px"><div style="min-height:48px;border:1px solid #D0D5DD;border-radius:12px;display:flex;align-items:center;padding:0 12px;font-size:15px;color:#667085">Escribe un código</div><span style="font-size:11.5px;color:#667085;padding-left:4px">Se aplica al precio base del viaje.</span></div><button type="button" style="min-height:48px;padding:0 16px;border:none;border-radius:12px;background:#0B57D0;color:#FFFFFF;font-family:inherit;font-size:14px;font-weight:800;cursor:pointer">Agregar</button></div>
+<p style="margin:4px 0 0;font-size:12px;font-weight:800;color:#667085">{{couponSection}}</p>
+<sc-for list="{{couponList}}" as="cp" hint-placeholder-count="2">
+<div style="display:flex;align-items:center;gap:12px;border:1px solid #E5E7EB;border-radius:14px;padding:12px"><span class="mi" style="font-size:22px;color:#0B57D0">local_offer</span><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:15px;font-weight:800">{{cp.title}}</span><span style="font-size:12px;color:#667085">{{cp.sub}}</span></span><button type="button" onClick="{{cp.pick}}" style="min-height:38px;padding:0 14px;border-radius:19px;border:1px solid #0B57D0;background:#FFFFFF;color:#0B57D0;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer">{{cp.action}}</button></div>
+</sc-for>
+<p style="margin:0;font-size:11.5px;color:#667085">Solo se usa un cupón por viaje. Los de regalo se cargan en una sola cuenta.</p>
+</div>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{isSearching}}" hint-placeholder-val="{{false}}">
+<div aria-hidden="true" style="position:absolute;left:50%;top:330px;width:260px;height:260px;margin-left:-130px;margin-top:-130px;border-radius:50%;background:rgba(11,87,208,0.07);border:1px solid rgba(11,87,208,0.25);pointer-events:none"></div>
+<div aria-hidden="true" style="position:absolute;left:50%;top:330px;width:150px;height:150px;margin-left:-75px;margin-top:-75px;border-radius:50%;background:rgba(11,87,208,0.08);border:1px solid rgba(11,87,208,0.25);pointer-events:none"></div>
+<div aria-hidden="true" style="position:absolute;left:50%;top:330px;transform:translate(-50%, -100%);display:flex;flex-direction:column;align-items:center;margin-top:9px;pointer-events:none"><div style="width:40px;height:40px;border-radius:10px;background:#0B57D0;border:2px solid #FFFFFF;box-shadow:0 4px 10px rgba(11,87,208,0.35);display:flex;align-items:center;justify-content:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="#FFFFFF"><circle cx="12" cy="8" r="4"></circle><path d="M4 20c1-4 4.5-6 8-6s7 2 8 6z"></path></svg></div><div style="width:3px;height:20px;background:#0B57D0"></div><div style="width:16px;height:16px;border-radius:50%;background:#0B57D0;border:2px solid #FFFFFF;box-sizing:border-box;margin-top:-4px"></div></div>
+<button type="button" onClick="{{cancelSearch}}" aria-label="Volver" style="position:absolute;left:14px;top:20px;width:52px;height:52px;border-radius:26px;border:none;background:#FFFFFF;box-shadow:0 4px 12px rgba(17,24,39,0.16);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:3"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
+<div style="position:absolute;left:0;right:0;bottom:0;background:#FFFFFF;border-radius:28px 28px 0 0;box-shadow:0 -6px 24px rgba(17,24,39,0.14);padding:12px 16px 22px;display:flex;flex-direction:column;gap:10px;background:#F8FAFC">
+<div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:16px;padding:14px 14px 12px;display:flex;flex-direction:column;gap:10px">
+<div style="display:flex;align-items:center;gap:12px">
+<span style="width:40px;height:40px;border-radius:20px;background:#E6EEFC;display:flex;align-items:center;justify-content:center;flex:none"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0B57D0" stroke-width="2.2"><circle cx="12" cy="12" r="8"></circle><circle cx="12" cy="12" r="3.5"></circle></svg></span>
+<span style="flex:1;display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-size:18px;font-weight:700;color:#111827">Ofreciendo tu tarifa</span><span style="font-size:13px;color:#4B5563">10 conductores están cerca</span></span>
+<span style="font-size:16px;font-weight:700;color:#111827;align-self:flex-start">2:53</span>
+</div>
+<div style="height:4px;border-radius:2px;background:#E5E7EB;overflow:hidden"><div style="height:4px;width:96%;background:#0B57D0;border-radius:2px"></div></div>
+<span style="font-size:13px;font-weight:700;color:#0B57D0">10 vehículos disponibles cerca</span>
+</div>
+<button type="button" onClick="{{toggleAuto}}" role="switch" aria-checked="{{autoChecked}}" style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:16px;padding:12px 14px;display:flex;align-items:center;gap:12px;cursor:pointer;text-align:left">
+<span style="flex:1;display:flex;flex-direction:column;gap:3px"><span style="font-size:14px;font-weight:600;color:#111827">Aceptar automáticamente al más cercano</span><span style="font-size:12px;color:#4B5563">Se elegirá la oferta con menor tiempo de llegada.</span></span>
+<span style="{{autoTrack}}"><span style="{{autoKnob}}"></span></span>
+</button>
+<button type="button" onClick="{{cancelSearch}}" style="min-height:48px;border:1.5px solid #E8A0A0;border-radius:24px;background:#FFFFFF;font-size:16px;font-weight:600;color:#B91C1C;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px"><span aria-hidden="true" style="font-size:18px">✕</span>Cancelar búsqueda</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isOffers}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;padding:12px 14px 20px;display:flex;flex-direction:column;gap:12px;font-family:Roboto, sans-serif;color:#111827;z-index:3;overflow:auto">
+<div style="background:#FFFFFF;border-radius:22px;box-shadow:0 5px 16px rgba(0,0,0,0.15);padding:12px 10px 12px 16px;display:flex;align-items:center;gap:10px">
+<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><span style="font-size:20px;font-weight:900">{{offersTitle}}</span><span style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#667085;white-space:nowrap;overflow:hidden"><span class="mi" style="font-size:16px;color:#0B57D0">verified_user</span><span style="overflow:hidden;text-overflow:ellipsis">Elige a tu conductor · todos verificados</span></span></div>
+<button type="button" onClick="{{cancelSearch}}" style="flex:none;border:none;border-radius:99px;background:rgba(180,35,24,0.10);color:#B42318;padding:10px 14px;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer">Cancelar</button>
+</div>
+<sc-for list="{{offerCards}}" as="of" hint-placeholder-count="2">
+<div style="background:#FFFFFF;border:1px solid #E4E7EC;border-radius:24px;box-shadow:0 5px 16px rgba(0,0,0,0.15);overflow:hidden;flex:none">
+<div style="height:4px;background:#E4E7EC"><div style="{{of.barStyle}}"></div></div>
+<div style="padding:14px;display:flex;flex-direction:column">
+<div style="display:flex;align-items:flex-start;gap:12px">
+<span style="width:62px;height:62px;border-radius:31px;background:#E0E7FF;display:flex;align-items:center;justify-content:center;flex:none"><span class="mi" style="font-size:26px;color:#1849A9">person</span></span>
+<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:900">{{of.name}}</span><span style="font-size:12px;font-weight:700;color:#667085">★ {{of.rating}} · {{of.trips}} viajes</span><span style="font-size:12px;color:#667085">{{of.vehicle}}</span></span>
+<span style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;flex:none"><span style="font-size:26px;font-weight:900;color:#0B57D0">{{of.price}}</span><sc-if value="{{of.yours}}" hint-placeholder-val="{{true}}"><span style="background:rgba(18,183,106,0.14);color:#027A48;border-radius:99px;padding:4px 8px;font-size:11px;font-weight:800">Tu tarifa</span></sc-if></span>
+</div>
+<sc-if value="{{umbHours}}" hint-placeholder-val="{{true}}"><span style="{{of.umbStyle}}"><span class="mi" style="{{of.umbIconStyle}}">{{of.umbIcon}}</span>{{of.umbText}}</span></sc-if>
+<div style="display:flex;gap:8px;margin-top:10px">
+<span style="flex:1;display:flex;align-items:center;justify-content:center;gap:5px;background:#F7F8FA;border-radius:12px;padding:9px 8px;font-size:12.5px;font-weight:800"><span class="mi" style="font-size:15px;color:#0B57D0">schedule</span>{{of.eta}}</span>
+<span style="flex:1;display:flex;align-items:center;justify-content:center;gap:5px;background:#F7F8FA;border-radius:12px;padding:9px 8px;font-size:12.5px;font-weight:800"><span class="mi" style="font-size:15px;color:#0B57D0">near_me</span>{{of.km}}</span>
+</div>
+<div style="display:flex;gap:8px;margin-top:12px">
+<button type="button" onClick="{{of.reject}}" style="flex:2;min-height:50px;border:1px solid #98A2B3;border-radius:16px;background:#FFFFFF;color:#111827;font-family:inherit;font-size:14px;font-weight:600;cursor:pointer">Rechazar</button>
+<button type="button" onClick="{{of.accept}}" style="flex:3;min-height:50px;border:none;border-radius:16px;background:#0B57D0;color:#FFFFFF;font-family:inherit;font-size:16px;font-weight:900;cursor:pointer">Aceptar · {{of.secs}} s</button>
+</div>
+</div>
+</div>
+</sc-for>
+<button type="button" onClick="{{toggleNight}}" style="align-self:center;flex:none;min-height:36px;padding:0 14px;border-radius:18px;border:1px dashed #6B7280;background:#FFFFFF;font-size:12px;font-weight:700;color:#374151;cursor:pointer">{{nightSimLabel}}</button>
+</div>
+</sc-if>
+
+
+<sc-if value="{{isTripState}}" hint-placeholder-val="{{false}}">
+<svg aria-hidden="true" width="370" height="520" viewBox="0 0 370 520" style="position:absolute;left:0;top:0"><path d="M110 420 L110 330 L230 300 L250 190 L280 150" fill="none" stroke="#0B57D0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="110" cy="420" r="8" fill="#FFFFFF" stroke="#111827" stroke-width="4"></circle><rect x="272" y="142" width="16" height="16" rx="3" fill="#0B57D0"></rect></svg>
+<div aria-hidden="true" style="{{motoStyle}}"><svg width="34" height="34" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11" fill="#FFFFFF"></circle><circle cx="7" cy="15" r="2.6" fill="none" stroke="#1E3A8A" stroke-width="1.8"></circle><circle cx="17" cy="15" r="2.6" fill="none" stroke="#1E3A8A" stroke-width="1.8"></circle><path d="M7 15l4-5h3l3 5M11 10l-1.6-2.4H8" fill="none" stroke="#0B57D0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg></div>
+<button type="button" onClick="{{nextStep}}" style="position:absolute;right:14px;top:20px;min-height:40px;padding:0 14px;border-radius:20px;border:1px dashed #6B7280;background:#FFFFFF;font-size:12px;font-weight:700;color:#374151;cursor:pointer;z-index:3">Simular siguiente paso ›</button>
+<div style="position:absolute;left:0;right:0;bottom:0;background:transparent;padding:0 12px 14px;z-index:3;font-family:Roboto,sans-serif;color:#101828">
+<div style="display:flex;justify-content:flex-end;padding:0 6px 12px 0">
+<button type="button" aria-label="QR de pago" onClick="{{openQr}}" style="border:none;background:transparent;padding:0;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer">
+<span style="width:60px;height:60px;border-radius:30px;background:#FFFFFF;box-shadow:0 3px 12px rgba(0,0,0,0.25);display:flex;align-items:center;justify-content:center"><span class="mi" style="font-size:36px;color:#101828">qr_code_2</span></span>
+<span style="background:#FFFFFF;border-radius:99px;padding:3px 8px;box-shadow:0 0 6px rgba(0,0,0,0.2);font-size:11.5px;font-weight:800;color:#101828">QR de pago</span>
+</button>
+</div>
+<div onPointerDown="{{sheetDown}}" onPointerUp="{{sheetUp}}" style="background:#FFFFFF;border:1px solid #E4E7EC;border-radius:24px;padding:14px;box-shadow:0 8px 24px rgba(0,0,0,0.18);touch-action:none;user-select:none;-webkit-user-select:none">
+<div role="button" tabindex="0" aria-expanded="{{tripOpenAria}}" data-hint="1" aria-label="{{tripToggleLabel}}" onClick="{{tripToggleTap}}" style="height:34px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer">
+<div style="width:38px;height:4px;border-radius:9px;background:#E4E7EC"></div>
+<div style="display:flex;align-items:center;gap:3px;color:#667085;font-size:11px;font-weight:600"><span class="mi" style="font-size:15px">{{sheetHintIcon}}</span>{{sheetHint}}</div>
+</div>
+<div style="display:flex;align-items:center">
+<span style="position:relative;width:50px;height:50px;flex:none"><span style="width:50px;height:50px;border-radius:25px;background:#DCE1FF;display:flex;align-items:center;justify-content:center"><span class="mi" style="font-size:26px;color:#01339E">person</span></span><span style="position:absolute;right:-3px;bottom:-3px;width:18px;height:18px;border-radius:9px;background:#FFFFFF;border:1px solid #D0D5DD;display:flex;align-items:center;justify-content:center"><span class="mi" style="font-size:11px;color:#344054">open_in_full</span></span></span>
+<div style="flex:1;min-width:0;margin-left:12px;display:flex;flex-direction:column;gap:2px">
+<span style="font-size:16px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{tripTitle}}</span>
+<span style="font-size:12.5px;font-weight:600;color:#667085;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{drvLine}}</span>
+</div>
+<sc-if value="{{showPin}}" hint-placeholder-val="{{true}}"><span style="margin-left:8px;flex:none;display:flex;flex-direction:column;align-items:center;padding:6px 10px;border-radius:12px;background:rgba(11,87,208,0.10);color:#0B57D0"><span style="font-size:9px;font-weight:900;letter-spacing:0.8px">PIN</span><span style="font-size:18px;font-weight:900;letter-spacing:2px">4826</span></span></sc-if>
+<sc-if value="{{showFarePill}}" hint-placeholder-val="{{false}}"><span style="margin-left:8px;flex:none;padding:6px 10px;border-radius:12px;background:rgba(11,87,208,0.10);color:#0B57D0;font-size:15px;font-weight:900">{{tripFare}}</span></sc-if>
+</div>
+<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:10px">
+<sc-for list="{{tripActions}}" as="a" hint-placeholder-count="4">
+<button type="button" aria-label="{{a.label}}" style="{{a.style}}"><span class="mio" style="font-size:19px">{{a.icon}}</span><span style="font-size:10.5px;font-weight:800">{{a.label}}</span></button>
+</sc-for>
+</div>
+<sc-if value="{{isArrived}}" hint-placeholder-val="{{false}}">
+<div style="margin-top:11px;padding:13px;border-radius:16px;background:rgba(11,87,208,0.08);border:1px solid rgba(11,87,208,0.22);display:flex;align-items:center">
+<span class="mio" style="font-size:24px;color:#0B57D0">timer</span>
+<div style="flex:1;margin-left:10px;display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:900">Tienes 4:23 para abordar</span><span style="font-size:11px;color:#667085">{{waitText}}</span></div>
+<button type="button" onClick="{{ackWait}}" style="{{ackStyle}}">{{ackLabel}}</button>
+</div>
+</sc-if>
+<sc-if value="{{tripOpen}}" hint-placeholder-val="{{false}}">
+<sc-if value="{{showSupporting}}" hint-placeholder-val="{{false}}"><p style="margin:12px 0 0;font-size:12px;font-weight:600;color:#667085">{{tripText}}</p></sc-if>
+<sc-if value="{{showPin}}" hint-placeholder-val="{{true}}">
+<div style="margin-top:11px;padding:11px 14px;border-radius:16px;background:rgba(11,87,208,0.08);border:1px solid rgba(11,87,208,0.20);display:flex;align-items:center"><span class="mio" style="font-size:24px;color:#0B57D0">payments</span><span style="flex:1;margin-left:9px;font-size:14px;font-weight:800">Tarifa del viaje</span><span style="font-size:18px;font-weight:900;color:#0B57D0">{{tripFare}}</span></div>
+</sc-if>
+<div style="margin-top:13px;padding:12px;border-radius:18px;background:#F7F9FC;border:1px solid #E4E7EC;display:flex;align-items:center">
+<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+<span style="font-size:16px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{drvName}}</span>
+<span style="margin-top:2px;font-size:11px;color:#667085">{{drvRating}}</span>
+<sc-if value="{{drvPlus}}" hint-placeholder-val="{{false}}"><span style="margin-top:4px;display:flex;align-items:center;gap:4px;font-size:11px;font-weight:800;color:#0B57D0"><span class="mi" style="font-size:14px">beach_access</span>Moto Plus · con sombrilla</span></sc-if>
+</div>
+<button type="button" aria-label="Abrir en Waze" style="margin-left:10px;border:none;border-radius:14px;background:rgba(51,204,255,0.16);padding:9px 12px;display:flex;flex-direction:column;align-items:center;gap:2px;color:#0B7FA8;cursor:pointer"><span class="mi" style="font-size:20px">navigation</span><span style="font-size:11px;font-weight:800">Waze</span></button>
+</div>
+<sc-if value="{{canCancel}}" hint-placeholder-val="{{true}}">
+<button type="button" onClick="{{cancelTrip}}" style="margin-top:10px;width:100%;height:48px;border-radius:999px;border:1.2px solid #D92D20;background:transparent;color:#D92D20;font-size:14px;font-weight:800;cursor:pointer">Cancelar viaje</button>
+</sc-if>
+</sc-if>
+</div>
+</div>
+<sc-if value="{{qrOpen}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;background:#FFFFFF;z-index:6;display:flex;flex-direction:column;padding:8px 16px 20px;box-sizing:border-box;font-family:Roboto,sans-serif;color:#101828">
+<div style="display:flex;align-items:center;gap:4px"><button type="button" aria-label="Cerrar" onClick="{{closeQr}}" style="width:48px;height:48px;border:none;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center"><span class="mi" style="font-size:28px;color:#101828">close</span></button><span style="font-size:20px;font-weight:900">QR de pago</span></div>
+<div style="flex:1;overflow:auto;display:flex;flex-direction:column;align-items:center;text-align:center">
+<sc-if value="{{qrSmall}}" hint-placeholder-val="{{true}}"><div style="display:flex;flex-direction:column;align-items:center;margin-top:20px;margin-bottom:20px"><span style="font-size:13px;font-weight:700;color:#667085">Pagar a</span><span style="font-size:18px;font-weight:900">{{drvName}}</span><span style="margin-top:4px;font-size:13px;font-weight:600;color:#667085">{{drvLine}}</span></div></sc-if>
+<div style="{{qrBoxStyle}}"><svg aria-hidden="true" viewBox="-1 -1 27 27" style="width:100%;height:100%" fill="#101828" shape-rendering="crispEdges"><rect x="0" y="0" width="7" height="7"></rect><rect x="1" y="1" width="5" height="5" fill="#FFFFFF"></rect><rect x="2" y="2" width="3" height="3"></rect><rect x="18" y="0" width="7" height="7"></rect><rect x="19" y="1" width="5" height="5" fill="#FFFFFF"></rect><rect x="20" y="2" width="3" height="3"></rect><rect x="0" y="18" width="7" height="7"></rect><rect x="1" y="19" width="5" height="5" fill="#FFFFFF"></rect><rect x="2" y="20" width="3" height="3"></rect><rect x="8" y="0" width="1" height="1"></rect><rect x="10" y="0" width="1" height="1"></rect><rect x="13" y="0" width="1" height="1"></rect><rect x="15" y="0" width="1" height="1"></rect><rect x="9" y="1" width="1" height="1"></rect><rect x="11" y="1" width="1" height="1"></rect><rect x="14" y="1" width="1" height="1"></rect><rect x="16" y="1" width="1" height="1"></rect><rect x="10" y="2" width="1" height="1"></rect><rect x="11" y="2" width="1" height="1"></rect><rect x="15" y="2" width="1" height="1"></rect><rect x="16" y="2" width="1" height="1"></rect><rect x="8" y="4" width="1" height="1"></rect><rect x="9" y="4" width="1" height="1"></rect><rect x="13" y="4" width="1" height="1"></rect><rect x="14" y="4" width="1" height="1"></rect><rect x="8" y="5" width="1" height="1"></rect><rect x="10" y="5" width="1" height="1"></rect><rect x="13" y="5" width="1" height="1"></rect><rect x="15" y="5" width="1" height="1"></rect><rect x="9" y="6" width="1" height="1"></rect><rect x="11" y="6" width="1" height="1"></rect><rect x="14" y="6" width="1" height="1"></rect><rect x="16" y="6" width="1" height="1"></rect><rect x="10" y="7" width="1" height="1"></rect><rect x="11" y="7" width="1" height="1"></rect><rect x="15" y="7" width="1" height="1"></rect><rect x="16" y="7" width="1" height="1"></rect><rect x="3" y="9" width="1" height="1"></rect><rect x="4" y="9" width="1" height="1"></rect><rect x="8" y="9" width="1" height="1"></rect><rect x="9" y="9" width="1" height="1"></rect><rect x="13" y="9" width="1" height="1"></rect><rect x="14" y="9" width="1" height="1"></rect><rect x="18" y="9" width="1" height="1"></rect><rect x="19" y="9" width="1" height="1"></rect><rect x="23" y="9" width="1" height="1"></rect><rect x="24" y="9" width="1" height="1"></rect><rect x="0" y="10" width="1" height="1"></rect><rect x="3" y="10" width="1" height="1"></rect><rect x="5" y="10" width="1" height="1"></rect><rect x="8" y="10" width="1" height="1"></rect><rect x="10" y="10" width="1" height="1"></rect><rect x="13" y="10" width="1" height="1"></rect><rect x="15" y="10" width="1" height="1"></rect><rect x="18" y="10" width="1" height="1"></rect><rect x="20" y="10" width="1" height="1"></rect><rect x="23" y="10" width="1" height="1"></rect><rect x="1" y="11" width="1" height="1"></rect><rect x="4" y="11" width="1" height="1"></rect><rect x="6" y="11" width="1" height="1"></rect><rect x="9" y="11" width="1" height="1"></rect><rect x="11" y="11" width="1" height="1"></rect><rect x="14" y="11" width="1" height="1"></rect><rect x="16" y="11" width="1" height="1"></rect><rect x="19" y="11" width="1" height="1"></rect><rect x="21" y="11" width="1" height="1"></rect><rect x="24" y="11" width="1" height="1"></rect><rect x="0" y="12" width="1" height="1"></rect><rect x="1" y="12" width="1" height="1"></rect><rect x="5" y="12" width="1" height="1"></rect><rect x="6" y="12" width="1" height="1"></rect><rect x="10" y="12" width="1" height="1"></rect><rect x="11" y="12" width="1" height="1"></rect><rect x="15" y="12" width="1" height="1"></rect><rect x="16" y="12" width="1" height="1"></rect><rect x="20" y="12" width="1" height="1"></rect><rect x="21" y="12" width="1" height="1"></rect><rect x="3" y="14" width="1" height="1"></rect><rect x="4" y="14" width="1" height="1"></rect><rect x="8" y="14" width="1" height="1"></rect><rect x="9" y="14" width="1" height="1"></rect><rect x="13" y="14" width="1" height="1"></rect><rect x="14" y="14" width="1" height="1"></rect><rect x="18" y="14" width="1" height="1"></rect><rect x="19" y="14" width="1" height="1"></rect><rect x="23" y="14" width="1" height="1"></rect><rect x="24" y="14" width="1" height="1"></rect><rect x="0" y="15" width="1" height="1"></rect><rect x="3" y="15" width="1" height="1"></rect><rect x="5" y="15" width="1" height="1"></rect><rect x="8" y="15" width="1" height="1"></rect><rect x="10" y="15" width="1" height="1"></rect><rect x="13" y="15" width="1" height="1"></rect><rect x="15" y="15" width="1" height="1"></rect><rect x="18" y="15" width="1" height="1"></rect><rect x="20" y="15" width="1" height="1"></rect><rect x="23" y="15" width="1" height="1"></rect><rect x="1" y="16" width="1" height="1"></rect><rect x="4" y="16" width="1" height="1"></rect><rect x="6" y="16" width="1" height="1"></rect><rect x="9" y="16" width="1" height="1"></rect><rect x="11" y="16" width="1" height="1"></rect><rect x="14" y="16" width="1" height="1"></rect><rect x="16" y="16" width="1" height="1"></rect><rect x="19" y="16" width="1" height="1"></rect><rect x="21" y="16" width="1" height="1"></rect><rect x="24" y="16" width="1" height="1"></rect><rect x="10" y="17" width="1" height="1"></rect><rect x="11" y="17" width="1" height="1"></rect><rect x="15" y="17" width="1" height="1"></rect><rect x="16" y="17" width="1" height="1"></rect><rect x="20" y="17" width="1" height="1"></rect><rect x="21" y="17" width="1" height="1"></rect><rect x="8" y="19" width="1" height="1"></rect><rect x="9" y="19" width="1" height="1"></rect><rect x="13" y="19" width="1" height="1"></rect><rect x="14" y="19" width="1" height="1"></rect><rect x="18" y="19" width="1" height="1"></rect><rect x="19" y="19" width="1" height="1"></rect><rect x="23" y="19" width="1" height="1"></rect><rect x="24" y="19" width="1" height="1"></rect><rect x="8" y="20" width="1" height="1"></rect><rect x="10" y="20" width="1" height="1"></rect><rect x="13" y="20" width="1" height="1"></rect><rect x="15" y="20" width="1" height="1"></rect><rect x="18" y="20" width="1" height="1"></rect><rect x="20" y="20" width="1" height="1"></rect><rect x="23" y="20" width="1" height="1"></rect><rect x="9" y="21" width="1" height="1"></rect><rect x="11" y="21" width="1" height="1"></rect><rect x="14" y="21" width="1" height="1"></rect><rect x="16" y="21" width="1" height="1"></rect><rect x="19" y="21" width="1" height="1"></rect><rect x="21" y="21" width="1" height="1"></rect><rect x="24" y="21" width="1" height="1"></rect><rect x="10" y="22" width="1" height="1"></rect><rect x="11" y="22" width="1" height="1"></rect><rect x="15" y="22" width="1" height="1"></rect><rect x="16" y="22" width="1" height="1"></rect><rect x="20" y="22" width="1" height="1"></rect><rect x="21" y="22" width="1" height="1"></rect><rect x="8" y="24" width="1" height="1"></rect><rect x="9" y="24" width="1" height="1"></rect><rect x="13" y="24" width="1" height="1"></rect><rect x="14" y="24" width="1" height="1"></rect><rect x="18" y="24" width="1" height="1"></rect><rect x="19" y="24" width="1" height="1"></rect><rect x="23" y="24" width="1" height="1"></rect><rect x="24" y="24" width="1" height="1"></rect></svg></div>
+<sc-if value="{{qrBig}}" hint-placeholder-val="{{false}}"><span style="margin-top:16px;font-size:17px;font-weight:900">{{drvName}}</span></sc-if>
+<span style="margin-top:16px;background:rgba(46,107,255,0.09);color:#2E6BFF;border-radius:99px;padding:9px 14px;font-size:14.5px;font-weight:900">Tarifa del viaje · {{tripFare}}</span>
+<sc-if value="{{qrSmall}}" hint-placeholder-val="{{true}}"><p style="margin:12px 8px 0;font-size:12.5px;line-height:1.4;color:#667085;font-weight:500">Puedes pagar antes de subir o al llegar. Escanea este código con la app de tu banco.</p></sc-if>
+</div>
+<div style="display:flex;gap:10px">
+<button type="button" onClick="{{toggleQrBig}}" style="flex:1;height:50px;border-radius:16px;border:1px solid #D0D5DD;background:#FFFFFF;color:#101828;font-size:14.5px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer"><span class="mi" style="font-size:20px">{{qrZoomIcon}}</span>{{qrZoomLabel}}</button>
+<button type="button" style="flex:1;height:50px;border-radius:16px;border:none;background:#2E6BFF;color:#FFFFFF;font-size:14.5px;font-weight:800;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer"><span class="mi" style="font-size:20px">download</span>Descargar</button>
+</div>
+</div>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{isScheduled}}" hint-placeholder-val="{{false}}">
+<svg aria-hidden="true" width="370" height="520" viewBox="0 0 370 520" style="position:absolute;left:0;top:0"><path d="M110 420 L110 330 L230 300 L250 190 L280 150" fill="none" stroke="#0B57D0" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"></path><circle cx="110" cy="420" r="8" fill="#FFFFFF" stroke="#111827" stroke-width="4"></circle><rect x="272" y="142" width="16" height="16" rx="3" fill="#0B57D0"></rect></svg>
+<sc-if value="{{schedNotReserved}}" hint-placeholder-val="{{true}}"><button type="button" onClick="{{simReserve}}" style="position:absolute;right:14px;top:20px;min-height:40px;padding:0 14px;border-radius:20px;border:1px dashed #6B7280;background:#FFFFFF;font-size:12px;font-weight:700;color:#374151;cursor:pointer;z-index:3">Simular: un conductor acepta ›</button></sc-if>
+<sc-if value="{{schedReserved}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{simActivate}}" style="position:absolute;right:14px;top:20px;min-height:40px;padding:0 14px;border-radius:20px;border:1px dashed #6B7280;background:#FFFFFF;font-size:12px;font-weight:700;color:#374151;cursor:pointer;z-index:3">Simular: llega la hora ›</button></sc-if>
+<div style="position:absolute;left:0;right:0;bottom:0;background:#FFFFFF;border-radius:24px 24px 0 0;box-shadow:0 -5px 24px rgba(0,0,0,0.13);padding:6px 16px 18px;z-index:3;font-family:Roboto,sans-serif;color:#101828">
+<div style="width:34px;height:4px;border-radius:99px;background:#D0D5DD;margin:0 auto 14px"></div>
+<sc-if value="{{schedNotReserved}}" hint-placeholder-val="{{true}}">
+<div style="padding:18px;border-radius:22px;background:#EAF2FF;border:1px solid #B8D4FF;display:flex;flex-direction:column">
+<div style="display:flex;align-items:center;gap:12px"><span style="width:40px;height:40px;border-radius:20px;background:#0B57D0;display:flex;align-items:center;justify-content:center;flex:none"><span class="mi" style="font-size:24px;color:#FFFFFF">event_available</span></span><span style="font-size:19px;font-weight:900">Viaje programado</span></div>
+<span style="margin-top:12px;font-size:18px;font-weight:900;color:#0B57D0">{{schedFull}}</span>
+<span style="margin-top:5px;font-size:14px;color:#667085">{{schedRoute}}</span>
+<span style="margin-top:8px;font-size:14px;color:#667085">Los conductores recibirán tu viaje 10 minutos antes de la hora programada.</span>
+</div>
+</sc-if>
+<sc-if value="{{schedReserved}}" hint-placeholder-val="{{false}}">
+<div style="padding:18px;border-radius:22px;background:#EAF7F0;border:1px solid #B5E1C8;display:flex;flex-direction:column;color:#12372F">
+<div style="display:flex;align-items:center;gap:12px"><span style="width:40px;height:40px;border-radius:20px;background:#0B6B5F;display:flex;align-items:center;justify-content:center;flex:none"><span class="mi" style="font-size:24px;color:#FFFFFF">verified</span></span><span style="font-size:18px;font-weight:900">Juan Pérez aceptó tu viaje programado</span></div>
+<span style="margin-top:8px;font-size:14px;color:#667085">Honda CB 125 · ★ 4.9</span>
+<div style="margin-top:12px;padding:9px 12px;border-radius:12px;background:rgba(11,107,95,0.12);display:flex;align-items:center;gap:8px;color:#0B6B5F"><span class="mi" style="font-size:20px">schedule</span><span style="display:flex;flex-direction:column"><span style="font-size:15px;font-weight:900">Tu viaje comenzará a las {{schedShort}}</span><span style="font-size:12.5px;font-weight:700">Tu conductor saldrá hacia ti unos minutos antes.</span></span></div>
+<span style="margin-top:10px;font-size:14px;color:#667085">{{schedRoute}}</span>
+</div>
+</sc-if>
+<button type="button" onClick="{{cancelScheduled}}" style="margin-top:8px;width:100%;height:48px;border-radius:999px;border:1px solid #D0D5DD;background:#FFFFFF;color:#0B57D0;font-size:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer"><span class="mi" style="font-size:18px">close</span>Cancelar viaje programado</button>
+</div>
+</sc-if>
+
+<sc-if value="{{isDone}}" hint-placeholder-val="{{false}}">
+<div style="position:absolute;inset:0;background:#FFFFFF;padding:28px 20px 22px;display:flex;flex-direction:column;gap:16px;box-sizing:border-box">
+<div style="display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;margin-top:10px">
+<span style="width:64px;height:64px;border-radius:32px;background:#ECFDF3;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#047857" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg></span>
+<p style="margin:6px 0 0;font-size:24px;font-weight:800">Llegaste a {{dest}}</p>
+<p style="margin:0;font-size:14px;color:#4B5563">Gracias por viajar con Express</p>
+</div>
+<div style="border:1px solid #E5E7EB;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:8px">
+<div style="display:flex;justify-content:space-between;font-size:14px"><span>Tarifa</span><span>[PRECIO]</span></div>
+<div style="display:flex;justify-content:space-between;font-size:14px;color:#047857;font-weight:700"><span>Viaje gratis</span><span>− [PRECIO]</span></div>
+<div style="height:1px;background:#E5E7EB"></div>
+<div style="display:flex;justify-content:space-between;font-size:16px;font-weight:800"><span>Total del viaje</span><span>$0</span></div>
+</div>
+<div style="display:flex;flex-direction:column;gap:10px;align-items:center">
+<p style="margin:0;font-size:16px;font-weight:700">¿Cómo estuvo tu viaje?</p>
+<div style="display:flex;gap:6px">
+<sc-for list="{{stars}}" as="st" hint-placeholder-count="5">
+<button type="button" onClick="{{st.pick}}" aria-label="{{st.label}}" style="width:48px;height:48px;border:none;background:transparent;cursor:pointer;display:flex;align-items:center;justify-content:center"><svg aria-hidden="true" width="34" height="34" viewBox="0 0 24 24" fill="{{st.fill}}" stroke="#F59E0B" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"></path></svg></button>
+</sc-for>
+</div>
+</div>
+<sc-if value="{{askUmbrella}}" hint-placeholder-val="{{true}}">
+<div style="border:1px solid #E5E7EB;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px">
+<p style="margin:0;font-size:16px;font-weight:700">¿El conductor tenía sombrilla?</p>
+<p style="margin:0;font-size:13px;color:#4B5563;line-height:1.4">El conductor se ofreció con sombrilla. Tu respuesta ayuda a que el servicio sea confiable.</p>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+<button type="button" onClick="{{umbNo}}" style="{{umbNoStyle}}">No tenía</button>
+<button type="button" onClick="{{umbYes}}" style="{{umbYesStyle}}">Sí, tenía</button>
+</div>
+</div>
+</sc-if>
+<div style="margin-top:auto;display:flex;flex-direction:column;gap:8px">
+<sc-if value="{{doneMissing}}" hint-placeholder-val="{{true}}"><p style="margin:0;font-size:13px;color:#4B5563;text-align:center">{{doneHint}}</p></sc-if>
+<button type="button" onClick="{{finish}}" aria-disabled="{{doneDisabled}}" style="{{doneStyle}}">Listo</button>
+</div>
+<button type="button" onClick="{{togglePlus}}" style="position:absolute;right:14px;top:14px;min-height:36px;padding:0 12px;border-radius:18px;border:1px dashed #6B7280;background:#FFFFFF;font-size:12px;font-weight:700;color:#374151;cursor:pointer">{{plusSimLabel}}</button>
+</div>
+</sc-if>
+<sc-if value="{{showTabs}}" hint-placeholder-val="{{true}}">
+<nav aria-label="Barra inferior" style="position:absolute;left:0;right:0;bottom:0;background:#FFFFFF;border-top:1px solid #E5E7EB;padding:6px 6px 14px;display:flex;gap:4px"><button type="button" onClick="{{tab_home}}" aria-current="{{cur_home}}" style="{{tabStyle_home}}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{tabColor_home}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z"></path></svg><span style="{{tabLabel_home}}">Inicio</span></button><button type="button" onClick="{{tab_wallet}}" aria-current="{{cur_wallet}}" style="{{tabStyle_wallet}}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{tabColor_wallet}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18v13H3zM3 10h18M16 15h2"></path></svg><span style="{{tabLabel_wallet}}">Billetera</span></button><button type="button" onClick="{{tab_history}}" aria-current="{{cur_history}}" style="{{tabStyle_history}}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{tabColor_history}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 7v5l3 2"></path></svg><span style="{{tabLabel_history}}">Historial</span></button><button type="button" onClick="{{tab_profile}}" aria-current="{{cur_profile}}" style="{{tabStyle_profile}}"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="{{tabColor_profile}}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"></path></svg><span style="{{tabLabel_profile}}">Perfil</span></button></nav>
+</sc-if>
+
+<div class="slide" style="{{planStyle}}">
+<div style="padding:22px 16px 16px;display:flex;flex-direction:column;gap:12px;height:100%;box-sizing:border-box">
+<div style="display:flex;align-items:center;gap:8px">
+<button type="button" onClick="{{closePlan}}" aria-label="Cerrar" style="width:44px;height:44px;border:none;background:transparent;border-radius:22px;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M19 12H5M11 6l-6 6 6 6"></path></svg></button>
+<p style="margin:0;font-size:19px;font-weight:700">{{planTitle}}</p>
+</div>
+<div style="display:flex;align-items:center;gap:8px">
+<div style="flex:1;min-width:0;border:2px solid #111827;border-radius:14px;padding:4px 6px 4px 14px;display:flex;gap:12px">
+<div aria-hidden="true" style="display:flex;flex-direction:column;align-items:center;padding:18px 0"><div style="width:9px;height:9px;border-radius:50%;border:3px solid #111827"></div><div style="width:2px;flex:1;min-height:26px;background:#111827"></div><div style="width:11px;height:11px;border-radius:2px;background:#0B57D0"></div></div>
+<div style="flex:1;min-width:0;display:flex;flex-direction:column">
+<label for="p-origen" style="position:absolute;width:1px;height:1px;overflow:hidden">Origen</label>
+<input id="p-origen" value="{{originInput}}" onChange="{{typeQ}}" onFocus="{{focusOrigin}}" placeholder="¿Dónde te recogemos?" style="{{originStyle}}">
+<div style="height:1px;background:#E5E7EB"></div>
+<label for="p-destino" style="position:absolute;width:1px;height:1px;overflow:hidden">Destino</label>
+<input id="p-destino" value="{{destInput}}" onChange="{{typeQ}}" onFocus="{{focusDest}}" placeholder="{{destPlaceholder}}" style="{{destStyle}}">
+</div>
+</div>
+<button type="button" onClick="{{swap}}" aria-label="Intercambiar origen y destino" style="width:44px;height:44px;flex:none;border-radius:22px;border:1px solid #D1D5DB;background:#FFFFFF;display:flex;align-items:center;justify-content:center;cursor:pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"></path></svg></button>
+</div>
+<p style="margin:0;font-size:12px;font-weight:700;color:#0B57D0">{{editingLabel}}</p>
+<div style="flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column">
+<sc-for list="{{results}}" as="r" hint-placeholder-count="5">
+<button type="button" onClick="{{r.pick}}" style="min-height:56px;border:none;border-bottom:1px solid #F0F1F3;background:transparent;display:flex;align-items:center;gap:14px;padding:8px 4px;cursor:pointer;text-align:left"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4B5563" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"></path><circle cx="12" cy="9.5" r="2.5"></circle></svg><span style="display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-size:15px;font-weight:600;color:#111827">{{r.name}}</span><span style="font-size:13px;color:#4B5563;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.addr}}</span></span></button>
+</sc-for>
+<sc-if value="{{noResults}}" hint-placeholder-val="{{false}}"><p style="margin:12px 4px;font-size:14px;color:#4B5563">Sin resultados. Prueba con otra dirección o fíjala en el mapa.</p></sc-if>
+<button type="button" onClick="{{pinOnMap}}" style="min-height:56px;border:none;background:transparent;display:flex;align-items:center;gap:14px;padding:8px 4px;cursor:pointer;text-align:left;font-size:15px;font-weight:700;color:#0B57D0"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#0B57D0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="12" cy="12" r="8"></circle><path d="M12 2v4M12 18v4M2 12h4M18 12h4"></path></svg>Fijar en el mapa</button>
+</div>
+</div>
+</div>
+
+<sc-if value="{{schedOpen}}" hint-placeholder-val="{{false}}"><div aria-hidden="true" data-scrim="1" onClick="{{closeSched}}" style="position:absolute;inset:0;background:rgba(17,24,39,0.35);z-index:5;cursor:pointer"></div></sc-if>
+<div class="slide" style="{{schedStyle}}">
+<div style="padding:10px 20px 22px;display:flex;flex-direction:column;gap:12px">
+<div role="button" tabindex="0" aria-label="Cerrar horarios" onClick="{{closeSched}}" onPointerDown="{{schedDown}}" onPointerUp="{{schedUp}}" style="display:flex;justify-content:center;padding:6px 0 10px;margin:-6px 0 -10px;cursor:pointer;touch-action:none"><div style="width:44px;height:5px;border-radius:3px;background:#D1D5DB;align-self:center"></div></div>
+<p style="margin:6px 0 0;font-size:20px;font-weight:800">¿Cuándo lo necesitas?</p>
+<sc-for list="{{times}}" as="t" hint-placeholder-count="4">
+<button type="button" onClick="{{t.pick}}" style="{{t.style}}">{{t.label}}</button>
+</sc-for>
+</div>
+</div>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":920,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = this.fresh();
+  }
+  fresh() {
+    return { screen: 'home', plan: false, sched: false, origin: 'Calle Arturo Pérez Canto 2062', dest: '', focus: 'dest', query: '', when: 'Ahora', service: 'ride', market: 'Restaurante' };
+  }
+  renderVals() {
+    const st = this.state;
+    const set = (p) => this.setState(p);
+    const PLACES = [
+      { name: 'Calle Arturo Pérez Canto 2062', addr: 'Tu ubicación actual · Iquique' },
+      { name: 'Mall Zofri', addr: 'Recinto Amurallado, Zona Franca, Iquique' },
+      { name: 'Mallplaza Iquique', addr: 'Av. Héroes de la Concepción 2555, Iquique' },
+      { name: 'Playa Cavancha', addr: 'Av. Arturo Prat, Iquique' },
+      { name: 'Hospital Regional de Iquique', addr: 'Av. Héroes de la Concepción 502, Iquique' },
+      { name: 'Terminal Rodoviario', addr: 'Av. Patricio Lynch, Iquique' },
+    ];
+    const inTrip = ['assigned', 'arrived', 'ontrip'].includes(st.screen) || !!st.back;
+    const PICK = ['Calle Arturo Pérez Canto 2106', 'Calle Arturo Pérez Canto 2044', 'Pasaje España 2044', 'Tomás Bonilla esquina España'];
+    const toRoute = (dest) => set({ dest, screen: 'pickup', px: 0, py: 0, plan: false, query: '', service: 'ride' });
+    const choose = (name) => () => {
+      const next = { query: '' };
+      const field = st.focus === 'origin' ? 'origin' : 'dest';
+      next[field] = name;
+      const origin = field === 'origin' ? name : st.origin;
+      const dest = field === 'dest' ? name : st.dest;
+      if (st.back) { next.plan = false; next.screen = st.back; next.back = null; }
+      else if (['assigned', 'arrived', 'ontrip'].includes(st.screen)) next.plan = false;
+      else if (origin && dest) { next.plan = false; next.screen = 'pickup'; next.px = 0; next.py = 0; }
+      else next.focus = origin ? 'dest' : 'origin';
+      set(next);
+    };
+    const q = st.query.trim().toLowerCase();
+    const results = PLACES.filter((p) => !q || (p.name + ' ' + p.addr).toLowerCase().includes(q)).map((p) => ({ ...p, pick: choose(p.name) }));
+    const field = (on) => 'border: none; outline: none; background: ' + (on ? '#EEF3FD' : 'transparent') + '; border-radius: 8px; min-height: 46px; padding: 0 10px; font-size: 15px; color: #111827; width: 100%; box-sizing: border-box; font-weight: ' + (on ? '600' : '400');
+    const delivery = st.service === 'delivery';
+    const cat = st.cat || 'express';
+    const pay = st.pay || 'cash';
+    const OFFERS = [
+      { id: 1, name: 'Juan Pérez', rating: '4.90', trips: 312, vehicle: 'Honda CB 125 · ABCD12', vline: 'Roja Honda CB 125 · ABCD12', etaN: 3, fare: 2500, umb: true, eta: 'Llega en 3 min', km: 'a 0.8 km', secs: 24 },
+      { id: 2, name: 'Carlos Rojas', rating: '4.70', trips: 88, vehicle: 'Yamaha YBR · XYZW34', vline: 'Negra Yamaha YBR · XYZW34', etaN: 2, fare: 3000, umb: false, eta: 'Llega en 2 min', km: 'a 0.5 km', secs: 7 },
+    ];
+    const SFULL = { 'Hoy 18:00': '21/12/2026 · 18:00', 'Hoy 18:30': '21/12/2026 · 18:30', 'Hoy 19:00': '21/12/2026 · 19:00', 'Hoy 19:30': '21/12/2026 · 19:30', 'Mañana 8:00': '22/12/2026 · 08:00' };
+    const SSHORT = { 'Hoy 18:00': '18:00', 'Hoy 18:30': '18:30', 'Hoy 19:00': '19:00', 'Hoy 19:30': '19:30', 'Mañana 8:00': 'mañana 08:00' };
+    const DEMAND = [
+      { k: 'low', pos: 0.06, color: '#16A34A', title: 'Hay conductores de sobra', detail: 'Hay más conductores que pedidos en tu zona, por eso el precio baja un poco.' },
+      { k: 'normal', pos: 0.14, color: '#16A34A', title: 'Precio normal', detail: 'Hay conductores suficientes para los pedidos de tu zona, por eso el precio es el habitual.' },
+      { k: 'elevated', pos: 0.34, color: '#84A60E', title: 'Algo más de pedidos', detail: 'Hay un poco más de pedidos que conductores en tu zona. El precio sube ligeramente y es temporal.' },
+      { k: 'medium', pos: 0.56, color: '#D99A00', title: 'Precio un poco mayor', detail: 'Ahora hay más pedidos que conductores disponibles en tu zona. Subimos el precio para que más conductores vengan hacia ti. Es temporal.' },
+      { k: 'high', pos: 0.78, color: '#EA6A0A', title: 'Alta demanda', detail: 'Hay muchos más pedidos que conductores en tu zona. El precio aumentó para atraer conductores. Este aumento es temporal.' },
+      { k: 'critical', pos: 0.95, color: '#DC2626', title: 'Demanda muy alta', detail: 'Casi no hay conductores libres para tantos pedidos. El precio está en su punto más alto para traer conductores a tu zona. Es temporal.' },
+    ];
+    const DL = DEMAND[st.demand == null ? 4 : st.demand];
+    const DRV = OFFERS.find((o) => o.id === st.drv) || OFFERS[0];
+    const offersLeft = OFFERS.filter((o) => !(st.rejected || []).includes(o.id));
+    const PAY = { cash: { label: 'Efectivo', icon: 'payments', color: '#22C55E', sub: 'Pagas al conductor al llegar' }, driver_qr: { label: 'QR del conductor', icon: 'qr_code_2', color: '#0E9384', sub: 'Escaneas el QR del conductor' }, wallet: { label: 'Billetera Express', icon: 'account_balance_wallet', color: '#7A2CF3', sub: 'Saldo $ 4.500' } };
+    const SVCS = [
+      { name: 'Mototaxi', tab: 'Mototaxi', icon: 'two_wheeler', base: 2500, min: 2000 },
+      { name: 'Auto económico', tab: 'Auto económico', icon: 'directions_car', base: 3500, min: 3000 },
+      { name: 'Auto plus', tab: 'Auto plus', icon: 'local_taxi', base: 4500, min: 4000 },
+    ];
+    const SV = SVCS[st.multi ? (st.svc || 0) : 0];
+    const fare = st.fare || SV.base;
+    const FIXED = SV.base;
+    const fixedMode = st.mode === 'fixed';
+    const minFare = SV.min;
+    const money = (n) => '$ ' + n.toLocaleString('es-CL');
+    const rowSt = (on) => 'box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; cursor: pointer; font-family: inherit; color: #111827; padding: 10px 10px 10px 8px; margin-bottom: 4px; border-radius: 18px; background: #FFFFFF; ' + (on ? 'border: 2px solid #A9C2F0; box-shadow: 0 0 0 3px #C9CCD3;' : 'border: 2px solid transparent;');
+    const tileSt = (on) => 'width: 46px; height: 44px; border-radius: 12px; flex: none; display: flex; align-items: center; justify-content: center; background: ' + (on ? '#E6EEFC' : '#F1F3F6');
+    const priceSt = (on) => 'white-space: nowrap; ' + (on ? 'font-size: 20px; font-weight: 900; color: #0B57D0;' : 'font-size: 15px; font-weight: 800; color: #111827;');
+    const HOME_SETS = [['ride', 'restaurants', 'delivery', 'markets'], ['ride'], ['ride', 'restaurants']];
+    const tabScreens = ['home', 'wallet', 'history', 'profile', 'market'];
+    const onTabs = tabScreens.includes(st.screen);
+    const tabOf = st.screen === 'market' ? 'home' : st.screen;
+    const v = {
+      isHome: st.screen === 'home', isMarket: st.screen === 'market', isWallet: st.screen === 'wallet', isHistory: st.screen === 'history', isProfile: st.screen === 'profile',
+      isMap: st.screen === 'map', isRoute: st.screen === 'route', isSearching: st.screen === 'searching',
+      showMap: ['map', 'pickup', 'route', 'searching', 'offers', 'assigned', 'arrived', 'ontrip', 'scheduled'].includes(st.screen),
+      isTripState: ['assigned', 'arrived', 'ontrip'].includes(st.screen),
+      isDone: st.screen === 'done',
+      tripTitle: { assigned: 'Conductor en camino · ' + DRV.etaN + ' min', arrived: 'Tu conductor llegó', ontrip: 'Viaje en curso' }[st.screen] || '',
+      drvLine: DRV.vline, drvName: DRV.name, drvRating: '★ ' + Number(DRV.rating) + ' · ' + DRV.trips + ' viajes', drvPlus: st.plus !== false && DRV.umb,
+      tripFare: money(DRV.fare), openQr: () => set({ qrOpen: true, qrBig: false }), closeQr: () => set({ qrOpen: false }), qrOpen: !!st.qrOpen, qrBig: !!st.qrBig, qrSmall: !st.qrBig, toggleQrBig: () => set({ qrBig: !st.qrBig }), qrZoomIcon: st.qrBig ? 'zoom_in_map' : 'zoom_out_map', qrZoomLabel: st.qrBig ? 'Reducir' : 'Ampliar QR', qrBoxStyle: 'box-sizing: border-box; background: #FFFFFF; border: 1.5px solid #D0D5DD; border-radius: 18px; ' + (st.qrBig ? 'width: 100%; aspect-ratio: 1; padding: 5%; margin-top: 8px;' : 'width: 220px; height: 220px; padding: 11px;'), showFarePill: st.screen === 'ontrip', isArrived: st.screen === 'arrived',
+      showSupporting: st.screen !== 'assigned',
+      sheetHintIcon: st.tripOpen ? 'keyboard_arrow_down' : 'keyboard_arrow_up',
+      waitText: st.ack ? 'El conductor ya sabe que vas.' : 'Confirma para avisarle que estás bajando.',
+      ackLabel: st.ack ? 'Avisado' : 'Ya voy', ackWait: () => set({ ack: true }),
+      ackStyle: 'margin-left: 8px; flex: none; min-height: 56px; padding: 0 24px; border: none; border-radius: 12px; font-size: 17px; font-weight: 700; ' + (st.ack ? 'background: rgba(16,24,40,0.12); color: rgba(16,24,40,0.38); cursor: default;' : 'background: #01339E; color: #FFFFFF; cursor: pointer;'),
+      tripText: { assigned: 'Llega en aproximadamente ' + DRV.etaN + ' min', arrived: 'Dirígete al punto de encuentro', ontrip: 'Vas camino a tu destino' }[st.screen] || '',
+      showPin: st.screen === 'assigned' || st.screen === 'arrived',
+      tripOpen: !!st.tripOpen, tripClosed: !st.tripOpen,
+      tripOpenAria: st.tripOpen ? 'true' : 'false',
+      tripToggleLabel: st.tripOpen ? 'Achicar la tarjeta' : 'Agrandar la tarjeta',
+      pinChip: !st.tripOpen && (st.screen === 'assigned' || st.screen === 'arrived'),
+      tripToggleTap: () => { if (this.swiped) { this.swiped = false; return; } set({ tripOpen: !st.tripOpen }); },
+      sheetHint: st.tripOpen ? 'Desliza hacia abajo para ocultar' : 'Desliza hacia arriba para ver más',
+      tripCollapse: () => set({ tripOpen: false }),
+      sheetDown: (e) => { this.sy = e.clientY; this.hintTap = !!(e.target.closest && e.target.closest('[data-hint]')); if (e.target.closest && e.target.closest('button')) { this.sy = null; return; } try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {} },
+      sheetUp: (e) => { if (this.sy == null) return; const dy = e.clientY - this.sy; this.sy = null; if (Math.abs(dy) > 20) { this.swiped = true; set({ tripOpen: dy < 0 }); } else if (this.hintTap) { this.swiped = true; set({ tripOpen: !st.tripOpen }); } },
+      canCancel: st.screen !== 'ontrip',
+      motoStyle: 'position: absolute; z-index: 2; ' + ({ assigned: 'left: 150px; top: 280px;', arrived: 'left: 95px; top: 370px;', ontrip: 'left: 225px; top: 300px;' }[st.screen] || 'display: none;'),
+      tripActions: [['chat_bubble_outline', 'Chat'], ['phone', 'Llamar'], ['share', 'Compartir'], ['warning_amber', 'SOS']].map(([ic, l]) => ({ icon: ic, label: l, style: 'height: 46px; border: none; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; padding: 0; ' + (l === 'SOS' ? 'background: rgba(217,45,32,0.08); color: #D92D20;' : 'background: rgba(228,231,236,0.35); color: #101828;') })),
+      nextStep: () => set({ qrOpen: false, screen: { assigned: 'arrived', arrived: 'ontrip', ontrip: 'done' }[st.screen] || 'done' }),
+      cancelTrip: () => set({ screen: 'route' }),
+      stars: [1, 2, 3, 4, 5].map((n) => ({ label: n + ' estrellas', fill: n <= (st.rating || 0) ? '#F59E0B' : 'none', pick: () => set({ rating: n }) })),
+      tips: ['Sin propina', '$500', '$1.000', '$2.000'].map((t) => ({ label: t, pick: () => set({ tip: t }), style: 'min-height: 48px; border-radius: 12px; font-size: 13px; font-weight: 700; cursor: pointer; border: 2px solid ' + ((st.tip || 'Sin propina') === t ? '#0B57D0' : '#E5E7EB') + '; background: ' + ((st.tip || 'Sin propina') === t ? '#EEF3FD' : '#FFFFFF') })),
+      finish: () => (!(st.rating > 0) || (st.plus !== false && !st.umb)) ? null : set({ screen: 'home', dest: '', rating: 0, tip: 'Sin propina', umb: null }),
+      showTabs: onTabs,
+      marketTitle: st.market,
+      whenLabel: st.when,
+      demandVehicle: SV.icon, demandOpen: !!st.demandOpen,
+      openDemand: () => set({ demandOpen: true }), closeDemand: () => set({ demandOpen: false }),
+      cycleDemand: () => set({ demand: ((st.demand == null ? 4 : st.demand) + 1) % DEMAND.length }),
+      demandTitle: DL.title, demandDetail: DL.detail,
+      demandFill: 'position: absolute; left: 0; height: 6px; border-radius: 3px; background: ' + DL.color + '; width: ' + Math.round(8 + 40 * DL.pos) + 'px;',
+      demandKnob: 'position: absolute; top: 0; left: ' + Math.round(28 * DL.pos) + 'px; width: 20px; height: 20px; border-radius: 10px; background: ' + DL.color + '; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 900; box-shadow: 0 0 0 2px #FFFFFF;',
+      demandBadge: 'width: 30px; height: 30px; border-radius: 15px; flex: none; background: ' + DL.color + '; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 900;',
+      demandScaleKnob: 'position: absolute; left: calc((100% - 16px) * ' + DL.pos + '); width: 16px; height: 16px; border-radius: 8px; box-sizing: border-box; background: #FFFFFF; border: 4px solid ' + DL.color + ';',
+      demandBtn: 'margin-top: 14px; width: 100%; min-height: 50px; border: none; border-radius: 14px; background: ' + DL.color + '; color: #FFFFFF; font-size: 15px; font-weight: 800; cursor: pointer;',
+      routeWhenLabel: SFULL[st.when] || 'Ahora',
+      isScheduled: st.screen === 'scheduled', schedReserved: !!st.reserved, schedNotReserved: !st.reserved,
+      schedFull: SFULL[st.when] || '', schedShort: SSHORT[st.when] || '',
+      schedRoute: (st.origin || 'Tu ubicación') + ' → ' + (st.dest || 'Mall Zofri'),
+      simReserve: () => set({ reserved: true }), simActivate: () => set({ screen: 'assigned', reserved: false, when: 'Ahora', tripOpen: false, ack: false }),
+      cancelScheduled: () => set({ screen: 'home', reserved: false, when: 'Ahora' }),
+      origin: st.origin || 'Elige el origen', dest: st.dest || 'Elige el destino',
+      originInput: st.focus === 'origin' ? st.query : st.origin,
+      destInput: st.focus === 'dest' ? st.query : st.dest,
+      originStyle: field(st.focus === 'origin'), destStyle: field(st.focus === 'dest'),
+      destPlaceholder: delivery ? '¿A dónde enviamos?' : '¿A dónde vas?',
+      planTitle: delivery ? 'Planifica tu envío' : 'Planifica tu viaje',
+      editingLabel: st.focus === 'origin' ? (delivery ? 'Cambiando dónde retiramos' : 'Cambiando el origen') : (delivery ? 'Cambiando dónde entregamos' : 'Cambiando el destino'),
+      results, noResults: results.length === 0,
+      pinTitle: st.focus === 'origin' ? 'Fija el punto de encuentro' : 'Fija tu destino',
+      pinButton: !st.pinMoved ? (st.focus === 'origin' ? 'Buscar dirección' : 'Buscar destino') : (st.focus === 'origin' ? 'Confirmar punto de encuentro' : 'Confirmar destino'),
+      pinFieldText: st.pinMoved ? 'Calle Ernesto Riquelme 1360' : (st.focus === 'origin' ? '¿Dónde te recogemos?' : '¿A dónde vas?'),
+      pinFieldStyle: 'flex: 1; color: ' + (st.pinMoved ? '#111827' : '#6B7280'),
+      showMyDot: !st.pinMoved,
+      mapPan: 'position: absolute; inset: 0; transform: translate(' + (['map', 'pickup'].includes(st.screen) ? (st.mx || 0) : 0) + 'px, ' + (['map', 'pickup'].includes(st.screen) ? (st.my || 0) : 0) + 'px);',
+      panStart: (e) => { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {} this.drag = { x: e.clientX, y: e.clientY, mx: st.mx || 0, my: st.my || 0, moved: false }; },
+      panMove: (e) => { const d = this.drag; if (!d) return; const dx = e.clientX - d.x, dy = e.clientY - d.y; if (Math.abs(dx) + Math.abs(dy) > 3) d.moved = true; this.setState({ mx: Math.max(-420, Math.min(420, d.mx + dx)), my: Math.max(-420, Math.min(420, d.my + dy)), pinMoved: true }); },
+      panEnd: () => { this.drag = null; set({ pinMoved: true }); },
+      centerMe: () => set({ pinMoved: false, mx: 0, my: 0 }),
+      pinAction: () => st.pinMoved ? v.confirmPin() : set({ plan: true, query: '' }),
+      routeTitle: delivery ? 'Tu envío' : 'Tu viaje',
+      optionName: delivery ? 'Envío en moto' : 'Mototaxi',
+      requestLabel: fixedMode ? (st.coupon ? 'Confirmar · pagas ' + money(FIXED - 1000) : 'Confirmar · precio fijo ' + money(FIXED)) : 'Confirmar · ofreces ' + money(fare),
+      offerOn: !fixedMode, offerOff: fixedMode, couponAppliedFixed: !!st.coupon && fixedMode,
+      showOfferRow: st.routeOpen !== false || !fixedMode, showFixedRow: st.routeOpen !== false || fixedMode,
+      pickOffer: () => { if (fixedMode) set({ mode: 'offer' }); }, pickFixed: () => set({ mode: 'fixed' }),
+      rowOffer: rowSt(!fixedMode), rowFixed: rowSt(fixedMode), tileOffer: tileSt(!fixedMode), tileFixed: tileSt(fixedMode),
+      fixedText: money(FIXED), fixedPriceStyle: priceSt(fixedMode),
+      pickExpress: () => set({ cat: 'express', fare: 2500 }), pickPlus: () => set({ cat: 'plus', fare: 3000 }),
+      rowExpress: rowSt(cat === 'express'), rowPlus: rowSt(cat === 'plus'),
+      tileExpress: tileSt(cat === 'express'), tilePlus: tileSt(cat === 'plus'),
+      priceExpress: cat === 'express' ? money(fare) : 'Aprox. $ 2.500', pricePlus: cat === 'plus' ? money(fare) : 'Aprox. $ 3.000',
+      priceExpressStyle: priceSt(cat === 'express'), pricePlusStyle: priceSt(cat === 'plus'),
+      arrival: cat === 'plus' ? '6:09 pm' : '6:07 pm',
+      fareText: money(fare),
+      routeOpen: st.routeOpen !== false,
+      routeHint: st.routeOpen !== false ? 'Desliza hacia abajo para ver menos' : 'Desliza hacia arriba para ver más',
+      routeHintIcon: st.routeOpen !== false ? 'expand_more' : 'expand_less',
+      routeToggleLabel: st.routeOpen !== false ? 'Achicar la tarjeta' : 'Agrandar la tarjeta',
+      routeTap: () => { if (this.rswiped) { this.rswiped = false; return; } set({ routeOpen: st.routeOpen === false }); },
+      routeDown: (e) => { this.ry = e.clientY; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {} },
+      routeUp: (e) => { const dy = e.clientY - (this.ry ?? e.clientY); this.ry = null; if (Math.abs(dy) > 20) { this.rswiped = true; set({ routeOpen: dy < 0 }); } },
+      routeModal: !!st.modal, payOpen: st.modal === 'pay', whenOpen: st.modal === 'when', couponOpen: st.modal === 'coupon',
+      closeModal: () => set({ modal: null, whenTimes: false }),
+      openPay: () => set({ modal: 'pay' }), openWhen: () => set({ modal: 'when', whenTimes: false }), openCoupons: () => set({ modal: 'coupon' }),
+      payLabel: PAY[pay].label, payIcon: 'payments', payIconStyle: 'font-size: 22px; color: #F5A623',
+      payOptions: Object.keys(PAY).map((k) => ({ label: PAY[k].label, sub: PAY[k].sub, icon: PAY[k].icon, iconStyle: 'font-size: 24px; color: ' + PAY[k].color, checkStyle: 'font-size: 22px; color: #0B57D0; visibility: ' + (pay === k ? 'visible' : 'hidden'), pick: () => set({ pay: k, modal: null }), style: 'display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 8px 12px; border-radius: 16px; cursor: pointer; font-family: inherit; color: #111827; background: #FFFFFF; border: ' + (pay === k ? '2px solid #0B57D0' : '1px solid #E5E7EB') })),
+      whenOptions: [{ label: 'Ahora', icon: 'flash_on', pick: () => set({ when: 'Ahora', modal: null, whenTimes: false }) }, { label: 'Programar viaje', icon: 'event', pick: () => set({ whenTimes: true }) }],
+      whenTimes: !!st.whenTimes,
+      slotOptions: ['Hoy 18:30', 'Hoy 19:00', 'Hoy 19:30', 'Mañana 8:00'].map((t) => ({ label: t, pick: () => set({ when: t, modal: null, whenTimes: false }) })),
+      couponBarText: st.coupon ? (fixedMode ? 'Cupón aplicado · −' + money(1000) : 'Tu cupón se aplica al precio fijo') : 'Disfruta los cupones disponibles',
+      couponBarStyle: 'height: 35px; margin: 0 2px; border: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer; ' + (st.coupon && fixedMode ? 'background: rgba(22,163,74,0.10); color: #16A34A; margin-top: 6px; height: 37px;' : 'background: #E6EEFC; color: #0B57D0; margin-top: 6px; height: 37px;'),
+      hasCoupon: !!st.coupon, noCoupon: !st.coupon, couponBase: money(FIXED), couponDisc: '−' + money(1000), couponPrice: money(FIXED - 1000),
+      couponSection: st.coupon ? 'Puesto en este viaje' : 'Tus cupones',
+      couponList: st.coupon ? [{ title: 'BIENVENIDA · −' + money(1000), sub: 'Vence el 31 de diciembre', action: 'Quitar', pick: () => set({ coupon: false, modal: null }) }] : [{ title: 'BIENVENIDA · −' + money(1000), sub: 'Vence el 31 de diciembre', action: 'Poner', pick: () => set({ coupon: true, modal: null, mode: 'fixed' }) }, { title: 'VIAJE GRATIS · hasta ' + money(3000), sub: 'Solo efectivo', action: 'Efectivo', pick: () => set({ coupon: true, pay: 'cash', modal: null }) }],
+      fareDown: () => set({ fare: Math.max(minFare, fare - 100) }), minusStyle: 'width: 28px; height: 28px; border-radius: 14px; border: none; display: flex; align-items: center; justify-content: center; padding: 0; ' + (fare <= minFare ? 'background: #F2F4F7; color: #D0D5DD; cursor: default;' : 'background: #E6EEFC; color: #0B57D0; cursor: pointer;'), fareUp: () => set({ fare: fare + 100 }),
+      minText: SV.name + ' · mínimo ' + money(minFare),
+      svcName: SV.name, svcIcon: SV.icon, showCarousel: !!st.multi && st.routeOpen !== false,
+      svcTabs: SVCS.map((v, i) => { const on = i === (st.svc || 0); return { label: v.tab, icon: v.icon, sel: on ? 'true' : 'false', pick: () => { if (!on) set({ svc: i, fare: null }); }, style: 'flex: none; width: 78px; min-height: 62px; padding: 7px 4px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-family: inherit; font-size: 11.5px; font-weight: 800; text-align: center; cursor: pointer; box-sizing: border-box; ' + (on ? 'background: rgba(11,87,208,0.12); color: #0B57D0; border: 1.5px solid #0B57D0;' : 'background: #F1F5F9; color: #101828; border: 1.5px solid transparent;') }; }),
+      planStyle: 'position: absolute; inset: 0; background: #FFFFFF; z-index: 5; transform: translateY(' + (st.plan ? '0' : '100%') + ');',
+      schedStyle: 'position: absolute; left: 0; right: 0; bottom: 0; background: #FFFFFF; border-radius: 28px 28px 0 0; box-shadow: 0 -10px 40px rgba(17,24,39,0.25); z-index: 6; user-select: none; -webkit-user-select: none; transform: translateY(' + (st.sched ? '0' : '110%') + ');',
+      times: ['Ahora', 'Hoy 18:00', 'Hoy 18:30', 'Hoy 19:00'].map((t) => ({ label: t, pick: () => set(t === 'Ahora' ? { when: t, sched: false } : { when: t, sched: false, screen: 'map', plan: false, focus: 'dest', back: null, pinMoved: false, mx: 0, my: 0 }), style: 'min-height: 52px; border-radius: 14px; font-size: 16px; font-weight: 700; cursor: pointer; text-align: left; padding: 0 16px; border: 2px solid ' + (st.when === t ? '#0B57D0' : '#E5E7EB') + '; background: ' + (st.when === t ? '#EEF3FD' : '#FFFFFF') })),
+      openPlan: () => set({ screen: 'map', plan: false, focus: 'dest', query: '', service: 'ride', back: null, pinMoved: false, mx: 0, my: 0 }),
+      typeHere: () => set({ plan: true, query: '' }),
+      typeOther: () => set({ plan: true, query: '', focus: st.focus === 'origin' ? 'dest' : 'origin' }),
+      otherLabel: st.focus === 'origin' ? 'Hasta' : 'Desde',
+      otherValue: st.focus === 'origin' ? (st.dest || 'Elige el destino') : (st.origin || 'Tu ubicación'),
+      editTripDest: () => set({ plan: true, focus: 'dest', query: '' }),
+      closePlan: () => set({ plan: false, query: '' }),
+      inTrip,
+      openSchedule: () => set({ sched: true }), schedOpen: !!st.sched, closeSched: () => { this.qSwiped = false; set({ sched: false }); }, schedDown: (e) => { this.qy = e.clientY; try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {} }, schedUp: (e) => { if (this.qy != null && e.clientY - this.qy > 20) { this.qSwiped = true; set({ sched: false }); } this.qy = null; },
+      pickCasa: () => toRoute('Casa · Bolívar 471'), pickTrabajo: () => toRoute('Trabajo · Av. Arturo Prat 1050'), pickZofri: () => toRoute('Mall Zofri'),
+      go_ride: () => set({ screen: 'map', plan: false, focus: 'dest', query: '', service: 'ride', back: null, pinMoved: false, mx: 0, my: 0 }),
+      go_delivery: () => set({ screen: 'map', plan: false, focus: 'dest', query: '', service: 'delivery', dest: '', back: null, pinMoved: false, mx: 0, my: 0 }),
+      go_restaurants: () => set({ screen: 'market', market: 'Restaurante' }),
+      go_markets: () => set({ screen: 'market', market: 'Supermercado' }),
+      typeQ: (e) => set({ query: e.target.value }),
+      focusOrigin: () => { if (st.focus !== 'origin') set({ focus: 'origin', query: '' }); },
+      focusDest: () => { if (st.focus !== 'dest') set({ focus: 'dest', query: '' }); },
+      swap: () => set({ origin: st.dest, dest: st.origin, query: '' }),
+      pinOnMap: () => set({ plan: false, screen: 'map', query: '', pinMoved: false, back: ['assigned', 'arrived', 'ontrip'].includes(st.screen) ? st.screen : (st.back || null) }),
+      mapBack: () => set({ plan: false, screen: st.back || 'home', back: null }),
+      confirmPin: () => {
+        const next = {};
+        const f = st.focus === 'origin' ? 'origin' : 'dest';
+        next[f] = 'Calle Ernesto Riquelme 1360';
+        const origin = f === 'origin' ? 'Calle Ernesto Riquelme 1360' : st.origin;
+        const dest = f === 'dest' ? 'Calle Ernesto Riquelme 1360' : st.dest;
+        if (st.back) { next.screen = st.back; next.back = null; next.plan = false; }
+        else if (origin && dest) { next.screen = st.focus === 'origin' ? 'route' : 'pickup'; next.px = 0; next.py = 0; next.plan = false; }
+        else { next.plan = true; next.focus = origin ? 'dest' : 'origin'; }
+        set(next);
+      },
+      routeBack: () => set({ screen: 'home', dest: '', plan: false }),
+      editTrip: () => set({ plan: true, focus: 'origin', query: '' }),
+      request: () => { if (st.when && st.when !== 'Ahora') { set({ screen: 'scheduled', reserved: false }); return; } set({ screen: 'searching' }); clearTimeout(this.t); this.t = setTimeout(() => { if (this.state.screen === 'searching') this.setState({ screen: 'offers', rejected: [] }); }, 3000); },
+      cancelSearch: () => set({ screen: 'route' }),
+      isPickup: st.screen === 'pickup',
+      pickupTap: (e) => {
+        const el = e.currentTarget; const r = el.getBoundingClientRect(); const k = el.offsetWidth / r.width;
+        let dx = (e.clientX - r.left) * k - 185, dy = (e.clientY - r.top) * k - 320;
+        const d = Math.hypot(dx, dy); const lim = d > 110;
+        if (lim) { dx = dx * 110 / d; dy = dy * 110 / d; }
+        set({ px: Math.round(dx), py: Math.round(dy), pLimit: lim });
+      },
+      pickupCenter: () => set({ px: 0, py: 0, pLimit: false }),
+      pinStyle: 'position: absolute; left: ' + (185 + (st.px || 0)) + 'px; top: ' + (320 + (st.py || 0)) + 'px; transform: translate(-50%, -100%); display: flex; flex-direction: column; align-items: center; z-index: 2; pointer-events: none',
+      pickupStreet: !(st.px || st.py) ? (st.origin || 'tu ubicación') : PICK[(st.px || 0) >= 0 ? ((st.py || 0) >= 0 ? 0 : 1) : ((st.py || 0) >= 0 ? 2 : 3)],
+      pickupNear: (st.px || 0) === 0 && (st.py || 0) === 0 ? 'Tu ubicación actual' : 'Cerca de ' + (st.origin || 'tu ubicación'),
+      walkLine: 'M185 320 L' + (185 + (st.px || 0)) + ' ' + (320 + (st.py || 0)),
+      showWalk: Math.hypot(st.px || 0, st.py || 0) > 8,
+      pLimit: !!st.pLimit,
+      confirmPickup: () => set({ screen: 'route', origin: (st.px || st.py) ? PICK[(st.px || 0) >= 0 ? ((st.py || 0) >= 0 ? 0 : 1) : ((st.py || 0) >= 0 ? 2 : 3)] : st.origin }),
+      pickupBack: () => set({ screen: 'map', focus: 'dest', pinMoved: true }),
+      doneMissing: !(st.rating > 0) || (st.plus !== false && !st.umb),
+      doneDisabled: (!(st.rating > 0) || (st.plus !== false && !st.umb)) ? 'true' : 'false',
+      doneHint: !(st.rating > 0) && st.plus !== false && !st.umb ? 'Califica el viaje y responde lo de la sombrilla para continuar.' : !(st.rating > 0) ? 'Califica el viaje para continuar.' : 'Responde si el conductor tenía sombrilla para continuar.',
+      doneStyle: 'min-height: 56px; border: none; border-radius: 28px; font-size: 17px; font-weight: 700; width: 100%; ' + ((!(st.rating > 0) || (st.plus !== false && !st.umb)) ? 'background: #E5E7EB; color: #6B7280; cursor: not-allowed;' : 'background: #0B57D0; color: #FFFFFF; cursor: pointer;'),
+      umbChip: 'flex: none; font-size: 11px; font-weight: 800; padding: 4px 8px; border-radius: 10px; ' + (st.plus !== false ? 'background: #E0EDFF; color: #1849A9;' : 'background: #F1F3F6; color: #4B5563;'),
+      umbChipText: st.plus !== false ? 'Con sombrilla' : 'Sin sombrilla',
+      askUmbrella: st.plus !== false,
+      togglePlus: () => set({ plus: st.plus === false, umb: null }),
+      plusSimLabel: st.plus !== false ? 'Simular: ofreció sombrilla ✓' : 'Simular: sin sombrilla',
+      umbNo: () => set({ umb: 'no' }), umbYes: () => set({ umb: 'si' }),
+      umbNoStyle: 'min-height: 48px; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; border: 2px solid ' + (st.umb === 'no' ? '#B91C1C' : '#E5E7EB') + '; background: ' + (st.umb === 'no' ? '#FEF2F2' : '#FFFFFF') + '; color: ' + (st.umb === 'no' ? '#B91C1C' : '#111827'),
+      umbYesStyle: 'min-height: 48px; border-radius: 12px; font-size: 14px; font-weight: 700; cursor: pointer; border: 2px solid ' + (st.umb === 'si' ? '#0B57D0' : '#E5E7EB') + '; background: ' + (st.umb === 'si' ? '#EEF3FD' : '#FFFFFF') + '; color: #111827',
+      isOffers: st.screen === 'offers',
+      offersTitle: offersLeft.length === 1 ? 'Tienes 1 oferta' : 'Tienes ' + offersLeft.length + ' ofertas',
+      offerCards: offersLeft.map((o) => ({ ...o, price: money(o.fare), yours: o.fare === fare,
+        barStyle: 'height: 4px; width: ' + Math.round(o.secs / 30 * 100) + '%; background: ' + (o.secs <= 8 ? '#F79009' : '#0B57D0'),
+        umbStyle: 'align-self: flex-start; display: inline-flex; align-items: center; gap: 5px; margin-top: 10px; padding: 5px 10px; border-radius: 99px; font-size: 12px; font-weight: 800; ' + (o.umb ? 'background: rgba(46,144,250,0.18); color: #0B57D0;' : 'background: rgba(245,196,81,0.18); color: #111827;'),
+        umbIcon: o.umb ? 'beach_access' : 'two_wheeler', umbIconStyle: 'font-size: 15px; color: ' + (o.umb ? '#0B57D0' : '#111827'),
+        umbText: o.umb ? 'Moto con sombrilla' : 'Moto sin sombrilla',
+        accept: () => set({ screen: 'assigned', plus: !st.night && o.umb, drv: o.id, tripOpen: false, ack: false }),
+        reject: () => { const r = [...(st.rejected || []), o.id]; set(r.length >= OFFERS.length ? { rejected: r, screen: 'searching' } : { rejected: r }); } })),
+      umbHours: !st.night, toggleNight: () => set({ night: !st.night }),
+      nightSimLabel: st.night ? 'Simular: de día (6:00 a 18:00) ›' : 'Simular: de noche (después de las 18:00) ›',
+      showServices: HOME_SETS[st.homeSet || 0].length >= 2,
+      svcOn_ride: HOME_SETS[st.homeSet || 0].includes('ride'), svcOn_restaurants: HOME_SETS[st.homeSet || 0].includes('restaurants'), svcOn_delivery: HOME_SETS[st.homeSet || 0].includes('delivery'), svcOn_markets: HOME_SETS[st.homeSet || 0].includes('markets'),
+      cycleSvcs: () => set({ homeSet: ((st.homeSet || 0) + 1) % HOME_SETS.length }),
+      svcSimLabel: ['Simular: 4 servicios activos ›', 'Simular: solo Viajes activo ›', 'Simular: Viajes y Restaurante ›'][st.homeSet || 0],
+      toggleAuto: () => set({ auto: !st.auto }),
+      autoChecked: st.auto ? 'true' : 'false',
+      autoTrack: 'width: 48px; height: 28px; border-radius: 14px; flex: none; box-sizing: border-box; display: flex; align-items: center; padding: 0 4px; border: 2px solid ' + (st.auto ? '#0B57D0' : '#6B7280') + '; background: ' + (st.auto ? '#0B57D0' : '#F3F4F6') + '; justify-content: ' + (st.auto ? 'flex-end' : 'flex-start'),
+      autoKnob: 'width: 16px; height: 16px; border-radius: 8px; background: ' + (st.auto ? '#FFFFFF' : '#6B7280'),
+    };
+    for (const k of ['home', 'wallet', 'history', 'profile']) {
+      const on = tabOf === k;
+      const c = on ? '#0B57D0' : '#4B5563';
+      v['tab_' + k] = () => set({ screen: k, plan: false, sched: false });
+      v['cur_' + k] = on ? 'page' : 'false';
+      v['tabColor_' + k] = c;
+      v['tabStyle_' + k] = 'flex: 1; min-width: 0; min-height: 56px; border: none; border-radius: 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; background: ' + (on ? '#E6EEFC' : 'transparent');
+      v['tabLabel_' + k] = 'font-size: 11px; color: ' + c + '; font-weight: ' + (on ? '800' : '600');
+    }
+    const current = st.sched ? 'schedule' : st.plan ? 'plan' : (st.screen === 'home' && st.homeSet === 1) ? 'homeone' : (st.screen === 'route' && st.multi) ? 'routemulti' : st.screen;
+    const jumps = {
+      home: { screen: 'home', plan: false, sched: false, homeSet: 0 },
+      homeone: { screen: 'home', plan: false, sched: false, homeSet: 1 },
+      plan: { screen: 'map', plan: true, sched: false, focus: 'dest', query: '', back: null },
+      map: { screen: 'map', plan: false, sched: false, focus: 'dest', back: null, pinMoved: false, mx: 0, my: 0 },
+      pickup: { screen: 'pickup', plan: false, sched: false, dest: st.dest || 'Mall Zofri', px: 0, py: 0 },
+      route: { screen: 'route', plan: false, sched: false, multi: false, svc: 0, fare: null, dest: st.dest || 'Mall Zofri' },
+      routemulti: { screen: 'route', plan: false, sched: false, multi: true, svc: 0, fare: null, routeOpen: true, dest: st.dest || 'Mall Zofri' },
+      searching: { screen: 'searching', plan: false, sched: false, dest: st.dest || 'Mall Zofri' },
+      offers: { screen: 'offers', plan: false, sched: false, dest: st.dest || 'Mall Zofri', rejected: [] },
+      schedule: { screen: 'home', plan: false, sched: true },
+      scheduled: { screen: 'scheduled', plan: false, sched: false, reserved: false, when: (st.when && st.when !== 'Ahora') ? st.when : 'Hoy 19:00', dest: st.dest || 'Mall Zofri' },
+      assigned: { screen: 'assigned', plan: false, sched: false, dest: st.dest || 'Mall Zofri' },
+      arrived: { screen: 'arrived', plan: false, sched: false, dest: st.dest || 'Mall Zofri' },
+      ontrip: { screen: 'ontrip', plan: false, sched: false, dest: st.dest || 'Mall Zofri' },
+      done: { screen: 'done', plan: false, sched: false, dest: st.dest || 'Mall Zofri' },
+      market: { screen: 'market', plan: false, sched: false },
+      wallet: { screen: 'wallet', plan: false, sched: false },
+      history: { screen: 'history', plan: false, sched: false },
+      profile: { screen: 'profile', plan: false, sched: false },
+    };
+    for (const k of Object.keys(jumps)) {
+      const on = current === k;
+      v['jump_' + k] = () => set(jumps[k]);
+      v['stepStyle_' + k] = 'min-height: 34px; border: none; border-radius: 10px; text-align: left; padding: 0 12px; font-size: 14px; cursor: pointer; font-weight: ' + (on ? '800' : '500') + '; color: ' + (on ? '#0B57D0' : '#111827') + '; background: ' + (on ? '#E6EEFC' : 'transparent');
+    }
+    return v;
+  }
+}
+</script>
+</body>
+</html>
