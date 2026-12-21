@@ -70,7 +70,7 @@ Plataforma de movilidad y reparto en **Trinidad (Bolivia, BOB)** e **Iquique (Ch
 
 ## 7. Cómo se trabaja
 
-**Agentes:** Opus coordina. `programador` (`.claude/agents/programador.md`) escribe el código. `explore` lee el código antes del cambio y revisa el diff después.
+**Agentes:** Opus coordina. `programador` (`.claude/agents/programador.md`) escribe el código. `explorador` (Haiku, `.claude/agents/explorador.md`) lee el código antes del cambio y revisa el diff después.
 
 **Ciclo de un cambio pedido por el propietario** (regla 3 de `CLAUDE.md`):
 
