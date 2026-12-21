@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'design/express_tokens.dart';
+import 'design/passenger_palette.dart';
 
 /// La cuenta trae la columna `mode_chosen_at` y está vacía (usuario nuevo).
 /// Sin la columna (migración sin aplicar o caché vieja) nunca se muestra.
@@ -75,7 +76,7 @@ class _ModeChooserPageState extends State<ModeChooserPage> {
     return Theme(
       data: ExpressTheme.light(),
       child: Scaffold(
-        backgroundColor: ExpressColors.blue,
+        backgroundColor: PassengerPalette.blue,
         body: LayoutBuilder(
           builder: (context, constraints) => SingleChildScrollView(
             child: ConstrainedBox(
@@ -116,7 +117,7 @@ class _ModeChooserPageState extends State<ModeChooserPage> {
                                 const Text(
                                   'EXPRESS',
                                   style: TextStyle(
-                                    color: Colors.white70,
+                                    color: PassengerPalette.blueLight,
                                     fontSize: 12,
                                     fontWeight: FontWeight.w800,
                                     letterSpacing: 2,
@@ -138,7 +139,7 @@ class _ModeChooserPageState extends State<ModeChooserPage> {
                             const Text(
                               'Puedes cambiar de modo cuando quieras desde tu perfil.',
                               style: TextStyle(
-                                color: Colors.white70,
+                                color: PassengerPalette.blueLight,
                                 fontSize: 14,
                                 height: 1.4,
                               ),
@@ -153,7 +154,7 @@ class _ModeChooserPageState extends State<ModeChooserPage> {
                         child: Container(
                           width: double.infinity,
                           decoration: const BoxDecoration(
-                            color: ExpressColors.ground,
+                            color: PassengerPalette.gray,
                             borderRadius: BorderRadius.vertical(
                               top: Radius.circular(32),
                             ),
@@ -235,12 +236,13 @@ class _ModeCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(22),
-          border: current
-              ? Border.all(color: ExpressColors.blue, width: 2)
-              : null,
+          border: Border.all(
+            color: current ? PassengerPalette.blue : Colors.transparent,
+            width: 2,
+          ),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x1A0F172A),
+              color: Color(0x1A111827),
               blurRadius: 16,
               offset: Offset(0, 6),
             ),
@@ -280,25 +282,35 @@ class _ModeCard extends StatelessWidget {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: ExpressColors.blueInk,
+                              color: PassengerPalette.blueLight,
                               borderRadius: BorderRadius.circular(
                                 ExpressRadii.pill,
                               ),
                             ),
-                            child: Text(
+                            child: const Text(
                               'Modo actual',
-                              style: ExpressType.caption.copyWith(
-                                color: ExpressColors.blue,
+                              style: TextStyle(
+                                color: PassengerPalette.blue,
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
-                        Text(subtitle, style: ExpressType.bodyStrong),
+                        Text(
+                          subtitle,
+                          style: const TextStyle(
+                            color: PassengerPalette.ink,
+                            fontSize: 15,
+                            height: 1.35,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
                       ],
                     ),
                   ),
                   const Icon(
                     Icons.chevron_right_rounded,
-                    color: ExpressColors.blue,
+                    color: PassengerPalette.blue,
                   ),
                 ],
               ),
