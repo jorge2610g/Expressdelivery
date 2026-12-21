@@ -113,6 +113,7 @@ void runExpressMobile() {
       }
     }
 
+    await ExpressMapProvider.primeVectorMapFlag();
     if (startupError == null) {
       unawaited(SalesCodeIntake.start());
     }

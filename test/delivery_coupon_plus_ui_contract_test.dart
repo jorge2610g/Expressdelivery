@@ -110,7 +110,7 @@ void giftCouponClaimContract() {
     expect(src, contains("'VIAJE GRATIS'"));
     expect(src, contains('free-coupon-offer-line'));
     expect(src, contains('Viaje gratis con cupón: el pasajero no te paga.'));
-    expect(src, contains('fixedMode: fixedCoupon || couponFree || sequentialFixed,'));
+    expect(src, contains('fixedMode: fixedCoupon || couponFree || sequentialFixed || marketplaceOrder,'));
   });
 
   test('la ventana de cupones muestra el puesto, los demás y deja quitar o cambiar', () {

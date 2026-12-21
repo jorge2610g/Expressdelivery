@@ -457,20 +457,35 @@ Marker mapMeDotMarker({required LatLng point, double? headingDegrees}) {
   );
 }
 
-class _MeDot extends StatelessWidget {
+class _MeDot extends StatefulWidget {
   final double? headingDegrees;
 
   const _MeDot({required this.headingDegrees});
 
   @override
+  State<_MeDot> createState() => _MeDotState();
+}
+
+class _MeDotState extends State<_MeDot> {
+  late double _unwrapped = widget.headingDegrees ?? 0;
+
+  @override
+  void didUpdateWidget(_MeDot old) {
+    super.didUpdateWidget(old);
+    final h = widget.headingDegrees;
+    // Gira por el camino más corto: 359° -> 1° no da la vuelta larga.
+    if (h != null) _unwrapped = MapVehicleHeading.shortestTurn(_unwrapped, h);
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final h = headingDegrees;
+    final h = widget.headingDegrees;
     return Stack(
       alignment: Alignment.center,
       children: [
         if (h != null)
           AnimatedRotation(
-            turns: h / 360,
+            turns: _unwrapped / 360,
             duration: const Duration(milliseconds: 250),
             child: const CustomPaint(size: Size(80, 80), painter: _ConePainter()),
           ),

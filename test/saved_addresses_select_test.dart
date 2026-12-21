@@ -39,7 +39,7 @@ void menuYQr() {
     final home = File('lib/video_style_home.dart').readAsStringSync();
     final menu = home.substring(
       home.indexOf('void _showPassengerMenu()'),
-      home.indexOf('Cambiar a modo Conductor'),
+      home.indexOf('Cambiar de modo'),
     );
     for (final repetida in [
       'Lugares guardados',
@@ -55,7 +55,7 @@ void menuYQr() {
     expect(menu, isNot(contains("Text('Avisos')")));
     final driver = home.substring(
       home.indexOf('void _showDriverMenu()'),
-      home.indexOf('Cambiar a modo Pasajero'),
+      home.indexOf('Cambiar de modo', home.indexOf('void _showDriverMenu()')),
     );
     expect(driver, contains('AvisosMenuTile'));
   });

@@ -25,6 +25,12 @@
   <meta http-equiv="Expires" content="0">
   <title>Express · Viajes</title>
   <link rel="manifest" href="manifest.json">
+  <!-- La app sigue el tema del sistema (ThemeMode.system): el fondo de arranque
+       ya es el del mapa, claro u oscuro, sin destello del color equivocado. -->
+  <style>
+    html, body { background-color: #f2efe9; }
+    @media (prefers-color-scheme: dark) { html, body { background-color: #17233a; } }
+  </style>
 </head>
 <body>
   <!-- Prueba del mapa vectorial (solo se carga si el interruptor del panel lo pide). -->
@@ -46,7 +52,14 @@
           l.rel = 'stylesheet'; l.href = GL + 'mapbox-gl.css';
           document.head.appendChild(l);
           var s = document.createElement('script');
-          s.src = GL + 'mapbox-gl.js'; s.onload = resolve; s.onerror = reject;
+          s.src = GL + 'mapbox-gl.js'; s.onload = resolve;
+          // Si la descarga falla no se queda una promesa rota para siempre:
+          // se limpian los nodos y se permite reintentar.
+          s.onerror = function (e) {
+            loading = null;
+            try { s.remove(); l.remove(); } catch (x) {}
+            reject(e);
+          };
           document.head.appendChild(s);
         });
         return loading;
@@ -86,18 +99,37 @@
           });
         } catch (e) {}
       }
+      // Si el equipo ya usó el mapa vectorial (interruptor guardado por la
+      // app en el almacenamiento local), se baja Mapbox GL desde el arranque.
+      // Con el interruptor apagado no se descarga nada.
+      try {
+        if (localStorage.getItem('flutter.express_vector_map_enabled_v1') === 'true') load().catch(function () {});
+      } catch (e) {}
       return {
-        create: function (el, token, dark, lat, lng, zoom, onLoaded) {
+        create: function (el, token, dark, lat, lng, zoom, onLoaded, bearing, onFailed) {
+          function fail() { try { if (onFailed) onFailed(); } catch (e) {} }
           var t0 = performance.now();
-          var entry = { map: null, cam: [lng, lat, zoom] };
+          var entry = { map: null, cam: [lng, lat, zoom, typeof bearing === 'number' ? bearing : 0] };
           maps.set(el, entry);
+          // Mismo fondo que el estilo: nada de cuadrícula mientras carga.
+          try { el.style.backgroundColor = dark ? '#17233a' : '#f2efe9'; } catch (e) {}
           load().then(function () {
             if (maps.get(el) !== entry) return;
             mapboxgl.accessToken = token;
-            var map = new mapboxgl.Map({
-              container: el, style: style(dark), center: [entry.cam[0], entry.cam[1]],
-              zoom: entry.cam[2], interactive: false, attributionControl: false,
-              fadeDuration: 0, trackResize: true
+            var map;
+            try {
+              map = new mapboxgl.Map({
+                container: el, style: style(dark), center: [entry.cam[0], entry.cam[1]],
+                zoom: entry.cam[2], bearing: entry.cam[3], interactive: false, attributionControl: false,
+                fadeDuration: 0, trackResize: true
+              });
+            } catch (e) { fail(); return; }
+            // Error de estilo/token/WebGL antes de pintar: la app cae al raster.
+            map.on('error', function (ev) {
+              if (entry.ready) return;
+              // Solo errores de estilo o de token (sin fuente ni tesela): un fallo
+              // suelto de una tesela no tumba el mapa.
+              if (ev && !ev.sourceId && !ev.tile) fail();
             });
             entry.map = map;
             entry.dark = dark;
@@ -111,21 +143,25 @@
               entry.ro.observe(el);
             }
             var done = false;
-            map.on('idle', function () {
-              if (done) return; done = true;
+            map.on('load', function () {
+              if (done) return; done = true; entry.ready = true;
               var ms = Math.round(performance.now() - t0);
               console.log('[EXPRESS_VECTOR] listo en ' + ms + ' ms');
               try { onLoaded(ms); } catch (e) {}
             });
-          });
+          }, function () { fail(); });
         },
-        move: function (el, lat, lng, zoom) {
+        // bearing: giro del mapa (flutter_map lo pasa ya convertido). Sin él,
+        // la ruta y los marcadores giran y el fondo queda con el norte arriba.
+        move: function (el, lat, lng, zoom, bearing) {
           var entry = maps.get(el); if (!entry) return;
-          entry.cam = [lng, lat, zoom];
-          if (entry.map) entry.map.jumpTo({ center: [lng, lat], zoom: zoom });
+          var b = typeof bearing === 'number' ? bearing : 0;
+          entry.cam = [lng, lat, zoom, b];
+          if (entry.map) entry.map.jumpTo({ center: [lng, lat], zoom: zoom, bearing: b });
         },
         setDark: function (el, dark) {
           var entry = maps.get(el);
+          try { el.style.backgroundColor = dark ? '#17233a' : '#f2efe9'; } catch (e) {}
           if (entry && entry.map) { entry.dark = dark; entry.map.setStyle(style(dark)); }
         },
         destroy: function (el) {

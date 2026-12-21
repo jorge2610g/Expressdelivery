@@ -874,6 +874,51 @@ class ExpressMapProvider {
   static final ValueNotifier<bool> vectorMapEnabled =
       ValueNotifier<bool>(false);
 
+  /// Verdadero si el mapa vectorial no cargó (error o demasiado lento): todas
+  /// las capas caen al raster en vez de quedar en blanco.
+  static final ValueNotifier<bool> vectorMapFailed = ValueNotifier<bool>(false);
+
+  static Timer? _vectorRetryTimer;
+
+  /// La caída al raster no es definitiva: se reintenta el vectorial a los 2
+  /// minutos o en cuanto cambie el interruptor del panel.
+  static void noteVectorMapFailed() {
+    if (!vectorMapFailed.value) vectorMapFailed.value = true;
+    _vectorRetryTimer?.cancel();
+    _vectorRetryTimer = Timer(const Duration(minutes: 2), resetVectorMapFailed);
+  }
+
+  static void resetVectorMapFailed() {
+    _vectorRetryTimer?.cancel();
+    _vectorRetryTimer = null;
+    if (vectorMapFailed.value) vectorMapFailed.value = false;
+  }
+
+  /// Color de fondo del estilo vigente (claro, oscuro raster u oscuro vectorial).
+  static Color mapBackground(bool dark) {
+    if (!dark) return const Color(0xFFF2EFE9);
+    final vector = vectorMapEnabled.value &&
+        !vectorMapFailed.value &&
+        publicTokenForVectorMap.isNotEmpty;
+    return vector ? const Color(0xFF17233A) : const Color(0xFF14161A);
+  }
+
+  /// Lee el último valor guardado del interruptor vectorial. Se llama antes de
+  /// `runApp` para que el primer mapa ya nazca con el estilo correcto y no se
+  /// monte primero el raster y luego se cambie (cuadrícula al abrir).
+  static Future<void> primeVectorMapFlag() async {
+    if (!(vectorBasemapSupported || expressNativeVectorSupported) ||
+        publicTokenForVectorMap.isEmpty) {
+      return;
+    }
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_vectorFlagKey) == true && !vectorMapEnabled.value) {
+        vectorMapEnabled.value = true;
+      }
+    } catch (_) {}
+  }
+
   static Future<void> refreshVectorMapFlag() async {
     if (!(vectorBasemapSupported || expressNativeVectorSupported) ||
         publicTokenForVectorMap.isEmpty) {
@@ -889,7 +934,10 @@ class ExpressMapProvider {
       final on = settings is Map &&
           settings['driver_vector_map_test_enabled'] == true;
       await prefs.setBool(_vectorFlagKey, on);
-      if (vectorMapEnabled.value != on) vectorMapEnabled.value = on;
+      if (vectorMapEnabled.value != on) {
+        resetVectorMapFailed();
+        vectorMapEnabled.value = on;
+      }
     } catch (_) {}
   }
 
@@ -1569,19 +1617,25 @@ class ExpressBaseTileLayer extends StatelessWidget {
         listenable: Listenable.merge([
           ExpressMapProvider.vectorMapEnabled,
           ExpressMapProvider.useMapboxTiles,
+          ExpressMapProvider.vectorMapFailed,
         ]),
         builder: (context, _) {
           final raster = _RasterTileLayer(tileBuilder: tileBuilder);
           // Si la cuota o el cortacircuitos de Mapbox quitan Mapbox, se
           // vuelve a las teselas de siempre (que caen a OpenStreetMap).
           final vector = ExpressMapProvider.vectorMapEnabled.value &&
+              !ExpressMapProvider.vectorMapFailed.value &&
               ExpressMapProvider.useMapboxTiles.value &&
               ExpressMapProvider.publicTokenForVectorMap.isNotEmpty;
           if (!vector) return raster;
           // Android: SDK oficial de Mapbox, igual que la web. Otros destinos
           // nativos siguen con el paquete de teselas vectoriales.
           if (expressMapboxNativeSupported) {
-            return _ExpressMapboxNativeLayer(dark: dark);
+            // Fondo del estilo mientras Mapbox carga: sin cuadrícula.
+            return ColoredBox(
+              color: dark ? const Color(0xFF17233A) : const Color(0xFFF2EFE9),
+              child: _ExpressMapboxNativeLayer(dark: dark),
+            );
           }
           return _ExpressNativeVectorScope(dark: dark, fallback: raster);
         },
@@ -1590,9 +1644,13 @@ class ExpressBaseTileLayer extends StatelessWidget {
     if (!vectorBasemapSupported) {
       return _RasterTileLayer(tileBuilder: tileBuilder);
     }
-    return ValueListenableBuilder<bool>(
-      valueListenable: ExpressMapProvider.vectorMapEnabled,
-      builder: (context, vector, _) => vector
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        ExpressMapProvider.vectorMapEnabled,
+        ExpressMapProvider.vectorMapFailed,
+      ]),
+      builder: (context, _) => ExpressMapProvider.vectorMapEnabled.value &&
+              !ExpressMapProvider.vectorMapFailed.value
           ? const _ExpressVectorLayer()
           : _RasterTileLayer(tileBuilder: tileBuilder),
     );
@@ -1632,6 +1690,7 @@ class _ExpressMapboxNativeLayerState extends State<_ExpressMapboxNativeLayer> {
       longitude: camera.center.longitude,
       zoom: camera.zoom,
       rotation: camera.rotation,
+      onFailed: ExpressMapProvider.noteVectorMapFailed,
     );
   }
 }
@@ -1695,14 +1754,23 @@ class _ExpressVectorLayerState extends State<_ExpressVectorLayer> {
       camera.center.latitude,
       camera.center.longitude,
       camera.zoom,
+      rotation: camera.rotation,
     );
-    return ExpressVectorBasemap(
-      controller: _controller,
-      token: ExpressMapProvider.publicTokenForVectorMap,
-      dark: Theme.of(context).brightness == Brightness.dark,
-      latitude: camera.center.latitude,
-      longitude: camera.center.longitude,
-      zoom: camera.zoom,
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    // Mismo fondo que el estilo (paintDark en index.html): mientras Mapbox GL
+    // carga no se ve una cuadrícula ni blanco, igual que la capa raster.
+    return ColoredBox(
+      color: dark ? const Color(0xFF17233A) : const Color(0xFFF2EFE9),
+      child: ExpressVectorBasemap(
+        controller: _controller,
+        token: ExpressMapProvider.publicTokenForVectorMap,
+        dark: dark,
+        latitude: camera.center.latitude,
+        longitude: camera.center.longitude,
+        zoom: camera.zoom,
+        rotation: camera.rotation,
+        onFailed: ExpressMapProvider.noteVectorMapFailed,
+      ),
     );
   }
 }

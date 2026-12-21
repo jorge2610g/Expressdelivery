@@ -14,6 +14,7 @@ import 'phone_country_location.dart';
 import 'edit_profile_dialog.dart';
 import 'profile_phone_save.dart';
 import 'whatsapp_verification_gate.dart';
+import 'socure_verification_page.dart';
 
 import 'connected_center.dart';
 import 'core/runtime_channel.dart';
@@ -2950,6 +2951,8 @@ class ExpressProfileHubPage extends StatefulWidget {
   final VoidCallback onSavedAddresses;
   final VoidCallback onSafety;
   final void Function(Map<String, dynamic> route, bool reverse)? onStartTripFromHistory;
+  /// Abre «Mis pedidos de comida y súper» (solo pasajero).
+  final VoidCallback? onMyMarketOrders;
 
   const ExpressProfileHubPage({
     super.key,
@@ -2960,6 +2963,7 @@ class ExpressProfileHubPage extends StatefulWidget {
     required this.onSavedAddresses,
     required this.onSafety,
     this.onStartTripFromHistory,
+    this.onMyMarketOrders,
   });
 
   @override
@@ -2971,10 +2975,23 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
   late Future<_ProfileBundle> _profileFuture;
   late final Future<PackageInfo> _packageInfoFuture;
   late final DriverRegistrationStatusWatcher _driverStatusWatcher;
+  bool _socureEnabled = false;
+
+  Future<void> _loadSocureFlag() async {
+    try {
+      final config = await widget.service.runtimeConfig();
+      final settings = config['settings'];
+      final on = settings is Map && settings['socure_docv_enabled'] == true;
+      if (mounted && on != _socureEnabled) setState(() => _socureEnabled = on);
+    } catch (_) {
+      // Si falla, la entrada queda oculta.
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _loadSocureFlag();
     _packageInfoFuture = PackageInfo.fromPlatform();
     _profileFuture = _load();
     // The same account can be a passenger while its driver documents are
@@ -3360,6 +3377,12 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
                       title: 'Lugares guardados',
                       onTap: widget.onSavedAddresses,
                     ),
+                  if (!widget.driver && widget.onMyMarketOrders != null)
+                    _ProfileAction(
+                      icon: Icons.shopping_bag_outlined,
+                      title: 'Mis pedidos de comida y súper',
+                      onTap: widget.onMyMarketOrders!,
+                    ),
                   _ProfileAction(
                     icon: Icons.history_rounded,
                     title: 'Historial de viajes',
@@ -3408,6 +3431,17 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
                     title: 'Contactos de confianza',
                     onTap: widget.onSafety,
                   ),
+                  if (_socureEnabled)
+                    _ProfileAction(
+                      icon: Icons.badge_outlined,
+                      title: 'Verificar identidad',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const SocureVerificationPage(),
+                        ),
+                      ),
+                    ),
                   _ProfileAction(
                     icon: Icons.privacy_tip_outlined,
                     title: 'Privacidad y datos',
@@ -3462,11 +3496,11 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
                     _ProfileAction(
                       icon: Icons.swap_horiz_rounded,
                       title: widget.driver
-                          ? 'Cambiar a modo Pasajero'
+                          ? 'Cambiar de modo'
                           : data.driverProfile == null
                               ? 'Conducir con Express'
                               : driverApproval == 'approved'
-                                  ? 'Cambiar a modo Conductor'
+                                  ? 'Cambiar de modo'
                                   : manualKycRejected
                                       ? 'Corregir documentos'
                                       : driverApproval == 'rejected'

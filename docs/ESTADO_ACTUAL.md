@@ -1,5 +1,6 @@
 # Estado actual de Express — 2026-12-20
 
+> **2026-12-21 (corregido): la web queda como tras el arreglo del QR (#1002) más Socure; sin el rediseño (#1004–#1007, #1014).** Antes, por error de alcance, había vuelto a la build 205:
 > **2026-12-21: la web vuelve al código de la build 205** (commit `d527d5d`) a pedido del propietario. Todo lo unido de #956 a #1015 deja de estar en la web y en `main` (el código sigue en el historial de git para recuperarlo). Las migraciones de ese período siguen aplicadas en Supabase y sus archivos se conservan en `supabase/migrations/`.
 
 Foto del estado del proyecto. Datos comprobados el 2026-12-19 en GitHub, en Supabase (`zgpijrznvaskgcmauwxx`) y en los `version.json` públicos. Google Play no se revisó en Play Console. Salvo que se diga, **nada de esto es prueba en teléfono real**.
