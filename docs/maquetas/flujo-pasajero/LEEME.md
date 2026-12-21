@@ -17,6 +17,8 @@ Copia en el repositorio de la maqueta interactiva «Express · Editar origen y d
 | `proyecto/canvas.json` | Posición de cada tablero en el lienzo. Lo guarda la propia página: no editar a mano. |
 | `generador/proto.py` | Genera `proyecto/Prototipo.dc.html`. Es la fuente: los cambios del prototipo se hacen aquí. |
 | `generador/pedidos.py` | Pedidos de Restaurante y Súper (menú, carrito, pago y seguimiento). Lo usa `proto.py`; aquí las llaves van normales. |
+| `generador/soporte.py` | Avisos, Ayuda y soporte, chat, Calificaciones, Contactos de confianza y Privacidad. |
+| `generador/lugares.py` | Lugares guardados. |
 | `generador/gen.py` | Generador antiguo de `Main` e `Inicio-A…E`. Solo historia: si se corre, reescribe esos tableros y `canvas.json`. |
 
 Los archivos `.dc.html` necesitan el lienzo de diseño de Claude para verse; abiertos sueltos en el navegador no se ven bien.
