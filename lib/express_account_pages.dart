@@ -14,6 +14,7 @@ import 'phone_country_location.dart';
 import 'edit_profile_dialog.dart';
 import 'profile_phone_save.dart';
 import 'whatsapp_verification_gate.dart';
+import 'socure_verification_page.dart';
 
 import 'connected_center.dart';
 import 'core/runtime_channel.dart';
@@ -2971,10 +2972,23 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
   late Future<_ProfileBundle> _profileFuture;
   late final Future<PackageInfo> _packageInfoFuture;
   late final DriverRegistrationStatusWatcher _driverStatusWatcher;
+  bool _socureEnabled = false;
+
+  Future<void> _loadSocureFlag() async {
+    try {
+      final config = await widget.service.runtimeConfig();
+      final settings = config['settings'];
+      final on = settings is Map && settings['socure_docv_enabled'] == true;
+      if (mounted && on != _socureEnabled) setState(() => _socureEnabled = on);
+    } catch (_) {
+      // Si falla, la entrada queda oculta.
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    _loadSocureFlag();
     _packageInfoFuture = PackageInfo.fromPlatform();
     _profileFuture = _load();
     // The same account can be a passenger while its driver documents are
@@ -3421,6 +3435,17 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
                     title: 'Contactos de confianza',
                     onTap: widget.onSafety,
                   ),
+                  if (_socureEnabled)
+                    _ProfileAction(
+                      icon: Icons.badge_outlined,
+                      title: 'Verificar identidad',
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => const SocureVerificationPage(),
+                        ),
+                      ),
+                    ),
                   _ProfileAction(
                     icon: Icons.privacy_tip_outlined,
                     title: 'Privacidad y datos',
