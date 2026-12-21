@@ -510,7 +510,7 @@ En la app hoy: `ExpressProfileHubPage` (`lib/express_account_pages.dart`, ≈ l�
 Inventario (pasajero), de arriba hacia abajo:
 
 1. Título «Perfil» centrado (25 px, peso 900) y botón «Ayuda» (`help_outline`) a la derecha.
-2. Foto de perfil redonda de 86 px (la del conductor aprobada o `avatar_url`). Solo el conductor puede tocarla para cambiar la foto (pasa por revisión).
+2. Foto de perfil redonda de 86 px (la del conductor aprobada o `avatar_url`). Hoy solo el conductor puede tocarla para cambiar la foto (pasa por revisión); **en la maqueta también el pasajero** (4.21, punto 10).
 3. Solo conductor: tarjeta de cambios de perfil en revisión o rechazados (foto, nombre, teléfono).
 4. Nombre (21 px, peso 900; «Usuario Express» si no tiene) y correo (gris).
 5. Chip «WhatsApp verificado» (verde `#1B8A4B`) o «WhatsApp sin verificar · toca para verificar» (ámbar `#B26A00`).
@@ -731,18 +731,23 @@ Fuente en la maqueta: `generador/lugares.py`. En la app hoy: `SavedAddressesPage
 5. En el Inicio, Casa y Trabajo salen de esta lista; si falta uno, su fila dice «Agregar» y abre el mapa.
 6. Error de carga con «Reintentar» (hoy un error se ve como lista vacía). Se mantiene el aviso de dirección sin ubicación en el mapa.
 
-### 4.21 Editar perfil y verificación por WhatsApp (capturas `27` a `27e`)
+### 4.21 Editar perfil, foto y verificación por WhatsApp (capturas `27` a `27j`)
 
-Fuente en la maqueta: `generador/perfil.py`. En la app: `lib/edit_profile_dialog.dart`, `lib/profile_phone_save.dart`, `lib/whatsapp_verification_gate.dart` y `_edit` en `lib/express_account_pages.dart`. **Está copiado como funciona hoy**, con la paleta única; todavía no cambia nada.
+Fuente en la maqueta: `generador/perfil.py`. En la app: `lib/edit_profile_dialog.dart`, `lib/profile_phone_save.dart`, `lib/whatsapp_verification_gate.dart` y `_edit` en `lib/express_account_pages.dart`. Los puntos marcados **CAMBIA** los aprobó el propietario el 2026-12-21 (D17); el resto queda como hoy.
 
-1. **Ventana «Editar perfil»** (`27-editar-perfil`, `27a-pais`): Nombre completo, código de país (Bolivia +591 / Chile +56) con Número de teléfono, Cancelar y Guardar. El correo no se edita y el pasajero no puede cambiar su foto (solo el conductor, con revisión).
+1. **Ventana «Editar perfil»** (`27-editar-perfil`, `27a-pais`): Nombre completo, código de país (Bolivia +591 / Chile +56) con Número de teléfono, Cancelar y Guardar. El correo no se edita.
 2. **País inicial**: el del número guardado; si no hay, la ubicación, luego el país del perfil y al final Bolivia.
-3. **Guardar solo el nombre** vuelve al Perfil sin mensaje. Si es un conductor aprobado, el cambio va a revisión: «Solicitud enviada. Se aplicará cuando la administración la apruebe.»
-4. **Número nuevo** (`27b-verificar`, `27c-codigo`): abre «Verifica tu nuevo número», se envía el código por WhatsApp y se escribe (6 dígitos; el sexto confirma solo) o se pega. Al volver de WhatsApp, un código copiado se pega solo. «Pedir otro código» espera la cuenta regresiva. **Cerrar** no cambia nada, tampoco el nombre.
-5. **Sin código**: el primer teléfono de la cuenta y las zonas con la verificación apagada se guardan directo.
-6. **Errores al guardar** (salen abajo, con la ventana ya cerrada, y se pierde lo escrito): «Escribe un nombre y un teléfono válidos.», «Este número de teléfono ya está registrado en otra cuenta. Usa otro número o entra con tu cuenta existente.» y «No se pudo guardar tu perfil.»
-7. **Errores del código** (`27d-codigo-incorrecto`): incorrecto y vencido están en la maqueta; demasiados intentos, espera, límite diario y fallo de envío usan los textos de `whatsAppVerificationErrorText`.
-8. **Chip del Perfil** (`27e-sin-verificar`): «WhatsApp verificado» o «WhatsApp sin verificar · toca para verificar», que abre «Verifica tu WhatsApp».
+3. **CAMBIA – Errores dentro de la ventana** (`27f-error-en-ventana`): en rojo, encima de los botones, sin cerrar la ventana ni perder lo escrito; se borran al volver a escribir. Hoy la ventana se cierra y el error sale abajo. Textos: «Escribe un nombre y un teléfono válidos.», «Este número de teléfono ya está registrado en otra cuenta. Usa otro número o entra con tu cuenta existente.» y «No se pudo guardar tu perfil.»
+4. **CAMBIA – Aviso al guardar**: «Perfil actualizado.» al guardar el nombre o al confirmar el número. Si no se cambió nada, solo se cierra. Si es un conductor aprobado, el cambio sigue yendo a revisión: «Solicitud enviada. Se aplicará cuando la administración la apruebe.»
+5. **Número nuevo** (`27b-verificar`, `27c-codigo`): abre «Verifica tu nuevo número», se envía el código por WhatsApp y se escribe (6 dígitos; el sexto confirma solo) o se pega. Al volver de WhatsApp, un código copiado se pega solo. «Pedir otro código» espera la cuenta regresiva.
+6. **CAMBIA – Cerrar la verificación** (`27j-cerrar-verificacion`): el nombre se guarda y el número no: «Nombre actualizado. Tu número sigue siendo el mismo.» (sin cambio de nombre: «Tu número sigue siendo el mismo.»). Hoy se pierden los dos. El nombre se guarda antes de abrir la verificación, pero solo si el número no está en uso.
+7. **Sin código**: el primer teléfono de la cuenta y las zonas con la verificación apagada se guardan directo.
+8. **Errores del código** (`27d-codigo-incorrecto`): incorrecto y vencido están en la maqueta; demasiados intentos, espera, límite diario y fallo de envío usan los textos de `whatsAppVerificationErrorText`.
+9. **Chip del Perfil** (`27e-sin-verificar`): «WhatsApp verificado» o «WhatsApp sin verificar · toca para verificar», que abre «Verifica tu WhatsApp».
+10. **CAMBIA – Foto del pasajero** (`13-perfil`, `27g-foto` a `27i-foto-puesta`): el retrato lleva el botón de cámara, como el del conductor, y abre «Foto de perfil» con «Tomar foto». Al terminar: «Foto actualizada.» Si falla, dentro de la ventana: «No se pudo subir. Intenta nuevamente.» Otros errores: «Usa una foto en formato JPG, PNG o WebP.» La foto de la maqueta es un dibujo de ejemplo.
+    - **Usar lo que ya existe, sin migración para guardar**: `PassengerVerificationService.uploadProfilePhoto` (`lib/passenger_verification.dart`), depósito privado `passenger-profile` y función `passenger_set_profile_photo`, que guarda `users.profile_photo_path`. Se toma con la cámara y sin revisión, igual que la «Foto de perfil de hoy» (`lib/passenger_verification_page.dart`). Esa foto diaria está apagada (`profile_photo_required = false`) y no hay ninguna foto guardada (consulta del 2026-12-21).
+    - **Falta en la app**: el Perfil hoy lee `avatar_url`; debe mostrar `profile_photo_path` con enlace firmado y dejar `avatar_url` como reserva.
+    - **Falta para el conductor**: hoy la solicitud solo muestra la foto si `passenger_verified` es verdadero (`lib/driver_request_passenger.dart`), y el viaje en curso lee `avatar_url`. Para cumplir «La ve el conductor al solicitar tu viaje», revisar esa condición y `driver_can_view_passenger_profile_photo`; un cambio ahí es una migración nueva.
 
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
@@ -763,7 +768,7 @@ Fuente en la maqueta: `generador/perfil.py`. En la app: `lib/edit_profile_dialog
 
 - **D15 – Avisos, soporte y calificaciones.** (a) Resuelto: Avisos es solo para lo que envía Express; las notificaciones de viajes y pedidos no se guardan ahí. (b) ¿El pasajero ve su nota en el Perfil (sugerido)? (c) ¿El chat abierto desde un viaje le dice a soporte de qué viaje se trata (sugerido)? Hoy no lo dice. (d) ¿Se avisa cuando soporte responde, con un contador? (e) ¿Poder eliminar o cambiar un contacto de confianza? Hoy solo se agregan.
 - **D16 – Lugares guardados.** ¿Se agregan «Cambiar nombre» y «Cambiar ubicación» (sugerido)?
-- **D17 – Editar perfil.** (a) ¿Mostrar los errores dentro de la ventana, sin cerrarla ni perder lo escrito (sugerido)? (b) ¿Avisar «Perfil actualizado» al guardar (sugerido)? (c) Si se cierra la verificación, ¿guardar igual el nombre (sugerido)? (d) ¿El pasajero puede poner su foto?
+- **D17 – Editar perfil.** Resuelto (propietario, 2026-12-21): errores dentro de la ventana, «Perfil actualizado», guardar el nombre aunque se cierre la verificación y foto del pasajero (4.21). Falta: ¿la foto es solo con la cámara (como hoy, sugerido) o también de la galería?
 
 ## 6. Lista de verificación final (todas deben quedar ✅)
 
