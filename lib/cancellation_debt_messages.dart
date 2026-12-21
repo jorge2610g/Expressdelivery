@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'design/express_tokens.dart';
 /// Mensaje seguro para los bloqueos de deuda que devuelve el servidor. No
 /// muestra códigos ni detalles SQL.
 String? cancellationDebtActionMessage(Object? error, {required bool driver}) {
@@ -102,7 +103,7 @@ Future<bool?> showCancellationDebtBlock(
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x26000000),
+            color: ExpressOverlay.blackA1F,
             blurRadius: 24,
             offset: Offset(0, -6),
           ),
@@ -120,7 +121,7 @@ Future<bool?> showCancellationDebtBlock(
                   width: 38,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: const Color(0xFF98A2B3),
+                    color: ExpressColors.textFaint,
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
@@ -132,12 +133,12 @@ Future<bool?> showCancellationDebtBlock(
                     width: 48,
                     height: 48,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFEAF1FF),
+                      color: ExpressColors.tile,
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: const Icon(
                       Icons.account_balance_wallet_rounded,
-                      color: Color(0xFF155EEF),
+                      color: ExpressColors.blue,
                       size: 25,
                     ),
                   ),
@@ -149,7 +150,7 @@ Future<bool?> showCancellationDebtBlock(
                           : 'Deuda de billetera',
                       style: const TextStyle(
                         fontSize: 19,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                   ),
@@ -170,7 +171,7 @@ Future<bool?> showCancellationDebtBlock(
                 style: const TextStyle(
                   fontSize: 14,
                   height: 1.45,
-                  color: Color(0xFF667085),
+                  color: ExpressColors.textSoft,
                 ),
               ),
               if (currency != null && amount != null) ...[
@@ -181,9 +182,9 @@ Future<bool?> showCancellationDebtBlock(
                     vertical: 13,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF5F8FF),
+                    color: ExpressColors.tile,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFD6E4FF)),
+                    border: Border.all(color: ExpressColors.tile),
                   ),
                   child: Row(
                     children: [
@@ -191,18 +192,18 @@ Future<bool?> showCancellationDebtBlock(
                         child: Text(
                           'Monto pendiente',
                           style: TextStyle(
-                            color: Color(0xFF475467),
+                            color: ExpressColors.textSoft,
                             fontSize: 14,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ),
                       Text(
                         '$currency $amount',
                         style: const TextStyle(
-                          color: Color(0xFF155EEF),
+                          color: ExpressColors.blue,
                           fontSize: 21,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
@@ -218,9 +219,9 @@ Future<bool?> showCancellationDebtBlock(
                   child: Text(
                     'Tope permitido: $limitCurrency $limitAmount',
                     style: const TextStyle(
-                      color: Color(0xFF667085),
+                      color: ExpressColors.textSoft,
                       fontSize: 13,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                 ),

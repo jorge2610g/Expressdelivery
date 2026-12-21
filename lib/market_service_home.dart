@@ -132,7 +132,7 @@ class _MarketServiceCategoryCircle extends StatelessWidget {
         style: TextStyle(
           color: _dBrand(context),
           fontSize: 24,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -173,7 +173,7 @@ class _MarketServiceCategoryCircle extends StatelessWidget {
                 color: selected ? _dBrand(context) : _dText(context),
                 fontSize: 11.5,
                 height: 1.1,
-                fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+                fontWeight: selected ? FontWeight.w700 : FontWeight.w700,
               ),
             ),
           ],

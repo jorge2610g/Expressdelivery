@@ -11,6 +11,7 @@ import 'driver_background_location.dart';
 import 'friendly_app_error.dart';
 import 'core/supabase_client.dart';
 import 'services/express_service.dart';
+import 'design/express_tokens.dart';
 
 /// Un servicio que el conductor puede tener activo o pendiente. La pantalla solo
 /// informa: nada se activa al abrirla, y cada acción requiere un toque del usuario.
@@ -216,7 +217,7 @@ class _ServiceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    final color = item.active ? Colors.green.shade700 : Colors.orange.shade800;
+    final color = item.active ? ExpressColors.ok : ExpressColors.blue;
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -239,7 +240,7 @@ class _ServiceCard extends StatelessWidget {
                 ),
                 Text(
                   item.active ? 'Activo' : 'Pendiente',
-                  style: TextStyle(color: color, fontWeight: FontWeight.w600),
+                  style: TextStyle(color: color, fontWeight: FontWeight.w500),
                 ),
               ],
             ),

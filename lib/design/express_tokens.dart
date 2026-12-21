@@ -269,3 +269,64 @@ abstract final class ExpressTheme {
         color: c,
       );
 }
+
+/// Modo oscuro de la guía: fondo negro, tarjetas y controles gris oscuro, texto
+/// claro y azul claro para íconos y textos azules.
+abstract final class ExpressDarkColors {
+  static const bg = Color(0xFF000000);
+  static const card = Color(0xFF1C1C1E);
+  static const control = Color(0xFF2A2A2C);
+  static const text = Color(0xFFF5F5F5);
+  static const textSoft = Color(0xFFA6A6A6);
+  static const blue = Color(0xFF7FB0F5);
+}
+
+/// Velos y sombras suaves: un token de la guía con transparencia fija (se usan
+/// donde hace falta `const`). Nombre = color + canal alfa en hexadecimal.
+abstract final class ExpressOverlay {
+  static const blackA08 = Color(0x08000000);
+  static const blackA0D = Color(0x0D000000);
+  static const blackA10 = Color(0x10000000);
+  static const blackA12 = Color(0x12000000);
+  static const blackA14 = Color(0x14000000);
+  static const blackA16 = Color(0x16000000);
+  static const blackA1A = Color(0x1A000000);
+  static const blackA1F = Color(0x1F000000);
+  static const blackA22 = Color(0x22000000);
+  static const blackA26 = Color(0x26000000);
+  static const blackA2E = Color(0x2E000000);
+  static const blackA33 = Color(0x33000000);
+  static const blackA40 = Color(0x40000000);
+  static const blackA44 = Color(0x44000000);
+  static const blackA55 = Color(0x55000000);
+  static const blackA66 = Color(0x66000000);
+  static const blackA8C = Color(0x8C000000);
+  static const blackA99 = Color(0x99000000);
+  static const blackAB3 = Color(0xB3000000);
+  static const blackACC = Color(0xCC000000);
+  static const blackAF2 = Color(0xF2000000);
+  static const blueA00 = Color(0x00004AAD);
+  static const blueA0D = Color(0x0D004AAD);
+  static const blueA12 = Color(0x12004AAD);
+  static const blueA16 = Color(0x16004AAD);
+  static const blueA22 = Color(0x22004AAD);
+  static const blueA29 = Color(0x29004AAD);
+  static const blueA44 = Color(0x44004AAD);
+  static const blueAA6 = Color(0xA6004AAD);
+  static const blueAF2 = Color(0xF2004AAD);
+  static const dangerA1F = Color(0x1FC2413B);
+  static const textA0A = Color(0x0A141414);
+  static const textA0B = Color(0x0B141414);
+  static const textA1A = Color(0x1A141414);
+  static const textA55 = Color(0x55141414);
+  static const textA80 = Color(0x80141414);
+  static const textAAA = Color(0xAA141414);
+  static const textAEE = Color(0xEE141414);
+  static const whiteA22 = Color(0x22FFFFFF);
+  static const whiteA2E = Color(0x2EFFFFFF);
+  static const whiteA59 = Color(0x59FFFFFF);
+  static const whiteAA6 = Color(0xA6FFFFFF);
+  static const whiteACC = Color(0xCCFFFFFF);
+  static const whiteAE6 = Color(0xE6FFFFFF);
+  static const whiteAF2 = Color(0xF2FFFFFF);
+}

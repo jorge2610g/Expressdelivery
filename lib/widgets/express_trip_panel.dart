@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../design/express_tokens.dart';
 /// Panel inferior sobre el mapa, montado como el del viaje de taxi del
 /// pasajero: un `Align` abajo, con la altura de su contenido y sin una hoja
 /// deslizable alrededor. Así el arrastre sobre la tarjeta (`ExpressTripCard`)
@@ -51,7 +52,7 @@ class _ExpressTripPanelState extends State<ExpressTripPanel> {
               top: Radius.circular(24),
             ),
             boxShadow: const [
-              BoxShadow(color: Color(0x33000000), blurRadius: 16),
+              BoxShadow(color: ExpressOverlay.blackA1F, blurRadius: 16),
             ],
           ),
           // Sin física «siempre desplazable»: mientras el contenido cabe, el

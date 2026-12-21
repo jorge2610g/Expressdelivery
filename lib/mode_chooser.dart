@@ -118,7 +118,7 @@ class _ModeChooserPageState extends State<ModeChooserPage> {
                                   style: TextStyle(
                                     color: Colors.white70,
                                     fontSize: 12,
-                                    fontWeight: FontWeight.w800,
+                                    fontWeight: FontWeight.w700,
                                     letterSpacing: 2,
                                   ),
                                 ),
@@ -130,7 +130,7 @@ class _ModeChooserPageState extends State<ModeChooserPage> {
                               style: TextStyle(
                                 color: Colors.white,
                                 fontSize: 26,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w700,
                                 height: 1.15,
                               ),
                             ),
@@ -240,7 +240,7 @@ class _ModeCard extends StatelessWidget {
               : null,
           boxShadow: const [
             BoxShadow(
-              color: Color(0x1A0F172A),
+              color: ExpressOverlay.textA1A,
               blurRadius: 16,
               offset: Offset(0, 6),
             ),

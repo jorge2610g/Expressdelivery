@@ -262,7 +262,7 @@ class _RestaurantLoginState extends State<RestaurantPortalLogin> {
                     'Panel de comercios Express',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 5),
@@ -471,7 +471,7 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -532,7 +532,7 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
                       const Icon(
                         Icons.hourglass_top_rounded,
                         size: 46,
-                        color: Color(0xFF2563EB),
+                        color: ExpressColors.blue,
                       ),
                       const SizedBox(height: 12),
                       Text(

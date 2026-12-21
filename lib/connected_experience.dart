@@ -54,24 +54,24 @@ bool _usablePassengerLocationLabel(String? value) {
       .hasMatch(label);
 }
 
-const _blue = Color(0xFF0B57D0);
-const _blueDark = Color(0xFF073B8C);
-const _bg = Color(0xFFF5F7FB);
-const _muted = Color(0xFF667085);
+const _blue = ExpressColors.blue;
+const _blueDark = ExpressColors.text;
+const _bg = ExpressColors.tile;
+const _muted = ExpressColors.textSoft;
 
 bool _experienceDark(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark;
 
 Color _experienceSurface(BuildContext context) =>
-    _experienceDark(context) ? const Color(0xFF17191D) : Colors.white;
+    _experienceDark(context) ? ExpressColors.text : Colors.white;
 
 Color _experienceMuted(BuildContext context) =>
-    _experienceDark(context) ? const Color(0xFFB7BDC8) : const Color(0xFF475467);
+    _experienceDark(context) ? ExpressColors.textFaint : ExpressColors.textSoft;
 
 Color _experienceBorder(BuildContext context) =>
     _experienceDark(context)
-        ? const Color(0xFF343840)
-        : const Color(0xFFE4E9F0);
+        ? ExpressColors.text
+        : ExpressColors.border;
 
 double? _asDouble(Object? value) {
   if (value is num) return value.toDouble();
@@ -274,7 +274,7 @@ class _ExpressPhoneRequiredGateState
                 color: _blue, size: 46),
               const SizedBox(height: 16),
               const Text('Completa tu teléfono', style: TextStyle(
-                fontSize: 24, fontWeight: FontWeight.w900)),
+                fontSize: 24, fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
               const Text(
                 'Para seguir usando Express debes registrar un número '
@@ -329,7 +329,7 @@ class _ExpressPhoneRequiredGateState
               ),
               if (error != null) ...[
                 const SizedBox(height: 12),
-                Text(error!, style: const TextStyle(color: Colors.red)),
+                Text(error!, style: const TextStyle(color: ExpressColors.danger)),
               ],
               const SizedBox(height: 16),
               SizedBox(width: double.infinity, child: FilledButton(
@@ -780,10 +780,10 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final brightness = dark ? Brightness.dark : Brightness.light;
-    final surface = dark ? const Color(0xFF17191D) : Colors.white;
-    final background = dark ? const Color(0xFF0F1115) : _bg;
+    final surface = dark ? ExpressColors.text : Colors.white;
+    final background = dark ? ExpressColors.text : _bg;
     final border =
-        dark ? const Color(0xFF343840) : const Color(0xFFD9E0EA);
+        dark ? ExpressColors.text : ExpressColors.border;
     final scheme = ColorScheme.fromSeed(
       seedColor: _blue,
       brightness: brightness,
@@ -810,17 +810,17 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
         thickness: 1,
       ),
       chipTheme: ChipThemeData(
-        backgroundColor: dark ? const Color(0xFF22252B) : const Color(0xFFF5F7FA),
-        selectedColor: dark ? const Color(0xFF17315E) : const Color(0xFFEAF2FF),
-        disabledColor: dark ? const Color(0xFF1B1D22) : const Color(0xFFF2F4F7),
+        backgroundColor: dark ? ExpressColors.text : ExpressColors.tile,
+        selectedColor: dark ? ExpressColors.text : ExpressColors.tile,
+        disabledColor: dark ? ExpressColors.text : ExpressColors.tile,
         side: BorderSide(color: border),
         labelStyle: TextStyle(
-          color: dark ? const Color(0xFFF5F7FA) : const Color(0xFF101828),
+          color: dark ? ExpressColors.tile : ExpressColors.text,
         ),
       ),
       appBarTheme: AppBarTheme(
         backgroundColor: surface,
-        foregroundColor: dark ? Colors.white : const Color(0xFF101828),
+        foregroundColor: dark ? Colors.white : ExpressColors.text,
         surfaceTintColor: surface,
         elevation: 0,
       ),
@@ -831,10 +831,10 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
           final selected = states.contains(WidgetState.selected);
           return IconThemeData(
             color: selected
-                ? (dark ? const Color(0xFF7EB3FF) : _blue)
+                ? (dark ? ExpressDarkColors.blue : _blue)
                 : (dark
-                    ? const Color(0xFFB7BDC8)
-                    : const Color(0xFF667085)),
+                    ? ExpressColors.textFaint
+                    : ExpressColors.textSoft),
             size: 24,
           );
         }),
@@ -842,11 +842,11 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
           final selected = states.contains(WidgetState.selected);
           return TextStyle(
             color: selected
-                ? (dark ? const Color(0xFF9BC3FF) : _blue)
+                ? (dark ? ExpressColors.border : _blue)
                 : (dark
-                    ? const Color(0xFFB7BDC8)
-                    : const Color(0xFF475467)),
-            fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+                    ? ExpressColors.textFaint
+                    : ExpressColors.textSoft),
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w700,
             fontSize: 12,
           );
         }),
@@ -855,10 +855,10 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
         filled: true,
         fillColor: surface,
         labelStyle: TextStyle(
-          color: dark ? const Color(0xFFB7BDC8) : const Color(0xFF475467),
+          color: dark ? ExpressColors.textFaint : ExpressColors.textSoft,
         ),
         hintStyle: TextStyle(
-          color: dark ? const Color(0xFF8F98A6) : const Color(0xFF667085),
+          color: dark ? ExpressColors.textSoft : ExpressColors.textSoft,
         ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
@@ -1466,7 +1466,7 @@ class _CustomerShellState extends State<_CustomerShell> {
       builder: (dialogContext) => AlertDialog(
         icon: const Icon(
           Icons.location_off_rounded,
-          color: Color(0xFFB54708),
+          color: ExpressColors.text,
           size: 42,
         ),
         title: const Text(
@@ -2144,7 +2144,7 @@ class _PassengerCountryChangeNotice extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 19,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -2205,7 +2205,7 @@ class _PassengerLocationRequired extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: const TextStyle(
                     fontSize: 19,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 8),
@@ -2246,7 +2246,7 @@ class _PassengerNeutralLoading extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = _experienceDark(context);
     return ColoredBox(
-      color: dark ? const Color(0xFF1F2430) : const Color(0xFFE8EAED),
+      color: dark ? ExpressColors.text : ExpressColors.border,
       child: const SizedBox.expand(),
     );
   }
@@ -2260,9 +2260,9 @@ class _PassengerLandingLoadingPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = _experienceDark(context);
-    final text = dark ? Colors.white : const Color(0xFF101828);
+    final text = dark ? Colors.white : ExpressColors.text;
     final muted = _experienceMuted(context);
-    final skeleton = dark ? const Color(0xFF343A46) : const Color(0xFFD9E1EE);
+    final skeleton = dark ? ExpressColors.text : ExpressColors.tile;
 
     return SafeArea(
       child: ListView(
@@ -2279,14 +2279,14 @@ class _PassengerLandingLoadingPage extends StatelessWidget {
                   Text('EXPRESS', style: TextStyle(
                     color: text,
                     fontSize: 21,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   )),
                   Text(zoneName, maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                       color: muted,
                       fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      fontWeight: FontWeight.w500,
                     )),
                 ],
               ),
@@ -2297,7 +2297,7 @@ class _PassengerLandingLoadingPage extends StatelessWidget {
             color: text,
             fontSize: 28,
             height: 1.08,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
           )),
           const SizedBox(height: 5),
           Text('Estamos preparando Express para tu zona.', style: TextStyle(
@@ -2326,7 +2326,7 @@ class _PassengerLandingLoadingPage extends StatelessWidget {
           Text('Accesos rápidos', style: TextStyle(
             color: text,
             fontSize: 18,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
           )),
           const SizedBox(height: 11),
           Container(
@@ -2521,7 +2521,7 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
   @override
   Widget build(BuildContext context) {
     final dark = _experienceDark(context);
-    final text = dark ? Colors.white : const Color(0xFF101828);
+    final text = dark ? Colors.white : ExpressColors.text;
     final muted = _experienceMuted(context);
     final modules = widget.modules;
     return SafeArea(
@@ -2554,7 +2554,7 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
                             Text('EXPRESS', style: TextStyle(
                               color: text,
                               fontSize: 21,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                             )),
                             Row(children: [
                               Flexible(
@@ -2565,7 +2565,7 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
                                   style: TextStyle(
                                     color: muted,
                                     fontSize: 12,
-                                    fontWeight: FontWeight.w600,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
                               ),
@@ -2589,7 +2589,7 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
             const SizedBox(height: 22),
             Text(widget.title, style: TextStyle(
               color: text, fontSize: 28,
-              height: 1.08, fontWeight: FontWeight.w900)),
+              height: 1.08, fontWeight: FontWeight.w700)),
             const SizedBox(height: 5),
             Text(widget.subtitle, style: TextStyle(
               color: muted, fontSize: 14, fontWeight: FontWeight.w500)),
@@ -2610,7 +2610,7 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
             }),
             const SizedBox(height: 24),
             Text('Accesos rápidos', style: TextStyle(
-              color: text, fontSize: 18, fontWeight: FontWeight.w900)),
+              color: text, fontSize: 18, fontWeight: FontWeight.w700)),
             const SizedBox(height: 11),
             if (modules.any((m) => m['module_key'] == 'ride'))
               _quickAction(
@@ -2638,16 +2638,16 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
             if (modules.any((m) => m['module_key'] == 'market')) ...[
               const SizedBox(height: 23),
               Text('Explora cerca de ti', style: TextStyle(
-                color: text, fontSize: 18, fontWeight: FontWeight.w900)),
+                color: text, fontSize: 18, fontWeight: FontWeight.w700)),
               const SizedBox(height: 11),
               ContentSizedHorizontalList(
                 itemCount: 4,
                 itemBuilder: (context, i) {
                   const items = <(String, IconData, Color)>[
-                    ('Restaurantes', Icons.restaurant_rounded, Color(0xFFFFE2C8)),
-                    ('Supermercados', Icons.shopping_basket_rounded, Color(0xFFDFF5E7)),
-                    ('Farmacias', Icons.local_pharmacy_rounded, Color(0xFFDDEBFF)),
-                    ('Tiendas', Icons.storefront_rounded, Color(0xFFF0E2FF)),
+                    ('Restaurantes', Icons.restaurant_rounded, ExpressColors.tile),
+                    ('Supermercados', Icons.shopping_basket_rounded, ExpressColors.tile),
+                    ('Farmacias', Icons.local_pharmacy_rounded, ExpressColors.tile),
+                    ('Tiendas', Icons.storefront_rounded, ExpressColors.tile),
                   ];
                   final item = items[i];
                   return SizedBox(width: 132, child: Material(
@@ -2655,10 +2655,10 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
                     child: InkWell(onTap: () => widget.onSelect('market'),
                       child: Padding(padding: const EdgeInsets.all(12),
                         child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(item.$2, size: 48, color: const Color(0xFF274766)),
+                          Icon(item.$2, size: 48, color: ExpressColors.text),
                           const SizedBox(height: 10),
                           Text(item.$1, textAlign: TextAlign.center,
-                            style: const TextStyle(color: Color(0xFF1D3351), fontWeight: FontWeight.w900)),
+                            style: const TextStyle(color: ExpressColors.text, fontWeight: FontWeight.w700)),
                         ]),
                       ),
                     ),
@@ -2706,7 +2706,7 @@ Future<Map<String, dynamic>?> _chooseSavedAddress(
         children: [
           const Text(
             'Direcciones guardadas',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 10),
           ...rows.map(
@@ -2749,13 +2749,13 @@ class _DriverShellState extends State<_DriverShell> {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     final navActive =
-        dark ? const Color(0xFF9CC2FF) : const Color(0xFF0B57D0);
+        dark ? ExpressColors.border : ExpressColors.blue;
     final navInactive =
-        dark ? const Color(0xFFB7BDC8) : const Color(0xFF667085);
+        dark ? ExpressColors.textFaint : ExpressColors.textSoft;
     final navBackground =
-        dark ? const Color(0xFF121212) : Colors.white;
+        dark ? ExpressColors.text : Colors.white;
     final navIndicator =
-        dark ? const Color(0xFF17315E) : const Color(0xFFDDE8FF);
+        dark ? ExpressColors.text : ExpressColors.tile;
 
     final pages = [
       DriverMapHome(
@@ -2831,8 +2831,8 @@ class _DriverShellState extends State<_DriverShell> {
                     : navInactive,
                 fontSize: 12,
                 fontWeight: states.contains(WidgetState.selected)
-                    ? FontWeight.w800
-                    : FontWeight.w600,
+                    ? FontWeight.w700
+                    : FontWeight.w500,
               ),
             ),
           ),
@@ -3178,7 +3178,7 @@ class _DriverRequestsInboxState extends State<_DriverRequestsInbox>
                         'Solicitudes',
                         style: TextStyle(
                           fontSize: 26,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -3190,7 +3190,7 @@ class _DriverRequestsInboxState extends State<_DriverRequestsInbox>
                       ),
                       decoration: BoxDecoration(
                         color: rides.isEmpty
-                            ? const Color(0xFFF2F4F7)
+                            ? ExpressColors.tile
                             : _blue,
                         borderRadius: BorderRadius.circular(99),
                       ),
@@ -3199,7 +3199,7 @@ class _DriverRequestsInboxState extends State<_DriverRequestsInbox>
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           color: rides.isEmpty ? _muted : Colors.white,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -3257,8 +3257,8 @@ class _DriverRequestsInboxState extends State<_DriverRequestsInbox>
                         boxShadow: [
                           BoxShadow(
                             color: _experienceDark(context)
-                                ? const Color(0x66000000)
-                                : const Color(0x10000000),
+                                ? ExpressOverlay.blackA1F
+                                : ExpressOverlay.blackA10,
                             blurRadius: 14,
                             offset: const Offset(0, 5),
                           ),
@@ -3270,7 +3270,7 @@ class _DriverRequestsInboxState extends State<_DriverRequestsInbox>
                           Row(
                             children: [
                               const CircleAvatar(
-                                backgroundColor: Color(0xFFEAF2FF),
+                                backgroundColor: ExpressColors.tile,
                                 child: Icon(
                                   Icons.local_taxi_rounded,
                                   color: _blue,
@@ -3282,7 +3282,7 @@ class _DriverRequestsInboxState extends State<_DriverRequestsInbox>
                                   category,
                                   style: const TextStyle(
                                     fontSize: 16,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                               ),
@@ -3294,7 +3294,7 @@ class _DriverRequestsInboxState extends State<_DriverRequestsInbox>
                                     style: const TextStyle(
                                       color: _blue,
                                       fontSize: 17,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                   Text(
@@ -3302,7 +3302,7 @@ class _DriverRequestsInboxState extends State<_DriverRequestsInbox>
                                     style: const TextStyle(
                                       color: _muted,
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w800,
+                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 ],
@@ -3518,7 +3518,7 @@ class _DriverEarningsState extends State<_DriverEarnings> {
                   'Tus ganancias',
                   style: TextStyle(
                     fontSize: 27,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -3553,9 +3553,7 @@ class _DriverEarningsState extends State<_DriverEarnings> {
                 Container(
                   padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [_blueDark, _blue],
-                    ),
+                    color: _blueDark,
                     borderRadius: BorderRadius.circular(24),
                   ),
                   child: Column(
@@ -3563,7 +3561,7 @@ class _DriverEarningsState extends State<_DriverEarnings> {
                     children: [
                       const Text(
                         'Ganancia registrada',
-                        style: TextStyle(color: Color(0xFFDCEAFF)),
+                        style: TextStyle(color: ExpressColors.tile),
                       ),
                       const SizedBox(height: 4),
                       if (totalEntries.isEmpty) ...[
@@ -3572,7 +3570,7 @@ class _DriverEarningsState extends State<_DriverEarnings> {
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 38,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -3598,7 +3596,7 @@ class _DriverEarningsState extends State<_DriverEarnings> {
                                   style: const TextStyle(
                                     color: Colors.white,
                                     fontSize: 38,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 Text(
@@ -3653,7 +3651,7 @@ class _DriverEarningsState extends State<_DriverEarnings> {
                     'Detalle',
                     style: TextStyle(
                       fontSize: 18,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 10),
@@ -3717,13 +3715,13 @@ class _EarningsPeriodChip extends StatelessWidget {
         selected: selected,
         onSelected: (_) => onTap(),
         label: Text(label),
-        selectedColor: const Color(0xFFEAF2FF),
+        selectedColor: ExpressColors.tile,
         side: BorderSide(
-          color: selected ? _blue : const Color(0xFFE4E7EC),
+          color: selected ? _blue : ExpressColors.border,
         ),
         labelStyle: TextStyle(
           color: selected ? _blue : _muted,
-          fontWeight: selected ? FontWeight.w900 : FontWeight.w700,
+          fontWeight: selected ? FontWeight.w700 : FontWeight.w700,
         ),
       ),
     );
@@ -3762,7 +3760,7 @@ class _EarningMetric extends StatelessWidget {
             ),
             style: const TextStyle(
               fontSize: 19,
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
           Text(
@@ -3845,7 +3843,7 @@ class _SafetyPageState extends State<_SafetyPage> {
         return ListView(
           padding: const EdgeInsets.all(18),
           children: [
-            Row(children: [const Expanded(child: Text('Contactos de confianza', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900))), IconButton(onPressed: addContact, icon: const Icon(Icons.person_add_alt_1_rounded))]),
+            Row(children: [const Expanded(child: Text('Contactos de confianza', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700))), IconButton(onPressed: addContact, icon: const Icon(Icons.person_add_alt_1_rounded))]),
             if (snapshot.connectionState == ConnectionState.waiting) const Center(child: CircularProgressIndicator()),
             if (rows.isEmpty && snapshot.connectionState != ConnectionState.waiting) const Text('Todavía no tienes contactos guardados.'),
             ...rows.map((row) => ListTile(leading: const Icon(Icons.contact_phone_outlined), title: Text(row['name'].toString()), subtitle: Text(row['phone'].toString()))),
@@ -3884,7 +3882,7 @@ class _TopBrand extends StatelessWidget {
     Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('EXPRESS', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+        const Text('EXPRESS', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700)),
         Text('Viajes', style: TextStyle(color: _experienceMuted(context), fontSize: 11)),
       ],
     ),
@@ -3893,16 +3891,16 @@ class _TopBrand extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: _experienceDark(context)
-            ? const Color(0xFF17315E)
-            : const Color(0xFFEAF2FF),
+            ? ExpressColors.text
+            : ExpressColors.tile,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(
         role,
         style: TextStyle(
-          color: _experienceDark(context) ? const Color(0xFF9BC3FF) : _blue,
+          color: _experienceDark(context) ? ExpressColors.border : _blue,
           fontSize: 11,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
         ),
       ),
     ),
@@ -3927,7 +3925,7 @@ class _InfoCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+              Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 3),
               Text(text, style: TextStyle(color: _experienceMuted(context))),
             ],
@@ -3965,8 +3963,8 @@ class _RecordCard extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     backgroundColor: _experienceDark(context)
-                        ? const Color(0xFF17315E)
-                        : const Color(0xFFEAF2FF),
+                        ? ExpressColors.text
+                        : ExpressColors.tile,
                     child: Icon(icon, color: _blue),
                   ),
                   const SizedBox(width: 12),
@@ -3977,7 +3975,7 @@ class _RecordCard extends StatelessWidget {
                         Text(
                           title,
                           style: const TextStyle(
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 3),
@@ -4041,8 +4039,8 @@ BoxDecoration _cardDecoration(BuildContext context) => BoxDecoration(
   boxShadow: [
     BoxShadow(
       color: _experienceDark(context)
-          ? const Color(0x66000000)
-          : const Color(0x0D000000),
+          ? ExpressOverlay.blackA1F
+          : ExpressOverlay.blackA0D,
       blurRadius: 18,
       offset: const Offset(0, 7),
     ),

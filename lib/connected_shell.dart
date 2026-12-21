@@ -19,6 +19,7 @@ import 'mode_chooser.dart';
 import 'phone_verification_page.dart';
 import 'services/express_service.dart';
 
+import 'design/express_tokens.dart';
 class ConnectedAppShell extends StatefulWidget {
   final VoidCallback onExit;
   const ConnectedAppShell({super.key, required this.onExit});
@@ -419,7 +420,7 @@ class _ConnectedAppShellState extends State<ConnectedAppShell> {
                           'No pudimos cargar tu perfil',
                           style: TextStyle(
                             fontSize: 23,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -427,7 +428,7 @@ class _ConnectedAppShellState extends State<ConnectedAppShell> {
                           'Tu sesión está abierta, pero la aplicación no pudo leer el perfil. Puedes reintentar sin cerrar sesión.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Color(0xFF667085),
+                            color: ExpressColors.textSoft,
                             height: 1.45,
                           ),
                         ),
@@ -439,7 +440,7 @@ class _ConnectedAppShellState extends State<ConnectedAppShell> {
                             textAlign: TextAlign.center,
                             style: const TextStyle(
                               fontSize: 11,
-                              color: Color(0xFF98A2B3),
+                              color: ExpressColors.textFaint,
                             ),
                           ),
                         ],
@@ -493,7 +494,7 @@ class _ConnectedAppShellState extends State<ConnectedAppShell> {
                               : 'Cuenta suspendida',
                           style: const TextStyle(
                             fontSize: 24,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 10),
@@ -501,7 +502,7 @@ class _ConnectedAppShellState extends State<ConnectedAppShell> {
                           'Tu cuenta no puede usar viajes, delivery, chat ni pagos en este momento. Contacta a soporte de Express.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Color(0xFF667085),
+                            color: ExpressColors.textSoft,
                             height: 1.45,
                           ),
                         ),

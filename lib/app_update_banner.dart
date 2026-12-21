@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 
 import 'platform_reload.dart';
 
+import 'design/express_tokens.dart';
 class AppUpdateBanner extends StatefulWidget {
   final String currentPackageVersion;
   final String currentDisplayVersion;
@@ -139,12 +140,12 @@ class _AppUpdateBannerState extends State<AppUpdateBanner> {
               margin: const EdgeInsets.fromLTRB(12, 10, 12, 0),
               padding: const EdgeInsets.fromLTRB(11, 9, 9, 9),
               decoration: BoxDecoration(
-                color: const Color(0xF20B57D0),
+                color: ExpressOverlay.blueAF2,
                 borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0x22000000)),
+                border: Border.all(color: ExpressOverlay.blackA22),
                 boxShadow: const [
                   BoxShadow(
-                    color: Color(0x26000000),
+                    color: ExpressOverlay.blackA1F,
                     blurRadius: 14,
                     offset: Offset(0, 5),
                   ),
@@ -157,7 +158,7 @@ class _AppUpdateBannerState extends State<AppUpdateBanner> {
                     width: 32,
                     height: 32,
                     decoration: BoxDecoration(
-                      color: const Color(0x22FFFFFF),
+                      color: ExpressOverlay.whiteA22,
                       borderRadius: BorderRadius.circular(9),
                     ),
                     child: const Icon(
@@ -179,7 +180,7 @@ class _AppUpdateBannerState extends State<AppUpdateBanner> {
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 11,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 1),
@@ -188,9 +189,9 @@ class _AppUpdateBannerState extends State<AppUpdateBanner> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                            color: Color(0xFFDCEAFF),
+                            color: ExpressColors.tile,
                             fontSize: 9,
-                            fontWeight: FontWeight.w600,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
                       ],
@@ -207,13 +208,13 @@ class _AppUpdateBannerState extends State<AppUpdateBanner> {
                       minimumSize: const Size(0, 34),
                       padding: const EdgeInsets.symmetric(horizontal: 11),
                       backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF0B57D0),
+                      foregroundColor: ExpressColors.blue,
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(9),
                       ),
                       textStyle: const TextStyle(
                         fontSize: 10,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     child: const Text('Actualizar'),

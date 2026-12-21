@@ -7,12 +7,13 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'receipt_file_saver.dart';
 
-const _receiptBlue = Color(0xFF0B57D0);
-const _receiptInk = Color(0xFF1B1F24);
-const _receiptMuted = Color(0xFF5B6470);
-const _receiptLine = Color(0xFFE3E6EB);
-const _receiptSoft = Color(0xFFF6F7F9);
-const _receiptTint = Color(0xFFEEF3FC);
+import 'design/express_tokens.dart';
+const _receiptBlue = ExpressColors.blue;
+const _receiptInk = ExpressColors.text;
+const _receiptMuted = ExpressColors.textSoft;
+const _receiptLine = ExpressColors.border;
+const _receiptSoft = ExpressColors.tile;
+const _receiptTint = ExpressColors.tile;
 
 /// Datos que se muestran en el recibo del viaje. Solo lleva lo que existe en el
 /// viaje: lo que falta (distancia, duración, conductor) simplemente no se muestra.
@@ -478,7 +479,7 @@ class _TripReceiptPageState extends State<TripReceiptPage> {
         children: [
           Expanded(
             child: Container(
-              color: const Color(0xFFECEAE6),
+              color: ExpressColors.border,
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               child: Center(
                 child: ConstrainedBox(
@@ -492,7 +493,7 @@ class _TripReceiptPageState extends State<TripReceiptPage> {
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: Color(0x2E1E190F),
+                          color: ExpressOverlay.blackA1F,
                           blurRadius: 18,
                           offset: Offset(0, 4),
                         ),
@@ -516,7 +517,7 @@ class _TripReceiptPageState extends State<TripReceiptPage> {
                 borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
                 boxShadow: [
                   BoxShadow(
-                    color: Color(0x1A141E32),
+                    color: ExpressOverlay.textA1A,
                     blurRadius: 16,
                     offset: Offset(0, -4),
                   ),

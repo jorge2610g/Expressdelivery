@@ -17,6 +17,7 @@ import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'services/express_service.dart';
 import 'voice_call_error_message.dart';
+import 'design/express_tokens.dart';
 import 'voice_call_browser_stub.dart'
     if (dart.library.js_interop) 'voice_call_browser.dart' as browser_voice;
 
@@ -137,7 +138,7 @@ class ExpressPrivateVoiceCall {
             children: [
               const Text('¿A quién quieres llamar?',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
               const SizedBox(height: 10),
               ListTile(
                 leading: const Icon(Icons.call_rounded),
@@ -786,7 +787,7 @@ class ExpressPrivateVoiceCall {
             const SizedBox(height: 10),
             SelectableText(
               phone,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
             ),
           ],
         ),
@@ -937,7 +938,7 @@ class ExpressPrivateVoiceCall {
               children: [
                 const Text('¿Cómo quieres llamar?',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 10),
                 ListTile(
                   leading: const Icon(Icons.wifi_calling_3_rounded),
@@ -1334,7 +1335,7 @@ class _ExpressCallConnectingOverlayState
                 borderRadius: BorderRadius.circular(26),
                 boxShadow: const [
                   BoxShadow(
-                    color: Color(0x33000000),
+                    color: ExpressOverlay.blackA1F,
                     blurRadius: 28,
                     offset: Offset(0, 12),
                   ),
@@ -1374,7 +1375,7 @@ class _ExpressCallConnectingOverlayState
                     'Conectando llamada…',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                   ),
                   const SizedBox(height: 7),

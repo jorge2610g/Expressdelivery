@@ -60,7 +60,7 @@ class _RestaurantImageUploadFieldState extends State<RestaurantImageUploadField>
   Widget build(BuildContext context) {
     final url = widget.controller.text.trim();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(widget.label, style: const TextStyle(fontWeight: FontWeight.w600)),
+      Text(widget.label, style: const TextStyle(fontWeight: FontWeight.w500)),
       const SizedBox(height: 8),
       Row(children: [
         ClipRRect(

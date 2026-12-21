@@ -4,9 +4,10 @@ import 'package:flutter/services.dart';
 import 'money_format.dart';
 import 'services/express_service.dart';
 
-const _couponBlue = Color(0xFF1769E0);
-const _couponInk = Color(0xFF152239);
-const _couponBg = Color(0xFFF6F8FC);
+import 'design/express_tokens.dart';
+const _couponBlue = ExpressColors.blue;
+const _couponInk = ExpressColors.text;
+const _couponBg = ExpressColors.tile;
 
 /// Personal, channel-scoped coupon wallet. Redemption and pricing remain
 /// authoritative in the existing checkout RPC: saving never applies a discount.
@@ -122,7 +123,7 @@ class _DeliveryCustomerCouponsPageState
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text('¿Cómo uso un cupón?',
-                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w900)),
+                  style: TextStyle(fontSize: 21, fontWeight: FontWeight.w700)),
               const SizedBox(height: 16),
               _helpRow(Icons.add_circle_outline_rounded,
                   'Guárdalo', 'Pulsa «Agregar nuevo cupón» y escribe el código.'),
@@ -135,7 +136,7 @@ class _DeliveryCustomerCouponsPageState
               const Text(
                 'Cada cupón tiene condiciones, fechas y límites de uso. '
                 'El descuento definitivo se calcula en el resumen del pedido.',
-                style: TextStyle(color: Color(0xFF667085), fontSize: 12),
+                style: TextStyle(color: ExpressColors.textSoft, fontSize: 12),
               ),
               const SizedBox(height: 16),
               SizedBox(width: double.infinity, child: FilledButton(
@@ -156,16 +157,16 @@ class _DeliveryCustomerCouponsPageState
       children: [
         CircleAvatar(
           radius: 20,
-          backgroundColor: const Color(0xFFE8F1FF),
+          backgroundColor: ExpressColors.tile,
           child: Icon(icon, color: _couponBlue, size: 22),
         ),
         const SizedBox(width: 12),
         Expanded(child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(title, style: const TextStyle(fontWeight: FontWeight.w800)),
+            Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
-            Text(body, style: const TextStyle(color: Color(0xFF667085))),
+            Text(body, style: const TextStyle(color: ExpressColors.textSoft)),
           ],
         )),
       ],
@@ -200,10 +201,10 @@ class _DeliveryCustomerCouponsPageState
             Container(
               padding: const EdgeInsets.all(11),
               decoration: BoxDecoration(
-                  color: available ? const Color(0xFFE8F1FF) : _couponBg,
+                  color: available ? ExpressColors.tile : _couponBg,
                   borderRadius: BorderRadius.circular(14)),
               child: Icon(Icons.confirmation_number_outlined,
-                  color: available ? _couponBlue : const Color(0xFF98A2B3)),
+                  color: available ? _couponBlue : ExpressColors.textFaint),
             ),
             const SizedBox(width: 12),
             Expanded(child: Column(
@@ -211,20 +212,20 @@ class _DeliveryCustomerCouponsPageState
               children: [
                 Text(coupon['title']?.toString() ?? 'Cupón Express',
                     style: const TextStyle(
-                        color: _couponInk, fontWeight: FontWeight.w900, fontSize: 17)),
+                        color: _couponInk, fontWeight: FontWeight.w700, fontSize: 17)),
                 const SizedBox(height: 3),
                 Text(_discount(coupon), style: const TextStyle(
-                    color: _couponBlue, fontWeight: FontWeight.w800)),
+                    color: _couponBlue, fontWeight: FontWeight.w700)),
               ],
             )),
             Text(_status(coupon), style: TextStyle(
-                color: available ? const Color(0xFF067647) : const Color(0xFF667085),
+                color: available ? ExpressColors.text : ExpressColors.textSoft,
                 fontSize: 11, fontWeight: FontWeight.w700)),
           ]),
           if ((coupon['description']?.toString() ?? '').isNotEmpty) ...[
             const SizedBox(height: 10),
             Text(coupon['description'].toString(),
-                style: const TextStyle(color: Color(0xFF667085), fontSize: 13)),
+                style: const TextStyle(color: ExpressColors.textSoft, fontSize: 13)),
           ],
           const SizedBox(height: 12),
           const Divider(height: 1),
@@ -234,10 +235,10 @@ class _DeliveryCustomerCouponsPageState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(code, style: const TextStyle(
-                    fontWeight: FontWeight.w900, letterSpacing: 1.1)),
+                    fontWeight: FontWeight.w700, letterSpacing: 1.1)),
                 if (date.isNotEmpty)
                   Text('Hasta el $date',
-                      style: const TextStyle(color: Color(0xFF667085), fontSize: 11)),
+                      style: const TextStyle(color: ExpressColors.textSoft, fontSize: 11)),
               ],
             )),
             TextButton.icon(
@@ -262,7 +263,7 @@ class _DeliveryCustomerCouponsPageState
     return Scaffold(
       backgroundColor: _couponBg,
       appBar: AppBar(
-        title: const Text('Mis cupones', style: TextStyle(fontWeight: FontWeight.w900)),
+        title: const Text('Mis cupones', style: TextStyle(fontWeight: FontWeight.w700)),
         backgroundColor: Colors.white,
         actions: [IconButton(
           tooltip: '¿Cómo uso un cupón?',
@@ -283,7 +284,7 @@ class _DeliveryCustomerCouponsPageState
                 const Icon(Icons.wifi_off_rounded, size: 46, color: _couponBlue),
                 const SizedBox(height: 14),
                 const Text('No pudimos cargar tus cupones.',
-                    style: TextStyle(fontWeight: FontWeight.w800)),
+                    style: TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 10),
                 FilledButton(onPressed: _refresh, child: const Text('Reintentar')),
               ]),
@@ -305,63 +306,59 @@ class _DeliveryCustomerCouponsPageState
                   padding: const EdgeInsets.all(23),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(27),
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFF0B57D0), Color(0xFF398BFF)],
-                    ),
+                    color: ExpressColors.blue,
                   ),
                   child: Row(children: [
                     const Expanded(child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text('MIS CUPONES', style: TextStyle(
-                            color: Color(0xFFCDE5FF), letterSpacing: 1.5,
-                            fontSize: 11, fontWeight: FontWeight.w900)),
+                            color: ExpressColors.tile, letterSpacing: 1.5,
+                            fontSize: 11, fontWeight: FontWeight.w700)),
                         SizedBox(height: 10),
                         Text('Más descuentos para tus pedidos',
                             style: TextStyle(color: Colors.white, fontSize: 23,
-                                height: 1.15, fontWeight: FontWeight.w900)),
+                                height: 1.15, fontWeight: FontWeight.w700)),
                         SizedBox(height: 10),
                         Text('Guarda tus códigos y ahorra en Express Delivery.',
-                            style: TextStyle(color: Color(0xFFEBF4FF), fontSize: 13)),
+                            style: TextStyle(color: ExpressColors.tile, fontSize: 13)),
                       ],
                     )),
                     const SizedBox(width: 8),
                     const Icon(Icons.confirmation_number_rounded,
-                        color: Color(0xFFFFD46E), size: 76),
+                        color: ExpressColors.blue, size: 76),
                   ]),
                 ),
                 const SizedBox(height: 20),
                 if (all.isEmpty) ...[
                   const SizedBox(height: 60),
                   const Center(child: Icon(Icons.local_offer_outlined,
-                      size: 100, color: Color(0xFFA8B9D6))),
+                      size: 100, color: ExpressColors.textFaint)),
                   const SizedBox(height: 22),
                   const Text('¿Tienes un cupón nuevo?',
                       textAlign: TextAlign.center, style: TextStyle(
-                          fontSize: 23, fontWeight: FontWeight.w900,
+                          fontSize: 23, fontWeight: FontWeight.w700,
                           color: _couponInk)),
                   const SizedBox(height: 8),
                   const Text('Ingresa el código aquí y úsalo cuando quieras.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Color(0xFF667085), fontSize: 14)),
+                      style: TextStyle(color: ExpressColors.textSoft, fontSize: 14)),
                 ] else ...[
                   Text('Disponibles (${available.length})',
                       style: const TextStyle(
-                          color: _couponInk, fontSize: 19, fontWeight: FontWeight.w900)),
+                          color: _couponInk, fontSize: 19, fontWeight: FontWeight.w700)),
                   const SizedBox(height: 10),
                   if (available.isEmpty) const Padding(
                     padding: EdgeInsets.symmetric(vertical: 12),
                     child: Text('No tienes cupones disponibles por ahora.',
-                        style: TextStyle(color: Color(0xFF667085))),
+                        style: TextStyle(color: ExpressColors.textSoft)),
                   ),
                   ...available.map(_couponCard),
                   if (history.isNotEmpty) ...[
                     const SizedBox(height: 20),
                     const Text('Historial',
                         style: TextStyle(color: _couponInk, fontSize: 19,
-                            fontWeight: FontWeight.w900)),
+                            fontWeight: FontWeight.w700)),
                     const SizedBox(height: 10),
                     ...history.map(_couponCard),
                   ],

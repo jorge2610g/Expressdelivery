@@ -2,12 +2,13 @@ import 'package:flutter/material.dart';
 
 import 'driver_document_preview.dart';
 
+import 'design/express_tokens.dart';
 /// Estado visible de un documento del conductor.
 enum DriverDocState { missing, pending, approved, rejected }
 
-const Color _kApproved = Color(0xFF067647);
-const Color _kRejected = Color(0xFFB42318);
-const Color _kPending = Color(0xFFB54708);
+const Color _kApproved = ExpressColors.text;
+const Color _kRejected = ExpressColors.danger;
+const Color _kPending = ExpressColors.text;
 
 String _s(dynamic v) => v?.toString().trim() ?? '';
 
@@ -68,7 +69,7 @@ String driverDocStateLabel(DriverDocState state) => switch (state) {
 
 Color driverDocStateColor(DriverDocState state, [Color? missing]) =>
     switch (state) {
-      DriverDocState.missing => missing ?? const Color(0xFF475467),
+      DriverDocState.missing => missing ?? ExpressColors.textSoft,
       DriverDocState.pending => _kPending,
       DriverDocState.approved => _kApproved,
       DriverDocState.rejected => _kRejected,
@@ -137,7 +138,7 @@ class DriverSummaryCard extends StatelessWidget {
                 children: [
                   Text(title,
                       style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w900)),
+                          fontSize: 16, fontWeight: FontWeight.w700)),
                   if (subtitle.isNotEmpty) ...[
                     const SizedBox(height: 4),
                     Text(
@@ -159,7 +160,7 @@ class DriverSummaryCard extends StatelessWidget {
                           style: TextStyle(
                             color: statusColor,
                             fontSize: 12,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -331,7 +332,7 @@ class DriverDocumentForm extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(title,
-                        style: const TextStyle(fontWeight: FontWeight.w900)),
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
                     if (description.isNotEmpty)
                       Text(description,
                           style: TextStyle(color: scheme.onSurfaceVariant)),
@@ -350,7 +351,7 @@ class DriverDocumentForm extends StatelessWidget {
                   style: TextStyle(
                       color: statusColor,
                       fontSize: 12,
-                      fontWeight: FontWeight.w900)),
+                      fontWeight: FontWeight.w700)),
             ],
           ),
           if (docReason != null && docReason!.isNotEmpty) ...[

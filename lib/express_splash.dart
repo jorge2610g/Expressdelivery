@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'design/express_tokens.dart';
 class ExpressLaunchGate extends StatefulWidget {
   final Widget child;
   final Duration minimumDuration;
@@ -114,16 +115,7 @@ class _ExpressSplashPageState extends State<ExpressSplashPage>
       color: Colors.white,
       child: DecoratedBox(
         decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFFFFFFFF),
-              Color(0xFFF8FBFF),
-              Color(0xFFF0F6FF),
-            ],
-            stops: [0, .62, 1],
-          ),
+          color: ExpressColors.surface,
         ),
         child: SafeArea(
           child: LayoutBuilder(
@@ -139,7 +131,7 @@ class _ExpressSplashPageState extends State<ExpressSplashPage>
                     bottom: -95,
                     child: _SplashOrb(
                       size: 245,
-                      color: Color(0x120B57D0),
+                      color: ExpressOverlay.blueA12,
                     ),
                   ),
                   const Positioned(
@@ -147,7 +139,7 @@ class _ExpressSplashPageState extends State<ExpressSplashPage>
                     top: 70,
                     child: _SplashOrb(
                       size: 170,
-                      color: Color(0x0D39A0FF),
+                      color: ExpressOverlay.blueA0D,
                     ),
                   ),
                   Center(
@@ -168,7 +160,7 @@ class _ExpressSplashPageState extends State<ExpressSplashPage>
                                   borderRadius: BorderRadius.circular(34),
                                   boxShadow: const [
                                     BoxShadow(
-                                      color: Color(0x160B57D0),
+                                      color: ExpressOverlay.blueA16,
                                       blurRadius: 34,
                                       offset: Offset(0, 14),
                                     ),
@@ -194,10 +186,10 @@ class _ExpressSplashPageState extends State<ExpressSplashPage>
                                     'Express',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
-                                      color: Color(0xFF0A2351),
+                                      color: ExpressColors.text,
                                       fontSize: 34,
                                       height: 1,
-                                      fontWeight: FontWeight.w900,
+                                      fontWeight: FontWeight.w700,
                                       letterSpacing: -1.1,
                                     ),
                                   ),
@@ -206,10 +198,10 @@ class _ExpressSplashPageState extends State<ExpressSplashPage>
                                     'Rápido. Seguro. Para todos.',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
-                                      color: Color(0xFF667085),
+                                      color: ExpressColors.textSoft,
                                       fontSize: 14,
                                       height: 1.3,
-                                      fontWeight: FontWeight.w600,
+                                      fontWeight: FontWeight.w500,
                                       letterSpacing: .15,
                                     ),
                                   ),
@@ -272,7 +264,7 @@ class _SplashProgress extends StatelessWidget {
         width: 116,
         height: 4,
         decoration: BoxDecoration(
-          color: const Color(0xFFDDE8F8),
+          color: ExpressColors.tile,
           borderRadius: BorderRadius.circular(99),
         ),
         alignment: Alignment.centerLeft,
@@ -280,12 +272,7 @@ class _SplashProgress extends StatelessWidget {
           widthFactor: .56,
           child: Container(
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [
-                  Color(0xFF0B57D0),
-                  Color(0xFF39A0FF),
-                ],
-              ),
+              color: ExpressColors.blue,
               borderRadius: BorderRadius.circular(99),
             ),
           ),

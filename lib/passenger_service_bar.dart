@@ -130,7 +130,7 @@ class PassengerServiceBar extends StatelessWidget {
             borderRadius: BorderRadius.circular(36),
             boxShadow: const [
               BoxShadow(
-                color: Color(0x1F000000),
+                color: ExpressOverlay.blackA1F,
                 blurRadius: 16,
                 offset: Offset(0, -4),
               ),
@@ -216,7 +216,7 @@ class PassengerAccountButton extends StatelessWidget {
       color: ExpressColors.surface,
       shape: const CircleBorder(),
       elevation: 3,
-      shadowColor: const Color(0x1F000000),
+      shadowColor: ExpressOverlay.blackA1F,
       child: InkWell(
         key: const ValueKey('passenger-account-button'),
         customBorder: const CircleBorder(),

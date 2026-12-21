@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'driver_wallet_gateway_dialog.dart';
 import 'services/express_service.dart';
 
+import 'design/express_tokens.dart';
 // Viajes adicionales de mototaxi (interruptor «Varios mototaxis a la vez» del panel).
 // Solo Moto Express y Moto Plus. El segundo y el tercer viaje se pagan por QR
 // antes de enviar la solicitud; si se cancelan, el dinero queda en la billetera.
@@ -43,7 +44,7 @@ Future<bool> payExtraTripShortfall(
           ),
           const SizedBox(height: 10),
           Text('$currency ${amount.toStringAsFixed(2)}',
-              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
+              style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w700)),
           const SizedBox(height: 8),
           const Text(
             'Cuenta de Prueba: este pago es simulado y no mueve dinero real.',
@@ -124,7 +125,7 @@ class _QrWithSearchingBeneath extends StatelessWidget {
                         children: [
                           Text('Buscando conductores…',
                               style: theme.textTheme.titleSmall
-                                  ?.copyWith(fontWeight: FontWeight.w900)),
+                                  ?.copyWith(fontWeight: FontWeight.w700)),
                           Text('Se publica apenas se confirme el pago.',
                               style: theme.textTheme.bodySmall),
                         ],
@@ -168,7 +169,7 @@ Future<void> chooseExtraTripPayment(
         title: const Text('¿Cómo pagas este mototaxi?'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           Text('Precio fijo: $currency ${two(fare)}',
-              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
           const SizedBox(height: 12),
           RadioListTile<String>(
             value: 'wallet',
@@ -377,7 +378,7 @@ class _ActiveRequestsCardState extends State<ActiveRequestsCard> {
                             : '${_trips.length} solicitudes activas',
                         style: TextStyle(
                           color: theme.colorScheme.primary,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       Text(
@@ -493,7 +494,7 @@ class _ActiveRequestsPageState extends State<ActiveRequestsPage> {
     final prepaid = t['extra_trip'] == true;
     final fare = _asNum(t['fare']);
     final currency = (t['currency'] ?? '').toString();
-    const colors = <Color>[Color(0xFF1F3FAE), Color(0xFFE4572E), Color(0xFF7B3FE4)];
+    const colors = <Color>[ExpressColors.blue, ExpressColors.danger, ExpressColors.blue];
     final color = colors[i % colors.length];
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
@@ -520,12 +521,12 @@ class _ActiveRequestsPageState extends State<ActiveRequestsPage> {
                   borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(_tripStatusShort(t),
-                    style: TextStyle(color: color, fontWeight: FontWeight.w800)),
+                    style: TextStyle(color: color, fontWeight: FontWeight.w700)),
               ),
               const Spacer(),
               if (fare != null)
                 Text('$currency ${fare.toStringAsFixed(2)}',
-                    style: const TextStyle(fontWeight: FontWeight.w900)),
+                    style: const TextStyle(fontWeight: FontWeight.w700)),
             ]),
             const SizedBox(height: 10),
             Text((t['pickup_address'] ?? '').toString(),
@@ -541,8 +542,8 @@ class _ActiveRequestsPageState extends State<ActiveRequestsPage> {
                   ? 'Viaje ${i + 1} · ✓ Pagado · no pagas nada'
                   : 'Viaje ${i + 1} · Por pagar al finalizar',
               style: TextStyle(
-                fontWeight: FontWeight.w800,
-                color: prepaid ? const Color(0xFF14A05A) : theme.colorScheme.primary,
+                fontWeight: FontWeight.w700,
+                color: prepaid ? ExpressColors.ok : theme.colorScheme.primary,
               ),
             ),
           ]),

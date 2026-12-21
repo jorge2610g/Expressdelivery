@@ -152,7 +152,7 @@ class _MarketStoreViewState extends State<MarketStoreView> {
                   label: Text(
                     'Ver carrito · ${widget.cartCount} · '
                     '${_dMoney(widget.cartTotal, _currency)}',
-                    style: const TextStyle(fontWeight: FontWeight.w800),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ),
@@ -312,7 +312,7 @@ class _MarketStoreViewState extends State<MarketStoreView> {
                 style: TextStyle(
                   color: _dText(context),
                   fontSize: 22,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 4),
@@ -380,7 +380,7 @@ class _MarketStoreViewState extends State<MarketStoreView> {
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
               color: _dText(context),
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               fontSize: 13.5,
             ),
           ),
@@ -429,7 +429,7 @@ class _MarketStoreViewState extends State<MarketStoreView> {
       style: TextStyle(
         color: _dText(context),
         fontSize: 18,
-        fontWeight: FontWeight.w900,
+        fontWeight: FontWeight.w700,
       ),
     ),
   );
@@ -456,9 +456,7 @@ class _MarketStoreViewState extends State<MarketStoreView> {
             height: 118,
             width: double.infinity,
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [_dBrand(context), const Color(0xFF1769E0)],
-              ),
+              color: ExpressColors.blue,
             ),
             child: Stack(
               fit: StackFit.expand,
@@ -472,9 +470,7 @@ class _MarketStoreViewState extends State<MarketStoreView> {
                 if (image.isNotEmpty)
                   const DecoratedBox(
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [Color(0xB3000000), Color(0x1A000000)],
-                      ),
+                      color: ExpressOverlay.blackAB3,
                     ),
                   ),
                 Padding(
@@ -491,7 +487,7 @@ class _MarketStoreViewState extends State<MarketStoreView> {
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 20,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       if (subtitle.isNotEmpty)
@@ -538,7 +534,7 @@ class _MarketStoreViewState extends State<MarketStoreView> {
                   style: TextStyle(
                     color: _dText(context),
                     fontSize: 18,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -616,7 +612,7 @@ class _MarketStoreViewState extends State<MarketStoreView> {
               style: TextStyle(
                 color: _dText(context),
                 fontSize: 17,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -681,7 +677,7 @@ class _OpenStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = open ? const Color(0xFF14804A) : const Color(0xFFB42318);
+    final color = open ? ExpressColors.text : ExpressColors.danger;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
@@ -693,7 +689,7 @@ class _OpenStatusPill extends StatelessWidget {
         style: TextStyle(
           color: color,
           fontSize: 12,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -719,7 +715,7 @@ class _CategoryTile extends StatelessWidget {
         style: TextStyle(
           color: _dBrand(context),
           fontSize: 24,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -842,7 +838,7 @@ class _MarketProductCard extends StatelessWidget {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFD92D20),
+                              color: ExpressColors.danger,
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -850,7 +846,7 @@ class _MarketProductCard extends StatelessWidget {
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 11,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -868,7 +864,7 @@ class _MarketProductCard extends StatelessWidget {
                   style: TextStyle(
                     color: _dText(context),
                     fontSize: 13,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     height: 1.2,
                   ),
                 ),
@@ -899,10 +895,10 @@ class _MarketProductCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: info.onOffer
-                                  ? const Color(0xFFD92D20)
+                                  ? ExpressColors.danger
                                   : _dText(context),
                               fontSize: 15,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ],
@@ -959,7 +955,7 @@ class _MarketProductCard extends StatelessWidget {
             '$qty',
             style: TextStyle(
               color: _dText(context),
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
               fontSize: 13,
             ),
           ),

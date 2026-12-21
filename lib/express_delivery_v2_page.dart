@@ -37,49 +37,50 @@ import 'services/express_service.dart';
 import 'tracked_market_order.dart';
 import 'trip_contact_options.dart' show openDeliveryContact;
 
+import 'design/express_tokens.dart';
 part 'market_store_page.dart';
 part 'market_service_home.dart';
 
-const _dBlue = Color(0xFF1769E0);
+const _dBlue = ExpressColors.blue;
 
 /// Azul de marca Express para botones llenos, portadas y barras.
 Color _dBrand(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF4A7BFF) : const Color(0xFF01339E);
+    _dDark(context) ? ExpressColors.blue : ExpressColors.blue;
 
 Color _dBrandSoft(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF16224A) : const Color(0xFFE8EEFB);
+    _dDark(context) ? ExpressColors.text : ExpressColors.tile;
 
 Color _dAmber(BuildContext context) =>
-    _dDark(context) ? const Color(0xFFE0A93F) : const Color(0xFFB7791F);
+    _dDark(context) ? ExpressColors.blue : ExpressColors.blue;
 
 Color _dAmberSoft(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF2F2511) : const Color(0xFFFBF3E2);
-const _dInkLight = Color(0xFF101828);
-const _dMutedLight = Color(0xFF667085);
+    _dDark(context) ? ExpressColors.text : ExpressColors.tile;
+const _dInkLight = ExpressColors.text;
+const _dMutedLight = ExpressColors.textSoft;
 
 bool _dDark(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark;
 
 Color _dCanvas(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF0B1020) : const Color(0xFFF5F7FB);
+    _dDark(context) ? ExpressColors.text : ExpressColors.tile;
 
 Color _dSurface(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF131A2D) : Colors.white;
+    _dDark(context) ? ExpressColors.text : Colors.white;
 
 Color _dSurfaceAlt(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF1A2430) : const Color(0xFFF2F4F7);
+    _dDark(context) ? ExpressColors.text : ExpressColors.tile;
 
 Color _dText(BuildContext context) =>
-    _dDark(context) ? const Color(0xFFF5F7FA) : _dInkLight;
+    _dDark(context) ? ExpressColors.tile : _dInkLight;
 
 Color _dMutedText(BuildContext context) =>
-    _dDark(context) ? const Color(0xFFA7B0BE) : _dMutedLight;
+    _dDark(context) ? ExpressColors.textFaint : _dMutedLight;
 
 Color _dBorderColor(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF242E4A) : const Color(0xFFE3E7EF);
+    _dDark(context) ? ExpressColors.text : ExpressColors.border;
 
 Color _dSoftBlue(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF132B4F) : const Color(0xFFEAF2FF);
+    _dDark(context) ? ExpressColors.text : ExpressColors.tile;
 
 double _dNumber(Object? value) {
   if (value is num) return value.toDouble();
@@ -483,7 +484,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
                       style: TextStyle(
                         color: _dMutedText(context),
                         fontSize: 11,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                       ),
                     ),
                     Row(
@@ -506,7 +507,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
                             style: TextStyle(
                               color: _dText(context),
                               fontSize: 15,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -544,7 +545,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
                         width: 8,
                         height: 8,
                         decoration: const BoxDecoration(
-                          color: Color(0xFFE53935),
+                          color: ExpressColors.danger,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -590,7 +591,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 9,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -624,7 +625,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
                             : _dMutedText(context),
                         fontSize: 11,
                         fontWeight: states.contains(WidgetState.selected)
-                            ? FontWeight.w900
+                            ? FontWeight.w700
                             : FontWeight.w700,
                       ),
                     ),
@@ -900,7 +901,7 @@ class _DeliveryHomeTab extends StatelessWidget {
                           restaurantCategory['name']?.toString() ??
                           'Restaurantes',
                       subtitle: merchants.length.toString() + ' locales',
-                      colors: const [Color(0xFF01339E), Color(0xFF3558B8)],
+                      colors: const [ExpressColors.blue, ExpressColors.blue],
                       onTap: () => onCategory(restaurantCategory),
                     ),
                   ),
@@ -912,7 +913,7 @@ class _DeliveryHomeTab extends StatelessWidget {
                       icon: Icons.shopping_basket_rounded,
                       title: marketCategory['name']?.toString() ?? 'Mercados',
                       subtitle: 'Compras del día',
-                      colors: const [Color(0xFF0B6B3A), Color(0xFF27A561)],
+                      colors: const [ExpressColors.text, ExpressColors.ok],
                       onTap: () => onCategory(marketCategory),
                     ),
                   ),
@@ -1208,11 +1209,7 @@ class _DBannerCarouselState extends State<_DBannerCarousel> {
                       ),
                       const DecoratedBox(
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                            colors: [Color(0xB3000000), Color(0x1A000000)],
-                          ),
+                          color: ExpressOverlay.blackAB3,
                         ),
                       ),
                     ],
@@ -1232,7 +1229,7 @@ class _DBannerCarouselState extends State<_DBannerCarousel> {
                                   style: TextStyle(
                                     color: textColor,
                                     fontSize: 18,
-                                    fontWeight: FontWeight.w900,
+                                    fontWeight: FontWeight.w700,
                                   ),
                                 ),
                                 if (subtitle.isNotEmpty) ...[
@@ -1306,7 +1303,7 @@ class _DeliveryRestaurantsPage extends StatelessWidget {
         foregroundColor: _dText(context),
         title: const Text(
           'Restaurantes',
-          style: TextStyle(fontWeight: FontWeight.w900),
+          style: TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
       body: ListView(
@@ -1434,7 +1431,7 @@ class _DeliveryPromotionsTab extends StatelessWidget {
               style: TextStyle(
                 color: _dText(context),
                 fontSize: 18,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 10),
@@ -1472,7 +1469,7 @@ class _DeliveryPromotionsTab extends StatelessWidget {
                                 'Promoción Express Delivery',
                             style: TextStyle(
                               color: _dText(context),
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 4),
@@ -1490,7 +1487,7 @@ class _DeliveryPromotionsTab extends StatelessWidget {
                               style: TextStyle(
                                 color: _dBrand(context),
                                 fontSize: 11,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -1517,7 +1514,7 @@ class _DeliveryPromotionsTab extends StatelessWidget {
               style: TextStyle(
                 color: _dText(context),
                 fontSize: 16,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 10),
@@ -1538,7 +1535,7 @@ class _DeliveryPromotionsTab extends StatelessWidget {
               style: TextStyle(
                 color: _dText(context),
                 fontSize: 16,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 10),
@@ -1617,7 +1614,7 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
                 result['code']?.toString() ?? '—',
                 style: TextStyle(
                   fontSize: 36,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 6,
                 ),
               ),
@@ -1685,7 +1682,7 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
                         index < rating
                             ? Icons.star_rounded
                             : Icons.star_border_rounded,
-                        color: const Color(0xFFFFB020),
+                        color: ExpressColors.blue,
                       ),
                     ),
                   ),
@@ -1806,7 +1803,7 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
                     style: TextStyle(
                       color: _dText(context),
                       fontSize: 18,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 );
@@ -1851,7 +1848,7 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
                                     'Express Delivery',
                                 style: TextStyle(
                                   color: _dText(context),
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ),
@@ -1859,7 +1856,7 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
                               _dMoney(order['total_amount'], currency),
                               style: TextStyle(
                                 color: _dBlue,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ],
@@ -1873,8 +1870,8 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
                           decoration: BoxDecoration(
                             color: status == 'delivered'
                                 ? (_dDark(context)
-                                      ? const Color(0xFF112A1C)
-                                      : const Color(0xFFE7F4EC))
+                                      ? ExpressColors.text
+                                      : ExpressColors.tile)
                                 : _dBrandSoft(context),
                             borderRadius: BorderRadius.circular(8),
                           ),
@@ -1883,11 +1880,11 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
                             style: TextStyle(
                               color: status == 'delivered'
                                   ? (_dDark(context)
-                                        ? const Color(0xFF4ADE80)
-                                        : const Color(0xFF15803D))
+                                        ? ExpressColors.ok
+                                        : ExpressColors.text)
                                   : _dBrand(context),
                               fontSize: 12,
-                              fontWeight: FontWeight.w800,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -2042,7 +2039,7 @@ class _DeliveryProfileTab extends StatelessWidget {
                   style: TextStyle(
                     color: _dBrand(context),
                     fontSize: 18,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -2058,7 +2055,7 @@ class _DeliveryProfileTab extends StatelessWidget {
                       style: TextStyle(
                         color: _dText(context),
                         fontSize: 18,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -2296,7 +2293,7 @@ class _DeliveryCategoryPageV2State extends State<_DeliveryCategoryPageV2> {
           : AppBar(
               title: Text(
                 widget.category['name']?.toString() ?? 'Categoría',
-                style: TextStyle(fontWeight: FontWeight.w900),
+                style: TextStyle(fontWeight: FontWeight.w700),
               ),
             ),
       body: FutureBuilder<Map<String, dynamic>>(
@@ -2752,7 +2749,7 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
                     icon: Icon(Icons.shopping_bag_rounded),
                     label: Text(
                       'Ver carrito · ' + widget.cartCount().toString(),
-                      style: const TextStyle(fontWeight: FontWeight.w800),
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ),
@@ -2804,7 +2801,7 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
                   border: Border.all(color: _dBorderColor(context)),
                   boxShadow: const [
                     BoxShadow(
-                      color: Color(0x14000000),
+                      color: ExpressOverlay.blackA14,
                       blurRadius: 18,
                       offset: Offset(0, 7),
                     ),
@@ -2823,7 +2820,7 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
                             style: TextStyle(
                               color: _dText(context),
                               fontSize: 20,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                           const SizedBox(height: 5),
@@ -2973,7 +2970,7 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
                           style: TextStyle(
                             color: _dText(context),
                             fontSize: 18,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -3098,7 +3095,7 @@ class _ProductSheetRoute<T> extends PageRouteBuilder<T> {
         opaque: false,
         barrierDismissible: true,
         barrierLabel: 'Cerrar',
-        barrierColor: const Color(0x80060A18),
+        barrierColor: ExpressOverlay.textA80,
         transitionDuration: const Duration(milliseconds: 280),
         reverseTransitionDuration: const Duration(milliseconds: 220),
         pageBuilder: (context, _, __) => Align(
@@ -3152,7 +3149,7 @@ class _DTheme extends StatelessWidget {
             disabledForegroundColor: _dMutedText(context),
             minimumSize: const Size(0, 48),
             shape: RoundedRectangleBorder(borderRadius: radius),
-            textStyle: const TextStyle(fontWeight: FontWeight.w800),
+            textStyle: const TextStyle(fontWeight: FontWeight.w700),
           ),
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
@@ -3349,7 +3346,7 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: _dText(context),
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -3393,7 +3390,7 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
                           closed
                               ? kMarketClosedButton
                               : 'Agregar · ' + _dMoney(total, currency),
-                          style: const TextStyle(fontWeight: FontWeight.w800),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       );
                     },
@@ -3437,15 +3434,15 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
                         ),
                         decoration: BoxDecoration(
                           color: _dDark(context)
-                              ? const Color(0xFF143326)
-                              : const Color(0xFFE8F7EE),
+                              ? ExpressColors.text
+                              : ExpressColors.tile,
                           borderRadius: BorderRadius.circular(99),
                         ),
                         child: Text(
                           product['promo_label']?.toString() ?? 'Promoción',
                           style: TextStyle(
-                            color: Color(0xFF14804A),
-                            fontWeight: FontWeight.w900,
+                            color: ExpressColors.text,
+                            fontWeight: FontWeight.w700,
                             fontSize: 11,
                           ),
                         ),
@@ -3456,7 +3453,7 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
                       style: TextStyle(
                         color: _dText(context),
                         fontSize: 21,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 5),
@@ -3475,7 +3472,7 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
                           style: TextStyle(
                             color: _dText(context),
                             fontSize: 20,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         if (_dNumber(product['effective_price']) <
@@ -3492,14 +3489,14 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
                         const Spacer(),
                         Icon(
                           Icons.star_rounded,
-                          color: Color(0xFFFFB020),
+                          color: ExpressColors.blue,
                           size: 18,
                         ),
                         Text(
                           ' ' + (product['rating'] ?? 0).toString(),
                           style: TextStyle(
                             color: _dText(context),
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
@@ -3710,7 +3707,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
         foregroundColor: _dText(context),
         title: Text(
           'Carrito',
-          style: TextStyle(color: _dText(context), fontWeight: FontWeight.w900),
+          style: TextStyle(color: _dText(context), fontWeight: FontWeight.w700),
         ),
         actions: [
           Padding(
@@ -3750,7 +3747,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                           closed
                               ? kMarketClosedButton
                               : 'Ir a pagar · ' + _dMoney(subtotal, currency),
-                          style: const TextStyle(fontWeight: FontWeight.w900),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                       ),
                     ],
@@ -3803,7 +3800,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 color: _dText(context),
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                             Text(
@@ -3821,7 +3818,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                         _dMoney(subtotal, currency),
                         style: TextStyle(
                           color: _dBrand(context),
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
@@ -3868,7 +3865,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
                                   color: _dText(context),
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                   height: 1.08,
                                 ),
                               ),
@@ -3941,7 +3938,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                                 _dMoney(item.total, currency),
                                 style: TextStyle(
                                   color: _dBrand(context),
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ],
@@ -3967,7 +3964,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                                 style: TextStyle(
                                   color: _dText(context),
                                   fontSize: 12,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                               _CartQtyButton(
@@ -4086,7 +4083,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                         'Subtotal',
                         style: TextStyle(
                           color: _dText(context),
-                          fontWeight: FontWeight.w800,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const Spacer(),
@@ -4094,7 +4091,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                         _dMoney(subtotal, currency),
                         style: TextStyle(
                           color: _dBrand(context),
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
@@ -4288,7 +4285,7 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
               style: TextStyle(
                 color: _dText(sheetContext),
                 fontSize: 17,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -4313,7 +4310,7 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
             leading: const Icon(Icons.add_location_alt_rounded, color: _dBlue),
             title: const Text(
               'Agregar nueva dirección',
-              style: TextStyle(fontWeight: FontWeight.w900),
+              style: TextStyle(fontWeight: FontWeight.w700),
             ),
             onTap: () => Navigator.pop(sheetContext, '__new__'),
           ),
@@ -4402,7 +4399,7 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
         foregroundColor: _dText(context),
         title: Text(
           'Último paso',
-          style: TextStyle(color: _dText(context), fontWeight: FontWeight.w900),
+          style: TextStyle(color: _dText(context), fontWeight: FontWeight.w700),
         ),
       ),
       bottomNavigationBar: SafeArea(
@@ -4441,7 +4438,7 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
                               ? kMarketClosedButton
                               : (_willPayWithQr ? 'Pagar con QR · ' : 'Confirmar · ') +
                                     _dMoney(quote?['total_amount'], currency),
-                          style: const TextStyle(fontWeight: FontWeight.w900),
+                          style: const TextStyle(fontWeight: FontWeight.w700),
                         ),
                 ),
               ],
@@ -4484,7 +4481,7 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
                                       'Dirección seleccionada'),
                             style: TextStyle(
                               color: _dText(context),
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                               fontSize: 12,
                             ),
                           ),
@@ -4609,7 +4606,7 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
                 style: TextStyle(
                   color: _dText(context),
                   fontSize: 12,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               subtitle: Text(
@@ -4821,7 +4818,7 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
               label,
               style: TextStyle(
                 color: _dText(context),
-                fontWeight: bold ? FontWeight.w900 : FontWeight.w600,
+                fontWeight: bold ? FontWeight.w700 : FontWeight.w500,
               ),
             ),
           ),
@@ -4829,7 +4826,7 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
             (value < 0 ? '- ' : '') + _dMoney(value.abs(), currency),
             style: TextStyle(
               color: bold ? _dBlue : _dText(context),
-              fontWeight: bold ? FontWeight.w900 : FontWeight.w700,
+              fontWeight: bold ? FontWeight.w700 : FontWeight.w700,
             ),
           ),
         ],
@@ -5224,7 +5221,7 @@ class _DeliveryOrderTrackingPageState
       ),
       child: Text(
         text,
-        style: TextStyle(color: fg, fontWeight: FontWeight.w800, fontSize: 13),
+        style: TextStyle(color: fg, fontWeight: FontWeight.w700, fontSize: 13),
       ),
     );
     Widget totalRow() => Row(
@@ -5242,7 +5239,7 @@ class _DeliveryOrderTrackingPageState
           total,
           style: TextStyle(
             color: _dText(context),
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
             fontSize: 18,
           ),
         ),
@@ -5253,8 +5250,8 @@ class _DeliveryOrderTrackingPageState
       children.addAll([
         notice(
           'Todavía no transfieras',
-          const Color(0xFFFEF0C7),
-          const Color(0xFF93370D),
+          ExpressColors.tile,
+          ExpressColors.text,
         ),
         const SizedBox(height: 8),
         Text(
@@ -5270,7 +5267,7 @@ class _DeliveryOrderTrackingPageState
           'Transfiere y sube tu comprobante',
           style: TextStyle(
             color: _dText(context),
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
             fontSize: 16,
           ),
         ),
@@ -5278,8 +5275,8 @@ class _DeliveryOrderTrackingPageState
         if (payStatus == 'rejected') ...[
           notice(
             'Tu comprobante no fue aprobado. Revisa el monto y sube otro comprobante.',
-            const Color(0xFFFEE4E2),
-            const Color(0xFFB42318),
+            ExpressColors.tile,
+            ExpressColors.danger,
           ),
           const SizedBox(height: 8),
         ],
@@ -5322,7 +5319,7 @@ class _DeliveryOrderTrackingPageState
           'Verificando tu pago',
           style: TextStyle(
             color: _dText(context),
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
             fontSize: 16,
           ),
         ),
@@ -5343,7 +5340,7 @@ class _DeliveryOrderTrackingPageState
         const SizedBox(height: 8),
         Text(
           'Enviado ✓ · Te avisamos cuando lo aprueben.',
-          style: TextStyle(color: _dText(context), fontWeight: FontWeight.w800),
+          style: TextStyle(color: _dText(context), fontWeight: FontWeight.w700),
         ),
         // Sin botón «Cambiar comprobante»: el servidor solo admite comprobantes
         // en estado awaiting_transfer.
@@ -5642,7 +5639,7 @@ class _DeliveryOrderTrackingPageState
             style: TextStyle(
               color: ExpressTripColors.muted(context),
               fontSize: 12,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
             ),
           ),
           if (showDriver) ...[
@@ -5665,7 +5662,7 @@ class _DeliveryOrderTrackingPageState
                     style: TextStyle(
                       color: ExpressTripColors.text(context),
                       fontSize: 16,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -5720,7 +5717,7 @@ class _DeliveryOrderTrackingPageState
           'Pedido cancelado',
           style: TextStyle(
             color: ExpressTripColors.text(context),
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
           ),
         ),
       );
@@ -5784,8 +5781,8 @@ class _DeliveryOrderTrackingPageState
                         : muted,
                     fontSize: 11,
                     fontWeight: i == current
-                        ? FontWeight.w900
-                        : FontWeight.w600,
+                        ? FontWeight.w700
+                        : FontWeight.w500,
                   ),
                 ),
               ],
@@ -5818,7 +5815,7 @@ class _DeliveryOrderTrackingPageState
                 result['code']?.toString() ?? '—',
                 style: const TextStyle(
                   fontSize: 34,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: 6,
                 ),
               ),
@@ -5859,7 +5856,7 @@ class _DeliveryOrderTrackingPageState
           foregroundColor: _dText(context),
           title: const Text(
             'Seguimiento del pedido',
-            style: TextStyle(fontWeight: FontWeight.w900),
+            style: TextStyle(fontWeight: FontWeight.w700),
           ),
           actions: [
             IconButton(
@@ -5974,7 +5971,7 @@ class _DeliveryOrderTrackingPageState
                               'Express Delivery',
                           style: TextStyle(
                             color: _dText(context),
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         subtitle: Text(
@@ -6020,7 +6017,7 @@ class _DeliveryOrderTrackingPageState
                         'Tu pedido',
                         style: TextStyle(
                           color: _dText(context),
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(height: 6),
@@ -6033,7 +6030,7 @@ class _DeliveryOrderTrackingPageState
                                 (item['quantity'] ?? 1).toString() + '×',
                                 style: const TextStyle(
                                   color: _dBlue,
-                                  fontWeight: FontWeight.w900,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                               const SizedBox(width: 7),
@@ -6051,7 +6048,7 @@ class _DeliveryOrderTrackingPageState
                                 _dMoney(item['line_total'], currency),
                                 style: TextStyle(
                                   color: _dText(context),
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                 ),
                               ),
                             ],
@@ -6187,7 +6184,7 @@ class _DeliveryOrderTrackingPageState
             value,
             style: TextStyle(
               color: strong ? _dBlue : _dText(context),
-              fontWeight: strong ? FontWeight.w900 : FontWeight.w700,
+              fontWeight: strong ? FontWeight.w700 : FontWeight.w700,
             ),
           ),
         ],
@@ -6401,7 +6398,7 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
             children: [
               Icon(
                 paid ? Icons.verified_rounded : Icons.qr_code_2_rounded,
-                color: paid ? const Color(0xFF14804A) : _dBlue,
+                color: paid ? ExpressColors.text : _dBlue,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -6417,7 +6414,7 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
                       : 'Paga con QR Global',
                   style: TextStyle(
                     color: _dText(context),
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     fontSize: 16,
                   ),
                 ),
@@ -6432,15 +6429,15 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF4D6),
+                  color: ExpressColors.tile,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Text(
                   'Prueba real: este QR cobra 1 Bs con Veripagos.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Color(0xFF7A5200),
-                    fontWeight: FontWeight.w900,
+                    color: ExpressColors.text,
+                    fontWeight: FontWeight.w700,
                     fontSize: 13,
                   ),
                 ),
@@ -6452,7 +6449,7 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: _dText(context),
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 4),
@@ -6664,7 +6661,7 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
       child: IconButton(
         tooltip: tooltip,
         onPressed: onTap,
-        icon: Icon(icon, color: const Color(0xFF101828)),
+        icon: Icon(icon, color: ExpressColors.text),
       ),
     );
   }
@@ -6783,7 +6780,7 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
                       height: 42,
                       child: const _DeliveryMapBubble(
                         icon: Icons.home_rounded,
-                        color: Color(0xFF14804A),
+                        color: ExpressColors.text,
                       ),
                     ),
                   if (driverPoint != null)
@@ -6793,7 +6790,7 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
                       height: 46,
                       child: const _DeliveryMapBubble(
                         icon: Icons.two_wheeler_rounded,
-                        color: Color(0xFFFF8A00),
+                        color: ExpressColors.blue,
                       ),
                     ),
                 ],
@@ -6844,7 +6841,7 @@ class _DeliveryMapBubble extends StatelessWidget {
         color: color,
         shape: BoxShape.circle,
         border: Border.all(color: Colors.white, width: 2),
-        boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 7)],
+        boxShadow: const [BoxShadow(color: ExpressOverlay.blackA1F, blurRadius: 7)],
       ),
       child: Icon(icon, color: Colors.white, size: 22),
     );
@@ -6879,7 +6876,7 @@ class _DeliveryNotificationsPageState
       appBar: AppBar(
         title: Text(
           'Notificaciones',
-          style: TextStyle(fontWeight: FontWeight.w900),
+          style: TextStyle(fontWeight: FontWeight.w700),
         ),
       ),
       body: FutureBuilder<List<Map<String, dynamic>>>(
@@ -6935,7 +6932,7 @@ class _DeliveryNotificationsPageState
                     row['title']?.toString() ?? 'Express Delivery',
                     style: TextStyle(
                       color: _dText(context),
-                      fontWeight: unread ? FontWeight.w900 : FontWeight.w700,
+                      fontWeight: unread ? FontWeight.w700 : FontWeight.w700,
                     ),
                   ),
                   subtitle: Text(row['body']?.toString() ?? ''),
@@ -7047,7 +7044,7 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
                 style: TextStyle(
                   color: _dText(context),
                   fontSize: 20,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 12),
@@ -7065,7 +7062,7 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
                 ),
                 trailing: Text(
                   'Cambiar país',
-                  style: TextStyle(color: _dBlue, fontWeight: FontWeight.w800),
+                  style: TextStyle(color: _dBlue, fontWeight: FontWeight.w700),
                 ),
                 onTap: _pickZone,
               ),
@@ -7090,7 +7087,7 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
                       ),
                       title: Text(
                         'Nueva dirección',
-                        style: TextStyle(fontWeight: FontWeight.w900),
+                        style: TextStyle(fontWeight: FontWeight.w700),
                       ),
                       onTap: _addAddress,
                     ),
@@ -7191,7 +7188,7 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
                     ),
                     title: Text(
                       picked.label,
-                      style: TextStyle(fontWeight: FontWeight.w900),
+                      style: TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                   TextField(
@@ -7283,11 +7280,7 @@ class _DHeroBanner extends StatelessWidget {
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF01339E), Color(0xFF0A56D6)],
-        ),
+        color: ExpressColors.blue,
       ),
       child: Stack(
         children: [
@@ -7309,7 +7302,7 @@ class _DHeroBanner extends StatelessWidget {
                   color: Colors.white,
                   fontSize: 24,
                   height: 1.1,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               const SizedBox(height: 6),
@@ -7326,7 +7319,7 @@ class _DHeroBanner extends StatelessWidget {
                   onPressed: onTap,
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF01339E),
+                    foregroundColor: ExpressColors.blue,
                     minimumSize: const Size(0, 40),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -7334,7 +7327,7 @@ class _DHeroBanner extends StatelessWidget {
                   ),
                   child: const Text(
                     'Ver restaurantes',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                    style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
@@ -7384,11 +7377,7 @@ class _DServiceTile extends StatelessWidget {
                 width: double.infinity,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(14),
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: colors,
-                  ),
+                  color: ExpressColors.blue,
                 ),
                 child: Icon(icon, color: Colors.white, size: 40),
               ),
@@ -7400,7 +7389,7 @@ class _DServiceTile extends StatelessWidget {
                 style: TextStyle(
                   color: _dText(context),
                   fontSize: 16,
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                 ),
               ),
               Text(
@@ -7485,11 +7474,7 @@ class _DPlusBanner extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 16, 0, 16),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFF012A82), Color(0xFF01339E), Color(0xFF1D52C9)],
-        ),
+        color: ExpressColors.blue,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -7509,15 +7494,15 @@ class _DPlusBanner extends StatelessWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFD166),
+                          color: ExpressColors.blue,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Text(
                           'Express Plus',
                           style: TextStyle(
-                            color: Color(0xFF4A3300),
+                            color: ExpressColors.text,
                             fontSize: 11,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -7528,7 +7513,7 @@ class _DPlusBanner extends StatelessWidget {
                           color: Colors.white,
                           fontSize: 18,
                           height: 1.2,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ],
@@ -7539,7 +7524,7 @@ class _DPlusBanner extends StatelessWidget {
                   onPressed: onMore,
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF01339E),
+                    foregroundColor: ExpressColors.blue,
                     minimumSize: const Size(0, 40),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -7547,7 +7532,7 @@ class _DPlusBanner extends StatelessWidget {
                   ),
                   child: const Text(
                     'Conocer más',
-                    style: TextStyle(fontWeight: FontWeight.w800),
+                    style: TextStyle(fontWeight: FontWeight.w700),
                   ),
                 ),
               ],
@@ -7626,7 +7611,7 @@ class _DMiniMerchantCard extends StatelessWidget {
                           style: TextStyle(
                             color: _dAmber(context),
                             fontSize: 11,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ),
@@ -7645,7 +7630,7 @@ class _DMiniMerchantCard extends StatelessWidget {
                       style: TextStyle(
                         color: _dText(context),
                         fontSize: 14.5,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -7855,7 +7840,7 @@ class _ModifierGroup extends StatelessWidget {
                   group['name']?.toString() ?? 'Elige una opción',
                   style: TextStyle(
                     color: _dText(context),
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -7939,7 +7924,7 @@ class _ModifierGroup extends StatelessWidget {
                             option['name']?.toString() ?? 'Opción',
                             style: TextStyle(
                               color: _dText(context),
-                              fontWeight: FontWeight.w600,
+                              fontWeight: FontWeight.w500,
                             ),
                           ),
                         ),
@@ -8015,7 +8000,7 @@ class _MerchantCard extends StatelessWidget {
                     merchant['name']?.toString() ?? 'Local',
                     style: TextStyle(
                       color: _dText(context),
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   const SizedBox(height: 5),
@@ -8120,7 +8105,7 @@ class _MerchantCompactRow extends StatelessWidget {
                             style: TextStyle(
                               color: _dText(context),
                               fontSize: 15,
-                              fontWeight: FontWeight.w900,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
@@ -8136,7 +8121,7 @@ class _MerchantCompactRow extends StatelessWidget {
                           style: TextStyle(
                             color: _dText(context),
                             fontSize: 12.5,
-                            fontWeight: FontWeight.w800,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
@@ -8355,7 +8340,7 @@ class _ProductCard extends StatelessWidget {
                     product['name']?.toString() ?? 'Producto',
                     style: TextStyle(
                       color: _dText(context),
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                       fontSize: 12,
                     ),
                   ),
@@ -8369,7 +8354,7 @@ class _ProductCard extends StatelessWidget {
                     _dMoney(effective, currency),
                     style: TextStyle(
                       color: _dBlue,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                   if (effective < regular)
@@ -8427,7 +8412,7 @@ class _MerchantProductRow extends StatelessWidget {
                       style: TextStyle(
                         color: _dText(context),
                         fontSize: 15,
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     if ((product['description']?.toString() ?? '').isNotEmpty)
@@ -8452,7 +8437,7 @@ class _MerchantProductRow extends StatelessWidget {
                           style: TextStyle(
                             color: _dText(context),
                             fontSize: 15,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         if (effective < regular) ...[
@@ -8484,7 +8469,7 @@ class _MerchantProductRow extends StatelessWidget {
                               style: TextStyle(
                                 color: _dAmber(context),
                                 fontSize: 11,
-                                fontWeight: FontWeight.w900,
+                                fontWeight: FontWeight.w700,
                               ),
                             ),
                           ),
@@ -8567,7 +8552,7 @@ class _PreviewReviewCard extends StatelessWidget {
               for (var i = 0; i < 5; i++)
                 Icon(
                   i < rating ? Icons.star_rounded : Icons.star_border_rounded,
-                  color: const Color(0xFFFFB020),
+                  color: ExpressColors.blue,
                   size: 17,
                 ),
               const Spacer(),
@@ -8582,7 +8567,7 @@ class _PreviewReviewCard extends StatelessWidget {
                   style: TextStyle(
                     color: _dBlue,
                     fontSize: 9,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -8593,7 +8578,7 @@ class _PreviewReviewCard extends StatelessWidget {
             title,
             style: TextStyle(
               color: _dText(context),
-              fontWeight: FontWeight.w900,
+              fontWeight: FontWeight.w700,
             ),
           ),
           const SizedBox(height: 3),
@@ -8631,7 +8616,7 @@ class _ReviewCard extends StatelessWidget {
                 for (var i = 0; i < 5; i++)
                   Icon(
                     i < rating ? Icons.star_rounded : Icons.star_border_rounded,
-                    color: const Color(0xFFFFB020),
+                    color: ExpressColors.blue,
                     size: 17,
                   ),
                 const Spacer(),
@@ -8742,7 +8727,7 @@ class _PaymentChoiceCard extends StatelessWidget {
                       style: TextStyle(
                         color: _dText(context),
                         fontSize: 11.5,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -8806,7 +8791,7 @@ class _CheckoutCompactAction extends StatelessWidget {
                   style: TextStyle(
                     color: _dText(context),
                     fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -8919,7 +8904,7 @@ class _CheckoutMiniMap extends StatelessWidget {
                       shape: BoxShape.circle,
                       border: Border.all(color: _dBlue, width: 2),
                       boxShadow: const [
-                        BoxShadow(color: Color(0x26000000), blurRadius: 5),
+                        BoxShadow(color: ExpressOverlay.blackA1F, blurRadius: 5),
                       ],
                     ),
                     child: const Icon(
@@ -8939,7 +8924,7 @@ class _CheckoutMiniMap extends StatelessWidget {
                       shape: BoxShape.circle,
                       border: Border.all(color: Colors.white, width: 2),
                       boxShadow: const [
-                        BoxShadow(color: Color(0x26000000), blurRadius: 5),
+                        BoxShadow(color: ExpressOverlay.blackA1F, blurRadius: 5),
                       ],
                     ),
                     child: const Icon(
@@ -9008,7 +8993,7 @@ class _DeliveryQuickDrawer extends StatelessWidget {
                           style: TextStyle(
                             color: _dText(context),
                             fontSize: 17,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                         Text(
@@ -9116,7 +9101,7 @@ class _QuickDrawerTile extends StatelessWidget {
                       style: TextStyle(
                         color: _dText(context),
                         fontSize: 12,
-                        fontWeight: FontWeight.w900,
+                        fontWeight: FontWeight.w700,
                       ),
                     ),
                     Text(
@@ -9183,7 +9168,7 @@ class _CheckoutBlock extends StatelessWidget {
                 title,
                 style: TextStyle(
                   color: _dText(context),
-                  fontWeight: FontWeight.w900,
+                  fontWeight: FontWeight.w700,
                   fontSize: 15,
                 ),
               ),
@@ -9304,11 +9289,7 @@ class _MerchantCoverHero extends StatelessWidget {
       height: height,
       width: double.infinity,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [_dSoftBlue(context), _dSurfaceAlt(context)],
-        ),
+        color: _dSoftBlue(context),
       ),
       alignment: Alignment.center,
       child: Icon(Icons.storefront_rounded, color: _dBlue, size: 42),
@@ -9342,7 +9323,7 @@ class _MerchantLogoBox extends StatelessWidget {
         border: Border.all(color: _dBorderColor(context)),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x1F000000),
+            color: ExpressOverlay.blackA1F,
             blurRadius: 10,
             offset: Offset(0, 3),
           ),
@@ -9395,7 +9376,7 @@ class _MiniPill extends StatelessWidget {
             style: TextStyle(
               color: highlighted ? _dBlue : _dText(context),
               fontSize: 10,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w700,
             ),
           ),
         ],
@@ -9415,7 +9396,7 @@ class _TinyTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
       decoration: BoxDecoration(
-        color: highlighted ? const Color(0xFF14804A) : _dSurface(context),
+        color: highlighted ? ExpressColors.text : _dSurface(context),
         borderRadius: BorderRadius.circular(99),
       ),
       child: Text(
@@ -9423,7 +9404,7 @@ class _TinyTag extends StatelessWidget {
         style: TextStyle(
           color: highlighted ? Colors.white : _dText(context),
           fontSize: 9,
-          fontWeight: FontWeight.w900,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -9446,7 +9427,7 @@ class _SectionTitle extends StatelessWidget {
           style: TextStyle(
             color: _dText(context),
             fontSize: 18,
-            fontWeight: FontWeight.w900,
+            fontWeight: FontWeight.w700,
           ),
         ),
         if (subtitle != null && subtitle!.isNotEmpty)
@@ -9541,8 +9522,8 @@ class _Skeleton extends StatelessWidget {
       width: width,
       decoration: BoxDecoration(
         color: _dDark(context)
-            ? const Color(0xFF1D2733)
-            : const Color(0xFFE9EDF3),
+            ? ExpressColors.text
+            : ExpressColors.tile,
         borderRadius: BorderRadius.circular(18),
       ),
     );
@@ -9585,7 +9566,7 @@ class _DeliveryEmpty extends StatelessWidget {
               style: TextStyle(
                 color: _dText(context),
                 fontSize: 17,
-                fontWeight: FontWeight.w900,
+                fontWeight: FontWeight.w700,
               ),
             ),
             const SizedBox(height: 5),

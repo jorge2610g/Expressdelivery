@@ -81,8 +81,8 @@ class CourierLiveMapDialog extends StatefulWidget {
 }
 
 class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
-  static const _green = Color(0xFF2E9E5B);
-  static const _orange = Color(0xFFD9822B);
+  static const _green = ExpressColors.ok;
+  static const _orange = ExpressColors.blue;
   final MapController _map = MapController();
   final TextEditingController _text = TextEditingController();
   Timer? _poll;
@@ -362,10 +362,10 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
           decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(12),
-              boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 8)]),
+              boxShadow: const [BoxShadow(color: ExpressOverlay.blackA1F, blurRadius: 8)]),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(_etaMin == null ? '…' : '$_etaMin min',
-                style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 20)),
+                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 20)),
             Text(toCustomer ? 'hasta el cliente' : 'hasta el local',
                 style: const TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
           ]),
@@ -385,7 +385,7 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
                 decoration: const BoxDecoration(shape: BoxShape.circle, color: _green)),
             const SizedBox(width: 6),
             const Text('En vivo',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: _green)),
+                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, color: _green)),
           ]),
         ),
       ),
@@ -498,14 +498,14 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
           radius: 20,
           backgroundColor: ExpressColors.blue,
           child: Text(name.substring(0, 1).toUpperCase(),
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800))),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700))),
       const SizedBox(width: 10),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(name,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16)),
           Text(sub, style: const TextStyle(color: ExpressColors.textMuted, fontSize: 13)),
         ]),
       ),
@@ -566,7 +566,7 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
               child: Row(children: [
                 Expanded(
                   child: Text(title,
-                      style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
                 ),
                 IconButton(
                     onPressed: () => Navigator.of(context).maybePop(),

@@ -129,7 +129,7 @@ class _TripPaymentQrButtonState extends State<TripPaymentQrButton> {
                 boxShadow: [
                   BoxShadow(
                     blurRadius: 12,
-                    color: Color(0x40000000),
+                    color: ExpressOverlay.blackA1F,
                     offset: Offset(0, 3),
                   ),
                 ],
@@ -147,14 +147,14 @@ class _TripPaymentQrButtonState extends State<TripPaymentQrButton> {
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(99),
                 boxShadow: const [
-                  BoxShadow(blurRadius: 6, color: Color(0x33000000)),
+                  BoxShadow(blurRadius: 6, color: ExpressOverlay.blackA1F),
                 ],
               ),
               child: const Text(
                 'QR de pago',
                 style: TextStyle(
                   fontSize: 11.5,
-                  fontWeight: FontWeight.w800,
+                  fontWeight: FontWeight.w700,
                   color: _qrInk,
                 ),
               ),

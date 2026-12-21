@@ -18,6 +18,7 @@ import 'mapbox_native_basemap.dart';
 import 'vector_basemap.dart';
 import 'vector_tiles_layer.dart';
 
+import 'design/express_tokens.dart';
 class ExpressMapRoute {
   final List<LatLng> points;
   final double? distanceMeters;
@@ -896,11 +897,11 @@ class ExpressMapProvider {
 
   /// Color de fondo del estilo vigente (claro, oscuro raster u oscuro vectorial).
   static Color mapBackground(bool dark) {
-    if (!dark) return const Color(0xFFF2EFE9);
+    if (!dark) return ExpressColors.tile;
     final vector = vectorMapEnabled.value &&
         !vectorMapFailed.value &&
         publicTokenForVectorMap.isNotEmpty;
-    return vector ? const Color(0xFF17233A) : const Color(0xFF14161A);
+    return vector ? ExpressColors.text : ExpressColors.text;
   }
 
   /// Lee el último valor guardado del interruptor vectorial. Se llama antes de
@@ -1633,7 +1634,7 @@ class ExpressBaseTileLayer extends StatelessWidget {
           if (expressMapboxNativeSupported) {
             // Fondo del estilo mientras Mapbox carga: sin cuadrícula.
             return ColoredBox(
-              color: dark ? const Color(0xFF17233A) : const Color(0xFFF2EFE9),
+              color: dark ? ExpressColors.text : ExpressColors.tile,
               child: _ExpressMapboxNativeLayer(dark: dark),
             );
           }
@@ -1760,7 +1761,7 @@ class _ExpressVectorLayerState extends State<_ExpressVectorLayer> {
     // Mismo fondo que el estilo (paintDark en index.html): mientras Mapbox GL
     // carga no se ve una cuadrícula ni blanco, igual que la capa raster.
     return ColoredBox(
-      color: dark ? const Color(0xFF17233A) : const Color(0xFFF2EFE9),
+      color: dark ? ExpressColors.text : ExpressColors.tile,
       child: ExpressVectorBasemap(
         controller: _controller,
         token: ExpressMapProvider.publicTokenForVectorMap,
@@ -2041,8 +2042,8 @@ class _ExpressBaseTileLayerState extends State<_RasterTileLayer> {
         Positioned.fill(
           child: ColoredBox(
             color: widget.tileBuilder == null
-                ? const Color(0xFFF2EFE9)
-                : const Color(0xFF14161A),
+                ? ExpressColors.tile
+                : ExpressColors.text,
           ),
         ),
         // Tres niveles de contexto, cada uno solo dentro de su rango de zoom:

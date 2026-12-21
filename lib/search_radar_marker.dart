@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import 'map_vehicle_marker.dart';
 
+import 'design/express_tokens.dart';
 /// Conductor al que se le está ofreciendo el viaje: la moto con un radar
 /// alrededor y la burbuja «Pensando…» arriba, como si estuviera decidiendo.
 class SearchRadarMarker extends StatefulWidget {
@@ -69,7 +70,7 @@ class _RadarPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final center = size.center(Offset.zero);
     final maxRadius = math.min(size.width, size.height) / 2 - 18;
-    const blue = Color(0xFF2E6BFF);
+    const blue = ExpressColors.blue;
     for (var i = 0; i < 3; i++) {
       final p = (t + i / 3) % 1.0;
       final radius = 14 + (maxRadius - 14) * p;
@@ -96,12 +97,7 @@ class _RadarPainter extends CustomPainter {
       1.0,
       true,
       Paint()
-        ..shader = SweepGradient(
-          startAngle: angle - 1.0,
-          endAngle: angle,
-          colors: const [Color(0x002E6BFF), Color(0x442E6BFF)],
-          transform: const GradientRotation(0),
-        ).createShader(rect),
+        ..color = ExpressOverlay.blueA22,
     );
   }
 
@@ -121,7 +117,7 @@ class _ThinkingBubble extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(99),
         boxShadow: const [
-          BoxShadow(blurRadius: 8, color: Color(0x33000000)),
+          BoxShadow(blurRadius: 8, color: ExpressOverlay.blackA1F),
         ],
       ),
       child: Row(
@@ -133,7 +129,7 @@ class _ThinkingBubble extends StatelessWidget {
               height: 6,
               margin: const EdgeInsets.only(right: 3),
               decoration: BoxDecoration(
-                color: const Color(0xFF2E6BFF).withValues(
+                color: ExpressColors.blue.withValues(
                   alpha: .25 + .75 * ((math.sin((phase * 3 - i * .45) * math.pi * 2) + 1) / 2),
                 ),
                 shape: BoxShape.circle,
@@ -144,8 +140,8 @@ class _ThinkingBubble extends StatelessWidget {
             key: ValueKey('search-radar-thinking'),
             style: TextStyle(
               fontSize: 12,
-              fontWeight: FontWeight.w800,
-              color: Color(0xFF101828),
+              fontWeight: FontWeight.w700,
+              color: ExpressColors.text,
             ),
           ),
         ],

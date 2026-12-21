@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'design/express_tokens.dart';
 /// Ilustraciones propias (datos ficticios y silueta, nunca una persona real) de los
 /// dos formatos del carnet de Bolivia. Solo para que el conductor reconozca el suyo.
 enum IdentityCardArt { newFront, oldFront, oldBack }
@@ -9,8 +10,8 @@ class IdentityCardExample extends StatelessWidget {
   final IdentityCardArt art;
   final double width;
 
-  static const _ink = Color(0xFF3B3B3B);
-  static const _soft = Color(0xFFB9B9B9);
+  static const _ink = ExpressColors.text;
+  static const _soft = ExpressColors.textFaint;
 
   Widget _bar(double w, {double h = 4, Color c = _soft}) => Container(
         width: w,
@@ -26,10 +27,10 @@ class IdentityCardExample extends StatelessWidget {
         width: width * .28,
         height: width * .34,
         decoration: BoxDecoration(
-          color: const Color(0xFFD9D9D9),
+          color: ExpressColors.border,
           borderRadius: BorderRadius.circular(3),
         ),
-        child: Icon(Icons.person, size: width * .25, color: const Color(0xFF9A9A9A)),
+        child: Icon(Icons.person, size: width * .25, color: ExpressColors.textSoft),
       );
 
   Widget _finger() => Container(
@@ -97,9 +98,9 @@ class IdentityCardExample extends StatelessWidget {
       height: width * .72,
       padding: EdgeInsets.all(width * .05),
       decoration: BoxDecoration(
-        color: old ? const Color(0xFFF1E6CF) : const Color(0xFFE7EEF5),
+        color: old ? ExpressColors.blue : ExpressColors.tile,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: const Color(0xFFBDBDBD)),
+        border: Border.all(color: ExpressColors.textFaint),
       ),
       child: _body(),
     );
