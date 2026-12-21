@@ -519,7 +519,7 @@ void showExpressStateBanner(
                   vertical: 14,
                 ),
                 decoration: BoxDecoration(
-                  color: ExpressColors.text,
+                  color: ExpressColors.blue,
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: const [
                     BoxShadow(
@@ -9577,7 +9577,7 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
     // Width is defined by the independently centered header slot, not by
     // the online-status badge or the amount's number of digits.
     return Material(
-      color: ExpressColors.text.withValues(alpha: .98),
+      color: ExpressColors.blue,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(44),
         side: BorderSide(
@@ -16147,7 +16147,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                 height: 50,
                                 child: data == null
                                     ? Center(child: Material(
-                                        color: ExpressColors.text,
+                                        color: ExpressColors.blue,
                                         borderRadius:
                                             BorderRadius.circular(30),
                                         child: const Padding(
@@ -22064,7 +22064,7 @@ class _ReservedScheduledRideCard extends StatelessWidget {
               Row(
                 children: [
                   const CircleAvatar(
-                    backgroundColor: ExpressColors.text,
+                    backgroundColor: ExpressColors.blue,
                     child: Icon(Icons.verified_rounded, color: Colors.white),
                   ),
                   const SizedBox(width: 12),

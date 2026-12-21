@@ -184,7 +184,7 @@ class MarketClosedDim extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: ExpressColors.text,
+                    color: ExpressColors.textSoft,
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: const Text(

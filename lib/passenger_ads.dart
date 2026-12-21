@@ -539,7 +539,7 @@ class _AdFallback extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const ColoredBox(color: ExpressColors.text);
+    return const ColoredBox(color: ExpressColors.tile);
   }
 }
 

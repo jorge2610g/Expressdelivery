@@ -268,9 +268,9 @@ class _ExpressWebAppState extends State<ExpressWebApp> {
         colorScheme: ColorScheme.fromSeed(
           seedColor: ExpressColors.blue,
           brightness: Brightness.dark,
-          surface: ExpressColors.text,
+          surface: ExpressDarkColors.bg,
         ),
-        scaffoldBackgroundColor: ExpressColors.text,
+        scaffoldBackgroundColor: ExpressDarkColors.bg,
         pageTransitionsTheme: const PageTransitionsTheme(
           builders: {
             TargetPlatform.android: ExpressPageTransitionsBuilder(),
@@ -280,24 +280,24 @@ class _ExpressWebAppState extends State<ExpressWebApp> {
             TargetPlatform.linux: ExpressPageTransitionsBuilder(),
           },
         ),
-        canvasColor: ExpressColors.text,
-        cardColor: ExpressColors.text,
+        canvasColor: ExpressDarkColors.bg,
+        cardColor: ExpressDarkColors.card,
         appBarTheme: const AppBarTheme(
-          backgroundColor: ExpressColors.text,
+          backgroundColor: ExpressDarkColors.bg,
           foregroundColor: Colors.white,
-          surfaceTintColor: ExpressColors.text,
+          surfaceTintColor: ExpressDarkColors.bg,
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: ExpressColors.text,
+          fillColor: ExpressDarkColors.control,
           hintStyle: const TextStyle(color: ExpressColors.textFaint),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: ExpressColors.text),
+            borderSide: const BorderSide(color: ExpressDarkColors.control),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: ExpressColors.text),
+            borderSide: const BorderSide(color: ExpressDarkColors.control),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),

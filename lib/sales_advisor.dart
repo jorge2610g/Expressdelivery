@@ -270,7 +270,7 @@ class _SalesVerificationOverlayState extends State<SalesVerificationOverlay> {
               child: Material(
                 elevation: 10,
                 borderRadius: BorderRadius.circular(18),
-                color: ExpressColors.text,
+                color: ExpressColors.blue,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(18, 14, 8, 14),
                   child: Row(

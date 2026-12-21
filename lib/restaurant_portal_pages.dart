@@ -1171,7 +1171,7 @@ class _RestaurantCategoriesPageState extends State<RestaurantCategoriesPage> {
           width: double.infinity,
           padding: const EdgeInsets.all(5),
           decoration: BoxDecoration(
-              color: RUi.navy, borderRadius: BorderRadius.circular(26)),
+              color: ExpressColors.border, borderRadius: BorderRadius.circular(26)),
           child: Container(
             width: double.infinity,
             padding: const EdgeInsets.all(16),

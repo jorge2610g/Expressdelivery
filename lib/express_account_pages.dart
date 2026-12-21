@@ -1882,7 +1882,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                 Container(
                   padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
-                    color: ExpressColors.text,
+                    color: ExpressColors.blue,
                     borderRadius: BorderRadius.circular(26),
                   ),
                   child: Column(

@@ -533,9 +533,9 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
         ),
       );
 
-  static const _navy = ExpressColors.text;
-  static const _navyLine = ExpressColors.text;
-  static const _navyMuted = ExpressColors.textFaint;
+  static const _navy = ExpressColors.surface;
+  static const _navyLine = ExpressColors.border;
+  static const _navyMuted = ExpressColors.textSoft;
 
   /// Grupos del menú lateral.
   static const _groups = <(String, Set<RestaurantSection>)>[
@@ -610,7 +610,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
                           style: const TextStyle(
                               fontWeight: FontWeight.w700,
                               fontSize: 15,
-                              color: Colors.white)),
+                              color: ExpressColors.text)),
                       const SizedBox(height: 4),
                       Container(
                         padding: const EdgeInsets.symmetric(
@@ -647,7 +647,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
               child: Theme(
-                data: ThemeData.dark(),
+                data: Theme.of(context),
                 child: DropdownButtonFormField<String>(
                   initialValue: _merchantId,
                   isExpanded: true,
@@ -699,7 +699,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
             child: TextButton.icon(
               onPressed: () => showMerchantPasswordDialog(context),
               style: TextButton.styleFrom(
-                  foregroundColor: Colors.white70,
+                  foregroundColor: ExpressColors.textSoft,
                   minimumSize: const Size.fromHeight(44)),
               icon: const Icon(Icons.key_rounded),
               label: const Align(
@@ -732,7 +732,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
         borderRadius: BorderRadius.circular(ExpressRadii.control),
         child: InkWell(
           borderRadius: BorderRadius.circular(ExpressRadii.control),
-          hoverColor: Colors.white.withValues(alpha: .06),
+          hoverColor: ExpressColors.tile,
           onTap: () => _go(s),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -748,7 +748,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
                             selected ? FontWeight.w700 : FontWeight.w500,
                         color: selected
                             ? Colors.white
-                            : ExpressColors.tile)),
+                            : ExpressColors.text)),
               ),
               if (badge > 0)
                 Container(
@@ -759,7 +759,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
                       borderRadius: BorderRadius.circular(ExpressRadii.pill)),
                   child: Text('$badge',
                       style: const TextStyle(
-                          color: ExpressColors.text,
+                          color: Colors.white,
                           fontSize: 11,
                           fontWeight: FontWeight.w700)),
                 ),

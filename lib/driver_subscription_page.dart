@@ -801,7 +801,7 @@ class _CurrentSubscriptionCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: active ? ExpressColors.blue : ExpressColors.text,
+        color: active ? ExpressColors.blue : ExpressColors.textSoft,
         borderRadius: BorderRadius.circular(22),
         boxShadow: const [
           BoxShadow(

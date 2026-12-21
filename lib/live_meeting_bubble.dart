@@ -153,7 +153,7 @@ class _LiveMeetingOverlayState extends State<LiveMeetingOverlay>
                   width: double.infinity,
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: ExpressColors.text,
+                      backgroundColor: ExpressColors.blue,
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                     onPressed: () async {

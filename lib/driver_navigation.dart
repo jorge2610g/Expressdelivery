@@ -297,7 +297,7 @@ class DriverNavOverlay extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Material(
-              color: arrived ? ExpressColors.text : Colors.black,
+              color: ExpressColors.blue,
               elevation: 6,
               borderRadius: BorderRadius.circular(14),
               child: Padding(
@@ -342,7 +342,7 @@ class DriverNavOverlay extends StatelessWidget {
             if (controller.rerouting) ...[
               const SizedBox(height: 8),
               Material(
-                color: ExpressColors.text,
+                color: ExpressColors.blue,
                 borderRadius: BorderRadius.circular(10),
                 child: const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),

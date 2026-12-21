@@ -1667,7 +1667,7 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
               child: SafeArea(
                 bottom: false,
                 child: Material(
-                  color: ExpressColors.text,
+                  color: ExpressColors.blue,
                   borderRadius: BorderRadius.circular(14),
                   child: Padding(
                     padding: const EdgeInsets.all(12),

@@ -40,7 +40,7 @@ class ExpressOfflineBanner extends StatelessWidget {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: ExpressColors.text,
+                      color: ExpressColors.blue,
                       borderRadius: BorderRadius.circular(16),
                     ),
                     child: Text(

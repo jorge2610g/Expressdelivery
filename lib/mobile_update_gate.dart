@@ -112,7 +112,7 @@ class _AndroidReleaseUpdateGateState extends State<AndroidReleaseUpdateGate> {
         margin: const EdgeInsets.all(16),
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: ExpressColors.text,
+          color: ExpressColors.blue,
           borderRadius: BorderRadius.circular(22),
           boxShadow: const [
             BoxShadow(

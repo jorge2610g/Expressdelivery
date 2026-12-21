@@ -9396,7 +9396,7 @@ class _TinyTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
       decoration: BoxDecoration(
-        color: highlighted ? ExpressColors.text : _dSurface(context),
+        color: highlighted ? ExpressColors.blue : _dSurface(context),
         borderRadius: BorderRadius.circular(99),
       ),
       child: Text(

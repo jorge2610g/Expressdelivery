@@ -591,7 +591,7 @@ class _MarketQrPaidPageState extends State<MarketQrPaidPage> {
                 const Spacer(),
                 const CircleAvatar(
                   radius: 44,
-                  backgroundColor: ExpressColors.text,
+                  backgroundColor: ExpressColors.ok,
                   child: Icon(Icons.check_rounded, size: 56, color: Colors.white),
                 ),
                 const SizedBox(height: 20),

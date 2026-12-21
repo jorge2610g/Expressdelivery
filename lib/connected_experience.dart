@@ -3553,7 +3553,7 @@ class _DriverEarningsState extends State<_DriverEarnings> {
                 Container(
                   padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
-                    color: _blueDark,
+                    color: ExpressColors.blue,
                     borderRadius: BorderRadius.circular(24),
                   ),
                   child: Column(
