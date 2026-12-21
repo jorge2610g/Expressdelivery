@@ -588,7 +588,7 @@ En la app: `_DeliveryCategoryPageV2` y `_MerchantListSection` (`lib/express_deli
 
 De arriba hacia abajo:
 
-1. Flecha «Volver» al Inicio y título «Restaurante» o «Súper».
+1. Flecha «Volver» al Inicio y título «Restaurante» o «Súper». A la derecha, el botón de carrito con su contador, siempre a la vista (igual que hoy en la app). Con productos en el carrito aparece además la barra flotante «Ver carrito · N · total» encima del menú inferior, que es nueva (capturas `16b-restaurante-carrito`, `16c-super-carrito`).
 2. Buscador «Buscar en …», con resultados de locales y productos.
 3. Banners y categorías con foto del servicio, configurados en el panel. Sin foto, la inicial. Si no hay nada configurado, el buscador, los banners y las categorías no se muestran, igual que hoy.
 4. Filtros: Ordenar (Recomendados, Mejor calificados, Más rápido, Menor costo de envío), Descuentos, Express Plus y Tiempo (Cualquier tiempo, 20, 30, 45 y 60 min).

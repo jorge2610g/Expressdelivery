@@ -50,6 +50,10 @@ def pill(icon, text, hi=False):
 OFF = lambda i: IF(i + '.off', f'<span style="padding:2px 6px;border-radius:7px;background:#FEF2F2;color:#D92D20;font-size:11px;font-weight:900">{{{{{i}.off}}}}</span>')
 OLD = lambda i, s=12: IF(i + '.old', f'<span style="font-size:{s}px;color:#4B5563;text-decoration:line-through">{{{{{i}.old}}}}</span>')
 
+# ---- Carrito en la portada: botón arriba y barra flotante sobre el menú inferior ----
+CART_TOP = round_btn('oGoCart','shopping_bag','Carrito',True)
+CART_FLOAT = IF('oHasCart','<div style="position:absolute;left:16px;right:16px;bottom:100px;z-index:4">' + BT('oGoCart', MAIN + 'box-shadow:0 6px 18px rgba(0,0,0,0.25);', I('shopping_bag',20,'#FFFFFF') + 'Ver carrito · {{oCount}} · {{oSub}}') + '</div>')
+
 # ---- Menú del restaurante ----
 SHOP_R = IF('oIsMenu', f'''<div style="{PAGE}"><div class="nosb" style="flex:1;overflow-y:auto;padding-bottom:24px">
 <div style="position:relative">{cover(200)}<div style="position:absolute;left:16px;right:16px;top:14px;display:flex;justify-content:space-between">{round_btn('oShopBack','arrow_back','Volver')}{round_btn('oGoCart','shopping_bag','Carrito',True)}</div></div>
@@ -181,7 +185,7 @@ TRACK = (IF('otLive', f'''<div style="position:absolute;inset:0;font-family:Robo
  + IF('otEnd', f'''<div style="{PAGE}">{TBAR}<div class="nosb" style="flex:1;overflow-y:auto;padding:10px 14px 22px;display:flex;flex-direction:column"><div style="{CARD}border-radius:24px;padding:14px;flex:none">{HEADC}{STRIP}<p style="margin:12px 0 0;font-size:12px;font-weight:600;color:#4B5563">{{{{otText}}}}</p></div>{IF('otCanRate', f'<div style="margin-top:10px;flex:none">{BT("orOpen",MAIN,I("star",20,"#FFFFFF")+"Calificar pedido")}</div>')}{INFO}</div></div>'''))
 CODE = dialog('otCodeOpen','Código de entrega','<span style="text-align:center;font-size:14px;line-height:1.4;color:#4B5563">Entrégalo únicamente al repartidor cuando recibas el pedido.</span><span style="text-align:center;font-size:34px;font-weight:900;letter-spacing:6px">4826</span>',OK('otCodeNo','Listo'))
 RATE = dialog('orIs','Califica tu pedido',f'<label style="font-size:12px;font-weight:700;color:#4B5563;display:flex;flex-direction:column;gap:5px">¿Qué quieres calificar?<select onChange="{{{{orWhat}}}}" style="{FIELD}font-family:inherit"><option value="">El comercio en general</option>{FOR("otLines","l","<option>{{l.name}}</option>")}</select></label><span style="display:flex;justify-content:center">' + FOR('orStars','s',BT('s.pick','width:44px;height:44px;border:none;background:transparent;padding:0','<span class="mi" style="font-size:32px;color:#F59E0B">{{s.icon}}</span>','aria-label="{{s.name}}"'),5) + f'</span><textarea rows="3" placeholder="{{{{orHint}}}}" aria-label="{{{{orHint}}}}" style="{FIELD}height:84px;padding:12px;resize:none;font-family:inherit"></textarea>',TX('orNo','Cancelar')+OK('orYes','Enviar'))
-TOAST = IF('oToast','<div role="status" style="position:absolute;left:14px;right:14px;bottom:92px;padding:13px 16px;border-radius:14px;background:#111827;color:#FFFFFF;font-family:Roboto,sans-serif;font-size:14px;z-index:12">{{oToast}}</div>')
+TOAST = IF('oToast','<div role="status" style="{{oToastSt}}">{{oToast}}</div>')
 
 HTML = '\n'.join((SHOP_R, SHOP_M, CART, CHECK, QRP, QROK, QRNO, TRACK, PROD, SHEETS, BILL, CODE, RATE, TOAST))
 
@@ -262,7 +266,8 @@ JS = r'''
     const op = st.oPr ? oP(st.oPr) : null, opM = st.opM || [], opN = st.opN || 1;
     const opU = op ? oUnit({ id: op.id, mods: opM }) : 0;
     Object.assign(v, {
-      oCount, oHasCart: oCount > 0, oNoCart: !oCount, oSub: om(oSum(oCart)), oCountTxt: oCount + (oCount === 1 ? ' producto' : ' productos'), oToast: st.oToast || '',
+      oCount, oHasCart: oCount > 0, oNoCart: !oCount, oSub: om(oSum(oCart)), oCountTxt: oCount + (oCount === 1 ? ' producto' : ' productos'), oToast: st.oToast || '', oMkPad: 'padding: 12px 16px ' + (oCount ? 180 : 112) + 'px',
+      oToastSt: 'position: absolute; left: 14px; right: 14px; bottom: ' + (oScr === 'market' && !op ? 164 : 92) + 'px; padding: 13px 16px; border-radius: 14px; background: #111827; color: #FFFFFF; font-family: Roboto, sans-serif; font-size: 14px; z-index: 12',
       oShop: { name: oShopN, ini: oShopN[0], desc: oD[0], rating: oM[2], eta: oM[3].join('-') + ' min', fee: om(oFee), plus: oM[6], food: !oSup, sup: oSup }, oCity: oTr ? 'Trinidad' : 'Iquique',
       oIsMenu: oScr === 'shop' && !oSup, oIsStore: oScr === 'shop' && oSup, oIsCart: oScr === 'cart', oIsCheck: oScr === 'checkout', oIsQr: oScr === 'oqr', oIsQrOk: oScr === 'oqrok', oIsQrNo: oScr === 'oqrno',
       oShopBack: () => set(oQn || oVw ? { oQ: '', oVw: '' } : { screen: 'market', mkSvc: oM[0] }), oGoCart: () => oCount ? set({ screen: 'cart', oShop: oP(oCart[0].id).shop, oFrom: oScr, oToast: '' }) : null,
