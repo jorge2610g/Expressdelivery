@@ -8,7 +8,7 @@ void main() {
 
   test('Mis direcciones permite elegir una dirección como destino', () {
     expect(page, contains('final bool selectable;'));
-    expect(page, contains('onTap: widget.selectable ? () => choose(row) : null'));
+    expect(page, contains('onTap: has\n                      ? (_canGo ? () => choose(row) : null)'));
     expect(page, contains('Navigator.pop(context, row)'));
     // Una dirección sin coordenadas avisa en vez de fallar en silencio.
     expect(page, contains('no tiene ubicación en el mapa'));

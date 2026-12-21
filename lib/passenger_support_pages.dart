@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-import 'avisos_page.dart' show avisoButtons, avisoDate, avisoExpiryNote, openAvisoLink;
+import 'avisos_page.dart'
+    show avisoButtons, avisoDate, avisoExpiryNote, openAvisoLink;
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'design/passenger_palette.dart';
@@ -98,9 +99,7 @@ Widget _mainButton(
   child: FilledButton.icon(
     onPressed: onPressed,
     icon: Icon(icon, size: 20),
-    label: Flexible(
-      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-    ),
+    label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
     style: FilledButton.styleFrom(
       minimumSize: const Size.fromHeight(52),
       backgroundColor: _P.blue,
@@ -122,9 +121,7 @@ Widget _lineButton(
   child: OutlinedButton.icon(
     onPressed: onPressed,
     icon: Icon(icon, size: 20),
-    label: Flexible(
-      child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-    ),
+    label: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
     style: OutlinedButton.styleFrom(
       minimumSize: const Size.fromHeight(48),
       foregroundColor: _P.accent(context),
@@ -217,45 +214,45 @@ Widget _pillAction(
   child: Text(label),
 );
 
-Widget _fieldBox(BuildContext context, {required Widget child, double? height}) =>
-    Container(
-      height: height,
-      padding: const EdgeInsets.symmetric(horizontal: 12),
-      decoration: BoxDecoration(
-        color: _P.surface(context),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _P.fieldLine),
-      ),
-      child: child,
-    );
-
-Widget _errorView(
-  BuildContext context,
-  String message,
-  VoidCallback onRetry,
-) => Center(
-  child: SingleChildScrollView(
-    padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.error_outline, size: 44, color: _P.text(context)),
-        const SizedBox(height: 12),
-        Text(
-          message,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontSize: 15,
-            fontWeight: FontWeight.w800,
-            color: _P.text(context),
-          ),
-        ),
-        const SizedBox(height: 12),
-        _pillAction('Reintentar', onRetry),
-      ],
-    ),
+Widget _fieldBox(
+  BuildContext context, {
+  required Widget child,
+  double? height,
+}) => Container(
+  height: height,
+  padding: const EdgeInsets.symmetric(horizontal: 12),
+  decoration: BoxDecoration(
+    color: _P.surface(context),
+    borderRadius: BorderRadius.circular(14),
+    border: Border.all(color: _P.fieldLine),
   ),
+  child: child,
 );
+
+Widget _errorView(BuildContext context, String message, VoidCallback onRetry) =>
+    Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(24, 24, 24, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.error_outline, size: 44, color: _P.text(context)),
+            const SizedBox(height: 12),
+            Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: _P.text(context),
+              ),
+            ),
+            const SizedBox(height: 12),
+            _pillAction('Reintentar', onRetry),
+          ],
+        ),
+      ),
+    );
 
 // ---------------------------------------------------------------------------
 // Avisos
@@ -356,13 +353,15 @@ class PassengerAvisosPage extends StatefulWidget {
 }
 
 class _PassengerAvisosPageState extends State<PassengerAvisosPage> {
-  late Future<List<Map<String, dynamic>>> _future =
-      widget.service.myAnnouncements();
+  late Future<List<Map<String, dynamic>>> _future = widget.service
+      .myAnnouncements();
   String _filter = 'all';
   bool _openedRequested = false;
 
   void _reload() {
-    setState(() => _future = widget.service.myAnnouncements());
+    setState(() {
+      _future = widget.service.myAnnouncements();
+    });
   }
 
   Future<void> _open(Map<String, dynamic> aviso) async {
@@ -924,10 +923,7 @@ class _PassengerAvisoPageState extends State<PassengerAvisoPage> {
                   Expanded(
                     child: Text(
                       expiry,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: _P.muted(context),
-                      ),
+                      style: TextStyle(fontSize: 12, color: _P.muted(context)),
                     ),
                   ),
                 ],
@@ -1219,7 +1215,8 @@ class _PassengerSupportPageState extends State<PassengerSupportPage> {
                     children: [
                       _rowButton(
                         first: i == 0,
-                        onTap: () => setState(() => _open = _open == i ? -1 : i),
+                        onTap: () =>
+                            setState(() => _open = _open == i ? -1 : i),
                         child: Row(
                           children: [
                             Expanded(
@@ -1482,10 +1479,7 @@ class _PassengerSupportChatPageState extends State<PassengerSupportChatPage> {
                         minLines: 1,
                         maxLines: 4,
                         textInputAction: TextInputAction.send,
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: _P.text(context),
-                        ),
+                        style: TextStyle(fontSize: 14, color: _P.text(context)),
                         decoration: InputDecoration(
                           hintText: 'Escribe a soporte...',
                           counterText: '',
@@ -2163,11 +2157,12 @@ class PassengerContactsPage extends StatefulWidget {
 }
 
 class _PassengerContactsPageState extends State<PassengerContactsPage> {
-  late Future<List<Map<String, dynamic>>> _future =
-      widget.service.trustedContacts();
+  late Future<List<Map<String, dynamic>>> _future = widget.service
+      .trustedContacts();
 
-  void _reload() =>
-      setState(() => _future = widget.service.trustedContacts());
+  void _reload() => setState(() {
+    _future = widget.service.trustedContacts();
+  });
 
   Future<void> _add() async {
     // El contacto suele estar en el mismo país que el usuario.
@@ -2502,9 +2497,7 @@ class _PassengerPrivacyPageState extends State<PassengerPrivacyPage> {
     try {
       await widget.service.deleteMyAccount();
       try {
-        await Supabase.instance.client.auth.signOut(
-          scope: SignOutScope.local,
-        );
+        await Supabase.instance.client.auth.signOut(scope: SignOutScope.local);
       } catch (_) {}
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -2515,9 +2508,9 @@ class _PassengerPrivacyPageState extends State<PassengerPrivacyPage> {
       Navigator.of(context).popUntil((route) => route.isFirst);
     } on AuthException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message)),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(e.message)));
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -2534,7 +2527,11 @@ class _PassengerPrivacyPageState extends State<PassengerPrivacyPage> {
 
   @override
   Widget build(BuildContext context) {
-    final body = TextStyle(fontSize: 14, height: 1.45, color: _P.muted(context));
+    final body = TextStyle(
+      fontSize: 14,
+      height: 1.45,
+      color: _P.muted(context),
+    );
     final title = TextStyle(
       fontSize: 17,
       fontWeight: FontWeight.w900,
@@ -2607,12 +2604,10 @@ class _PassengerPrivacyPageState extends State<PassengerPrivacyPage> {
                             ),
                           )
                         : const Icon(Icons.delete_forever, size: 20),
-                    label: Flexible(
-                      child: Text(
-                        _deleting ? 'Eliminando…' : 'Eliminar mi cuenta',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
+                    label: Text(
+                      _deleting ? 'Eliminando…' : 'Eliminar mi cuenta',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                     ),
                     style: FilledButton.styleFrom(
                       minimumSize: const Size.fromHeight(50),
