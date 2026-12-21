@@ -64,6 +64,14 @@ void main() {
     expect(start, isNot(contains('res.text()),')));
   });
 
+  test('start acepta document_country solo de la lista permitida', () {
+    expect(start, contains('document_country'));
+    expect(start, contains("['BO', 'CL', 'PE', 'AR']"));
+    expect(start, contains("error: 'invalid_country'"));
+    expect(start, contains('pickCountry'));
+    expect(start, contains('requestedCountry ? { data: null }'));
+  });
+
   test('webhook exige token en tiempo constante y re-consulta la evaluacion', () {
     expect(webhook, contains('SOCURE_WEBHOOK_TOKEN'));
     expect(webhook, contains('timingSafeEqual(bearer, expected)'));

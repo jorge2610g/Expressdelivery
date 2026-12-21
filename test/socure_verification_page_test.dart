@@ -20,6 +20,14 @@ void main() {
     expect(page, contains('Ya terminé, revisar resultado'));
   });
 
+  test('la página deja elegir el país del carnet y lo envía', () {
+    expect(page, contains("'document_country': _country"));
+    expect(page, contains('País de tu carnet'));
+    expect(page, contains('Bolivia'));
+    expect(page, contains("_country = 'BO'"));
+    expect(page, contains('Elige un país válido.'));
+  });
+
   test('muestra los textos de cada estado y de error', () {
     for (final t in [
       'Identidad verificada',

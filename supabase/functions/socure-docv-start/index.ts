@@ -36,6 +36,15 @@ export function isAllowedRedirect(raw: unknown): boolean {
   }
 }
 
+// Países permitidos para el carnet. Si el usuario elige uno válido manda sobre la zona.
+export const ALLOWED_DOCUMENT_COUNTRIES = ['BO', 'CL', 'PE', 'AR'];
+
+export function pickCountry(requested: unknown, zoneCountry: string | undefined): string | undefined {
+  if (requested === undefined || requested === null || requested === '') return zoneCountry;
+  const code = String(requested).toUpperCase();
+  return ALLOWED_DOCUMENT_COUNTRIES.includes(code) ? code : zoneCountry;
+}
+
 function toE164(raw: unknown): string | undefined {
   const digits = String(raw ?? '').replace(/[\s().-]/g, '').replace(/^\+/, '');
   return /^[1-9][0-9]{7,14}$/.test(digits) ? `+${digits}` : undefined;
@@ -75,7 +84,7 @@ Deno.serve(async (request) => {
   const userId = authUser?.id;
   if (!userId) return json({ ok: false, error: 'unauthorized' }, 401);
 
-  let body: { redirect_url?: string } = {};
+  let body: { redirect_url?: string; document_country?: string } = {};
   try { body = await request.json(); } catch { body = {}; }
   let redirectUrl = DEFAULT_REDIRECT;
   if (body.redirect_url !== undefined && body.redirect_url !== null && body.redirect_url !== '') {
@@ -83,6 +92,15 @@ Deno.serve(async (request) => {
       return json({ ok: false, error: 'invalid_redirect' }, 400);
     }
     redirectUrl = String(body.redirect_url);
+  }
+
+  let requestedCountry: string | undefined;
+  if (body.document_country !== undefined && body.document_country !== null && body.document_country !== '') {
+    const code = String(body.document_country).toUpperCase();
+    if (!ALLOWED_DOCUMENT_COUNTRIES.includes(code)) {
+      return json({ ok: false, error: 'invalid_country' }, 400);
+    }
+    requestedCountry = code;
   }
 
   const admin = createClient(url, service);
@@ -93,8 +111,9 @@ Deno.serve(async (request) => {
   });
   if (enabled !== true) return json({ ok: false, error: 'feature_off' }, 403);
 
-  // Idempotencia: una verificación pendiente reciente se devuelve tal cual.
-  const { data: pending } = await admin
+  // Idempotencia: una verificación pendiente reciente se devuelve tal cual
+  // (salvo que el usuario haya elegido un país del carnet: entonces se crea una nueva).
+  const { data: pending } = requestedCountry ? { data: null } : await admin
     .from('socure_docv_checks')
     .select('eval_id, capture_url, created_at')
     .eq('user_id', userId)
@@ -136,6 +155,7 @@ Deno.serve(async (request) => {
       .maybeSingle();
     country = zone?.country_code ? String(zone.country_code).toUpperCase() : undefined;
   }
+  country = pickCountry(requestedCountry, country);
 
   const parts = String(profile?.full_name ?? '').trim().split(/\s+/).filter(Boolean);
   const givenName = parts.length > 1 ? parts.slice(0, Math.ceil(parts.length / 2)).join(' ') : parts[0];
