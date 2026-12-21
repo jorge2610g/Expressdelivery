@@ -91,8 +91,8 @@ PRIV = IF('spPriv', f'''<div style="{PAGE}">{bar('spBack','Privacidad y datos')}
   + dialog('spD2','Confirmación final',f'<span style="font-size:14px;color:#4B5563;line-height:1.45">Escribe ELIMINAR para confirmar que deseas borrar tu cuenta.</span><input value="{{{{spDTxt}}}}" onInput="{{{{spDT}}}}" onChange="{{{{spDT}}}}" placeholder="Escribe ELIMINAR" aria-label="Escribe ELIMINAR" style="{FIELD}height:50px;font-family:inherit">',TX('spDNo','Cancelar') + BT('spDYes', OKB + ';background:#D92D20','Eliminar definitivamente')))
 
 # ---- Solo maqueta: notificaciones del teléfono y a dónde lleva cada una ----
-PUSH = IF('spPush', f'<div style="{PAGE};background:#0B3E91"><div class="nosb" style="flex:1;min-height:0;overflow-y:auto;padding:24px 14px;display:flex;flex-direction:column;gap:10px"><span style="font-size:20px;font-weight:900;color:#FFFFFF">Notificaciones del teléfono</span><span style="font-size:13px;color:#DCE6FA;line-height:1.4">Toca una para ver a dónde lleva. Esta pantalla es solo de la maqueta.</span>'
-  + FOR('spPs','n','<span style="font-size:12px;font-weight:800;color:#DCE6FA;margin-top:6px">{{n.when}}</span>' + BT('n.go', 'width:100%;box-sizing:border-box;border:none;border-radius:18px;background:#FFFFFF;padding:12px 14px;display:flex;align-items:center;gap:12px;text-align:left;color:#111827', f'<span style="width:38px;height:38px;flex:none;border-radius:10px;background:{B};color:#FFFFFF;font-size:19px;font-weight:900;display:flex;align-items:center;justify-content:center">E</span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;font-weight:800">{{{{n.t}}}}</span><span style="font-size:12.5px;color:#4B5563">{{{{n.b}}}}</span></span>','aria-label="{{n.aria}}"'),6) + '</div></div>')
+PUSH = IF('spPush', f'<div style="{PAGE};background:#0B3E91"><div class="nosb" style="flex:1;min-height:0;overflow-y:auto;padding:18px 14px;display:flex;flex-direction:column;gap:6px"><span style="font-size:20px;font-weight:900;color:#FFFFFF">Notificaciones del teléfono</span><span style="font-size:13px;color:#DCE6FA;line-height:1.4">Toca una para ver a dónde lleva. Esta pantalla es solo de la maqueta.</span>'
+  + FOR('spPs','n','<span style="font-size:12px;font-weight:800;color:#DCE6FA;margin-top:4px">{{n.when}}</span>' + BT('n.go', 'width:100%;box-sizing:border-box;border:none;border-radius:18px;background:#FFFFFF;padding:8px 12px;display:flex;align-items:center;gap:12px;text-align:left;color:#111827', f'<span style="width:38px;height:38px;flex:none;border-radius:10px;background:{B};color:#FFFFFF;font-size:19px;font-weight:900;display:flex;align-items:center;justify-content:center">E</span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;font-weight:800">{{{{n.t}}}}</span><span style="font-size:12.5px;color:#4B5563">{{{{n.b}}}}</span></span>','aria-label="{{n.aria}}"'),6) + '</div></div>')
 
 HTML = '\n'.join((PUSH, AVISOS, AVISO, HELP, CHAT, RATES, RDLG, CONT, PRIV))
 STEPS = [('homerate','Inicio con un viaje sin calificar'),('push','Tocar una notificación del teléfono'),('avisos','Avisos'),('aviso','Aviso abierto'),('soporte','Ayuda y soporte'),('chat','Chat con soporte'),('ratings','Calificaciones'),('contacts','Contactos de confianza'),('privacy','Privacidad y datos')]
@@ -179,11 +179,16 @@ JS = r'''
     });
     // Las notificaciones de viajes y pedidos no se guardan en Avisos: solo llevan a su pantalla.
     v.spPush = st.screen === 'push';
+    // Terminado (completado, entregado o cancelado): ese mismo viaje o pedido en Historial, por su ID.
+    const spH = (ty, sv) => { const h = HIST.find((x) => x.g !== 'p' && ty.includes(x.ty) && x.st === sv); return () => set(h.ride ? { ...jumps.history, hId: h.id } : { ...jumps.history, ...oHist(h) }); };
     v.spPs = [
       ['Viaje activo', 'Tu conductor llegó', 'Lleva al viaje en curso', () => set(jumps.arrived)],
-      ['El viaje ya terminó', 'Tu conductor llegó', 'Lleva a Inicio', () => set(jumps.home)],
+      ['El viaje ya no está activo', 'Tu conductor llegó', 'Lleva a Inicio', () => set(jumps.home)],
+      ['Viaje terminado', 'Viaje completado', 'Lleva a ese viaje en Historial', spH(['moto', 'auto'], '')],
+      ['Viaje cancelado', 'Viaje cancelado', 'Lleva a ese viaje en Historial', spH(['moto', 'auto'], 'Cancelado')],
       ['Pedido activo', 'Tu pedido está en camino', 'Lleva al seguimiento del pedido', () => set({ ...jumps.o_way, oFrom: '' })],
-      ['Pedido entregado', 'Pedido entregado', 'Lleva al pedido entregado', () => set({ ...jumps.o_done, oFrom: '' })],
+      ['Pedido terminado', 'Pedido entregado', 'Lleva a ese pedido en Historial', spH(['restaurants'], '')],
+      ['Pedido cancelado', 'Pedido cancelado', 'Lleva a ese pedido en Historial', spH(['restaurants'], 'Cancelado')],
       ['Enviada por Express', 'Promoción de ejemplo', 'Abre la promoción en Avisos', () => set({ screen: 'aviso', spId: 'a4', spFrom: {} })],
     ].map(([when, t, b, go]) => ({ when, t, b, go, aria: when + ': ' + t }));
     const spZ = { plan: false, sched: false, hId: null, spFrom: {}, srId: '', oToast: '', spFOpen: false, spKO: false, spD: 0, spL: 0 };
