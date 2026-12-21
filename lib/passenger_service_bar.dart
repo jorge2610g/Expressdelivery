@@ -21,7 +21,7 @@ const Map<String, String> passengerServiceBarLabels = {
 };
 
 const Map<String, IconData> passengerServiceBarIcons = {
-  'ride': Icons.emoji_people_rounded,
+  'ride': Icons.directions_car_rounded,
   'restaurants': Icons.restaurant_rounded,
   'delivery': Icons.inventory_2_rounded,
   'markets': Icons.local_grocery_store_rounded,

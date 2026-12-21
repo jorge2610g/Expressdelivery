@@ -1,5 +1,4 @@
 import 'design/express_tokens.dart';
-import 'design/express_components.dart';
 import 'passenger_schedule_sheet.dart';
 import 'coupon_payment_policy.dart';
 import 'tracked_market_order.dart';
@@ -4071,36 +4070,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
   }
 
-  /// Reloj del Inicio de Viajes: elige «Ahora / Programar» y abre el buscador
-  /// de destino con esa hora ya marcada (`scheduledFor`).
-  Future<void> _scheduleFromHome() async {
-    if (locating) return;
-    final choice = await showPassengerScheduleSheet(
-      context,
-      current: scheduledFor,
-    );
-    if (choice == null || !mounted) return;
-    final selected = choice.when;
-    if (selected != null && !scheduleLeadIsValid(selected, DateTime.now())) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Programa el viaje con al menos 15 minutos de anticipación.'),
-        ),
-      );
-      return;
-    }
-    final previous = scheduledFor;
-    setState(() => scheduledFor = selected);
-    unawaited(_refreshScheduledFixedPrice());
-    await _pickDestination();
-    // Si cerró el buscador sin elegir destino, no queda una hora programada
-    // «escondida»: se restaura el valor anterior.
-    if (mounted && destination == null && scheduledFor == selected) {
-      setState(() => scheduledFor = previous);
-      unawaited(_refreshScheduledFixedPrice());
-    }
-  }
-
   Future<void> _pickDestination() async {
     // Mientras se carga la ubicación no se abre el selector: evita una pantalla
     // vacía porque el origen todavía no existe.
@@ -7760,10 +7729,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 !effectivePassengerFlowMinimized &&
                 !(compactSearching || submittingRide) &&
                 !passengerFlowActive;
-        // Nuevo Inicio de Viajes: vista que se desplaza y tapa el mapa (que
-        // sigue montado debajo). Envíos conserva la hoja de siempre.
-        final newRideHome = homeTopBanner && serviceType == 'ride';
-        if (newRideHome) _ensurePickupGpsAddress();
         if (homeTopBanner != _homeTopBannerActive) {
           _homeTopBannerActive = homeTopBanner;
           if (!homeTopBanner) {
@@ -7956,28 +7921,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                       destination != null &&
                       routeConfirmed))
                 if (!initialLoading && data != null && destination == null)
-                  newRideHome
-                  ? _RideHomeView(
-                      data: data,
-                      zoneId: activeZone?['id']?.toString(),
-                      position: current,
-                      address: _pickupFromGps ? _pickupGpsAddress : null,
-                      accountAction: widget.topRightAction,
-                      showSchedule:
-                          runtimeSettings['scheduled_rides_enabled'] != false,
-                      scheduledFor: scheduledFor,
-                      onClearSchedule: () {
-                        setState(() => scheduledFor = null);
-                        unawaited(_refreshScheduledFixedPrice());
-                      },
-                      onRatePending: _ratePending,
-                      onAddress: _pickPickup,
-                      onDestination: _pickDestination,
-                      onSchedule: _scheduleFromHome,
-                      onSaved: _applySavedPlace,
-                      onSavedPlaces: _openSavedPlaces,
-                    )
-                  : PassengerContentSheet(
+                  PassengerContentSheet(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -8024,6 +7968,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                                 position: current,
                                 margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
                               ),
+                              // Solo en Viajes; se evalúa en cada build porque
+                              // el modo cambia sin recrear el State.
+                              if (serviceType == 'ride')
+                                const Padding(
+                                  padding: EdgeInsets.fromLTRB(14, 0, 14, 8),
+                                  child: _LoyaltyHomeBar(floating: true),
+                                ),
                               _buildPassengerBottomPanel(null, data),
                             ],
                           ),
@@ -8224,7 +8175,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
               // Place the small map controls LAST in the Stack so the
               // full-screen, transparent quote scroller cannot intercept
               // taps on Volver or the GPS button in Taxi / Envíos.
-              if (homeTopBanner && !newRideHome)
+              if (homeTopBanner)
                 Positioned(
                   top: 0,
                   left: 14,
@@ -8269,7 +8220,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     ),
                   ),
                 ),
-              if (homeTopBanner && !newRideHome && widget.topRightAction != null)
+              if (homeTopBanner && widget.topRightAction != null)
                 Positioned(
                   top: _homeHasBanner
                       ? _homeBannerBottom + 4
@@ -8277,7 +8228,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                   right: 14,
                   child: widget.topRightAction!,
                 ),
-              if (homeTopBanner && !newRideHome && !_homeHasBanner)
+              if (homeTopBanner && !_homeHasBanner)
                 Positioned(
                   top: 0,
                   left: 14,
@@ -8921,14 +8872,68 @@ class _PassengerBottomPanel extends StatelessWidget {
               ),
             ),
           ] else if (!routeConfirmed) ...[
-            // La ruta se confirma sola (_fitRouteAndConfirm): mientras se
-            // calcula se ve el esqueleto de la lista de servicios, sin títulos
-            // ni botón intermedios.
-            for (var i = 0; i < 3; i++)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 6),
-                child: _RideShimmer(height: 62, radius: 16),
+            Center(
+              child: Text(
+              'Confirma tu ruta',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                color: _riderText(context),
               ),
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              'Revisa los dos puntos antes de continuar. Puedes tocar cualquiera para cambiarlo.',
+              style: TextStyle(
+                color: _riderMuted(context),
+                fontSize: 11,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 12),
+            _CompactRoutePoints(
+              pickup: pickup,
+              pickupFromGps: pickupFromGps,
+              pickupGpsAddress: pickupGpsAddress,
+              destination: destination!,
+              onPickup: onPickup,
+              onDestination: onDestination,
+            ),
+            if (routeDistanceKm != null &&
+                routeDurationMinutes != null) ...[
+              const SizedBox(height: 10),
+              _RouteSummary(
+                distanceKm: routeDistanceKm!,
+                durationMinutes: routeDurationMinutes!,
+                fare: fare,
+                currencyCode: currencyCode,
+                routing: routing,
+                quoting: false,
+                showFare: false,
+              ),
+            ],
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 52,
+              child: FilledButton.icon(
+                onPressed: routing ? null : onConfirmRoute,
+                icon: routing
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.check_circle_outline_rounded),
+                label: const Text('Confirmar ruta y continuar'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: expressBlue,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+              ),
+            ),
           ],
         ],
       ],
@@ -17899,6 +17904,7 @@ class _RouteSummary extends StatelessWidget {
   final String currencyCode;
   final bool routing;
   final bool quoting;
+  final bool showFare;
   final bool fareReady;
 
   const _RouteSummary({
@@ -17908,6 +17914,7 @@ class _RouteSummary extends StatelessWidget {
     required this.currencyCode,
     required this.routing,
     required this.quoting,
+    this.showFare = true,
     this.fareReady = true,
   });
 
@@ -17943,14 +17950,15 @@ class _RouteSummary extends StatelessWidget {
                   icon: Icons.schedule_rounded,
                   text: durationMinutes.toString() + ' min',
                 ),
-                _RouteMetric(
-                  icon: Icons.payments_outlined,
-                  text: quoting
-                      ? 'Calculando tarifa…'
-                      : fareReady
-                          ? 'Sugerido ' + _rideMoney(fare, currencyCode)
-                          : 'Tarifa pendiente',
-                ),
+                if (showFare)
+                  _RouteMetric(
+                    icon: Icons.payments_outlined,
+                    text: quoting
+                        ? 'Calculando tarifa…'
+                        : fareReady
+                            ? 'Sugerido ' + _rideMoney(fare, currencyCode)
+                            : 'Tarifa pendiente',
+                  ),
               ],
             ),
           ),
@@ -18342,14 +18350,14 @@ class _HomeFoldHandle extends StatelessWidget {
 }
 
 class _LoyaltyHomeBar extends StatefulWidget {
-  const _LoyaltyHomeBar();
+  /// `floating`: va sobre el mapa, con fondo translúcido en vez de tarjeta sólida.
+  final bool floating;
+  const _LoyaltyHomeBar({this.floating = false});
 
   @override
   State<_LoyaltyHomeBar> createState() => _LoyaltyHomeBarState();
 }
 
-/// Tarjeta del Inicio de Viajes: «Te faltan N viajes para tu viaje gratis».
-/// Se oculta sola si no hay promoción de fidelidad activa o no se puede leer.
 class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
   Map<String, dynamic>? item;
 
@@ -18381,554 +18389,93 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
     final remaining = (row['remaining'] as num?)?.toInt() ?? threshold;
     final available = row['coupon_available'] == true;
     final value = threshold <= 0 ? 0.0 : (done / threshold).clamp(0.0, 1.0);
-    final dark = _riderHomeDark(context);
-    final accent = dark ? ExpressDarkColors.blue : ExpressColors.blue;
+    final accent = available ? ExpressColors.ok : expressBlue;
     final title = available
-        ? 'Tu viaje gratis está listo'
+        ? '¡Tienes un viaje gratis!'
         : 'Te faltan $remaining ${remaining == 1 ? 'viaje' : 'viajes'} para tu viaje gratis';
-    return Material(
-      color: dark ? ExpressDarkColors.blueTint : ExpressColors.blueTint,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const BenefitsPage()),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.card_giftcard_rounded, color: accent, size: 28),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        color: accent,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        height: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(99),
-                      child: LinearProgressIndicator(
-                        value: available ? 1.0 : value,
-                        minHeight: 6,
-                        backgroundColor: dark
-                            ? ExpressDarkColors.control
-                            : ExpressColors.surface,
-                        valueColor: AlwaysStoppedAnimation<Color>(accent),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '$done de $threshold viajes',
-                      style: TextStyle(
-                        color: dark
-                            ? ExpressDarkColors.textSoft
-                            : ExpressColors.textSoft,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    if (available) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        'Úsalo en tu próximo viaje ›',
-                        style: TextStyle(
-                          color: accent,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Nuevo Inicio de Viajes (pasajero, sin destino): cabecera azul con buscador,
-/// lugares guardados, tarjeta de mapa, fidelidad y anuncio. Se desplaza y tapa
-/// por completo el mapa (que sigue montado debajo).
-class _RideHomeView extends StatelessWidget {
-  final _PassengerStateData data;
-  final String? zoneId;
-  final LatLng? position;
-  final String? address;
-  final Widget? accountAction;
-  final bool showSchedule;
-  final DateTime? scheduledFor;
-  final VoidCallback onClearSchedule;
-  final ValueChanged<Map<String, dynamic>> onRatePending;
-  final VoidCallback onAddress;
-  final VoidCallback onDestination;
-  final VoidCallback onSchedule;
-  final ValueChanged<Map<String, dynamic>> onSaved;
-  final VoidCallback onSavedPlaces;
-
-  const _RideHomeView({
-    required this.data,
-    required this.zoneId,
-    required this.position,
-    required this.address,
-    required this.accountAction,
-    required this.showSchedule,
-    required this.scheduledFor,
-    required this.onClearSchedule,
-    required this.onRatePending,
-    required this.onAddress,
-    required this.onDestination,
-    required this.onSchedule,
-    required this.onSaved,
-    required this.onSavedPlaces,
-  });
-
-  Map<String, dynamic>? _saved(String label) {
-    for (final row in data.saved) {
-      if (row['label']?.toString().trim().toLowerCase() == label) return row;
-    }
-    return null;
-  }
-
-  @override
-  Widget build(BuildContext context) {
+    final subtitle = available
+        ? 'Úsalo en tu próximo viaje con el icono del cupón'
+        : 'Llevas $done de $threshold viajes pagados';
+    final floating = widget.floating;
     final dark = _riderHomeDark(context);
-    final text = dark ? ExpressDarkColors.text : ExpressColors.text;
-    final home = _saved('casa');
-    final work = _saved('trabajo');
-    final media = MediaQuery.of(context);
-    final addressText = (address == null || address!.trim().isEmpty)
-        ? 'Tu ubicación'
-        : address!.trim();
-    return Positioned.fill(
-      key: const ValueKey('ride-home-view'),
-      child: ColoredBox(
-        color: dark ? ExpressDarkColors.bg : ExpressColors.surface,
-        child: SingleChildScrollView(
-          primary: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                padding: EdgeInsets.fromLTRB(16, media.padding.top + 16, 16, 16),
-                decoration: const BoxDecoration(
-                  color: ExpressColors.blue,
-                  borderRadius: BorderRadius.vertical(
-                    bottom: Radius.circular(20),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            onTap: onAddress,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Hola',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: .8),
-                                    fontSize: 13,
-                                  ),
-                                ),
-                                Row(
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        addressText,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                    const Icon(
-                                      Icons.keyboard_arrow_down_rounded,
-                                      color: Colors.white,
-                                      size: 20,
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        if (accountAction != null) ...[
-                          const SizedBox(width: 12),
-                          accountAction!,
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            key: const ValueKey('ride-home-search'),
-                            onTap: onDestination,
-                            borderRadius: BorderRadius.circular(16),
-                            child: Container(
-                              height: 56,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                              decoration: BoxDecoration(
-                                color: ExpressColors.surface,
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: const Row(
-                                children: [
-                                  Icon(
-                                    Icons.search_rounded,
-                                    color: ExpressColors.blue,
-                                  ),
-                                  SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      '¿A dónde vamos?',
-                                      style: TextStyle(
-                                        color: ExpressColors.textSoft,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (showSchedule) ...[
-                          const SizedBox(width: 8),
-                          Tooltip(
-                            message: 'Programar',
-                            child: Material(
-                              color: ExpressColors.blueTint,
-                              borderRadius: BorderRadius.circular(12),
-                              child: InkWell(
-                                key: const ValueKey('ride-home-schedule'),
-                                borderRadius: BorderRadius.circular(12),
-                                onTap: onSchedule,
-                                child: const SizedBox(
-                                  width: 44,
-                                  height: 44,
-                                  child: Icon(
-                                    Icons.schedule_rounded,
-                                    color: ExpressColors.blue,
-                                    size: 22,
-                                    semanticLabel: 'Programar',
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    if (scheduledFor != null) ...[
-                      const SizedBox(height: 12),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Container(
-                          key: const ValueKey('ride-home-scheduled-chip'),
-                          padding: const EdgeInsets.fromLTRB(12, 0, 4, 0),
-                          decoration: BoxDecoration(
-                            color: ExpressColors.blueTint,
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'Programado · ${_formatSchedule(scheduledFor!)}',
-                                style: const TextStyle(
-                                  color: ExpressColors.blue,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Quitar programación',
-                                onPressed: onClearSchedule,
-                                icon: const Icon(
-                                  Icons.close_rounded,
-                                  size: 18,
-                                  color: ExpressColors.blue,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  16,
-                  16,
-                  24 + media.padding.bottom,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (data.pendingRating != null &&
-                        data.activeTrip == null &&
-                        data.activeDelivery == null &&
-                        data.openRide == null) ...[
-                      _PendingRatingCard(
-                        pending: data.pendingRating!,
-                        onTap: () => onRatePending(data.pendingRating!),
-                        counterpartLabel: 'conductor',
-                      ),
-                      const SizedBox(height: 10),
-                      PassengerAdSlot(
-                        service: data.service,
-                        zoneId: zoneId,
-                        placement: 'taxi_complete',
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-                    PassengerAdSlot(
-                      service: data.service,
-                      zoneId: zoneId,
-                      placement: 'taxi_home_top',
-                      compact: true,
-                    ),
-                    RainNoticeBanner(
-                      position: position,
-                      margin: const EdgeInsets.only(bottom: 16),
-                    ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Lugares guardados',
-                            style: TextStyle(
-                              color: text,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: onSavedPlaces,
-                          child: const Text('Ver todos'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _RideHomePlaceCard(
-                            icon: Icons.home_outlined,
-                            title: home == null ? 'Agregar casa' : 'Casa',
-                            address: home?['address']?.toString(),
-                            onTap: home == null
-                                ? onSavedPlaces
-                                : () => onSaved(home),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _RideHomePlaceCard(
-                            icon: Icons.work_outline_rounded,
-                            title: work == null ? 'Agregar trabajo' : 'Trabajo',
-                            address: work?['address']?.toString(),
-                            onTap: work == null
-                                ? onSavedPlaces
-                                : () => onSaved(work),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    _RideHomeMapCard(
-                      drivers: data.nearbyDrivers.length,
-                      onTap: onDestination,
-                    ),
-                    const SizedBox(height: 16),
-                    const _LoyaltyHomeBar(),
-                    PassengerAdSlot(
-                      service: data.service,
-                      zoneId: zoneId,
-                      placement: 'map_home',
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+    final bar = InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const BenefitsPage()),
       ),
-    );
-  }
-}
-
-class _RideHomePlaceCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String? address;
-  final VoidCallback onTap;
-
-  const _RideHomePlaceCard({
-    required this.icon,
-    required this.title,
-    required this.address,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = _riderHomeDark(context);
-    final empty = address == null || address!.trim().isEmpty;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
         decoration: BoxDecoration(
-          color: dark ? ExpressDarkColors.card : ExpressColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: dark ? ExpressDarkColors.control : ExpressColors.border,
-          ),
+          color: floating
+              ? (dark ? ExpressOverlay.blackA66 : ExpressOverlay.whiteA59)
+              : accent.withValues(alpha: .08),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: accent.withValues(alpha: floating ? .5 : .35)),
         ),
         child: Row(
           children: [
             Container(
-              width: 36,
-              height: 36,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
-                color: dark ? ExpressDarkColors.blueTint : ExpressColors.blueTint,
+                color: accent.withValues(alpha: .16),
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                icon,
-                size: 20,
-                color: dark ? ExpressDarkColors.blue : ExpressColors.blue,
+                available ? Icons.card_giftcard_rounded : Icons.stars_rounded,
+                color: accent,
+                size: 22,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 11),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: _riderText(context),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      height: 1.15,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: LinearProgressIndicator(
+                      value: available ? 1.0 : value,
+                      minHeight: 6,
+                      backgroundColor: _riderBorder(context),
+                      valueColor: AlwaysStoppedAnimation<Color>(accent),
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: dark ? ExpressDarkColors.text : ExpressColors.text,
-                      fontSize: 14,
+                      color: _riderMuted(context),
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  if (!empty)
-                    Text(
-                      address!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: dark
-                            ? ExpressDarkColors.textSoft
-                            : ExpressColors.textSoft,
-                        fontSize: 12,
-                      ),
-                    ),
                 ],
               ),
             ),
+            Icon(Icons.chevron_right_rounded, color: _riderMuted(context)),
           ],
         ),
       ),
     );
-  }
-}
-
-/// Recorte estático de mapa (no es un segundo mapa vivo) con los conductores
-/// cercanos reales. Tocarlo abre el buscador de destino.
-class _RideHomeMapCard extends StatelessWidget {
-  final int drivers;
-  final VoidCallback onTap;
-
-  const _RideHomeMapCard({required this.drivers, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Buscar destino',
-      excludeSemantics: true,
-      onTap: onTap,
-      child: InkWell(
-        key: const ValueKey('ride-home-map-card'),
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: SizedBox(
-            height: 160,
-            child: Stack(
-              children: [
-                const Positioned.fill(child: ExpressMapBackdrop(route: false)),
-                const Center(
-                  child: Icon(
-                    Icons.my_location_rounded,
-                    color: ExpressColors.blue,
-                    size: 28,
-                  ),
-                ),
-                if (drivers > 0)
-                  Positioned(
-                    top: 12,
-                    left: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: ExpressColors.surface,
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                      child: Text(
-                        drivers == 1 ? '1 conductor cerca' : '$drivers conductores cerca',
-                        style: const TextStyle(
-                          color: ExpressColors.text,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ),
+    if (!floating) return bar;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: Material(type: MaterialType.transparency, child: bar),
     );
   }
 }
@@ -19047,6 +18594,134 @@ class _SavedPlaceTile extends StatelessWidget {
                 ],
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CompactRoutePoints extends StatelessWidget {
+  final PickedLocation? pickup;
+  final bool pickupFromGps;
+  final String? pickupGpsAddress;
+  final PickedLocation destination;
+  final VoidCallback onPickup;
+  final VoidCallback onDestination;
+
+  const _CompactRoutePoints({
+    required this.pickup,
+    this.pickupFromGps = false,
+    this.pickupGpsAddress,
+    required this.destination,
+    required this.onPickup,
+    required this.onDestination,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        _AddressTile(
+          icon: Icons.trip_origin_rounded,
+          text: pickupFromGps &&
+                  (pickupGpsAddress?.isNotEmpty ?? false)
+              ? pickupGpsAddress!
+              : pickup?.label ?? 'Elegir punto de partida',
+          badge: pickupFromGps && (pickupGpsAddress?.isNotEmpty ?? false)
+              ? 'Tomado de tu ubicación actual'
+              : null,
+          onTap: onPickup,
+        ),
+        const SizedBox(height: 8),
+        _AddressTile(
+          icon: Icons.location_on_rounded,
+          text: destination.label,
+          onTap: onDestination,
+        ),
+      ],
+    );
+  }
+}
+
+class _AddressTile extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final String? badge;
+  final VoidCallback onTap;
+  final bool prominent = false;
+
+  const _AddressTile({
+    required this.icon,
+    required this.text,
+    this.badge,
+    required this.onTap,
+
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+        decoration: BoxDecoration(
+          color: prominent
+              ? (_riderHomeDark(context)
+                  ? ExpressColors.text
+                  : ExpressColors.tile)
+              : _riderSoftSurface(context),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: _riderBorder(context)),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: expressBlue),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (badge != null)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 3),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: ExpressColors.ok.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color:
+                              ExpressColors.ok.withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: Text(
+                        badge!,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          color: ExpressColors.ok,
+                        ),
+                      ),
+                    ),
+                  Text(
+                    text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight:
+                          prominent ? FontWeight.w700 : FontWeight.w700,
+                      color: prominent
+                          ? _riderText(context)
+                          : _riderMuted(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded),
           ],
         ),
       ),
