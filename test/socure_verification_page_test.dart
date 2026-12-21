@@ -17,6 +17,7 @@ void main() {
     expect(page, contains("'socure_docv_checks'"));
     expect(page, contains('AppLifecycleState.resumed'));
     expect(page, contains('Empezar verificación'));
+    expect(page, contains('Verificar de nuevo'));
     expect(page, contains('Ya terminé, revisar resultado'));
   });
 
