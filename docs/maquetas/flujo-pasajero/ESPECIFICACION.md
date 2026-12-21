@@ -731,7 +731,7 @@ Fuente en la maqueta: `generador/lugares.py`. En la app hoy: `SavedAddressesPage
 5. En el Inicio, Casa y Trabajo salen de esta lista; si falta uno, su fila dice «Agregar» y abre el mapa.
 6. Error de carga con «Reintentar» (hoy un error se ve como lista vacía). Se mantiene el aviso de dirección sin ubicación en el mapa.
 
-### 4.21 Editar perfil, foto y verificación por WhatsApp (capturas `27` a `27j`)
+### 4.21 Editar perfil, foto y verificación por WhatsApp (capturas `27` a `27n`)
 
 Fuente en la maqueta: `generador/perfil.py`. En la app: `lib/edit_profile_dialog.dart`, `lib/profile_phone_save.dart`, `lib/whatsapp_verification_gate.dart` y `_edit` en `lib/express_account_pages.dart`. Los puntos marcados **CAMBIA** los aprobó el propietario el 2026-12-21 (D17); el resto queda como hoy.
 
@@ -744,10 +744,21 @@ Fuente en la maqueta: `generador/perfil.py`. En la app: `lib/edit_profile_dialog
 7. **Sin código**: el primer teléfono de la cuenta y las zonas con la verificación apagada se guardan directo.
 8. **Errores del código** (`27d-codigo-incorrecto`): incorrecto y vencido están en la maqueta; demasiados intentos, espera, límite diario y fallo de envío usan los textos de `whatsAppVerificationErrorText`.
 9. **Chip del Perfil** (`27e-sin-verificar`): «WhatsApp verificado» o «WhatsApp sin verificar · toca para verificar», que abre «Verifica tu WhatsApp».
-10. **CAMBIA – Foto del pasajero** (`13-perfil`, `27g-foto` a `27i-foto-puesta`): el retrato lleva el botón de cámara, como el del conductor, y abre «Foto de perfil» con «Tomar foto». Al terminar: «Foto actualizada.» Si falla, dentro de la ventana: «No se pudo subir. Intenta nuevamente.» Otros errores: «Usa una foto en formato JPG, PNG o WebP.» La foto de la maqueta es un dibujo de ejemplo.
-    - **Usar lo que ya existe, sin migración para guardar**: `PassengerVerificationService.uploadProfilePhoto` (`lib/passenger_verification.dart`), depósito privado `passenger-profile` y función `passenger_set_profile_photo`, que guarda `users.profile_photo_path`. Se toma con la cámara y sin revisión, igual que la «Foto de perfil de hoy» (`lib/passenger_verification_page.dart`). Esa foto diaria está apagada (`profile_photo_required = false`) y no hay ninguna foto guardada (consulta del 2026-12-21).
-    - **Falta en la app**: el Perfil hoy lee `avatar_url`; debe mostrar `profile_photo_path` con enlace firmado y dejar `avatar_url` como reserva.
-    - **Falta para el conductor**: hoy la solicitud solo muestra la foto si `passenger_verified` es verdadero (`lib/driver_request_passenger.dart`), y el viaje en curso lee `avatar_url`. Para cumplir «La ve el conductor al solicitar tu viaje», revisar esa condición y `driver_can_view_passenger_profile_photo`; un cambio ahí es una migración nueva.
+10. **CAMBIA – Foto del pasajero con verificación de persona real** (propietario, 2026-12-21). El retrato lleva el botón de cámara, como el del conductor (`13-perfil`). Solo se toma con la cámara, sin galería. **No se compara con ninguna otra foto ni con el carnet**: solo se comprueba que sea una persona real. Si lo es, se carga sola como foto de perfil, sin revisión del administrador; si no, se rechaza y la foto anterior no cambia. Recorrido:
+    1. **Preparación** (`27g-foto-preparar`), **cámara con óvalo** (`27h-foto-camara`) y **revisión** (`27k-foto-revisar`): es la cámara guiada que ya existe, `showDriverGuidedCapture` con `DriverCaptureKind.face` y `allowGallery: false` (`lib/driver_guided_capture.dart`), con título «Foto de perfil». Solo cambian los colores a la paleta única.
+    2. **Comprobando** (`27l-foto-comprobando`, nueva): «Comprobando tu foto…». Aquí sí se espera el resultado (la verificación de identidad de hoy no espera).
+    3. **Aceptada** (`27i-foto-puesta`): vuelve al Perfil con la foto y «Foto actualizada.»
+    4. **Rechazada** (`27m-foto-rechazada`, nueva): «No aceptamos esta foto», con el motivo: «Tiene que ser una foto tuya, tomada en el momento. No sirven dibujos ni fotos de otra foto.» o «No vemos tu cara en la foto.» Botones «Tomar otra foto» y «Cerrar».
+    5. **Servicio caído, sin respuesta o sin cupo** (`27n-foto-servicio-caido`, nueva): nunca se acepta la foto sin comprobar. «No pudimos comprobar tu foto», con «Reintentar» y «Cerrar».
+
+    Cómo implementarlo en el servidor:
+    - **Dos comprobaciones, en este orden**: (a) que haya una cara, con el detector propio y gratuito (`face_detector.mjs`); (b) que sea una persona real, con Luxand `/photo/liveness/v2`, como en `passenger-identity-run`, pero sin `/photo/similarity`. La (b) sola no basta: hasta el 2026-12-21 aprobó todas las fotos comprobadas, incluidas 7 en las que la comparación no encontró cara en alguna de las dos fotos.
+    - **Probar antes de encender**: dibujos, muñecos, foto de una pantalla, foto impresa y varias personas reales, y ajustar el mínimo (hoy 0.60). No hay ningún caso rechazado en los datos, así que **no está demostrado que rechace dibujos**.
+    - **Cerrar el atajo**: hoy la app puede subir a `passenger-profile` y llamar a `passenger_set_profile_photo` directamente, sin comprobar nada. La foto debe subirse a un lugar temporal y solo el servidor, tras aprobarla, copiarla y guardar `users.profile_photo_path`. Hace falta una migración nueva para quitar ese permiso a la app; revisar también la «Foto de perfil de hoy» (`lib/passenger_verification_page.dart`), que usa la misma función.
+    - **Costo**: una llamada a Luxand por foto con cara. Hay un tope mensual de 900 llamadas compartido con conductores y pasajeros, y 6 selfies diarias por pasajero; usar un límite diario igual y contar estas llamadas en el tope.
+    - **Falta en la app**: el Perfil hoy lee `avatar_url`; debe mostrar `profile_photo_path` con enlace firmado y dejar `avatar_url` como reserva. El conductor hoy solo ve la foto si `passenger_verified` es verdadero (`lib/driver_request_passenger.dart`), y el viaje en curso lee `avatar_url`; revisar si la verá siempre (`driver_can_view_passenger_profile_photo`).
+    - **Límite conocido y aceptado por el propietario**: al no comparar, alguien podría poner la cara de otra persona real que se preste a la foto. El riesgo es bajo.
+    - Las caras de la maqueta son dibujos de ejemplo; el botón «Simular» no pasa a la app.
 
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
@@ -768,7 +779,7 @@ Fuente en la maqueta: `generador/perfil.py`. En la app: `lib/edit_profile_dialog
 
 - **D15 – Avisos, soporte y calificaciones.** (a) Resuelto: Avisos es solo para lo que envía Express; las notificaciones de viajes y pedidos no se guardan ahí. (b) ¿El pasajero ve su nota en el Perfil (sugerido)? (c) ¿El chat abierto desde un viaje le dice a soporte de qué viaje se trata (sugerido)? Hoy no lo dice. (d) ¿Se avisa cuando soporte responde, con un contador? (e) ¿Poder eliminar o cambiar un contacto de confianza? Hoy solo se agregan.
 - **D16 – Lugares guardados.** ¿Se agregan «Cambiar nombre» y «Cambiar ubicación» (sugerido)?
-- **D17 – Editar perfil.** Resuelto (propietario, 2026-12-21): errores dentro de la ventana, «Perfil actualizado», guardar el nombre aunque se cierre la verificación y foto del pasajero (4.21). Falta: ¿la foto es solo con la cámara (como hoy, sugerido) o también de la galería?
+- **D17 – Editar perfil.** Resuelto (propietario, 2026-12-21): errores dentro de la ventana, «Perfil actualizado», guardar el nombre aunque se cierre la verificación, y foto del pasajero solo con la cámara y con verificación de persona real, sin comparar (4.21).
 
 ## 6. Lista de verificación final (todas deben quedar ✅)
 
