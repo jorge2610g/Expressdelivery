@@ -69,7 +69,7 @@ def placeholder(title, text):
 <p style="margin:0;font-size:26px;font-weight:800">{title}</p>
 <div style="border:1px dashed #9CA3AF;border-radius:16px;padding:18px;font-size:14px;line-height:1.5;color:#374151">{text}</div></div>'''
 
-STEPS=[('home','1. Inicio'),('homeone','1b. Inicio con un solo servicio activo'),('map','2. Fija tu destino en el mapa'),('plan','3. Escribir la dirección (hoja que sube)'),('pickup','4. Punto de partida (hasta 200 m)'),('route','5. Tu ruta y pedir'),('routemulti','5b. Tu ruta con varios servicios'),('searching','6. Buscando conductor'),('offers','7. Ofertas de conductores'),('assigned','8. Conductor en camino'),('arrived','9. Tu conductor llegó (PIN)'),('ontrip','10. En viaje'),('done','11. Llegaste: total y calificar'),('schedule','Programar («Ahora»)'),('scheduled','Viaje programado (después de confirmar)'),('market','Restaurante / Súper'),('wallet','Billetera'),('history','Historial'),('profile','Perfil')]
+STEPS=[('home','1. Inicio'),('homeone','1b. Inicio con un solo servicio activo'),('map','2. Fija tu destino en el mapa'),('plan','3. Escribir la dirección (hoja que sube)'),('route','4. Tu ruta y pedir'),('routemulti','4b. Tu ruta con varios servicios'),('pickup','5. Punto de partida (hasta 200 m)'),('searching','6. Buscando conductor'),('offers','7. Ofertas de conductores'),('assigned','8. Conductor en camino'),('arrived','9. Tu conductor llegó (PIN)'),('ontrip','10. En viaje'),('done','11. Llegaste: total y calificar'),('schedule','Programar («Ahora»)'),('scheduled','Viaje programado (después de confirmar)'),('market','Restaurante / Súper'),('wallet','Billetera'),('history','Historial'),('profile','Perfil')]
 steps_html=''.join(f'<button type="button" onClick="{{{{jump_{k}}}}}" style="{{{{stepStyle_{k}}}}}">{l}</button>' for k,l in STEPS)
 
 html=f'''<!doctype html>
@@ -181,7 +181,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 {backbtn('pickupBack')}
 <button type="button" onClick="{{{{pickupCenter}}}}" aria-label="Mi ubicación" style="position:absolute;right:14px;bottom:262px;width:48px;height:48px;border-radius:24px;border:none;background:#FFFFFF;box-shadow:0 4px 12px rgba(17,24,39,0.16);display:flex;align-items:center;justify-content:center;cursor:pointer;z-index:3">{ic("loc",22,"#111827")}</button>
 <div style="{SHEET}padding:16px 16px 24px;display:flex;flex-direction:column;gap:12px;z-index:3">
-<div style="position:relative;display:flex;align-items:center;justify-content:center;min-height:32px"><p style="margin:0;font-size:17px;font-weight:700;color:#111827">Confirma el punto de partida</p><button type="button" onClick="{{{{typeOther}}}}" aria-label="Buscar punto de partida" style="position:absolute;right:0;width:44px;height:44px;border:none;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer">{ic("search",20,"#111827")}</button></div>
+<div style="position:relative;display:flex;align-items:center;justify-content:center;min-height:32px"><p style="margin:0;font-size:17px;font-weight:700;color:#111827">Confirma el punto de partida</p><button type="button" onClick="{{{{typePickup}}}}" aria-label="Buscar punto de partida" style="position:absolute;right:0;width:44px;height:44px;border:none;background:transparent;display:flex;align-items:center;justify-content:center;cursor:pointer">{ic("search",20,"#111827")}</button></div>
 <p style="margin:-6px 0 0;text-align:center;font-size:13px;color:#4B5563">El conductor te espera en la calle</p>
 <div style="border:1px solid #E5E7EB;border-radius:10px;padding:10px 14px;display:flex;flex-direction:column;gap:2px;min-height:52px;justify-content:center"><span style="font-size:15px;color:#111827">{{{{pickupStreet}}}}</span><span style="font-size:12px;color:#4B5563">{{{{pickupNear}}}}</span></div>
 <button type="button" onClick="{{{{confirmPickup}}}}" style="min-height:56px;border:none;border-radius:28px;background:{BLUE};color:#FFFFFF;font-size:17px;font-weight:600;cursor:pointer;width:100%">Confirma el inicio de viaje</button>
@@ -561,16 +561,16 @@ class Component extends DCLogic {{
     const pkNear = (c) => PK.reduce((m, q, n) => Math.hypot(q.x - c.x, q.y - c.y) < Math.hypot(PK[m].x - c.x, PK[m].y - c.y) ? n : m, 0);
     const pkSel = PK[st.pk === null || st.pk === undefined ? pkNear({{ x: 0, y: 0 }}) : st.pk];
     const pkCam = st.pcam || pkSel;
-    const toRoute = (dest) => set({{ dest, screen: 'pickup', pk: null, pcam: null, pLimit: false, plan: false, query: '', service: 'ride' }});
+    const toRoute = (dest) => set({{ dest, screen: 'route', plan: false, query: '', service: 'ride' }});
     const choose = (name) => () => {{
       const next = {{ query: '' }};
       const field = st.focus === 'origin' ? 'origin' : 'dest';
       next[field] = name;
       const origin = field === 'origin' ? name : st.origin;
       const dest = field === 'dest' ? name : st.dest;
-      if (st.back) {{ next.plan = false; next.screen = st.back; next.back = null; }}
+      if (st.back) {{ next.plan = false; next.screen = st.back === 'pickup' && field === 'dest' ? 'route' : st.back; next.back = null; next.pk = null; next.pcam = null; next.pLimit = false; }}
       else if (['assigned', 'arrived', 'ontrip'].includes(st.screen)) next.plan = false;
-      else if (origin && dest) {{ next.plan = false; next.screen = 'pickup'; next.pk = null; next.pcam = null; next.pLimit = false; }}
+      else if (origin && dest) {{ next.plan = false; next.screen = 'route'; }}
       else next.focus = origin ? 'dest' : 'origin';
       set(next);
     }};
@@ -744,6 +744,7 @@ class Component extends DCLogic {{
       otherLabel: st.focus === 'origin' ? 'Hasta' : 'Desde',
       otherValue: st.focus === 'origin' ? (st.dest || 'Elige el destino') : (st.origin || 'Tu ubicación'),
       editTripDest: () => set({{ plan: true, focus: 'dest', query: '' }}),
+      typePickup: () => set({{ plan: true, query: '', focus: 'origin', back: 'pickup' }}),
       closePlan: () => set({{ plan: false, query: '' }}),
       inTrip,
       openSchedule: () => set({{ sched: true }}), schedOpen: !!st.sched, closeSched: () => {{ this.qSwiped = false; set({{ sched: false }}); }}, schedDown: (e) => {{ this.qy = e.clientY; try {{ e.currentTarget.setPointerCapture(e.pointerId); }} catch (_) {{}} }}, schedUp: (e) => {{ if (this.qy != null && e.clientY - this.qy > 20) {{ this.qSwiped = true; set({{ sched: false }}); }} this.qy = null; }},
@@ -764,14 +765,14 @@ class Component extends DCLogic {{
         next[f] = 'Calle Ernesto Riquelme 1360';
         const origin = f === 'origin' ? 'Calle Ernesto Riquelme 1360' : st.origin;
         const dest = f === 'dest' ? 'Calle Ernesto Riquelme 1360' : st.dest;
-        if (st.back) {{ next.screen = st.back; next.back = null; next.plan = false; }}
-        else if (origin && dest) {{ next.screen = st.focus === 'origin' ? 'route' : 'pickup'; next.pk = null; next.pcam = null; next.pLimit = false; next.plan = false; }}
+        if (st.back) {{ next.screen = st.back === 'pickup' && f === 'dest' ? 'route' : st.back; next.back = null; next.plan = false; next.pk = null; next.pcam = null; next.pLimit = false; }}
+        else if (origin && dest) {{ next.screen = 'route'; next.plan = false; }}
         else {{ next.plan = true; next.focus = origin ? 'dest' : 'origin'; }}
         set(next);
       }},
       routeBack: () => set({{ screen: 'home', dest: '', plan: false }}),
-      editTrip: () => set({{ plan: true, focus: 'origin', query: '' }}),
-      request: () => {{ if (st.when && st.when !== 'Ahora') {{ set({{ screen: 'scheduled', reserved: false }}); return; }} set({{ screen: 'searching' }}); clearTimeout(this.t); this.t = setTimeout(() => {{ if (this.state.screen === 'searching') this.setState({{ screen: 'offers', rejected: [] }}); }}, 3000); }},
+      editTrip: () => set({{ plan: true, focus: 'origin', query: '', back: null }}),
+      request: () => set({{ screen: 'pickup', pk: null, pcam: null, pLimit: false, back: null }}),
       cancelSearch: () => set({{ screen: 'route' }}),
       isPickup: st.screen === 'pickup',
       pickupCenter: () => set({{ pk: null, pcam: null, pLimit: false }}),
@@ -783,8 +784,8 @@ class Component extends DCLogic {{
       pickupStreet: pkSel.name, pickupKind: pkSel.kind, pickupNear: pkSel.kind + ' · a ' + Math.max(5, Math.round(Math.hypot(pkSel.x, pkSel.y) / 1.1 / 5) * 5) + ' m de ti',
       walkLine: 'M0 0 L' + pkSel.x + ' ' + pkSel.y,
       pLimit: !!st.pLimit && !st.pcam,
-      confirmPickup: () => set({{ screen: 'route', origin: pkSel.name }}),
-      pickupBack: () => set({{ screen: 'map', focus: 'dest', pinMoved: true }}),
+      confirmPickup: () => {{ const origin = pkSel.name; if (st.when && st.when !== 'Ahora') {{ set({{ screen: 'scheduled', origin, reserved: false }}); return; }} set({{ screen: 'searching', origin }}); clearTimeout(this.t); this.t = setTimeout(() => {{ if (this.state.screen === 'searching') this.setState({{ screen: 'offers', rejected: [] }}); }}, 3000); }},
+      pickupBack: () => set({{ screen: 'route', back: null }}),
       doneMissing: !(st.rating > 0) || (st.plus !== false && !st.umb),
       doneDisabled: (!(st.rating > 0) || (st.plus !== false && !st.umb)) ? 'true' : 'false',
       doneHint: !(st.rating > 0) && st.plus !== false && !st.umb ? 'Califica el viaje y responde lo de la sombrilla para continuar.' : !(st.rating > 0) ? 'Califica el viaje para continuar.' : 'Responde si el conductor tenía sombrilla para continuar.',
