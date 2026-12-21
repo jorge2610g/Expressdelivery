@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR pendiente) **Maqueta del pasajero: Historial («Actividad») y detalle del viaje** copiados tal como están hoy en la app, con inventario en `ESPECIFICACION.md` 4.14 para decidir qué cambia. El agente `programador` pasa a Sonnet 5.6. Solo diseño y documentación. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: Perfil con paleta única y barra inferior flotante** igual a la barra flotante de la app (72 px, esquinas de 36, sombra, elegido en píldora azul claro). Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: nombres de servicios.** Los servicios se llaman Mototaxi, Económico y Confort (sin «Auto»). Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: ilustraciones de vehículos y Perfil.** Ilustraciones propias (moto, hatchback y SUV) en el carrusel y en las filas de precio; el carrusel es más bajo y cada recuadro toma el ancho de su nombre. El Perfil se copia tal como está hoy en la app para decidir qué cambia. Especificación y capturas actualizadas. Solo diseño. Sin interruptor.

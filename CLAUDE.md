@@ -37,4 +37,4 @@ El listado de pendientes, QA en teléfono, builds y migraciones vive en `docs/ES
 
 ## Flujo de agentes (2026-12-12)
 
-Opus piensa y coordina; `programador` (Sonnet, `.claude/agents/programador.md`) escribe el código; `explorador` (Haiku, `.claude/agents/explorador.md`) lee el código antes de cambiar y revisa el diff después. El coordinador abre el PR, espera CI y publica según las reglas de arriba.
+Opus piensa y coordina; `programador` (Sonnet 5.6, `.claude/agents/programador.md`) escribe el código; `explorador` (Haiku, `.claude/agents/explorador.md`) lee el código antes de cambiar y revisa el diff después. El coordinador abre el PR, espera CI y publica según las reglas de arriba.
