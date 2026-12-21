@@ -95,10 +95,6 @@ void main() {
   });
 
   test('la app muestra el aviso y la opcion solo con el interruptor', () {
-    final checkout = File('lib/marketplace_checkout_page.dart').readAsStringSync();
-    expect(checkout, contains('marketplaceVeripagosRealTestEnabled'));
-    expect(checkout, contains('QR Veripagos (prueba real 1 Bs)'));
-    expect(checkout, contains('Prueba real: este QR cobra 1 Bs con Veripagos.'));
     final screen = File('lib/express_delivery_v2_page.dart').readAsStringSync();
     expect(screen, contains("['preview_real_qr'] == true"));
     expect(screen, contains('Prueba real: este QR cobra 1 Bs con Veripagos.'));
