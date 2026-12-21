@@ -27,7 +27,8 @@ Este documento dice **qué** hay que pasar de la maqueta a la app y **cómo**, p
   - «Simular: un conductor acepta ›» y «Simular: llega la hora ›»;
   - «Simular otro nivel de demanda ›»;
   - «Simular: ofreció sombrilla ✓» / «Simular: sin sombrilla»;
-  - «Simular: de noche…» / «Simular: de día…».
+  - «Simular: de noche…» / «Simular: de día…»;
+  - «Simular: 4 servicios activos ›» / «Simular: solo Viajes activo ›» / «Simular: Viajes y Restaurante ›» (en el inicio).
 
   Son controles para probar la maqueta. En la app, esos cambios los produce la realidad: el conductor avanza el viaje, la hora, la demanda real o la respuesta del conductor.
 - Las pantallas de Restaurante/Súper, Billetera, Historial y Perfil son **cuadros de texto de relleno**. En la app se mantienen las pantallas actuales, sin cambios.
@@ -76,7 +77,7 @@ Pantallas que **salen** del flujo actual:
 
 En cada pantalla, **«En la app hoy»** dice dónde está el código actual que se cambia. Lo comprobé en `origin/main` el 2026-12-21; puede moverse, así que se busca por el nombre.
 
-### 4.1 Inicio (captura `01-inicio`)
+### 4.1 Inicio (capturas `01-inicio`, `01a-inicio-un-servicio`)
 
 En la app hoy: `PassengerMapHome` y `_PassengerInitialPanel` (`lib/video_style_home.dart`); barra de servicios en `lib/passenger_service_bar.dart`.
 
@@ -94,7 +95,9 @@ En la app hoy: `PassengerMapHome` y `_PassengerInitialPanel` (`lib/video_style_h
      - Viajes: abre 2 «Fija tu destino».
      - Restaurante y Súper: abren el Market actual.
      - Envíos: abre 2 en modo envío.
-     - Solo se muestran los servicios activos de la zona, en el orden del panel, como ya hace `passenger_service_bar.dart`.
+     - Solo se muestran los servicios **activos** de la zona (los que no están en «Muy pronto» ni apagados en el panel), en el orden del panel, como ya hace `passenger_service_bar.dart`. Los recuadros mantienen su tamaño (cuadrícula de 4 columnas) y se alinean a la izquierda.
+     - **Con un solo servicio activo (por ejemplo, solo Viajes), la sección «Servicios» entera desaparece**: título y recuadros. El inicio pasa del buscador y los lugares guardados directo a «Cerca de ti» (captura `01a-inicio-un-servicio`).
+     - Cuando se vuelve a activar otro servicio en el panel, la sección reaparece sola, con los servicios activos.
   5. **«Cerca de ti»** (18 px, peso 800): mini mapa de 110 px de alto y radio 16, con las motos cercanas y tu punto azul. Abajo a la izquierda, una píldora blanca: «6 motos cerca · llegan en 3 min» (número y minutos reales). Al tocar, abre 2.
   6. **Banner «Tu próximo viaje es gratis»**: fondo `#0B3E91`, radio 18, 96 px de alto.
      - Subtítulo: «Se aplica solo al pedir tu viaje».

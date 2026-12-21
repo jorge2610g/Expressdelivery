@@ -50,7 +50,7 @@ def placeholder(title, text):
 <p style="margin:0;font-size:26px;font-weight:800">{title}</p>
 <div style="border:1px dashed #9CA3AF;border-radius:16px;padding:18px;font-size:14px;line-height:1.5;color:#374151">{text}</div></div>'''
 
-STEPS=[('home','1. Inicio'),('map','2. Fija tu destino en el mapa'),('plan','3. Escribir la dirección (hoja que sube)'),('pickup','4. Punto de partida (hasta 200 m)'),('route','5. Tu ruta y pedir'),('routemulti','5b. Tu ruta con varios servicios'),('searching','6. Buscando conductor'),('offers','7. Ofertas de conductores'),('assigned','8. Conductor en camino'),('arrived','9. Tu conductor llegó (PIN)'),('ontrip','10. En viaje'),('done','11. Llegaste: total y calificar'),('schedule','Programar («Ahora»)'),('scheduled','Viaje programado (después de confirmar)'),('market','Restaurante / Súper'),('wallet','Billetera'),('history','Historial'),('profile','Perfil')]
+STEPS=[('home','1. Inicio'),('homeone','1b. Inicio con un solo servicio activo'),('map','2. Fija tu destino en el mapa'),('plan','3. Escribir la dirección (hoja que sube)'),('pickup','4. Punto de partida (hasta 200 m)'),('route','5. Tu ruta y pedir'),('routemulti','5b. Tu ruta con varios servicios'),('searching','6. Buscando conductor'),('offers','7. Ofertas de conductores'),('assigned','8. Conductor en camino'),('arrived','9. Tu conductor llegó (PIN)'),('ontrip','10. En viaje'),('done','11. Llegaste: total y calificar'),('schedule','Programar («Ahora»)'),('scheduled','Viaje programado (después de confirmar)'),('market','Restaurante / Súper'),('wallet','Billetera'),('history','Historial'),('profile','Perfil')]
 steps_html=''.join(f'<button type="button" onClick="{{{{jump_{k}}}}}" style="{{{{stepStyle_{k}}}}}">{l}</button>' for k,l in STEPS)
 
 html=f'''<!doctype html>
@@ -103,7 +103,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 
 <sc-if value="{{{{isHome}}}}" hint-placeholder-val="{{{{true}}}}">
 <div style="position:absolute;inset:0;bottom:76px;background:#FFFFFF;display:flex;flex-direction:column;overflow:hidden">
-<div style="padding:22px 18px 0"><p style="margin:0;font-size:26px;font-weight:800;letter-spacing:-0.02em">Express</p></div>
+<div style="padding:22px 18px 0;display:flex;align-items:center;justify-content:space-between;gap:8px"><p style="margin:0;font-size:26px;font-weight:800;letter-spacing:-0.02em">Express</p><button type="button" onClick="{{{{cycleSvcs}}}}" style="min-height:32px;padding:0 10px;border-radius:16px;border:1px dashed #6B7280;background:#FFFFFF;font-size:11px;font-weight:700;color:#374151;cursor:pointer">{{{{svcSimLabel}}}}</button></div>
 <div style="padding:14px 18px 0;display:flex;flex-direction:column;gap:4px">
 <div style="display:flex;align-items:center;gap:8px;min-height:58px;border-radius:29px;background:#F1F3F6;padding:0 6px 0 0">
 <button type="button" onClick="{{{{openPlan}}}}" style="flex:1;min-height:58px;border:none;background:transparent;display:flex;align-items:center;gap:12px;padding:0 0 0 18px;cursor:pointer;text-align:left">{ic("search",22)}<span style="font-size:18px;font-weight:700">¿A dónde vas?</span></button>
@@ -111,10 +111,10 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 </div>
 <div style="display:flex;flex-direction:column">{row('home','Casa','Bolívar 471, Iquique','pickCasa')}{row('work','Trabajo','Av. Arturo Prat 1050, Iquique','pickTrabajo')}{row('clock','Mall Zofri','Recinto Amurallado, Zona Franca','pickZofri')}</div>
 </div>
-<div style="padding:12px 18px 0;display:flex;flex-direction:column;gap:10px">
+<sc-if value="{{{{showServices}}}}" hint-placeholder-val="{{{{true}}}}"><div style="padding:12px 18px 0;display:flex;flex-direction:column;gap:10px">
 <p style="margin:0;font-size:18px;font-weight:800">Servicios</p>
-<div style="display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:8px">{tile('ride','Viajes')}{tile('restaurants','Restaurante')}{tile('delivery','Envíos')}{tile('markets','Súper')}</div>
-</div>
+<div style="display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:8px"><sc-if value="{{{{svcOn_ride}}}}" hint-placeholder-val="{{{{true}}}}">{tile('ride','Viajes')}</sc-if><sc-if value="{{{{svcOn_restaurants}}}}" hint-placeholder-val="{{{{true}}}}">{tile('restaurants','Restaurante')}</sc-if><sc-if value="{{{{svcOn_delivery}}}}" hint-placeholder-val="{{{{true}}}}">{tile('delivery','Envíos')}</sc-if><sc-if value="{{{{svcOn_markets}}}}" hint-placeholder-val="{{{{true}}}}">{tile('markets','Súper')}</sc-if></div>
+</div></sc-if>
 <div style="padding:12px 18px 0;display:flex;flex-direction:column;gap:10px">
 <p style="margin:0;font-size:18px;font-weight:800">Cerca de ti</p>
 <button type="button" onClick="{{{{openPlan}}}}" aria-label="Abrir el mapa para fijar tu destino" style="position:relative;display:block;width:100%;height:110px;border:none;padding:0;border-radius:16px;overflow:hidden;background:#ECEEF1;cursor:pointer;text-align:left">{MINIMAP}<span style="position:absolute;left:10px;bottom:10px;min-height:32px;padding:0 12px;border-radius:16px;background:#FFFFFF;box-shadow:0 2px 8px rgba(17,24,39,0.16);display:flex;align-items:center;font-size:12px;font-weight:700">6 motos cerca · llegan en 3 min</span></button>
@@ -579,6 +579,7 @@ class Component extends DCLogic {{
     const rowSt = (on) => 'box-sizing: border-box; display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; cursor: pointer; font-family: inherit; color: #111827; padding: 10px 10px 10px 8px; margin-bottom: 4px; border-radius: 18px; background: #FFFFFF; ' + (on ? 'border: 2px solid #A9C2F0; box-shadow: 0 0 0 3px #C9CCD3;' : 'border: 2px solid transparent;');
     const tileSt = (on) => 'width: 46px; height: 44px; border-radius: 12px; flex: none; display: flex; align-items: center; justify-content: center; background: ' + (on ? '#E6EEFC' : '#F1F3F6');
     const priceSt = (on) => 'white-space: nowrap; ' + (on ? 'font-size: 20px; font-weight: 900; color: {BLUE};' : 'font-size: 15px; font-weight: 800; color: #111827;');
+    const HOME_SETS = [['ride', 'restaurants', 'delivery', 'markets'], ['ride'], ['ride', 'restaurants']];
     const tabScreens = ['home', 'wallet', 'history', 'profile', 'market'];
     const onTabs = tabScreens.includes(st.screen);
     const tabOf = st.screen === 'market' ? 'home' : st.screen;
@@ -769,6 +770,10 @@ class Component extends DCLogic {{
         reject: () => {{ const r = [...(st.rejected || []), o.id]; set(r.length >= OFFERS.length ? {{ rejected: r, screen: 'searching' }} : {{ rejected: r }}); }} }})),
       umbHours: !st.night, toggleNight: () => set({{ night: !st.night }}),
       nightSimLabel: st.night ? 'Simular: de día (6:00 a 18:00) ›' : 'Simular: de noche (después de las 18:00) ›',
+      showServices: HOME_SETS[st.homeSet || 0].length >= 2,
+      svcOn_ride: HOME_SETS[st.homeSet || 0].includes('ride'), svcOn_restaurants: HOME_SETS[st.homeSet || 0].includes('restaurants'), svcOn_delivery: HOME_SETS[st.homeSet || 0].includes('delivery'), svcOn_markets: HOME_SETS[st.homeSet || 0].includes('markets'),
+      cycleSvcs: () => set({{ homeSet: ((st.homeSet || 0) + 1) % HOME_SETS.length }}),
+      svcSimLabel: ['Simular: 4 servicios activos ›', 'Simular: solo Viajes activo ›', 'Simular: Viajes y Restaurante ›'][st.homeSet || 0],
       toggleAuto: () => set({{ auto: !st.auto }}),
       autoChecked: st.auto ? 'true' : 'false',
       autoTrack: 'width: 48px; height: 28px; border-radius: 14px; flex: none; box-sizing: border-box; display: flex; align-items: center; padding: 0 4px; border: 2px solid ' + (st.auto ? '{BLUE}' : '#6B7280') + '; background: ' + (st.auto ? '{BLUE}' : '#F3F4F6') + '; justify-content: ' + (st.auto ? 'flex-end' : 'flex-start'),
@@ -783,9 +788,10 @@ class Component extends DCLogic {{
       v['tabStyle_' + k] = 'flex: 1; min-width: 0; min-height: 56px; border: none; border-radius: 28px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; background: ' + (on ? '#E6EEFC' : 'transparent');
       v['tabLabel_' + k] = 'font-size: 11px; color: ' + c + '; font-weight: ' + (on ? '800' : '600');
     }}
-    const current = st.sched ? 'schedule' : st.plan ? 'plan' : (st.screen === 'route' && st.multi) ? 'routemulti' : st.screen;
+    const current = st.sched ? 'schedule' : st.plan ? 'plan' : (st.screen === 'home' && st.homeSet === 1) ? 'homeone' : (st.screen === 'route' && st.multi) ? 'routemulti' : st.screen;
     const jumps = {{
-      home: {{ screen: 'home', plan: false, sched: false }},
+      home: {{ screen: 'home', plan: false, sched: false, homeSet: 0 }},
+      homeone: {{ screen: 'home', plan: false, sched: false, homeSet: 1 }},
       plan: {{ screen: 'map', plan: true, sched: false, focus: 'dest', query: '', back: null }},
       map: {{ screen: 'map', plan: false, sched: false, focus: 'dest', back: null, pinMoved: false, mx: 0, my: 0 }},
       pickup: {{ screen: 'pickup', plan: false, sched: false, dest: st.dest || 'Mall Zofri', px: 0, py: 0 }},
