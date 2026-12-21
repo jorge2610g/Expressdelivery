@@ -10,6 +10,11 @@ on:
 permissions:
   contents: read
 
+# Si llega un cambio nuevo al mismo PR, se cancela la revisión anterior.
+concurrency:
+  group: release-change-inventory-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
 jobs:
   change-inventory:
     runs-on: ubuntu-latest

@@ -12,16 +12,9 @@ on:
       - 'pubspec.yaml'
       - 'web/**'
       - '.github/workflows/express-single-app-qa.yml'
-  push:
-    branches:
-      - main
-    paths:
-      - 'lib/**'
-      - 'test/**'
-      - 'assets/**'
-      - 'pubspec.yaml'
-      - 'web/**'
-      - '.github/workflows/express-single-app-qa.yml'
+  # Sin "push" a main: esos mismos cambios ya pasaron esta prueba en su PR,
+  # y deploy-web.yml vuelve a correr flutter test antes de publicar.
+  # Así no se paga dos veces la misma prueba en cada unión.
   workflow_dispatch:
 
 permissions:

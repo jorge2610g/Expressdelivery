@@ -32,6 +32,11 @@ jobs:
   build:
     if: github.event_name != 'issue_comment' || (github.event.issue.number == 1 && github.event.comment.body == '/deploy-pages')
     runs-on: ubuntu-latest
+    env:
+      # Cloudflare Pages se activa solo cuando existen el secreto
+      # CLOUDFLARE_API_TOKEN y la variable CLOUDFLARE_ACCOUNT_ID.
+      # Mientras tanto GitHub Pages sigue igual.
+      CLOUDFLARE_PAGES_ENABLED: ${{ secrets.CLOUDFLARE_API_TOKEN != '' && vars.CLOUDFLARE_ACCOUNT_ID != '' }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -42,6 +47,8 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          # Guarda Flutter y los paquetes entre ejecuciones: menos minutos.
+          cache: true
 
       - name: Verify official Express Web Push icon and centered headings
         shell: bash
@@ -259,6 +266,31 @@ jobs:
         uses: actions/upload-pages-artifact@v4
         with:
           path: build/web
+
+      # Copia paralela en Cloudflare Pages, para poder dejar GitHub Pages
+      # cuando el repositorio pase a privado. Si falla, GitHub Pages
+      # se publica igual (continue-on-error).
+      - name: Prepare Cloudflare Pages copy
+        if: env.CLOUDFLARE_PAGES_ENABLED == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          rm -rf build/cloudflare
+          cp -a build/web build/cloudflare
+          # Sin 404.html, Cloudflare Pages responde las rutas de la app
+          # (/registro/conductor, /asesor, etc.) con index.html y código 200.
+          rm -f build/cloudflare/404.html
+          test -s build/cloudflare/index.html
+          test -s build/cloudflare/version.json
+
+      - name: Deploy to Cloudflare Pages
+        if: env.CLOUDFLARE_PAGES_ENABLED == 'true'
+        continue-on-error: true
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy build/cloudflare --project-name=${{ vars.CLOUDFLARE_PAGES_PROJECT || 'express-web' }} --branch=main --commit-hash=${{ github.sha }} --commit-dirty=true
 
   deploy:
     if: github.event_name != 'issue_comment' || (github.event.issue.number == 1 && github.event.comment.body == '/deploy-pages')
