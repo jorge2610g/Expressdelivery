@@ -100,6 +100,8 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
   bool mapMoving = false;
   bool guidedMoveInProgress = false;
   bool showMoveTutorial = false;
+  // La búsqueda se abre al tocar el campo de dirección de la hoja inferior.
+  bool searchOpen = false;
   String? error;
   LatLng? dragOrigin;
   LatLng? centerHint;
@@ -564,6 +566,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
       // no, Photon devuelve de nuevo la misma calle y el mapa no cambia.
       searchController.clear();
       suggestions = const [];
+      searchOpen = false;
       error = null;
     });
     mapController.move(point, 17);
@@ -768,8 +771,6 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
     final darkMap = inheritedBrightness == Brightness.dark ||
         MediaQuery.platformBrightnessOf(context) == Brightness.dark;
     final surface = darkMap ? const Color(0xFF141414) : Colors.white;
-    final softSurface =
-        darkMap ? const Color(0xFF202020) : const Color(0xFFF7F9FC);
     final textColor = darkMap ? Colors.white : const Color(0xFF0F172A);
     final mutedColor =
         darkMap ? const Color(0xFFAAB0BA) : const Color(0xFF667085);
@@ -785,12 +786,22 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
             suggestions.isNotEmpty ||
             searching;
     final bottomTitle =
-        destinationMode ? 'Elige el destino' : 'Selecciona el punto';
-    final confirmLabel = destinationMode
-        ? 'Confirmar el destino'
-        : 'Confirmar ubicación';
+        destinationMode ? 'Fija tu destino' : 'Fija el punto de encuentro';
+    final addressText = labelController.text.trim();
+    final hasAddress = selected != null &&
+        addressText.isNotEmpty &&
+        addressText != 'Buscando dirección…';
+    // Sin punto/dirección válida el botón principal abre la búsqueda.
+    final needsSearch = !hasAddress && !_addressBusy;
+    final confirmLabel = needsSearch
+        ? (destinationMode ? 'Buscar destino' : 'Buscar dirección')
+        : destinationMode
+            ? 'Confirmar destino'
+            : 'Confirmar punto de encuentro';
+    final showSearchBar = searchOpen || suggestions.isNotEmpty || searching;
 
     void focusSearch() {
+      setState(() => searchOpen = true);
       searchController.text = labelController.text;
       searchController.selection = TextSelection(
         baseOffset: 0,
@@ -799,18 +810,20 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
       searchFocus.requestFocus();
     }
 
+    void closeSearch() {
+      searchDebounce?.cancel();
+      searchFocus.unfocus();
+      searchController.clear();
+      setState(() {
+        searchOpen = false;
+        suggestions = const [];
+        searching = false;
+        searchSerial++;
+      });
+    }
+
     return Scaffold(
       backgroundColor: surface,
-      appBar: AppBar(
-        title: Text(
-          widget.title,
-          style: const TextStyle(fontWeight: FontWeight.w800),
-        ),
-        backgroundColor: surface,
-        foregroundColor: textColor,
-        surfaceTintColor: surface,
-        elevation: 0,
-      ),
       body: Stack(
         children: [
           Positioned.fill(
@@ -860,7 +873,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                       ),
                     ),
                     Transform.translate(
-                      offset: const Offset(0, -32),
+                      offset: const Offset(0, -30),
                       child: AnimatedSlide(
                         offset:
                             mapMoving ? const Offset(0, -.18) : Offset.zero,
@@ -872,12 +885,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                         child: AnimatedScale(
                           scale: mapMoving ? 1.07 : 1,
                           duration: const Duration(milliseconds: 150),
-                          child: SquarePointPin(
-                            icon: destinationMode
-                                ? Icons.flag_rounded
-                                : Icons.location_on_rounded,
-                            dark: darkMap,
-                          ),
+                          child: const _CenterPin(),
                         ),
                       ),
                     ),
@@ -885,6 +893,44 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                 ),
               ),
             ),
+          if (!showSearchBar)
+            Positioned(
+              left: 16,
+              top: 0,
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Semantics(
+                    button: true,
+                    label: 'Volver',
+                    child: Material(
+                      color: surface,
+                      elevation: 4,
+                      shadowColor: const Color(0x33000000),
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: () => Navigator.maybePop(context),
+                        child: Tooltip(
+                          message: 'Volver',
+                          child: SizedBox(
+                            width: 56,
+                            height: 56,
+                            child: Icon(
+                              Icons.arrow_back_rounded,
+                              color: textColor,
+                              size: 26,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          if (showSearchBar)
           Positioned(
             left: 18,
             right: 18,
@@ -907,23 +953,24 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                       ),
                       child: Row(
                         children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: _expressBlue.withValues(alpha: .12),
-                              borderRadius: BorderRadius.circular(14),
+                          IconButton(
+                            tooltip: 'Volver',
+                            onPressed: closeSearch,
+                            constraints: const BoxConstraints(
+                              minWidth: 44,
+                              minHeight: 44,
                             ),
-                            child: const Icon(
-                              Icons.search_rounded,
-                              color: _expressBlue,
-                              size: 23,
+                            icon: Icon(
+                              Icons.arrow_back_rounded,
+                              color: textColor,
+                              size: 24,
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: TextField(
                               focusNode: searchFocus,
+                              autofocus: true,
                               controller: searchController,
                               textInputAction: TextInputAction.search,
                               style: TextStyle(
@@ -1056,7 +1103,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
           ),
           if (showMoveTutorial)
             Positioned(
-              top: 96,
+              top: MediaQuery.paddingOf(context).top + 84,
               left: 42,
               right: 42,
               child: IgnorePointer(
@@ -1107,201 +1154,259 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                 ),
               ),
             ),
-          // Se oculta mientras la lista de sugerencias está abierta para que
-          // no tape la segunda fila.
-          if (suggestions.isEmpty)
-            Positioned(
-              right: 18,
-              bottom: 292,
-              child: SafeArea(
-              top: false,
-              child: FloatingActionButton.small(
-                heroTag: 'current-location',
-                backgroundColor: surface,
-                foregroundColor: _expressBlue,
-                elevation: 7,
-                onPressed: locating ? null : () => _useCurrentLocation(),
-                child: locating
-                    ? const SizedBox.square(
-                        dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.my_location_rounded),
-              ),
-            ),
-          ),
-          if (!addressSearchActive)
+          if (!addressSearchActive && !showSearchBar)
             Align(
               alignment: Alignment.bottomCenter,
-              child: Material(
-              elevation: 18,
-              color: Colors.transparent,
-              child: Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: surface,
-                  borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(30)),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x22000000),
-                      blurRadius: 30,
-                      offset: Offset(0, -8),
-                    ),
-                  ],
-                ),
-                child: SafeArea(
-                  top: false,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(22, 10, 22, 18),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Align(
-                          alignment: Alignment.center,
-                          child: Container(
-                            width: 44,
-                            height: 5,
-                            decoration: BoxDecoration(
-                              color: borderColor,
-                              borderRadius: BorderRadius.circular(99),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 16, bottom: 14),
+                      child: Semantics(
+                        button: true,
+                        label: 'Mi ubicación',
+                        child: Material(
+                          color: surface,
+                          elevation: 4,
+                          shadowColor: const Color(0x33000000),
+                          shape: const CircleBorder(),
+                          child: InkWell(
+                            customBorder: const CircleBorder(),
+                            onTap: locating ? null : () => _useCurrentLocation(),
+                            child: Tooltip(
+                              message: 'Mi ubicación',
+                              child: SizedBox(
+                                width: 52,
+                                height: 52,
+                                child: locating
+                                    ? const Padding(
+                                        padding: EdgeInsets.all(16),
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
+                                      )
+                                    : Icon(
+                                        Icons.my_location_rounded,
+                                        color: textColor,
+                                        size: 24,
+                                      ),
+                              ),
                             ),
                           ),
                         ),
-                        const SizedBox(height: 16),
-                        Center(
-                          child: Text(
-                          bottomTitle,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: textColor,
-                            fontSize: 23,
-                            fontWeight: FontWeight.w900,
-                          ),
-                          ),
+                      ),
+                    ),
+                  ),
+                  Material(
+                    elevation: 18,
+                    color: Colors.transparent,
+                    child: Container(
+                      width: double.infinity,
+                      decoration: BoxDecoration(
+                        color: surface,
+                        borderRadius: const BorderRadius.vertical(
+                          top: Radius.circular(28),
                         ),
-                        const SizedBox(height: 14),
-                        Container(
-                          padding: const EdgeInsets.fromLTRB(14, 11, 10, 11),
-                          decoration: BoxDecoration(
-                            color: softSurface,
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: borderColor),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x22000000),
+                            blurRadius: 30,
+                            offset: Offset(0, -8),
                           ),
-                          child: Row(
+                        ],
+                      ),
+                      child: SafeArea(
+                        top: false,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(22, 10, 22, 18),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              const Icon(
-                                Icons.location_on_outlined,
-                                color: Color(0xFF0B63E5),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: Text(
-                                  labelController.text.trim().isEmpty
-                                      ? 'Buscando dirección…'
-                                      : labelController.text.trim(),
-                                  maxLines: 2,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    color: textColor,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w800,
-                                    height: 1.25,
+                              Align(
+                                alignment: Alignment.center,
+                                child: Container(
+                                  width: 44,
+                                  height: 5,
+                                  decoration: BoxDecoration(
+                                    color: borderColor,
+                                    borderRadius: BorderRadius.circular(99),
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: 8),
-                              TextButton(
-                                onPressed: focusSearch,
-                                style: TextButton.styleFrom(
-                                  backgroundColor: darkMap
-                                      ? const Color(0xFF253246)
-                                      : const Color(0xFFEAF2FF),
-                                  foregroundColor:
-                                      _expressBlue,
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(14),
+                              const SizedBox(height: 18),
+                              Text(
+                                bottomTitle,
+                                style: TextStyle(
+                                  color: textColor,
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Arrastra el mapa para mover el marcador',
+                                style: TextStyle(
+                                  color: mutedColor,
+                                  fontSize: 14,
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                              Semantics(
+                                button: true,
+                                label: 'Buscar dirección',
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(10),
+                                  onTap: focusSearch,
+                                  child: Container(
+                                    height: 56,
+                                    padding:
+                                        const EdgeInsets.symmetric(horizontal: 14),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(10),
+                                      border: Border.all(color: borderColor),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Container(
+                                          width: 12,
+                                          height: 12,
+                                          decoration: BoxDecoration(
+                                            color: textColor,
+                                            borderRadius:
+                                                BorderRadius.circular(2),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 14),
+                                        Expanded(
+                                          child: Text(
+                                            hasAddress
+                                                ? addressText
+                                                : _addressBusy &&
+                                                        selected != null
+                                                    ? 'Buscando dirección…'
+                                                    : destinationMode
+                                                        ? '¿A dónde vas?'
+                                                        : '¿Dónde te recogemos?',
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(
+                                              color: hasAddress
+                                                  ? textColor
+                                                  : mutedColor,
+                                              fontSize: 16,
+                                              fontWeight: hasAddress
+                                                  ? FontWeight.w600
+                                                  : FontWeight.w500,
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Tooltip(
+                                          message: 'Buscar dirección',
+                                          child: Icon(
+                                            Icons.search_rounded,
+                                            color: textColor,
+                                            size: 24,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
                                   ),
                                 ),
-                                child: const Text(
-                                  'Cambiar',
-                                  style:
-                                      TextStyle(fontWeight: FontWeight.w800),
+                              ),
+                              if (error != null) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  error!,
+                                  style: const TextStyle(
+                                    color: Color(0xFFD92D20),
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 16),
+                              SizedBox(
+                                width: double.infinity,
+                                height: 56,
+                                child: FilledButton(
+                                  onPressed: confirming ||
+                                          (!needsSearch && _addressBusy)
+                                      ? null
+                                      : needsSearch
+                                          ? focusSearch
+                                          : _confirm,
+                                  style: FilledButton.styleFrom(
+                                    backgroundColor: _expressBlue,
+                                    foregroundColor: Colors.white,
+                                    disabledBackgroundColor:
+                                        _expressBlue.withValues(alpha: .45),
+                                    disabledForegroundColor: Colors.white70,
+                                    shape: const StadiumBorder(),
+                                  ),
+                                  child: Text(
+                                    confirmLabel,
+                                    style: const TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Icon(
-                              Icons.pan_tool_alt_outlined,
-                              size: 19,
-                              color: Color(0xFF0B63E5),
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                mapMoving
-                                    ? 'Ajustando el punto exacto…'
-                                    : destinationMode
-                                        ? 'Mueve el mapa para ajustar el punto exacto de tu destino.'
-                                        : 'Mueve el mapa para ajustar el punto exacto de encuentro.',
-                                style: TextStyle(
-                                  color: mutedColor,
-                                  fontSize: 12,
-                                  height: 1.35,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        if (error != null) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            error!,
-                            style: const TextStyle(
-                              color: Color(0xFFD92D20),
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                        const SizedBox(height: 14),
-                        SizedBox(
-                          width: double.infinity,
-                          height: 54,
-                          child: FilledButton(
-                            onPressed: selected == null || _addressBusy || confirming
-                                ? null
-                                : _confirm,
-                            style: FilledButton.styleFrom(
-                              backgroundColor: _expressBlue,
-                              foregroundColor: Colors.white,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(18),
-                              ),
-                            ),
-                            child: Text(
-                              confirmLabel,
-                              style: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
-                ),
-              ),
+                ],
               ),
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Marcador del centro: cabeza circular de marca con un cuadradito blanco y un
+/// palito fino debajo que marca el punto exacto.
+class _CenterPin extends StatelessWidget {
+  const _CenterPin();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 40,
+          height: 40,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: _expressBlue,
+            shape: BoxShape.circle,
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x44000000),
+                blurRadius: 8,
+                offset: Offset(0, 3),
+              ),
+            ],
+          ),
+          child: Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(2),
+            ),
+          ),
+        ),
+        Container(width: 3, height: 20, color: _expressBlue),
+      ],
     );
   }
 }
