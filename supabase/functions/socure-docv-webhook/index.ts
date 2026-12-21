@@ -55,7 +55,7 @@ Deno.serve(async (request) => {
   let payload: any = {};
   try { payload = await request.json(); } catch { return json({ ok: true, ignored: 'bad_json' }); }
 
-  const event = payload?.type ?? payload?.event ?? payload?.event_type ?? payload?.eventType
+  const event = payload?.eventName ?? payload?.type ?? payload?.event ?? payload?.event_type ?? payload?.eventType
     ?? payload?.data?.eval_status;
   if (event !== undefined && event !== 'evaluation_completed') {
     return json({ ok: true, ignored: 'event' });
