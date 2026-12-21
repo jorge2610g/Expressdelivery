@@ -9,7 +9,6 @@ import 'app_error_reporter.dart';
 import 'core/supabase_client.dart';
 import 'push_notifications.dart';
 
-import 'design/express_tokens.dart';
 /// Si las notificaciones del teléfono están bloqueadas, avisa con una hoja
 /// amable (como máximo una vez cada 3 días) y ofrece abrir los ajustes. Al
 /// volver de los ajustes registra el dispositivo. Además renueva el registro
@@ -150,12 +149,12 @@ class _PushPermissionPromptState extends State<PushPermissionPrompt>
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Icon(Icons.notifications_active_outlined,
-                  size: 44, color: ExpressColors.blue),
+                  size: 44, color: Color(0xFF2563EB)),
               const SizedBox(height: 12),
               const Text(
                 'Activa las notificaciones',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
               ),
               const SizedBox(height: 8),
               const Text(
@@ -163,7 +162,7 @@ class _PushPermissionPromptState extends State<PushPermissionPrompt>
                 'viaje y de lo importante de tu cuenta. Sin ellas puedes perderte '
                 'esos avisos.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: ExpressColors.textSoft, height: 1.4),
+                style: TextStyle(color: Color(0xFF667085), height: 1.4),
               ),
               const SizedBox(height: 16),
               FilledButton(

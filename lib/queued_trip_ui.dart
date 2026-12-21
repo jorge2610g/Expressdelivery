@@ -4,9 +4,8 @@ import 'package:flutter/material.dart';
 
 import 'services/express_service.dart';
 
-import 'design/express_tokens.dart';
-const _qInk = ExpressColors.text;
-const _qMuted = ExpressColors.textSoft;
+const _qInk = Color(0xFF101828);
+const _qMuted = Color(0xFF667085);
 
 String _qMoney(Object? amount, Object? currency) {
   final code = (currency?.toString() ?? 'BOB').toUpperCase();
@@ -31,7 +30,7 @@ Widget _qChip(IconData icon, String text, Color color) => Container(
             text,
             style: TextStyle(
               fontSize: 12.5,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w800,
               color: color,
             ),
           ),
@@ -98,20 +97,20 @@ class _DriverQueuedTripPanelState extends State<DriverQueuedTripPanel> {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: ExpressColors.tile,
+        color: const Color(0xFFFFFAEB),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: ExpressColors.blue),
+        border: Border.all(color: const Color(0xFFFEDF89)),
       ),
       child: Row(children: [
         Container(
           width: 40,
           height: 40,
           decoration: BoxDecoration(
-            color: ExpressColors.tile,
+            color: const Color(0xFFFEF0C7),
             borderRadius: BorderRadius.circular(12),
           ),
           child: const Icon(Icons.hourglass_top_rounded,
-              color: ExpressColors.text, size: 22),
+              color: Color(0xFFB54708), size: 22),
         ),
         const SizedBox(width: 10),
         Expanded(
@@ -121,13 +120,13 @@ class _DriverQueuedTripPanelState extends State<DriverQueuedTripPanel> {
               Text(
                 name.isEmpty ? 'Siguiente viaje' : 'Siguiente viaje · $name',
                 style: const TextStyle(
-                    fontSize: 14, fontWeight: FontWeight.w700, color: _qInk),
+                    fontSize: 14, fontWeight: FontWeight.w900, color: _qInk),
               ),
               Text('$fare · empieza al terminar este viaje',
                   style: const TextStyle(
                       fontSize: 11.5,
                       color: _qMuted,
-                      fontWeight: FontWeight.w500)),
+                      fontWeight: FontWeight.w600)),
             ],
           ),
         ),
@@ -166,19 +165,19 @@ class PassengerQueuedTripCard extends StatelessWidget {
       children: [
         _qChip(Icons.hourglass_top_rounded,
             'Tu conductor está dejando a otro pasajero',
-            ExpressColors.text),
+            const Color(0xFFB54708)),
         const SizedBox(height: 12),
         Text(
           eta == null ? 'Llega pronto' : 'Llega en ~$eta min',
           key: const ValueKey('queued-passenger-eta'),
           style: const TextStyle(
-              fontSize: 18, fontWeight: FontWeight.w700, color: _qInk),
+              fontSize: 18, fontWeight: FontWeight.w900, color: _qInk),
         ),
         const SizedBox(height: 2),
         Text(
           [if (name.isNotEmpty) name, if (sub.isNotEmpty) sub].join(' · '),
           style: const TextStyle(
-              fontSize: 12.5, color: _qMuted, fontWeight: FontWeight.w500),
+              fontSize: 12.5, color: _qMuted, fontWeight: FontWeight.w600),
         ),
         const SizedBox(height: 8),
         const Text(

@@ -3,8 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'design/express_tokens.dart';
-const _tripBlue = ExpressColors.blue;
+const _tripBlue = Color(0xFF2E6BFF);
 const _tripBucket = 'driver-onboarding';
 
 /// Ruta autorizada de la foto de perfil del conductor para el pasajero del
@@ -64,7 +63,7 @@ Future<void> showTripPhotoViewer(
 }) {
   return showDialog<void>(
     context: context,
-    barrierColor: ExpressOverlay.blackACC,
+    barrierColor: const Color(0xCC000000),
     builder: (dialogContext) => _TripPhotoViewerDialog(
       title: title,
       icon: icon,
@@ -183,9 +182,9 @@ class _TripPhotoViewerDialogState extends State<_TripPhotoViewerDialog> {
                     child: Text(
                       widget.title,
                       style: const TextStyle(
-                        color: ExpressColors.text,
+                        color: Color(0xFF101828),
                         fontSize: 18,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                   ),
@@ -200,7 +199,7 @@ class _TripPhotoViewerDialogState extends State<_TripPhotoViewerDialog> {
             Expanded(
               child: Container(
                 width: double.infinity,
-                color: ExpressColors.text,
+                color: const Color(0xFF0F1A30),
                 child: _photo(),
               ),
             ),
@@ -212,9 +211,9 @@ class _TripPhotoViewerDialogState extends State<_TripPhotoViewerDialog> {
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  color: ExpressColors.text,
+                  color: Color(0xFF101828),
                   fontSize: 17,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
@@ -267,15 +266,15 @@ class TripTappablePhoto extends StatelessWidget {
               decoration: BoxDecoration(
                 color: Colors.white,
                 shape: BoxShape.circle,
-                border: Border.all(color: ExpressColors.border),
+                border: Border.all(color: const Color(0xFFD0D5DD)),
                 boxShadow: const [
-                  BoxShadow(blurRadius: 3, color: ExpressOverlay.blackA1F),
+                  BoxShadow(blurRadius: 3, color: Color(0x33000000)),
                 ],
               ),
               child: const Icon(
                 Icons.open_in_full_rounded,
                 size: 10,
-                color: ExpressColors.text,
+                color: Color(0xFF344054),
               ),
             ),
           ),

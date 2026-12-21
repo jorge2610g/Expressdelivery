@@ -112,7 +112,7 @@ class _ExpressMotoDemoInlinePinState extends State<ExpressMotoDemoInlinePin> {
           'PIN de abordaje',
           textAlign: TextAlign.center,
           style: TextStyle(
-            fontSize: 23, fontWeight: FontWeight.w700, color: expressDark,
+            fontSize: 23, fontWeight: FontWeight.w900, color: expressDark,
           ),
         ),
         const SizedBox(height: 9),
@@ -131,14 +131,14 @@ class _ExpressMotoDemoInlinePinState extends State<ExpressMotoDemoInlinePin> {
           textInputAction: TextInputAction.done,
           inputFormatters: [FilteringTextInputFormatter.digitsOnly],
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w700,
+          style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900,
             letterSpacing: 12, color: expressBlue),
           decoration: InputDecoration(
             labelText: 'PIN del pasajero',
             hintText: '0000',
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(16)),
             filled: true,
-            fillColor: ExpressColors.tile,
+            fillColor: const Color(0xFFF2F7FF),
             errorText: _invalid
               ? 'PIN incorrecto. Comprueba los 4 dígitos.'
               : null,
@@ -260,7 +260,7 @@ class _ExpressMotoPresentationPhoneState extends State<ExpressMotoPresentationPh
         ]),
         MarkerLayer(markers: [
           Marker(point:a,width:42,height:42,child: const Icon(Icons.trip_origin,color:expressBlue,size:32)),
-          if(showRoute) Marker(point:b,width:44,height:44,child: const Icon(Icons.location_on_rounded,color:ExpressColors.blue,size:37)),
+          if(showRoute) Marker(point:b,width:44,height:44,child: const Icon(Icons.location_on_rounded,color:Color(0xFFFFB000),size:37)),
           if(showMoto) Marker(point:moved,width:46,height:46,child: Container(
             decoration:BoxDecoration(color:expressBlue,shape:BoxShape.circle,border:Border.all(color:Colors.white,width:3)),
             child: const Icon(Icons.two_wheeler_rounded,color:Colors.white,size:25),
@@ -288,7 +288,7 @@ class _ExpressMotoPresentationPhoneState extends State<ExpressMotoPresentationPh
   Widget passenger(BuildContext context) {
     final step=widget.step;
     if (step<=1) return officialSurface(panel([
-      const Text('¿A dónde vas?',textAlign:TextAlign.center,style:TextStyle(fontSize:25,fontWeight:FontWeight.w700,color:expressDark)),
+      const Text('¿A dónde vas?',textAlign:TextAlign.center,style:TextStyle(fontSize:25,fontWeight:FontWeight.w900,color:expressDark)),
       const SizedBox(height:12),
       _HomeDestinationSearch(serviceType:'ride',onTap:()=>send('advance')),
       const SizedBox(height:15),
@@ -299,7 +299,7 @@ class _ExpressMotoPresentationPhoneState extends State<ExpressMotoPresentationPh
       SizedBox(width:double.infinity,child:FilledButton.icon(onPressed:()=>send('advance'),icon:const Icon(Icons.search_rounded),label:const Text('Buscar destino'))),
     ]));
     if (step==2) return officialSurface(panel([
-      const Text('Confirma tu ruta',textAlign:TextAlign.center,style:TextStyle(fontSize:22,fontWeight:FontWeight.w700)),
+      const Text('Confirma tu ruta',textAlign:TextAlign.center,style:TextStyle(fontSize:22,fontWeight:FontWeight.w900)),
       const SizedBox(height:8),
       Text('Origen: ${widget.origin}',style:const TextStyle(fontSize:13)),
       const SizedBox(height:14),
@@ -330,7 +330,7 @@ class _ExpressMotoPresentationPhoneState extends State<ExpressMotoPresentationPh
         onPressed:()=>send('advance'),child:const Text('Continuar demostración'))),
     ]));
     if (step==6)return officialSurface(panel([
-      const Text('Elige a un conductor',style:TextStyle(fontSize:24,fontWeight:FontWeight.w700)),
+      const Text('Elige a un conductor',style:TextStyle(fontSize:24,fontWeight:FontWeight.w900)),
       const SizedBox(height:9),
       const Text('Todos los conductores están verificados',style:TextStyle(fontSize:12,fontWeight:FontWeight.w700)),
       const SizedBox(height:12),
@@ -354,25 +354,25 @@ class _ExpressMotoPresentationPhoneState extends State<ExpressMotoPresentationPh
       ],
     ]));
     if(step==11)return officialSurface(panel([
-      const Center(child:Icon(Icons.check_circle_rounded,color:ExpressColors.ok,size:56)),
-      const Text('¡Llegaste a destino!',textAlign:TextAlign.center,style:TextStyle(fontSize:21,fontWeight:FontWeight.w700)),
+      const Center(child:Icon(Icons.check_circle_rounded,color:Color(0xFF16A36B),size:56)),
+      const Text('¡Llegaste a destino!',textAlign:TextAlign.center,style:TextStyle(fontSize:21,fontWeight:FontWeight.w900)),
       const SizedBox(height:8),
       Text('Total acordado: ${_rideMoney(widget.fare,'BOB')}',textAlign:TextAlign.center),
       SizedBox(width:double.infinity,child:FilledButton(onPressed:()=>send('advance'),child:const Text('Calificar al conductor'))),
     ]));
     if(step==12)return officialSurface(panel([
-      const Center(child:Icon(Icons.star_rounded,color:ExpressColors.blue,size:48)),
-      const Text('Califica al conductor',textAlign:TextAlign.center,style:TextStyle(fontSize:23,fontWeight:FontWeight.w700)),
+      const Center(child:Icon(Icons.star_rounded,color:Color(0xFFFFC928),size:48)),
+      const Text('Califica al conductor',textAlign:TextAlign.center,style:TextStyle(fontSize:23,fontWeight:FontWeight.w900)),
       const SizedBox(height:12),
       Row(mainAxisAlignment:MainAxisAlignment.center,children:List.generate(5,(i)=>IconButton(
         onPressed:()=>setState(()=>rating=i+1),
-        icon:Icon(i<rating?Icons.star_rounded:Icons.star_border_rounded,color:ExpressColors.blue,size:30)))),
+        icon:Icon(i<rating?Icons.star_rounded:Icons.star_border_rounded,color:const Color(0xFFFFC928),size:30)))),
       SizedBox(width:double.infinity,child:FilledButton(onPressed:()=>send('advance'),child:const Text('Enviar calificación'))),
     ]));
     return officialSurface(panel([
-      const Text('Mis servicios',style:TextStyle(fontSize:23,fontWeight:FontWeight.w700)),
+      const Text('Mis servicios',style:TextStyle(fontSize:23,fontWeight:FontWeight.w900)),
       const SizedBox(height:8),
-      const ListTile(leading:Icon(Icons.check_circle,color:ExpressColors.ok),title:Text('Viaje completado'),subtitle:Text('Moto · Trinidad')),
+      const ListTile(leading:Icon(Icons.check_circle,color:Color(0xFF16A36B)),title:Text('Viaje completado'),subtitle:Text('Moto · Trinidad')),
       Text('${widget.origin}  →  ${widget.destination}'),
       const SizedBox(height:8),
       Text('Tarifa final: ${_rideMoney(widget.fare,'BOB')}',style:const TextStyle(fontWeight:FontWeight.bold)),
@@ -413,20 +413,20 @@ class _ExpressMotoPresentationPhoneState extends State<ExpressMotoPresentationPh
         onCancel:()=>send('cancel')),
     ]));
     if(s==11)return officialSurface(panel([
-      const Center(child:Icon(Icons.check_circle_rounded,color:ExpressColors.ok,size:56)),
-      const Text('Viaje completado',textAlign:TextAlign.center,style:TextStyle(fontWeight:FontWeight.w700,fontSize:22)),
+      const Center(child:Icon(Icons.check_circle_rounded,color:Color(0xFF16A36B),size:56)),
+      const Text('Viaje completado',textAlign:TextAlign.center,style:TextStyle(fontWeight:FontWeight.w900,fontSize:22)),
       const SizedBox(height:8),Text('Monto: ${_rideMoney(widget.fare,'BOB')}'),
       SizedBox(width:double.infinity,child:FilledButton(onPressed:()=>send('advance'),child:const Text('Continuar'))),
     ]));
     if(s==12)return officialSurface(panel([
-      const Text('Califica al pasajero',style:TextStyle(fontWeight:FontWeight.w700,fontSize:22)),
+      const Text('Califica al pasajero',style:TextStyle(fontWeight:FontWeight.w900,fontSize:22)),
       const SizedBox(height:9),
       Row(mainAxisAlignment:MainAxisAlignment.center,children:List.generate(5,(i)=>IconButton(
-        onPressed:()=>setState(()=>rating=i+1),icon:Icon(i<rating?Icons.star_rounded:Icons.star_border_rounded,color:ExpressColors.blue)))),
+        onPressed:()=>setState(()=>rating=i+1),icon:Icon(i<rating?Icons.star_rounded:Icons.star_border_rounded,color:const Color(0xFFFFC928))))),
       SizedBox(width:double.infinity,child:FilledButton(onPressed:()=>send('advance'),child:const Text('Guardar calificación'))),
     ]));
     return officialSurface(panel([
-      const Text('Ganancias',style:TextStyle(fontSize:23,fontWeight:FontWeight.w700)),
+      const Text('Ganancias',style:TextStyle(fontSize:23,fontWeight:FontWeight.w900)),
       ListTile(title:const Text('Viaje Moto completado'),subtitle:Text('${_rideMoney(widget.fare,'BOB')} · Pago en efectivo')),
       SizedBox(width:double.infinity,child:FilledButton(onPressed:()=>send('reset'),child:const Text('Reiniciar'))),
     ]));
@@ -435,7 +435,7 @@ class _ExpressMotoPresentationPhoneState extends State<ExpressMotoPresentationPh
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor:ExpressColors.tile,
+      backgroundColor:const Color(0xFFF5F7FB),
       body:Stack(children:[
         Positioned.fill(child:officialMap(context)),
         Positioned(top:0,left:0,right:0,child:Container(
@@ -446,7 +446,7 @@ class _ExpressMotoPresentationPhoneState extends State<ExpressMotoPresentationPh
               fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,
               child:Text(widget.role=='conductor'?'Express · Conductor':'Express',
                 maxLines:1,softWrap:false,
-                style:const TextStyle(fontWeight:FontWeight.w700,color:expressBlue,fontSize:20)),
+                style:const TextStyle(fontWeight:FontWeight.w900,color:expressBlue,fontSize:20)),
             )),
             const Chip(label:Text('DEMO',style:TextStyle(fontSize:10))),
           ]),

@@ -11,7 +11,6 @@ import 'package:zego_uikit_prebuilt_call/src/invitation/internal/internal_instan
 
 import 'call_caller_label.dart';
 
-import 'design/express_tokens.dart';
 /// Fases de la pantalla de llamada de voz (las mismas que la web).
 enum ExpressCallPagePhase { calling, incoming, active }
 
@@ -50,9 +49,9 @@ class ExpressCallPage extends StatelessWidget {
   final VoidCallback? onSpeaker;
   final VoidCallback? onHangUp;
 
-  static const _red = ExpressColors.danger;
-  static const _green = ExpressColors.ok;
-  static const _muted = ExpressColors.textSoft;
+  static const _red = Color(0xFFDC2626);
+  static const _green = Color(0xFF16A34A);
+  static const _muted = Color(0xFF7388B3);
 
   String get statusText => switch (phase) {
         ExpressCallPagePhase.calling => 'Llamando… esperando que conteste',
@@ -85,7 +84,7 @@ class ExpressCallPage extends StatelessWidget {
             decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
             child: Icon(icon,
                 size: 32,
-                color: soft && on ? ExpressColors.text : Colors.white),
+                color: soft && on ? const Color(0xFF0F1A33) : Colors.white),
           ),
           const SizedBox(height: 10),
           Text(label,
@@ -93,7 +92,7 @@ class ExpressCallPage extends StatelessWidget {
               style: const TextStyle(
                   color: Colors.white,
                   fontSize: 14,
-                  fontWeight: FontWeight.w500)),
+                  fontWeight: FontWeight.w600)),
         ]),
       ),
     );
@@ -157,7 +156,11 @@ class ExpressCallPage extends StatelessWidget {
         width: double.infinity,
         height: double.infinity,
         decoration: const BoxDecoration(
-          color: ExpressColors.text,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF0F1A33), Color(0xFF0A1020)],
+          ),
         ),
         child: SafeArea(
           child: Padding(
@@ -177,14 +180,14 @@ class ExpressCallPage extends StatelessWidget {
                     height: avatar,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: ExpressColors.blue,
+                      color: const Color(0xFF2358E0),
                       shape: BoxShape.circle,
                       boxShadow: [
                         BoxShadow(
-                            color: ExpressColors.blue.withValues(alpha: .12),
+                            color: const Color(0xFF2F6BFF).withValues(alpha: .16),
                             spreadRadius: 10),
                         const BoxShadow(
-                            color: ExpressOverlay.blackA1F,
+                            color: Color(0x66000000),
                             blurRadius: 42,
                             offset: Offset(0, 14)),
                       ],
@@ -207,7 +210,7 @@ class ExpressCallPage extends StatelessWidget {
                   Text(statusText,
                       textAlign: TextAlign.center,
                       style: const TextStyle(
-                          color: ExpressDarkColors.blue, fontSize: 17)),
+                          color: Color(0xFF9FB3DA), fontSize: 17)),
                   const SizedBox(height: 12),
                   SizedBox(
                     height: 32,

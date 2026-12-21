@@ -59,8 +59,11 @@ void main() {
 
   test('Delivery labels use Restaurantes, not Mercado', () {
     final page = File('lib/express_delivery_v2_page.dart').readAsStringSync();
+    final marketLegacy =
+        File('lib/express_marketplace_page.dart').readAsStringSync();
     expect(page, contains("label: 'Restaurantes'"));
     expect(page, isNot(contains("label: 'Mercados'")));
+    expect(marketLegacy, isNot(contains("'Express Market'")));
   });
 }
 
@@ -107,7 +110,7 @@ void giftCouponClaimContract() {
     expect(src, contains("'VIAJE GRATIS'"));
     expect(src, contains('free-coupon-offer-line'));
     expect(src, contains('Viaje gratis con cupón: el pasajero no te paga.'));
-    expect(src, contains('fixedMode: fixedCoupon || couponFree || sequentialFixed || marketplaceOrder,'));
+    expect(src, contains('fixedMode: fixedCoupon || couponFree || sequentialFixed,'));
   });
 
   test('la ventana de cupones muestra el puesto, los demás y deja quitar o cambiar', () {

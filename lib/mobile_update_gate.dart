@@ -6,7 +6,6 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'core/supabase_client.dart';
 
-import 'design/express_tokens.dart';
 class AndroidReleaseUpdateGate extends StatefulWidget {
   final Widget child;
 
@@ -112,11 +111,11 @@ class _AndroidReleaseUpdateGateState extends State<AndroidReleaseUpdateGate> {
         margin: const EdgeInsets.all(16),
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: ExpressColors.blue,
+          color: const Color(0xFF111827),
           borderRadius: BorderRadius.circular(22),
           boxShadow: const [
             BoxShadow(
-              color: ExpressOverlay.blackA1F,
+              color: Color(0x44000000),
               blurRadius: 28,
               offset: Offset(0, 10),
             ),
@@ -129,7 +128,7 @@ class _AndroidReleaseUpdateGateState extends State<AndroidReleaseUpdateGate> {
             const Row(
               children: [
                 CircleAvatar(
-                  backgroundColor: ExpressColors.blue,
+                  backgroundColor: Color(0xFF0B57D0),
                   child: Icon(
                     Icons.system_update_alt_rounded,
                     color: Colors.white,
@@ -142,7 +141,7 @@ class _AndroidReleaseUpdateGateState extends State<AndroidReleaseUpdateGate> {
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 18,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
                 ),
@@ -152,8 +151,8 @@ class _AndroidReleaseUpdateGateState extends State<AndroidReleaseUpdateGate> {
             Text(
               'Express v$version · build $build',
               style: const TextStyle(
-                color: ExpressColors.tile,
-                fontWeight: FontWeight.w700,
+                color: Color(0xFFDCEAFF),
+                fontWeight: FontWeight.w800,
               ),
             ),
             if (notes.isNotEmpty) ...[
@@ -163,7 +162,7 @@ class _AndroidReleaseUpdateGateState extends State<AndroidReleaseUpdateGate> {
                 maxLines: 4,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  color: ExpressColors.border,
+                  color: Color(0xFFD1D5DB),
                   fontSize: 12,
                   height: 1.35,
                 ),
@@ -173,7 +172,7 @@ class _AndroidReleaseUpdateGateState extends State<AndroidReleaseUpdateGate> {
             Text(
               'Tu build actual es $currentBuild.',
               style: const TextStyle(
-                color: ExpressColors.textFaint,
+                color: Color(0xFF9CA3AF),
                 fontSize: 10,
               ),
             ),
@@ -200,7 +199,7 @@ class _AndroidReleaseUpdateGateState extends State<AndroidReleaseUpdateGate> {
                       hidden = true;
                     }),
                     style: TextButton.styleFrom(
-                      foregroundColor: ExpressColors.border,
+                      foregroundColor: const Color(0xFFD1D5DB),
                     ),
                     child: const Text('Más tarde'),
                   ),
@@ -211,7 +210,7 @@ class _AndroidReleaseUpdateGateState extends State<AndroidReleaseUpdateGate> {
               const Text(
                 'Esta actualización es obligatoria para continuar.',
                 style: TextStyle(
-                  color: ExpressColors.danger,
+                  color: Color(0xFFFCA5A5),
                   fontSize: 10,
                   fontWeight: FontWeight.w700,
                 ),
@@ -229,7 +228,7 @@ class _AndroidReleaseUpdateGateState extends State<AndroidReleaseUpdateGate> {
           const Positioned.fill(
             child: ModalBarrier(
               dismissible: false,
-              color: ExpressOverlay.blackA99,
+              color: Color(0x99000000),
             ),
           ),
           Positioned.fill(

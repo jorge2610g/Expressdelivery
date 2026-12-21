@@ -7,7 +7,6 @@ import 'friendly_app_error.dart';
 import 'money_format.dart';
 import 'services/express_service.dart';
 
-import 'design/express_tokens.dart';
 double _num(Object? v) => v is num ? v.toDouble() : double.tryParse('$v') ?? 0;
 
 /// Retiro de saldo del conductor. Solo es retirable lo que Express carga por
@@ -72,14 +71,14 @@ class _DriverWithdrawalCardState extends State<DriverWithdrawalCard> {
           decoration: BoxDecoration(
             color: Theme.of(context).colorScheme.surface,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: ExpressColors.tile),
+            border: Border.all(color: const Color(0xFFDDE6F4)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
                 'Retirar saldo',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
               ),
               const SizedBox(height: 10),
               Row(
@@ -88,8 +87,8 @@ class _DriverWithdrawalCardState extends State<DriverWithdrawalCard> {
                     child: _Box(
                       label: 'Retirable',
                       value: expressMoney(s['retirable'], cur),
-                      bg: ExpressColors.tile,
-                      fg: ExpressColors.text,
+                      bg: const Color(0xFFDCF3EA),
+                      fg: const Color(0xFF12805C),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -97,8 +96,8 @@ class _DriverWithdrawalCardState extends State<DriverWithdrawalCard> {
                     child: _Box(
                       label: 'No retirable',
                       value: expressMoney(s['non_retirable'], cur),
-                      bg: ExpressColors.tile,
-                      fg: ExpressColors.textSoft,
+                      bg: const Color(0xFFECEFF5),
+                      fg: const Color(0xFF55627D),
                     ),
                   ),
                 ],
@@ -106,7 +105,7 @@ class _DriverWithdrawalCardState extends State<DriverWithdrawalCard> {
               const SizedBox(height: 8),
               const Text(
                 'Retirable es lo que Express te pagó por cupones y viajes gratis de pasajeros. Tus recargas y bonos solo se usan dentro de la app.',
-                style: TextStyle(fontSize: 12, color: ExpressColors.textSoft),
+                style: TextStyle(fontSize: 12, color: Color(0xFF5D6B86)),
               ),
               if (_num(s['pending_amount']) > 0) ...[
                 const SizedBox(height: 6),
@@ -133,7 +132,7 @@ class _DriverWithdrawalCardState extends State<DriverWithdrawalCard> {
                   reason,
                   style: const TextStyle(
                     fontSize: 12,
-                    color: ExpressColors.text,
+                    color: Color(0xFF8A5A00),
                   ),
                 ),
               ],
@@ -147,7 +146,7 @@ class _DriverWithdrawalCardState extends State<DriverWithdrawalCard> {
                         Expanded(
                           child: Text(
                             'Retiro ${expressMoney(h['amount'], cur)}',
-                            style: const TextStyle(fontWeight: FontWeight.w500),
+                            style: const TextStyle(fontWeight: FontWeight.w600),
                           ),
                         ),
                         _Chip(status: h['status']?.toString() ?? ''),
@@ -198,7 +197,7 @@ class _Box extends StatelessWidget {
           value,
           style: TextStyle(
             fontSize: 19,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w900,
             color: fg,
           ),
         ),
@@ -214,13 +213,13 @@ class _Chip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (label, bg, fg) = switch (status) {
-      'paid' => ('Pagado', ExpressColors.tile, ExpressColors.text),
+      'paid' => ('Pagado', const Color(0xFFDCF3EA), const Color(0xFF12805C)),
       'rejected' => (
         'Rechazado',
-        ExpressColors.tile,
-        ExpressColors.textSoft,
+        const Color(0xFFECEFF5),
+        const Color(0xFF55627D),
       ),
-      _ => ('Pendiente', ExpressColors.tile, ExpressColors.text),
+      _ => ('Pendiente', const Color(0xFFFDECCD), const Color(0xFFA15C00)),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -511,11 +510,11 @@ class _WithdrawalSheetState extends State<_WithdrawalSheet> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text('Retirar saldo',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700)),
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
             const SizedBox(height: 4),
             Text(
               'Disponible: ${expressMoney(s['retirable'], cur)} · Mínimo ${expressMoney(s['min_amount'], cur)}',
-              style: const TextStyle(color: ExpressColors.textSoft),
+              style: const TextStyle(color: Color(0xFF5D6B86)),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -547,14 +546,14 @@ class _WithdrawalSheetState extends State<_WithdrawalSheet> {
             ),
             const SizedBox(height: 4),
             const Text('Efectivo: no disponible por ahora.',
-                style: TextStyle(fontSize: 11, color: ExpressColors.textSoft)),
+                style: TextStyle(fontSize: 11, color: Color(0xFF5D6B86))),
             const SizedBox(height: 12),
             if (_method == 'qr') _qrForm() else _bankForm(),
             const SizedBox(height: 12),
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                border: Border.all(color: ExpressColors.tile),
+                border: Border.all(color: const Color(0xFFDDE6F4)),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Column(children: [
@@ -567,7 +566,7 @@ class _WithdrawalSheetState extends State<_WithdrawalSheet> {
             const SizedBox(height: 8),
             const Text(
               'Express revisa la solicitud y te avisa cuando esté pagada. El monto queda reservado mientras tanto.',
-              style: TextStyle(fontSize: 12, color: ExpressColors.textSoft),
+              style: TextStyle(fontSize: 12, color: Color(0xFF5D6B86)),
             ),
             const SizedBox(height: 12),
             SizedBox(
@@ -587,8 +586,8 @@ class _WithdrawalSheetState extends State<_WithdrawalSheet> {
   Widget _line(String a, String b, {bool bold = false}) => Padding(
         padding: const EdgeInsets.symmetric(vertical: 2),
         child: Row(mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-          Text(a, style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
-          Text(b, style: TextStyle(fontWeight: bold ? FontWeight.w700 : FontWeight.w500)),
+          Text(a, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w500)),
+          Text(b, style: TextStyle(fontWeight: bold ? FontWeight.w800 : FontWeight.w600)),
         ]),
       );
 }

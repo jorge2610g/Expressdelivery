@@ -17,7 +17,6 @@ import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'services/express_service.dart';
 import 'voice_call_error_message.dart';
-import 'design/express_tokens.dart';
 import 'voice_call_browser_stub.dart'
     if (dart.library.js_interop) 'voice_call_browser.dart' as browser_voice;
 
@@ -27,25 +26,6 @@ class _CounterpartContact {
   final String? phone;
   const _CounterpartContact({required this.name, this.phone});
 }
-
-/// Marca del mapa que describe un pedido/envío (no un viaje) para `startTripCall`.
-const String deliveryCallMarker = 'is_delivery_call';
-
-/// Describe un pedido de restaurante / envío activo con la forma de un viaje:
-/// el cliente hace de «pasajero» y el repartidor de «conductor». Así la llamada
-/// por internet (ZEGO), el plan B de llamada normal y la pantalla de llamada son
-/// los mismos del taxi; solo cambian los datos.
-Map<String, dynamic> deliveryCallTarget({
-  required String deliveryId,
-  required String customerId,
-  required String courierId,
-}) =>
-    <String, dynamic>{
-      'id': deliveryId,
-      'passenger_id': customerId,
-      'driver_id': courierId,
-      deliveryCallMarker: true,
-    };
 
 class ExpressPrivateVoiceCall {
   ExpressPrivateVoiceCall._();
@@ -138,7 +118,7 @@ class ExpressPrivateVoiceCall {
             children: [
               const Text('¿A quién quieres llamar?',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
               const SizedBox(height: 10),
               ListTile(
                 leading: const Icon(Icons.call_rounded),
@@ -731,16 +711,11 @@ class ExpressPrivateVoiceCall {
   }
 
   /// Número y nombre de la otra persona del viaje (solo participantes, viaje activo).
-  Future<_CounterpartContact?> _counterpartContact(
-    String tripID, {
-    bool delivery = false,
-  }) async {
+  Future<_CounterpartContact?> _counterpartContact(String tripID) async {
     try {
       final row = await supabase.rpc(
-        delivery ? 'delivery_counterpart_phone' : 'trip_counterpart_phone',
-        params: delivery
-            ? {'p_delivery_id': tripID}
-            : {'p_trip_id': tripID},
+        'trip_counterpart_phone',
+        params: {'p_trip_id': tripID},
       );
       if (row is! Map) return null;
       final phone = row['phone']?.toString().trim() ?? '';
@@ -760,14 +735,9 @@ class ExpressPrivateVoiceCall {
   }
 
   /// Muestra el número y ofrece llamar por el teléfono del dispositivo.
-  ///
-  /// [confirm] pide la confirmación con el número solo cuando la persona no
-  /// eligió la llamada normal (plan B de una llamada por internet). Si ya la
-  /// eligió en la hoja «Llamar», se llama directo sin un diálogo intermedio.
   Future<void> _offerPhoneCall(
     BuildContext context, {
     required _CounterpartContact? counterpart,
-    bool confirm = true,
   }) async {
     final phone = counterpart?.phone;
     if (counterpart == null || phone == null) {
@@ -775,7 +745,7 @@ class ExpressPrivateVoiceCall {
       return;
     }
     final name = counterpart.name.isEmpty ? 'la otra persona' : counterpart.name;
-    final call = !confirm ? true : await showDialog<bool>(
+    final call = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('¿Quieres llamar a $name?'),
@@ -787,7 +757,7 @@ class ExpressPrivateVoiceCall {
             const SizedBox(height: 10),
             SelectableText(
               phone,
-              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+              style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
             ),
           ],
         ),
@@ -830,12 +800,9 @@ class ExpressPrivateVoiceCall {
       _message(context, 'No encontramos el viaje para iniciar la llamada.');
       return;
     }
-    final counterpart = await _counterpartContact(
-      tripID,
-      delivery: trip[deliveryCallMarker] == true,
-    );
+    final counterpart = await _counterpartContact(tripID);
     if (!context.mounted) return;
-    await _offerPhoneCall(context, counterpart: counterpart, confirm: false);
+    await _offerPhoneCall(context, counterpart: counterpart);
   }
 
   /// Llamada normal a un número externo (destinatario de un envío).
@@ -908,8 +875,7 @@ class ExpressPrivateVoiceCall {
     }
     if (!context.mounted) return;
     final zegoAvailable = route['route'] == 'internet';
-    final isDelivery = trip[deliveryCallMarker] == true;
-    final counterpart = await _counterpartContact(tripID, delivery: isDelivery);
+    final counterpart = await _counterpartContact(tripID);
     if (!context.mounted) return;
     if (!zegoAvailable) {
       // ZEGO apagado, o la otra persona no está disponible por internet:
@@ -938,7 +904,7 @@ class ExpressPrivateVoiceCall {
               children: [
                 const Text('¿Cómo quieres llamar?',
                   textAlign: TextAlign.center,
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                 const SizedBox(height: 10),
                 ListTile(
                   leading: const Icon(Icons.wifi_calling_3_rounded),
@@ -959,7 +925,7 @@ class ExpressPrivateVoiceCall {
       );
       if (choice == null || !context.mounted) return;
       if (choice == 'phone') {
-        await _offerPhoneCall(context, counterpart: counterpart, confirm: false);
+        await _offerPhoneCall(context, counterpart: counterpart);
         return;
       }
     }
@@ -1027,7 +993,7 @@ class ExpressPrivateVoiceCall {
 
       final result = await _invoke({
         'action': 'prepare',
-        if (isDelivery) 'deliveryId': tripID else 'tripId': tripID,
+        'tripId': tripID,
       }).timeout(_tripCallStepTimeout);
       if (!_isTripCallAttemptActive(attempt)) return;
 
@@ -1335,7 +1301,7 @@ class _ExpressCallConnectingOverlayState
                 borderRadius: BorderRadius.circular(26),
                 boxShadow: const [
                   BoxShadow(
-                    color: ExpressOverlay.blackA1F,
+                    color: Color(0x33000000),
                     blurRadius: 28,
                     offset: Offset(0, 12),
                   ),
@@ -1375,7 +1341,7 @@ class _ExpressCallConnectingOverlayState
                     'Conectando llamada…',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                         ),
                   ),
                   const SizedBox(height: 7),

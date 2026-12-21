@@ -1,4 +1,3 @@
-import 'map_provider.dart';
 import 'restaurant_login_intent.dart';
 import 'sales_advisor.dart';
 import 'dart:async';
@@ -122,7 +121,6 @@ Future<void> main() async {
     }
   }
 
-  await ExpressMapProvider.primeVectorMapFlag();
   final initialAdvisorPortal = await SalesPortalIntent.wanted();
 
   runApp(
@@ -266,11 +264,11 @@ class _ExpressWebAppState extends State<ExpressWebApp> {
         useMaterial3: true,
         brightness: Brightness.dark,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: ExpressColors.blue,
+          seedColor: const Color(0xFF0B57D0),
           brightness: Brightness.dark,
-          surface: ExpressDarkColors.bg,
+          surface: const Color(0xFF141414),
         ),
-        scaffoldBackgroundColor: ExpressDarkColors.bg,
+        scaffoldBackgroundColor: const Color(0xFF101114),
         pageTransitionsTheme: const PageTransitionsTheme(
           builders: {
             TargetPlatform.android: ExpressPageTransitionsBuilder(),
@@ -280,29 +278,29 @@ class _ExpressWebAppState extends State<ExpressWebApp> {
             TargetPlatform.linux: ExpressPageTransitionsBuilder(),
           },
         ),
-        canvasColor: ExpressDarkColors.bg,
-        cardColor: ExpressDarkColors.card,
+        canvasColor: const Color(0xFF141414),
+        cardColor: const Color(0xFF1B1B1B),
         appBarTheme: const AppBarTheme(
-          backgroundColor: ExpressDarkColors.bg,
+          backgroundColor: Color(0xFF141414),
           foregroundColor: Colors.white,
-          surfaceTintColor: ExpressDarkColors.bg,
+          surfaceTintColor: Color(0xFF141414),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: ExpressDarkColors.control,
-          hintStyle: const TextStyle(color: ExpressColors.textFaint),
+          fillColor: const Color(0xFF1E1E1E),
+          hintStyle: const TextStyle(color: Color(0xFF9CA3AF)),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: ExpressDarkColors.control),
+            borderSide: const BorderSide(color: Color(0xFF343434)),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
-            borderSide: const BorderSide(color: ExpressDarkColors.control),
+            borderSide: const BorderSide(color: Color(0xFF343434)),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(16),
             borderSide: const BorderSide(
-              color: ExpressColors.blue,
+              color: Color(0xFF0B57D0),
               width: 1.5,
             ),
           ),
@@ -433,13 +431,13 @@ class _StartupErrorPage extends StatelessWidget {
                   const SizedBox(height: 14),
                   const Text(
                     'Express no pudo iniciar',
-                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w700),
+                    style: TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
                   ),
                   const SizedBox(height: 10),
                   const Text(
                     'La interfaz cargó, pero no se pudo conectar con el backend. Recarga la página. Si vuelve a ocurrir, revisaremos la conexión de Supabase.',
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: ExpressColors.textSoft, height: 1.45),
+                    style: TextStyle(color: Color(0xFF667085), height: 1.45),
                   ),
                   const SizedBox(height: 12),
                   Text(
@@ -447,7 +445,7 @@ class _StartupErrorPage extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: const TextStyle(
                       fontSize: 9,
-                      color: ExpressColors.textFaint,
+                      color: Color(0xFF98A2B3),
                     ),
                   ),
                 ],
@@ -509,7 +507,7 @@ class _WebRuntimeAccessGateState extends State<_WebRuntimeAccessGate> {
                   children: [
                     const Text(
                       'No pudimos validar tu sesión',
-                      style: TextStyle(fontWeight: FontWeight.w700, fontSize: 20),
+                      style: TextStyle(fontWeight: FontWeight.w900, fontSize: 20),
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 12),

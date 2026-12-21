@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'core/runtime_channel.dart';
 import 'services/express_service.dart';
 
-import 'design/express_tokens.dart';
 /// Carga la configuración pública (app_settings vía app_runtime_config).
 typedef MaintenanceSettingsLoader =
     Future<Map<String, dynamic>> Function({bool forceRefresh});
@@ -167,7 +166,7 @@ class _MaintenanceGateState extends State<MaintenanceGate> {
       ),
       Positioned.fill(
         child: Material(
-          color: ExpressColors.tile,
+          color: const Color(0xFFF5F7FB),
           child: SafeArea(
             child: Stack(
               children: [
@@ -181,7 +180,7 @@ class _MaintenanceGateState extends State<MaintenanceGate> {
                         children: [
                           const CircleAvatar(
                             radius: 34,
-                            backgroundColor: ExpressColors.blue,
+                            backgroundColor: Color(0xFF0B57D0),
                             child: Icon(
                               Icons.construction_rounded,
                               color: Colors.white,
@@ -193,9 +192,9 @@ class _MaintenanceGateState extends State<MaintenanceGate> {
                             'Express está en mantenimiento',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: ExpressColors.text,
+                              color: Color(0xFF111827),
                               fontSize: 22,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w900,
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -203,7 +202,7 @@ class _MaintenanceGateState extends State<MaintenanceGate> {
                             _message,
                             textAlign: TextAlign.center,
                             style: const TextStyle(
-                              color: ExpressColors.textSoft,
+                              color: Color(0xFF4B5563),
                               fontSize: 15,
                               height: 1.4,
                             ),
@@ -233,7 +232,7 @@ class _MaintenanceGateState extends State<MaintenanceGate> {
                             )
                           : const Icon(
                               Icons.logout_rounded,
-                              color: ExpressColors.text,
+                              color: Color(0xFF374151),
                             ),
                     ),
                   ),

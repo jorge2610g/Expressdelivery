@@ -110,7 +110,7 @@ class _RestaurantCourierProfilePageState
                   style: const TextStyle(fontSize: 12.5, color: ExpressColors.textMuted)),
               const SizedBox(height: 1),
               Text(value,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
             ]),
           ),
         ]),
@@ -147,7 +147,7 @@ class _RestaurantCourierProfilePageState
         margin: EdgeInsets.only(bottom: wide ? 0 : 16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Datos del local',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
           const SizedBox(height: 6),
           _info(Icons.storefront_outlined, 'Nombre del local', p['name']?.toString() ?? '—'),
           _info(Icons.mail_outline, 'Correo', _email),
@@ -161,7 +161,7 @@ class _RestaurantCourierProfilePageState
       final location = RCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Ubicación predeterminada del local',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
           const SizedBox(height: 4),
           Text(
               _canEdit

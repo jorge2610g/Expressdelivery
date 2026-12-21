@@ -9,11 +9,9 @@ import 'design/express_tokens.dart';
 import 'marketplace_merchant_catalogue.dart';
 import 'marketplace_merchant_page.dart';
 import 'marketplace_merchant_settlements.dart';
-import 'merchant_noun.dart';
 import 'money_format.dart';
 import 'restaurant_courier_page.dart';
 import 'restaurant_courier_profile.dart';
-import 'restaurant_password.dart';
 import 'restaurant_payments_page.dart';
 import 'restaurant_portal_pages.dart';
 import 'restaurant_web_tools.dart';
@@ -112,7 +110,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
   Timer? _courierTimer;
   final Map<String, String> _courierStatus = {};
   bool _courierFirstLoad = true;
-  // Interruptor «Pagos del comercio»: sin respuesta afirmativa del servidor, la sección no existe.
+  // Interruptor «Pagos del restaurante»: sin respuesta afirmativa del servidor, la sección no existe.
   bool _paymentsFeature = false;
 
   @override
@@ -151,9 +149,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
       );
   String get _name => _row['merchant_name']?.toString().trim().isNotEmpty == true
       ? _row['merchant_name'].toString()
-      : merchantNounCap(_categoryKey);
-  String? get _categoryKey =>
-      (_profileData['category_key'] ?? _row['category_key'])?.toString();
+      : 'Restaurante';
   Map<String, dynamic> get _merchant => _state['merchant'] is Map
       ? Map<String, dynamic>.from(_state['merchant'] as Map)
       : <String, dynamic>{};
@@ -411,7 +407,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
       setState(() {
         if (!quiet) {
           _error = ExpressRuntimeChannel.userSafeError(e,
-              fallback: 'No se pudo cargar el ${merchantNoun(_categoryKey)}.');
+              fallback: 'No se pudo cargar el restaurante.');
         }
         _loading = false;
       });
@@ -527,15 +523,15 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
             child: Text(_open ? 'Abierto' : 'Cerrado',
                 style: TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                     color: _open ? ExpressColors.mint : ExpressColors.coral)),
           ),
         ),
       );
 
-  static const _navy = ExpressColors.surface;
-  static const _navyLine = ExpressColors.border;
-  static const _navyMuted = ExpressColors.textSoft;
+  static const _navy = Color(0xFF0B1A3A);
+  static const _navyLine = Color(0xFF1C2C52);
+  static const _navyMuted = Color(0xFF93A3C4);
 
   /// Grupos del menú lateral.
   static const _groups = <(String, Set<RestaurantSection>)>[
@@ -572,14 +568,18 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
       height: size,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: ExpressColors.blue,
+        gradient: const LinearGradient(
+          colors: [Color(0xFF2F6BFF), ExpressColors.blue],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.circular(size * .3),
       ),
       child: Text(initial,
           style: TextStyle(
               color: Colors.white,
               fontSize: size * .45,
-              fontWeight: FontWeight.w700)),
+              fontWeight: FontWeight.w900)),
     );
     if (url == null) return fallback;
     return ClipRRect(
@@ -608,17 +608,17 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w800,
                               fontSize: 15,
-                              color: ExpressColors.text)),
+                              color: Colors.white)),
                       const SizedBox(height: 4),
                       Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 8, vertical: 2),
                         decoration: BoxDecoration(
                           color: (_open
-                                  ? ExpressColors.ok
-                                  : ExpressColors.danger)
+                                  ? const Color(0xFF22C55E)
+                                  : const Color(0xFFEF4444))
                               .withValues(alpha: .16),
                           borderRadius:
                               BorderRadius.circular(ExpressRadii.pill),
@@ -627,16 +627,16 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
                           Icon(Icons.circle,
                               size: 7,
                               color: _open
-                                  ? ExpressColors.ok
-                                  : ExpressColors.danger),
+                                  ? const Color(0xFF4ADE80)
+                                  : const Color(0xFFF87171)),
                           const SizedBox(width: 5),
                           Text(_open ? 'Abierto' : 'Cerrado',
                               style: TextStyle(
                                   fontSize: 11,
                                   fontWeight: FontWeight.w700,
                                   color: _open
-                                      ? ExpressColors.ok
-                                      : ExpressColors.danger)),
+                                      ? const Color(0xFF86EFAC)
+                                      : const Color(0xFFFCA5A5))),
                         ]),
                       ),
                     ]),
@@ -647,18 +647,18 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
               child: Theme(
-                data: Theme.of(context),
+                data: ThemeData.dark(),
                 child: DropdownButtonFormField<String>(
                   initialValue: _merchantId,
                   isExpanded: true,
                   dropdownColor: _navy,
-                  decoration: const InputDecoration(labelText: 'Comercio'),
+                  decoration: const InputDecoration(labelText: 'Restaurante'),
                   items: [
                     for (final r in widget.access)
                       DropdownMenuItem(
                           value: r['merchant_id'].toString(),
                           child: Text(
-                              r['merchant_name']?.toString() ?? merchantNounCap(r['category_key']?.toString()),
+                              r['merchant_name']?.toString() ?? 'Restaurante',
                               overflow: TextOverflow.ellipsis)),
                   ],
                   onChanged: (v) {
@@ -680,7 +680,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
                           style: const TextStyle(
                               fontSize: 10.5,
                               letterSpacing: 1.2,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w800,
                               color: _navyMuted)),
                     ),
                     for (final s in _sections)
@@ -695,24 +695,11 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
           ),
           const Divider(height: 1, color: _navyLine),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            child: TextButton.icon(
-              onPressed: () => showMerchantPasswordDialog(context),
-              style: TextButton.styleFrom(
-                  foregroundColor: ExpressColors.textSoft,
-                  minimumSize: const Size.fromHeight(44)),
-              icon: const Icon(Icons.key_rounded),
-              label: const Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text('Cambiar contraseña')),
-            ),
-          ),
-          Padding(
             padding: const EdgeInsets.all(12),
             child: TextButton.icon(
               onPressed: widget.onLogout,
               style: TextButton.styleFrom(
-                  foregroundColor: ExpressColors.danger,
+                  foregroundColor: const Color(0xFFFCA5A5),
                   minimumSize: const Size.fromHeight(44)),
               icon: const Icon(Icons.logout_rounded),
               label: const Align(
@@ -728,11 +715,11 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
       child: Material(
-        color: selected ? ExpressColors.blue : Colors.transparent,
+        color: selected ? const Color(0xFF1E3A8A) : Colors.transparent,
         borderRadius: BorderRadius.circular(ExpressRadii.control),
         child: InkWell(
           borderRadius: BorderRadius.circular(ExpressRadii.control),
-          hoverColor: ExpressColors.tile,
+          hoverColor: Colors.white.withValues(alpha: .06),
           onTap: () => _go(s),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -745,23 +732,23 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
                     style: TextStyle(
                         fontSize: 14,
                         fontWeight:
-                            selected ? FontWeight.w700 : FontWeight.w500,
+                            selected ? FontWeight.w800 : FontWeight.w600,
                         color: selected
                             ? Colors.white
-                            : ExpressColors.text)),
+                            : const Color(0xFFD5DDEE))),
               ),
               if (badge > 0)
                 Container(
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                   decoration: BoxDecoration(
-                      color: ExpressColors.blue,
+                      color: const Color(0xFFF59E0B),
                       borderRadius: BorderRadius.circular(ExpressRadii.pill)),
                   child: Text('$badge',
                       style: const TextStyle(
-                          color: Colors.white,
+                          color: Color(0xFF1F1300),
                           fontSize: 11,
-                          fontWeight: FontWeight.w700)),
+                          fontWeight: FontWeight.w900)),
                 ),
             ]),
           ),
@@ -782,7 +769,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
             child: Text(_current.label,
                 style: const TextStyle(
                     fontSize: 20,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                     color: ExpressColors.text)),
           ),
           if (_menuOn) ...[
@@ -876,11 +863,9 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
       RestaurantSection.payments => RestaurantPaymentsPage(
           key: key, merchantId: _merchantId, service: widget.service),
       RestaurantSection.reports =>
-        RestaurantReportsPage(
-            key: key, merchantId: _merchantId, categoryKey: _categoryKey),
+        RestaurantReportsPage(key: key, merchantId: _merchantId),
       RestaurantSection.reviews =>
-        RestaurantReviewsPage(
-            key: key, merchantId: _merchantId, categoryKey: _categoryKey),
+        RestaurantReviewsPage(key: key, merchantId: _merchantId),
       RestaurantSection.profile => _mode == 'courier'
           ? RestaurantCourierProfilePage(key: key, merchantId: _merchantId)
           : RestaurantProfilePage(key: key, merchantId: _merchantId),
@@ -938,12 +923,12 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
     final wide = MediaQuery.sizeOf(context).width >= 700;
     final info = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(_today,
-          style: TextStyle(color: Colors.white.withValues(alpha: .75), fontSize: 13, fontWeight: FontWeight.w500)),
+          style: TextStyle(color: Colors.white.withValues(alpha: .75), fontSize: 13, fontWeight: FontWeight.w600)),
       const SizedBox(height: 4),
       Text('$_greeting, $_name',
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w700, height: 1.15)),
+          style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, height: 1.15)),
       const SizedBox(height: 8),
       Text(
           todayCount == 0
@@ -954,10 +939,14 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
     return Container(
       padding: const EdgeInsets.all(22),
       decoration: BoxDecoration(
-        color: ExpressColors.blue,
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0B2A7A), ExpressColors.blue, Color(0xFF2F6BFF)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
-          BoxShadow(color: ExpressColors.blue.withValues(alpha: .12), blurRadius: 18, offset: const Offset(0, 6)),
+          BoxShadow(color: ExpressColors.blue.withValues(alpha: .18), blurRadius: 18, offset: const Offset(0, 6)),
         ],
       ),
       child: wide
@@ -979,7 +968,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
         color: ExpressColors.surface,
         border: Border.all(color: ExpressColors.border),
         borderRadius: BorderRadius.circular(16),
-        boxShadow: const [BoxShadow(color: ExpressOverlay.textA0A, blurRadius: 12, offset: Offset(0, 4))],
+        boxShadow: const [BoxShadow(color: Color(0x0A0F172A), blurRadius: 12, offset: Offset(0, 4))],
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
@@ -987,7 +976,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
             child: Text(title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: ExpressColors.textMuted)),
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ExpressColors.textMuted)),
           ),
           Container(
             width: 34,
@@ -1001,7 +990,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
           child: Text(value,
-              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w700, color: ExpressColors.text)),
+              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: ExpressColors.text)),
         ),
         const SizedBox(height: 2),
         Text(hint ?? ' ',
@@ -1026,7 +1015,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
         child: Row(children: [
           Expanded(
             child: Text(text,
-                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700, color: ExpressColors.text)),
+                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: ExpressColors.text)),
           ),
           if (trailing != null) trailing,
         ]),
@@ -1048,10 +1037,10 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
     final avg = orders30 > 0 ? sales30 / orders30 : 0;
 
     final columns = <(String, Set<String>, Color, IconData)>[
-      ('Nuevos', _newStatuses, ExpressColors.blue, Icons.notifications_active_rounded),
+      ('Nuevos', _newStatuses, const Color(0xFFD97706), Icons.notifications_active_rounded),
       ('Preparando', _prepStatuses, ExpressColors.blue, Icons.soup_kitchen_rounded),
       ('Listos', _readyStatuses, ExpressColors.mint, Icons.check_circle_rounded),
-      ('En camino', _wayStatuses, ExpressColors.blue, Icons.delivery_dining_rounded),
+      ('En camino', _wayStatuses, const Color(0xFF7C3AED), Icons.delivery_dining_rounded),
     ];
 
     final quick = <(String, String, IconData, RestaurantSection)>[
@@ -1080,10 +1069,10 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
                   _card('Ventas hoy', expressMoney(todaySales, _currency), Icons.payments_rounded, ExpressColors.mint,
                       hint: '${expressMoney(sales30, _currency)} en 30 días'),
                   _card('Ticket promedio', expressMoney(avg.round(), _currency), Icons.shopping_bag_rounded,
-                      ExpressColors.blue,
+                      const Color(0xFF7C3AED),
                       hint: '${orders30.toInt()} pedidos en 30 días'),
                   _card('Calificación', ratingNum == null ? '—' : ratingNum.toStringAsFixed(1), Icons.star_rounded,
-                      ExpressColors.blue,
+                      const Color(0xFFD97706),
                       hint: ratingNum == null ? 'Aún sin reseñas' : 'de 5 estrellas'),
                 ]),
                 const SizedBox(height: 26),
@@ -1126,13 +1115,13 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
           const SizedBox(width: 8),
           Expanded(
             child: Text(title,
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: color)),
+                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: color)),
           ),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 2),
             decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(ExpressRadii.pill)),
             child: Text('${list.length}',
-                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12)),
+                style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
           ),
         ]),
         const SizedBox(height: 10),
@@ -1141,7 +1130,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
             padding: const EdgeInsets.symmetric(vertical: 18),
             alignment: Alignment.center,
             child: const Text('Sin pedidos',
-                style: TextStyle(color: ExpressColors.textFaint, fontWeight: FontWeight.w500)),
+                style: TextStyle(color: ExpressColors.textFaint, fontWeight: FontWeight.w600)),
           )
         else
           for (final o in list.take(4)) _orderTile(o, color),
@@ -1178,7 +1167,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
                   Text(title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: ExpressColors.text)),
+                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: ExpressColors.text)),
                   Text(sub,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
@@ -1227,21 +1216,21 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
                 Text('#$shown',
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: ExpressColors.text)),
+                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: ExpressColors.text)),
                 if (priority) ...[
                   const SizedBox(width: 6),
-                  const Icon(Icons.bolt_rounded, size: 16, color: ExpressColors.blue),
+                  const Icon(Icons.bolt_rounded, size: 16, color: Color(0xFFD97706)),
                 ],
                 const Spacer(),
                 Text(expressMoney(_amount(o), o['currency_code'] ?? _currency),
-                    style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14, color: ExpressColors.text)),
+                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: ExpressColors.text)),
               ]),
               if (customer.isNotEmpty) ...[
                 const SizedBox(height: 2),
                 Text(customer,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, color: ExpressColors.textSoft, fontWeight: FontWeight.w500)),
+                    style: const TextStyle(fontSize: 13, color: ExpressColors.textSoft, fontWeight: FontWeight.w600)),
               ],
               if (ago.isNotEmpty || pay.isNotEmpty) ...[
                 const SizedBox(height: 6),
@@ -1287,7 +1276,7 @@ Map<String, dynamic> restaurantProfileFrom(
 }) {
   if (raw is Map && raw.isNotEmpty) return Map<String, dynamic>.from(raw);
   if (current.isNotEmpty) return current;
-  throw const FormatException('perfil del comercio no disponible');
+  throw const FormatException('perfil del restaurante no disponible');
 }
 
 List<Map<String, dynamic>> restaurantOrdersFrom(Object? raw) => raw is List

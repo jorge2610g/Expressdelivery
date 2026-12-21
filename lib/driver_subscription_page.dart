@@ -10,7 +10,6 @@ import 'package:url_launcher/url_launcher.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 
-import 'design/express_tokens.dart';
 int _subscriptionInt(Object? raw) {
   if (raw is num) return raw.toInt();
   return int.tryParse(raw?.toString() ?? '') ?? 0;
@@ -440,7 +439,7 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
               children: [
                 Text('Pagar $_purchaseLabel',
                   style: TextStyle(
-                    fontSize: 21, fontWeight: FontWeight.w700)),
+                    fontSize: 21, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 6),
                 Text('${plan['name'] ?? 'Plan Express'} · $price',
                   style: const TextStyle(fontSize: 16)),
@@ -644,7 +643,7 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final bg = dark ? ExpressColors.text : ExpressColors.tile;
+    final bg = dark ? const Color(0xFF0F1012) : const Color(0xFFF5F7FB);
     if (loading) {
       return Scaffold(
         appBar: AppBar(title: Text(_purchaseTitle)),
@@ -695,7 +694,7 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
             const SizedBox(height: 18),
             const Text(
               'Elige tu plan',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 5),
             Text(
@@ -713,7 +712,7 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
                           ? 'Selecciona un plan y elige cómo pagarlo: billetera o pasarela de tu zona.'
                           : 'El pago de $_purchaseLabel no está disponible por ahora.'),
               style: const TextStyle(
-                color: ExpressColors.textSoft,
+                color: Color(0xFF667085),
                 height: 1.4,
               ),
             ),
@@ -745,7 +744,7 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
             const SizedBox(height: 10),
             const Text(
               'Historial de pagos',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 10),
             if (payments.isEmpty)
@@ -801,11 +800,15 @@ class _CurrentSubscriptionCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: active ? ExpressColors.blue : ExpressColors.textSoft,
+        gradient: LinearGradient(
+          colors: active
+              ? const [Color(0xFF0B57D0), Color(0xFF073B8C)]
+              : const [Color(0xFF202733), Color(0xFF111827)],
+        ),
         borderRadius: BorderRadius.circular(22),
         boxShadow: const [
           BoxShadow(
-            color: ExpressOverlay.blackA1F,
+            color: Color(0x22000000),
             blurRadius: 22,
             offset: Offset(0, 10),
           ),
@@ -821,9 +824,9 @@ class _CurrentSubscriptionCard extends StatelessWidget {
                 ? '$title ${planPayment ? 'ACTIVO' : 'ACTIVA'}'
                 : planPayment ? 'SIN PLAN ACTIVO' : 'SIN SUSCRIPCIÓN ACTIVA',
             style: const TextStyle(
-              color: ExpressColors.blue,
+              color: Color(0xFFFFC928),
               fontSize: 11,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w900,
               letterSpacing: .9,
             ),
           ),
@@ -837,20 +840,20 @@ class _CurrentSubscriptionCard extends StatelessWidget {
             style: const TextStyle(
               color: Colors.white,
               fontSize: 23,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w900,
             ),
           ),
           if (active) ...[
             const SizedBox(height: 6),
             Text(
               'Vence: ' + formatDate(state['expires_at']),
-              style: const TextStyle(color: ExpressColors.tile),
+              style: const TextStyle(color: Color(0xFFD7E2F4)),
             ),
             if (gift) ...[
               const SizedBox(height: 4),
               const Text(
                 'Conéctate y desconéctate cuando quieras. Al terminar el regalo, elige un plan para seguir trabajando.',
-                style: TextStyle(color: ExpressColors.tile, fontSize: 12),
+                style: TextStyle(color: Color(0xFFD7E2F4), fontSize: 12),
               ),
             ],
             const SizedBox(height: 18),
@@ -884,7 +887,7 @@ class _CurrentSubscriptionCard extends StatelessWidget {
                   : 'Elige un plan para seguir trabajando con Express. '
                     'Paga con tu billetera o con el método disponible en tu zona.',
               style: const TextStyle(
-                color: ExpressColors.tile,
+                color: Color(0xFFD7E2F4),
                 height: 1.4,
               ),
             ),
@@ -907,9 +910,9 @@ class _CountUnit extends StatelessWidget {
         margin: const EdgeInsets.only(right: 7),
         padding: const EdgeInsets.symmetric(vertical: 11),
         decoration: BoxDecoration(
-          color: ExpressOverlay.whiteA22,
+          color: const Color(0x22FFFFFF),
           borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: ExpressOverlay.whiteA2E),
+          border: Border.all(color: const Color(0x2EFFFFFF)),
         ),
         child: Column(
           children: [
@@ -918,13 +921,13 @@ class _CountUnit extends StatelessWidget {
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 19,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w900,
               ),
             ),
             Text(
               label,
               style: const TextStyle(
-                color: ExpressColors.border,
+                color: Color(0xFFCAD8ED),
                 fontSize: 10,
                 fontWeight: FontWeight.w700,
               ),
@@ -971,12 +974,12 @@ class _PlanCard extends StatelessWidget {
                         plan['name']?.toString() ?? 'Plan',
                         style: const TextStyle(
                           fontSize: 19,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                       Text(
                         days.toString() + (days == 1 ? ' día' : ' días'),
-                        style: const TextStyle(color: ExpressColors.textSoft),
+                        style: const TextStyle(color: Color(0xFF667085)),
                       ),
                     ],
                   ),
@@ -984,9 +987,9 @@ class _PlanCard extends StatelessWidget {
                 Text(
                   price,
                   style: const TextStyle(
-                    color: ExpressColors.blue,
+                    color: Color(0xFF0B57D0),
                     fontSize: 24,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
               ],
@@ -1000,7 +1003,7 @@ class _PlanCard extends StatelessWidget {
                     children: [
                       const Icon(
                         Icons.check_circle_rounded,
-                        color: ExpressColors.ok,
+                        color: Color(0xFF12B76A),
                         size: 18,
                       ),
                       const SizedBox(width: 8),
@@ -1065,18 +1068,18 @@ class _PaymentRow extends StatelessWidget {
         onTap: canResume ? onTap : null,
         leading: CircleAvatar(
           backgroundColor: positive
-              ? ExpressColors.tile
-              : ExpressColors.tile,
+              ? const Color(0xFFE7F8EF)
+              : const Color(0xFFFFF3E0),
           child: Icon(
             positive ? Icons.check_rounded : Icons.schedule_rounded,
             color: positive
-                ? ExpressColors.text
-                : ExpressColors.text,
+                ? const Color(0xFF14804A)
+                : const Color(0xFFB26A00),
           ),
         ),
         title: Text(
           price,
-          style: const TextStyle(fontWeight: FontWeight.w700),
+          style: const TextStyle(fontWeight: FontWeight.w900),
         ),
         subtitle: Text(date + ' · ' + providerLabel),
         trailing: Row(
@@ -1085,17 +1088,17 @@ class _PaymentRow extends StatelessWidget {
             Text(
               _statusLabel(status),
               style: TextStyle(
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w900,
                 color: positive
-                    ? ExpressColors.text
-                    : ExpressColors.textSoft,
+                    ? const Color(0xFF14804A)
+                    : const Color(0xFF667085),
               ),
             ),
             if (canResume) ...[
               const SizedBox(width: 6),
               const Icon(
                 Icons.chevron_right_rounded,
-                color: ExpressColors.textSoft,
+                color: Color(0xFF667085),
               ),
             ],
           ],
@@ -1142,7 +1145,7 @@ class _Notice extends StatelessWidget {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: ExpressColors.blue),
+            Icon(icon, color: const Color(0xFF0B57D0)),
             const SizedBox(width: 11),
             Expanded(
               child: Column(
@@ -1150,12 +1153,12 @@ class _Notice extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: const TextStyle(fontWeight: FontWeight.w700),
+                    style: const TextStyle(fontWeight: FontWeight.w900),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     body,
-                    style: const TextStyle(color: ExpressColors.textSoft),
+                    style: const TextStyle(color: Color(0xFF667085)),
                   ),
                 ],
               ),
@@ -1337,9 +1340,9 @@ class _DriverSubscriptionMercadoPagoDialogState
             Text(
               amount,
               style: const TextStyle(
-                color: ExpressColors.blue,
+                color: Color(0xFF0B57D0),
                 fontSize: 28,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w900,
               ),
             ),
             const SizedBox(height: 10),
@@ -1353,7 +1356,7 @@ class _DriverSubscriptionMercadoPagoDialogState
               'El pago se realiza en el sitio seguro de Mercado Pago. Al regresar a Express, ${widget.payment['currency_code'] == 'BOB' ? 'el plan se activará' : 'la suscripción se activará'} cuando Mercado Pago confirme el pago.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: ExpressColors.textSoft,
+                color: Color(0xFF667085),
                 fontSize: 12,
                 height: 1.35,
               ),
@@ -1558,7 +1561,7 @@ class _DriverSubscriptionQrDialogState
                 ),
                 style: const TextStyle(
                   fontSize: 25,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
               const SizedBox(height: 8),
@@ -1568,7 +1571,7 @@ class _DriverSubscriptionQrDialogState
                 'Puedes mantener esta ventana abierta. Express comprobará el pago automáticamente.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: ExpressColors.textSoft,
+                  color: Color(0xFF667085),
                   fontSize: 12,
                 ),
               ),
@@ -1609,7 +1612,7 @@ class _QrUnavailable extends StatelessWidget {
         child: Text(
           'No se pudo mostrar el QR.',
           textAlign: TextAlign.center,
-          style: TextStyle(color: ExpressColors.textSoft),
+          style: TextStyle(color: Color(0xFF667085)),
         ),
       ),
     );

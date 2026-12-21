@@ -1,7 +1,6 @@
 package com.express.usuario1
 
 import android.app.ActivityManager
-import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
@@ -18,7 +17,6 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
-import android.os.PowerManager
 import android.provider.Settings
 import android.view.Gravity
 import android.view.LayoutInflater
@@ -203,13 +201,7 @@ class FloatingOfferService : Service() {
             ?: emptyList<String>()
 
         // The overlay only reports the tap. Dart revalidates and executes it.
-        // Con el teléfono bloqueado se pide antes huella o PIN: la acción se guarda
-        // solo si el conductor desbloquea, nunca a sus espaldas.
         fun act(action: String, stepIndex: Int = -1) {
-            if (LockOfferActivity.deferUntilUnlocked(id) { act(action, stepIndex) }) {
-                stopAlert()
-                return
-            }
             FloatingOfferPlugin.emitAction(
                 this, id, action,
                 stepIndex = stepIndex,
@@ -219,17 +211,12 @@ class FloatingOfferService : Service() {
             dismiss()
             openApp()
         }
-        fun openNow() {
-            if (LockOfferActivity.deferUntilUnlocked(id) { openNow() }) {
-                stopAlert()
-                return
-            }
+        val openOffer = View.OnClickListener {
             FloatingOfferPlugin.emitAction(this, id, "open")
             // The native overlay must disappear as soon as Express opens.
             dismiss()
             openApp()
         }
-        val openOffer = View.OnClickListener { openNow() }
         header.setOnClickListener(openOffer)
 
         val counterSection = view.findViewById<View>(R.id.offer_counter_section)
@@ -367,15 +354,6 @@ class FloatingOfferService : Service() {
         // Solo aquí la barra existe de verdad: recién entonces Dart retira el
         // aviso local de respaldo. Antes de este punto la notificación sigue viva.
         FloatingOfferPlugin.completeShow(id, true)
-        // Teléfono bloqueado o con la pantalla apagada: la barra no se vería. Se enciende
-        // la pantalla y se tapa el bloqueo para que esta misma barra quede a la vista.
-        if (isLockedOrAsleep()) {
-            LockOfferActivity.launch(
-                this, id, visualExpiresAt,
-                intent.getStringExtra(EXTRA_FALLBACK_TITLE),
-                intent.getStringExtra(EXTRA_FALLBACK_BODY),
-            )
-        }
 
         // Hasta 30 s visibles, pero nunca más allá de la vigencia real.
         // La cancelación/adjudicación requiere invalidación activa desde backend.
@@ -400,12 +378,6 @@ class FloatingOfferService : Service() {
         }
         ticker = update
         handler.post(update)
-    }
-
-    private fun isLockedOrAsleep(): Boolean {
-        val power = getSystemService(Context.POWER_SERVICE) as? PowerManager
-        val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-        return power?.isInteractive == false || keyguard?.isKeyguardLocked == true
     }
 
     private fun openApp(): Boolean {
@@ -606,8 +578,6 @@ class FloatingOfferService : Service() {
         ticker = null
         card?.let { runCatching { windowManager?.removeView(it) } }
         card = null
-        // Sin barra no queda nada que mostrar sobre el bloqueo.
-        LockOfferActivity.finishFor(this, offerId)
         offerId = null
         drawnOfferId = null
         serverExpiresAtMillis = 0L
@@ -648,21 +618,6 @@ class FloatingOfferService : Service() {
     companion object {
         @Volatile
         private var activeInstance: FloatingOfferService? = null
-
-        /** Atrás en la pantalla bloqueada: igual que deslizar la barra. */
-        fun dismissActiveByUser(offerId: String) {
-            val active = activeInstance ?: return
-            active.handler.post {
-                if (active.offerId != offerId) return@post
-                active.stopAlert()
-                active.markUserDismissed()
-                FloatingOfferPlugin.emitAction(
-                    active, offerId, "dismiss",
-                    sequential = active.offerSequential, service = active.offerService,
-                )
-                active.dismiss()
-            }
-        }
 
         fun hideActive(): Boolean {
             val active = activeInstance ?: return false

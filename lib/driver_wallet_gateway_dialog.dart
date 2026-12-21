@@ -142,7 +142,7 @@ class _DriverWalletGatewayDialogState
             const SizedBox(height: 12),
             Text('$currency $amount',
               style: const TextStyle(
-                fontSize: 24, fontWeight: FontWeight.w700)),
+                fontSize: 24, fontWeight: FontWeight.w900)),
             const SizedBox(height: 14),
             if (mercadoPago && !confirmed)
               FilledButton.icon(

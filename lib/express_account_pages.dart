@@ -14,7 +14,6 @@ import 'phone_country_location.dart';
 import 'edit_profile_dialog.dart';
 import 'profile_phone_save.dart';
 import 'whatsapp_verification_gate.dart';
-import 'socure_verification_page.dart';
 
 import 'connected_center.dart';
 import 'core/runtime_channel.dart';
@@ -28,42 +27,40 @@ import 'driver_subscription_page.dart';
 import 'driver_wallet_gateway_dialog.dart';
 import 'driver_withdrawal_card.dart';
 import 'driver_portrait.dart';
-import 'driver_photo_reupload_banner.dart';
 import 'money_format.dart';
 import 'trip_receipt.dart';
 import 'map_provider.dart';
 import 'services/express_service.dart';
 
-import 'design/express_tokens.dart';
-const Color _hubBlue = ExpressColors.blue;
-const Color _hubDark = ExpressColors.text;
-const Color _hubMuted = ExpressColors.textSoft;
-const Color _hubBg = ExpressColors.tile;
+const Color _hubBlue = Color(0xFF0B57D0);
+const Color _hubDark = Color(0xFF101828);
+const Color _hubMuted = Color(0xFF667085);
+const Color _hubBg = Color(0xFFF6F7F9);
 
 bool _hubDarkMode(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark;
 
 Color _hubBackground(BuildContext context) =>
-    _hubDarkMode(context) ? ExpressColors.text : _hubBg;
+    _hubDarkMode(context) ? const Color(0xFF0F1115) : _hubBg;
 
 Color _hubSurface(BuildContext context) =>
-    _hubDarkMode(context) ? ExpressColors.text : Colors.white;
+    _hubDarkMode(context) ? const Color(0xFF17191D) : Colors.white;
 
 Color _hubSoftSurface(BuildContext context) =>
     _hubDarkMode(context)
-        ? ExpressColors.text
-        : ExpressColors.tile;
+        ? const Color(0xFF22252B)
+        : const Color(0xFFF5F7FA);
 
 Color _hubText(BuildContext context) =>
-    _hubDarkMode(context) ? ExpressColors.tile : _hubDark;
+    _hubDarkMode(context) ? const Color(0xFFF5F7FA) : _hubDark;
 
 Color _hubMutedText(BuildContext context) =>
-    _hubDarkMode(context) ? ExpressColors.textFaint : _hubMuted;
+    _hubDarkMode(context) ? const Color(0xFFB3BBC8) : _hubMuted;
 
 Color _hubBorder(BuildContext context) =>
     _hubDarkMode(context)
-        ? ExpressColors.text
-        : ExpressColors.border;
+        ? const Color(0xFF343840)
+        : const Color(0xFFE8EBF0);
 
 double? _hubDouble(Object? value) {
   if (value is num) return value.toDouble();
@@ -163,13 +160,13 @@ String _hubStatusLabel(Object? value) {
 Color _hubStatusColor(Object? value) {
   switch (value?.toString()) {
     case 'completed':
-      return ExpressColors.ok;
+      return const Color(0xFF16A34A);
     case 'cancelled':
-      return ExpressColors.danger;
+      return const Color(0xFFDC2626);
     case 'in_progress':
       return _hubBlue;
     default:
-      return ExpressColors.textSoft;
+      return const Color(0xFF667085);
   }
 }
 
@@ -403,7 +400,7 @@ class _ExpressHistoryPageState extends State<ExpressHistoryPage> {
         surfaceTintColor: _hubSurface(context),
         title: Text(
           widget.driver ? 'Historial de viajes y envíos' : 'Actividad',
-          style: const TextStyle(fontWeight: FontWeight.w700),
+          style: const TextStyle(fontWeight: FontWeight.w900),
         ),
         actions: [
           IconButton(
@@ -591,7 +588,7 @@ class _HistoryFilter extends StatelessWidget {
             textAlign: TextAlign.center,
             style: TextStyle(
               color: selected ? _hubText(context) : _hubMutedText(context),
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w800,
               fontSize: 11,
             ),
           ),
@@ -689,7 +686,7 @@ class _HistoryCardState extends State<_HistoryCard> {
                           style: TextStyle(
                             color: _hubText(context),
                             fontSize: 17,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -713,7 +710,7 @@ class _HistoryCardState extends State<_HistoryCard> {
                       _hubStatusLabel(status),
                       style: TextStyle(
                         color: statusColor,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                         fontSize: 11,
                       ),
                     ),
@@ -728,7 +725,7 @@ class _HistoryCardState extends State<_HistoryCard> {
               const SizedBox(height: 15),
               _RouteLine(
                 icon: Icons.my_location_rounded,
-                color: ExpressColors.ok,
+                color: const Color(0xFF22A559),
                 text: _hubRouteAddress(
                   route,
                   addressKey: 'pickup_address',
@@ -738,7 +735,7 @@ class _HistoryCardState extends State<_HistoryCard> {
               const SizedBox(height: 9),
               _RouteLine(
                 icon: Icons.location_on_rounded,
-                color: ExpressColors.danger,
+                color: const Color(0xFFEF4444),
                 text: _hubRouteAddress(
                   route,
                   addressKey: 'destination_address',
@@ -809,7 +806,7 @@ class _MiniHistoryMetric extends StatelessWidget {
               text,
               style: TextStyle(
                 color: _hubText(context),
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
                 fontSize: 12,
               ),
               overflow: TextOverflow.ellipsis,
@@ -842,7 +839,7 @@ class _RouteLine extends StatelessWidget {
               style: TextStyle(
                 color: _hubText(context),
                 height: 1.35,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ),
@@ -967,7 +964,10 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
       totalText: fare,
       accountEmail: Supabase.instance.client.auth.currentUser?.email,
     );
-    await showTripReceiptSheet(context, data);
+    await Navigator.push<void>(
+      context,
+      MaterialPageRoute(builder: (_) => TripReceiptPage(data: data)),
+    );
   }
 
   void _openSupport() => Navigator.push(
@@ -1036,7 +1036,7 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
         backgroundColor: _hubSurface(context),
         foregroundColor: _hubText(context),
         surfaceTintColor: _hubSurface(context),
-        title: Text(code, style: const TextStyle(fontWeight: FontWeight.w700)),
+        title: Text(code, style: const TextStyle(fontWeight: FontWeight.w900)),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 18, 18, 32),
@@ -1065,7 +1065,7 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
                         _hubStatusLabel(status),
                         style: TextStyle(
                           color: statusColor,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                           fontSize: 17,
                         ),
                       ),
@@ -1080,7 +1080,7 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
                 ),
                 Text(
                   _hubMoney(fare, currency: currency),
-                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
                 ),
               ],
             ),
@@ -1089,7 +1089,7 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
             const SizedBox(height: 18),
             Text(
               isParcel ? 'Mapa del envío' : 'Mapa del viaje',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 10),
             ClipRRect(
@@ -1129,7 +1129,7 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
                           height: 44,
                           child: const _DetailMapPin(
                             icon: Icons.my_location_rounded,
-                            color: ExpressColors.ok,
+                            color: Color(0xFF22A559),
                           ),
                         ),
                         Marker(
@@ -1138,7 +1138,7 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
                           height: 44,
                           child: const _DetailMapPin(
                             icon: Icons.location_on_rounded,
-                            color: ExpressColors.danger,
+                            color: Color(0xFFEF4444),
                           ),
                         ),
                       ],
@@ -1151,7 +1151,7 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
           const SizedBox(height: 22),
           const Text(
             'Ruta',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 10),
           _HubCard(
@@ -1159,7 +1159,7 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
               children: [
                 _DetailValue(
                   icon: Icons.my_location_rounded,
-                  iconColor: ExpressColors.ok,
+                  iconColor: const Color(0xFF22A559),
                   label: 'Origen',
                   value: _hubRouteAddress(
                     route,
@@ -1170,7 +1170,7 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
                 const SizedBox(height: 15),
                 _DetailValue(
                   icon: Icons.location_on_rounded,
-                  iconColor: ExpressColors.danger,
+                  iconColor: const Color(0xFFEF4444),
                   label: 'Destino',
                   value: _hubRouteAddress(
                     route,
@@ -1184,7 +1184,7 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
           const SizedBox(height: 22),
           Text(
             isParcel ? 'Detalles del envío' : 'Detalles del viaje',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 10),
           _HubCard(
@@ -1336,7 +1336,7 @@ class _DetailMapPin extends StatelessWidget {
           shape: BoxShape.circle,
           border: Border.all(color: Colors.white, width: 3),
           boxShadow: const [
-            BoxShadow(color: ExpressOverlay.blackA1F, blurRadius: 8),
+            BoxShadow(color: Color(0x33000000), blurRadius: 8),
           ],
         ),
         child: Icon(icon, color: Colors.white, size: 20),
@@ -1420,9 +1420,9 @@ class _DetailTableRow extends StatelessWidget {
                 textAlign: TextAlign.right,
                 style: TextStyle(
                   color: danger
-                      ? ExpressColors.danger
+                      ? const Color(0xFFDC2626)
                       : _hubText(context),
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
@@ -1745,7 +1745,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                   purchaseTitle + ' · ' + zoneName,
                   style: const TextStyle(
                     fontSize: 17,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
               ),
@@ -1754,15 +1754,15 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                   decoration: BoxDecoration(
-                    color: ExpressColors.tile,
+                    color: const Color(0xFFE8F8EF),
                     borderRadius: BorderRadius.circular(30),
                   ),
                   child: Text(
                     planPayment ? 'ACTIVO' : 'ACTIVA',
                     style: TextStyle(
-                      color: ExpressColors.text,
+                      color: Color(0xFF14804A),
                       fontSize: 10,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
                 ),
@@ -1793,7 +1793,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                   (currentPlan ?? 'Plan activo') +
                       ' · vence ' +
                       _hubDate(expiresAt),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
             Container(
@@ -1833,7 +1833,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
         surfaceTintColor: _hubSurface(context),
         title: Text(
           widget.driver ? 'Mi billetera' : 'Pagos y billetera',
-          style: const TextStyle(fontWeight: FontWeight.w700),
+          style: const TextStyle(fontWeight: FontWeight.w900),
         ),
       ),
       body: FutureBuilder<_WalletBundle>(
@@ -1883,7 +1883,9 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                 Container(
                   padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
-                    color: ExpressColors.blue,
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF0B1739), _hubBlue],
+                    ),
                     borderRadius: BorderRadius.circular(26),
                   ),
                   child: Column(
@@ -1897,7 +1899,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                             widget.driver ? 'Billetera del conductor' : 'Billetera Express',
                             style: const TextStyle(
                               color: Colors.white,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w900,
                             ),
                           ),
                         ],
@@ -1908,12 +1910,12 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 36,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                       Text(
                         balance < 0 ? 'Saldo por regularizar' : 'Saldo disponible',
-                        style: const TextStyle(color: ExpressColors.tile),
+                        style: const TextStyle(color: Color(0xFFDCEAFF)),
                       ),
                       if (widget.driver) ...[
                         const SizedBox(height: 12),
@@ -1923,7 +1925,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                               child: Text(
                                 'La comisión se calcula según la zona y el servicio. Revisa el detalle de cada viaje en Movimientos.',
                                 style: const TextStyle(
-                                  color: ExpressColors.tile,
+                                  color: Color(0xFFDCEAFF),
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -1952,13 +1954,13 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: _hubDarkMode(context)
-                          ? ExpressColors.text
-                          : ExpressColors.tile,
+                          ? const Color(0xFF2A2418)
+                          : const Color(0xFFFFF8E8),
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: _hubDarkMode(context)
-                            ? ExpressColors.text
-                            : ExpressColors.blue,
+                            ? const Color(0xFF6B5420)
+                            : const Color(0xFFFEDC89),
                       ),
                     ),
                     child: Row(
@@ -1966,7 +1968,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                       children: [
                         const Icon(
                           Icons.currency_exchange_rounded,
-                          color: ExpressColors.text,
+                          color: Color(0xFFB54708),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -1979,7 +1981,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                                 zoneCurrency +
                                 '. El saldo se conserva y no se convierte ni se mezcla automáticamente. Las recargas quedan bloqueadas hasta usar una billetera de la moneda de la zona.',
                             style: const TextStyle(
-                              color: ExpressColors.text,
+                              color: Color(0xFFB54708),
                               fontWeight: FontWeight.w700,
                               height: 1.35,
                             ),
@@ -2031,8 +2033,8 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                     0) ...[
                   Card(
                     color: _hubDarkMode(context)
-                        ? ExpressColors.text
-                        : ExpressColors.tile,
+                        ? const Color(0xFF3A2520)
+                        : const Color(0xFFFFF4ED),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
@@ -2040,7 +2042,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                         children: [
                           const Text(
                             'Deuda por cancelación pendiente',
-                            style: TextStyle(fontWeight: FontWeight.w700),
+                            style: TextStyle(fontWeight: FontWeight.w900),
                           ),
                           const SizedBox(height: 6),
                           Text(
@@ -2080,8 +2082,8 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                     0) ...[
                   Card(
                     color: _hubDarkMode(context)
-                        ? ExpressColors.text
-                        : ExpressColors.tile,
+                        ? const Color(0xFF3A2520)
+                        : const Color(0xFFFFF4ED),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
@@ -2089,7 +2091,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                         children: [
                           const Text(
                             'Ajuste pendiente',
-                            style: TextStyle(fontWeight: FontWeight.w700),
+                            style: TextStyle(fontWeight: FontWeight.w900),
                           ),
                           const SizedBox(height: 6),
                           Text(
@@ -2139,20 +2141,20 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
                       color: _hubDarkMode(context)
-                          ? ExpressColors.text
-                          : ExpressColors.tile,
+                          ? const Color(0xFF2A2418)
+                          : const Color(0xFFFFF8E8),
                       borderRadius: BorderRadius.circular(16),
                       border: Border.all(
                         color: _hubDarkMode(context)
-                            ? ExpressColors.text
-                            : ExpressColors.blue,
+                            ? const Color(0xFF6B5420)
+                            : const Color(0xFFFEDC89),
                       ),
                     ),
                     child: Row(
                       children: [
                         const Icon(
                           Icons.schedule_rounded,
-                          color: ExpressColors.text,
+                          color: Color(0xFFB54708),
                         ),
                         const SizedBox(width: 10),
                         Expanded(
@@ -2217,7 +2219,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                 const SizedBox(height: 22),
                 const Text(
                   'Movimientos',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 10),
                 if (data.movements.isEmpty)
@@ -2254,8 +2256,8 @@ class _WalletMetric extends StatelessWidget {
           children: [
             CircleAvatar(
               backgroundColor: _hubDarkMode(context)
-                  ? ExpressColors.text
-                  : ExpressColors.tile,
+                  ? const Color(0xFF17315E)
+                  : const Color(0xFFEAF2FF),
               child: Icon(icon, color: _hubBlue),
             ),
             const SizedBox(width: 10),
@@ -2270,7 +2272,7 @@ class _WalletMetric extends StatelessWidget {
                       fontSize: 11,
                     ),
                   ),
-                  Text(value, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 17)),
+                  Text(value, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
                 ],
               ),
             ),
@@ -2323,11 +2325,11 @@ class _WalletMovement extends StatelessWidget {
         child: Row(
           children: [
             CircleAvatar(
-              backgroundColor: (positive ? ExpressColors.ok : ExpressColors.danger)
+              backgroundColor: (positive ? const Color(0xFF16A34A) : const Color(0xFFDC2626))
                   .withValues(alpha: .10),
               child: Icon(
                 positive ? Icons.add_rounded : Icons.remove_rounded,
-                color: positive ? ExpressColors.ok : ExpressColors.danger,
+                color: positive ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
               ),
             ),
             const SizedBox(width: 11),
@@ -2335,7 +2337,7 @@ class _WalletMovement extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(label, style: const TextStyle(fontWeight: FontWeight.w900)),
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
@@ -2347,8 +2349,8 @@ class _WalletMovement extends StatelessWidget {
             Text(
               (positive ? '+' : '-') + expressMoney(amount.abs(), currency),
               style: TextStyle(
-                color: positive ? ExpressColors.ok : ExpressColors.danger,
-                fontWeight: FontWeight.w700,
+                color: positive ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+                fontWeight: FontWeight.w900,
               ),
             ),
           ],
@@ -2500,7 +2502,7 @@ class _ExpressPaymentMethodsPageState
         surfaceTintColor: _hubSurface(context),
         title: Text(
           widget.driver ? 'Métodos de cobro' : 'Métodos de pago',
-          style: const TextStyle(fontWeight: FontWeight.w700),
+          style: const TextStyle(fontWeight: FontWeight.w900),
         ),
       ),
       body: FutureBuilder<
@@ -2566,7 +2568,7 @@ class _ExpressPaymentMethodsPageState
                     : 'Método preferido para viajes',
                 style: const TextStyle(
                   fontSize: 18,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
               const SizedBox(height: 6),
@@ -2631,10 +2633,10 @@ class _ExpressPaymentMethodsPageState
                                     preview: 'Puedes usar este método para pagar tu viaje.',
                                   ),
                         color: directQr
-                            ? ExpressColors.blue
+                            ? const Color(0xFF0E9384)
                             : cash
-                                ? ExpressColors.ok
-                                : ExpressColors.blue,
+                                ? const Color(0xFF22C55E)
+                                : const Color(0xFF2563EB),
                         enabled: true,
                         selected: selected,
                         selectionLabel: widget.driver
@@ -2724,7 +2726,7 @@ class _PaymentOption extends StatelessWidget {
                                 title,
                                 style: const TextStyle(
                                   fontSize: 18,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w900,
                                 ),
                               ),
                             ),
@@ -2789,10 +2791,10 @@ class _PaymentStatusChip extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: active
-              ? ExpressColors.tile
+              ? const Color(0xFFEAF2FF)
               : (_hubDarkMode(context)
-                  ? ExpressColors.text
-                  : ExpressColors.tile),
+                  ? const Color(0xFF2A2D33)
+                  : const Color(0xFFF2F4F7)),
           borderRadius: BorderRadius.circular(99),
         ),
         child: Text(
@@ -2800,7 +2802,7 @@ class _PaymentStatusChip extends StatelessWidget {
           style: TextStyle(
             color: active ? _hubBlue : _hubMutedText(context),
             fontSize: 9,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
           ),
         ),
       );
@@ -2826,7 +2828,7 @@ class _PaymentMethodSummary extends StatelessWidget {
           children: [
             const Text(
               'Métodos de pago',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
             ),
             const SizedBox(height: 8),
             Text(
@@ -2919,7 +2921,7 @@ class _ProfileChangeRequestsCard extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text('Cambios de perfil',
-                  style: TextStyle(fontWeight: FontWeight.w700)),
+                  style: TextStyle(fontWeight: FontWeight.w900)),
               const SizedBox(height: 6),
               for (final row in rows)
                 Padding(
@@ -2948,8 +2950,6 @@ class ExpressProfileHubPage extends StatefulWidget {
   final VoidCallback onSavedAddresses;
   final VoidCallback onSafety;
   final void Function(Map<String, dynamic> route, bool reverse)? onStartTripFromHistory;
-  /// Abre «Mis pedidos de comida y súper» (solo pasajero).
-  final VoidCallback? onMyMarketOrders;
 
   const ExpressProfileHubPage({
     super.key,
@@ -2960,7 +2960,6 @@ class ExpressProfileHubPage extends StatefulWidget {
     required this.onSavedAddresses,
     required this.onSafety,
     this.onStartTripFromHistory,
-    this.onMyMarketOrders,
   });
 
   @override
@@ -2972,23 +2971,10 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
   late Future<_ProfileBundle> _profileFuture;
   late final Future<PackageInfo> _packageInfoFuture;
   late final DriverRegistrationStatusWatcher _driverStatusWatcher;
-  bool _socureEnabled = false;
-
-  Future<void> _loadSocureFlag() async {
-    try {
-      final config = await widget.service.runtimeConfig();
-      final settings = config['settings'];
-      final on = settings is Map && settings['socure_docv_enabled'] == true;
-      if (mounted && on != _socureEnabled) setState(() => _socureEnabled = on);
-    } catch (_) {
-      // Si falla, la entrada queda oculta.
-    }
-  }
 
   @override
   void initState() {
     super.initState();
-    _loadSocureFlag();
     _packageInfoFuture = PackageInfo.fromPlatform();
     _profileFuture = _load();
     // The same account can be a passenger while its driver documents are
@@ -3210,7 +3196,7 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
                     child: Text(
                       'Perfil',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 25, fontWeight: FontWeight.w700),
+                      style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900),
                     ),
                   ),
                   IconButton(
@@ -3257,18 +3243,11 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
                   key: ValueKey('profile-requests-$refresh'),
                   service: widget.service,
                 ),
-              // Aviso si el panel rechazó la foto de perfil: el conductor la
-              // vuelve a subir desde aquí.
-              if (widget.driver)
-                DriverPhotoReuploadBanner(
-                  key: ValueKey('photo-rejected-$refresh'),
-                  service: widget.service,
-                ),
               const SizedBox(height: 10),
               Text(
                 displayName,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w700),
+                style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900),
               ),
               if (email.isNotEmpty)
                 Padding(
@@ -3289,7 +3268,7 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
                 ],
               ),
               const SizedBox(height: 24),
-              const Text('Cuenta', style: TextStyle(fontWeight: FontWeight.w700)),
+              const Text('Cuenta', style: TextStyle(fontWeight: FontWeight.w900)),
               const SizedBox(height: 8),
               _ProfileMenu(
                 items: [
@@ -3381,12 +3360,6 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
                       title: 'Lugares guardados',
                       onTap: widget.onSavedAddresses,
                     ),
-                  if (!widget.driver && widget.onMyMarketOrders != null)
-                    _ProfileAction(
-                      icon: Icons.shopping_bag_outlined,
-                      title: 'Mis pedidos de comida y súper',
-                      onTap: widget.onMyMarketOrders!,
-                    ),
                   _ProfileAction(
                     icon: Icons.history_rounded,
                     title: 'Historial de viajes',
@@ -3413,7 +3386,7 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
                 ],
               ),
               const SizedBox(height: 18),
-              const Text('Soporte y seguridad', style: TextStyle(fontWeight: FontWeight.w700)),
+              const Text('Soporte y seguridad', style: TextStyle(fontWeight: FontWeight.w900)),
               const SizedBox(height: 8),
               _ProfileMenu(
                 items: [
@@ -3435,17 +3408,6 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
                     title: 'Contactos de confianza',
                     onTap: widget.onSafety,
                   ),
-                  if (_socureEnabled)
-                    _ProfileAction(
-                      icon: Icons.badge_outlined,
-                      title: 'Verificar identidad',
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const SocureVerificationPage(),
-                        ),
-                      ),
-                    ),
                   _ProfileAction(
                     icon: Icons.privacy_tip_outlined,
                     title: 'Privacidad y datos',
@@ -3500,11 +3462,11 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
                     _ProfileAction(
                       icon: Icons.swap_horiz_rounded,
                       title: widget.driver
-                          ? 'Cambiar de modo'
+                          ? 'Cambiar a modo Pasajero'
                           : data.driverProfile == null
                               ? 'Conducir con Express'
                               : driverApproval == 'approved'
-                                  ? 'Cambiar de modo'
+                                  ? 'Cambiar a modo Conductor'
                                   : manualKycRejected
                                       ? 'Corregir documentos'
                                       : driverApproval == 'rejected'
@@ -3554,7 +3516,7 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
                       style: TextStyle(
                         color: _hubMutedText(context),
                         fontSize: 12,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   );
@@ -3606,7 +3568,7 @@ class _ExpressPrivacyDataPageState extends State<ExpressPrivacyDataPage> {
     final continueDelete = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        icon: const Icon(Icons.warning_amber_rounded, color: ExpressColors.danger),
+        icon: const Icon(Icons.warning_amber_rounded, color: Colors.redAccent),
         title: const Text('Eliminar cuenta permanentemente'),
         content: const Text(
           'Esta acción elimina tu cuenta de Express y los datos personales '
@@ -3621,7 +3583,7 @@ class _ExpressPrivacyDataPageState extends State<ExpressPrivacyDataPage> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: ExpressColors.danger,
+              backgroundColor: Colors.redAccent,
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.pop(dialogContext, true),
@@ -3661,7 +3623,7 @@ class _ExpressPrivacyDataPageState extends State<ExpressPrivacyDataPage> {
           ),
           FilledButton(
             style: FilledButton.styleFrom(
-              backgroundColor: ExpressColors.danger,
+              backgroundColor: Colors.redAccent,
               foregroundColor: Colors.white,
             ),
             onPressed: () {
@@ -3739,7 +3701,7 @@ class _ExpressPrivacyDataPageState extends State<ExpressPrivacyDataPage> {
               children: [
                 const Text(
                   'Tus datos en Express',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -3768,7 +3730,7 @@ class _ExpressPrivacyDataPageState extends State<ExpressPrivacyDataPage> {
               children: [
                 const Text(
                   'Eliminación de cuenta',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -3789,7 +3751,7 @@ class _ExpressPrivacyDataPageState extends State<ExpressPrivacyDataPage> {
                 const SizedBox(height: 10),
                 FilledButton.icon(
                   style: FilledButton.styleFrom(
-                    backgroundColor: ExpressColors.danger,
+                    backgroundColor: Colors.redAccent,
                     foregroundColor: Colors.white,
                     minimumSize: const Size.fromHeight(50),
                   ),
@@ -3841,7 +3803,7 @@ class _ProfileStat extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
         children: [
-          Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+          Text(value, style: const TextStyle(fontWeight: FontWeight.w900)),
           const SizedBox(height: 2),
           Text(
             label,
@@ -3887,14 +3849,14 @@ class _ProfileMenu extends StatelessWidget {
                 leading: Icon(
                   items[i].icon,
                   color: items[i].danger
-                      ? ExpressColors.danger
+                      ? const Color(0xFFF87171)
                       : _hubMutedText(context),
                 ),
                 title: Text(
                   items[i].title,
                   style: TextStyle(
                     color: items[i].danger
-                        ? ExpressColors.danger
+                        ? const Color(0xFFF87171)
                         : _hubText(context),
                     fontWeight: FontWeight.w700,
                   ),
@@ -3992,14 +3954,14 @@ class ExpressHelpPage extends StatelessWidget {
         backgroundColor: _hubSurface(context),
         foregroundColor: _hubText(context),
         surfaceTintColor: _hubSurface(context),
-        title: const Text('Ayuda', style: TextStyle(fontWeight: FontWeight.w700)),
+        title: const Text('Ayuda', style: TextStyle(fontWeight: FontWeight.w900)),
       ),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(18, 16, 18, 30),
         children: [
           const Text(
             'Preguntas frecuentes',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 10),
           ..._questions.map(
@@ -4020,7 +3982,7 @@ class ExpressHelpPage extends StatelessWidget {
                     item['q']!,
                     style: TextStyle(
                       color: _hubText(context),
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                   childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
@@ -4052,7 +4014,7 @@ class ExpressHelpPage extends StatelessWidget {
                 const SizedBox(height: 8),
                 const Text(
                   '¿Necesitas más ayuda?',
-                  style: TextStyle(fontWeight: FontWeight.w700, fontSize: 17),
+                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 17),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -4078,7 +4040,7 @@ class ExpressHelpPage extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 20),
-          const Text('Legal', style: TextStyle(fontWeight: FontWeight.w700)),
+          const Text('Legal', style: TextStyle(fontWeight: FontWeight.w900)),
           ListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Términos y condiciones'),
@@ -4135,7 +4097,7 @@ class _HubCard extends StatelessWidget {
           border: Border.all(color: _hubBorder(context)),
           boxShadow: const [
             BoxShadow(
-              color: ExpressOverlay.blackA08,
+              color: Color(0x08000000),
               blurRadius: 16,
               offset: Offset(0, 6),
             ),
@@ -4167,7 +4129,7 @@ class _HubInfo extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
                   const SizedBox(height: 3),
                   Text(
                     text,
@@ -4201,7 +4163,7 @@ class _HubError extends StatelessWidget {
               const SizedBox(height: 10),
               const Text(
                 'No pudimos cargar esta sección.',
-                style: TextStyle(fontWeight: FontWeight.w700),
+                style: TextStyle(fontWeight: FontWeight.w900),
               ),
               const SizedBox(height: 6),
               Text(

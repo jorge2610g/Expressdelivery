@@ -5,10 +5,9 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'services/express_service.dart';
 
-import 'design/express_tokens.dart';
 /// «En directo»: círculo rojo parpadeante sobre la pantalla cuando la administración
 /// activa una reunión de Google Meet. Al tocarlo se abre una hoja con el botón para entrar.
-const Color _liveRed = ExpressColors.danger;
+const Color _liveRed = Color(0xFFE5252A);
 
 /// Minutos desde que empezó la reunión (para el texto «Empezó hace N min»).
 int liveMeetingMinutesSince(Object? startedAt, DateTime now) {
@@ -125,7 +124,7 @@ class _LiveMeetingOverlayState extends State<LiveMeetingOverlay>
                         'EN DIRECTO AHORA',
                         style: TextStyle(
                           color: _liveRed,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                           fontSize: 11,
                           letterSpacing: 0.6,
                         ),
@@ -138,7 +137,7 @@ class _LiveMeetingOverlayState extends State<LiveMeetingOverlay>
                   m['title']?.toString() ?? 'Reunión en directo',
                   style: const TextStyle(
                     fontSize: 20,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
                 if ((m['message']?.toString() ?? '').isNotEmpty) ...[
@@ -153,7 +152,7 @@ class _LiveMeetingOverlayState extends State<LiveMeetingOverlay>
                   width: double.infinity,
                   child: FilledButton.icon(
                     style: FilledButton.styleFrom(
-                      backgroundColor: ExpressColors.blue,
+                      backgroundColor: const Color(0xFF15803D),
                       padding: const EdgeInsets.symmetric(vertical: 14),
                     ),
                     onPressed: () async {
@@ -266,7 +265,7 @@ class _LiveMeetingOverlayState extends State<LiveMeetingOverlay>
                                 color: _liveRed,
                                 boxShadow: [
                                   BoxShadow(
-                                    color: ExpressOverlay.blackA1F,
+                                    color: Color(0x55000000),
                                     blurRadius: 14,
                                     offset: Offset(0, 5),
                                   ),
@@ -291,7 +290,7 @@ class _LiveMeetingOverlayState extends State<LiveMeetingOverlay>
                                       color: Colors.white,
                                       fontSize: 11,
                                       height: 1.1,
-                                      fontWeight: FontWeight.w700,
+                                      fontWeight: FontWeight.w800,
                                       letterSpacing: 0.4,
                                     ),
                                   ),

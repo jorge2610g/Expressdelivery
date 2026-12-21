@@ -3,7 +3,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'phone_country_location.dart';
 
-import 'design/express_tokens.dart';
 /// País disponible para el teléfono. Solo los que tiene Express.
 class ExpressProfileCountry {
   final String code;
@@ -146,13 +145,13 @@ class _ExpressEditProfileDialogState extends State<ExpressEditProfileDialog> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final border = dark ? scheme.outline : ExpressColors.textFaint;
-    final label = dark ? scheme.onSurfaceVariant : ExpressColors.textSoft;
-    final text = dark ? scheme.onSurface : ExpressColors.text;
-    final accent = dark ? scheme.primary : ExpressColors.blue;
+    final border = dark ? scheme.outline : const Color(0xFFC4C7CF);
+    final label = dark ? scheme.onSurfaceVariant : const Color(0xFF5B5F68);
+    final text = dark ? scheme.onSurface : const Color(0xFF1B1B1F);
+    final accent = dark ? scheme.primary : const Color(0xFF0B57D0);
     final accentBg = dark
         ? scheme.primary.withValues(alpha: .16)
-        : ExpressColors.tile;
+        : const Color(0xFFEEF3FC);
     final onAccent = dark ? scheme.onPrimary : Colors.white;
     final fieldStyle = TextStyle(fontSize: 17, color: text);
     final labelStyle = TextStyle(fontSize: 12, color: label);
@@ -435,14 +434,14 @@ class _ExpressFlag extends StatelessWidget {
                 top: 0,
                 width: width * .42,
                 height: height / 2,
-                child: const ColoredBox(color: ExpressColors.blue),
+                child: const ColoredBox(color: Color(0xFF0039A6)),
               ),
               Positioned(
                 left: 0,
                 right: 0,
                 bottom: 0,
                 height: height / 2,
-                child: const ColoredBox(color: ExpressColors.danger),
+                child: const ColoredBox(color: Color(0xFFD52B1E)),
               ),
             ],
           )

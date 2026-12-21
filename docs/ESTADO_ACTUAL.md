@@ -1,5 +1,7 @@
 # Estado actual de Express — 2026-12-20
 
+> **2026-12-21: la web vuelve al código de la build 205** (commit `d527d5d`) a pedido del propietario. Todo lo unido de #956 a #1015 deja de estar en la web y en `main` (el código sigue en el historial de git para recuperarlo). Las migraciones de ese período siguen aplicadas en Supabase y sus archivos se conservan en `supabase/migrations/`.
+
 Foto del estado del proyecto. Datos comprobados el 2026-12-19 en GitHub, en Supabase (`zgpijrznvaskgcmauwxx`) y en los `version.json` públicos. Google Play no se revisó en Play Console. Salvo que se diga, **nada de esto es prueba en teléfono real**.
 
 Cuando cambie el estado (unión, publicación, build, migración), actualizar este archivo en el mismo PR y cambiar la fecha del título.

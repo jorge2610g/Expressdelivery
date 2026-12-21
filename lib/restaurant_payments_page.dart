@@ -358,7 +358,7 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
           ),
         if (!cashOn && !transferOn)
           const RCard(
-            color: ExpressColors.tile,
+            color: Color(0xFFFEF3C7),
             margin: EdgeInsets.only(bottom: 12),
             child: Row(children: [
               Icon(Icons.warning_amber_rounded, color: RUi.amber),
@@ -472,7 +472,7 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Mercado Pago',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
             const SizedBox(height: 2),
             Text(
               connected
@@ -551,7 +551,7 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title,
-              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
+              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
           const SizedBox(height: 2),
           Text(sub,
               style: const TextStyle(fontSize: 12.5, color: ExpressColors.textMuted)),
@@ -604,7 +604,7 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
                   Row(children: [
                     Flexible(
                       child: Text(a['label']?.toString() ?? '',
-                          style: const TextStyle(fontWeight: FontWeight.w700)),
+                          style: const TextStyle(fontWeight: FontWeight.w800)),
                     ),
                     const SizedBox(width: 8),
                     if (a['active'] == false)

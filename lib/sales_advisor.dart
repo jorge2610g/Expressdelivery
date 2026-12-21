@@ -10,7 +10,6 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/supabase_client.dart';
 import 'sales_code_intake.dart';
 
-import 'design/express_tokens.dart';
 /// Asesores de ventas: código del asesor al registrarse, código de
 /// verificación para la persona registrada y portal del asesor.
 
@@ -270,7 +269,7 @@ class _SalesVerificationOverlayState extends State<SalesVerificationOverlay> {
               child: Material(
                 elevation: 10,
                 borderRadius: BorderRadius.circular(18),
-                color: ExpressColors.blue,
+                color: const Color(0xFF0B1739),
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(18, 14, 8, 14),
                   child: Row(
@@ -284,14 +283,14 @@ class _SalesVerificationOverlayState extends State<SalesVerificationOverlay> {
                               'Registro completado',
                               style: TextStyle(
                                 color: Colors.white,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w900,
                                 fontSize: 15,
                               ),
                             ),
                             const SizedBox(height: 2),
                             const Text(
                               'Muestra este código a tu asesor:',
-                              style: TextStyle(color: ExpressColors.tile),
+                              style: TextStyle(color: Color(0xFFDCEAFF)),
                             ),
                             const SizedBox(height: 6),
                             Text(
@@ -299,7 +298,7 @@ class _SalesVerificationOverlayState extends State<SalesVerificationOverlay> {
                               style: const TextStyle(
                                 color: Colors.white,
                                 fontSize: 34,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w900,
                                 letterSpacing: 4,
                               ),
                             ),
@@ -358,14 +357,14 @@ class _SalesAdvisorPortalPageState extends State<SalesAdvisorPortalPage> {
   void _reload() => setState(() => _future = _load());
 
   static const _stages = <String, (String, Color)>{
-    'cuenta_creada': ('Cuenta creada · falta terminar', ExpressColors.text),
-    'esperando_aprobacion': ('Conductor · esperando aprobación', ExpressColors.text),
-    'falta_foto': ('Registro completado · falta la foto', ExpressColors.blue),
-    'foto_en_revision': ('Foto en revisión', ExpressColors.blue),
-    'foto_rechazada': ('Foto rechazada · envíala otra vez', ExpressColors.danger),
-    'aprobado_para_pago': ('Aprobado · por pagar', ExpressColors.ok),
-    'pagado': ('Pagado', ExpressColors.ok),
-    'en_revision': ('En revisión de Express', ExpressColors.danger),
+    'cuenta_creada': ('Cuenta creada · falta terminar', Color(0xFF8A6D00)),
+    'esperando_aprobacion': ('Conductor · esperando aprobación', Color(0xFF8A6D00)),
+    'falta_foto': ('Registro completado · falta la foto', Color(0xFF0B57D0)),
+    'foto_en_revision': ('Foto en revisión', Color(0xFF0B57D0)),
+    'foto_rechazada': ('Foto rechazada · envíala otra vez', Color(0xFFB3261E)),
+    'aprobado_para_pago': ('Aprobado · por pagar', Color(0xFF1B7F3B)),
+    'pagado': ('Pagado', Color(0xFF1B7F3B)),
+    'en_revision': ('En revisión de Express', Color(0xFFB3261E)),
   };
 
   String _money(dynamic amount, [dynamic currency]) {
@@ -469,7 +468,7 @@ class _SalesAdvisorPortalPageState extends State<SalesAdvisorPortalPage> {
           decoration: BoxDecoration(
             color: Colors.white,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: ExpressColors.tile),
+            border: Border.all(color: const Color(0xFFE2E8F2)),
           ),
           child: Column(
             children: [
@@ -477,15 +476,15 @@ class _SalesAdvisorPortalPageState extends State<SalesAdvisorPortalPage> {
                 value,
                 style: const TextStyle(
                   fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: ExpressColors.text,
+                  fontWeight: FontWeight.w900,
+                  color: Color(0xFF0B1739),
                 ),
               ),
               const SizedBox(height: 2),
               Text(
                 label,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 12, color: ExpressColors.textSoft),
+                style: const TextStyle(fontSize: 12, color: Color(0xFF5B6577)),
               ),
             ],
           ),
@@ -495,7 +494,7 @@ class _SalesAdvisorPortalPageState extends State<SalesAdvisorPortalPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: ExpressColors.tile,
+      backgroundColor: const Color(0xFFF5F7FB),
       appBar: AppBar(
         title: const Text('Página del asesor'),
         actions: [
@@ -557,7 +556,7 @@ class _SalesAdvisorPortalPageState extends State<SalesAdvisorPortalPage> {
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: ExpressColors.tile),
+                    border: Border.all(color: const Color(0xFFE2E8F2)),
                   ),
                   child: Column(
                     children: [
@@ -565,14 +564,14 @@ class _SalesAdvisorPortalPageState extends State<SalesAdvisorPortalPage> {
                         'Hola, ${advisor['name']}',
                         style: const TextStyle(
                           fontSize: 18,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                       const SizedBox(height: 4),
                       const Text(
                         'Pide a la persona que escanee este QR para registrarse.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: ExpressColors.textSoft),
+                        style: TextStyle(color: Color(0xFF5B6577)),
                       ),
                       const SizedBox(height: 12),
                       QrImageView(data: link, size: 210),
@@ -580,7 +579,7 @@ class _SalesAdvisorPortalPageState extends State<SalesAdvisorPortalPage> {
                       SelectableText(
                         'Código: $code',
                         style: const TextStyle(
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                           fontSize: 16,
                         ),
                       ),
@@ -613,7 +612,7 @@ class _SalesAdvisorPortalPageState extends State<SalesAdvisorPortalPage> {
                 const SizedBox(height: 16),
                 const Text(
                   'Personas registradas',
-                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900),
                 ),
                 const SizedBox(height: 8),
                 if (data.people.isEmpty)
@@ -622,7 +621,7 @@ class _SalesAdvisorPortalPageState extends State<SalesAdvisorPortalPage> {
                     child: Text(
                       'Todavía no hay registros con tu código.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: ExpressColors.textSoft),
+                      style: TextStyle(color: Color(0xFF5B6577)),
                     ),
                   ),
                 for (final row in data.people)
@@ -637,7 +636,7 @@ class _SalesAdvisorPortalPageState extends State<SalesAdvisorPortalPage> {
 
   Widget _personCard(String advisorId, Map<String, dynamic> row) {
     final stageKey = row['stage']?.toString() ?? '';
-    final stage = _stages[stageKey] ?? (stageKey, ExpressColors.textSoft);
+    final stage = _stages[stageKey] ?? (stageKey, const Color(0xFF5B6577));
     final isDriver = row['role'] == 'driver';
     final canSendPhoto =
         stageKey == 'falta_foto' || stageKey == 'foto_rechazada';
@@ -650,7 +649,7 @@ class _SalesAdvisorPortalPageState extends State<SalesAdvisorPortalPage> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: ExpressColors.tile),
+        border: Border.all(color: const Color(0xFFE2E8F2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -659,19 +658,19 @@ class _SalesAdvisorPortalPageState extends State<SalesAdvisorPortalPage> {
             children: [
               Icon(
                 isDriver ? Icons.two_wheeler : Icons.person,
-                color: ExpressColors.blue,
+                color: const Color(0xFF0B57D0),
               ),
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
                   '$name · ${isDriver ? 'Conductor' : 'Pasajero'}',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
               if (row['amount'] != null)
                 Text(
                   _money(row['amount'], row['currency']),
-                  style: const TextStyle(fontWeight: FontWeight.w700),
+                  style: const TextStyle(fontWeight: FontWeight.w900),
                 ),
             ],
           ),

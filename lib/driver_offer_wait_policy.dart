@@ -35,16 +35,3 @@ String? driverOfferWaitEndMessage({
   }
   return null;
 }
-
-/// ¿La espera terminó porque el pasajero eligió esta oferta? (caso B: el viaje
-/// ya existe y el conductor debe entrar directo, sin esperar al contador).
-/// Solo taxi: en envíos el flujo sigue por su propia vía.
-bool driverOfferWaitConfirmed({
-  required String? offerStatus,
-  String? rideStatus,
-}) {
-  final offer = offerStatus?.toLowerCase();
-  if (offer != 'selected' && offer != 'accepted') return false;
-  final ride = rideStatus?.toLowerCase();
-  return ride != 'cancelled' && ride != 'canceled' && ride != 'expired';
-}

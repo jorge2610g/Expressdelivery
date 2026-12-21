@@ -20,7 +20,6 @@ import 'express_motion.dart';
 import 'location_service.dart';
 import 'services/express_service.dart';
 
-import 'design/express_tokens.dart';
 class DriverSetupPage extends StatefulWidget {
   final ExpressService service;
   final bool editExisting;
@@ -1164,13 +1163,13 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
 
   Widget _statusCard() {
     final approved = approval == 'approved';
-    final tone = approved ? ExpressColors.text : ExpressColors.text;
+    final tone = approved ? const Color(0xFF067647) : const Color(0xFFB54708);
     final dark = Theme.of(context).brightness == Brightness.dark;
     final bg = dark
         ? tone.withValues(alpha: .12)
         : approved
-            ? ExpressColors.tile
-            : ExpressColors.tile;
+            ? const Color(0xFFECFDF3)
+            : const Color(0xFFFFFAEB);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -1192,7 +1191,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
               children: [
                 Text(
                   approved ? 'Conductor aprobado' : 'Registro de conductor',
-                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+                  style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
                 ),
                 const SizedBox(height: 3),
                 Text(
@@ -1283,7 +1282,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
           onChanged: countryCode == null || saving ? null : _selectZone,
         ),
         const SizedBox(height: 18),
-        const Text('Servicios activos en esta ciudad', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+        const Text('Servicios activos en esta ciudad', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
         const SizedBox(height: 6),
         Text(
           zoneId == null
@@ -1724,10 +1723,10 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
 
   (String, Color) _slotLook(String status) {
     return switch (status) {
-      'approved' => ('Aprobado', ExpressColors.text),
-      'rejected' => ('Rechazado', ExpressColors.danger),
-      'pending' => ('En revisión', ExpressColors.text),
-      'ready' => ('Por guardar', ExpressColors.text),
+      'approved' => ('Aprobado', const Color(0xFF067647)),
+      'rejected' => ('Rechazado', const Color(0xFFB42318)),
+      'pending' => ('En revisión', const Color(0xFFB54708)),
+      'ready' => ('Por guardar', const Color(0xFFB54708)),
       _ => ('Falta cargar', Theme.of(context).colorScheme.onSurfaceVariant),
     };
   }
@@ -2198,7 +2197,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
                         '-' +
                         currentLabel),
                     style: const TextStyle(
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w900,
                       fontSize: 15,
                     ),
                   ),
@@ -2209,7 +2208,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
                 style: TextStyle(
                   color: Theme.of(context).colorScheme.onSurfaceVariant,
                   fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ],
@@ -2218,7 +2217,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
           ExpressMotionProgress(
             value: progress,
             height: 7,
-            color: ExpressColors.blue,
+            color: const Color(0xFF0B57D0),
           ),
         ],
       ),
@@ -2594,7 +2593,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
           label: Text(label),
           style: FilledButton.styleFrom(
             minimumSize: const Size.fromHeight(52),
-            backgroundColor: ExpressColors.blue,
+            backgroundColor: const Color(0xFF0B57D0),
           ),
         ),
       ),
@@ -2762,7 +2761,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
                       ),
                       style: FilledButton.styleFrom(
                         minimumSize: const Size.fromHeight(52),
-                        backgroundColor: ExpressColors.blue,
+                        backgroundColor: const Color(0xFF0B57D0),
                       ),
                     ),
                   ),
@@ -2945,7 +2944,7 @@ class _DriverVehicleDocumentsPageState
       appBar: AppBar(
         title: const Text(
           'Vehículo y documentos',
-          style: TextStyle(fontWeight: FontWeight.w700),
+          style: TextStyle(fontWeight: FontWeight.w900),
         ),
         actions: [
           IconButton(
@@ -2976,7 +2975,7 @@ class _DriverVehicleDocumentsPageState
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 17,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                     const SizedBox(height: 12),
@@ -3096,7 +3095,7 @@ class _DriverVehicleDocumentsPageState
                 Text(
                   'Tus datos de conductor',
                   style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                       ),
                 ),
                 const SizedBox(height: 4),
@@ -3168,7 +3167,7 @@ class _DriverVehicleDocumentsPageState
                           ? 'Faltan datos del vehículo'
                           : 'Sin vehículo registrado',
                   statusColor: vehicleComplete
-                      ? ExpressColors.text
+                      ? const Color(0xFF067647)
                       : Theme.of(context).colorScheme.primary,
                   actionLabel: hasVehicle ? 'Editar' : 'Rellenar ahora',
                   onTap: () => _openSection('vehicle', step: 2),
@@ -3267,7 +3266,7 @@ class _HintCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: dark
             ? scheme.primary.withValues(alpha: .12)
-            : ExpressColors.tile,
+            : const Color(0xFFEAF2FF),
         borderRadius: BorderRadius.circular(16),
       ),
       child: Row(
@@ -3279,7 +3278,7 @@ class _HintCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
                 const SizedBox(height: 3),
                 Text(
                   text,
@@ -3323,8 +3322,8 @@ class _UploadTile extends StatelessWidget {
     return Material(
       color: complete
           ? (dark
-              ? ExpressColors.text.withValues(alpha: .14)
-              : ExpressColors.tile)
+              ? const Color(0xFF067647).withValues(alpha: .14)
+              : const Color(0xFFECFDF3))
           : scheme.surface,
       borderRadius: BorderRadius.circular(18),
       child: InkWell(
@@ -3336,7 +3335,7 @@ class _UploadTile extends StatelessWidget {
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
               color: complete
-                  ? ExpressColors.text.withValues(alpha: .45)
+                  ? const Color(0xFF067647).withValues(alpha: .45)
                   : Theme.of(context).dividerColor.withValues(alpha: .55),
             ),
           ),
@@ -3344,11 +3343,11 @@ class _UploadTile extends StatelessWidget {
             children: [
               CircleAvatar(
                 backgroundColor: complete
-                    ? ExpressColors.text.withValues(alpha: .16)
+                    ? const Color(0xFF067647).withValues(alpha: .16)
                     : scheme.primary.withValues(alpha: .12),
                 child: Icon(
                   complete ? Icons.check_rounded : icon,
-                  color: complete ? ExpressColors.text : scheme.primary,
+                  color: complete ? const Color(0xFF067647) : scheme.primary,
                 ),
               ),
               const SizedBox(width: 12),
@@ -3356,7 +3355,7 @@ class _UploadTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
                     const SizedBox(height: 2),
                     Text(
                       subtitle,
@@ -3422,7 +3421,7 @@ class _ReviewRow extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
+            child: Text(value, style: const TextStyle(fontWeight: FontWeight.w800)),
           ),
         ],
       ),

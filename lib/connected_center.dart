@@ -8,24 +8,23 @@ import 'core/supabase_client.dart';
 import 'services/express_service.dart';
 import 'money_format.dart';
 
-import 'design/express_tokens.dart';
 bool _centerDark(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark;
 
 Color _centerSoftSurface(BuildContext context) =>
     _centerDark(context)
-        ? ExpressColors.text
-        : ExpressColors.tile;
+        ? const Color(0xFF22252B)
+        : const Color(0xFFF4F8FF);
 
 Color _centerMuted(BuildContext context) =>
     _centerDark(context)
-        ? ExpressColors.textFaint
-        : ExpressColors.textSoft;
+        ? const Color(0xFFB7BDC8)
+        : const Color(0xFF667085);
 
 Color _centerBorder(BuildContext context) =>
     _centerDark(context)
-        ? ExpressColors.text
-        : ExpressColors.border;
+        ? const Color(0xFF343840)
+        : const Color(0xFFE4E7EC);
 
 class ExpressCenterPage extends StatefulWidget {
   final ExpressService service;
@@ -120,24 +119,24 @@ class _ChatsTabState extends State<_ChatsTab> {
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
             color: _centerDark(context)
-                ? ExpressColors.text
-                : ExpressColors.tile,
+                ? const Color(0xFF17243A)
+                : const Color(0xFFF4F8FF),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
               color: _centerDark(context)
-                  ? ExpressColors.blue
-                  : ExpressColors.tile,
+                  ? const Color(0xFF284A7F)
+                  : const Color(0xFFCFE0FF),
             ),
           ),
           child: Row(
             children: [
               CircleAvatar(
                 backgroundColor: _centerDark(context)
-                    ? ExpressColors.text
-                    : ExpressColors.tile,
+                    ? const Color(0xFF17315E)
+                    : const Color(0xFFEAF2FF),
                 child: const Icon(
                   Icons.support_agent_rounded,
-                  color: ExpressColors.blue,
+                  color: Color(0xFF0B57D0),
                 ),
               ),
               const SizedBox(width: 10),
@@ -147,7 +146,7 @@ class _ChatsTabState extends State<_ChatsTab> {
                   children: [
                     const Text(
                       'Soporte Express',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                      style: TextStyle(fontWeight: FontWeight.w900),
                     ),
                     const SizedBox(height: 2),
                     Text(
@@ -198,7 +197,7 @@ class _ChatsTabState extends State<_ChatsTab> {
                     child: Text(
                       'Cuéntanos qué necesitas y el equipo de Express responderá por aquí.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: ExpressColors.textSoft),
+                      style: TextStyle(color: Color(0xFF667085)),
                     ),
                   ),
                 );
@@ -230,7 +229,7 @@ class _ChatsTabState extends State<_ChatsTab> {
                             child: Text(
                               'Soporte Express',
                               style: TextStyle(
-                                color: ExpressColors.textSoft,
+                                color: Color(0xFF667085),
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
                               ),
@@ -497,7 +496,7 @@ class _RatingsTab extends StatelessWidget {
               const Text(
                 'Tu calificación es privada: la otra persona no verá quién la envió y no recibirá un push.',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: ExpressColors.textSoft, fontSize: 12),
+                style: TextStyle(color: Color(0xFF667085), fontSize: 12),
               ),
               const SizedBox(height: 10),
               TextField(
@@ -595,7 +594,7 @@ class _RatingsTab extends StatelessWidget {
                       SizedBox(width: 7),
                       Text(
                         'Resumen privado de tus calificaciones',
-                        style: TextStyle(fontWeight: FontWeight.w700),
+                        style: TextStyle(fontWeight: FontWeight.w900),
                       ),
                     ],
                   ),
@@ -604,7 +603,7 @@ class _RatingsTab extends StatelessWidget {
                     children: [
                       const Icon(
                         Icons.star_rounded,
-                        color: ExpressColors.blue,
+                        color: Color(0xFFF4B400),
                         size: 34,
                       ),
                       const SizedBox(width: 8),
@@ -612,7 +611,7 @@ class _RatingsTab extends StatelessWidget {
                         ratingCount == 0 ? '—' : average.toStringAsFixed(2),
                         style: const TextStyle(
                           fontSize: 32,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -623,7 +622,7 @@ class _RatingsTab extends StatelessWidget {
                             Text(
                               range,
                               style: const TextStyle(
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w900,
                               ),
                             ),
                             Text(
@@ -656,7 +655,7 @@ class _RatingsTab extends StatelessWidget {
               'Calificar servicios completados',
               style: TextStyle(
                 fontSize: 17,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w900,
               ),
             ),
             const SizedBox(height: 8),
@@ -666,7 +665,7 @@ class _RatingsTab extends StatelessWidget {
                 child: Text(
                   'No tienes servicios pendientes por calificar.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: ExpressColors.textSoft),
+                  style: TextStyle(color: Color(0xFF667085)),
                 ),
               ),
             ...completedTrips.map((trip) {

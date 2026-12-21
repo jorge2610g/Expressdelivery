@@ -4,7 +4,6 @@ import 'private_voice_call.dart';
 import 'services/express_service.dart';
 import 'trip_whatsapp.dart';
 
-import 'design/express_tokens.dart';
 /// Las tres formas de contactar a la otra persona de un viaje o envío.
 enum TripContactOption { internet, phone, whatsapp }
 
@@ -119,7 +118,7 @@ Future<TripContactOption?> _showContactSheet(
           children: [
             const Text('Llamar',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 10),
             for (final option in options)
               ListTile(
@@ -131,7 +130,7 @@ Future<TripContactOption?> _showContactSheet(
                     TripContactOption.whatsapp => Icons.chat_rounded,
                   },
                   color: option == TripContactOption.whatsapp
-                      ? ExpressColors.ok
+                      ? const Color(0xFF1FA855)
                       : null,
                 ),
                 title: Text(switch (option) {
@@ -168,7 +167,7 @@ Future<bool?> _askRecipient(BuildContext context, String senderName,
           children: [
             const Text('¿A quién quieres contactar?',
                 textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
             const SizedBox(height: 10),
             ListTile(
               leading: const Icon(Icons.person_rounded),
@@ -259,46 +258,5 @@ Future<void> openTripContact({
         phoneOverride: toRecipient ? recipientPhone : null,
         toRecipient: toRecipient,
       );
-  }
-}
-
-/// Botón «Llamar» de un pedido de restaurante / envío activo (cliente <-> repartidor):
-/// mismas opciones y mismos interruptores que el taxi (internet y llamada normal;
-/// sin WhatsApp). Sirve para ambos sentidos: [asDriver] solo indica quién llama.
-Future<void> openDeliveryContact({
-  required BuildContext context,
-  required ExpressService service,
-  required String deliveryId,
-  required String customerId,
-  required String courierId,
-  TripContactSwitches switches = TripContactSwitches.beforeLoad,
-}) async {
-  if (deliveryId.isEmpty || customerId.isEmpty || courierId.isEmpty) return;
-  final target = deliveryCallTarget(
-    deliveryId: deliveryId,
-    customerId: customerId,
-    courierId: courierId,
-  );
-  switches = await freshTripContactSwitches(service, switches);
-  if (!context.mounted) return;
-  final options = <TripContactOption>[
-    if (switches.internet) TripContactOption.internet,
-    if (switches.phone) TripContactOption.phone,
-  ];
-  if (options.isEmpty) return;
-  final choice =
-      options.length == 1 ? options.first : await _showContactSheet(context, options);
-  if (choice == null || !context.mounted) return;
-  final voice = ExpressPrivateVoiceCall.instance;
-  if (choice == TripContactOption.internet) {
-    await voice.startTripCall(
-      context: context,
-      service: service,
-      trip: target,
-      askMethod: false,
-      allowPhoneFallback: switches.phone,
-    );
-  } else {
-    await voice.callCounterpartByPhone(context: context, trip: target);
   }
 }

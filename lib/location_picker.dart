@@ -14,13 +14,12 @@ import 'map_vehicle_marker.dart' show SquarePointPin;
 import 'street_corners.dart';
 import 'location_permission_disclosure.dart';
 
-import 'design/express_tokens.dart';
-const Color _expressBlue = ExpressColors.blue;
-const Color _expressDarkSurface = ExpressColors.text;
-const Color _expressDarkSoft = ExpressColors.text;
-const Color _expressDarkBorder = ExpressColors.text;
-const Color _expressMutedDark = ExpressColors.textFaint;
-const Color _expressMutedLight = ExpressColors.textSoft;
+const Color _expressBlue = Color(0xFF0B57D0);
+const Color _expressDarkSurface = Color(0xFF141414);
+const Color _expressDarkSoft = Color(0xFF1E1E1E);
+const Color _expressDarkBorder = Color(0xFF343434);
+const Color _expressMutedDark = Color(0xFFAAB0BA);
+const Color _expressMutedLight = Color(0xFF667085);
 
 
 // Tope de espera para la dirección del pin: el botón nunca queda bloqueado más tiempo.
@@ -768,14 +767,14 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
     final inheritedBrightness = Theme.of(context).brightness;
     final darkMap = inheritedBrightness == Brightness.dark ||
         MediaQuery.platformBrightnessOf(context) == Brightness.dark;
-    final surface = darkMap ? ExpressColors.text : Colors.white;
+    final surface = darkMap ? const Color(0xFF141414) : Colors.white;
     final softSurface =
-        darkMap ? ExpressColors.text : ExpressColors.tile;
-    final textColor = darkMap ? Colors.white : ExpressColors.text;
+        darkMap ? const Color(0xFF202020) : const Color(0xFFF7F9FC);
+    final textColor = darkMap ? Colors.white : const Color(0xFF0F172A);
     final mutedColor =
-        darkMap ? ExpressColors.textFaint : ExpressColors.textSoft;
+        darkMap ? const Color(0xFFAAB0BA) : const Color(0xFF667085);
     final borderColor =
-        darkMap ? ExpressColors.text : ExpressColors.border;
+        darkMap ? const Color(0xFF3B3B3B) : const Color(0xFFE2E7EE);
     final destinationMode =
         widget.title.contains('dónde') || widget.title.contains('destino');
     // La lista no depende del foco: en el teléfono, al tocar una sugerencia el
@@ -805,7 +804,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
       appBar: AppBar(
         title: Text(
           widget.title,
-          style: const TextStyle(fontWeight: FontWeight.w700),
+          style: const TextStyle(fontWeight: FontWeight.w800),
         ),
         backgroundColor: surface,
         foregroundColor: textColor,
@@ -896,7 +895,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                 children: [
                   Material(
                     elevation: 4,
-                    shadowColor: ExpressOverlay.blackA1F,
+                    shadowColor: const Color(0x1F000000),
                     borderRadius: BorderRadius.circular(20),
                     color: surface,
                     child: Container(
@@ -984,7 +983,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                         border: Border.all(color: borderColor),
                         boxShadow: const [
                           BoxShadow(
-                            color: ExpressOverlay.blackA1A,
+                            color: Color(0x1A000000),
                             blurRadius: 18,
                             offset: Offset(0, 8),
                           ),
@@ -1071,13 +1070,13 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                     ),
                     decoration: BoxDecoration(
                       color: darkMap
-                          ? ExpressOverlay.textAEE
-                          : ExpressOverlay.whiteAF2,
+                          ? const Color(0xEE202020)
+                          : const Color(0xF2FFFFFF),
                       borderRadius: BorderRadius.circular(18),
                       border: Border.all(color: borderColor),
                       boxShadow: const [
                         BoxShadow(
-                          color: ExpressOverlay.blackA1F,
+                          color: Color(0x22000000),
                           blurRadius: 16,
                           offset: Offset(0, 6),
                         ),
@@ -1098,7 +1097,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               color: textColor,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w800,
                             ),
                           ),
                         ),
@@ -1145,7 +1144,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                       const BorderRadius.vertical(top: Radius.circular(30)),
                   boxShadow: const [
                     BoxShadow(
-                      color: ExpressOverlay.blackA1F,
+                      color: Color(0x22000000),
                       blurRadius: 30,
                       offset: Offset(0, -8),
                     ),
@@ -1178,7 +1177,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                           style: TextStyle(
                             color: textColor,
                             fontSize: 23,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w900,
                           ),
                           ),
                         ),
@@ -1194,7 +1193,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                             children: [
                               const Icon(
                                 Icons.location_on_outlined,
-                                color: ExpressColors.blue,
+                                color: Color(0xFF0B63E5),
                               ),
                               const SizedBox(width: 10),
                               Expanded(
@@ -1207,7 +1206,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                                   style: TextStyle(
                                     color: textColor,
                                     fontSize: 15,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w800,
                                     height: 1.25,
                                   ),
                                 ),
@@ -1217,8 +1216,8 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                                 onPressed: focusSearch,
                                 style: TextButton.styleFrom(
                                   backgroundColor: darkMap
-                                      ? ExpressColors.text
-                                      : ExpressColors.tile,
+                                      ? const Color(0xFF253246)
+                                      : const Color(0xFFEAF2FF),
                                   foregroundColor:
                                       _expressBlue,
                                   shape: RoundedRectangleBorder(
@@ -1228,7 +1227,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                                 child: const Text(
                                   'Cambiar',
                                   style:
-                                      TextStyle(fontWeight: FontWeight.w700),
+                                      TextStyle(fontWeight: FontWeight.w800),
                                 ),
                               ),
                             ],
@@ -1241,7 +1240,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                             const Icon(
                               Icons.pan_tool_alt_outlined,
                               size: 19,
-                              color: ExpressColors.blue,
+                              color: Color(0xFF0B63E5),
                             ),
                             const SizedBox(width: 8),
                             Expanded(
@@ -1265,7 +1264,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                           Text(
                             error!,
                             style: const TextStyle(
-                              color: ExpressColors.danger,
+                              color: Color(0xFFD92D20),
                               fontSize: 12,
                             ),
                           ),
@@ -1289,7 +1288,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                               confirmLabel,
                               style: const TextStyle(
                                 fontSize: 16,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w900,
                               ),
                             ),
                           ),
@@ -1314,14 +1313,10 @@ class PickupConfirmationPage extends StatefulWidget {
   /// pasajero se queda en esta pantalla.
   final Future<bool> Function(BuildContext context)? beforeConfirm;
 
-  /// Texto del botón principal.
-  final String confirmLabel;
-
   const PickupConfirmationPage({
     super.key,
     required this.initial,
     this.beforeConfirm,
-    this.confirmLabel = 'Solicitar',
   });
 
   @override
@@ -1475,17 +1470,18 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
   Future<void> _snapPickupToCorner(LatLng target) async {
     final serial = pickupReverseSerial;
     const distance = Distance();
-    final clamped = distance(limitCenter, target) > _pickupLimitMeters;
-    if (clamped) _showLimitMessage();
+    var point = target;
+    var clamped = false;
+    if (distance(limitCenter, point) > _pickupLimitMeters) {
+      final bearing = distance.bearing(limitCenter, point);
+      point = distance.offset(limitCenter, _pickupLimitMeters - 5, bearing);
+      clamped = true;
+      _showLimitMessage();
+    }
     if (cornerDots.isEmpty) await _loadCornerDots();
     if (!mounted || serial != pickupReverseSerial || pickupMapMoving) return;
-    // Mismas reglas que se aplican solas al tocar Solicitar (street_corners.dart).
-    final snapped = snapPickupLatLng(
-      point: target,
-      anchor: limitCenter,
-      corners: cornerDots,
-    );
-    final dest = (!clamped && snapped == target) ? null : snapped;
+    final corner = StreetCorners.nearest(point, cornerDots);
+    final dest = corner ?? (clamped ? point : null);
     if (dest == null) {
       _resolvePickupAddress(point: target, force: true);
       return;
@@ -1585,10 +1581,10 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
         MediaQuery.platformBrightnessOf(context) == Brightness.dark;
     final surface = dark ? _expressDarkSurface : Colors.white;
     final softSurface =
-        dark ? _expressDarkSoft : ExpressColors.tile;
+        dark ? _expressDarkSoft : const Color(0xFFF7F9FC);
     final borderColor =
-        dark ? _expressDarkBorder : ExpressColors.border;
-    final textColor = dark ? Colors.white : ExpressColors.text;
+        dark ? _expressDarkBorder : const Color(0xFFE2E7EE);
+    final textColor = dark ? Colors.white : const Color(0xFF101828);
     final muted = dark ? _expressMutedDark : _expressMutedLight;
 
     return Scaffold(
@@ -1635,9 +1631,9 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                         child: Container(
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: ExpressColors.border,
+                            color: const Color(0xFFD5D8E0),
                             border: Border.all(
-                              color: ExpressColors.textSoft,
+                              color: const Color(0xFF8B91A0),
                               width: 2,
                             ),
                           ),
@@ -1647,7 +1643,7 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                               height: 5,
                               decoration: const BoxDecoration(
                                 shape: BoxShape.circle,
-                                color: ExpressColors.text,
+                                color: Color(0xFF111111),
                               ),
                             ),
                           ),
@@ -1667,7 +1663,7 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
               child: SafeArea(
                 bottom: false,
                 child: Material(
-                  color: ExpressColors.blue,
+                  color: const Color(0xFF111111),
                   borderRadius: BorderRadius.circular(14),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
@@ -1675,7 +1671,7 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                       limitMessage!,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ),
@@ -1755,7 +1751,7 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                   borderRadius: BorderRadius.circular(18),
                   boxShadow: const [
                     BoxShadow(
-                      color: ExpressOverlay.blackA1F,
+                      color: Color(0x22000000),
                       blurRadius: 18,
                       offset: Offset(0, 7),
                     ),
@@ -1771,7 +1767,7 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                   style: TextStyle(
                     color: textColor,
                     fontSize: 15,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                     height: 1.2,
                   ),
                 ),
@@ -1806,7 +1802,7 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                     const BorderRadius.vertical(top: Radius.circular(30)),
                 boxShadow: const [
                   BoxShadow(
-                    color: ExpressOverlay.blackA1F,
+                    color: Color(0x26000000),
                     blurRadius: 32,
                     offset: Offset(0, -8),
                   ),
@@ -1828,7 +1824,7 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                           decoration: BoxDecoration(
                             color: dark
                                 ? _expressDarkBorder
-                                : ExpressColors.border,
+                                : const Color(0xFFD7DCE3),
                             borderRadius: BorderRadius.circular(99),
                           ),
                         ),
@@ -1839,7 +1835,7 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                         style: TextStyle(
                           color: textColor,
                           fontSize: 22,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                       const SizedBox(height: 18),
@@ -1868,7 +1864,7 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                                 style: TextStyle(
                                   color: textColor,
                                   fontSize: 16,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w900,
                                 ),
                               ),
                             ),
@@ -1882,8 +1878,8 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                                 foregroundColor:
                                     dark ? Colors.white : _expressBlue,
                                 backgroundColor: dark
-                                    ? ExpressColors.text
-                                    : ExpressColors.tile,
+                                    ? const Color(0xFF262626)
+                                    : const Color(0xFFEAF2FF),
                                 padding: const EdgeInsets.symmetric(
                                   horizontal: 14,
                                   vertical: 10,
@@ -1895,7 +1891,7 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                               ),
                               child: const Text(
                                 'Cambiar',
-                                style: TextStyle(fontWeight: FontWeight.w700),
+                                style: TextStyle(fontWeight: FontWeight.w900),
                               ),
                             ),
                           ],
@@ -1929,11 +1925,11 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                               borderRadius: BorderRadius.circular(20),
                             ),
                           ),
-                          child: Text(
-                            widget.confirmLabel,
-                            style: const TextStyle(
+                          child: const Text(
+                            'Solicitar',
+                            style: TextStyle(
                               fontSize: 20,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w900,
                             ),
                           ),
                         ),

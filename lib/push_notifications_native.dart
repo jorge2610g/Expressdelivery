@@ -404,7 +404,6 @@ String _messageType(RemoteMessage message) {
 // sonido/vibración: el popup/tarjeta ya reproduce la alerta dentro de la app.
 const Set<String> _foregroundActionableTypes = <String>{
   'ride_request',
-  'delivery_request',
   'ride_offer',
   'new_offer',
   'ride_offer_received',

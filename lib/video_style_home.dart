@@ -1,8 +1,4 @@
-import 'design/express_tokens.dart';
-import 'design/express_components.dart';
-import 'passenger_schedule_sheet.dart';
 import 'coupon_payment_policy.dart';
-import 'tracked_market_order.dart';
 import 'driver_offer_wait_policy.dart';
 import 'driver_refresh.dart';
 import 'document_review_service.dart';
@@ -17,7 +13,6 @@ import 'trip_photo_viewer.dart';
 import 'driver_tutorials_page.dart';
 import 'driver_backup_policy.dart';
 import 'driver_navigation.dart';
-import 'driver_nav_target.dart';
 import 'driver_navigation_core.dart' show NavRoute, routeAhead;
 import 'driver_navigation_tour.dart';
 import 'driver_floating_offers.dart';
@@ -31,7 +26,7 @@ import 'dart:math' as math;
 import 'dart:ui' as dui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, ValueListenable;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart' show Geolocator, Position;
 import 'package:image_picker/image_picker.dart';
@@ -66,7 +61,6 @@ import 'passenger_verification_page.dart';
 import 'passenger_identity.dart';
 import 'express_journey_dialog.dart';
 import 'location_picker.dart';
-import 'street_corners.dart';
 import 'social_links.dart';
 import 'location_service.dart';
 import 'vector_basemap.dart';
@@ -81,8 +75,6 @@ import 'map_visible_camera.dart';
 import 'map_vehicle_marker.dart';
 import 'device_compass.dart';
 import 'map_vehicle_heading.dart';
-import 'driver_heading_camera.dart';
-import 'market_delivery_code_dialog.dart';
 import 'passenger_trip_guard.dart';
 import 'passenger_trip_actions.dart';
 import 'ride_offer_error_messages.dart';
@@ -104,18 +96,15 @@ import 'trip_contact_options.dart';
 import 'queued_trip_ui.dart';
 import 'trip_payment_qr.dart';
 import 'rain_notice.dart';
-import 'driver_accept_entry_policy.dart';
-import 'widgets/express_active_card.dart';
-import 'widgets/express_trip_card.dart';
 import 'marketplace_settlement_cards.dart';
 
 // Official Flutter panels reused by the public, backend-free presentation.
 part 'express_moto_demo_widgets.dart';
 
 
-const Color expressBlue = ExpressColors.blue;
-const Color expressDark = ExpressColors.text;
-const Color expressMuted = ExpressColors.textSoft;
+const Color expressBlue = Color(0xFF0B57D0);
+const Color expressDark = Color(0xFF101828);
+const Color expressMuted = Color(0xFF667085);
 const LatLng expressFallback = LatLng(-14.8333, -64.9000);
 const bool expressPreviewDemandMode = bool.fromEnvironment(
   'EXPRESS_PREVIEW_MODE',
@@ -364,9 +353,9 @@ class _ExpressTransitionOverlay extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
-    final surface = dark ? ExpressColors.text : Colors.white;
+    final surface = dark ? const Color(0xFF171717) : Colors.white;
     final text = dark ? Colors.white : expressDark;
-    final muted = dark ? ExpressColors.textFaint : expressMuted;
+    final muted = dark ? const Color(0xFFB0B6C2) : expressMuted;
     final success = view.phase == _ExpressTransitionPhase.success;
     final failed = view.phase == _ExpressTransitionPhase.error;
 
@@ -394,7 +383,7 @@ class _ExpressTransitionOverlay extends StatelessWidget {
               borderRadius: BorderRadius.circular(26),
               boxShadow: const [
                 BoxShadow(
-                  color: ExpressOverlay.blackA1F,
+                  color: Color(0x33000000),
                   blurRadius: 28,
                   offset: Offset(0, 12),
                 ),
@@ -415,7 +404,7 @@ class _ExpressTransitionOverlay extends StatelessWidget {
                           width: 64,
                           height: 64,
                           decoration: const BoxDecoration(
-                            color: ExpressColors.ok,
+                            color: Color(0xFF12B76A),
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(
@@ -430,7 +419,7 @@ class _ExpressTransitionOverlay extends StatelessWidget {
                               width: 64,
                               height: 64,
                               decoration: const BoxDecoration(
-                                color: ExpressColors.danger,
+                                color: Color(0xFFD92D20),
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(
@@ -459,7 +448,7 @@ class _ExpressTransitionOverlay extends StatelessWidget {
                     style: TextStyle(
                       color: text,
                       fontSize: 20,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
                 ),
@@ -472,7 +461,7 @@ class _ExpressTransitionOverlay extends StatelessWidget {
                       color: muted,
                       fontSize: 14,
                       height: 1.35,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ],
@@ -520,11 +509,11 @@ void showExpressStateBanner(
                   vertical: 14,
                 ),
                 decoration: BoxDecoration(
-                  color: ExpressColors.blue,
+                  color: const Color(0xFF101828),
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: const [
                     BoxShadow(
-                      color: ExpressOverlay.blackA1F,
+                      color: Color(0x33000000),
                       blurRadius: 18,
                       offset: Offset(0, 8),
                     ),
@@ -551,16 +540,16 @@ void showExpressStateBanner(
                             style: const TextStyle(
                               color: Colors.white,
                               fontSize: 16,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w900,
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
                             subtitle,
                             style: const TextStyle(
-                              color: ExpressColors.border,
+                              color: Color(0xFFD0D5DD),
                               fontSize: 13,
-                              fontWeight: FontWeight.w500,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
@@ -695,7 +684,7 @@ Future<void> raiseExpressTripEmergency(
         ),
         FilledButton.icon(
           onPressed: () => Navigator.pop(dialogContext, true),
-          style: FilledButton.styleFrom(backgroundColor: ExpressColors.danger),
+          style: FilledButton.styleFrom(backgroundColor: Colors.red),
           icon: const Icon(Icons.sos_rounded),
           label: const Text('Activar SOS'),
         ),
@@ -735,13 +724,10 @@ Future<void> raiseExpressTripEmergency(
   }
 }
 
-/// Hoja de motivos de cancelación. Si hay cobro, [feeNotice] lo muestra dentro
-/// de la misma hoja, antes de «Cancelar ahora» (sin un diálogo aparte).
 Future<String?> askExpressCancellationReason(
   BuildContext context,
-  String serviceLabel, {
-  String? feeNotice,
-}) async {
+  String serviceLabel,
+) async {
   const reasons = [
     'Cambié de planes',
     'El tiempo de espera es muy largo',
@@ -760,12 +746,12 @@ Future<String?> askExpressCancellationReason(
     backgroundColor: Colors.transparent,
     builder: (sheetContext) {
       final dark = _riderHomeDark(sheetContext);
-      final surface = dark ? ExpressColors.text : Colors.white;
-      final soft = dark ? ExpressColors.text : ExpressColors.tile;
+      final surface = dark ? const Color(0xFF171717) : Colors.white;
+      final soft = dark ? const Color(0xFF222222) : const Color(0xFFF8FAFC);
       final text = dark ? Colors.white : expressDark;
-      final muted = dark ? ExpressColors.textFaint : expressMuted;
+      final muted = dark ? const Color(0xFF9CA3AF) : expressMuted;
       final border =
-          dark ? ExpressColors.text : ExpressColors.border;
+          dark ? const Color(0xFF363636) : const Color(0xFFD0D5DD);
 
       return StatefulBuilder(
         builder: (context, setLocalState) {
@@ -803,7 +789,7 @@ Future<String?> askExpressCancellationReason(
                               style: TextStyle(
                                 color: text,
                                 fontSize: 20,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w900,
                               ),
                             ),
                           ),
@@ -896,39 +882,6 @@ Future<String?> askExpressCancellationReason(
                           ),
                         ),
                       ),
-                      if (feeNotice != null) ...[
-                        const SizedBox(height: 4),
-                        Container(
-                          key: const ValueKey('cancel-fee-notice'),
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: ExpressColors.danger.withValues(alpha: .08),
-                            borderRadius: BorderRadius.circular(ExpressRadii.tile),
-                            border: Border.all(
-                              color: ExpressColors.danger.withValues(alpha: .35),
-                            ),
-                          ),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Icon(Icons.warning_amber_rounded,
-                                  size: 20, color: ExpressColors.danger),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  feeNotice,
-                                  style: TextStyle(
-                                    color: text,
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
                       const SizedBox(height: 10),
                       Row(
                         children: [
@@ -950,7 +903,7 @@ Future<String?> askExpressCancellationReason(
                                 Navigator.pop(sheetContext, reason);
                               },
                               style: FilledButton.styleFrom(
-                                backgroundColor: ExpressColors.danger,
+                                backgroundColor: const Color(0xFFD92D20),
                                 foregroundColor: Colors.white,
                               ),
                               icon: const Icon(Icons.close_rounded, size: 18),
@@ -974,114 +927,57 @@ Future<String?> askExpressCancellationReason(
   return result;
 }
 
-/// Hoja de cancelación del pasajero: consulta el cobro al servidor y, si lo hay,
-/// lo muestra dentro de la hoja de motivos. Devuelve el motivo y el cobro que
-/// aceptó, o null si no cancela (o si no se pudo verificar el cobro).
-Future<({String reason, num fee})?> askPassengerCancellationWithFee(
-  BuildContext context,
-  ExpressService service,
-  String serviceLabel, {
-  String? tripId,
-  String? rideRequestId,
-}) async {
-  final quote = await loadCancellationQuote(
-    context,
-    () => tripId != null
-        ? service.cancellationFeeQuote(tripId)
-        : service.cancellationFeeQuoteForRideRequest(rideRequestId!),
-  );
-  if (quote == null || !context.mounted) return null;
-  final reason = await askExpressCancellationReason(
-    context,
-    serviceLabel,
-    feeNotice: cancellationFeeNotice(quote),
-  );
-  if (reason == null) return null;
-  return (reason: reason, fee: cancellationQuoteFee(quote));
-}
-
-/// Hoja de fin de viaje: estrellas, comentario y, si aplica, la pregunta de la
-/// sombrilla (Moto Plus), todo en una sola hoja. [askUmbrella] solo se pasa
-/// cuando el servidor tiene esa pregunta pendiente para este viaje.
 Future<bool> showExpressRatingDialog(
   BuildContext context,
   ExpressService service,
   Map<String, dynamic> pending, {
   required String counterpartLabel,
-  Future<void> Function(bool hadUmbrella)? askUmbrella,
 }) async {
   final kind = pending['kind']?.toString() ?? 'trip';
   final toUserId = pending['to_user_id']?.toString();
   if (toUserId == null || toUserId.isEmpty) return false;
   final label = kind == 'delivery' ? 'repartidor' : counterpartLabel;
 
-  final saved = await showModalBottomSheet<bool>(
+  final saved = await showDialog<bool>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
-    showDragHandle: true,
-    backgroundColor: ExpressColors.surface,
-    shape: const RoundedRectangleBorder(
-      borderRadius:
-          BorderRadius.vertical(top: Radius.circular(ExpressRadii.sheet)),
-    ),
-    builder: (_) => _ExpressRatingSheet(
+    builder: (_) => _ExpressRatingDialog(
       service: service,
       pending: pending,
       toUserId: toUserId,
       title: 'Califica al $label',
-      onUmbrellaAnswer: askUmbrella,
     ),
   );
   return saved == true;
 }
 
-/// Hoja de calificación. Su controlador de comentario vive en el State y se
-/// libera en dispose(), cuando la ruta ya cerró.
-class _ExpressRatingSheet extends StatefulWidget {
-  const _ExpressRatingSheet({
+/// Diálogo de calificación. Su controlador de comentario vive en el State y se
+/// libera en dispose(), cuando la ruta ya cerró; liberarlo justo después de
+/// `await showDialog` dejaba el TextField usando un controlador descartado.
+class _ExpressRatingDialog extends StatefulWidget {
+  const _ExpressRatingDialog({
     required this.service,
     required this.pending,
     required this.toUserId,
     required this.title,
-    this.onUmbrellaAnswer,
   });
 
   final ExpressService service;
   final Map<String, dynamic> pending;
   final String toUserId;
   final String title;
-  final Future<void> Function(bool hadUmbrella)? onUmbrellaAnswer;
 
   @override
-  State<_ExpressRatingSheet> createState() => _ExpressRatingSheetState();
+  State<_ExpressRatingDialog> createState() => _ExpressRatingDialogState();
 }
 
-class _ExpressRatingSheetState extends State<_ExpressRatingSheet> {
+class _ExpressRatingDialogState extends State<_ExpressRatingDialog> {
   int _score = 5;
-  bool? _hadUmbrella;
   final TextEditingController _comment = TextEditingController();
 
   @override
   void dispose() {
     _comment.dispose();
     super.dispose();
-  }
-
-  Future<void> _reportUmbrella() async {
-    final had = _hadUmbrella;
-    final report = widget.onUmbrellaAnswer;
-    if (had == null || report == null) return;
-    try {
-      await report(had);
-    } catch (_) {
-      // La pregunta es opcional: un fallo no debe interrumpir la calificación.
-    }
-  }
-
-  Future<void> _later() async {
-    await _reportUmbrella();
-    if (mounted) Navigator.pop(context, false);
   }
 
   Future<void> _submit() async {
@@ -1097,7 +993,6 @@ class _ExpressRatingSheetState extends State<_ExpressRatingSheet> {
         score: _score,
         comment: comment.isEmpty ? null : comment,
       );
-      await _reportUmbrella();
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
@@ -1109,152 +1004,61 @@ class _ExpressRatingSheetState extends State<_ExpressRatingSheet> {
     }
   }
 
-  Widget _umbrellaChoice(String label, bool value) {
-    final selected = _hadUmbrella == value;
-    return Expanded(
-      child: Material(
-        color: selected ? ExpressColors.blue : ExpressColors.control,
-        borderRadius: BorderRadius.circular(ExpressRadii.button),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(ExpressRadii.button),
-          onTap: () => setState(() => _hadUmbrella = value),
-          child: SizedBox(
-            height: ExpressSpace.touch,
-            child: Center(
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: selected ? Colors.white : ExpressColors.text,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
-    final askUmbrella = widget.onUmbrellaAnswer != null;
-    return AnimatedPadding(
-      duration: const Duration(milliseconds: 180),
-      padding: EdgeInsets.only(bottom: bottomInset),
-      child: SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(
-                widget.title,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                  color: ExpressColors.text,
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'La calificación es privada: la otra persona no verá quién la envió y no recibirá un push.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: ExpressColors.textSoft, fontSize: 12),
-              ),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: List.generate(5, (index) {
-                  final value = index + 1;
-                  return IconButton(
-                    tooltip: value.toString(),
-                    onPressed: () => setState(() => _score = value),
-                    icon: Icon(
-                      value <= _score
-                          ? Icons.star_rounded
-                          : Icons.star_outline_rounded,
-                      color: ExpressColors.blue,
-                      size: 32,
-                    ),
-                  );
-                }),
-              ),
-              if (askUmbrella) ...[
-                const SizedBox(height: 8),
-                Container(
-                  key: const ValueKey('rating-umbrella-question'),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: ExpressColors.tile,
-                    borderRadius: BorderRadius.circular(ExpressRadii.tile),
+    return AlertDialog(
+      title: Text(widget.title),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'La calificación es privada: la otra persona no verá quién la envió y no recibirá un push.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: expressMuted),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: List.generate(5, (index) {
+                final value = index + 1;
+                return IconButton(
+                  tooltip: value.toString(),
+                  onPressed: () => setState(() => _score = value),
+                  icon: Icon(
+                    value <= _score
+                        ? Icons.star_rounded
+                        : Icons.star_outline_rounded,
+                    color: const Color(0xFFF5A623),
+                    size: 32,
                   ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        '¿El conductor tenía sombrilla?',
-                        style: TextStyle(
-                          color: ExpressColors.text,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      const Text(
-                        'El conductor se ofreció con sombrilla. Si dices que no tenía, revisamos al conductor.',
-                        style: TextStyle(
-                          color: ExpressColors.textSoft,
-                          fontSize: 12,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          _umbrellaChoice('Sí, tenía', true),
-                          const SizedBox(width: 8),
-                          _umbrellaChoice('No tenía', false),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 12),
-              TextField(
-                controller: _comment,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Comentario opcional',
-                  hintText: 'Cuéntanos cómo fue el servicio',
-                ),
+                );
+              }),
+            ),
+            const SizedBox(height: 8),
+            TextField(
+              controller: _comment,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Comentario opcional',
+                hintText: 'Cuéntanos cómo fue el servicio',
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: _later,
-                      child: const Text('Después'),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    flex: 2,
-                    child: FilledButton.icon(
-                      onPressed: _submit,
-                      icon: const Icon(Icons.star_rounded),
-                      label: const Text('Enviar calificación'),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, false),
+          child: const Text('Después'),
+        ),
+        FilledButton.icon(
+          onPressed: _submit,
+          icon: const Icon(Icons.star_rounded),
+          label: const Text('Enviar calificación'),
+        ),
+      ],
     );
   }
 }
@@ -1382,11 +1186,6 @@ class PassengerMapHome extends StatefulWidget {
   final ValueChanged<bool>? onFlowStateChanged;
   final ValueChanged<bool>? onTripNavigationLockChanged;
 
-  /// Botón extra arriba a la derecha (p. ej. «Mi cuenta» de la barra de
-  /// servicios). Nunca se superpone al banner superior: si hay banner va
-  /// debajo de él, alineado a la derecha.
-  final Widget? topRightAction;
-
   const PassengerMapHome({
     super.key,
     required this.service,
@@ -1415,7 +1214,6 @@ class PassengerMapHome extends StatefulWidget {
     required this.onSafety,
     this.onFlowStateChanged,
     this.onTripNavigationLockChanged,
-    this.topRightAction,
   });
 
   @override
@@ -1473,9 +1271,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   PickedLocation? destination;
   String serviceType = 'ride';
   bool parcelAvailable = false;
-  // Posición inicial conocida al construir (aterrizaje), para no arrancar en
-  // expressFallback y saltar después.
-  LatLng? _bootCenter;
   String? parcelKind;
   final parcelSenderName = TextEditingController();
   final parcelSenderPhone = TextEditingController();
@@ -1736,8 +1531,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   String? passengerOfferOverlayRideId;
   final Set<String> renewalPromptedRideIds = <String>{};
   bool renewalDecisionOpen = false;
-  // Decisión «¿Seguimos buscando?» que se dibuja dentro de la tarjeta de búsqueda.
-  _SearchRenewalPrompt? renewalPrompt;
   String? renewalDecisionRideId;
   String? lastAnimatedPassengerTripId;
   String? lastAnimatedPassengerTripStatus;
@@ -1745,8 +1538,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
   @override
   void initState() {
-    ExpressMapProvider.vectorMapEnabled.addListener(_onMapStyleChanged);
-    ExpressMapProvider.vectorMapFailed.addListener(_onMapStyleChanged);
     ExpressConnectivityMonitor.instance.probe =
         () => _expressConnectivityProbe(widget.service);
     ExpressConnectivityMonitor.instance.addListener(_onConnectivityChanged);
@@ -1765,10 +1556,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     serviceType = widget.initialServiceType == 'delivery' ? 'delivery' : 'ride';
     final initialLat = widget.initialPickupLatitude;
     final initialLng = widget.initialPickupLongitude;
-    if (initialLat != null && initialLng != null &&
-        initialLat.isFinite && initialLng.isFinite) {
-      _bootCenter = LatLng(initialLat, initialLng);
-    }
     if (widget.initialPickupIsManual && initialLat != null &&
         initialLng != null && initialLat.isFinite && initialLng.isFinite) {
       pickup = PickedLocation(
@@ -1792,9 +1579,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         longitude: destinationLng,
       );
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && pickup != null && destination != null) {
-          unawaited(_fitRouteAndConfirm());
-        }
+        if (mounted && pickup != null && destination != null) _fitRoute();
       });
     }
     if (widget.initialZone != null && widget.initialZone!.isNotEmpty) {
@@ -1891,23 +1676,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   @override
   void didUpdateWidget(covariant PassengerMapHome oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Viajes <-> Envíos ya no recrea el mapa: se cambia el modo aquí.
-    // Con una solicitud abierta, un viaje/envío en curso, ofertas o ruta
-    // confirmada se conserva el modo de esa solicitud: solo se cambia en
-    // estado inicial.
-    final hasRequest = routeConfirmed ||
-        creating ||
-        destination != null ||
-        cachedData?.openRide != null ||
-        cachedData?.activeTrip != null ||
-        cachedData?.activeDelivery != null;
-    if (!hasRequest &&
-        oldWidget.initialServiceType != widget.initialServiceType) {
-      _setServiceType(
-        widget.initialServiceType == 'delivery' ? 'delivery' : 'ride',
-        force: true,
-      );
-    }
     final nextZone = widget.initialZone;
     if (nextZone == null || nextZone.isEmpty) return;
 
@@ -1919,32 +1687,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     if (zoneResolvedByCoordinates) return;
 
     activeZone = Map<String, dynamic>.from(nextZone);
-  }
-
-  /// El fondo del mapa depende del interruptor vectorial y de su caída al
-  /// raster: se redibuja si cambian (sin recrear el mapa).
-  void _onMapStyleChanged() {
-    if (mounted) setState(() {});
-  }
-
-  /// Cambia entre viaje y envío sin recrear el mapa. Sin página nueva ni
-  /// recálculo de recogida o ruta: Taxi y Envíos usan el mismo motor.
-  void _setServiceType(String value, {bool force = false}) {
-    if (!force && value == 'delivery' && !parcelAvailable) return;
-    final changed = serviceType != value;
-    setState(() {
-      serviceType = value;
-      // Envíos y viajes tienen tarifas distintas: se vuelve a cotizar.
-      if (changed && routeConfirmed) {
-        fareManuallyEdited = false;
-        fareQuote = const <String, dynamic>{};
-        quoting = true;
-        ++fareQuoteEpoch;
-      }
-    });
-    if (changed && routeConfirmed) {
-      unawaited(_refreshFareQuote());
-    }
   }
 
   void _subscribeZoneServiceCatalog() {
@@ -2547,7 +2289,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       service: widget.service,
       openRide: mapOrNull(state['open_ride']),
       activeTrip: mapOrNull(state['active_trip']),
-      activeDelivery: passengerActiveDeliveryOrNull(state['active_delivery']),
+      activeDelivery: mapOrNull(state['active_delivery']),
       offers: activeOffers,
       saved: listOfMaps(state['saved']),
       counterpart: mapOrNull(state['counterpart']),
@@ -2708,7 +2450,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
       final openRide = mapOrNull(state['open_ride']);
       final activeTrip = mapOrNull(state['active_trip']);
-      final activeDelivery = passengerActiveDeliveryOrNull(state['active_delivery']);
+      final activeDelivery = mapOrNull(state['active_delivery']);
       final now = DateTime.now().toUtc();
 
       final activeOffers = listOfMaps(state['offers']).where((offer) {
@@ -3816,13 +3558,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           });
           if (shouldResetPickup) {
             passengerMapZoom = 14.6;
-            final cam = mapController.camera;
-            final alreadyThere = (cam.center.latitude - cachedPoint.latitude)
-                        .abs() <
-                    0.0001 &&
-                (cam.center.longitude - cachedPoint.longitude).abs() < 0.0001 &&
-                (cam.zoom - passengerMapZoom).abs() < 0.01;
-            if (!alreadyThere) mapController.move(cachedPoint, passengerMapZoom);
+            mapController.move(cachedPoint, passengerMapZoom);
           }
 
           // Even with an initialZone, resolve the currency/services once from
@@ -3997,108 +3733,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     );
     final confirmFraction = _routeConfirmationSheetFraction(context);
     _movePassengerSheet(confirmFraction);
-    await _fitRouteAndConfirm();
-  }
-
-  /// Calcula la ruta y pasa directo a elegir servicio: ya no hay un panel
-  /// intermedio «Confirma tu ruta» (los avisos de zona y seguridad de
-  /// `_confirmRoute` siguen corriendo igual).
-  Future<void> _fitRouteAndConfirm() async {
     await _fitRoute();
-    if (!mounted || pickup == null || destination == null || routeConfirmed) {
-      return;
-    }
-    await _confirmRoute();
-  }
-
-  /// «Punto de encuentro · Cambiar»: ajuste fino opcional del punto de
-  /// recogida desde el panel de servicios. Ya no es un paso obligatorio.
-  Future<void> _adjustPickupPoint() async {
-    final current = pickup;
-    if (current == null || creating) return;
-    final result = await Navigator.push<PickedLocation>(
-      context,
-      MaterialPageRoute(
-        builder: (_) => PickupConfirmationPage(
-          initial: current,
-          confirmLabel: 'Usar este punto',
-        ),
-      ),
-    );
-    if (result == null || !mounted) return;
-    if (result.latitude == current.latitude &&
-        result.longitude == current.longitude) {
-      return;
-    }
-    setState(() {
-      _pickupFromGps = false;
-      pickup = result;
-    });
-    await _loadRideServices(
-      latitude: result.latitude,
-      longitude: result.longitude,
-    );
-    if (!mounted) return;
-    await _fitRoute();
-  }
-
-  /// Pega el punto de recogida a la esquina más cercana respetando el límite de
-  /// 200 m (misma función que la pantalla de ajuste fino). Ante cualquier fallo
-  /// devuelve el punto tal cual.
-  Future<PickedLocation> _snapPickupForRequest(PickedLocation current) async {
-    try {
-      final at = LatLng(current.latitude, current.longitude);
-      final snapped = await snapPickupAutomatically(at);
-      if (snapped == at) return current;
-      var label = current.label;
-      try {
-        final found = await ExpressMapProvider.reverseGeocodeLocationLabelCached(
-          point: snapped,
-        ).timeout(const Duration(seconds: 3));
-        if (found != null &&
-            found.trim().isNotEmpty &&
-            !_isExpressPlaceholderAddress(found)) {
-          label = found.trim();
-        }
-      } catch (_) {}
-      return PickedLocation(
-        label: label,
-        latitude: snapped.latitude,
-        longitude: snapped.longitude,
-      );
-    } catch (_) {
-      return current;
-    }
-  }
-
-  /// Reloj del Inicio de Viajes: elige «Ahora / Programar» y abre el buscador
-  /// de destino con esa hora ya marcada (`scheduledFor`).
-  Future<void> _scheduleFromHome() async {
-    if (locating) return;
-    final choice = await showPassengerScheduleSheet(
-      context,
-      current: scheduledFor,
-    );
-    if (choice == null || !mounted) return;
-    final selected = choice.when;
-    if (selected != null && !scheduleLeadIsValid(selected, DateTime.now())) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Programa el viaje con al menos 15 minutos de anticipación.'),
-        ),
-      );
-      return;
-    }
-    final previous = scheduledFor;
-    setState(() => scheduledFor = selected);
-    unawaited(_refreshScheduledFixedPrice());
-    await _pickDestination();
-    // Si cerró el buscador sin elegir destino, no queda una hora programada
-    // «escondida»: se restaura el valor anterior.
-    if (mounted && destination == null && scheduledFor == selected) {
-      setState(() => scheduledFor = previous);
-      unawaited(_refreshScheduledFixedPrice());
-    }
   }
 
   Future<void> _pickDestination() async {
@@ -4136,7 +3771,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     });
     final confirmFraction = _routeConfirmationSheetFraction(context);
     _movePassengerSheet(confirmFraction);
-    await _fitRouteAndConfirm();
+    await _fitRoute();
   }
 
   Future<void> _fitRoute() async {
@@ -4293,7 +3928,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
               builder: (dialogContext) => AlertDialog(
                 icon: const Icon(
                   Icons.health_and_safety_outlined,
-                  color: ExpressColors.blue,
+                  color: Color(0xFFF79009),
                   size: 34,
                 ),
                 title: const Text('Aviso de seguridad'),
@@ -4312,10 +3947,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                           margin: const EdgeInsets.only(bottom: 7),
                           padding: const EdgeInsets.all(11),
                           decoration: BoxDecoration(
-                            color: ExpressColors.tile,
+                            color: const Color(0xFFFFF7E8),
                             borderRadius: BorderRadius.circular(12),
                             border: Border.all(
-                              color: ExpressColors.blue,
+                              color: const Color(0xFFF7D9A5),
                             ),
                           ),
                           child: Column(
@@ -4327,7 +3962,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                                     (warning['name'] ?? 'Zona de precaución')
                                         .toString(),
                                 style: const TextStyle(
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w900,
                                 ),
                               ),
                               if (warning['message']?.toString().trim().isNotEmpty ==
@@ -4397,7 +4032,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     });
     final confirmFraction = _routeConfirmationSheetFraction(context);
     _movePassengerSheet(confirmFraction);
-    unawaited(_fitRouteAndConfirm());
+    _fitRoute();
   }
 
   /// «Ver todos»: lista de direcciones guardadas para elegir una.
@@ -4769,39 +4404,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
   }
 
-  /// Viaje de Moto Plus con la pregunta de la sombrilla pendiente, solo si es
-  /// el mismo que se va a calificar (así va dentro de la hoja de fin de viaje).
-  Future<String?> _umbrellaTripIdFor(Map<String, dynamic> pending) async {
-    if (pending['kind']?.toString() != 'trip') return null;
-    try {
-      final raw = await supabase
-          .rpc('passenger_pending_umbrella_trip_v1')
-          .timeout(const Duration(seconds: 3));
-      if (raw is! Map || raw['trip_id'] == null) return null;
-      final tripId = raw['trip_id'].toString();
-      if (tripId != pending['id']?.toString()) return null;
-      // Se marca como preguntada: si la deja sin responder no se repite ahora.
-      return _umbrellaAskedTrips.add(tripId) ? tripId : null;
-    } catch (_) {
-      return null;
-    }
-  }
-
   Future<void> _ratePending(Map<String, dynamic> pending) async {
-    final umbrellaTripId = await _umbrellaTripIdFor(pending);
-    if (!mounted) return;
     final saved = await showExpressRatingDialog(
       context,
       widget.service,
       pending,
       counterpartLabel: 'conductor',
-      askUmbrella: umbrellaTripId == null
-          ? null
-          : (had) async {
-              await supabase.rpc('passenger_report_umbrella_v1',
-                  params: {'p_trip_id': umbrellaTripId, 'p_had_umbrella': had});
-            },
     );
+    if (mounted) unawaited(_askUmbrellaIfPending());
     if (saved && mounted) {
       final ratedId = pending['id']?.toString();
       if (ratedId != null && ratedId.isNotEmpty) {
@@ -4885,7 +4495,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     final pendingRating = cachedData?.pendingRating;
     final rawOpenRide = mapOrNull(state['open_ride']);
     final rawActiveTrip = mapOrNull(state['active_trip']);
-    final rawActiveDelivery = passengerActiveDeliveryOrNull(state['active_delivery']);
+    final rawActiveDelivery = mapOrNull(state['active_delivery']);
 
     var openRide = rawOpenRide;
     var activeTrip = passengerFinishedTrips.visibleActiveTrip(rawActiveTrip);
@@ -5334,16 +4944,15 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     final id = ride['id']?.toString();
     if (id == null || id.isEmpty || !mounted) return;
 
-    // Decisión en la misma tarjeta de búsqueda (sin diálogo): seguir, subir la
-    // oferta con − / + en línea, o cancelar.
-    final choice = await _askSearchRenewal(
-      ride,
-      asDouble(ride['proposed_fare']) ?? fare.toDouble(),
-      ride['currency']?.toString() ??
-          activeZone?['currency_code']?.toString() ??
-          'BOB',
+    final result = await showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => _SearchRoundDecisionDialog(
+        currentFare: asDouble(ride['proposed_fare']) ?? fare.toDouble(),
+        currency: ride['currency']?.toString() ?? activeZone?['currency_code']?.toString() ?? 'BOB',
+        isParcel: ride['service_mode'] == 'parcel',
+      ),
     );
-    final result = choice.action;
 
     if (!mounted) return;
     renewalDecisionOpen = false;
@@ -5367,9 +4976,15 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
 
     if (result == 'raise') {
-      final newFare = choice.fare;
+      final newFare = await _askSearchFare(
+        asDouble(ride['proposed_fare']) ?? fare.toDouble(),
+        ride['currency']?.toString() ??
+            activeZone?['currency_code']?.toString() ??
+            'BOB',
+        id,
+      );
       if (!mounted) return;
-      // Una oferta ausente y los errores regresan a la decisión: nunca cancelan la búsqueda.
+      // "Volver" y los errores regresan a la decisión: nunca cancelan la búsqueda.
       if (newFare == null) {
         return _reopenSearchRenewalDecision(ride);
       }
@@ -5434,47 +5049,28 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     return _showSearchRenewalDecision(ride);
   }
 
-  // Muestra la decisión «¿Seguimos buscando?» dentro de la tarjeta de búsqueda y
-  // espera la elección. La regla (moneda y paso) viene del servidor cuando está
-  // disponible; si no, se usa el respaldo local por moneda. A los 30 s sin
-  // respuesta se cancela, igual que antes, aunque el panel no esté a la vista.
-  Future<_SearchRenewalChoice> _askSearchRenewal(
-    Map<String, dynamic> ride,
+  // El controlador vive en _SearchFareDialogState: liberarlo aquí, tras el
+  // await, lo destruía mientras la ruta del diálogo aún se animaba al cerrar.
+  // La regla (moneda y paso) viene del servidor cuando está disponible; si no,
+  // el panel usa el respaldo local por moneda.
+  Future<num?> _askSearchFare(
     num currentFare,
     String currency,
+    String rideId,
   ) async {
-    Map<String, dynamic>? rule;
-    try {
-      rule = await widget.service.passengerSearchFareRule(
-        ride['id']?.toString() ?? '',
-      );
-    } catch (_) {}
-    if (!mounted) return const _SearchRenewalChoice('cancel');
+    final rule = await widget.service.passengerSearchFareRule(rideId);
+    if (!mounted) return null;
     final ruleCurrency = rule?['currency']?.toString() ?? currency;
     final ruleStep =
         asDouble(rule?['step']) ?? expressSearchFareStep(ruleCurrency);
-    final completer = Completer<_SearchRenewalChoice>();
-    final prompt = _SearchRenewalPrompt(
-      rideId: ride['id']?.toString() ?? '',
-      currentFare: currentFare,
-      currency: ruleCurrency,
-      step: ruleStep,
-      isParcel: ride['service_mode'] == 'parcel',
-      expiresAt: DateTime.now().toUtc().add(const Duration(seconds: 30)),
-      onChoice: (choice) {
-        if (!completer.isCompleted) completer.complete(choice);
-      },
+    return showDialog<num>(
+      context: context,
+      builder: (_) => _SearchFareDialog(
+        initialFare: currentFare,
+        currency: ruleCurrency,
+        step: ruleStep,
+      ),
     );
-    setState(() => renewalPrompt = prompt);
-    _movePassengerSheet(.50);
-    final timer = Timer(
-      const Duration(seconds: 30),
-      () => prompt.onChoice(const _SearchRenewalChoice('cancel')),
-    );
-    return completer.future.whenComplete(() {
-      timer.cancel();
-      if (mounted) setState(() => renewalPrompt = null);
-    });
   }
 
   Future<void> _cancelExpiredRideSilently(String rideId) async {
@@ -5919,16 +5515,18 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       return;
     }
 
-    // El punto de encuentro ya se ve y se cambia en el mismo panel («Punto de
-    // encuentro · Cambiar»): al tocar Solicitar solo corren las verificaciones
-    // previas (WhatsApp, identidad) que antes vivían en la pantalla extra.
-    if (!await ensurePassengerVerified(context)) return;
-    if (!mounted) return;
+    final confirmedPickup = await Navigator.push<PickedLocation>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PickupConfirmationPage(
+          initial: originalPickup,
+          beforeConfirm: ensurePassengerVerified,
+        ),
+      ),
+    );
+    if (confirmedPickup == null || !mounted) return;
 
-    // Las reglas del punto de abordaje (esquina más cercana y límite de 200 m)
-    // se aplican solas, sin abrir pantalla. Sin red o con error queda el punto actual.
-    final from = await _snapPickupForRequest(originalPickup);
-    if (!mounted) return;
+    final from = confirmedPickup;
     await _loadRideServices(
       latitude: from.latitude,
       longitude: from.longitude,
@@ -6447,24 +6045,24 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       final state = await widget.service
           .passengerHomeState()
           .timeout(const Duration(seconds: 6));
-      final raw = passengerActiveDeliveryOrNull(state['active_delivery']);
-      return raw != null && raw['id']?.toString() == deliveryId;
+      final raw = state['active_delivery'];
+      return raw is Map && raw['id']?.toString() == deliveryId;
     } catch (_) {
       return true;
     }
   }
 
   Future<void> _cancelOpenRide(Map<String, dynamic> ride) async {
+    final reason = await askExpressCancellationReason(context, 'solicitud');
+    if (reason == null || !mounted) return;
+
     final rideId = ride['id'].toString();
-    final choice = await askPassengerCancellationWithFee(
+    final confirmedFee = await confirmRideRequestCancellationFee(
       context,
       widget.service,
-      'solicitud',
-      rideRequestId: rideId,
+      rideId,
     );
-    if (choice == null || !mounted) return;
-    final reason = choice.reason;
-    final confirmedFee = choice.fee;
+    if (confirmedFee == null || !mounted) return;
     final previous = cachedData;
 
     setState(() {
@@ -6540,16 +6138,16 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   }
 
   Future<void> _cancelActiveTrip(Map<String, dynamic> trip) async {
+    final reason = await askExpressCancellationReason(context, 'viaje');
+    if (reason == null || !mounted) return;
+
     final tripId = trip['id'].toString();
-    final choice = await askPassengerCancellationWithFee(
+    final confirmedFee = await confirmTripCancellationFee(
       context,
       widget.service,
-      'viaje',
-      tripId: tripId,
+      tripId,
     );
-    if (choice == null || !mounted) return;
-    final reason = choice.reason;
-    final confirmedFee = choice.fee;
+    if (confirmedFee == null || !mounted) return;
     final previous = cachedData;
 
     setState(() {
@@ -6785,7 +6383,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 leading: ExpressOfficialLogo(size: 48, radius: 15),
                 title: Text(
                   'Express',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                  style: TextStyle(fontWeight: FontWeight.w900),
                 ),
                 subtitle: Text('Viajes'),
                 trailing: ExpressSocialLinksRow(audience: 'passenger'),
@@ -6827,7 +6425,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
               if (!kIsWeb || ExpressRuntimeChannel.webDriverModeAllowed)
               ListTile(
                 leading: const Icon(Icons.swap_horiz_rounded),
-                title: const Text('Cambiar de modo'),
+                title: const Text('Cambiar a modo Conductor'),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   widget.onSwitchMode();
@@ -6848,8 +6446,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
   @override
   void dispose() {
-    ExpressMapProvider.vectorMapEnabled.removeListener(_onMapStyleChanged);
-    ExpressMapProvider.vectorMapFailed.removeListener(_onMapStyleChanged);
     homeFold.dispose();
     ExpressConnectivityMonitor.instance.removeListener(_onConnectivityChanged);
     benefitCoupon.dispose();
@@ -7104,7 +6700,25 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     routeConfirmed: routeConfirmed,
                     autoAcceptNearest: autoAcceptNearest,
                     onAutoAcceptNearest: _setAutoAcceptNearest,
-                    onType: _setServiceType,
+                    onType: (value) {
+                      // No new page, pickup or route recalculation: Taxi and
+                      // Envíos use the same route, fare and offer engine.
+                      if (value == 'delivery' && !parcelAvailable) return;
+                      final changed = serviceType != value;
+                      setState(() {
+                        serviceType = value;
+                        // Envíos y viajes tienen tarifas distintas: se vuelve a cotizar.
+                        if (changed && routeConfirmed) {
+                          fareManuallyEdited = false;
+                          fareQuote = const <String, dynamic>{};
+                          quoting = true;
+                          ++fareQuoteEpoch;
+                        }
+                      });
+                      if (changed && routeConfirmed) {
+                        unawaited(_refreshFareQuote());
+                      }
+                    },
                     onCategory: (value) {
                       if (category == value) return;
                       setState(() {
@@ -7204,8 +6818,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     onRatePending: _ratePending,
                     onHistory: widget.onHistory,
                     onSavedPlaces: _openSavedPlaces,
-                    onAdjustPickup: _adjustPickupPoint,
-                    renewalPrompt: renewalPrompt,
                     onSaved: _applySavedPlace,
                   
     );
@@ -7464,7 +7076,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 point: target,
                 width: 50,
                 height: 50,
-                color: beforePickup ? expressBlue : ExpressColors.ok,
+                color: beforePickup ? expressBlue : const Color(0xFF12B76A),
                 label: beforePickup ? 'A' : 'B',
                 stick: true,
                 // Mismo lenguaje visual que el conductor: A azul (recogida),
@@ -7476,7 +7088,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                       )
                     : const _RoutePointMapPin(
                         label: 'B',
-                        background: ExpressColors.ok,
+                        background: Color(0xFF12B76A),
                       ),
               ),
             );
@@ -7580,13 +7192,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 ),
                 width: 50,
                 height: 50,
-                color: ExpressColors.ok,
+                color: const Color(0xFF12B76A),
                 label: 'B',
                 stick: true,
                 // Destino con la misma B verde que usa el conductor.
                 classic: const _RoutePointMapPin(
                   label: 'B',
-                  background: ExpressColors.ok,
+                  background: Color(0xFF12B76A),
                 ),
               ),
             );
@@ -7662,7 +7274,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     opacity: .5,
                     child: ColorFiltered(
                       colorFilter: const ColorFilter.mode(
-                        ExpressColors.textFaint,
+                        Color(0xFF98A2B3),
                         BlendMode.modulate,
                       ),
                       child: ExpressMapVehicleMarker(
@@ -7682,7 +7294,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                   Polyline(
                     points: [point, LatLng(pLat, pLng)],
                     strokeWidth: 3,
-                    color: ExpressColors.blue,
+                    color: const Color(0xFF2E6BFF),
                     pattern: StrokePattern.dashed(segments: const [8, 7]),
                   ),
                 );
@@ -7760,10 +7372,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 !effectivePassengerFlowMinimized &&
                 !(compactSearching || submittingRide) &&
                 !passengerFlowActive;
-        // Nuevo Inicio de Viajes: vista que se desplaza y tapa el mapa (que
-        // sigue montado debajo). Envíos conserva la hoja de siempre.
-        final newRideHome = homeTopBanner && serviceType == 'ride';
-        if (newRideHome) _ensurePickupGpsAddress();
         if (homeTopBanner != _homeTopBannerActive) {
           _homeTopBannerActive = homeTopBanner;
           if (!homeTopBanner) {
@@ -7800,19 +7408,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                   mapController: mapController,
                   options: MapOptions(
                     minZoom: 9,
-                    // Fondo del estilo mientras llegan las teselas: sin cuadrícula.
-                    backgroundColor: ExpressMapProvider.mapBackground(
-                        _riderHomeDark(context)),
-                    // Última posición conocida (aterrizaje) en vez de saltar
-                    // desde el punto por defecto.
                     initialCenter: pickup == null
-                        ? current ?? _bootCenter ?? expressFallback
+                        ? current ?? expressFallback
                         : LatLng(pickup!.latitude, pickup!.longitude),
-                    initialZoom: current == null &&
-                            pickup == null &&
-                            _bootCenter == null
-                        ? 13
-                        : 14.6,
+                    initialZoom: current == null && pickup == null ? 13 : 14.6,
                     // El selector de ubicaciones es otra pantalla.
                     // Durante un viaje el pasajero puede mover y acercar el mapa.
                     interactionOptions: InteractionOptions(
@@ -7847,7 +7446,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 child: IgnorePointer(
                   child: DecoratedBox(
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: .86),
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.white.withValues(alpha: .86),
+                          Colors.white.withValues(alpha: 0),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -7956,28 +7562,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                       destination != null &&
                       routeConfirmed))
                 if (!initialLoading && data != null && destination == null)
-                  newRideHome
-                  ? _RideHomeView(
-                      data: data,
-                      zoneId: activeZone?['id']?.toString(),
-                      position: current,
-                      address: _pickupFromGps ? _pickupGpsAddress : null,
-                      accountAction: widget.topRightAction,
-                      showSchedule:
-                          runtimeSettings['scheduled_rides_enabled'] != false,
-                      scheduledFor: scheduledFor,
-                      onClearSchedule: () {
-                        setState(() => scheduledFor = null);
-                        unawaited(_refreshScheduledFixedPrice());
-                      },
-                      onRatePending: _ratePending,
-                      onAddress: _pickPickup,
-                      onDestination: _pickDestination,
-                      onSchedule: _scheduleFromHome,
-                      onSaved: _applySavedPlace,
-                      onSavedPlaces: _openSavedPlaces,
-                    )
-                  : PassengerContentSheet(
+                  PassengerContentSheet(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -8024,6 +7609,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                                 position: current,
                                 margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
                               ),
+                              const Padding(
+                                  padding: EdgeInsets.fromLTRB(14, 0, 14, 8),
+                                  child: _LoyaltyHomeBar(floating: true),
+                                ),
                               _buildPassengerBottomPanel(null, data),
                             ],
                           ),
@@ -8165,7 +7754,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                                       minimizedFlowTitle,
                                       style: TextStyle(
                                         color: _riderText(context),
-                                        fontWeight: FontWeight.w700,
+                                        fontWeight: FontWeight.w900,
                                       ),
                                     ),
                                     Text(
@@ -8173,7 +7762,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                                       style: TextStyle(
                                         color: _riderMuted(context),
                                         fontSize: 12,
-                                        fontWeight: FontWeight.w500,
+                                        fontWeight: FontWeight.w600,
                                       ),
                                     ),
                                   ],
@@ -8224,7 +7813,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
               // Place the small map controls LAST in the Stack so the
               // full-screen, transparent quote scroller cannot intercept
               // taps on Volver or the GPS button in Taxi / Envíos.
-              if (homeTopBanner && !newRideHome)
+              if (homeTopBanner)
                 Positioned(
                   top: 0,
                   left: 14,
@@ -8252,7 +7841,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                             borderRadius: BorderRadius.circular(16),
                             boxShadow: const [
                               BoxShadow(
-                                color: ExpressOverlay.blackA1F,
+                                color: Color(0x33000000),
                                 blurRadius: 10,
                                 offset: Offset(0, 3),
                               ),
@@ -8269,15 +7858,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     ),
                   ),
                 ),
-              if (homeTopBanner && !newRideHome && widget.topRightAction != null)
-                Positioned(
-                  top: _homeHasBanner
-                      ? _homeBannerBottom + 4
-                      : MediaQuery.paddingOf(context).top + 10,
-                  right: 14,
-                  child: widget.topRightAction!,
-                ),
-              if (homeTopBanner && !newRideHome && !_homeHasBanner)
+              if (homeTopBanner && !_homeHasBanner)
                 Positioned(
                   top: 0,
                   left: 14,
@@ -8336,10 +7917,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                             : () => _locate(resetPickupToGps: true),
                         busy: (locating || routing) && data?.activeTrip == null,
                       ),
-                      if (widget.topRightAction != null) ...[
-                        const SizedBox(width: 8),
-                        widget.topRightAction!,
-                      ],
                     ],
                   ),
                 ),
@@ -8485,8 +8062,6 @@ class _PassengerBottomPanel extends StatelessWidget {
   final ValueChanged<Map<String, dynamic>> onSaved;
   final VoidCallback onHistory;
   final VoidCallback onSavedPlaces;
-  final VoidCallback? onAdjustPickup;
-  final _SearchRenewalPrompt? renewalPrompt;
 
   const _PassengerBottomPanel({
     this.topBannerOnMap = false,
@@ -8568,8 +8143,6 @@ class _PassengerBottomPanel extends StatelessWidget {
     required this.onSaved,
     required this.onHistory,
     required this.onSavedPlaces,
-    this.onAdjustPickup,
-    this.renewalPrompt,
   });
 
   @override
@@ -8645,8 +8218,6 @@ class _PassengerBottomPanel extends StatelessWidget {
         availableCoupons: availableCoupons,
         onAddCoupon: onAddCoupon,
         onCreate: onCreate,
-        onAdjustPickup: onAdjustPickup,
-        fareIncrement: fareIncrement,
       );
     }
 
@@ -8746,7 +8317,7 @@ class _PassengerBottomPanel extends StatelessWidget {
           )
         else if (data.activeDelivery != null &&
             data.activeDelivery!['courier_id'] != null)
-          ExpressActiveCard(
+          _ActiveCard(
             icon: Icons.local_shipping_rounded,
             title: data.counterpart?['full_name']?.toString().trim().isNotEmpty == true
                 ? data.counterpart!['full_name'].toString()
@@ -8776,14 +8347,6 @@ class _PassengerBottomPanel extends StatelessWidget {
             onDanger: data.activeDelivery!['status'] == 'accepted'
                 ? () => onCancelDelivery(data.activeDelivery!)
                 : null,
-          )
-        else if (renewalPrompt != null &&
-            data.openRide != null &&
-            data.openRide!['id']?.toString() == renewalPrompt!.rideId)
-          // «¿Seguimos buscando?» en la misma tarjeta de búsqueda.
-          _SearchRenewalInline(
-            key: ValueKey('renewal-${renewalPrompt!.rideId}'),
-            prompt: renewalPrompt!,
           )
         else if (data.openRide != null &&
             data.openRide!['reserved_driver_id'] != null)
@@ -8865,20 +8428,18 @@ class _PassengerBottomPanel extends StatelessWidget {
               style: TextStyle(
                 fontSize: 13,
                 color: _riderMuted(context),
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w600,
               ),
             ),
             const SizedBox(height: 2),
             Align(
               alignment: Alignment.center,
               child: Text(
-                serviceType == 'delivery'
-                    ? '¿Qué envías hoy?'
-                    : '¿A dónde vas?',
+                '¿A dónde vas?',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 25,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w900,
                   color: _riderText(context),
                   height: 1.02,
                 ),
@@ -8886,7 +8447,7 @@ class _PassengerBottomPanel extends StatelessWidget {
             ),
             const SizedBox(height: 11),
             _HomeDestinationSearch(
-              serviceType: serviceType,
+              serviceType: 'ride',
               onTap: onDestination,
             ),
             _HomeFoldBox(
@@ -8921,14 +8482,228 @@ class _PassengerBottomPanel extends StatelessWidget {
               ),
             ),
           ] else if (!routeConfirmed) ...[
-            // La ruta se confirma sola (_fitRouteAndConfirm): mientras se
-            // calcula se ve el esqueleto de la lista de servicios, sin títulos
-            // ni botón intermedios.
-            for (var i = 0; i < 3; i++)
-              const Padding(
-                padding: EdgeInsets.only(bottom: 6),
-                child: _RideShimmer(height: 62, radius: 16),
+            Center(
+              child: Text(
+              'Confirma tu ruta',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.w900,
+                color: _riderText(context),
               ),
+              ),
+            ),
+            const SizedBox(height: 5),
+            Text(
+              'Revisa los dos puntos antes de continuar. Puedes tocar cualquiera para cambiarlo.',
+              style: TextStyle(
+                color: _riderMuted(context),
+                fontSize: 11,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 12),
+            _CompactRoutePoints(
+              pickup: pickup,
+              pickupFromGps: pickupFromGps,
+              pickupGpsAddress: pickupGpsAddress,
+              destination: destination!,
+              onPickup: onPickup,
+              onDestination: onDestination,
+            ),
+            if (routeDistanceKm != null &&
+                routeDurationMinutes != null) ...[
+              const SizedBox(height: 10),
+              _RouteSummary(
+                distanceKm: routeDistanceKm!,
+                durationMinutes: routeDurationMinutes!,
+                fare: fare,
+                currencyCode: currencyCode,
+                routing: routing,
+                quoting: false,
+                showFare: false,
+              ),
+            ],
+            const SizedBox(height: 14),
+            SizedBox(
+              height: 52,
+              child: FilledButton.icon(
+                onPressed: routing ? null : onConfirmRoute,
+                icon: routing
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.check_circle_outline_rounded),
+                label: const Text('Confirmar ruta y continuar'),
+                style: FilledButton.styleFrom(
+                  backgroundColor: expressBlue,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                ),
+              ),
+            ),
+          ] else ...[
+            Stack(
+              alignment: Alignment.center,
+              children: [
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 74),
+                    child: Text(
+                      'Elige tu viaje',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 21,
+                      fontWeight: FontWeight.w900,
+                      color: _riderText(context),
+                    ),
+                    ),
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: onReviewRoute,
+                    child: const Text('Cambiar'),
+                  ),
+                ),
+              ],
+            ),
+            if (routeDistanceKm != null &&
+                routeDurationMinutes != null) ...[
+              const SizedBox(height: 6),
+              _RouteSummary(
+                distanceKm: routeDistanceKm!,
+                durationMinutes: routeDurationMinutes!,
+                fare: fare,
+                currencyCode: currencyCode,
+                routing: routing,
+                quoting: quoting,
+              ),
+            ],
+            const SizedBox(height: 12),
+            _RideOfferCard(
+              fare: fare,
+              currency: currencyCode,
+              quoting: quoting,
+              onTap: quoting ? () {} : () => _editFare(context),
+            ),
+            const SizedBox(height: 8),
+            _RideChoiceCard(
+              selected: category == 'economy',
+              icon: Icons.directions_car_filled_rounded,
+              title: 'Express',
+              subtitle: routeDurationMinutes == null
+                  ? 'Viaje económico'
+                  : 'Viaje aprox. · ' + routeDurationMinutes.toString() + ' min',
+              price: category == 'economy' && !quoting
+                  ? _rideMoney(fare, currencyCode)
+                  : null,
+              onTap: () => onCategory('economy'),
+            ),
+            const SizedBox(height: 6),
+            _RideChoiceCard(
+              selected: category == 'comfort',
+              icon: Icons.local_taxi_rounded,
+              title: 'Comfort',
+              subtitle: 'Más comodidad',
+              price: category == 'comfort' && !quoting
+                  ? _rideMoney(fare, currencyCode)
+                  : null,
+              onTap: () => onCategory('comfort'),
+            ),
+            const SizedBox(height: 6),
+            _RideChoiceCard(
+              selected: category == 'xl',
+              icon: Icons.airport_shuttle_rounded,
+              title: 'XL',
+              subtitle: 'Más espacio',
+              price: category == 'xl' && !quoting
+                  ? _rideMoney(fare, currencyCode)
+                  : null,
+              onTap: () => onCategory('xl'),
+            ),
+            const SizedBox(height: 6),
+            _RideChoiceCard(
+              selected: category == 'motorcycle',
+              icon: Icons.two_wheeler_rounded,
+              title: 'Moto',
+              subtitle: 'Más ágil',
+              price: category == 'motorcycle' && !quoting
+                  ? _rideMoney(fare, currencyCode)
+                  : null,
+              onTap: () => onCategory('motorcycle'),
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(
+                  child: _MiniSetting(
+                    icon: Icons.schedule_rounded,
+                    label: 'Cuándo',
+                    value: scheduledFor == null
+                        ? 'Ahora'
+                        : _formatSchedule(scheduledFor!),
+                    onTap: () => _chooseSchedule(context),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _MiniSetting(
+                    icon: Icons.account_balance_wallet_outlined,
+                    label: 'Pago',
+                    value: _paymentLabel(payment),
+                    onTap: () => _choosePayment(context),
+                  ),
+                ),
+              ],
+            ),
+            if (data.service != null &&
+                payment == 'wallet' &&
+                serviceType != 'delivery')
+              _WalletPaymentSummary(
+                key: const ValueKey('wallet-payment-summary'),
+                service: data.service!,
+                zoneId: zoneId,
+                fare: fare,
+                currency: currencyCode,
+              ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 54,
+              child: FilledButton.icon(
+                onPressed: creating || quoting ? null : onCreate,
+                icon: creating
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.local_taxi_rounded),
+                label: Text(
+                  'Confirmar ' +
+                      (category == 'economy'
+                          ? 'Express'
+                          : category == 'comfort'
+                              ? 'Comfort'
+                              : category == 'xl'
+                                  ? 'XL'
+                                  : 'Moto'),
+                ),
+                style: FilledButton.styleFrom(
+                  backgroundColor: expressBlue,
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ),
           ],
         ],
       ],
@@ -9013,14 +8788,59 @@ class _PassengerBottomPanel extends StatelessWidget {
       return;
     }
 
-    // Una sola hoja: Ahora / Programar con fecha y hora dentro de la misma hoja.
-    final choice = await showPassengerScheduleSheet(
-      context,
-      current: scheduledFor,
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.flash_on_rounded),
+              title: const Text('Ahora'),
+              onTap: () => Navigator.pop(sheetContext, 'now'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.event_outlined),
+              title: const Text('Programar viaje'),
+              onTap: () => Navigator.pop(sheetContext, 'schedule'),
+            ),
+          ],
+        ),
+      ),
     );
+
     if (choice == null) return;
-    final selected = choice.when;
-    if (selected != null && !scheduleLeadIsValid(selected, DateTime.now())) {
+    if (choice == 'now') {
+      onSchedule(null);
+      return;
+    }
+
+    if (!context.mounted) return;
+    final now = DateTime.now();
+    final date = await showDatePicker(
+      context: context,
+      firstDate: now,
+      lastDate: now.add(const Duration(days: 90)),
+      initialDate: scheduledFor ?? now.add(const Duration(hours: 1)),
+    );
+    if (date == null || !context.mounted) return;
+
+    final initial = scheduledFor ?? now.add(const Duration(hours: 1));
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(initial),
+    );
+    if (time == null) return;
+
+    final selected = DateTime(
+      date.year,
+      date.month,
+      date.day,
+      time.hour,
+      time.minute,
+    );
+    if (selected.isBefore(DateTime.now().add(const Duration(minutes: 15)))) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -9060,21 +8880,21 @@ class _PassengerBottomPanel extends StatelessWidget {
       backgroundColor: Colors.transparent,
       builder: (sheetContext) {
         final dark = _riderHomeDark(sheetContext);
-        final surface = dark ? ExpressColors.text : Colors.white;
+        final surface = dark ? const Color(0xFF171717) : Colors.white;
         final options = <Map<String, Object>>[
           if (settings['allow_cash'] != false)
             {
               'value': 'cash',
               'label': 'Efectivo',
               'icon': Icons.payments_rounded,
-              'color': ExpressColors.ok,
+              'color': const Color(0xFF22C55E),
             },
           if (settings['allow_driver_qr'] == true)
             {
               'value': 'driver_qr',
               'label': 'QR del conductor',
               'icon': Icons.qr_code_2_rounded,
-              'color': ExpressColors.blue,
+              'color': const Color(0xFF0E9384),
             },
           if (settings['allow_card'] == true)
             {
@@ -9088,42 +8908,42 @@ class _PassengerBottomPanel extends StatelessWidget {
               'value': 'wallet',
               'label': 'Billetera Express',
               'icon': Icons.account_balance_wallet_rounded,
-              'color': ExpressColors.blue,
+              'color': const Color(0xFF7A2CF3),
             },
           if (settings['allow_pagorut'] == true)
             {
               'value': 'pagorut',
               'label': 'QR Bolivia',
               'icon': Icons.account_balance_rounded,
-              'color': ExpressColors.blue,
+              'color': const Color(0xFF0E9384),
             },
           if (settings['allow_mercadopago'] == true)
             {
               'value': 'mercado_pago',
               'label': 'Mercado Pago',
               'icon': Icons.wallet_rounded,
-              'color': ExpressColors.blue,
+              'color': const Color(0xFF159BD7),
             },
           if (settings['allow_santander'] == true)
             {
               'value': 'santander',
               'label': 'Banco Santander',
               'icon': Icons.account_balance_rounded,
-              'color': ExpressColors.danger,
+              'color': const Color(0xFFD92D20),
             },
           if (settings['allow_mach'] == true)
             {
               'value': 'mach',
               'label': 'MACH',
               'icon': Icons.phone_android_rounded,
-              'color': ExpressColors.blue,
+              'color': const Color(0xFF6941C6),
             },
           if (settings['allow_tenpo'] == true)
             {
               'value': 'tenpo',
               'label': 'Tenpo',
               'icon': Icons.phone_android_rounded,
-              'color': ExpressColors.blue,
+              'color': const Color(0xFFF79009),
             },
         ];
 
@@ -9148,8 +8968,8 @@ class _PassengerBottomPanel extends StatelessWidget {
                     height: 4,
                     decoration: BoxDecoration(
                       color: dark
-                          ? ExpressColors.textSoft
-                          : ExpressColors.border,
+                          ? const Color(0xFF4B5563)
+                          : const Color(0xFFD0D5DD),
                       borderRadius: BorderRadius.circular(99),
                     ),
                   ),
@@ -9163,7 +8983,7 @@ class _PassengerBottomPanel extends StatelessWidget {
                             style: TextStyle(
                               color: _riderText(sheetContext),
                               fontSize: 21,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w900,
                             ),
                           ),
                         ),
@@ -9245,7 +9065,7 @@ class _PassengerBottomPanel extends StatelessWidget {
                                 color: walletBlocked
                                     ? _riderMuted(sheetContext)
                                     : _riderText(sheetContext),
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                             subtitle: walletSubtitle == null
@@ -9255,10 +9075,10 @@ class _PassengerBottomPanel extends StatelessWidget {
                                     key: const ValueKey('wallet-balance-line'),
                                     style: TextStyle(
                                       color: walletBlocked
-                                          ? ExpressColors.danger
+                                          ? const Color(0xFFD92D20)
                                           : _riderMuted(sheetContext),
                                       fontSize: 12,
-                                      fontWeight: FontWeight.w500,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                             trailing: selectedOption
@@ -9420,11 +9240,11 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
     final maxHeight = math.max(
         180.0, media.size.height - top - media.padding.bottom - 12.0);
     final dark = _riderHomeDark(context);
-    final surfaceColor = dark ? ExpressColors.text : Colors.white;
-    final foregroundColor = dark ? ExpressColors.tile
-        : ExpressColors.text;
-    final mutedColor = dark ? ExpressColors.textFaint
-        : ExpressColors.textSoft;
+    final surfaceColor = dark ? const Color(0xFF202329) : Colors.white;
+    final foregroundColor = dark ? const Color(0xFFF8FAFC)
+        : const Color(0xFF101828);
+    final mutedColor = dark ? const Color(0xFFBBC2CF)
+        : const Color(0xFF475467);
     _summaryEntry = OverlayEntry(
       builder: (overlayContext) => Material(
         color: Colors.transparent,
@@ -9445,8 +9265,8 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(28),
                   side: BorderSide(
-                    color: dark ? ExpressColors.textSoft
-                        : ExpressColors.border,
+                    color: dark ? const Color(0xFF454B56)
+                        : const Color(0xFFE5E7EB),
                   ),
                 ),
                 clipBehavior: Clip.antiAlias,
@@ -9459,7 +9279,7 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
                       Row(children: [
                         Expanded(child: Text('Resumen de hoy',
                           style: TextStyle(color: foregroundColor,
-                            fontSize: 20, fontWeight: FontWeight.w700))),
+                            fontSize: 20, fontWeight: FontWeight.w800))),
                         IconButton(
                           tooltip: showAmount
                               ? 'Ocultar ganancias' : 'Mostrar ganancias',
@@ -9472,8 +9292,8 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
                       ]),
                       const SizedBox(height: 14),
                       Divider(height: 1,
-                        color: dark ? ExpressColors.text
-                            : ExpressColors.border),
+                        color: dark ? const Color(0xFF414751)
+                            : const Color(0xFFE5E7EB)),
                       const SizedBox(height: 22),
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -9486,7 +9306,7 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
                               const SizedBox(height: 10),
                               Text(loaded ? '$rides' : '—', style: TextStyle(
                                 color: foregroundColor, fontSize: 27,
-                                fontWeight: FontWeight.w700)),
+                                fontWeight: FontWeight.w800)),
                               if (loaded && deliveries > 0) ...[
                                 const SizedBox(height: 8),
                                 Text('Entregas completadas: $deliveries',
@@ -9512,7 +9332,7 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
                                   maxLines: 1,
                                   style: TextStyle(color: foregroundColor,
                                     fontSize: 26,
-                                    fontWeight: FontWeight.w700),
+                                    fontWeight: FontWeight.w800),
                                 ),
                               ),
                             ],
@@ -9523,7 +9343,7 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
                         const SizedBox(height: 12),
                         const Text(
                           'No se pudieron actualizar las ganancias.',
-                          style: TextStyle(color: ExpressColors.danger),
+                          style: TextStyle(color: Color(0xFFEF4444)),
                         ),
                       ],
                       const SizedBox(height: 22),
@@ -9541,7 +9361,7 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
                               'Ver detalle diario y semanal',
                               style: TextStyle(
                                 color: mutedColor, fontSize: 13,
-                                fontWeight: FontWeight.w500))),
+                                fontWeight: FontWeight.w600))),
                             Icon(Icons.arrow_forward_rounded,
                               size: 20, color: foregroundColor),
                           ]),
@@ -9572,11 +9392,11 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
     // Width is defined by the independently centered header slot, not by
     // the online-status badge or the amount's number of digits.
     return Material(
-      color: ExpressColors.blue,
+      color: const Color(0xFF22252D).withValues(alpha: .98),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(44),
         side: BorderSide(
-          color: ExpressColors.textSoft.withValues(alpha: .75),
+          color: const Color(0xFF7B8390).withValues(alpha: .75),
           width: 1.2,
         ),
       ),
@@ -9604,7 +9424,7 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
                       maxLines: 1,
                       style: const TextStyle(
                         color: Colors.white, fontSize: 21,
-                        fontWeight: FontWeight.w700)),
+                        fontWeight: FontWeight.w900)),
                   )),
                   const SizedBox(width: 2),
                   const Icon(Icons.keyboard_arrow_down_rounded,
@@ -9614,7 +9434,7 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
                 const Text('Ganancia de hoy', maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 11, color: ExpressColors.border,
+                    fontSize: 11, color: Color(0xFFE5E7EB),
                     fontWeight: FontWeight.w500)),
               ],
             ),
@@ -9680,8 +9500,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
   bool _pendingFocusFromNotification = false;
   // Acción elegida en la tarjeta nativa (null = abrir el detalle como siempre).
   FloatingOfferIntent? _pendingFloatingIntent;
-  // Perfil leído al aceptar en arranque en frío (antes de que cargue la pantalla).
-  Map<String, dynamic>? _coldAcceptProfile;
 
   bool _floatingAdminEnabled = false;
   // Error de consulta distinto de "deshabilitado": no se cachea y el modal lo dice.
@@ -9848,8 +9666,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final id = driverRequestPopupId;
     if (!mounted || !_appInForeground || id == null ||
         _driverPopupValidityCheckInFlight) return;
-    if (shouldIgnoreRideDrop(
-        guard: _acceptGuard, rideId: id, now: DateTime.now().toUtc())) return;
     _driverPopupValidityCheckInFlight = true;
     try {
       final ride = await supabase
@@ -9909,7 +9725,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
     _pendingFloatingFocusAt = DateTime.now().toUtc();
     _pendingFocusFromNotification = false;
     _pendingFloatingIntent = intent;
-    if (isConsumingNativeAction(intent.action)) _markOfferActionInProgress(id);
     if (_appInForeground) _consumePendingFloatingFocus();
   }
 
@@ -9984,12 +9799,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     // A cold Android launch can resume before the driver's first query
     // completes. Keep the user's tap pending until the screen has a usable
     // authenticated state, rather than silently discarding it.
-    if (!mounted || !_appInForeground) return;
-    // Aceptar/contraofertar desde la tarjeta nativa no espera a la carga
-    // completa de la pantalla: basta la sesión; el servidor valida todo.
-    // Abrir el detalle sí necesita la pantalla lista.
-    if (cachedData == null &&
-        !isConsumingNativeAction(_pendingFloatingIntent?.action)) return;
+    if (!mounted || !_appInForeground || cachedData == null) return;
     final id = _pendingFloatingFocusId;
     final at = _pendingFloatingFocusAt;
     final fromNotification = _pendingFocusFromNotification;
@@ -9998,36 +9808,13 @@ class _DriverMapHomeState extends State<DriverMapHome>
     _pendingFloatingFocusAt = null;
     _pendingFocusFromNotification = false;
     _pendingFloatingIntent = null;
-    final consuming = isConsumingNativeAction(intent?.action);
     if (id == null || at == null ||
-        !driverFloatingActionIsRecent(at, DateTime.now().toUtc())) {
-      // Acción vieja o inválida: la guarda encendida al recibirla se libera.
-      if (consuming && id != null) {
-        _acceptGuard.settle(id, DateTime.now().toUtc(), accepted: false);
-      }
-      return;
-    }
-    if (consuming) _markOfferActionInProgress(id);
+        !driverFloatingActionIsRecent(at, DateTime.now().toUtc())) return;
     unawaited(_revalidateFloatingOfferFocus(
       id,
       fromNotification: fromNotification,
       intent: intent,
-    ).whenComplete(() {
-      // Si la acción no terminó en un viaje (oferta ya no disponible, error),
-      // se libera la guarda para que el flujo normal retire la solicitud.
-      if (consuming &&
-          cachedData?.activeTrip == null &&
-          driverOfferPendingRideId != id) {
-        _acceptGuard.settle(id, DateTime.now().toUtc(), accepted: false);
-      }
-    }));
-  }
-
-  /// Acción de aceptar/contraofertar tomada en la tarjeta nativa: la solicitud
-  /// queda como vista y protegida contra bajas/popups hasta resolverse.
-  void _markOfferActionInProgress(String id) {
-    viewedRideRequestIds.add(id);
-    _acceptGuard.begin(id, DateTime.now().toUtc());
+    ));
   }
 
   /// When Android starts a fresh Flutter engine after tapping an overlay,
@@ -10055,7 +9842,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
     _pendingFloatingFocusId = id;
     _pendingFloatingFocusAt = DateTime.now().toUtc();
     _pendingFloatingIntent = pending;
-    if (isConsumingNativeAction(pending?.action)) _markOfferActionInProgress(id);
     unawaited(AppErrorReporter.event(
       'FLOATING_OFFER_TAP_RECOVERED',
       source: 'driver_floating_offer_open',
@@ -10148,17 +9934,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
         intent != null &&
         (intent.action == 'accept' || intent.action == 'counter');
     var data = cachedData;
-    // Arranque en frío con aceptar: la pantalla aún no cargó. Se lee solo el
-    // perfil (en paralelo con lo demás) y el servidor valida el resto.
-    final coldAccept = data == null && intent?.action == 'accept';
-    Map<String, dynamic>? coldProfile;
-    if (!coldAccept &&
-        (data == null ||
+    if (data == null ||
         data.profile['online_status'] != 'online' ||
         data.profile['approval_status'] != 'approved' ||
         data.activeTrip != null || data.activeDelivery != null ||
         (driverRequestPopupId != null && !samePopupAction) ||
-        driverDeliveryPopupId != null)) {
+        driverDeliveryPopupId != null) {
       // Si el popup ya muestra esta misma oferta (llegó sola por tiempo real),
       // el toque solo la enfoca: no es un bloqueo ni debe mostrar error.
       if (driverRequestPopupId != id) {
@@ -10169,51 +9950,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
     try {
       // The driver or Admin may have disabled permission after the overlay
       // appeared. Never open a stale notification from an old authorization.
-      // Las consultas independientes van en paralelo (antes en serie).
-      // Los envíos solo se piden si la acción no es aceptar un taxi.
-      final wantsDeliveries = !isConsumingNativeAction(intent?.action);
-      List<Map<String, dynamic>> rides = [];
-      List<Map<String, dynamic>> deliveries = [];
-      Future<List<Map<String, dynamic>>> guarded(
-        Future<List<Map<String, dynamic>>> Function() load,
-        String eventName,
-      ) async {
-        // Refetch each authorized service independently. One failing endpoint
-        // must never block a valid Taxi request from opening (or vice versa).
-        try {
-          return await load();
-        } catch (error, stack) {
-          unawaited(AppErrorReporter.capture(
-            error, stack,
-            source: 'driver_floating_offer_open',
-            screen: 'driver_home',
-            eventName: eventName,
-            fatal: false,
-          ));
-          return <Map<String, dynamic>>[];
-        }
-      }
-
-      late bool adminEnabled;
-      late bool driverEnabled;
-      late bool androidGranted;
-      await Future.wait<void>([
-        _loadFloatingOfferAdminFlag(force: true).then((v) => adminEnabled = v),
-        _floatingOffers.settings.isEnabled().then((v) => driverEnabled = v),
-        _floatingOffers.bridge.hasPermission().then((v) => androidGranted = v),
-        guarded(widget.service.availableRideRequests,
-                'FLOATING_RIDE_REFRESH_FAILED')
-            .then((v) => rides = v),
-        if (wantsDeliveries)
-          guarded(widget.service.availableDeliveries,
-                  'FLOATING_DELIVERY_REFRESH_FAILED')
-              .then((v) => deliveries = v),
-        if (coldAccept)
-          Future<void>(() async {
-            coldProfile = await widget.service.myDriverProfile();
-          }),
-        if (coldAccept) _loadDriverApprovedWork(),
-      ]);
+      final adminEnabled = await _loadFloatingOfferAdminFlag(force: true);
+      final driverEnabled = await _floatingOffers.settings.isEnabled();
+      final androidGranted = await _floatingOffers.bridge.hasPermission();
       // Los avisos de Android no dependen del overlay; el permiso y el ajuste
       // solo bloquean los toques de la ventana flotante.
       if (!fromNotification &&
@@ -10225,25 +9964,42 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 : 'android_permission_disabled');
         return;
       }
+      if (!mounted || supabase.auth.currentUser?.id != account) return;
+      // Refetch each authorized service independently. One failing endpoint
+      // must never block a valid Taxi request from opening (or vice versa).
+      // Never open a cached offer without a successful fresh server response.
+      List<Map<String, dynamic>> rides = [];
+      List<Map<String, dynamic>> deliveries = [];
+      try {
+        rides = await widget.service.availableRideRequests();
+      } catch (error, stack) {
+        unawaited(AppErrorReporter.capture(
+          error, stack,
+          source: 'driver_floating_offer_open',
+          screen: 'driver_home',
+          eventName: 'FLOATING_RIDE_REFRESH_FAILED',
+          fatal: false,
+        ));
+      }
+      try {
+        deliveries = await widget.service.availableDeliveries();
+      } catch (error, stack) {
+        unawaited(AppErrorReporter.capture(
+          error, stack,
+          source: 'driver_floating_offer_open',
+          screen: 'driver_home',
+          eventName: 'FLOATING_DELIVERY_REFRESH_FAILED',
+          fatal: false,
+        ));
+      }
       if (!mounted || !_appInForeground ||
           widget.service.userId != account ||
           supabase.auth.currentUser?.id != account) return;
-      if (coldAccept) {
-        final p = coldProfile;
-        if (p == null ||
-            p['online_status'] != 'online' ||
-            p['approval_status'] != 'approved') {
-          _reportFloatingOfferBlock('driver_unavailable_or_popup_busy');
-          return;
-        }
-        _coldAcceptProfile = p;
-      } else {
-        data = cachedData;
-        if (data == null ||
-            data.profile['online_status'] != 'online' ||
-            data.profile['approval_status'] != 'approved' ||
-            data.activeTrip != null || data.activeDelivery != null) return;
-      }
+      data = cachedData;
+      if (data == null ||
+          data.profile['online_status'] != 'online' ||
+          data.profile['approval_status'] != 'approved' ||
+          data.activeTrip != null || data.activeDelivery != null) return;
       final target = resolveFloatingOfferFocus(
         offerId: id,
         rides: rides,
@@ -10346,41 +10102,19 @@ class _DriverMapHomeState extends State<DriverMapHome>
       // oferta como vista) y enseguida se refresca la lista: sin esto la oferta
       // llegada por push mientras la app dormía no estaba en memoria y
       // «Solicitudes» se quedaba en 0 hasta el siguiente sondeo (12-30 s).
-      // Primero se lee la acción pendiente de la tarjeta nativa: si es aceptar
-      // o contraofertar, ni el refresco completo ni la cola de solicitudes se
-      // lanzan hasta resolverla (la aceptación pinta el viaje y reconcilia).
-      _nativeActionResolvers++;
-      final restoreDone = _restoreNativeFloatingOfferOpen()
+      unawaited(_restoreNativeFloatingOfferOpen()
           .catchError((Object _) {})
           .whenComplete(() {
-        if (_nativeActionResolvers > 0) _nativeActionResolvers--;
-        // Con aceptación en curso también se refresca (forzado): lo pintado
-        // está protegido por `shouldKeepPaintedTrip`, y así nada queda sin leer.
-        if (mounted && _appInForeground && !_nativeActionResolving) {
-          _refreshDriverHome(
-              force: _acceptGuard.isActive(DateTime.now().toUtc()));
-        }
-      });
-      unawaited(restoreDone);
+        if (mounted && _appInForeground) _refreshDriverHome();
+      }));
       // Afuera → adentro: la ventana vuelve con lo que reste del reloj de la tarjeta.
       _nativeHandoffOfferId = null;
       _nativeHandoffDeadline = null;
-      // Los 900 ms corren a la vez que la lectura nativa; la cola solo avanza
-      // cuando ambas terminaron y no hay acción ni aceptación en curso.
-      unawaited(Future.wait<void>([
-        restoreDone,
-        Future<void>.delayed(const Duration(milliseconds: 900)),
-      ]).then((_) {
-        if (mounted &&
-            _appInForeground &&
-            shouldAdvanceRequestQueueOnResume(
-              nativeActionResolving: _nativeActionResolving,
-              guardActive: _acceptGuard.isActive(DateTime.now().toUtc()),
-              pendingFocus: _pendingFloatingFocusId != null,
-            )) {
+      Future<void>.delayed(const Duration(milliseconds: 900), () {
+        if (mounted && _appInForeground && _pendingFloatingFocusId == null) {
           unawaited(_advanceDriverRequestQueue());
         }
-      }));
+      });
     } else if (state == AppLifecycleState.paused) {
       ExpressCallPresence.stop();
       // Adentro → afuera: un solo reloj y un solo sonido.
@@ -10595,12 +10329,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
   DateTime? driverLastCameraAt;
   DateTime? driverMapUserMovedAt;
   static const Duration _mapUserPause = Duration(seconds: 30);
-  // Rumbo arriba (como Waze): el mapa gira con la marcha. La preferencia dura
-  // solo la sesión (memoria), no se guarda en el teléfono.
-  static bool _driverHeadingUpPref = true;
-  final ValueNotifier<double> driverMapRotation = ValueNotifier<double>(0);
-  double? driverSpeedMps;
-  Timer? driverHeadingResumeTimer;
   bool driverFollowLocation = true;
   bool driverMapContextLoading = false;
   List<Map<String, dynamic>> driverHeatCells = const [];
@@ -10628,9 +10356,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
       final multiplier = asDouble(cell['multiplier']);
       if (latitude == null || longitude == null ||
           multiplier == null || multiplier <= 1.05) continue;
-      final level = multiplier >= 4 ? ExpressColors.danger
-          : multiplier >= 3 ? ExpressColors.blue
-          : ExpressColors.blue;
+      final level = multiplier >= 4 ? const Color(0xFFEF4444)
+          : multiplier >= 3 ? const Color(0xFFF97316)
+          : const Color(0xFFF59E0B);
       final point = LatLng(latitude, longitude);
       heatCircles.add(CircleMarker(
         point: point,
@@ -10652,7 +10380,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
             border: Border.all(color: Colors.white,width: 1.5),
           ),
           child: Text('x$label',style: const TextStyle(
-            color: Colors.white,fontWeight: FontWeight.w700)),
+            color: Colors.white,fontWeight: FontWeight.w900)),
         ),
       ));
     }
@@ -10727,138 +10455,48 @@ class _DriverMapHomeState extends State<DriverMapHome>
     return LatLng(lat, lng);
   }
 
-  /// Viaje de taxi o pedido/envío activo: la cámara sigue al vehículo con zoom
-  /// de manejo (ya no encuadra conductor + destino; el destino se ve por la
-  /// ruta dibujada). Con «rumbo arriba» el mapa gira con la marcha.
   void _followActiveDriverTrip(LatLng point) {
     if (driverNav.active) return;
-    if (cachedData?.activeTrip == null && cachedData?.activeDelivery == null) {
-      return;
-    }
+    final trip = cachedData?.activeTrip;
+    final target = _driverTripTarget(trip);
+    if (target == null) return;
+
     final now = DateTime.now();
-    if (!DriverHeadingCamera.shouldFollow(
-        userMovedAt: driverMapUserMovedAt, now: now)) {
-      return;
-    }
+    final last = driverLastCameraPoint;
     final elapsed = driverLastCameraAt == null
         ? const Duration(days: 1)
         : now.difference(driverLastCameraAt!);
-    if (elapsed < const Duration(seconds: 1)) return;
+    final movedKm = last == null
+        ? double.infinity
+        : (_pickupDistanceKm(last, point.latitude, point.longitude) ??
+            double.infinity);
+    // Keep GPS markers live without repeatedly refitting the viewport. Small
+    // GPS jitter used to cancel map tile downloads before they could paint.
+    final userMovedAt = driverMapUserMovedAt;
+    if (userMovedAt != null && now.difference(userMovedAt) < _mapUserPause) {
+      return;
+    }
+    if (last != null &&
+        (movedKm < .025 || elapsed < const Duration(seconds: 5))) {
+      return;
+    }
+
     driverLastCameraPoint = point;
     driverLastCameraAt = now;
-    _followDriverCamera(point, zoom: DriverHeadingCamera.drivingZoom);
-  }
-
-  /// Mueve la cámara al vehículo. «Rumbo arriba»: gira el mapa a `-rumbo` por
-  /// el camino más corto y deja el vehículo abajo (~68 % de la altura visible)
-  /// corriendo el centro hacia adelante. «Norte arriba» (o sin rumbo todavía):
-  /// centra en el área visible como siempre y, si venía girado, vuelve al norte.
-  void _followDriverCamera(LatLng point, {required double zoom}) {
-    if (!mounted || driverNav.active) return;
-    final MapCamera cam;
-    try {
-      cam = mapController.camera;
-    } catch (_) {
-      return;
-    }
-    final headingUp = _driverHeadingUpPref;
-    if (!headingUp) {
-      if (cam.rotation.abs() > .5) {
-        _animateMap(
-          toCenter: point,
-          toZoom: zoom,
-          toRotation: MapVehicleHeading.shortestTurn(cam.rotation, 0),
-          duration: const Duration(milliseconds: 500),
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      try {
+        mapController.fitCamera(
+          CameraFit.bounds(
+            bounds: LatLngBounds.fromPoints([point, target]),
+            padding: const EdgeInsets.fromLTRB(46, 118, 46, 330),
+            maxZoom: 16.5,
+          ),
         );
-      } else {
-        _centerDriverMap(point, zoom);
+      } catch (_) {
+        // El siguiente evento GPS volverá a centrar la ruta.
       }
-      return;
-    }
-    if (!driverMapHeading.hasCourse) {
-      _centerDriverMap(point, zoom);
-      return;
-    }
-    final rotation = DriverHeadingCamera.nextRotation(
-      currentRotation: cam.rotation,
-      courseDegrees: driverMapHeading.degrees,
-      hasCourse: true,
-      speedMps: driverSpeedMps,
-    );
-    final size = MediaQuery.sizeOf(context);
-    final active =
-        cachedData?.activeTrip != null || cachedData?.activeDelivery != null;
-    final vehicleY = DriverHeadingCamera.vehicleScreenY(
-      viewportHeight: size.height,
-      topInset: MediaQuery.paddingOf(context).top + 72,
-      bottomOccludedHeight: active ? 330 : .36 * size.height,
-    );
-    // Arriba de la pantalla = -rotación (el rumbo que queda hacia arriba).
-    final center = DriverHeadingCamera.forwardCenter(
-      vehicle: point,
-      courseDegrees: DriverHeadingCamera.normalize(-rotation),
-      viewportHeight: size.height,
-      vehicleY: vehicleY,
-      zoom: zoom,
-    );
-    _animateMap(
-      toCenter: center,
-      toZoom: zoom,
-      toRotation: rotation,
-      duration: const Duration(milliseconds: 900),
-      curve: Curves.easeOut,
-    );
-  }
-
-  /// Rotación del mapa para Navegar: mismo criterio que el seguimiento normal.
-  double _navMapRotation() {
-    final current = mapController.camera.rotation;
-    if (!_driverHeadingUpPref) {
-      return MapVehicleHeading.shortestTurn(current, 0);
-    }
-    return DriverHeadingCamera.nextRotation(
-      currentRotation: current,
-      courseDegrees: driverMapHeading.degrees,
-      hasCourse: driverMapHeading.hasCourse,
-      speedMps: driverSpeedMps,
-    );
-  }
-
-  /// Brújula: alterna «norte arriba» y «rumbo arriba» (solo en la sesión).
-  void _toggleDriverHeadingUp() {
-    setState(() => _driverHeadingUpPref = !_driverHeadingUpPref);
-    driverFollowLocation = true;
-    driverMapUserMovedAt = null;
-    driverHeadingResumeTimer?.cancel();
-    final p = driverPosition.value ?? current;
-    if (p == null) return;
-    final active =
-        cachedData?.activeTrip != null || cachedData?.activeDelivery != null;
-    driverLastCameraAt = DateTime.now();
-    _followDriverCamera(p,
-        zoom: active ? DriverHeadingCamera.drivingZoom : driverMapZoom);
-  }
-
-  /// Si el conductor movió el mapa, a los 10 s sin tocar vuelve solo a seguir.
-  void _scheduleDriverFollowResume() {
-    driverHeadingResumeTimer?.cancel();
-    driverHeadingResumeTimer = Timer(
-      DriverHeadingCamera.resumeAfter + const Duration(milliseconds: 200),
-      () {
-        final p = driverPosition.value;
-        if (!mounted || p == null || driverNav.active) return;
-        if (!driverFollowLocation) return;
-        if (!DriverHeadingCamera.shouldFollow(
-            userMovedAt: driverMapUserMovedAt, now: DateTime.now())) {
-          return;
-        }
-        final active = cachedData?.activeTrip != null ||
-            cachedData?.activeDelivery != null;
-        driverLastCameraAt = DateTime.now();
-        _followDriverCamera(p,
-            zoom: active ? DriverHeadingCamera.drivingZoom : driverMapZoom);
-      },
-    );
+    });
   }
 
   Future<void> _hydrateDriverRideAddresses(
@@ -10885,15 +10523,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
   TripContactSwitches contactSwitches = TripContactSwitches.beforeLoad;
 
   // Prueba del mapa vectorial (interruptor del panel, solo web).
-  // Arranca con el último valor guardado (se lee antes de runApp): sin pasar
-  // por el raster y cambiar después (destello en blanco).
-  bool driverVectorMapTest = vectorBasemapSupported &&
-      ExpressMapProvider.vectorMapEnabled.value &&
-      !ExpressMapProvider.vectorMapFailed.value &&
-      ExpressMapProvider.publicTokenForVectorMap.isNotEmpty;
+  bool driverVectorMapTest = false;
   final VectorBasemapController driverVectorMap = VectorBasemapController();
   int? driverVectorMapMs;
-  bool? _lastVectorSetting;
 
   Future<void> _loadDriverNavigationSwitch() async {
     try {
@@ -10912,15 +10544,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
       if (mounted && on != driverInAppNavigationEnabled) {
         setState(() => driverInAppNavigationEnabled = on);
       }
-      // Si el panel cambia el interruptor, el fallo anterior se descarta.
-      final vectorSetting = settings is Map &&
-          settings['driver_vector_map_test_enabled'] == true;
-      if (_lastVectorSetting != null && _lastVectorSetting != vectorSetting) {
-        ExpressMapProvider.resetVectorMapFailed();
-      }
-      _lastVectorSetting = vectorSetting;
       final vectorOn = vectorBasemapSupported &&
-          !ExpressMapProvider.vectorMapFailed.value &&
           settings is Map &&
           settings['driver_vector_map_test_enabled'] == true &&
           ExpressMapProvider.publicTokenForVectorMap.isNotEmpty;
@@ -10935,21 +10559,21 @@ class _DriverMapHomeState extends State<DriverMapHome>
     } catch (_) {}
   }
 
-  /// Tramo que se puede navegar ahora (interruptor del panel
-  /// driver_in_app_navigation_enabled; Waze sigue disponible):
-  /// - viaje: A antes de recoger, B en viaje; esperando al pasajero, nada;
-  /// - pedido de restaurante o envío: el local o el retiro mientras está
-  ///   aceptado y el cliente después de recoger; al tocar «Llegué», nada.
-  DriverNavJob? _driverNavJob(_DriverStateData? data) {
-    final trip = data?.activeTrip;
-    if (trip != null) return driverTripNavJob(trip);
-    final delivery = data?.activeDelivery;
-    if (delivery == null) return null;
-    return driverDeliveryNavJob(
-      delivery,
-      restaurantStep:
-          _isRestaurantDelivery(delivery) ? _restaurantStepOf(delivery) : null,
-    );
+  /// Destino de la navegación: A antes de recoger, B en viaje. En espera del
+  /// pasajero (driver_waiting) no hay ruta que navegar.
+  LatLng? _driverNavTarget(Map<String, dynamic>? trip) {
+    final status = trip?['status']?.toString() ?? '';
+    const navigable = {'driver_assigned', 'driver_arriving', 'in_progress', 'emergency'};
+    if (!navigable.contains(status)) return null;
+    return _driverTripTarget(trip);
+  }
+
+  /// Navegación dentro de la app (interruptor del panel
+  /// app_settings.driver_in_app_navigation_enabled). Waze sigue disponible.
+  String? _driverNavKey(Map<String, dynamic>? trip, LatLng? target) {
+    if (trip == null || target == null) return null;
+    return '${trip['id']}:${target.latitude.toStringAsFixed(5)},'
+        '${target.longitude.toStringAsFixed(5)}';
   }
 
   void _driverNavSnack(String message) {
@@ -10973,15 +10597,20 @@ class _DriverMapHomeState extends State<DriverMapHome>
     unawaited(markDriverNavigationTourSeen());
   }
 
-  Future<void> _startDriverNavigation(DriverNavJob job) async {
+  Future<void> _startDriverNavigation(Map<String, dynamic> trip) async {
     if (driverNavStarting) return;
+    final target = _driverNavTarget(trip);
     final from = driverPosition.value ?? current;
+    if (target == null) {
+      _driverNavSnack('Este viaje todavía no tiene coordenadas de navegación.');
+      return;
+    }
     if (from == null) {
       _driverNavSnack('Aún no tenemos tu ubicación. Espera un momento.');
       return;
     }
     setState(() => driverNavStarting = true);
-    final ok = await driverNav.start(from, job.target, key: job.key);
+    final ok = await driverNav.start(from, target, key: _driverNavKey(trip, target));
     if (!mounted) return;
     setState(() => driverNavStarting = false);
     if (!ok) {
@@ -11024,7 +10653,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
     required LatLng toCenter,
     required double toZoom,
     Offset toOffset = Offset.zero,
-    double? toRotation,
     Duration duration = const Duration(milliseconds: 900),
     Curve curve = Curves.easeInOutCubic,
   }) {
@@ -11037,7 +10665,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
     final fromCenter = cam.center;
     final fromZoom = cam.zoom;
-    final fromRotation = cam.rotation;
     final startedAt = DateTime.now();
     final userAtStart = driverMapUserMovedAt;
     _cameraAnim = Timer.periodic(const Duration(milliseconds: 16), (timer) {
@@ -11058,9 +10685,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
         fromCenter.longitude + (toCenter.longitude - fromCenter.longitude) * t,
       );
       try {
-        if (toRotation != null) {
-          mapController.rotate(fromRotation + (toRotation - fromRotation) * t);
-        }
         mapController.move(
           center,
           fromZoom + (toZoom - fromZoom) * t,
@@ -11096,6 +10720,22 @@ class _DriverMapHomeState extends State<DriverMapHome>
   DateTime? driverNavLastFitAt;
   LatLng? driverNavLastFitPoint;
 
+  /// Sin Navegar: el mapa muestra solo mi ubicación y el punto A o B, centrado.
+  void _fitDriverTripPoints() {
+    final p = driverPosition.value;
+    final target = _driverTripTarget(cachedData?.activeTrip);
+    if (!mounted || p == null || target == null) return;
+    try {
+      _animateToFit(
+        CameraFit.bounds(
+          bounds: LatLngBounds.fromPoints([p, target]),
+          padding: const EdgeInsets.fromLTRB(46, 118, 46, 330),
+          maxZoom: 16.5,
+        ),
+      );
+    } catch (_) {}
+  }
+
   void _onDriverNavChanged() {
     if (!mounted) return;
     final active = driverNav.active;
@@ -11108,12 +10748,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
         driverMapUserMovedAt = null;
         driverLastCameraPoint = null;
         driverLastCameraAt = null;
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          final p = driverPosition.value;
-          if (mounted && p != null) {
-            _followDriverCamera(p, zoom: DriverHeadingCamera.drivingZoom);
-          }
-        });
+        WidgetsBinding.instance.addPostFrameCallback((_) => _fitDriverTripPoints());
       }
     }
     if (!active) {
@@ -11185,7 +10820,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
             toCenter: point,
             toZoom: 17.2,
             toOffset: offset,
-            toRotation: _navMapRotation(),
             duration: driverNavLastOverview || driverNavJustStarted
                 ? const Duration(milliseconds: 1100)
                 : const Duration(milliseconds: 600),
@@ -11328,10 +10962,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
               width: double.infinity,
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: ExpressColors.blue.withValues(alpha: .08),
+                color: const Color(0xFF0B57D0).withValues(alpha: .08),
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
-                  color: ExpressColors.blue.withValues(alpha: .14),
+                  color: const Color(0xFF0B57D0).withValues(alpha: .14),
                 ),
               ),
               child: Column(
@@ -11345,7 +10979,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                       letterSpacing: .5,
                       fontSize: 11,
                     ),
@@ -11357,7 +10991,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                       cashBig,
                       style: TextStyle(
                         fontSize: 32,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                         color: Theme.of(dialogContext).colorScheme.onSurface,
                       ),
                     ),
@@ -11367,7 +11001,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     Text(
                       'Viaje ' + _rideMoney(fare - rainExtra, currency),
                       style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w700),
+                          fontSize: 13, fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 6),
                     RainSurchargeLine(
@@ -11516,25 +11150,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
         if (!mounted || driverOfferPendingOfferId != offerId) return;
         rideStatus = ride?['status']?.toString();
       }
-      // Caso B: el pasajero eligió esta oferta. El viaje ya existe: se entra
-      // directo, sin esperar a que el contador termine ni a la notificación.
-      if (!isDelivery &&
-          driverOfferWaitConfirmed(
-            offerStatus: offer?['status']?.toString(),
-            rideStatus: rideStatus,
-          )) {
-        _acceptGuard.begin(rideKey, DateTime.now().toUtc());
-        _clearDriverOfferWait();
-        ScaffoldMessenger.maybeOf(context)
-          ?..hideCurrentSnackBar()
-          ..showSnackBar(const SnackBar(content: Text('¡Viaje confirmado!')));
-        await _enterAcceptedTripDirect(
-          rideRequestId: rideKey,
-          fallbackProfile: cachedData?.profile,
-        );
-        _acceptGuard.settle(rideKey, DateTime.now().toUtc(), accepted: true);
-        return;
-      }
       final message = driverOfferWaitEndMessage(
         offerStatus: offer?['status']?.toString(),
         rideStatus: rideStatus,
@@ -11610,28 +11225,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
     unawaited(_checkDriverOfferStatus());
   }
 
-  /// El fondo del mapa depende del interruptor vectorial y de su caída al
-  /// raster: se redibuja si cambian (sin recrear el mapa).
-  void _onMapStyleChanged() {
-    if (!mounted) return;
-    setState(() {
-      // Tras reintentar (fallo descartado) se vuelve al vectorial si el
-      // panel lo tiene encendido.
-      if (!driverVectorMapTest &&
-          vectorBasemapSupported &&
-          _lastVectorSetting == true &&
-          !ExpressMapProvider.vectorMapFailed.value &&
-          ExpressMapProvider.publicTokenForVectorMap.isNotEmpty) {
-        driverVectorMapTest = true;
-        driverVectorMapMs = null;
-      }
-    });
-  }
-
   @override
   void initState() {
-    ExpressMapProvider.vectorMapEnabled.addListener(_onMapStyleChanged);
-    ExpressMapProvider.vectorMapFailed.addListener(_onMapStyleChanged);
     ExpressConnectivityMonitor.instance.probe =
         () => _expressConnectivityProbe(widget.service);
     ExpressConnectivityMonitor.instance.addListener(_onConnectivityChanged);
@@ -11677,13 +11272,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
     unawaited(_loadFloatingOfferAdminFlag());
     driverFuture = _load();
-    // Arranque en frío: la acción nativa se lee antes de mostrar anuncios.
-    _nativeActionResolvers++;
-    unawaited(_restoreNativeFloatingOfferOpen()
-        .catchError((Object _) {})
-        .whenComplete(() {
-      if (_nativeActionResolvers > 0) _nativeActionResolvers--;
-    }));
+    unawaited(_restoreNativeFloatingOfferOpen());
     _locate();
     unawaited(_refreshDriverMapContext());
     driverHeatTimer = Timer.periodic(const Duration(seconds: 90), (_) {
@@ -11696,7 +11285,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     driverForegroundPushSubscription =
         expressForegroundPushEvents().listen((type) {
       if (!mounted) return;
-      if (type == 'ride_request' || type == 'delivery_request') {
+      if (type == 'ride_request') {
         if (driverOfferPendingRideId == null &&
             driverDeliveryPopupId == null) _refreshDriverHome();
         return;
@@ -11747,25 +11336,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
             if (changedId != null && changedId == driverOfferPendingRideId) {
               unawaited(_checkDriverOfferStatus());
             }
-            // Aceptación en curso o recién resuelta: el cambio de estado de esa
-            // solicitud es la propia aceptación; no se retira ni se recarga.
-            final acceptingThis = invalidated &&
-                shouldIgnoreRideDrop(
-                    guard: _acceptGuard,
-                    rideId: changedId,
-                    now: DateTime.now().toUtc());
-            if (acceptingThis) {
-              // Solo se omite la baja y el cierre del popup; la recarga sigue
-              // (siempre si la solicitud se canceló o venció) para que una
-              // cancelación justo después de aceptar se vea enseguida.
-              if (updatedStatus == 'cancelled' ||
-                  updatedStatus == 'canceled' ||
-                  updatedStatus == 'expired') {
-                if (mounted) _refreshDriverHome(force: true);
-                return;
-              }
-            }
-            if (invalidated && !acceptingThis) {
+            if (invalidated) {
               // Un evento de otra zona no debe disparar lecturas innecesarias.
               // La barra nativa solo se cierra si coincide el ID.
               unawaited(_floatingOffers.invalidateOffer(changedId));
@@ -11842,7 +11413,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
             // cancelar, reasignar, también desde soporte): refresca al instante.
             const refreshTypes = {
               'ride_request',
-              'delivery_request',
               'trip_status',
               'trip_completed',
               'trip_cancelled',
@@ -12050,15 +11620,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
   // repite una vez apenas termina el actual.
   bool driverRefreshQueued = false;
 
-  // Entrada directa al viaje tras aceptar: ver driver_accept_entry_policy.dart.
-  final AcceptEntryGuard _acceptGuard = AcceptEntryGuard();
-  // Sube cada vez que se pinta un viaje aceptado; las cargas que empezaron
-  // antes no pueden pisarlo.
-  int _driverLoadGeneration = 0;
-  // True mientras se lee la acción pendiente de la tarjeta nativa al volver.
-  int _nativeActionResolvers = 0;
-  bool get _nativeActionResolving => _nativeActionResolvers > 0;
-
   /// Abre cuanto antes el popup de una solicitud de precio fijo: pide solo
   /// las solicitudes disponibles y reutiliza el resto de la pantalla en caché.
   Future<void> _openFixedOfferFast() async {
@@ -12095,9 +11656,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
   }
 
-  void _refreshDriverHome({bool force = false}) {
+  void _refreshDriverHome() {
     if (!mounted) return;
-    if (driverRefreshInFlight && !force) {
+    if (driverRefreshInFlight) {
       driverRefreshQueued = true;
       return;
     }
@@ -12135,93 +11696,16 @@ class _DriverMapHomeState extends State<DriverMapHome>
     });
   }
 
-  /// Respaldo cuando no se pudo pintar el viaje al instante: refresca ya (sin
-  /// quedar en cola detrás de una carga vieja) y vuelve a comprobar en 2 y 5 s
-  /// hasta que el viaje activo aparezca en la pantalla del conductor.
+  /// Tras aceptar un viaje: refresca ya y vuelve a comprobar en 2 y 5 s hasta
+  /// que el viaje activo aparezca en la pantalla del conductor.
   void _refreshDriverHomeAfterAccept() {
-    _driverLoadGeneration++;
-    _refreshDriverHome(force: true);
+    _refreshDriverHome();
     for (final seconds in const [2, 5]) {
       Future<void>.delayed(Duration(seconds: seconds), () {
         if (!mounted) return;
         if (cachedData?.activeTrip != null) return;
-        _refreshDriverHome(force: true);
+        _refreshDriverHome();
       });
-    }
-  }
-
-  /// Pinta el viaje recién aceptado sin pasar por «Buscando viajes» ni recargas
-  /// completas. Devuelve false si no hay base de pantalla o viaje que pintar.
-  bool _paintAcceptedTrip(
-    Map<String, dynamic>? trip, {
-    Map<String, dynamic>? fallbackProfile,
-  }) {
-    if (!mounted || trip == null) return false;
-    if (!isActiveTripForDriver(trip, widget.service.userId)) return false;
-    final base = cachedData ??
-        (fallbackProfile == null
-            ? null
-            : _DriverStateData(
-                service: widget.service, profile: fallbackProfile));
-    if (base == null) return false;
-    var active = trip;
-    final rawRide = trip['ride_requests'];
-    if (rawRide is Map) {
-      final mutableRide = Map<String, dynamic>.from(rawRide);
-      active = <String, dynamic>{...trip, 'ride_requests': mutableRide};
-      unawaited(_hydrateDriverRideAddresses(mutableRide));
-    }
-    _driverLoadGeneration++;
-    final next = _DriverStateData(
-      service: base.service,
-      profile: base.profile,
-      rides: const [],
-      deliveries: const [],
-      activeTrip: active,
-      activeDelivery: null,
-      counterpart: base.counterpart,
-      pendingRating: base.pendingRating,
-    );
-    cachedData = next;
-    driverFuture = Future.value(next);
-    // Ya no hay solicitud que atender: espera de oferta y ventanas se cierran.
-    _clearDriverOfferWait();
-    _closeDriverRequestPopup(showNext: false);
-    unawaited(_syncFloatingOffer());
-    _maybePromptOverlayOnDriverTrip(next.activeTrip);
-    _observeDriverTripTransition(next);
-    _syncDriverFocusNavigation();
-    _startTracking(highFrequency: true);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onRequestCountChanged?.call(0);
-    });
-    setState(() {});
-    return true;
-  }
-
-  /// Aceptación confirmada: trae ese viaje por id (misma forma que `_load`),
-  /// lo pinta y reconcilia en segundo plano. Nunca lanza; si falla, cae al
-  /// refresco completo de antes.
-  Future<void> _enterAcceptedTripDirect({
-    String? tripId,
-    String? rideRequestId,
-    Map<String, dynamic>? fallbackProfile,
-  }) async {
-    var painted = false;
-    try {
-      final trip = await widget.service.findMyTrip(
-        tripId: tripId,
-        rideRequestId: rideRequestId,
-      );
-      painted = _paintAcceptedTrip(trip, fallbackProfile: fallbackProfile);
-    } catch (error) {
-      debugPrint('[EXPRESS_DIAG] accept_direct_trip_failed error=$error');
-    }
-    if (!mounted) return;
-    if (painted) {
-      _reconcileDriverHomeInBackground();
-    } else {
-      _refreshDriverHomeAfterAccept();
     }
   }
 
@@ -12251,40 +11735,20 @@ class _DriverMapHomeState extends State<DriverMapHome>
 
   Future<void> _locate({bool recenter = false}) async {
     try {
-      // Primero la última posición conocida: el mapa no arranca en el punto
-      // por defecto para saltar después.
-      if (current == null) {
-        final cached = await locationService.cachedPosition(
-          maxAge: ExpressLocationService.persistentFallbackMaxAge,
-        );
-        if (cached != null && mounted && current == null) {
-          final p = LatLng(cached.latitude, cached.longitude);
-          setState(() => current = p);
-          try {
-            mapController.move(p, 15);
-          } catch (_) {}
-        }
-      }
-    } catch (_) {}
-    try {
       final position = await locationService.currentPosition();
       final point = LatLng(position.latitude, position.longitude);
       if (!mounted) return;
       current = point;
-      driverSpeedMps = kIsWeb ? null : position.speed;
       driverMapHeading.update(point, reportedDegrees: kIsWeb ? null : position.heading,
           speedMps: kIsWeb ? null : position.speed);
       driverPosition.value = point;
       // Keep a close driver camera on reload; recenter resets the zoom.
       if (recenter) {
+        driverMapZoom = 15.2;
         driverMapUserMovedAt = null;
         driverLastCameraAt = null;
       }
-      final active =
-          cachedData?.activeTrip != null || cachedData?.activeDelivery != null;
-      if (recenter && !active) driverMapZoom = 15.2;
-      _followDriverCamera(point,
-          zoom: active ? DriverHeadingCamera.drivingZoom : driverMapZoom);
+      _centerDriverMap(point, driverMapZoom);
     } catch (_) {}
   }
 
@@ -12302,15 +11766,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
           toLatitude: point.latitude,
           toLongitude: point.longitude,
         );
-    if (!DriverHeadingCamera.shouldFollow(
-        userMovedAt: driverMapUserMovedAt, now: now)) {
-      return;
-    }
     if (distance < 12 && elapsed < const Duration(seconds: 12)) return;
-    if (elapsed < const Duration(seconds: 1)) return;
+    if (elapsed < const Duration(seconds: 2)) return;
     driverLastCameraPoint = point;
     driverLastCameraAt = now;
-    _followDriverCamera(point, zoom: driverMapZoom);
+    _centerDriverMap(point, driverMapZoom);
   }
 
   void _startTracking({required bool highFrequency}) {
@@ -12335,7 +11795,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
         final point = LatLng(position.latitude, position.longitude);
         current = point;
 
-        driverSpeedMps = kIsWeb ? null : position.speed;
         final heading = driverMapHeading.update(
           point, reportedDegrees: kIsWeb ? null : position.heading,
           speedMps: kIsWeb ? null : position.speed,
@@ -12344,11 +11803,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
         if (mounted) {
           driverPosition.value = point;
           _followDriverWhenIdle(point);
-          if (cachedData?.activeTrip != null ||
-              cachedData?.activeDelivery != null) {
+          if (cachedData?.activeTrip != null) {
             _followActiveDriverTrip(point);
+            setState(() {});
           }
-          if (cachedData?.activeTrip != null) setState(() {});
         }
 
         // The device GPS remains live for every emitted tracking point. Backend
@@ -12418,25 +11876,16 @@ class _DriverMapHomeState extends State<DriverMapHome>
   }
 
   Future<_DriverStateData> _load() async {
-    // Generación al empezar: si mientras tanto se pintó un viaje recién
-    // aceptado, el resultado de esta carga no debe pisarlo (ver más abajo).
-    final loadGeneration = _driverLoadGeneration;
-    // Consultas independientes en paralelo (antes iban en serie).
-    Map<String, dynamic>? profileValue;
-    List<Map<String, dynamic>> trips = const [];
-    List<Map<String, dynamic>> mineDeliveries = const [];
-
-    Future<void> loadProfileAndVehicles() async {
-      final profile = await widget.service.myDriverProfile() ??
-          await widget.service.ensureDriverProfile();
-      profileValue = profile;
-      // El tipo de vehículo solo cambia el icono del mapa y cambia pocas veces:
-      // se consulta cada 10 min, no en cada refresco de la pantalla.
-      final vehiclesNow = DateTime.now().toUtc();
-      final vehiclesStale = driverVehiclesLoadedAt == null ||
-          vehiclesNow.difference(driverVehiclesLoadedAt!) >
-              const Duration(minutes: 10);
-      if (!vehiclesStale) return;
+    await _loadDriverApprovedWork();
+    final profile = await widget.service.myDriverProfile() ??
+        await widget.service.ensureDriverProfile();
+    // El tipo de vehículo solo cambia el icono del mapa y cambia pocas veces:
+    // se consulta cada 10 min, no en cada refresco de la pantalla.
+    final vehiclesNow = DateTime.now().toUtc();
+    final vehiclesStale = driverVehiclesLoadedAt == null ||
+        vehiclesNow.difference(driverVehiclesLoadedAt!) >
+            const Duration(minutes: 10);
+    if (vehiclesStale) {
       try {
         final vehicles = await widget.service.myVehicles();
         final activeVehicles =
@@ -12455,12 +11904,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
       }
     }
 
-    Future<void> loadPriority() async {
-      final driverNow = DateTime.now().toUtc();
-      final priorityStale = driverPriorityLoadedAt == null ||
-          driverNow.difference(driverPriorityLoadedAt!) >
-              const Duration(minutes: 5);
-      if (!priorityStale) return;
+
+    final driverNow = DateTime.now().toUtc();
+    final priorityStale = driverPriorityLoadedAt == null ||
+        driverNow.difference(driverPriorityLoadedAt!) >
+            const Duration(minutes: 5);
+    if (priorityStale) {
       try {
         driverPrioritySummary =
             await widget.service.myDriverPrioritySummary();
@@ -12476,29 +11925,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
         driverPriorityLoadedAt = driverNow;
       }
     }
-
-    // La RPC ordena por fecha descendente y aquí solo se busca el viaje activo
-    // del conductor: 30 filas bastan y evitan descargar todo el historial.
-    await Future.wait<void>([
-      _loadDriverApprovedWork(),
-      loadProfileAndVehicles(),
-      loadPriority(),
-      widget.service.myTrips(limit: 30).then((v) => trips = v),
-      widget.service.myDeliveries().then((v) => mineDeliveries = v),
-    ]);
-    final profile = profileValue!;
-
-    // Independientes del resto: se piden ya y se esperan al final.
-    final pendingRatingNow = DateTime.now().toUtc();
-    final pendingRatingStale = driverPendingRatingLoadedAt == null ||
-        pendingRatingNow.difference(driverPendingRatingLoadedAt!) >
-            const Duration(minutes: 5);
-    final Future<Map<String, dynamic>?>? pendingRatingFuture =
-        pendingRatingStale ? widget.service.pendingRatingService() : null;
-    pendingRatingFuture?.ignore();
-    final reservationFuture = widget.service
-        .driverScheduledReservation()
-        .then<Map<String, dynamic>?>((v) => v, onError: (Object _) => null);
+    final trips = await widget.service.myTrips();
+    final mineDeliveries = await widget.service.myDeliveries();
 
     Map<String, dynamic>? activeTrip;
     for (final row in trips) {
@@ -12574,13 +12002,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
       _clearDriverOfferWait();
     }
 
-    // El pasajero/cliente se pide sin frenar el resto de la carga.
-    final counterpartId = activeTrip?['passenger_id']?.toString() ??
-        activeDelivery?['customer_id']?.toString();
-    final Future<Map<String, dynamic>?>? counterpartFuture =
-        counterpartId == null ? null : widget.service.userById(counterpartId);
-    counterpartFuture?.ignore();
-
     final driverStatus = profile['online_status']?.toString();
     final hasActiveDriverService =
         activeTrip != null || activeDelivery != null;
@@ -12643,28 +12064,26 @@ class _DriverMapHomeState extends State<DriverMapHome>
     }
 
     Map<String, dynamic>? counterpart;
-    if (counterpartFuture != null) counterpart = await counterpartFuture;
+    final counterpartId = activeTrip?['passenger_id']?.toString() ??
+        activeDelivery?['customer_id']?.toString();
+    if (counterpartId != null) {
+      counterpart = await widget.service.userById(counterpartId);
+    }
 
     Map<String, dynamic>? pendingRating = cachedData?.pendingRating;
-    if (pendingRatingFuture != null) {
-      pendingRating = await pendingRatingFuture;
+    final pendingRatingNow = DateTime.now().toUtc();
+    final pendingRatingStale = driverPendingRatingLoadedAt == null ||
+        pendingRatingNow.difference(driverPendingRatingLoadedAt!) >
+            const Duration(minutes: 5);
+    if (pendingRatingStale) {
+      pendingRating = await widget.service.pendingRatingService();
       driverPendingRatingLoadedAt = pendingRatingNow;
     }
 
-    driverReservation = await reservationFuture;
-
-    // Una aceptación pintó el viaje mientras esta carga corría: si esta lectura
-    // es anterior y no lo trae, se conserva lo pintado (la siguiente carga lo
-    // confirma con datos del servidor).
-    final painted = cachedData;
-    if (painted != null &&
-        shouldKeepPaintedTrip(
-          loadGeneration: loadGeneration,
-          currentGeneration: _driverLoadGeneration,
-          loadedHasActiveTrip: activeTrip != null,
-          paintedHasActiveTrip: painted.activeTrip != null,
-        )) {
-      return painted;
+    try {
+      driverReservation = await widget.service.driverScheduledReservation();
+    } catch (_) {
+      driverReservation = null;
     }
 
     final next = _DriverStateData(
@@ -12691,7 +12110,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     _syncDriverFocusNavigation();
     _observeDriverTripTransition(next);
     final requestCount =
-        _listableRides(next.rides).length + _listableDeliveries(next.deliveries).length;
+        _listableRides(next.rides).length + next.deliveries.length;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         widget.onRequestCountChanged?.call(requestCount);
@@ -12884,7 +12303,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   Container(
                     padding: const EdgeInsets.all(10),
                     decoration: BoxDecoration(
-                      color: ExpressOverlay.dangerA1F,
+                      color: const Color(0x1FFF5A4A),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: const Text(
@@ -13345,12 +12764,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
   void _dropUnavailableRide(String rideId) {
     final current = cachedData;
     if (current == null || rideId.isEmpty) return;
-    // Esta solicitud se está aceptando (o acaba de aceptarse): su cambio de
-    // estado es la propia aceptación, no una baja; no se tapa el viaje bueno.
-    if (shouldIgnoreRideDrop(
-        guard: _acceptGuard, rideId: rideId, now: DateTime.now().toUtc())) {
-      return;
-    }
     final rides = current.rides
         .where((ride) => ride['id']?.toString() != rideId)
         .toList();
@@ -13411,10 +12824,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
       return;
     }
 
-    final acceptRideId = ride['id']?.toString() ?? '';
     // Precio fijo con asignación uno a uno: aceptar confirma el viaje directo.
     if (ride['dispatch_style'] == 'sequential') {
-      _acceptGuard.begin(acceptRideId, DateTime.now().toUtc());
       try {
         await runExpressStateTransition<String>(
           context,
@@ -13434,19 +12845,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
           action: () => widget.service.acceptFixedDispatch(
             ride['id'].toString(),
           ),
-          // Con el cartel de «Confirmando» aún visible se trae y pinta el
-          // viaje: al cerrarse ya se ve el viaje, sin pantallas intermedias.
-          onSuccess: (tripId) => _enterAcceptedTripDirect(
-            tripId: tripId,
-            rideRequestId: acceptRideId,
-            fallbackProfile: cachedData?.profile ?? _coldAcceptProfile,
-          ),
         );
-        _acceptGuard.settle(acceptRideId, DateTime.now().toUtc(),
-            accepted: true);
+        if (!mounted) return;
+        _refreshDriverHomeAfterAccept();
       } catch (e, stack) {
-        _acceptGuard.settle(acceptRideId, DateTime.now().toUtc(),
-            accepted: false);
         if (!mounted) return;
         unawaited(AppErrorReporter.capture(e, stack,
             source: 'offer_accept', screen: 'driver_offer',
@@ -13464,7 +12866,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
     // Viaje con precio fijo por cupón: aceptar confirma el viaje directo, sin oferta.
     final couponDiscount = asDouble(ride['benefit_discount_amount']) ?? 0;
     if (ride['pricing_mode'] == 'fixed' && couponDiscount > 0) {
-      _acceptGuard.begin(acceptRideId, DateTime.now().toUtc());
       try {
         await runExpressStateTransition<String>(
           context,
@@ -13476,17 +12877,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
           action: () => widget.service.acceptFixedPriceRide(
             ride['id'].toString(),
           ),
-          onSuccess: (tripId) => _enterAcceptedTripDirect(
-            tripId: tripId,
-            rideRequestId: acceptRideId,
-            fallbackProfile: cachedData?.profile ?? _coldAcceptProfile,
-          ),
         );
-        _acceptGuard.settle(acceptRideId, DateTime.now().toUtc(),
-            accepted: true);
+        if (!mounted) return;
+        _refreshDriverHomeAfterAccept();
       } catch (e, stack) {
-        _acceptGuard.settle(acceptRideId, DateTime.now().toUtc(),
-            accepted: false);
         if (!mounted) return;
         unawaited(AppErrorReporter.capture(e, stack,
             source: 'offer_accept', screen: 'driver_offer', eventName: 'FIXED_PRICE_ACCEPT_FAILED'));
@@ -13510,7 +12904,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final eta =
         (((distanceKm ?? 1.5) * 3).ceil()).clamp(2, 30).toInt();
 
-    _acceptGuard.begin(acceptRideId, DateTime.now().toUtc());
     try {
       final offer = await runExpressStateTransition<Map<String, dynamic>>(
         context,
@@ -13528,12 +12921,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
       );
       if (!mounted) return;
       _startDriverOfferWait(offer, ride['id'].toString());
-      _acceptGuard.settle(acceptRideId, DateTime.now().toUtc(),
-          accepted: true);
       _refreshDriverHome();
     } catch (e, stack) {
-      _acceptGuard.settle(acceptRideId, DateTime.now().toUtc(),
-          accepted: false);
       if (!mounted) return;
       unawaited(AppErrorReporter.capture(e, stack,
           source: 'offer_accept', screen: 'driver_offer', eventName: 'OFFER_ACCEPT_FAILED'));
@@ -13946,43 +13335,71 @@ class _DriverMapHomeState extends State<DriverMapHome>
     return restaurantSteps.contains('$id:customer') ? 4 : 3;
   }
 
+  String _restaurantTopTrailing(Map<String, dynamic> d, LatLng? here) {
+    switch (_restaurantStepOf(d)) {
+      case 1:
+        final km = _pickupDistanceKm(here, asDouble(d['pickup_latitude']),
+            asDouble(d['pickup_longitude']));
+        return km == null ? 'Rumbo al local' : 'A ${_restaurantEta(km)} del local';
+      case 2:
+        return 'En el local';
+      case 3:
+        final km = _pickupDistanceKm(here, asDouble(d['dropoff_latitude']),
+            asDouble(d['dropoff_longitude']));
+        return km == null
+            ? 'Rumbo al cliente'
+            : 'A ${_restaurantEta(km)} del cliente';
+      default:
+        return 'En el destino';
+    }
+  }
+
   void _restaurantMarkStep(Map<String, dynamic> d, String step) {
     setState(() => restaurantSteps.add('${d['id']}:$step'));
   }
 
-  /// Devuelve `true` solo si el servidor aceptó el retiro.
-  Future<bool> _restaurantPickedUp(Map<String, dynamic> delivery) async {
+  Future<void> _restaurantPickedUp(Map<String, dynamic> delivery) async {
     final id = delivery['id'].toString();
     try {
       await widget.service.advanceDelivery(id, 'picked_up');
     } catch (e) {
-      if (!mounted) return false;
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(friendlyActionError('No se pudo avanzar', e))),
       );
-      return false;
+      return;
     }
     // Al recoger ya sale hacia el cliente: el cliente ve «En camino».
     try {
       await widget.service.advanceDelivery(id, 'in_transit');
     } catch (_) {}
-    if (!mounted) return true;
+    if (!mounted) return;
     _refreshDriverHome();
     widget.onChanged();
-    return true;
   }
 
-  /// Se llama cuando el servidor ya confirmó la entrega con el código del
-  /// cliente (`marketplace_driver_deliver_with_code_v1`, desde la tarjeta).
   Future<void> _restaurantDelivered(Map<String, dynamic> delivery) async {
     final id = delivery['id'].toString();
+    try {
+      if (delivery['status']?.toString() == 'picked_up') {
+        await widget.service.advanceDelivery(id, 'in_transit');
+      }
+      await widget.service.advanceDelivery(id, 'delivered');
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyActionError('No se pudo entregar', e))),
+      );
+      return;
+    }
     if (!mounted) return;
     restaurantSteps.removeWhere((k) => k.startsWith('$id:'));
     _refreshDriverHome();
     widget.onChanged();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Pedido entregado')),
-    );
+    await Navigator.of(context).push(MaterialPageRoute(
+      builder: (_) =>
+          _RestaurantDeliveredPage(service: widget.service, delivery: delivery),
+    ));
   }
 
   Future<void> _advanceDelivery(Map<String, dynamic> delivery) async {
@@ -14053,7 +13470,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final adminUnavailable = _floatingAdminUnavailable;
     var enabled = await _floatingOffers.settings.isEnabled();
     var permissionGranted = await _floatingOffers.bridge.hasPermission();
-    var lockScreenGranted = await _floatingOffers.bridge.canShowOnLockScreen();
     if (!mounted) return;
     await showDialog<void>(
       context: context,
@@ -14114,34 +13530,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
                       await _floatingOffers.close();
                     }
                   },
-                ),
-              // Ofertas con el teléfono bloqueado: la pantalla se enciende y la
-              // barra aparece encima del bloqueo. Android 14 o más pide permiso.
-              if (adminOn && permissionGranted)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Icon(
-                    lockScreenGranted
-                        ? Icons.lock_open_rounded
-                        : Icons.lock_outline_rounded,
-                  ),
-                  title: const Text('Ofertas con el teléfono bloqueado'),
-                  subtitle: Text(lockScreenGranted
-                      ? 'Permitido: la pantalla se enciende con la oferta'
-                      : 'Permite que la oferta encienda la pantalla bloqueada'),
-                  trailing: lockScreenGranted
-                      ? null
-                      : TextButton(
-                          onPressed: () async {
-                            await _floatingOffers.bridge
-                                .openLockScreenSettings();
-                            final granted = await _floatingOffers.bridge
-                                .canShowOnLockScreen();
-                            if (!dialogContext.mounted) return;
-                            refresh(() => lockScreenGranted = granted);
-                          },
-                          child: const Text('Permitir'),
-                        ),
                 ),
             ],
           ),
@@ -14205,7 +13593,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 ),
                 title: Text(
                   'Modo Conductor',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                  style: TextStyle(fontWeight: FontWeight.w900),
                 ),
                 subtitle: Text('Viajes'),
                 trailing: ExpressSocialLinksRow(audience: 'driver'),
@@ -14291,7 +13679,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
               ),
               ListTile(
                 leading: const Icon(Icons.swap_horiz_rounded),
-                title: const Text('Cambiar de modo'),
+                title: const Text('Cambiar a modo Pasajero'),
                 onTap: () {
                   Navigator.pop(sheetContext);
                   widget.onSwitchMode();
@@ -14311,8 +13699,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
       return;
     }
     if (driverRequestQueueAdvancing) return;
-    // Aceptando: no se abre ninguna ventana (ni la misma oferta) hasta resolver.
-    if (_acceptGuard.isActive(DateTime.now().toUtc())) return;
     // Viaje en espera: la oferta llega justo cuando el conductor tiene un viaje
     // en curso y está «ocupado». Esta rutina cerraba cualquier ventana en ese
     // estado, por eso la oferta se cerraba al instante. Solo se cierra si el
@@ -14376,7 +13762,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
       for (final delivery in data.deliveries) {
         final id = delivery['id']?.toString();
         if (id != null && id.isNotEmpty &&
-            !viewedDeliveryRequestIds.contains(_deliveryViewKey(delivery))) {
+            !viewedDeliveryRequestIds.contains(id)) {
           _openDeliveryRequestPopup(delivery);
           break;
         }
@@ -14863,7 +14249,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
               expressPrimaryDriverMayReceiveDelivery(
                 delivery, driverApprovedWorkKeys,
               ) &&
-              !viewedDeliveryRequestIds.contains(_deliveryViewKey(delivery))) {
+              !viewedDeliveryRequestIds.contains(id)) {
             _openDeliveryRequestPopup(delivery);
             break;
           }
@@ -14927,37 +14313,23 @@ class _DriverMapHomeState extends State<DriverMapHome>
         cachedData?.activeTrip != null || cachedData?.activeDelivery != null) {
       return;
     }
-    viewedDeliveryRequestIds.add(_deliveryViewKey(delivery));
-    // Pedido de restaurante uno a uno: la ventana dura el turno del servidor.
-    final sequentialDelivery = delivery['dispatch_style'] == 'sequential';
-    final turnDeadline = sequentialDelivery
-        ? DateTime.tryParse(
-                delivery['fixed_attempt_expires_at']?.toString() ?? '')
-            ?.toUtc()
-        : null;
-    if (sequentialDelivery &&
-        (turnDeadline == null ||
-            !turnDeadline.isAfter(DateTime.now().toUtc()))) {
-      return;
-    }
+    viewedDeliveryRequestIds.add(id);
     driverDeliveryPopupTimer?.cancel();
-    var expiresAt = turnDeadline ??
-        DateTime.now().toUtc()
-            .add(const Duration(seconds: _driverOfferPopupSeconds));
+    var expiresAt = DateTime.now().toUtc()
+        .add(const Duration(seconds: _driverOfferPopupSeconds));
     if (nativeDeadline != null && nativeDeadline.isBefore(expiresAt)) {
       expiresAt = nativeDeadline;
     }
-    final isAutomatic = automatic || sequentialDelivery;
-    final expires = isAutomatic ? expiresAt : null;
+    final expires = automatic ? expiresAt : null;
     final deliverySeconds = math.max(
       1,
       (expiresAt.difference(DateTime.now().toUtc()).inMilliseconds + 999) ~/ 1000,
     );
     setState(() {
       driverDeliveryPopupId = id;
-      driverDeliveryPopupAutomatic = isAutomatic;
+      driverDeliveryPopupAutomatic = automatic;
       driverDeliveryPopupExpiresAt = expires;
-      driverDeliveryPopupRemaining = isAutomatic ? deliverySeconds : 0;
+      driverDeliveryPopupRemaining = automatic ? deliverySeconds : 0;
       driverPopupRoadRoute = const [];
     });
     _syncDriverFocusNavigation();
@@ -14979,7 +14351,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
         ));
       }
     });
-    if (!isAutomatic) return;
+    if (!automatic) return;
     startExpressAlertSound(durationSeconds: deliverySeconds);
     driverDeliveryPopupTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (!mounted || driverDeliveryPopupId != id) {
@@ -15097,8 +14469,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   height: 4,
                   decoration: BoxDecoration(
                     color: dark
-                        ? ExpressColors.text
-                        : ExpressColors.border,
+                        ? const Color(0xFF4A4A4A)
+                        : const Color(0xFFD0D5DD),
                     borderRadius: BorderRadius.circular(99),
                   ),
                 ),
@@ -15112,7 +14484,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                           style: TextStyle(
                             color: textColor,
                             fontSize: 22,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
                       ),
@@ -15129,7 +14501,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                           visibleRequests.length.toString(),
                           style: const TextStyle(
                             color: Colors.white,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
                       ),
@@ -15206,8 +14578,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                 ),
                                 decoration: BoxDecoration(
                                   color: dark
-                                      ? ExpressColors.text
-                                      : ExpressColors.tile,
+                                      ? const Color(0xFF292929)
+                                      : const Color(0xFFF2F4F7),
                                   borderRadius: BorderRadius.circular(9),
                                   border: Border.all(color: border),
                                 ),
@@ -15262,8 +14634,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                         height: 42,
                                         decoration: BoxDecoration(
                                           color: dark
-                                              ? ExpressColors.text
-                                              : ExpressColors.tile,
+                                              ? const Color(0xFF17315E)
+                                              : const Color(0xFFEAF2FF),
                                           shape: BoxShape.circle,
                                         ),
                                         child: Icon(
@@ -15271,7 +14643,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                                ? Icons.local_shipping_rounded
                                                : Icons.local_taxi_rounded,
                                           color: dark
-                                              ? ExpressDarkColors.blue
+                                              ? const Color(0xFF79A8FF)
                                               : expressBlue,
                                           size: 23,
                                         ),
@@ -15318,7 +14690,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                                     fontSize: 19,
                                                     height: 1,
                                                     fontWeight:
-                                                        FontWeight.w700,
+                                                        FontWeight.w900,
                                                   ),
                                                 ),
                                               ],
@@ -15342,7 +14714,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                                       color: textColor,
                                                       fontSize: 13.5,
                                                       fontWeight:
-                                                          FontWeight.w700,
+                                                          FontWeight.w900,
                                                     ),
                                                   ),
                                                 ),
@@ -15367,7 +14739,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                                       color: muted,
                                                       fontSize: 12,
                                                       fontWeight:
-                                                          FontWeight.w500,
+                                                          FontWeight.w600,
                                                     ),
                                                   ),
                                                 ),
@@ -15444,8 +14816,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
 
   @override
   void dispose() {
-    ExpressMapProvider.vectorMapEnabled.removeListener(_onMapStyleChanged);
-    ExpressMapProvider.vectorMapFailed.removeListener(_onMapStyleChanged);
     ExpressConnectivityMonitor.instance.removeListener(_onConnectivityChanged);
     timer?.cancel();
     _driverFloatingBarValidityTimer?.cancel();
@@ -15479,9 +14849,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
     driverPosition.removeListener(_onDriverPositionForNav);
     driverNav.removeListener(_onDriverNavChanged);
     driverNav.dispose();
-    driverHeadingResumeTimer?.cancel();
-    _cameraAnim?.cancel();
-    driverMapRotation.dispose();
     driverPosition.dispose();
     mapController.dispose();
     super.dispose();
@@ -15498,13 +14865,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
             data != null &&
             data.profile['approval_status'] == 'approved' &&
             data.activeTrip == null &&
-            data.activeDelivery == null &&
-            shouldShowDriverEntryAd(
-              nativeActionPending: _nativeActionResolving ||
-                  isConsumingNativeAction(_pendingFloatingIntent?.action),
-              guardActive: _acceptGuard.isActive(DateTime.now().toUtc()),
-              hasActiveService: false,
-            )) {
+            data.activeDelivery == null) {
           _entryAdChecked = true;
           final entryZone = data.profile['zone_id']?.toString();
           WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -15576,7 +14937,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 point: popupPickup,
                 width: 46,
                 height: 46,
-                color: expressBlue,
+                color: restaurantJob ? _rsOrange : expressBlue,
                 label: restaurantJob ? null : 'A',
                 icon: restaurantJob ? Icons.storefront_rounded : null,
                 classic: const _RoutePointMapPin(
@@ -15592,11 +14953,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 point: popupDestination,
                 width: 46,
                 height: 46,
-                color: ExpressColors.ok,
+                color: const Color(0xFF12B76A),
                 label: 'B',
                 classic: const _RoutePointMapPin(
                   label: 'B',
-                  background: ExpressColors.ok,
+                  background: Color(0xFF12B76A),
                 ),
               ),
             );
@@ -15640,7 +15001,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 height: 50,
                 color: activeTripBeforePickup
                     ? expressBlue
-                    : ExpressColors.ok,
+                    : const Color(0xFF12B76A),
                 label: activeTripBeforePickup ? 'A' : 'B',
                 stick: true,
                 classic: _MapPin(
@@ -15665,14 +15026,16 @@ class _DriverMapHomeState extends State<DriverMapHome>
               if (driverMapTripStageKey != stageKey) {
                 driverMapTripStageKey = stageKey;
                 final origin = current!;
-                // Cambio de etapa: la cámara vuelve a seguir al vehículo (ya no
-                // encuadra los dos puntos; el destino se ve por la ruta dibujada).
+                final target = activeTripTarget;
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (!mounted) return;
-                  driverMapUserMovedAt = null;
-                  driverLastCameraAt = DateTime.now();
-                  _followDriverCamera(origin,
-                      zoom: DriverHeadingCamera.drivingZoom);
+                  mapController.fitCamera(
+                    CameraFit.bounds(
+                      bounds: LatLngBounds.fromPoints([origin, target]),
+                      padding: const EdgeInsets.fromLTRB(46, 120, 46, 330),
+                      maxZoom: 16.5,
+                    ),
+                  );
                 });
               }
             }
@@ -15700,8 +15063,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 width: 50,
                 height: 50,
                 color: activeTripBeforePickup
-                    ? expressBlue
-                    : ExpressColors.ok,
+                    ? (restaurant ? _rsOrange : expressBlue)
+                    : const Color(0xFF12B76A),
                 label: (activeTripBeforePickup && restaurant)
                     ? null
                     : (activeTripBeforePickup ? 'A' : 'B'),
@@ -15731,7 +15094,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   point: drop,
                   width: 46,
                   height: 46,
-                  color: ExpressColors.textSoft,
+                  color: const Color(0xFF3A476A),
                   icon: Icons.location_on_rounded,
                   classic: const _MapPin(
                       icon: Icons.location_on_rounded, dark: true),
@@ -15753,14 +15116,16 @@ class _DriverMapHomeState extends State<DriverMapHome>
               if (driverMapTripStageKey != stageKey) {
                 driverMapTripStageKey = stageKey;
                 final origin = current!;
-                // Cambio de etapa: la cámara vuelve a seguir al vehículo (ya no
-                // encuadra los dos puntos; el destino se ve por la ruta dibujada).
+                final target = activeTripTarget;
                 WidgetsBinding.instance.addPostFrameCallback((_) {
                   if (!mounted) return;
-                  driverMapUserMovedAt = null;
-                  driverLastCameraAt = DateTime.now();
-                  _followDriverCamera(origin,
-                      zoom: DriverHeadingCamera.drivingZoom);
+                  mapController.fitCamera(
+                    CameraFit.bounds(
+                      bounds: LatLngBounds.fromPoints([origin, target]),
+                      padding: const EdgeInsets.fromLTRB(46, 120, 46, 330),
+                      maxZoom: 16.5,
+                    ),
+                  );
                 });
               }
             }
@@ -15771,7 +15136,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
             data?.activeTrip != null || data?.activeDelivery != null;
         final hasPendingDriverRating = data?.pendingRating != null;
         if (driverNav.active && !driverNavStarting) {
-          final navKey = _driverNavJob(data)?.key;
+          final navTrip = data?.activeTrip;
+          final navKey = _driverNavKey(navTrip, _driverNavTarget(navTrip));
           // Llegué al punto A (o cambió el destino a B): la navegación se cierra y
           // el mapa vuelve a mostrar solo mi ubicación y el punto, sin ruta azul.
           // La ruta azul solo vuelve cuando el conductor toca Navegar otra vez.
@@ -15791,59 +15157,34 @@ class _DriverMapHomeState extends State<DriverMapHome>
               const SizedBox.expand(),
               if (driverVectorMapTest)
                 Positioned.fill(
-                  key: const ValueKey('driver-vector-basemap'),
-                  child: ColoredBox(
-                    color: _riderHomeDark(context)
-                        ? ExpressColors.text
-                        : ExpressColors.tile,
-                    child: ExpressVectorBasemap(
-                      controller: driverVectorMap,
-                      token: ExpressMapProvider.publicTokenForVectorMap,
-                      dark: _riderHomeDark(context),
-                      latitude: (current ?? expressFallback).latitude,
-                      longitude: (current ?? expressFallback).longitude,
-                      zoom: current == null ? 13 : 15,
-                      onLoaded: (ms) {
-                        if (mounted) setState(() => driverVectorMapMs = ms);
-                      },
-                      // Si el vectorial no carga, se cae al raster en vez de
-                      // quedar en blanco.
-                      onFailed: () {
-                        ExpressMapProvider.noteVectorMapFailed();
-                        if (mounted) {
-                          setState(() => driverVectorMapTest = false);
-                        }
-                      },
-                    ),
+                  child: ExpressVectorBasemap(
+                    controller: driverVectorMap,
+                    token: ExpressMapProvider.publicTokenForVectorMap,
+                    dark: _riderHomeDark(context),
+                    latitude: (current ?? expressFallback).latitude,
+                    longitude: (current ?? expressFallback).longitude,
+                    zoom: current == null ? 13 : 15,
+                    onLoaded: (ms) {
+                      if (mounted) setState(() => driverVectorMapMs = ms);
+                    },
                   ),
                 ),
               Positioned.fill(
-                // Llave fija: al activar o quitar el mapa vectorial el
-                // FlutterMap no se recrea.
-                key: const ValueKey('driver-flutter-map'),
                 child: FlutterMap(
                   mapController: mapController,
                   options: MapOptions(
                     minZoom: 9,
                     backgroundColor: driverVectorMapTest
                         ? Colors.transparent
-                        : ExpressMapProvider.mapBackground(
-                            _riderHomeDark(context)),
+                        : const Color(0xFFE0E0E0),
                     initialCenter: current ?? expressFallback,
                     initialZoom: current == null ? 13 : 15,
                     onPositionChanged: (camera, hasGesture) {
                       if (driverVectorMapTest) {
                         driverVectorMap.move(camera.center.latitude,
-                            camera.center.longitude, camera.zoom,
-                            rotation: camera.rotation);
+                            camera.center.longitude, camera.zoom);
                       }
-                      if (driverMapRotation.value != camera.rotation) {
-                        driverMapRotation.value = camera.rotation;
-                      }
-                      if (hasGesture) {
-                        driverMapUserMovedAt = DateTime.now();
-                        _scheduleDriverFollowResume();
-                      }
+                      if (hasGesture) driverMapUserMovedAt = DateTime.now();
                       if ((camera.zoom - driverMapZoom).abs() < .15) return;
                       setState(() => driverMapZoom = camera.zoom);
                     },
@@ -15853,7 +15194,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     if (driverPopupJob == null && heatCircles.isNotEmpty)
                       CircleLayer(circles: heatCircles),
                     if (driverPopupJob == null && heatMarkers.isNotEmpty)
-                      MarkerLayer(markers: heatMarkers, rotate: true),
+                      MarkerLayer(markers: heatMarkers),
                     if (driverPopupJob != null)
                       PolylineLayer(
                         polylines: [
@@ -15871,7 +15212,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                               points: driverPopupRoadRoute
                                   .sublist(driverPopupRouteSplit - 1),
                               strokeWidth: 5,
-                              color: ExpressColors.ok,
+                              color: _rsGreen,
                             ),
                           ] else if (driverPopupRoadRoute.length > 1)
                             Polyline(
@@ -15884,14 +15225,13 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     if (driverPopupJob == null &&
                         _isRestaurantDelivery(data?.activeDelivery) &&
                         data?.activeDelivery?['status'] == 'accepted' &&
-                        !driverNav.active &&
                         restaurantLegRoute.length >= 2)
                       PolylineLayer(
                         polylines: [
                           Polyline(
                             points: restaurantLegRoute,
                             strokeWidth: 4,
-                            color: ExpressColors.textSoft,
+                            color: const Color(0xFF6F7FA8),
                           ),
                         ],
                       ),
@@ -15940,7 +15280,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                   Polyline(
                                     points: driverNav.altRoute,
                                     strokeWidth: 7,
-                                    color: ExpressColors.textSoft,
+                                    color: const Color(0xFF8E98AA),
                                   ),
                                 Polyline(
                                   points: ahead,
@@ -15962,47 +15302,32 @@ class _DriverMapHomeState extends State<DriverMapHome>
                       valueListenable: driverPosition,
                       builder: (context, point, _) => ValueListenableBuilder<double?>(
                       valueListenable: driverCompass,
-                      builder: (context, compass, __) =>
-                          ValueListenableBuilder<double>(
-                      valueListenable: driverMapRotation,
-                      builder: (context, mapRotation, ___) {
+                      builder: (context, compass, __) {
                         if (point == null) return const SizedBox.shrink();
-                        // El marcador se mantiene derecho en pantalla
-                        // (rotate: true) y el rumbo se le suma la rotación del
-                        // mapa una sola vez: con rumbo arriba apunta arriba.
-                        final course = driverMapHeading.hasCourse
-                            ? DriverHeadingCamera.normalize(
-                                driverMapHeading.degrees + mapRotation)
-                            : null;
                         return MarkerLayer(
-                          rotate: true,
                           markers: [
                             // El conductor se ve como punto azul con franja hacia
                             // donde mira (brújula; si no hay, el rumbo del GPS).
                             if (driverNav.active)
                               driverNavArrowMarker(
                                 point: point,
-                                degrees: course ??
-                                    DriverHeadingCamera.normalize(
-                                        (compass ?? 0) + mapRotation),
+                                degrees: driverMapHeading.hasCourse
+                                    ? driverMapHeading.degrees
+                                    : (compass ?? 0),
                               )
                             else
                               mapMeDotMarker(
                                 point: point,
-                                headingDegrees: course ??
-                                    (compass == null
-                                        ? null
-                                        : DriverHeadingCamera.normalize(
-                                            compass + mapRotation)),
+                                headingDegrees: driverMapHeading.hasCourse
+                                    ? driverMapHeading.degrees
+                                    : compass,
                               ),
                           ],
                         );
                       },
                       ),
-                      ),
                     ),
-                    if (markers.isNotEmpty)
-                      MarkerLayer(markers: markers, rotate: true),
+                    if (markers.isNotEmpty) MarkerLayer(markers: markers),
                     const ExpressMapAttribution(),
                   ],
                 ),
@@ -16028,7 +15353,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 11,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ),
@@ -16096,7 +15421,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                 child: Container(
                                   padding: const EdgeInsets.all(10),
                                   decoration: BoxDecoration(
-                                    color: ExpressOverlay.blackAF2,
+                                    color: const Color(0xF2161616),
                                     borderRadius: BorderRadius.circular(14),
                                   ),
                                   child: const Text(
@@ -16142,7 +15467,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                 height: 50,
                                 child: data == null
                                     ? Center(child: Material(
-                                        color: ExpressColors.blue,
+                                        color: const Color(0xFF22252D),
                                         borderRadius:
                                             BorderRadius.circular(30),
                                         child: const Padding(
@@ -16189,6 +15514,19 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   ),
                 ),
               ),
+              if (driverPopupJob == null &&
+                  _isRestaurantDelivery(data?.activeDelivery) &&
+                  data?.activeTrip == null)
+                Positioned(
+                  top: MediaQuery.paddingOf(context).top + 66,
+                  left: 12,
+                  right: 12,
+                  child: _RestaurantTopBar(
+                    step: _restaurantStepOf(data!.activeDelivery!),
+                    trailing: _restaurantTopTrailing(
+                        data.activeDelivery!, current),
+                  ),
+                ),
               if (driverNav.active)
                 Positioned(
                   top: MediaQuery.paddingOf(context).top + 8,
@@ -16248,18 +15586,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     automatic: driverDeliveryPopupAutomatic,
                     remainingSeconds: driverDeliveryPopupRemaining,
                     windowDeadline: driverDeliveryPopupExpiresAt,
-                    onClose: () {
-                      // Precio fijo uno a uno: rechazar pasa el pedido al siguiente repartidor.
-                      if (driverPopupDelivery!['dispatch_style'] == 'sequential') {
-                        unawaited(widget.service
-                            .declineDeliveryFixedDispatch(
-                                driverPopupDelivery['id'].toString())
-                            .catchError((Object _) {}));
-                      }
-                      _closeDriverDeliveryPopup(
-                        showNext: driverDeliveryPopupAutomatic,
-                      );
-                    },
+                    onClose: () => _closeDriverDeliveryPopup(
+                      showNext: driverDeliveryPopupAutomatic,
+                    ),
                     onAccept: () => _submitDriverDeliveryOffer(
                       driverPopupDelivery!, asDouble(
                         driverPopupDelivery['proposed_fare']) ?? 0,
@@ -16285,17 +15614,18 @@ class _DriverMapHomeState extends State<DriverMapHome>
                         child: ListenableBuilder(
                           listenable: driverNav,
                           builder: (context, _) {
-                            final navJob = _driverNavJob(data);
+                            final navTrip = data?.activeTrip;
                             final showNavigate = driverInAppNavigationEnabled &&
                                 !driverNav.active &&
-                                navJob != null;
+                                navTrip != null &&
+                                _driverNavTarget(navTrip) != null;
                             return Row(
                               crossAxisAlignment: CrossAxisAlignment.end,
                               children: [
                                 if (showNavigate)
                                   DriverNavFloatingButton(
                                     busy: driverNavStarting,
-                                    onTap: () => unawaited(_startDriverNavigation(navJob)),
+                                    onTap: () => unawaited(_startDriverNavigation(navTrip)),
                                   )
                                 else if (driverNav.active)
                                   KeyedSubtree(
@@ -16333,19 +15663,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                       ),
                                       const SizedBox(height: 10),
                                     ],
-                                    _DriverCompassButton(
-                                      rotation: driverMapRotation,
-                                      headingUp: _driverHeadingUpPref,
-                                      onPressed: _toggleDriverHeadingUp,
-                                    ),
-                                    const SizedBox(height: 10),
                                     KeyedSubtree(
                                       key: DriverTourKeys.locate,
                                       child: _CircleButton(
                                       icon: Icons.my_location_rounded,
                                       onPressed: () async {
                                         driverFollowLocation = true;
-                                        driverHeadingResumeTimer?.cancel();
                                         if (driverNav.active) {
                                           driverNav.setOverview(false);
                                           driverMapUserMovedAt = null;
@@ -16412,8 +15735,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                             transitionBusy: busy,
                             current: current,
                             onToggle: () => _toggleOnline(data.profile),
-                            onRequests: () => _showDriverRequests(
-                                _listableRides(data.rides), _listableDeliveries(data.deliveries)),
+                            onRequests: () => _showDriverRequests(_listableRides(data.rides), data.deliveries),
                             onDelivery: _claimDelivery,
                             onTripTracking: _openTripInWaze,
                             navigating: driverNav.active,
@@ -16486,8 +15808,8 @@ class _DriverOfferWaitingOverlay extends StatelessWidget {
     final seconds = remainingSeconds.clamp(0, 30);
     final progress = seconds / 30;
     final dark = _riderHomeDark(context);
-    final surface = dark ? ExpressColors.text : Colors.white;
-    final muted = dark ? ExpressColors.textFaint : expressMuted;
+    final surface = dark ? const Color(0xFF171717) : Colors.white;
+    final muted = dark ? const Color(0xFFB7BDC8) : expressMuted;
 
     // Tarjeta centrada con velo transparente que absorbe todos los toques:
     // mientras la oferta espera respuesta no se usan mapa, botones ni navegación.
@@ -16520,7 +15842,7 @@ class _DriverOfferWaitingOverlay extends StatelessWidget {
                 borderRadius: BorderRadius.circular(28),
                 boxShadow: const [
                   BoxShadow(
-                    color: ExpressOverlay.blackA1F,
+                    color: Color(0x33000000),
                     blurRadius: 30,
                     offset: Offset(0, 12),
                   ),
@@ -16544,7 +15866,7 @@ class _DriverOfferWaitingOverlay extends StatelessWidget {
                           '$seconds',
                           style: const TextStyle(
                             fontSize: 22,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
                       ],
@@ -16557,7 +15879,7 @@ class _DriverOfferWaitingOverlay extends StatelessWidget {
                     style: TextStyle(
                       color: _riderText(context),
                       fontSize: 20,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -16609,6 +15931,21 @@ class _DriverRequestPopup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (ride['_express_delivery'] == true &&
+        ride['marketplace_order_id'] != null) {
+      return _RestaurantOfferView(
+        ride: ride,
+        current: current,
+        automatic: automatic,
+        deadline: (automatic && windowDeadline != null)
+            ? windowDeadline
+            : DateTime.tryParse(ride['expires_at']?.toString() ?? ''),
+        fixedTurn: false,
+        onClose: onClose,
+        onAccept: onAccept,
+        onExpired: onExpired,
+      );
+    }
     final pickup = _expressDriverRouteLabel(
       ride,
       addressKey: 'pickup_address',
@@ -16633,8 +15970,6 @@ class _DriverRequestPopup extends StatelessWidget {
     final sequentialFixed = counterRules.sequentialFixed;
     final fixedCoupon = counterRules.fixedCoupon;
     final couponFree = counterRules.couponFree;
-    // Pedido de restaurante: siempre precio fijo (nunca «Pedir más»).
-    final marketplaceOrder = counterRules.marketplaceDelivery;
     final couponDiscount = asDouble(ride['benefit_discount_amount']) ?? 0;
     final tripKm = asDouble(ride['route_distance_km']);
     final category = ride['service_mode'] == 'parcel' ? 'Envíos'
@@ -16645,6 +15980,9 @@ class _DriverRequestPopup extends StatelessWidget {
       asDouble(ride['pickup_latitude']),
       asDouble(ride['pickup_longitude']),
     );
+    final dark = _riderHomeDark(context);
+    final panel = dark ? const Color(0xFF161616) : Colors.white;
+    final soft = dark ? const Color(0xFF232323) : const Color(0xFFF5F7FA);
     final steps = counterRules.steps;
 
     // Pasajero visible antes de aceptar u ofertar. Restaurante/marketplace no lo muestra.
@@ -16697,7 +16035,7 @@ class _DriverRequestPopup extends StatelessWidget {
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),
@@ -16720,7 +16058,7 @@ class _DriverRequestPopup extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                   ),
@@ -16734,13 +16072,13 @@ class _DriverRequestPopup extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.fromLTRB(14, 9, 14, 11),
                 decoration: BoxDecoration(
-                  color: ExpressColors.surface,
-                  borderRadius: BorderRadius.circular(ExpressRadii.sheet),
+                  color: panel,
+                  borderRadius: BorderRadius.circular(24),
                   boxShadow: const [
                     BoxShadow(
-                      color: ExpressOverlay.blackA1F,
-                      blurRadius: 16,
-                      offset: Offset(0, -4),
+                      color: Color(0x44000000),
+                      blurRadius: 24,
+                      offset: Offset(0, -6),
                     ),
                   ],
                 ),
@@ -16753,7 +16091,9 @@ class _DriverRequestPopup extends StatelessWidget {
                         width: 38,
                         height: 4,
                         decoration: BoxDecoration(
-                          color: ExpressColors.control,
+                          color: dark
+                              ? const Color(0xFF4A4A4A)
+                              : const Color(0xFFD0D5DD),
                           borderRadius: BorderRadius.circular(99),
                         ),
                       ),
@@ -16803,9 +16143,9 @@ class _DriverRequestPopup extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: TextStyle(
-                                  color: ExpressColors.text,
+                                  color: _riderText(context),
                                   fontSize: 17,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w900,
                                 ),
                               ),
                               const SizedBox(height: 3),
@@ -16821,7 +16161,7 @@ class _DriverRequestPopup extends StatelessWidget {
                                     Text(
                                       passenger.ratingLabel,
                                       style: TextStyle(
-                                        color: ExpressColors.textSoft,
+                                        color: _riderMuted(context),
                                         fontSize: 12,
                                         fontWeight: FontWeight.w700,
                                       ),
@@ -16844,19 +16184,19 @@ class _DriverRequestPopup extends StatelessWidget {
                               ? 'PAGA EL PASAJERO'
                               : couponFree
                                   ? 'EXPRESS TE PAGA'
-                                  : marketplaceOrder
-                                  ? 'TARIFA DEL PEDIDO'
                                   : sequentialFixed
                                   ? 'PRECIO FIJO'
                                   : ride['_express_delivery'] == true
-                                      ? 'TARIFA DEL ENVÍO'
+                                      ? ride['marketplace_order_id'] != null
+                                          ? 'TARIFA DEL PEDIDO'
+                                          : 'TARIFA DEL ENVÍO'
                                       : ride['service_mode'] == 'parcel'
                                           ? 'TARIFA DEL ENVÍO'
                                           : 'OFRECE',
                           amount: _rideMoney(
                               rainExtra > 0 && rainExtra < fare ? fare - rainExtra : fare,
                               ride['currency']),
-                          fixed: fixedCoupon || couponFree || sequentialFixed || marketplaceOrder,
+                          fixed: fixedCoupon || couponFree || sequentialFixed,
                         ),
                       ],
                     ),
@@ -16876,19 +16216,19 @@ class _DriverRequestPopup extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
-                          color: ExpressColors.tile,
-                          borderRadius: BorderRadius.circular(ExpressRadii.tile),
+                          color: const Color(0xFFE8F1FB),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(children: [
                           const Icon(Icons.water_drop,
-                              size: 18, color: ExpressColors.blue),
+                              size: 18, color: Color(0xFF1565C0)),
                           const SizedBox(width: 8),
                           Text(
                             'Adicional por lluvia + ' + _rideMoney(rainExtra, ride['currency']),
                             style: const TextStyle(
-                              color: ExpressColors.text,
-                              fontWeight: FontWeight.w500,
-                              fontSize: 13,
+                              color: Color(0xFF0D3C73),
+                              fontWeight: FontWeight.w900,
+                              fontSize: 13.5,
                             ),
                           ),
                         ]),
@@ -16901,21 +16241,21 @@ class _DriverRequestPopup extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 9),
                         decoration: BoxDecoration(
-                          color: ExpressColors.tile,
-                          borderRadius: BorderRadius.circular(ExpressRadii.tile),
+                          color: const Color(0xFFFEF0C7),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         child: const Row(children: [
                           Icon(Icons.hourglass_top_rounded,
-                              size: 18, color: ExpressColors.blue),
+                              size: 18, color: Color(0xFFB54708)),
                           SizedBox(width: 8),
                           Expanded(
                             child: Text(
                               'Empieza cuando dejes a tu pasajero actual. '
                               'Si rechazas, sigues con tu viaje.',
                               style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w500,
-                                  color: ExpressColors.text),
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF93370D)),
                             ),
                           ),
                         ]),
@@ -16936,12 +16276,12 @@ class _DriverRequestPopup extends StatelessWidget {
                         padding: const EdgeInsets.symmetric(
                             horizontal: 12, vertical: 8),
                         decoration: BoxDecoration(
-                          color: ExpressColors.tile,
-                          borderRadius: BorderRadius.circular(ExpressRadii.tile),
+                          color: const Color(0xFFE6F4EA),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(children: [
                           const Icon(Icons.card_giftcard_rounded,
-                              size: 18, color: ExpressColors.blue),
+                              size: 18, color: Color(0xFF1B6B3A)),
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
@@ -16949,8 +16289,8 @@ class _DriverRequestPopup extends StatelessWidget {
                                   _rideMoney(fare, ride['currency']) +
                                   ' en tu billetera.',
                               style: const TextStyle(
-                                color: ExpressColors.text,
-                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF14522C),
+                                fontWeight: FontWeight.w900,
                                 fontSize: 13,
                               ),
                             ),
@@ -16967,7 +16307,7 @@ class _DriverRequestPopup extends StatelessWidget {
                             _rideMoney(couponDiscount, ride['currency']) +
                             ' lo acredita Express a tu billetera',
                         style: TextStyle(
-                          color: ExpressColors.textSoft,
+                          color: _riderMuted(context),
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
                         ),
@@ -16981,8 +16321,9 @@ class _DriverRequestPopup extends StatelessWidget {
                         vertical: 8,
                       ),
                       decoration: BoxDecoration(
-                        color: ExpressColors.tile,
-                        borderRadius: BorderRadius.circular(ExpressRadii.tile),
+                        color: soft,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: _riderBorder(context)),
                       ),
                       child: Column(
                         children: [
@@ -17034,14 +16375,10 @@ class _DriverRequestPopup extends StatelessWidget {
                       fare: fare,
                       steps: steps,
                       currency: ride['currency'],
-                      showCounter: !fixedCoupon && !couponFree && !sequentialFixed && !marketplaceOrder,
-                      counterEnabled: !marketplaceOrder,
-                      fixedMode: fixedCoupon || couponFree || sequentialFixed || marketplaceOrder,
-                      fixedNote: marketplaceOrder
-                          ? sequentialFixed
-                              ? 'Precio fijo: no se negocia. Si no respondes a tiempo, pasa al siguiente repartidor.'
-                              : 'Precio fijo del pedido: no se negocia.'
-                          : null,
+                      showCounter: !fixedCoupon && !couponFree && !sequentialFixed,
+                      counterEnabled: !(ride['_express_delivery'] == true &&
+                          ride['marketplace_order_id'] != null),
+                      fixedMode: fixedCoupon || couponFree || sequentialFixed,
                       scheduleLabel: _driverScheduledAt(ride) == null
                           ? null
                           : _driverScheduleLabel(_driverScheduledAt(ride)!),
@@ -17071,20 +16408,6 @@ const int _driverBiddingPopupSeconds = 30;
 /// turno; nunca se listan para volver a abrirlas.
 List<Map<String, dynamic>> _listableRides(List<Map<String, dynamic>> rides) =>
     rides.where((ride) => ride['dispatch_style'] != 'sequential').toList();
-/// Lo mismo para pedidos de restaurante a precio fijo uno a uno: solo llegan como
-/// ventana al repartidor de turno; nunca quedan en «Solicitudes».
-List<Map<String, dynamic>> _listableDeliveries(
-        List<Map<String, dynamic>> deliveries) =>
-    deliveries
-        .where((delivery) => delivery['dispatch_style'] != 'sequential')
-        .toList();
-/// Clave de «vista» de una entrega: en precio fijo uno a uno cada turno cuenta
-/// aparte (una vuelta nueva vuelve a abrir la ventana al mismo repartidor).
-String _deliveryViewKey(Map<String, dynamic> delivery) {
-  final id = delivery['id']?.toString() ?? '';
-  if (delivery['dispatch_style'] != 'sequential') return id;
-  return '$id@${delivery['fixed_attempt_expires_at'] ?? ''}';
-}
 
 /// Anillo con la cuenta atrás de una solicitud. En precio fijo es el turno del
 /// conductor (rojo); en ofertas es el tiempo que queda a la solicitud (ámbar,
@@ -17151,11 +16474,12 @@ class _RequestCountdownRingState extends State<_RequestCountdownRing> {
   @override
   Widget build(BuildContext context) {
     if (widget.deadline == null) return const SizedBox.shrink();
+    final dark = _riderHomeDark(context);
     final lastSeconds = _left <= (widget.shortWindow ? 5 : 30);
-    final color = lastSeconds && !widget.fixedTurn
-        ? ExpressColors.danger
-        : ExpressColors.blue;
-    const track = ExpressColors.control;
+    final color = widget.fixedTurn || lastSeconds
+        ? const Color(0xFFDC2626)
+        : (dark ? const Color(0xFFF0A43C) : const Color(0xFFB45309));
+    final track = dark ? const Color(0xFF2C3A4E) : const Color(0xFFE3E9F2);
     final long = _left > 3600;
     final label = long
         ? 'Abierta'
@@ -17181,9 +16505,9 @@ class _RequestCountdownRingState extends State<_RequestCountdownRing> {
           Text(
             label,
             style: TextStyle(
-              color: ExpressColors.text,
+              color: _riderText(context),
               fontSize: long || !(widget.fixedTurn || widget.shortWindow) ? 13 : 20,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w900,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),
@@ -17199,16 +16523,18 @@ class _RequestTag extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = _riderHomeDark(context);
+    final ink = dark ? const Color(0xFFF0A43C) : const Color(0xFFB45309);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: ExpressColors.control,
-        borderRadius: BorderRadius.circular(ExpressRadii.pill),
+        color: ink.withValues(alpha: .14),
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: ink.withValues(alpha: .45)),
       ),
       child: Text(
         label.toUpperCase(),
-        style: const TextStyle(
-            color: ExpressColors.text, fontSize: 13, fontWeight: FontWeight.w500),
+        style: TextStyle(color: ink, fontSize: 10, fontWeight: FontWeight.w900, letterSpacing: .6),
       ),
     );
   }
@@ -17222,8 +16548,18 @@ class _RequestPriceBox extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = _riderHomeDark(context);
+    final ink = fixed
+        ? (dark ? const Color(0xFF7CE3A1) : const Color(0xFF0B6B32))
+        : (dark ? const Color(0xFFF0A43C) : const Color(0xFFB45309));
     return Container(
       constraints: const BoxConstraints(minWidth: 92, maxWidth: 150),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      decoration: BoxDecoration(
+        color: ink.withValues(alpha: .13),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: ink.withValues(alpha: .5), width: 1.5),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisSize: MainAxisSize.min,
@@ -17231,18 +16567,11 @@ class _RequestPriceBox extends StatelessWidget {
           Text(label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  color: ExpressColors.textSoft,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500)),
+              style: TextStyle(color: ink, fontSize: 9.5, fontWeight: FontWeight.w900, letterSpacing: .6)),
           FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(amount,
-                style: const TextStyle(
-                    color: ExpressColors.text,
-                    fontSize: 28,
-                    height: 1.05,
-                    fontWeight: FontWeight.w700)),
+                style: TextStyle(color: ink, fontSize: 26, height: 1.05, fontWeight: FontWeight.w900)),
           ),
         ],
       ),
@@ -17257,28 +16586,24 @@ class _RequestTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = _riderHomeDark(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
       decoration: BoxDecoration(
-        color: ExpressColors.tile,
-        borderRadius: BorderRadius.circular(ExpressRadii.tile),
+        color: dark ? const Color(0xFF232323) : const Color(0xFFF5F7FA),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _riderBorder(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(label,
-              style: const TextStyle(
-                  color: ExpressColors.textSoft,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w500)),
+              style: TextStyle(color: _riderMuted(context), fontSize: 9.5, fontWeight: FontWeight.w900, letterSpacing: .6)),
           const SizedBox(height: 2),
           Text(value,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                  color: ExpressColors.text,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700)),
+              style: TextStyle(color: _riderText(context), fontSize: 15, fontWeight: FontWeight.w900)),
         ],
       ),
     );
@@ -17294,8 +16619,6 @@ class _RequestActions extends StatefulWidget {
   final bool showCounter;
   final bool counterEnabled;
   final bool fixedMode;
-  /// Texto bajo los botones en precio fijo (null = el de viajes).
-  final String? fixedNote;
   final String? scheduleLabel;
   final VoidCallback onAccept;
   final ValueChanged<num> onQuickOffer;
@@ -17308,7 +16631,6 @@ class _RequestActions extends StatefulWidget {
     required this.showCounter,
     required this.counterEnabled,
     required this.fixedMode,
-    this.fixedNote,
     this.scheduleLabel,
     required this.onAccept,
     required this.onQuickOffer,
@@ -17324,6 +16646,10 @@ class _RequestActionsState extends State<_RequestActions> {
 
   @override
   Widget build(BuildContext context) {
+    final dark = _riderHomeDark(context);
+    final amber = dark ? const Color(0xFFF0A43C) : const Color(0xFFB45309);
+    const green = Color(0xFF16A34A);
+    const red = Color(0xFFDC2626);
     final selected = _selected;
     final counter = selected != null;
     final target = counter ? widget.fare + widget.steps[selected] : widget.fare;
@@ -17331,8 +16657,8 @@ class _RequestActionsState extends State<_RequestActions> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.showCounter) ...[
-          const Text('PEDIR MÁS POR ESTE VIAJE',
-              style: TextStyle(color: ExpressColors.textSoft, fontSize: 13, fontWeight: FontWeight.w700)),
+          Text('PEDIR MÁS POR ESTE VIAJE',
+              style: TextStyle(color: _riderMuted(context), fontSize: 10.5, fontWeight: FontWeight.w900, letterSpacing: .6)),
           const SizedBox(height: 6),
           Row(
             children: [
@@ -17340,20 +16666,20 @@ class _RequestActionsState extends State<_RequestActions> {
                 if (i > 0) const SizedBox(width: 8),
                 Expanded(
                   child: SizedBox(
-                    height: 44,
-                    child: TextButton(
+                    height: 42,
+                    child: OutlinedButton(
                       onPressed: widget.counterEnabled
                           ? () => setState(() => _selected = selected == i ? null : i)
                           : null,
-                      style: TextButton.styleFrom(
+                      style: OutlinedButton.styleFrom(
                         visualDensity: VisualDensity.compact,
-                        foregroundColor: selected == i ? Colors.white : ExpressColors.text,
-                        backgroundColor: selected == i ? ExpressColors.blue : ExpressColors.control,
-                        disabledForegroundColor: ExpressColors.textSoft,
-                        shape: const StadiumBorder(),
+                        foregroundColor: selected == i ? amber : _riderText(context),
+                        backgroundColor: selected == i ? amber.withValues(alpha: .14) : null,
+                        side: BorderSide(color: selected == i ? amber : _riderBorder(context), width: 1.5),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                       child: Text('+ ' + _rideMoney(widget.steps[i], widget.currency),
-                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                          style: const TextStyle(fontWeight: FontWeight.w900)),
                     ),
                   ),
                 ),
@@ -17362,55 +16688,63 @@ class _RequestActionsState extends State<_RequestActions> {
           ),
           const SizedBox(height: 10),
         ],
-        SizedBox(
-          height: 52,
-          child: FilledButton(
-            onPressed: counter ? () => widget.onQuickOffer(target) : widget.onAccept,
-            style: FilledButton.styleFrom(
-              backgroundColor: ExpressColors.blue,
-              foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(ExpressRadii.button)),
-            ),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              child: Text(
-                (counter ? 'CONTRAOFERTAR · ' : 'ACEPTAR · ') +
-                    _rideMoney(target, widget.currency) +
-                    (widget.scheduleLabel != null && !counter
-                        ? ' · ${widget.scheduleLabel}'
-                        : ''),
-                maxLines: 1,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+        Row(
+          children: [
+            SizedBox(
+              width: 56,
+              height: 56,
+              child: Tooltip(
+                message: widget.fixedMode ? 'Rechazar' : 'Ignorar oferta',
+                child: OutlinedButton(
+                  onPressed: widget.onClose,
+                  style: OutlinedButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    foregroundColor: red,
+                    backgroundColor: red.withValues(alpha: .1),
+                    side: BorderSide(color: red.withValues(alpha: .5), width: 1.5),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  child: const Icon(Icons.close_rounded, size: 26),
+                ),
               ),
             ),
-          ),
-        ),
-        const SizedBox(height: 8),
-        SizedBox(
-          height: 52,
-          child: FilledButton(
-            onPressed: widget.onClose,
-            style: FilledButton.styleFrom(
-              backgroundColor: ExpressColors.control,
-              foregroundColor: ExpressColors.text,
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(ExpressRadii.button)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: SizedBox(
+                height: 56,
+                child: FilledButton(
+                  onPressed: counter ? () => widget.onQuickOffer(target) : widget.onAccept,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: counter ? amber : green,
+                    foregroundColor: Colors.white,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      (counter ? 'CONTRAOFERTAR · ' : 'ACEPTAR · ') +
+                          _rideMoney(target, widget.currency) +
+                          (widget.scheduleLabel != null && !counter
+                              ? ' · ${widget.scheduleLabel}'
+                              : ''),
+                      maxLines: 1,
+                      style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900, letterSpacing: .3),
+                    ),
+                  ),
+                ),
+              ),
             ),
-            child: const Text('Rechazar',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-          ),
+          ],
         ),
         const SizedBox(height: 6),
         Text(
           widget.fixedMode
-              ? widget.fixedNote ??
-                  'Precio fijo: no se negocia. Si no respondes a tiempo, pasa al siguiente conductor.'
+              ? 'Precio fijo: no se negocia. Si no respondes a tiempo, pasa al siguiente conductor.'
               : counter
                   ? 'Le enviaremos tu contraoferta al pasajero. Puede aceptarla o no.'
                   : 'Acepta el precio del pasajero o pide más con un monto.',
           textAlign: TextAlign.center,
-          style: const TextStyle(color: ExpressColors.textSoft, fontSize: 13),
+          style: TextStyle(color: _riderMuted(context), fontSize: 11),
         ),
       ],
     );
@@ -17435,7 +16769,7 @@ class _DriverBottomPanel extends StatelessWidget {
   final ValueChanged<Map<String, dynamic>> onAdvanceDelivery;
   final int Function(Map<String, dynamic>)? restaurantStepOf;
   final void Function(Map<String, dynamic>, String)? onRestaurantStep;
-  final Future<bool> Function(Map<String, dynamic>)? onRestaurantPickedUp;
+  final Future<void> Function(Map<String, dynamic>)? onRestaurantPickedUp;
   final Future<void> Function(Map<String, dynamic>)? onRestaurantDelivered;
   final ValueChanged<Map<String, dynamic>> onCancelTrip;
   final ValueChanged<Map<String, dynamic>> onCancelDelivery;
@@ -17496,10 +16830,7 @@ class _DriverBottomPanel extends StatelessWidget {
           ),
           const SizedBox(height: 8),
         ],
-        // Con un viaje o pedido en curso no se muestra la calificación pendiente.
-        if (data.pendingRating != null &&
-            data.activeTrip == null &&
-            data.activeDelivery == null) ...[
+        if (data.pendingRating != null) ...[
           _PendingRatingCard(
             pending: data.pendingRating!,
             onTap: () => onRatePending(data.pendingRating!),
@@ -17580,16 +16911,14 @@ class _DriverBottomPanel extends StatelessWidget {
             onRestaurantStep != null &&
             onRestaurantPickedUp != null &&
             onRestaurantDelivered != null)
-          _DriverOrderTripCard(
+          _RestaurantActiveSheet(
             key: ValueKey('restaurant-sheet-${data.activeDelivery!['id']}-'
                 '${restaurantStepOf!(data.activeDelivery!)}'),
             service: data.service,
             delivery: data.activeDelivery!,
             customer: data.counterpart,
             step: restaurantStepOf!(data.activeDelivery!),
-            navigating: navigating,
-            navSummary: navSummary,
-            onExitNavigation: onExitNavigation,
+            current: current,
             onWaze: () => onDeliveryTracking(data.activeDelivery!),
             onChat: () => Navigator.push(
               context,
@@ -17612,7 +16941,7 @@ class _DriverBottomPanel extends StatelessWidget {
                 : null,
           )
         else if (data.activeDelivery != null) ...[
-          ExpressActiveCard(
+          _ActiveCard(
             icon: Icons.local_shipping_rounded,
             title: data.counterpart?['full_name']?.toString().trim().isNotEmpty == true
                 ? data.counterpart!['full_name'].toString()
@@ -17682,7 +17011,7 @@ class _DriverBottomPanel extends StatelessWidget {
                 width: 42,
                 height: 42,
                 decoration: BoxDecoration(
-                  color: ExpressColors.tile,
+                  color: const Color(0xFFEAF2FF),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(
@@ -17699,7 +17028,7 @@ class _DriverBottomPanel extends StatelessWidget {
                       'Estás fuera de línea',
                       style: TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                     SizedBox(height: 2),
@@ -17741,11 +17070,11 @@ class _DriverBottomPanel extends StatelessWidget {
           ),
         ] else ...[
           _DriverRequestsButton(
-            count: _listableRides(data.rides).length + _listableDeliveries(data.deliveries).length,
+            count: _listableRides(data.rides).length + data.deliveries.length,
             onTap: onRequests,
           ),
           const SizedBox(height: 10),
-          if (_listableRides(data.rides).isEmpty && _listableDeliveries(data.deliveries).isEmpty)
+          if (_listableRides(data.rides).isEmpty && data.deliveries.isEmpty)
             const _NoticeCard(
               icon: Icons.radar_rounded,
               title: 'Esperando solicitudes…',
@@ -17762,7 +17091,7 @@ class _DriverBottomPanel extends StatelessWidget {
           else
             _NoticeCard(
               icon: Icons.local_shipping_outlined,
-              title: _listableDeliveries(data.deliveries).any(
+              title: data.deliveries.any(
                       (delivery) => delivery['marketplace_order_id'] != null)
                   ? 'Pedido de restaurante disponible'
                   : 'Envío disponible',
@@ -17797,7 +17126,7 @@ class _DriverRequestsButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = _riderHomeDark(context);
-    final surface = dark ? ExpressColors.text : Colors.white;
+    final surface = dark ? const Color(0xFF1E1E1E) : Colors.white;
     final border = _riderBorder(context);
     final textColor = _riderText(context);
     final muted = _riderMuted(context);
@@ -17823,8 +17152,8 @@ class _DriverRequestsButton extends StatelessWidget {
                 height: 44,
                 decoration: BoxDecoration(
                   color: dark
-                      ? ExpressColors.text
-                      : ExpressColors.tile,
+                      ? const Color(0xFF17315E)
+                      : const Color(0xFFEAF2FF),
                   borderRadius: BorderRadius.circular(14),
                 ),
                 child: const Icon(
@@ -17842,7 +17171,7 @@ class _DriverRequestsButton extends StatelessWidget {
                       style: TextStyle(
                         color: textColor,
                         fontSize: 17,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -17866,8 +17195,8 @@ class _DriverRequestsButton extends StatelessWidget {
                   color: count > 0
                       ? expressBlue
                       : dark
-                          ? ExpressColors.text
-                          : ExpressColors.tile,
+                          ? const Color(0xFF2A2A2A)
+                          : const Color(0xFFF2F4F7),
                   borderRadius: BorderRadius.circular(99),
                 ),
                 child: Text(
@@ -17875,7 +17204,7 @@ class _DriverRequestsButton extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: count > 0 ? Colors.white : muted,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
               ),
@@ -17899,6 +17228,7 @@ class _RouteSummary extends StatelessWidget {
   final String currencyCode;
   final bool routing;
   final bool quoting;
+  final bool showFare;
   final bool fareReady;
 
   const _RouteSummary({
@@ -17908,6 +17238,7 @@ class _RouteSummary extends StatelessWidget {
     required this.currencyCode,
     required this.routing,
     required this.quoting,
+    this.showFare = true,
     this.fareReady = true,
   });
 
@@ -17917,13 +17248,13 @@ class _RouteSummary extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
       decoration: BoxDecoration(
         color: _riderHomeDark(context)
-            ? ExpressColors.text
-            : ExpressColors.tile,
+            ? const Color(0xFF15233D)
+            : const Color(0xFFEAF2FF),
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: _riderHomeDark(context)
-              ? ExpressColors.blue
-              : ExpressColors.tile,
+              ? const Color(0xFF284A7F)
+              : const Color(0xFFCFE0FF),
         ),
       ),
       child: Row(
@@ -17943,14 +17274,15 @@ class _RouteSummary extends StatelessWidget {
                   icon: Icons.schedule_rounded,
                   text: durationMinutes.toString() + ' min',
                 ),
-                _RouteMetric(
-                  icon: Icons.payments_outlined,
-                  text: quoting
-                      ? 'Calculando tarifa…'
-                      : fareReady
-                          ? 'Sugerido ' + _rideMoney(fare, currencyCode)
-                          : 'Tarifa pendiente',
-                ),
+                if (showFare)
+                  _RouteMetric(
+                    icon: Icons.payments_outlined,
+                    text: quoting
+                        ? 'Calculando tarifa…'
+                        : fareReady
+                            ? 'Sugerido ' + _rideMoney(fare, currencyCode)
+                            : 'Tarifa pendiente',
+                  ),
               ],
             ),
           ),
@@ -17989,7 +17321,7 @@ class _RouteMetric extends StatelessWidget {
           style: TextStyle(
             color: _riderText(context),
             fontSize: 11,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
           ),
         ),
       ],
@@ -18017,17 +17349,17 @@ class _PendingRatingCard extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
         decoration: BoxDecoration(
-          color: ExpressColors.tile,
+          color: const Color(0xFFFFF8E6),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: ExpressColors.blue),
+          border: Border.all(color: const Color(0xFFFFE2A8)),
         ),
         child: Row(
           children: [
             const CircleAvatar(
-              backgroundColor: ExpressColors.tile,
+              backgroundColor: Color(0xFFFFEBC2),
               child: Icon(
                 Icons.star_rounded,
-                color: ExpressColors.blue,
+                color: Color(0xFFD98A00),
               ),
             ),
             const SizedBox(width: 11),
@@ -18039,7 +17371,7 @@ class _PendingRatingCard extends StatelessWidget {
                     'Califica al ${kind == 'delivery' ? 'repartidor' : counterpartLabel}',
                     style: const TextStyle(
                       color: expressDark,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
                   const SizedBox(height: 2),
@@ -18092,12 +17424,12 @@ class _PanelShell extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: darkSurface ? ExpressColors.text : Colors.white,
+        color: darkSurface ? const Color(0xFF121212) : Colors.white,
         borderRadius:
             const BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: const [
           BoxShadow(
-            color: ExpressOverlay.blackA1F,
+            color: Color(0x22000000),
             blurRadius: 24,
             offset: Offset(0, -5),
           ),
@@ -18113,8 +17445,8 @@ class _PanelShell extends StatelessWidget {
                   height: 4,
                   decoration: BoxDecoration(
                     color: darkSurface
-                        ? ExpressColors.text
-                        : ExpressColors.border,
+                        ? const Color(0xFF3A3A3A)
+                        : const Color(0xFFD0D5DD),
                     borderRadius: BorderRadius.circular(99),
                   ),
                 ),
@@ -18166,7 +17498,7 @@ class _RiderSectionTitle extends StatelessWidget {
       text,
       style: TextStyle(
         fontSize: 14,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w900,
         color: _riderText(context),
       ),
     );
@@ -18202,8 +17534,8 @@ class _HomeDestinationSearch extends StatelessWidget {
               height: 44,
               decoration: BoxDecoration(
                 color: _riderHomeDark(context)
-                    ? ExpressColors.text
-                    : ExpressColors.tile,
+                    ? const Color(0xFF262626)
+                    : const Color(0xFFF2F4F7),
                 borderRadius: BorderRadius.circular(11),
               ),
               child: Icon(
@@ -18217,11 +17549,11 @@ class _HomeDestinationSearch extends StatelessWidget {
               child: Text(
                 serviceType == 'ride'
                     ? '¿A dónde quieres ir?'
-                    : '¿Dónde te lo entregamos?',
+                    : '¿Dónde entregamos?',
                 style: TextStyle(
                   color: _riderMuted(context),
                   fontSize: 16,
-                  fontWeight: FontWeight.w500,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
             ),
@@ -18300,7 +17632,7 @@ class _HomeFoldHandle extends StatelessWidget {
               width: 36,
               height: 4,
               decoration: BoxDecoration(
-                color: dark ? ExpressColors.text : ExpressColors.border,
+                color: dark ? const Color(0xFF444444) : const Color(0xFFD0D5DD),
                 borderRadius: BorderRadius.circular(99),
               ),
             ),
@@ -18342,14 +17674,14 @@ class _HomeFoldHandle extends StatelessWidget {
 }
 
 class _LoyaltyHomeBar extends StatefulWidget {
-  const _LoyaltyHomeBar();
+  /// `floating`: va sobre el mapa, con fondo translúcido en vez de tarjeta sólida.
+  final bool floating;
+  const _LoyaltyHomeBar({this.floating = false});
 
   @override
   State<_LoyaltyHomeBar> createState() => _LoyaltyHomeBarState();
 }
 
-/// Tarjeta del Inicio de Viajes: «Te faltan N viajes para tu viaje gratis».
-/// Se oculta sola si no hay promoción de fidelidad activa o no se puede leer.
 class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
   Map<String, dynamic>? item;
 
@@ -18381,553 +17713,95 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
     final remaining = (row['remaining'] as num?)?.toInt() ?? threshold;
     final available = row['coupon_available'] == true;
     final value = threshold <= 0 ? 0.0 : (done / threshold).clamp(0.0, 1.0);
-    final dark = _riderHomeDark(context);
-    final accent = dark ? ExpressDarkColors.blue : ExpressColors.blue;
+    final accent = available ? const Color(0xFF12B76A) : expressBlue;
     final title = available
-        ? 'Tu viaje gratis está listo'
+        ? '¡Tienes un viaje gratis!'
         : 'Te faltan $remaining ${remaining == 1 ? 'viaje' : 'viajes'} para tu viaje gratis';
-    return Material(
-      color: dark ? ExpressDarkColors.blueTint : ExpressColors.blueTint,
-      borderRadius: BorderRadius.circular(16),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(builder: (_) => const BenefitsPage()),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(Icons.card_giftcard_rounded, color: accent, size: 28),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: TextStyle(
-                        color: accent,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        height: 1.2,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(99),
-                      child: LinearProgressIndicator(
-                        value: available ? 1.0 : value,
-                        minHeight: 6,
-                        backgroundColor: dark
-                            ? ExpressDarkColors.control
-                            : ExpressColors.surface,
-                        valueColor: AlwaysStoppedAnimation<Color>(accent),
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '$done de $threshold viajes',
-                      style: TextStyle(
-                        color: dark
-                            ? ExpressDarkColors.textSoft
-                            : ExpressColors.textSoft,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    if (available) ...[
-                      const SizedBox(height: 6),
-                      Text(
-                        'Úsalo en tu próximo viaje ›',
-                        style: TextStyle(
-                          color: accent,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Nuevo Inicio de Viajes (pasajero, sin destino): cabecera azul con buscador,
-/// lugares guardados, tarjeta de mapa, fidelidad y anuncio. Se desplaza y tapa
-/// por completo el mapa (que sigue montado debajo).
-class _RideHomeView extends StatelessWidget {
-  final _PassengerStateData data;
-  final String? zoneId;
-  final LatLng? position;
-  final String? address;
-  final Widget? accountAction;
-  final bool showSchedule;
-  final DateTime? scheduledFor;
-  final VoidCallback onClearSchedule;
-  final ValueChanged<Map<String, dynamic>> onRatePending;
-  final VoidCallback onAddress;
-  final VoidCallback onDestination;
-  final VoidCallback onSchedule;
-  final ValueChanged<Map<String, dynamic>> onSaved;
-  final VoidCallback onSavedPlaces;
-
-  const _RideHomeView({
-    required this.data,
-    required this.zoneId,
-    required this.position,
-    required this.address,
-    required this.accountAction,
-    required this.showSchedule,
-    required this.scheduledFor,
-    required this.onClearSchedule,
-    required this.onRatePending,
-    required this.onAddress,
-    required this.onDestination,
-    required this.onSchedule,
-    required this.onSaved,
-    required this.onSavedPlaces,
-  });
-
-  Map<String, dynamic>? _saved(String label) {
-    for (final row in data.saved) {
-      if (row['label']?.toString().trim().toLowerCase() == label) return row;
-    }
-    return null;
-  }
-
-  @override
-  Widget build(BuildContext context) {
+    final subtitle = available
+        ? 'Úsalo en tu próximo viaje con el icono del cupón'
+        : 'Llevas $done de $threshold viajes pagados';
+    final floating = widget.floating;
     final dark = _riderHomeDark(context);
-    final text = dark ? ExpressDarkColors.text : ExpressColors.text;
-    final home = _saved('casa');
-    final work = _saved('trabajo');
-    final media = MediaQuery.of(context);
-    final addressText = (address == null || address!.trim().isEmpty)
-        ? 'Tu ubicación'
-        : address!.trim();
-    return Positioned.fill(
-      key: const ValueKey('ride-home-view'),
-      child: ColoredBox(
-        color: dark ? ExpressDarkColors.bg : ExpressColors.surface,
-        child: SingleChildScrollView(
-          primary: false,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Container(
-                padding: EdgeInsets.fromLTRB(16, media.padding.top + 16, 16, 16),
-                decoration: const BoxDecoration(
-                  color: ExpressColors.blue,
-                  borderRadius: BorderRadius.vertical(
-                    bottom: Radius.circular(20),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            onTap: onAddress,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  'Hola',
-                                  style: TextStyle(
-                                    color: Colors.white.withValues(alpha: .8),
-                                    fontSize: 13,
-                                  ),
-                                ),
-                                Row(
-                                  children: [
-                                    Flexible(
-                                      child: Text(
-                                        addressText,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          color: Colors.white,
-                                          fontSize: 16,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                      ),
-                                    ),
-                                    const Icon(
-                                      Icons.keyboard_arrow_down_rounded,
-                                      color: Colors.white,
-                                      size: 20,
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        if (accountAction != null) ...[
-                          const SizedBox(width: 12),
-                          accountAction!,
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: InkWell(
-                            key: const ValueKey('ride-home-search'),
-                            onTap: onDestination,
-                            borderRadius: BorderRadius.circular(16),
-                            child: Container(
-                              height: 56,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
-                              ),
-                              decoration: BoxDecoration(
-                                color: ExpressColors.surface,
-                                borderRadius: BorderRadius.circular(16),
-                              ),
-                              child: const Row(
-                                children: [
-                                  Icon(
-                                    Icons.search_rounded,
-                                    color: ExpressColors.blue,
-                                  ),
-                                  SizedBox(width: 12),
-                                  Expanded(
-                                    child: Text(
-                                      '¿A dónde vamos?',
-                                      style: TextStyle(
-                                        color: ExpressColors.textSoft,
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        if (showSchedule) ...[
-                          const SizedBox(width: 8),
-                          Tooltip(
-                            message: 'Programar',
-                            child: Material(
-                              color: ExpressColors.blueTint,
-                              borderRadius: BorderRadius.circular(12),
-                              child: InkWell(
-                                key: const ValueKey('ride-home-schedule'),
-                                borderRadius: BorderRadius.circular(12),
-                                onTap: onSchedule,
-                                child: const SizedBox(
-                                  width: 44,
-                                  height: 44,
-                                  child: Icon(
-                                    Icons.schedule_rounded,
-                                    color: ExpressColors.blue,
-                                    size: 22,
-                                    semanticLabel: 'Programar',
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    if (scheduledFor != null) ...[
-                      const SizedBox(height: 12),
-                      Align(
-                        alignment: Alignment.centerLeft,
-                        child: Container(
-                          key: const ValueKey('ride-home-scheduled-chip'),
-                          padding: const EdgeInsets.fromLTRB(12, 0, 4, 0),
-                          decoration: BoxDecoration(
-                            color: ExpressColors.blueTint,
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'Programado · ${_formatSchedule(scheduledFor!)}',
-                                style: const TextStyle(
-                                  color: ExpressColors.blue,
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              IconButton(
-                                tooltip: 'Quitar programación',
-                                onPressed: onClearSchedule,
-                                icon: const Icon(
-                                  Icons.close_rounded,
-                                  size: 18,
-                                  color: ExpressColors.blue,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  16,
-                  16,
-                  16,
-                  24 + media.padding.bottom,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    if (data.pendingRating != null &&
-                        data.activeTrip == null &&
-                        data.activeDelivery == null &&
-                        data.openRide == null) ...[
-                      _PendingRatingCard(
-                        pending: data.pendingRating!,
-                        onTap: () => onRatePending(data.pendingRating!),
-                        counterpartLabel: 'conductor',
-                      ),
-                      const SizedBox(height: 10),
-                      PassengerAdSlot(
-                        service: data.service,
-                        zoneId: zoneId,
-                        placement: 'taxi_complete',
-                      ),
-                      const SizedBox(height: 10),
-                    ],
-                    PassengerAdSlot(
-                      service: data.service,
-                      zoneId: zoneId,
-                      placement: 'taxi_home_top',
-                      compact: true,
-                    ),
-                    RainNoticeBanner(
-                      position: position,
-                      margin: const EdgeInsets.only(bottom: 16),
-                    ),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Lugares guardados',
-                            style: TextStyle(
-                              color: text,
-                              fontSize: 18,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: onSavedPlaces,
-                          child: const Text('Ver todos'),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _RideHomePlaceCard(
-                            icon: Icons.home_outlined,
-                            title: home == null ? 'Agregar casa' : 'Casa',
-                            address: home?['address']?.toString(),
-                            onTap: home == null
-                                ? onSavedPlaces
-                                : () => onSaved(home),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _RideHomePlaceCard(
-                            icon: Icons.work_outline_rounded,
-                            title: work == null ? 'Agregar trabajo' : 'Trabajo',
-                            address: work?['address']?.toString(),
-                            onTap: work == null
-                                ? onSavedPlaces
-                                : () => onSaved(work),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    _RideHomeMapCard(
-                      drivers: data.nearbyDrivers.length,
-                      onTap: onDestination,
-                    ),
-                    const SizedBox(height: 16),
-                    const _LoyaltyHomeBar(),
-                    PassengerAdSlot(
-                      service: data.service,
-                      zoneId: zoneId,
-                      placement: 'map_home',
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+    final bar = InkWell(
+      borderRadius: BorderRadius.circular(18),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute(builder: (_) => const BenefitsPage()),
       ),
-    );
-  }
-}
-
-class _RideHomePlaceCard extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String? address;
-  final VoidCallback onTap;
-
-  const _RideHomePlaceCard({
-    required this.icon,
-    required this.title,
-    required this.address,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = _riderHomeDark(context);
-    final empty = address == null || address!.trim().isEmpty;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
       child: Container(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
         decoration: BoxDecoration(
-          color: dark ? ExpressDarkColors.card : ExpressColors.surface,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: dark ? ExpressDarkColors.control : ExpressColors.border,
-          ),
+          color: floating
+              ? (dark ? const Color(0x66000000) : const Color(0x59FFFFFF))
+              : accent.withValues(alpha: .08),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: accent.withValues(alpha: floating ? .5 : .35)),
         ),
         child: Row(
           children: [
             Container(
-              width: 36,
-              height: 36,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
-                color: dark ? ExpressDarkColors.blueTint : ExpressColors.blueTint,
+                color: accent.withValues(alpha: .16),
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                icon,
-                size: 20,
-                color: dark ? ExpressDarkColors.blue : ExpressColors.blue,
+                available ? Icons.card_giftcard_rounded : Icons.stars_rounded,
+                color: accent,
+                size: 22,
               ),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 11),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
                     title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: _riderText(context),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w900,
+                      height: 1.15,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(99),
+                    child: LinearProgressIndicator(
+                      value: available ? 1.0 : value,
+                      minHeight: 6,
+                      backgroundColor: _riderBorder(context),
+                      valueColor: AlwaysStoppedAnimation<Color>(accent),
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    subtitle,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: dark ? ExpressDarkColors.text : ExpressColors.text,
-                      fontSize: 14,
+                      color: _riderMuted(context),
+                      fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                     ),
                   ),
-                  if (!empty)
-                    Text(
-                      address!,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: dark
-                            ? ExpressDarkColors.textSoft
-                            : ExpressColors.textSoft,
-                        fontSize: 12,
-                      ),
-                    ),
                 ],
               ),
             ),
+            Icon(Icons.chevron_right_rounded, color: _riderMuted(context)),
           ],
         ),
       ),
     );
-  }
-}
-
-/// Recorte estático de mapa (no es un segundo mapa vivo) con los conductores
-/// cercanos reales. Tocarlo abre el buscador de destino.
-class _RideHomeMapCard extends StatelessWidget {
-  final int drivers;
-  final VoidCallback onTap;
-
-  const _RideHomeMapCard({required this.drivers, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Buscar destino',
-      excludeSemantics: true,
-      onTap: onTap,
-      child: InkWell(
-        key: const ValueKey('ride-home-map-card'),
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: SizedBox(
-            height: 160,
-            child: Stack(
-              children: [
-                const Positioned.fill(child: ExpressMapBackdrop(route: false)),
-                const Center(
-                  child: Icon(
-                    Icons.my_location_rounded,
-                    color: ExpressColors.blue,
-                    size: 28,
-                  ),
-                ),
-                if (drivers > 0)
-                  Positioned(
-                    top: 12,
-                    left: 12,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 6,
-                      ),
-                      decoration: BoxDecoration(
-                        color: ExpressColors.surface,
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                      child: Text(
-                        drivers == 1 ? '1 conductor cerca' : '$drivers conductores cerca',
-                        style: const TextStyle(
-                          color: ExpressColors.text,
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
+    if (!floating) return bar;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: BackdropFilter(
+        filter: dui.ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: Material(type: MaterialType.transparency, child: bar),
       ),
     );
   }
@@ -19015,8 +17889,8 @@ class _SavedPlaceTile extends StatelessWidget {
               height: 36,
               decoration: BoxDecoration(
                 color: _riderHomeDark(context)
-                    ? ExpressColors.text
-                    : ExpressColors.tile,
+                    ? const Color(0xFF262626)
+                    : const Color(0xFFF2F4F7),
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(icon, color: _riderText(context), size: 18),
@@ -19030,7 +17904,7 @@ class _SavedPlaceTile extends StatelessWidget {
                     title,
                     style: TextStyle(
                       color: _riderText(context),
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w900,
                       fontSize: 13,
                     ),
                   ),
@@ -19047,6 +17921,134 @@ class _SavedPlaceTile extends StatelessWidget {
                 ],
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CompactRoutePoints extends StatelessWidget {
+  final PickedLocation? pickup;
+  final bool pickupFromGps;
+  final String? pickupGpsAddress;
+  final PickedLocation destination;
+  final VoidCallback onPickup;
+  final VoidCallback onDestination;
+
+  const _CompactRoutePoints({
+    required this.pickup,
+    this.pickupFromGps = false,
+    this.pickupGpsAddress,
+    required this.destination,
+    required this.onPickup,
+    required this.onDestination,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        _AddressTile(
+          icon: Icons.trip_origin_rounded,
+          text: pickupFromGps &&
+                  (pickupGpsAddress?.isNotEmpty ?? false)
+              ? pickupGpsAddress!
+              : pickup?.label ?? 'Elegir punto de partida',
+          badge: pickupFromGps && (pickupGpsAddress?.isNotEmpty ?? false)
+              ? 'Tomado de tu ubicación actual'
+              : null,
+          onTap: onPickup,
+        ),
+        const SizedBox(height: 8),
+        _AddressTile(
+          icon: Icons.location_on_rounded,
+          text: destination.label,
+          onTap: onDestination,
+        ),
+      ],
+    );
+  }
+}
+
+class _AddressTile extends StatelessWidget {
+  final IconData icon;
+  final String text;
+  final String? badge;
+  final VoidCallback onTap;
+  final bool prominent = false;
+
+  const _AddressTile({
+    required this.icon,
+    required this.text,
+    this.badge,
+    required this.onTap,
+
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
+        decoration: BoxDecoration(
+          color: prominent
+              ? (_riderHomeDark(context)
+                  ? const Color(0xFF262626)
+                  : const Color(0xFFF2F4F7))
+              : _riderSoftSurface(context),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: _riderBorder(context)),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: expressBlue),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (badge != null)
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 3),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF22A06B).withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color:
+                              const Color(0xFF22A06B).withValues(alpha: 0.5),
+                        ),
+                      ),
+                      child: Text(
+                        badge!,
+                        style: const TextStyle(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w800,
+                          color: Color(0xFF22A06B),
+                        ),
+                      ),
+                    ),
+                  Text(
+                    text,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight:
+                          prominent ? FontWeight.w900 : FontWeight.w700,
+                      color: prominent
+                          ? _riderText(context)
+                          : _riderMuted(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded),
           ],
         ),
       ),
@@ -19109,13 +18111,13 @@ class _ParcelCollapsedFieldsState extends State<_ParcelCollapsedFields> {
           child: Row(children: [
             Icon(ready ? Icons.check_circle_rounded :
                 Icons.circle_outlined, size: 17,
-                color: ready ? ExpressColors.ok : expressBlue),
+                color: ready ? const Color(0xFF17975A) : expressBlue),
             const SizedBox(width: 8),
             Expanded(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: TextStyle(color: _riderText(context),
-                  fontWeight: FontWeight.w700, fontSize: 13)),
+                  fontWeight: FontWeight.w800, fontSize: 13)),
                 if (open != which) Text(summary,
                   maxLines: 1, overflow: TextOverflow.ellipsis,
                   style: TextStyle(color: _riderMuted(context), fontSize: 11)),
@@ -19144,7 +18146,7 @@ class _ParcelCollapsedFieldsState extends State<_ParcelCollapsedFields> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Datos del paquete', style: TextStyle(
-            color: _riderText(context), fontWeight: FontWeight.w700)),
+            color: _riderText(context), fontWeight: FontWeight.w900)),
           header(0, 'Remitente',
             fromReady ? widget.fromName.text.trim() :
               'Completar contacto de recogida', fromReady),
@@ -19230,10 +18232,10 @@ class _ParcelDetailsSecondPanel extends StatelessWidget {
     final dark = _riderHomeDark(context);
     return Container(
       decoration: BoxDecoration(
-        color: dark ? ExpressColors.text : Colors.white,
+        color: dark ? const Color(0xFF121212) : Colors.white,
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         boxShadow: const [BoxShadow(
-          color: ExpressOverlay.blackA1F, blurRadius: 28,
+          color: Color(0x26000000), blurRadius: 28,
           offset: Offset(0, -6))],
       ),
       child: SafeArea(
@@ -19258,7 +18260,7 @@ class _ParcelDetailsSecondPanel extends StatelessWidget {
                   tooltip: 'Volver al precio'),
                 Expanded(child: Text('Detalles de la solicitud',
                   style: TextStyle(color: _riderText(context),
-                    fontSize: 19, fontWeight: FontWeight.w700))),
+                    fontSize: 19, fontWeight: FontWeight.w900))),
               ]),
             ),
             Padding(
@@ -19280,8 +18282,8 @@ class _ParcelDetailsSecondPanel extends StatelessWidget {
               padding: EdgeInsets.fromLTRB(
                 18, 10, 18, 10 + MediaQuery.viewPaddingOf(context).bottom),
               decoration: BoxDecoration(
-                color: dark ? ExpressColors.text
-                    : ExpressColors.tile,
+                color: dark ? const Color(0xFF151515)
+                    : const Color(0xFFFDFDFD),
                 border: Border(top: BorderSide(
                   color: _riderBorder(context)))),
               child: SizedBox(
@@ -19300,7 +18302,7 @@ class _ParcelDetailsSecondPanel extends StatelessWidget {
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18)),
                     textStyle: const TextStyle(fontSize: 16,
-                      fontWeight: FontWeight.w700))),
+                      fontWeight: FontWeight.w900))),
               ),
             ),
           ],
@@ -19363,10 +18365,6 @@ class _RideServiceChooserPanel extends StatelessWidget {
   final List<Map<String, dynamic>> availableCoupons;
   final ValueChanged<String>? onAddCoupon;
   final VoidCallback onCreate;
-  // Ajuste fino opcional del punto de recogida («Punto de encuentro · Cambiar»).
-  final VoidCallback? onAdjustPickup;
-  // Salto de la tarifa que devuelve el servidor, para la oferta escrita en línea.
-  final double fareIncrement;
 
   const _RideServiceChooserPanel({
     this.service,
@@ -19420,8 +18418,6 @@ class _RideServiceChooserPanel extends StatelessWidget {
     this.availableCoupons = const [],
     this.onAddCoupon,
     required this.onCreate,
-    this.onAdjustPickup,
-    this.fareIncrement = 0,
   });
 
   Map<String, dynamic> get selectedService {
@@ -19478,8 +18474,8 @@ class _RideServiceChooserPanel extends StatelessWidget {
 
   Widget _buildChooser(BuildContext context, {VoidCallback? onDetails}) {
     final dark = _riderHomeDark(context);
-    final surface = dark ? ExpressColors.text : Colors.white;
-    final footer = dark ? ExpressColors.text : ExpressColors.tile;
+    final surface = dark ? const Color(0xFF121212) : Colors.white;
+    final footer = dark ? const Color(0xFF151515) : const Color(0xFFFDFDFD);
 
     if (services.isEmpty && !(serviceType == 'delivery' && parcelAvailable)) {
       return Container(
@@ -19488,7 +18484,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
           borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
           boxShadow: const [
             BoxShadow(
-              color: ExpressOverlay.blackA1F,
+              color: Color(0x26000000),
               blurRadius: 28,
               offset: Offset(0, -6),
             ),
@@ -19506,18 +18502,18 @@ class _RideServiceChooserPanel extends StatelessWidget {
                   height: 4,
                   decoration: BoxDecoration(
                     color: dark
-                        ? ExpressColors.text
-                        : ExpressColors.border,
+                        ? const Color(0xFF444444)
+                        : const Color(0xFFD0D5DD),
                     borderRadius: BorderRadius.circular(99),
                   ),
                 ),
                 const SizedBox(height: 22),
                 const CircleAvatar(
                   radius: 30,
-                  backgroundColor: ExpressColors.tile,
+                  backgroundColor: Color(0xFFFFF4E5),
                   child: Icon(
                     Icons.location_off_outlined,
-                    color: ExpressColors.text,
+                    color: Color(0xFFB54708),
                     size: 30,
                   ),
                 ),
@@ -19527,7 +18523,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
                   style: TextStyle(
                     color: _riderText(context),
                     fontSize: 21,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
                 const SizedBox(height: 6),
@@ -19566,7 +18562,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         boxShadow: const [
           BoxShadow(
-            color: ExpressOverlay.blackA1F,
+            color: Color(0x26000000),
             blurRadius: 28,
             offset: Offset(0, -6),
           ),
@@ -19583,8 +18579,8 @@ class _RideServiceChooserPanel extends StatelessWidget {
               height: 4,
               decoration: BoxDecoration(
                 color: dark
-                    ? ExpressColors.text
-                    : ExpressColors.border,
+                    ? const Color(0xFF444444)
+                    : const Color(0xFFD0D5DD),
                 borderRadius: BorderRadius.circular(99),
               ),
             ),
@@ -19607,7 +18603,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
                           style: TextStyle(
                             color: _riderText(context),
                             fontSize: 22,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
                         if (zoneName != null)
@@ -19707,7 +18703,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
                 children: [
                   Text('Servicios', style: TextStyle(
                     color: _riderMuted(context),
-                    fontSize: 11, fontWeight: FontWeight.w700)),
+                    fontSize: 11, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 7),
                   _RideServiceSlots(
                     // Same position, card widget and sizing for Taxi/Envíos.
@@ -19757,7 +18753,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
                 ),
                 boxShadow: const [
                   BoxShadow(
-                    color: ExpressOverlay.blackA14,
+                    color: Color(0x14000000),
                     blurRadius: 12,
                     offset: Offset(0, -4),
                   ),
@@ -19845,7 +18841,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
                         ),
                         textStyle: const TextStyle(
                           fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),
@@ -19939,7 +18935,7 @@ class _CouponSheetState extends State<_CouponSheet> {
     required VoidCallback onTap,
   }) {
     final dark = _riderHomeDark(context);
-    final green = ExpressColors.ok;
+    final green = const Color(0xFF16A34A);
     final accent = applied ? green : expressBlue;
     final label = info == null
         ? code
@@ -19955,7 +18951,7 @@ class _CouponSheetState extends State<_CouponSheet> {
     return Material(
       color: applied
           ? green.withValues(alpha: .10)
-          : (dark ? ExpressColors.text : ExpressColors.tile),
+          : (dark ? const Color(0xFF1E1E1E) : const Color(0xFFF8FAFC)),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         key: ValueKey('coupon-sheet-card-$code'),
@@ -20000,7 +18996,7 @@ class _CouponSheetState extends State<_CouponSheet> {
                           style: TextStyle(
                             color: _riderText(context),
                             fontSize: 14.5,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                         if (origin != null)
@@ -20016,7 +19012,7 @@ class _CouponSheetState extends State<_CouponSheet> {
                               style: TextStyle(
                                 color: accent,
                                 fontSize: 10.5,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w800,
                                 letterSpacing: .4,
                               ),
                             ),
@@ -20039,9 +19035,9 @@ class _CouponSheetState extends State<_CouponSheet> {
               Text(
                 actionLabel,
                 style: TextStyle(
-                  color: applied ? ExpressColors.danger : expressBlue,
+                  color: applied ? const Color(0xFFDC2626) : expressBlue,
                   fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ],
@@ -20089,7 +19085,7 @@ class _CouponSheetState extends State<_CouponSheet> {
                         style: TextStyle(
                           color: _riderText(context),
                           fontSize: 20,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),
@@ -20117,7 +19113,7 @@ class _CouponSheetState extends State<_CouponSheet> {
                         },
                         style: const TextStyle(
                           fontSize: 17,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                           letterSpacing: 1,
                         ),
                         decoration: InputDecoration(
@@ -20221,7 +19217,7 @@ class _CouponSheetState extends State<_CouponSheet> {
       style: TextStyle(
         color: _riderMuted(context),
         fontSize: 11.5,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w800,
         letterSpacing: .8,
       ),
     );
@@ -20296,7 +19292,8 @@ class _RideShimmerState extends State<_RideShimmer>
   @override
   Widget build(BuildContext context) {
     final dark = _riderHomeDark(context);
-    final base = dark ? ExpressColors.text : ExpressColors.tile;
+    final base = dark ? const Color(0xFF262626) : const Color(0xFFF1F5F9);
+    final glow = dark ? const Color(0xFF343434) : const Color(0xFFE3E8F0);
     return AnimatedBuilder(
       animation: _c,
       builder: (context, _) => Container(
@@ -20304,7 +19301,11 @@ class _RideShimmerState extends State<_RideShimmer>
         height: widget.height,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(widget.radius),
-          color: base,
+          gradient: LinearGradient(
+            begin: Alignment(-1.5 + 3 * _c.value, 0),
+            end: Alignment(-0.5 + 3 * _c.value, 0),
+            colors: [base, glow, base],
+          ),
         ),
       ),
     );
@@ -20335,7 +19336,6 @@ class _RideListCardState extends State<_RideListCard>
 
   @override
   void dispose() {
-    _fareCtl.dispose();
     _curve.dispose();
     _open.dispose();
     super.dispose();
@@ -20383,7 +19383,7 @@ class _RideListCardState extends State<_RideListCard>
   Widget build(BuildContext context) {
     final p = widget.panel;
     final dark = _riderHomeDark(context);
-    final sheet = dark ? ExpressColors.text : Colors.white;
+    final sheet = dark ? const Color(0xFF161616) : Colors.white;
     final choice = p.priceChoice;
     final offerMode = choice != null && choice.selected == 'offer';
     final couponApplied = p.benefitCouponDiscount > 0 &&
@@ -20511,8 +19511,8 @@ class _RideListCardState extends State<_RideListCard>
                 final muted = _riderMuted(context);
                 return Material(
                   color: dark
-                      ? ExpressColors.text
-                      : ExpressColors.tile,
+                      ? const Color(0xFF262626)
+                      : const Color(0xFFF1F5F9),
                   shape: const StadiumBorder(),
                   child: InkWell(
                     customBorder: const StadiumBorder(),
@@ -20541,7 +19541,7 @@ class _RideListCardState extends State<_RideListCard>
                                 style: TextStyle(
                                   color: muted,
                                   fontSize: 14,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w800,
                                   decoration: TextDecoration.lineThrough,
                                   decorationThickness: 2,
                                 ),
@@ -20569,8 +19569,8 @@ class _RideListCardState extends State<_RideListCard>
                 color: on
                     ? expressBlue.withValues(alpha: .12)
                     : (dark
-                        ? ExpressColors.text
-                        : ExpressColors.tile),
+                        ? const Color(0xFF262626)
+                        : const Color(0xFFF1F5F9)),
                 shape: StadiumBorder(
                   side: BorderSide(
                     color: on ? expressBlue : Colors.transparent,
@@ -20600,7 +19600,7 @@ class _RideListCardState extends State<_RideListCard>
                           style: TextStyle(
                             color: on ? expressBlue : _riderText(context),
                             fontSize: 14,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ],
@@ -20623,7 +19623,7 @@ class _RideListCardState extends State<_RideListCard>
           style: TextStyle(
             color: expressBlue,
             fontSize: 20,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w900,
           ),
         );
         price = p.quoting
@@ -20643,7 +19643,7 @@ class _RideListCardState extends State<_RideListCard>
                                 horizontal: 5, vertical: 1),
                             decoration: BoxDecoration(
                               color:
-                                  ExpressColors.ok.withValues(alpha: .12),
+                                  const Color(0xFF16A34A).withValues(alpha: .12),
                               borderRadius: BorderRadius.circular(6),
                             ),
                             child: Text(
@@ -20651,9 +19651,9 @@ class _RideListCardState extends State<_RideListCard>
                                   _rideMoney(
                                       p.benefitCouponDiscount, p.currencyCode),
                               style: const TextStyle(
-                                color: ExpressColors.ok,
+                                color: Color(0xFF16A34A),
                                 fontSize: 11,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                           ),
@@ -20678,7 +19678,7 @@ class _RideListCardState extends State<_RideListCard>
           style: TextStyle(
             color: _riderText(context),
             fontSize: 15,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w900,
           ),
         );
       } else if (p.quoting) {
@@ -20750,12 +19750,12 @@ class _RideListCardState extends State<_RideListCard>
               alignment: Alignment.center,
               decoration: BoxDecoration(
                 color: on
-                    ? (dark ? ExpressColors.text : Colors.white)
+                    ? (dark ? const Color(0xFF3A3A3A) : Colors.white)
                     : Colors.transparent,
                 borderRadius: BorderRadius.circular(10),
                 boxShadow: on
                     ? const [
-                        BoxShadow(color: ExpressOverlay.blackA1F, blurRadius: 4),
+                        BoxShadow(color: Color(0x1F000000), blurRadius: 4),
                       ]
                     : null,
               ),
@@ -20764,7 +19764,7 @@ class _RideListCardState extends State<_RideListCard>
                 style: TextStyle(
                   color: on ? _riderText(context) : _riderMuted(context),
                   fontSize: 14,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
@@ -20776,7 +19776,7 @@ class _RideListCardState extends State<_RideListCard>
         margin: const EdgeInsets.only(top: 4, bottom: 8),
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
-          color: dark ? ExpressColors.text : ExpressColors.tile,
+          color: dark ? const Color(0xFF262626) : const Color(0xFFF1F5F9),
           borderRadius: BorderRadius.circular(13),
         ),
         child: Row(
@@ -20830,7 +19830,6 @@ class _RideListCardState extends State<_RideListCard>
           sizeFactor: _curve,
           axisAlignment: -1,
           child: Column(children: [
-            _pickupLine(context),
             fixedOfferSwitch(),
             if (modeUnknown)
           const Padding(
@@ -20877,7 +19876,7 @@ class _RideListCardState extends State<_RideListCard>
                     style: TextStyle(
                       color: _riderMuted(context),
                       fontSize: 12,
-                      fontWeight: FontWeight.w500,
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
@@ -20931,7 +19930,7 @@ class _RideListCardState extends State<_RideListCard>
             borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
             boxShadow: const [
               BoxShadow(
-                color: ExpressOverlay.blackA1F,
+                color: Color(0x26000000),
                 blurRadius: 24,
                 offset: Offset(0, -6),
               ),
@@ -20964,8 +19963,8 @@ class _RideListCardState extends State<_RideListCard>
                             height: 4,
                             decoration: BoxDecoration(
                               color: dark
-                                  ? ExpressColors.text
-                                  : ExpressColors.border,
+                                  ? const Color(0xFF444444)
+                                  : const Color(0xFFD0D5DD),
                               borderRadius: BorderRadius.circular(99),
                             ),
                           ),
@@ -21033,8 +20032,8 @@ class _RideListCardState extends State<_RideListCard>
                   Divider(
                     height: 1,
                     color: dark
-                        ? ExpressColors.text
-                        : ExpressColors.border,
+                        ? const Color(0xFF2A2A2A)
+                        : const Color(0xFFE8EBF0),
                   ),
                   Row(
                     children: [
@@ -21046,14 +20045,14 @@ class _RideListCardState extends State<_RideListCard>
                             child: Row(
                               children: [
                                 const Icon(Icons.payments_rounded,
-                                    size: 22, color: ExpressColors.blue),
+                                    size: 22, color: Color(0xFFF5A623)),
                                 const SizedBox(width: 10),
                                 Text(
                                   _paymentLabel(p.payment),
                                   style: TextStyle(
                                     color: _riderText(context),
                                     fontSize: 15,
-                                    fontWeight: FontWeight.w700,
+                                    fontWeight: FontWeight.w800,
                                   ),
                                 ),
                                 const Spacer(),
@@ -21084,7 +20083,7 @@ class _RideListCardState extends State<_RideListCard>
                                 style: TextStyle(
                                   color: _riderText(context),
                                   fontSize: 13,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                             ],
@@ -21111,7 +20110,7 @@ class _RideListCardState extends State<_RideListCard>
                         shape: const StadiumBorder(),
                         textStyle: const TextStyle(
                           fontSize: 17,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                       child: p.creating
@@ -21124,28 +20123,14 @@ class _RideListCardState extends State<_RideListCard>
                                   ? 'Servicio no disponible'
                                   : couponOffer
                                       // Con cupón el precio es fijo: se muestra lo que paga.
-                                      ? 'Solicitar ' +
-                                          p.selectedLabel +
-                                          ' · ' +
+                                      ? 'Confirmar · pagas ' +
                                           _rideMoney(
                                               p.fare - p.benefitCouponDiscount,
                                               p.currencyCode)
                                       : offerMode || offerOnly
-                                      ? 'Solicitar ' +
-                                          p.selectedLabel +
-                                          ' · ' +
+                                      ? 'Confirmar · ofreces ' +
                                           _rideMoney(p.fare, p.currencyCode)
-                                      : 'Solicitar ' +
-                                          p.selectedLabel +
-                                          (p.fareReady && !p.quoting
-                                              ? ' · ' +
-                                                  _rideMoney(
-                                                      couponApplied
-                                                          ? fixedBase -
-                                                              p.benefitCouponDiscount
-                                                          : fixedBase,
-                                                      p.currencyCode)
-                                              : ''),
+                                      : 'Confirmar ' + p.selectedLabel,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -21192,10 +20177,10 @@ class _RideListCardState extends State<_RideListCard>
       padding: const EdgeInsets.only(bottom: 6),
       child: Material(
         color: active
-            ? (dark ? ExpressColors.text : Colors.white)
+            ? (dark ? const Color(0xFF1F1F1F) : Colors.white)
             : Colors.transparent,
         elevation: active ? 3 : 0,
-        shadowColor: ExpressOverlay.blackA33,
+        shadowColor: const Color(0x33000000),
         borderRadius: BorderRadius.circular(18),
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
@@ -21234,8 +20219,8 @@ class _RideListCardState extends State<_RideListCard>
                 color: active
                     ? expressBlue.withValues(alpha: .10)
                     : (dark
-                        ? ExpressColors.text
-                        : ExpressColors.tile),
+                        ? const Color(0xFF262626)
+                        : const Color(0xFFF1F5F9)),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Icon(
@@ -21252,7 +20237,7 @@ class _RideListCardState extends State<_RideListCard>
               child: Container(
                 padding: const EdgeInsets.all(3),
                 decoration: const BoxDecoration(
-                  color: ExpressColors.ok,
+                  color: Color(0xFF16A34A),
                   shape: BoxShape.circle,
                 ),
                 child: Icon(badge, size: 11, color: Colors.white),
@@ -21284,7 +20269,7 @@ class _RideListCardState extends State<_RideListCard>
                 style: TextStyle(
                   color: _riderText(context),
                   fontSize: 17,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
             ),
@@ -21297,7 +20282,7 @@ class _RideListCardState extends State<_RideListCard>
                 style: TextStyle(
                   color: _riderMuted(context),
                   fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ],
@@ -21311,72 +20296,19 @@ class _RideListCardState extends State<_RideListCard>
             style: TextStyle(
               color: _riderMuted(context),
               fontSize: 12.5,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.w600,
             ),
           ),
       ],
     );
   }
 
-  /// Punto de encuentro con su acción «Cambiar» (ajuste fino opcional del punto
-  /// de recogida; antes era una pantalla obligatoria después de «Confirmar»).
-  Widget _pickupLine(BuildContext context) {
-    final p = widget.panel;
-    final onTap = p.onAdjustPickup;
-    final pickup = p.pickup;
-    if (onTap == null || pickup == null) return const SizedBox.shrink();
-    final label = pickup.label.trim();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: InkWell(
-        key: const ValueKey('ride-pickup-line'),
-        borderRadius: BorderRadius.circular(8),
-        onTap: p.creating ? null : onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-          child: Row(
-            children: [
-              const Icon(Icons.my_location_rounded,
-                  size: 18, color: expressBlue),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Punto de encuentro · ' +
-                      (label.isEmpty || _isExpressPlaceholderAddress(label)
-                          ? 'Mi ubicación'
-                          : label),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: _riderText(context),
-                    fontSize: 13.5,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              const Text(
-                'Cambiar',
-                style: TextStyle(
-                  color: expressBlue,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Sin cupón puesto: una sola entrada. Avisa si el pasajero tiene cupones
-  /// disponibles o invita a escribir un código; ambos abren la hoja «Tus cupones»
-  /// (ahí se agrega, se cambia o se quita).
+  /// Sin cupón puesto: avisa si el pasajero tiene uno disponible («Tienes un cupón
+  /// de 30%, ¿quieres agregarlo?») o deja la entrada manual de siempre.
   Widget _unappliedCouponBanner(BuildContext context, bool busy) {
     final p = widget.panel;
     final offered = p.availableCoupons;
-    if (offered.length > 1) {
+    if (offered.length > 1 && p.onCoupon != null) {
       return _couponBanner(
         context,
         'Tienes ${offered.length} cupones' +
@@ -21386,7 +20318,7 @@ class _RideListCardState extends State<_RideListCard>
         onTap: busy ? null : p.onCoupon,
       );
     }
-    if (offered.isNotEmpty) {
+    if (offered.isNotEmpty && p.onAddCoupon != null) {
       final c = offered.first;
       return _couponBanner(
         context,
@@ -21394,8 +20326,12 @@ class _RideListCardState extends State<_RideListCard>
             _availableCouponLabel(c, p.currencyCode) +
             (c['cash_only'] == true ? ' · solo efectivo' : ''),
         applied: false,
-        actionLabel: 'Ver',
-        onTap: busy ? null : p.onCoupon,
+        actionLabel: c['cash_only'] == true ? 'Ver' : 'Agregar',
+        onTap: busy
+            ? null
+            : (c['cash_only'] == true && p.onCoupon != null
+                ? p.onCoupon
+                : () => p.onAddCoupon!(c['code'].toString())),
       );
     }
     return _couponBanner(
@@ -21413,7 +20349,7 @@ class _RideListCardState extends State<_RideListCard>
     VoidCallback? onTap,
     String? actionLabel,
   }) {
-    final color = applied ? ExpressColors.ok : expressBlue;
+    final color = applied ? const Color(0xFF16A34A) : expressBlue;
     return Material(
       color: color.withValues(alpha: .10),
       borderRadius: BorderRadius.circular(12),
@@ -21435,7 +20371,7 @@ class _RideListCardState extends State<_RideListCard>
                   style: TextStyle(
                     color: color,
                     fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
@@ -21446,87 +20382,13 @@ class _RideListCardState extends State<_RideListCard>
                   style: const TextStyle(
                     color: expressBlue,
                     fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ],
             ],
           ),
         ),
-      ),
-    );
-  }
-
-  // Escribir el monto exacto ocurre en la misma tarjeta (ya no hay diálogo
-  // «Tu oferta»): toca el monto, escribe y confirma con la marca.
-  bool _editingFare = false;
-  final TextEditingController _fareCtl = TextEditingController();
-
-  bool get _clp => widget.panel.currencyCode.toUpperCase() == 'CLP';
-
-  double get _fareStep {
-    final inc = widget.panel.fareIncrement;
-    return inc > 0 ? inc : (_clp ? 1.0 : 0.01);
-  }
-
-  double _roundFare(num value) => double.parse(
-      ((value.toDouble() / _fareStep).round() * _fareStep).toStringAsFixed(2));
-
-  void _startEditingFare() {
-    final fare = widget.panel.fare;
-    _fareCtl.text = _clp
-        ? fare.round().toString()
-        : (fare.toDouble() == fare.roundToDouble()
-            ? fare.round().toString()
-            : fare.toStringAsFixed(2));
-    setState(() => _editingFare = true);
-  }
-
-  void _applyEditedFare() {
-    final p = widget.panel;
-    final value = num.tryParse(_fareCtl.text.trim().replaceAll(',', '.'));
-    final floor = p.minimumFare.toDouble();
-    String? error;
-    if (value == null) {
-      error = 'Ingresa un monto válido.';
-    } else if (_roundFare(value) + .001 < floor) {
-      error = 'No puedes ofrecer menos de ' +
-          _rideMoney(floor, p.currencyCode) +
-          '.';
-    }
-    if (error != null) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(error)));
-      return;
-    }
-    setState(() => _editingFare = false);
-    p.onFare(_roundFare(value!));
-  }
-
-  Widget _fareEditor(BuildContext context) {
-    return TextField(
-      key: const ValueKey('offer-amount-field'),
-      controller: _fareCtl,
-      autofocus: true,
-      textAlign: TextAlign.center,
-      keyboardType: TextInputType.numberWithOptions(decimal: !_clp),
-      onSubmitted: (_) => _applyEditedFare(),
-      style: TextStyle(
-        color: _riderText(context),
-        fontSize: 20,
-        fontWeight: FontWeight.w700,
-      ),
-      decoration: InputDecoration(
-        isDense: true,
-        prefixText: _clp ? r'$ ' : 'Bs ',
-        suffixIcon: IconButton(
-          key: const ValueKey('offer-amount-apply'),
-          tooltip: 'Aplicar',
-          onPressed: _applyEditedFare,
-          icon: const Icon(Icons.check_rounded, color: expressBlue),
-        ),
-        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
       ),
     );
   }
@@ -21551,11 +20413,8 @@ class _RideListCardState extends State<_RideListCard>
         _stepButton(context, '−' + label,
             enabled && !minus ? () => p._changeFare(-step) : null),
         Expanded(
-          child: _editingFare
-              ? _fareEditor(context)
-              : InkWell(
-            key: const ValueKey('offer-amount'),
-            onTap: enabled ? _startEditingFare : null,
+          child: InkWell(
+            onTap: enabled ? p.onEditFare : null,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -21566,7 +20425,7 @@ class _RideListCardState extends State<_RideListCard>
                   style: TextStyle(
                     color: _riderText(context),
                     fontSize: 22,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
                 if (showEdit) ...[
@@ -21591,8 +20450,10 @@ class _RideListCardState extends State<_RideListCard>
     final dark = _riderHomeDark(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(99),
-      child: Material(
-          color: dark ? ExpressDarkColors.card : ExpressColors.surface,
+      child: BackdropFilter(
+        filter: dui.ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: Material(
+          color: dark ? const Color(0x99000000) : const Color(0xA6FFFFFF),
           child: InkWell(
             onTap: onTap,
             child: Padding(
@@ -21601,13 +20462,14 @@ class _RideListCardState extends State<_RideListCard>
                 style: TextStyle(
                   color: _riderText(context),
                   fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
                 child: child,
               ),
             ),
           ),
         ),
+      ),
     );
   }
 
@@ -21616,7 +20478,7 @@ class _RideListCardState extends State<_RideListCard>
     return Opacity(
       opacity: onTap == null ? .4 : 1,
       child: Material(
-        color: dark ? ExpressColors.text : ExpressColors.tile,
+        color: dark ? const Color(0xFF262626) : const Color(0xFFF1F5F9),
         borderRadius: BorderRadius.circular(12),
         child: InkWell(
           borderRadius: BorderRadius.circular(12),
@@ -21637,7 +20499,7 @@ class _RideListCardState extends State<_RideListCard>
                     style: TextStyle(
                       color: _riderText(context),
                       fontSize: 18,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -21762,9 +20624,9 @@ class _RideServiceSlotButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = _riderHomeDark(context);
     final baseSurface =
-        dark ? ExpressColors.text : ExpressColors.tile;
+        dark ? const Color(0xFF1B1B1B) : const Color(0xFFF7F8FA);
     final selectedSurface =
-        dark ? ExpressColors.text : ExpressColors.tile;
+        dark ? const Color(0xFF17243A) : const Color(0xFFF1F6FF);
     final foreground = selected
         ? expressBlue
         : available
@@ -21804,7 +20666,7 @@ class _RideServiceSlotButton extends StatelessWidget {
                     style: TextStyle(
                       color: foreground,
                       fontSize: 10,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
                 ),
@@ -21873,8 +20735,8 @@ class _RideFareControlCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = _riderHomeDark(context);
     final surface = dark
-        ? ExpressColors.text
-        : ExpressColors.tile;
+        ? const Color(0xFF222222)
+        : const Color(0xFFF7F8FA);
     // Solo precio fijo: el precio va en la tarjeta del vehículo, sin lápiz ni
     // barra con − y +.
     // También mientras se calcula la tarifa: así la tarjeta no salta entre el
@@ -21916,7 +20778,7 @@ class _RideFareControlCard extends StatelessWidget {
                               ? Icons.local_offer_rounded
                               : Icons.local_offer_outlined,
                           color: couponApplied
-                              ? ExpressColors.ok
+                              ? const Color(0xFF22C55E)
                               : _riderMuted(context),
                           size: 19,
                         ),
@@ -21962,8 +20824,8 @@ class _RideFareControlCard extends StatelessWidget {
                   height: 42,
                   decoration: BoxDecoration(
                     color: dark
-                        ? ExpressColors.text
-                        : ExpressColors.tile,
+                        ? const Color(0xFF2D2D2D)
+                        : const Color(0xFFEAF2FF),
                     borderRadius: BorderRadius.circular(13),
                   ),
                   child: Icon(icon, color: expressBlue, size: 26),
@@ -21978,7 +20840,7 @@ class _RideFareControlCard extends StatelessWidget {
                         style: TextStyle(
                           color: _riderText(context),
                           fontSize: 17,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -22056,7 +20918,7 @@ class _RideFareControlCard extends StatelessWidget {
                           style: TextStyle(
                             color: _riderText(context),
                             fontSize: 19,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
                         Text(
@@ -22074,7 +20936,7 @@ class _RideFareControlCard extends StatelessWidget {
                   onPressed: quoting || !fareReady ? null : onCoupon,
                   icon: Icon(
                     couponApplied ? Icons.local_offer_rounded : Icons.local_offer_outlined,
-                    color: couponApplied ? ExpressColors.ok : _riderMuted(context),
+                    color: couponApplied ? const Color(0xFF22C55E) : _riderMuted(context),
                     size: 19,
                   ),
                 ),
@@ -22118,7 +20980,7 @@ class _RideFareControlCard extends StatelessWidget {
                         style: TextStyle(
                           color: _riderText(context),
                           fontSize: 23,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                       const SizedBox(height: 1),
@@ -22177,7 +21039,7 @@ class _PriceHalf extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const accent = ExpressColors.blue;
+    const accent = Color(0xFF01339E);
     return Semantics(
       button: true,
       selected: selected,
@@ -22237,7 +21099,7 @@ class _PriceHalf extends StatelessWidget {
                       style: TextStyle(
                         color: _riderText(context),
                         fontSize: 17,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ],
@@ -22265,8 +21127,8 @@ class _FareRoundButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return Material(
       color: _riderHomeDark(context)
-          ? ExpressColors.text
-          : ExpressColors.tile,
+          ? const Color(0xFF2A2A2A)
+          : const Color(0xFFF0F2F5),
       shape: const CircleBorder(),
       child: InkWell(
         onTap: onTap,
@@ -22279,6 +21141,212 @@ class _FareRoundButton extends StatelessWidget {
                 ? _riderMuted(context)
                 : _riderText(context),
             size: 25,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RideOfferCard extends StatelessWidget {
+  final num fare;
+  final String currency;
+  final bool quoting;
+  final VoidCallback onTap;
+
+  const _RideOfferCard({
+    required this.fare,
+    required this.currency,
+    required this.quoting,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = _riderHomeDark(context);
+    final border =
+        dark ? const Color(0xFF383838) : const Color(0xFFE4E7EC);
+    final surface =
+        dark ? const Color(0xFF1D1D1D) : const Color(0xFFFFFFFF);
+
+    return Material(
+      color: surface,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: const Color(0xFFE7FBF5),
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                child: const Icon(
+                  Icons.handshake_outlined,
+                  color: Color(0xFF00A878),
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Pon tu precio',
+                      style: TextStyle(
+                        color: _riderText(context),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Toca para cambiar tu oferta',
+                      style: TextStyle(
+                        color: _riderMuted(context),
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Text(
+                quoting ? '…' : _rideMoney(fare, currency),
+                style: TextStyle(
+                  color: _riderText(context),
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              const SizedBox(width: 5),
+              Icon(
+                Icons.edit_outlined,
+                size: 17,
+                color: _riderMuted(context),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RideChoiceCard extends StatelessWidget {
+  final bool selected;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String? price;
+  final VoidCallback onTap;
+
+  const _RideChoiceCard({
+    required this.selected,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.price,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = _riderHomeDark(context);
+    final border = selected
+        ? expressBlue
+        : dark
+            ? const Color(0xFF353535)
+            : const Color(0xFFE4E7EC);
+    final surface = selected
+        ? (dark ? const Color(0xFF17243A) : const Color(0xFFF3F7FF))
+        : (dark ? const Color(0xFF1B1B1B) : Colors.white);
+
+    return Material(
+      color: surface,
+      borderRadius: BorderRadius.circular(17),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(17),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 10),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(17),
+            border: Border.all(
+              color: border,
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 38,
+                decoration: BoxDecoration(
+                  color: dark
+                      ? const Color(0xFF252525)
+                      : const Color(0xFFF3F4F6),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  icon,
+                  color: selected
+                      ? expressBlue
+                      : _riderText(context),
+                ),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        color: _riderText(context),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: TextStyle(
+                        color: _riderMuted(context),
+                        fontSize: 11,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (price != null)
+                Text(
+                  price!,
+                  style: TextStyle(
+                    color: _riderText(context),
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              const SizedBox(width: 7),
+              Icon(
+                selected
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_off_rounded,
+                color: selected
+                    ? expressBlue
+                    : _riderMuted(context),
+                size: 20,
+              ),
+            ],
           ),
         ),
       ),
@@ -22331,7 +21399,7 @@ class _MiniSetting extends StatelessWidget {
                     style: TextStyle(
                       color: _riderText(context),
                       fontSize: 13,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
                 ],
@@ -22376,20 +21444,20 @@ class _ReservedScheduledRideCard extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: ExpressColors.tile,
+            color: const Color(0xFFEAF7F0),
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: ExpressColors.ok),
+            border: Border.all(color: const Color(0xFFB5E1C8)),
           ),
           // Fondo verde claro fijo: el texto es oscuro también en modo oscuro.
           child: DefaultTextStyle.merge(
-            style: const TextStyle(color: ExpressColors.text),
+            style: const TextStyle(color: Color(0xFF12372F)),
             child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
                   const CircleAvatar(
-                    backgroundColor: ExpressColors.blue,
+                    backgroundColor: Color(0xFF0B6B5F),
                     child: Icon(Icons.verified_rounded, color: Colors.white),
                   ),
                   const SizedBox(width: 12),
@@ -22399,7 +21467,7 @@ class _ReservedScheduledRideCard extends StatelessWidget {
                       key: const ValueKey('passenger-scheduled-reserved-title'),
                       style: const TextStyle(
                         fontSize: 18,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                   ),
@@ -22467,27 +21535,27 @@ class _DriverScheduledReservationCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: ExpressColors.tile,
+        color: const Color(0xFFEAF7F0),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: ExpressColors.ok),
+        border: Border.all(color: const Color(0xFFB5E1C8)),
       ),
       // Fondo verde claro fijo: el texto es oscuro también en modo oscuro.
       child: DefaultTextStyle.merge(
-        style: const TextStyle(color: ExpressColors.text),
+        style: const TextStyle(color: Color(0xFF12372F)),
         child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'PROGRAMADO · $when',
             style: const TextStyle(
-              color: ExpressColors.text,
-              fontWeight: FontWeight.w700,
+              color: Color(0xFF0B6B5F),
+              fontWeight: FontWeight.w900,
             ),
           ),
           const SizedBox(height: 6),
           const Text(
             'Viaje programado aceptado',
-            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700),
+            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
           ),
           const SizedBox(height: 10),
           _driverScheduleBanner(
@@ -22504,7 +21572,7 @@ class _DriverScheduledReservationCard extends StatelessWidget {
             const SizedBox(height: 6),
             Text(
               'Precio fijo ${fare.toStringAsFixed(2)}',
-              style: const TextStyle(fontWeight: FontWeight.w700),
+              style: const TextStyle(fontWeight: FontWeight.w900),
             ),
           ],
           const SizedBox(height: 12),
@@ -22513,8 +21581,8 @@ class _DriverScheduledReservationCard extends StatelessWidget {
             child: FilledButton(
               onPressed: null,
               style: FilledButton.styleFrom(
-                disabledBackgroundColor: ExpressColors.ok,
-                disabledForegroundColor: ExpressColors.ok,
+                disabledBackgroundColor: const Color(0xFFCFE6DA),
+                disabledForegroundColor: const Color(0xFF4A6B5F),
               ),
               child: const Text('Aún no puedes iniciar el viaje'),
             ),
@@ -22526,8 +21594,8 @@ class _DriverScheduledReservationCard extends StatelessWidget {
               child: OutlinedButton.icon(
                 key: const ValueKey('driver-scheduled-release'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: ExpressColors.text,
-                  side: const BorderSide(color: ExpressColors.text),
+                  foregroundColor: const Color(0xFF0B6B5F),
+                  side: const BorderSide(color: Color(0xFF0B6B5F)),
                 ),
                 onPressed: onRelease,
                 icon: const Icon(Icons.undo_rounded),
@@ -22562,9 +21630,9 @@ class _ScheduledRideCard extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: ExpressColors.tile,
+            color: const Color(0xFFEAF2FF),
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: ExpressColors.border),
+            border: Border.all(color: const Color(0xFFB8D4FF)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -22581,7 +21649,7 @@ class _ScheduledRideCard extends StatelessWidget {
                       'Viaje programado',
                       style: TextStyle(
                         fontSize: 19,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                   ),
@@ -22595,7 +21663,7 @@ class _ScheduledRideCard extends StatelessWidget {
                 style: const TextStyle(
                   color: expressBlue,
                   fontSize: 18,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
               const SizedBox(height: 5),
@@ -22692,7 +21760,7 @@ class _RadarPulseState extends State<_RadarPulse>
                 width: 36,
                 height: 36,
                 decoration: const BoxDecoration(
-                  color: ExpressColors.tile,
+                  color: Color(0xFFEAF2FF),
                   shape: BoxShape.circle,
                 ),
                 child: const Icon(
@@ -22709,82 +21777,32 @@ class _RadarPulseState extends State<_RadarPulse>
   }
 }
 
-/// Elección del pasajero al vencer la búsqueda: `continue`, `raise` (con la
-/// oferta nueva) o `cancel`.
-class _SearchRenewalChoice {
-  final String action;
-  final num? fare;
-  const _SearchRenewalChoice(this.action, [this.fare]);
-}
-
-/// Datos de la decisión «¿Seguimos buscando?» que se dibuja en la tarjeta de
-/// búsqueda (reemplaza a los dos diálogos anteriores).
-class _SearchRenewalPrompt {
-  final String rideId;
-  final num currentFare;
+class _SearchFareDialog extends StatefulWidget {
+  final num initialFare;
   final String currency;
   final num step;
-  final bool isParcel;
-  final DateTime expiresAt;
-  final ValueChanged<_SearchRenewalChoice> onChoice;
 
-  const _SearchRenewalPrompt({
-    required this.rideId,
-    required this.currentFare,
+  const _SearchFareDialog({
+    required this.initialFare,
     required this.currency,
     required this.step,
-    required this.isParcel,
-    required this.expiresAt,
-    required this.onChoice,
   });
-}
-
-class _SearchRenewalInline extends StatefulWidget {
-  final _SearchRenewalPrompt prompt;
-
-  const _SearchRenewalInline({super.key, required this.prompt});
 
   @override
-  State<_SearchRenewalInline> createState() => _SearchRenewalInlineState();
+  State<_SearchFareDialog> createState() => _SearchFareDialogState();
 }
 
-class _SearchRenewalInlineState extends State<_SearchRenewalInline> {
-  Timer? timer;
-  int remaining = 30;
-  // La oferta confirmada al vencer la búsqueda es el piso: no se puede bajar de ella.
-  late num offer = widget.prompt.currentFare;
+class _SearchFareDialogState extends State<_SearchFareDialog> {
+  // La oferta confirmada al abrir el panel es el piso: no se puede bajar de ella.
+  late num offer = widget.initialFare;
+  late final num step = widget.step;
   String? message;
 
-  num get _step => widget.prompt.step;
-  bool get _raised => offer > widget.prompt.currentFare;
-  bool get _canDecrease => offer - _step >= widget.prompt.currentFare;
-
-  @override
-  void initState() {
-    super.initState();
-    remaining = _secondsLeft();
-    timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (!mounted) return;
-      final next = _secondsLeft();
-      if (next != remaining) setState(() => remaining = next);
-    });
-  }
-
-  int _secondsLeft() => widget.prompt.expiresAt
-      .difference(DateTime.now().toUtc())
-      .inSeconds
-      .clamp(0, 30)
-      .toInt();
-
-  @override
-  void dispose() {
-    timer?.cancel();
-    super.dispose();
-  }
+  bool get _canDecrease => offer - step >= widget.initialFare;
 
   void _change(num delta) {
     final next = offer + delta;
-    if (next < widget.prompt.currentFare) {
+    if (next < widget.initialFare) {
       setState(() => message = 'No puedes bajar de la oferta confirmada.');
       return;
     }
@@ -22796,154 +21814,228 @@ class _SearchRenewalInlineState extends State<_SearchRenewalInline> {
 
   @override
   Widget build(BuildContext context) {
-    final prompt = widget.prompt;
-    return Container(
-      key: const ValueKey('search-renewal-inline'),
-      padding: const EdgeInsets.all(ExpressSpace.lg),
-      decoration: BoxDecoration(
-        color: ExpressColors.tile,
-        borderRadius: BorderRadius.circular(ExpressRadii.sheet),
-      ),
-      child: Column(
+    final scheme = Theme.of(context).colorScheme;
+    return AlertDialog(
+      title: const Text('Ajusta tu oferta'),
+      content: Column(
         mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            '¿Seguimos buscando?',
-            style: TextStyle(
-              color: ExpressColors.text,
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'Seguimos buscando un conductor para tu '
-            '${widget.prompt.isParcel ? 'envío' : 'viaje'}. '
-            'Puedes ampliar la búsqueda por 3 minutos, mejorar tu oferta '
-            'o cancelar.',
-            style: const TextStyle(
-              color: ExpressColors.textSoft,
-              fontSize: 13,
-              height: 1.35,
-            ),
-          ),
-          const SizedBox(height: 12),
           Row(
             children: [
               IconButton.filledTonal(
-                key: const ValueKey('renewal-offer-down'),
                 tooltip: 'Bajar',
-                onPressed: _canDecrease ? () => _change(-_step) : null,
+                onPressed: _canDecrease ? () => _change(-step) : null,
                 icon: const Icon(Icons.remove_rounded),
               ),
               Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Text(
-                      'Tu oferta',
-                      style: TextStyle(
-                        color: ExpressColors.textSoft,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w500,
-                      ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    _rideMoney(offer, widget.currency),
+                    style: TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      color: scheme.onSurface,
                     ),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        _rideMoney(offer, prompt.currency),
-                        key: const ValueKey('renewal-offer-amount'),
-                        style: const TextStyle(
-                          color: ExpressColors.text,
-                          fontSize: 28,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
               IconButton.filledTonal(
-                key: const ValueKey('renewal-offer-up'),
                 tooltip: 'Subir',
-                onPressed: () => _change(_step),
+                onPressed: () => _change(step),
                 icon: const Icon(Icons.add_rounded),
               ),
             ],
           ),
-          Padding(
-            padding: const EdgeInsets.only(top: 4),
-            child: Text(
-              message ?? 'Cada ajuste es ${_rideMoney(_step, prompt.currency)}.',
+          const SizedBox(height: 8),
+          Text(
+            'Cada ajuste es ${_rideMoney(step, widget.currency)}.',
+            style: TextStyle(fontSize: 13, color: scheme.onSurfaceVariant),
+          ),
+          if (message != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              message!,
               textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 12,
-                color: message == null
-                    ? ExpressColors.textSoft
-                    : ExpressColors.danger,
+              style: TextStyle(fontSize: 13, color: scheme.error),
+            ),
+          ],
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Volver'),
+        ),
+        FilledButton(
+          onPressed: offer > widget.initialFare
+              ? () => Navigator.pop(context, offer)
+              : null,
+          child: const Text('Buscar 3 min más'),
+        ),
+      ],
+    );
+  }
+}
+
+class _SearchRoundDecisionDialog extends StatefulWidget {
+  final double currentFare;
+  final String currency;
+  final bool isParcel;
+
+  const _SearchRoundDecisionDialog({
+    required this.currentFare,
+    required this.currency,
+    this.isParcel = false,
+  });
+
+  @override
+  State<_SearchRoundDecisionDialog> createState() =>
+      _SearchRoundDecisionDialogState();
+}
+
+class _SearchRoundDecisionDialogState
+    extends State<_SearchRoundDecisionDialog> {
+  Timer? timer;
+  int remaining = 30;
+  late final DateTime expiresAt;
+
+  @override
+  void initState() {
+    super.initState();
+    expiresAt = DateTime.now().toUtc().add(const Duration(seconds: 30));
+    timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      final next = expiresAt
+          .difference(DateTime.now().toUtc())
+          .inSeconds
+          .clamp(0, 30)
+          .toInt();
+      if (next <= 0) {
+        timer?.cancel();
+        Navigator.pop(context, 'cancel');
+        return;
+      }
+      if (next != remaining) {
+        setState(() => remaining = next);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return ExpressJourneyDialog(
+      icon: Icons.radar_rounded,
+      title: '¿Seguimos buscando?',
+      subtitle: 'Seguimos buscando un conductor para tu '
+          '${widget.isParcel ? 'envío' : 'viaje'}. '
+          'Puedes ampliar la búsqueda por 3 minutos, mejorar tu oferta '
+          'o cancelar.',
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+            decoration: BoxDecoration(
+              color: const Color(0xFF0B57D0).withValues(alpha: .08),
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: const Color(0xFF0B57D0).withValues(alpha: .16),
               ),
             ),
+            child: Column(
+              children: [
+                Text(
+                  'TU OFERTA ACTUAL',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: .8,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: 3),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    _rideMoney(widget.currentFare, widget.currency),
+                    style: TextStyle(
+                      fontSize: 30,
+                      fontWeight: FontWeight.w900,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 16),
           Row(
             children: [
-              const Icon(Icons.timer_outlined,
-                  color: ExpressColors.textSoft, size: 18),
+              Icon(Icons.timer_outlined, color: scheme.onSurfaceVariant, size: 18),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
                   'Se cancelará automáticamente en $remaining s',
-                  style: const TextStyle(
-                    color: ExpressColors.textSoft,
+                  style: TextStyle(
+                    color: scheme.onSurfaceVariant,
                     fontSize: 12.5,
                   ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
           ClipRRect(
             borderRadius: BorderRadius.circular(99),
             child: LinearProgressIndicator(
               value: remaining / 30,
-              minHeight: 4,
+              minHeight: 5,
             ),
-          ),
-          const SizedBox(height: 12),
-          FilledButton.icon(
-            key: const ValueKey('renewal-continue'),
-            onPressed: () => prompt.onChoice(
-              _raised
-                  ? _SearchRenewalChoice('raise', offer)
-                  : const _SearchRenewalChoice('continue'),
-            ),
-            icon: const Icon(Icons.search_rounded),
-            label: Text(
-              _raised
-                  ? 'Seguir buscando 3 min · ${_rideMoney(offer, prompt.currency)}'
-                  : 'Seguir buscando 3 min',
-            ),
-            style: FilledButton.styleFrom(
-              backgroundColor: ExpressColors.blue,
-              foregroundColor: Colors.white,
-              minimumSize: const Size.fromHeight(50),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(ExpressRadii.button),
-              ),
-            ),
-          ),
-          TextButton(
-            key: const ValueKey('renewal-cancel'),
-            onPressed: () =>
-                prompt.onChoice(const _SearchRenewalChoice('cancel')),
-            child: const Text('Cancelar búsqueda'),
           ),
         ],
       ),
+      actions: [
+        FilledButton.icon(
+          onPressed: () => Navigator.pop(context, 'continue'),
+          icon: const Icon(Icons.search_rounded),
+          label: const Text('Seguir buscando 3 min'),
+          style: FilledButton.styleFrom(
+            minimumSize: const Size.fromHeight(50),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => Navigator.pop(context, 'raise'),
+          icon: const Icon(Icons.trending_up_rounded),
+          label: const Text('Subir mi oferta'),
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size.fromHeight(48),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+          ),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, 'cancel'),
+          child: const Text('Cancelar búsqueda'),
+        ),
+      ],
     );
+
   }
 }
+
 
 class _PassengerSearchStatusCard extends StatefulWidget {
   final Map<String, dynamic> ride;
@@ -23029,7 +22121,7 @@ class _PassengerSearchStatusCardState
                   style: TextStyle(
                     color: _riderText(context),
                     fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
@@ -23077,7 +22169,7 @@ class _PassengerSearchStatusCardState
                           style: TextStyle(
                             color: _riderText(context),
                             fontSize: 17,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -23097,7 +22189,7 @@ class _PassengerSearchStatusCardState
                       style: TextStyle(
                         color: _riderText(context),
                         fontSize: 14,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                 ],
@@ -23130,7 +22222,7 @@ class _PassengerSearchStatusCardState
                   style: const TextStyle(
                     color: expressBlue,
                     fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ],
@@ -23156,7 +22248,7 @@ class _PassengerSearchStatusCardState
                       style: TextStyle(
                         color: _riderText(context),
                         fontSize: 10.5,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -23187,9 +22279,9 @@ class _PassengerSearchStatusCardState
             icon: const Icon(Icons.close_rounded, size: 18),
             label: const Text('Cancelar búsqueda'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: ExpressColors.danger,
+              foregroundColor: const Color(0xFFD92D20),
               side: BorderSide(
-                color: ExpressColors.danger.withValues(alpha: .55),
+                color: const Color(0xFFD92D20).withValues(alpha: .55),
               ),
             ),
           ),
@@ -23476,14 +22568,14 @@ class _OffersCardState extends State<_OffersCard> {
               icon: const Icon(Icons.close_rounded, size: 22),
               label: const Text('Cancelar solicitud'),
               style: FilledButton.styleFrom(
-                backgroundColor: ExpressColors.danger,
+                backgroundColor: const Color(0xFFB42318),
                 foregroundColor: Colors.white,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
                 shape: const StadiumBorder(),
                 textStyle: const TextStyle(
                   fontSize: 15,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                 ),
               ),
             ),
@@ -23494,10 +22586,10 @@ class _OffersCardState extends State<_OffersCard> {
             style: TextStyle(
               color: _riderText(context),
               fontSize: 24,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w900,
               shadows: const [
                 Shadow(
-                  color: ExpressOverlay.blackA99,
+                  color: Color(0x99000000),
                   blurRadius: 8,
                 ),
               ],
@@ -23518,10 +22610,10 @@ class _OffersCardState extends State<_OffersCard> {
                   style: TextStyle(
                     color: _riderText(context),
                     fontSize: 12,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                     shadows: const [
                       Shadow(
-                        color: ExpressOverlay.blackA99,
+                        color: Color(0x99000000),
                         blurRadius: 7,
                       ),
                     ],
@@ -23554,7 +22646,7 @@ class _OffersCardState extends State<_OffersCard> {
                   style: TextStyle(
                     color: _riderText(context),
                     fontSize: 11,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
@@ -23602,7 +22694,7 @@ class _OffersCardState extends State<_OffersCard> {
                           style: TextStyle(
                             color: _riderText(context),
                             fontSize: 17,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -23622,7 +22714,7 @@ class _OffersCardState extends State<_OffersCard> {
                       style: TextStyle(
                         color: _riderText(context),
                         fontSize: 14,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                 ],
@@ -23647,7 +22739,7 @@ class _OffersCardState extends State<_OffersCard> {
                   style: const TextStyle(
                     color: expressBlue,
                     fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ],
@@ -23672,7 +22764,7 @@ class _OffersCardState extends State<_OffersCard> {
               style: TextStyle(
                 color: _riderText(context),
                 fontSize: 10.5,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
               ),
             ),
             subtitle: Text(
@@ -23693,9 +22785,9 @@ class _OffersCardState extends State<_OffersCard> {
             icon: const Icon(Icons.close_rounded, size: 18),
             label: const Text('Cancelar búsqueda'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: ExpressColors.danger,
+              foregroundColor: const Color(0xFFD92D20),
               side: BorderSide(
-                color: ExpressColors.danger.withValues(alpha: .55),
+                color: const Color(0xFFD92D20).withValues(alpha: .55),
               ),
             ),
           ),
@@ -23769,7 +22861,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                 style: TextStyle(
                   color: _riderText(context),
                   fontSize: 23,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
               if (eta != null) ...[
@@ -23779,7 +22871,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                   style: TextStyle(
                     color: _riderText(context),
                     fontSize: 17,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ],
@@ -23803,7 +22895,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                     style: const TextStyle(
                       color: expressBlue,
                       fontSize: 11,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
                   if (matchesPassengerFare)
@@ -23822,7 +22914,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                         style: TextStyle(
                           color: expressBlue,
                           fontSize: 10,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),
@@ -23838,8 +22930,8 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                     const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
                   color: (offer['moto_umbrella'] == true
-                          ? ExpressColors.blue
-                          : ExpressColors.blue)
+                          ? const Color(0xFF2E90FA)
+                          : const Color(0xFFF5C451))
                       .withValues(alpha: .18),
                   borderRadius: BorderRadius.circular(99),
                 ),
@@ -23861,7 +22953,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                       style: TextStyle(
                         color: _riderText(context),
                         fontSize: 12,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ],
@@ -23888,7 +22980,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                       style: TextStyle(
                         color: _riderText(context),
                         fontSize: 14,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -23929,7 +23021,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                               style: TextStyle(
                                 color: expressBlue,
                                 fontSize: 11,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w800,
                               ),
                             ),
                           ],
@@ -24018,7 +23110,7 @@ class _OffersHeaderV2 extends StatelessWidget {
         borderRadius: BorderRadius.circular(22),
         border: Border.all(color: _riderBorder(context)),
         boxShadow: const [
-          BoxShadow(color: ExpressOverlay.blackA1F, blurRadius: 16, offset: Offset(0, 5)),
+          BoxShadow(color: Color(0x26000000), blurRadius: 16, offset: Offset(0, 5)),
         ],
       ),
       child: Row(
@@ -24032,7 +23124,7 @@ class _OffersHeaderV2 extends StatelessWidget {
                   style: TextStyle(
                     color: _riderText(context),
                     fontSize: 20,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -24062,11 +23154,11 @@ class _OffersHeaderV2 extends StatelessWidget {
           TextButton(
             onPressed: onCancel,
             style: TextButton.styleFrom(
-              foregroundColor: ExpressColors.danger,
-              backgroundColor: ExpressColors.danger.withValues(alpha: .10),
+              foregroundColor: const Color(0xFFB42318),
+              backgroundColor: const Color(0xFFB42318).withValues(alpha: .10),
               shape: const StadiumBorder(),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+              textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
             ),
             child: const Text('Cancelar'),
           ),
@@ -24141,7 +23233,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                     style: TextStyle(
                       color: _riderText(context),
                       fontSize: 12.5,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -24158,7 +23250,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: _riderBorder(context)),
         boxShadow: const [
-          BoxShadow(color: ExpressOverlay.blackA1F, blurRadius: 16, offset: Offset(0, 5)),
+          BoxShadow(color: Color(0x26000000), blurRadius: 16, offset: Offset(0, 5)),
         ],
       ),
       child: Column(
@@ -24169,7 +23261,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
             minHeight: 4,
             backgroundColor: _riderBorder(context),
             valueColor: AlwaysStoppedAnimation<Color>(
-              secs <= 8 ? ExpressColors.blue : expressBlue,
+              secs <= 8 ? const Color(0xFFF79009) : expressBlue,
             ),
           ),
           Padding(
@@ -24201,7 +23293,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                             style: TextStyle(
                               color: _riderText(context),
                               fontSize: 16,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w900,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -24240,7 +23332,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                           style: const TextStyle(
                             color: expressBlue,
                             fontSize: 26,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
                         if (matchesPassengerFare)
@@ -24249,16 +23341,16 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: ExpressColors.ok
+                              color: const Color(0xFF12B76A)
                                   .withValues(alpha: .14),
                               borderRadius: BorderRadius.circular(99),
                             ),
                             child: const Text(
                               'Tu tarifa',
                               style: TextStyle(
-                                color: ExpressColors.text,
+                                color: Color(0xFF027A48),
                                 fontSize: 11,
-                                fontWeight: FontWeight.w700,
+                                fontWeight: FontWeight.w900,
                               ),
                             ),
                           ),
@@ -24273,8 +23365,8 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
                       color: (plus
-                              ? ExpressColors.blue
-                              : ExpressColors.blue)
+                              ? const Color(0xFF2E90FA)
+                              : const Color(0xFFF5C451))
                           .withValues(alpha: .18),
                       borderRadius: BorderRadius.circular(99),
                     ),
@@ -24294,7 +23386,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                           style: TextStyle(
                             color: plus ? expressBlue : _riderText(context),
                             fontSize: 12,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w800,
                           ),
                         ),
                       ],
@@ -24341,7 +23433,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16)),
                           textStyle: const TextStyle(
-                              fontSize: 16, fontWeight: FontWeight.w700),
+                              fontSize: 16, fontWeight: FontWeight.w900),
                         ),
                         child: Text('Aceptar · $secs s'),
                       ),
@@ -24410,7 +23502,7 @@ class _DriverViewerStack extends StatelessWidget {
                   style: TextStyle(
                     color: _riderText(context),
                     fontSize: 9,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
               ),
@@ -24485,7 +23577,7 @@ class _DriverViewerAvatar extends StatelessWidget {
             style: const TextStyle(
               color: Colors.white,
               fontSize: 10,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w900,
             ),
           ),
         );
@@ -24501,7 +23593,7 @@ class _DriverViewerAvatar extends StatelessWidget {
         ),
         boxShadow: const [
           BoxShadow(
-            color: ExpressOverlay.blackA1F,
+            color: Color(0x22000000),
             blurRadius: 3,
             offset: Offset(0, 1),
           ),
@@ -24611,7 +23703,7 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
         border: Border.all(color: _riderBorder(context)),
         boxShadow: const [
           BoxShadow(
-            color: ExpressOverlay.blackA16,
+            color: Color(0x16000000),
             blurRadius: 10,
             offset: Offset(0, 4),
           ),
@@ -24633,7 +23725,7 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
                       style: TextStyle(
                         color: _riderText(context),
                         fontSize: 22,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                         height: 1,
                       ),
                     ),
@@ -24645,7 +23737,7 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
                         style: TextStyle(
                           color: _riderMuted(context),
                           fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                     ),
@@ -24657,7 +23749,7 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
                     const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                 decoration: BoxDecoration(
                   color: remaining <= 5
-                      ? ExpressColors.tile
+                      ? const Color(0xFFFFE4E6)
                       : expressBlue.withValues(alpha: .10),
                   borderRadius: BorderRadius.circular(99),
                 ),
@@ -24665,9 +23757,9 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
                   '${remaining}s',
                   style: TextStyle(
                     color: remaining <= 5
-                        ? ExpressColors.danger
+                        ? const Color(0xFFBE123C)
                         : expressBlue,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w900,
                     fontSize: 11,
                   ),
                 ),
@@ -24695,7 +23787,7 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
                       style: TextStyle(
                         color: _riderText(context),
                         fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                     Text(
@@ -24772,18 +23864,18 @@ class _SosPausedNotice extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: ExpressColors.tile,
+        color: const Color(0xFFFEF3F2),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: ExpressColors.tile),
+        border: Border.all(color: const Color(0xFFFECDCA)),
       ),
       child: Text(
         parcel
             ? 'Alerta SOS activa. El envío está pausado mientras el administrador revisa la alerta. Llamar y chat siguen disponibles.'
             : 'Alerta SOS activa. El viaje está pausado mientras el administrador revisa la alerta. Llamar y chat siguen disponibles.',
         style: const TextStyle(
-          color: ExpressColors.danger,
+          color: Color(0xFFB42318),
           fontSize: 12,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w800,
           height: 1.3,
         ),
       ),
@@ -24806,16 +23898,6 @@ class _DriverActiveTripCard extends StatefulWidget {
   final VoidCallback? onPrimary;
   final VoidCallback? onCancel;
 
-  /// Pedido de restaurante: la misma tarjeta del taxi con otros datos.
-  final String? titleText;
-  final String? subtitleText;
-  final String? priceText;
-  final String? photoUrl;
-  final String? pickupText;
-  final String? destinationText;
-  final List<Widget> extraDetails;
-  final bool primaryBusy;
-
   const _DriverActiveTripCard({
     required this.trip,
     required this.passenger,
@@ -24830,14 +23912,6 @@ class _DriverActiveTripCard extends StatefulWidget {
     this.primaryLabel,
     this.onPrimary,
     this.onCancel,
-    this.titleText,
-    this.subtitleText,
-    this.priceText,
-    this.photoUrl,
-    this.pickupText,
-    this.destinationText,
-    this.extraDetails = const [],
-    this.primaryBusy = false,
   });
 
   @override
@@ -24885,23 +23959,20 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
     final recipient = ride['parcel_recipient_name']?.toString().trim() ?? '';
     final recipientPhone =
         ride['parcel_recipient_phone']?.toString().trim() ?? '';
-    final isOrder = widget.titleText != null;
-    final pickup = widget.pickupText ??
-        _expressDriverRouteLabel(
-          ride,
-          addressKey: 'pickup_address',
-          latitudeKey: 'pickup_latitude',
-          longitudeKey: 'pickup_longitude',
-          fallback: 'Resolviendo ubicación…',
-        );
-    final destination = widget.destinationText ??
-        _expressDriverRouteLabel(
-          ride,
-          addressKey: 'destination_address',
-          latitudeKey: 'destination_latitude',
-          longitudeKey: 'destination_longitude',
-          fallback: 'Resolviendo ubicación…',
-        );
+    final pickup = _expressDriverRouteLabel(
+      ride,
+      addressKey: 'pickup_address',
+      latitudeKey: 'pickup_latitude',
+      longitudeKey: 'pickup_longitude',
+      fallback: 'Resolviendo ubicación…',
+    );
+    final destination = _expressDriverRouteLabel(
+      ride,
+      addressKey: 'destination_address',
+      latitudeKey: 'destination_latitude',
+      longitudeKey: 'destination_longitude',
+      fallback: 'Resolviendo ubicación…',
+    );
     final fare = asDouble(trip['final_fare']) ?? asDouble(ride['proposed_fare']);
     final passengerDue = asDouble(trip['passenger_due_amount']);
     final promotionCredit = asDouble(trip['promotion_credit_amount']) ?? 0;
@@ -24914,8 +23985,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
     final onCancel = widget.onCancel;
     final onEmergency = widget.onEmergency;
 
-    final title = widget.titleText ??
-        switch (status) {
+    final title = switch (status) {
       'driver_assigned' || 'driver_arriving' =>
         isParcel ? 'Voy a recoger el paquete' : 'En camino al pasajero',
       'driver_waiting' =>
@@ -24923,25 +23993,18 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
       'in_progress' => isParcel ? 'Paquete en camino' : 'Viaje en curso',
       _ => isParcel ? _parcelTripStatus(status) : _tripStatus(status),
     };
-    final subtitle = widget.subtitleText ?? (isParcel
+    final subtitle = isParcel
         ? (status == 'in_progress'
             ? 'Destinatario: ${recipient.isEmpty ? 'Por confirmar' : recipient}'
             : 'Remitente: ${sender.isEmpty ? 'Cliente' : sender}')
         : (passengerName == null || passengerName.isEmpty
             ? 'Pasajero del viaje'
-            : passengerName));
-    final passengerPhotoUrl = isOrder
-        ? (widget.photoUrl?.trim() ?? '')
-        : isParcel
-            ? ''
-            : (passenger?['avatar_url']?.toString().trim() ?? '');
-    final initial = isOrder
-        ? (subtitle.trim().isEmpty
-            ? null
-            : subtitle.trim().characters.first.toUpperCase())
-        : (!isParcel && passengerName != null && passengerName.isNotEmpty)
-            ? passengerName.characters.first.toUpperCase()
-            : null;
+            : passengerName);
+    final passengerPhotoUrl =
+        isParcel ? '' : (passenger?['avatar_url']?.toString().trim() ?? '');
+    final initial = (!isParcel && passengerName != null && passengerName.isNotEmpty)
+        ? passengerName.characters.first.toUpperCase()
+        : null;
 
     // La cuarta casilla de la fila: Cancelar antes de abordar, SOS en viaje.
     Widget? fourth;
@@ -24971,12 +24034,12 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
       child: Container(
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: dark ? ExpressColors.text : Colors.white,
+          color: dark ? const Color(0xFF141414) : Colors.white,
           borderRadius: BorderRadius.circular(24),
           border: Border.all(color: _riderBorder(context)),
           boxShadow: const [
             BoxShadow(
-              color: ExpressOverlay.blackA1A,
+              color: Color(0x1A000000),
               blurRadius: 22,
               offset: Offset(0, 8),
             ),
@@ -24996,14 +24059,12 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                       ? null
                       : () => showTripPhotoViewer(
                             context,
-                            title: isOrder ? 'Pedido' : 'Pasajero',
+                            title: 'Pasajero',
                             icon: Icons.person_rounded,
-                            caption: isOrder
-                                ? subtitle
-                                : (passengerName == null ||
-                                        passengerName.isEmpty)
-                                    ? 'Pasajero del viaje'
-                                    : passengerName,
+                            caption: (passengerName == null ||
+                                    passengerName.isEmpty)
+                                ? 'Pasajero del viaje'
+                                : passengerName,
                             networkUrl: passengerPhotoUrl,
                           ),
                   child: Container(
@@ -25026,7 +24087,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                             style: const TextStyle(
                               color: expressBlue,
                               fontSize: 20,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w900,
                             ),
                           ),
                         )
@@ -25036,7 +24097,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                           style: const TextStyle(
                             color: expressBlue,
                             fontSize: 20,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w900,
                           ),
                         )
                       : Icon(
@@ -25058,10 +24119,10 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           color: status == 'emergency'
-                              ? ExpressColors.danger
+                              ? const Color(0xFFD92D20)
                               : _riderText(context),
                           fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -25072,13 +24133,13 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                         style: TextStyle(
                           color: _riderMuted(context),
                           fontSize: 12.5,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
                   ),
                 ),
-                if (fare != null || widget.priceText != null) ...[
+                if (fare != null) ...[
                   const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -25090,16 +24151,15 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      widget.priceText ??
-                          _rideMoney(
-                          rainExtra > 0 && (passengerDue ?? fare)! > rainExtra
-                              ? (passengerDue ?? fare)! - rainExtra
+                      _rideMoney(
+                          rainExtra > 0 && (passengerDue ?? fare) > rainExtra
+                              ? (passengerDue ?? fare) - rainExtra
                               : (passengerDue ?? fare),
                           currency),
                       style: const TextStyle(
                         color: expressBlue,
                         fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w900,
                       ),
                     ),
                   ),
@@ -25178,15 +24238,15 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                         key: DriverTourKeys.exit,
                         onPressed: widget.onExitNavigation,
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: ExpressColors.danger,
-                          side: const BorderSide(color: ExpressColors.danger, width: 2),
+                          foregroundColor: const Color(0xFFD62839),
+                          side: const BorderSide(color: Color(0xFFD62839), width: 2),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(16),
                           ),
                         ),
                         child: const Text(
                           'Salir',
-                          style: TextStyle(fontWeight: FontWeight.w700),
+                          style: TextStyle(fontWeight: FontWeight.w800),
                         ),
                       ),
                     ),
@@ -25197,8 +24257,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                       child: SizedBox(
                         height: 46,
                         child: FilledButton(
-                          onPressed:
-                              widget.primaryBusy ? null : widget.onPrimary,
+                          onPressed: widget.onPrimary,
                           style: FilledButton.styleFrom(
                             backgroundColor: expressBlue,
                             foregroundColor: Colors.white,
@@ -25208,7 +24267,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                           ),
                           child: Text(
                             primaryLabel,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                            style: const TextStyle(fontWeight: FontWeight.w800),
                           ),
                         ),
                       ),
@@ -25238,7 +24297,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                 width: double.infinity,
                 height: 48,
                 child: FilledButton(
-                  onPressed: widget.primaryBusy ? null : widget.onPrimary,
+                  onPressed: widget.onPrimary,
                   style: FilledButton.styleFrom(
                     backgroundColor: expressBlue,
                     foregroundColor: Colors.white,
@@ -25250,7 +24309,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                     primaryLabel,
                     style: const TextStyle(
                       fontSize: 15,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -25306,7 +24365,6 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                       ),
                     ),
                   if (!isParcel &&
-                      !isOrder &&
                       promotionCredit <= 0 &&
                       _driverWalletNote(
                               ride,
@@ -25327,7 +24385,6 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
                         key: const ValueKey('driver-wallet-full-line'),
                       ),
                     ),
-                  ...widget.extraDetails,
                   if ((promotionCredit > 0 || walletPaid > 0) && passengerDue != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 9),
@@ -25403,7 +24460,7 @@ class _TripSheetGrip extends StatelessWidget {
                         style: TextStyle(
                           color: _riderMuted(context),
                           fontSize: 11,
-                          fontWeight: FontWeight.w500,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
                     ],
@@ -25484,37 +24541,37 @@ class _DriverPickupWaitNoticeState
 
     final background = dark
         ? passengerOnWay
-            ? ExpressColors.text
+            ? const Color(0xFF0B2B21)
             : expired
-                ? ExpressColors.text
-                : ExpressColors.text
+                ? const Color(0xFF351817)
+                : const Color(0xFF332713)
         : passengerOnWay
-            ? ExpressColors.tile
+            ? const Color(0xFFEAFBF3)
             : expired
-                ? ExpressColors.tile
-                : ExpressColors.tile;
+                ? const Color(0xFFFFF1F0)
+                : const Color(0xFFFFF8E8);
     final border = dark
         ? passengerOnWay
-            ? ExpressColors.text
+            ? const Color(0xFF176B52)
             : expired
-                ? ExpressColors.danger
-                : ExpressColors.text
+                ? const Color(0xFF8C3A35)
+                : const Color(0xFF805F22)
         : passengerOnWay
-            ? ExpressColors.ok
+            ? const Color(0xFFABEFC6)
             : expired
-                ? ExpressColors.danger
-                : ExpressColors.blue;
+                ? const Color(0xFFFDA29B)
+                : const Color(0xFFFEDC89);
     final accent = dark
         ? passengerOnWay
-            ? ExpressColors.ok
+            ? const Color(0xFF6CE9A6)
             : expired
-                ? ExpressColors.danger
-                : ExpressColors.blue
+                ? const Color(0xFFFF8A82)
+                : const Color(0xFFFEC84B)
         : passengerOnWay
-            ? ExpressColors.text
+            ? const Color(0xFF067647)
             : expired
-                ? ExpressColors.danger
-                : ExpressColors.text;
+                ? const Color(0xFFB42318)
+                : const Color(0xFFB54708);
 
     return Container(
       width: double.infinity,
@@ -25545,7 +24602,7 @@ class _DriverPickupWaitNoticeState
               style: TextStyle(
                 color: _riderText(context),
                 fontSize: 12,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
               ),
             ),
           ),
@@ -25595,7 +24652,6 @@ class _PassengerQrPaymentCard extends StatelessWidget {
     required this.bytes,
     required this.driverName,
     required this.plate,
-    required this.vehicleLine,
     required this.amountText,
     required this.dark,
   });
@@ -25603,13 +24659,13 @@ class _PassengerQrPaymentCard extends StatelessWidget {
   final Uint8List bytes;
   final String driverName;
   final String? plate;
-  final String vehicleLine;
   final String amountText;
   final bool dark;
 
   @override
   Widget build(BuildContext context) {
-    final surface = dark ? ExpressColors.text : Colors.white;
+    final surface = dark ? const Color(0xFF141414) : Colors.white;
+    final soft = dark ? const Color(0xFF1E1E1E) : const Color(0xFFF7F9FC);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -25626,7 +24682,7 @@ class _PassengerQrPaymentCard extends StatelessWidget {
             style: TextStyle(
               color: _riderText(context),
               fontSize: 20,
-              fontWeight: FontWeight.w700,
+              fontWeight: FontWeight.w900,
             ),
           ),
           const SizedBox(height: 4),
@@ -25650,43 +24706,44 @@ class _PassengerQrPaymentCard extends StatelessWidget {
                 Expanded(
                   child: Text(
                     'Monto a pagar',
-                    style: TextStyle(color: _riderText(context), fontWeight: FontWeight.w700),
+                    style: TextStyle(color: _riderText(context), fontWeight: FontWeight.w800),
                   ),
                 ),
                 Text(
                   amountText,
-                  style: const TextStyle(color: expressBlue, fontSize: 20, fontWeight: FontWeight.w700),
+                  style: const TextStyle(color: expressBlue, fontSize: 20, fontWeight: FontWeight.w900),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 14),
-          Text(
-            'Escanea el QR del conductor para pagarle.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: _riderMuted(context), fontSize: 12),
-          ),
-          const SizedBox(height: 10),
-          SizedBox(
-            height: 48,
-            child: FilledButton.icon(
-              key: const ValueKey('passenger-pay-with-qr'),
-              onPressed: () => showTripPaymentQrSheet(
-                context,
-                bytes: bytes,
-                driverName: driverName,
-                vehicleLine: vehicleLine,
-                amountText: amountText,
-              ),
-              style: FilledButton.styleFrom(
-                backgroundColor: ExpressColors.blue,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(ExpressRadii.button),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: soft,
+              borderRadius: BorderRadius.circular(18),
+            ),
+            child: Column(
+              children: [
+                Text(
+                  'QR de pago del conductor',
+                  style: TextStyle(
+                    color: _riderText(context),
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
-              ),
-              icon: const Icon(Icons.qr_code_2_rounded),
-              label: const Text('Pagar con QR',
-                  style: TextStyle(fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text(
+                  'Escanea este QR para pagar al conductor.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: _riderMuted(context), fontSize: 12),
+                ),
+                const SizedBox(height: 10),
+                SizedBox(
+                  height: 240,
+                  child: Image.memory(bytes, fit: BoxFit.contain),
+                ),
+              ],
             ),
           ),
         ],
@@ -25730,7 +24787,35 @@ class _PassengerActiveTripCard extends StatefulWidget {
   State<_PassengerActiveTripCard> createState() => _PassengerActiveTripCardState();
 }
 
-class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
+class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard>
+    with SingleTickerProviderStateMixin {
+  // La tarjeta arranca cerrada para no tapar el mapa; se abre al tocar o
+  // arrastrar la barra de arriba.
+  // 0 = cerrada (compacta), 1 = abierta. Sigue al dedo al arrastrar.
+  late final AnimationController _open = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+  );
+  final GlobalKey _detailsKey = GlobalKey();
+
+  double get _detailsHeight {
+    final h = (_detailsKey.currentContext?.size?.height) ?? 0;
+    return h > 40 ? h : 280;
+  }
+
+  void _settle({double velocity = 0}) {
+    final target = velocity.abs() > 300
+        ? (velocity < 0 ? 1.0 : 0.0)
+        : (_open.value > .5 ? 1.0 : 0.0);
+    _open.animateTo(target, curve: Curves.easeOutCubic);
+  }
+
+  @override
+  void dispose() {
+    _open.dispose();
+    super.dispose();
+  }
+
   Map<String, dynamic>? partnerIdentity;
   Map<String, dynamic> get trip => widget.trip;
   Map<String, dynamic>? get driver => widget.driver;
@@ -25798,7 +24883,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
         .toString()
         .replaceFirst('#', '');
     final value = int.tryParse(raw, radix: 16);
-    return value == null ? ExpressColors.blue : Color(0xFF000000 | value);
+    return value == null ? const Color(0xFFED6B1F) : Color(0xFF000000 | value);
   }
 
   Widget _partnerLogoFallback() => Container(
@@ -25908,8 +24993,6 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
         bytes: qrBytes,
         driverName: (name == null || name.isEmpty) ? 'Conductor' : name,
         plate: (plate == null || plate.isEmpty) ? null : plate,
-        vehicleLine: _vehicleLabel() +
-            (plate == null || plate.isEmpty ? '' : ' · $plate'),
         amountText: _rideMoney(passengerDue ?? fare ?? 0, currency),
         dark: dark,
       );
@@ -25963,7 +25046,8 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
       }
     }
 
-    final soft = dark ? ExpressColors.text : ExpressColors.tile;
+    final surface = dark ? const Color(0xFF141414) : Colors.white;
+    final soft = dark ? const Color(0xFF1E1E1E) : const Color(0xFFF7F9FC);
     final vehicleLine = _vehicleLabel() +
         (plate == null || plate.isEmpty ? '' : ' · $plate');
     final showEta = eta != null && status != 'driver_waiting' && !isParcel;
@@ -25979,8 +25063,86 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
           child: child,
         );
 
-    return ExpressTripCard(
-      leading: TripTappablePhoto(
+    return GestureDetector(
+      behavior: HitTestBehavior.translucent,
+      onVerticalDragUpdate: (d) {
+        _open.value = (_open.value - d.delta.dy / _detailsHeight).clamp(0.0, 1.0);
+      },
+      onVerticalDragEnd: (d) => _settle(velocity: d.primaryVelocity ?? 0),
+      child: Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: surface,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: _riderBorder(context)),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1A000000),
+            blurRadius: 22,
+            offset: Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => _settle(velocity: _open.value > .5 ? 400 : -400),
+            child: SizedBox(
+              width: double.infinity,
+              height: 34,
+              child: Center(
+                child: AnimatedBuilder(
+                  animation: _open,
+                  builder: (_, __) {
+                    final open = _open.value > .5;
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 38,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: _riderBorder(context),
+                            borderRadius: BorderRadius.circular(9),
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              open
+                                  ? Icons.keyboard_arrow_down_rounded
+                                  : Icons.keyboard_arrow_up_rounded,
+                              size: 15,
+                              color: _riderMuted(context),
+                            ),
+                            const SizedBox(width: 3),
+                            Text(
+                              open
+                                  ? 'Desliza hacia abajo para ocultar'
+                                  : 'Desliza hacia arriba para ver más',
+                              style: TextStyle(
+                                color: _riderMuted(context),
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+          // Vista compacta: siempre visible y deja ver el mapa.
+          Row(
+            children: [
+              TripTappablePhoto(
                 onTap: () {
                   final driverId = trip['driver_id']?.toString() ?? '';
                   if (driverId.isEmpty) return;
@@ -26004,10 +25166,37 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                   fallbackUrl: avatar,
                 ),
               ),
-      title: compactTitle,
-      titleColor: status == 'emergency' ? ExpressColors.danger : null,
-      subtitle: vehicleLine,
-      trailing: [
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      compactTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: status == 'emergency'
+                            ? const Color(0xFFD92D20)
+                            : _riderText(context),
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      vehicleLine,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _riderMuted(context),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               if ((trip['driver_id']?.toString() ?? '').isNotEmpty)
                 TripVehicleThumb(
                   driverId: trip['driver_id'].toString(),
@@ -26024,7 +25213,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                         style: TextStyle(
                           color: expressBlue,
                           fontSize: 9,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                           letterSpacing: .8,
                         ),
                       ),
@@ -26033,7 +25222,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                         style: const TextStyle(
                           color: expressBlue,
                           fontSize: 18,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                           letterSpacing: 2,
                         ),
                       ),
@@ -26048,35 +25237,62 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                     style: const TextStyle(
                       color: expressBlue,
                       fontSize: 15,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
                 ),
               ],
-      ],
-      afterHeader: (rainExtra > 0 &&
-              !(fare != null && fare > 0 && (showPin || promotionCredit > 0 || walletPaid > 0)))
-          ? Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: RainSurchargeLine(
-                key: const ValueKey('rain-surcharge-passenger-trip-line'),
-                compact: true,
-                text: 'Incluye adicional por lluvia + ' +
-                    _rideMoney(rainExtra, currency),
+            ],
+          ),
+          if (rainExtra > 0 &&
+              !(fare != null && fare > 0 && (showPin || promotionCredit > 0 || walletPaid > 0))) ...[
+            const SizedBox(height: 8),
+            RainSurchargeLine(
+              key: const ValueKey('rain-surcharge-passenger-trip-line'),
+              compact: true,
+              text: 'Incluye adicional por lluvia + ' +
+                  _rideMoney(rainExtra, currency),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _TripQuickAction(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  label: 'Chat',
+                  onTap: onChat,
+                ),
               ),
-            )
-          : null,
-      actions: [
-        _TripQuickAction(icon: Icons.chat_bubble_outline_rounded, label: 'Chat', onTap: onChat),
-        if (widget.contactVisible)
-          _TripQuickAction(icon: Icons.phone_outlined, label: 'Llamar', onTap: onCall),
-        _TripQuickAction(icon: Icons.share_outlined, label: 'Compartir', onTap: onShare),
-        _TripQuickAction(icon: Icons.navigation_rounded, label: 'Waze', onTap: onMap),
-        _TripQuickAction(icon: Icons.warning_amber_rounded, label: 'SOS', danger: true, onTap: onEmergency),
-      ],
-      belowActions: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+              const SizedBox(width: 7),
+              if (widget.contactVisible) ...[
+                Expanded(
+                  child: _TripQuickAction(
+                    icon: Icons.phone_outlined,
+                    label: 'Llamar',
+                    onTap: onCall,
+                  ),
+                ),
+                const SizedBox(width: 7),
+              ],
+              Expanded(
+                child: _TripQuickAction(
+                  icon: Icons.share_outlined,
+                  label: 'Compartir',
+                  onTap: onShare,
+                ),
+              ),
+              const SizedBox(width: 7),
+              Expanded(
+                child: _TripQuickAction(
+                  icon: Icons.warning_amber_rounded,
+                  label: 'SOS',
+                  danger: true,
+                  onTap: onEmergency,
+                ),
+              ),
+            ],
+          ),
           if (!isParcel && status == 'driver_waiting') ...[
             const SizedBox(height: 11),
             _PassengerPickupWaitNotice(
@@ -26095,11 +25311,20 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                 'comenzará la ruta de entrega.',
                 style: TextStyle(color: _riderMuted(context))),
             ),
-        ],
-      ),
-      details: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+          // Detalle: sube y baja con la tarjeta (sin repetir lo de arriba).
+          AnimatedBuilder(
+            animation: _open,
+            builder: (context, child) => ClipRect(
+              child: Align(
+                alignment: Alignment.topCenter,
+                heightFactor: _open.value,
+                child: Opacity(opacity: _open.value, child: child),
+              ),
+            ),
+            child: Column(
+              key: _detailsKey,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
           if (!showEta) ...[
             const SizedBox(height: 12),
             Text(
@@ -26107,7 +25332,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
               style: TextStyle(
                 color: _riderMuted(context),
                 fontSize: 12,
-                fontWeight: FontWeight.w500,
+                fontWeight: FontWeight.w600,
               ),
             ),
           ],
@@ -26133,7 +25358,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                       passengerDue != null ? 'Pagas al conductor' : 'Tarifa del viaje',
                       style: TextStyle(
                         color: _riderText(context),
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
@@ -26142,7 +25367,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                     style: const TextStyle(
                       color: expressBlue,
                       fontSize: 18,
-                      fontWeight: FontWeight.w700,
+                      fontWeight: FontWeight.w900,
                     ),
                   ),
                 ],
@@ -26191,7 +25416,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                         style: TextStyle(
                           color: _riderText(context),
                           fontSize: 16,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w900,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -26226,7 +25451,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                                 style: TextStyle(
                                   color: expressBlue,
                                   fontSize: 11,
-                                  fontWeight: FontWeight.w700,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
                             ],
@@ -26254,7 +25479,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 9,
-                            fontWeight: FontWeight.w700,
+                            fontWeight: FontWeight.w900,
                             letterSpacing: .45,
                           ),
                         ),
@@ -26266,7 +25491,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                               color: Colors.white,
                               fontSize: 27,
                               height: 1.05,
-                              fontWeight: FontWeight.w700,
+                              fontWeight: FontWeight.w900,
                             ),
                           ),
                         ),
@@ -26274,6 +25499,8 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                     ),
                   ),
                 ],
+                const SizedBox(width: 10),
+                _TripWazeTile(onTap: onMap),
               ],
             ),
           ),
@@ -26316,7 +25543,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                           TextSpan(
                             text: partnerIdentity!['partner_name']?.toString() ??
                                 'Sindicato',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                            style: const TextStyle(fontWeight: FontWeight.w800),
                           ),
                         ],
                       ),
@@ -26336,21 +25563,62 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
               child: OutlinedButton(
                 onPressed: onCancel,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: ExpressColors.danger,
+                  foregroundColor: const Color(0xFFD92D20),
                   side: const BorderSide(
-                    color: ExpressColors.danger,
+                    color: Color(0xFFD92D20),
                     width: 1.2,
                   ),
                   shape: const StadiumBorder(),
                 ),
                 child: const Text(
                   'Cancelar viaje',
-                  style: TextStyle(fontWeight: FontWeight.w700),
+                  style: TextStyle(fontWeight: FontWeight.w800),
                 ),
               ),
             ),
           ],
+              ],
+            ),
+          ),
         ],
+      ),
+    ),
+    );
+  }
+}
+
+class _TripWazeTile extends StatelessWidget {
+  final VoidCallback onTap;
+
+  const _TripWazeTile({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    const wazeColor = Color(0xFF0B7FA8);
+    return Material(
+      color: const Color(0xFF33CCFF).withValues(alpha: .16),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: const Padding(
+          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.navigation_rounded, size: 20, color: wazeColor),
+              SizedBox(height: 2),
+              Text(
+                'Waze',
+                style: TextStyle(
+                  color: wazeColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -26374,11 +25642,11 @@ class _TripQuickAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = danger
-        ? ExpressColors.danger
+        ? const Color(0xFFD92D20)
         : (accent ?? _riderText(context));
     return Material(
       color: danger
-          ? ExpressColors.danger.withValues(alpha: .08)
+          ? const Color(0xFFD92D20).withValues(alpha: .08)
           : accent != null
               ? accent!.withValues(alpha: .12)
               : _riderBorder(context).withValues(alpha: .35),
@@ -26400,7 +25668,7 @@ class _TripQuickAction extends StatelessWidget {
                   style: TextStyle(
                     color: color,
                     fontSize: 10.5,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),
@@ -26519,7 +25787,7 @@ class _PassengerPickupWaitNoticeState
                           : 'Tienes $time para abordar',
                   style: TextStyle(
                     color: _riderText(context),
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
                 const SizedBox(height: 2),
@@ -26551,6 +25819,190 @@ class _PassengerPickupWaitNoticeState
   }
 }
 
+class _ActiveCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String? detail;
+  final String? rating;
+  final VoidCallback onMap;
+  final VoidCallback? onChat;
+  final VoidCallback? onCall;
+  final String? primaryLabel;
+  final VoidCallback? onPrimary;
+  final String? dangerLabel;
+  final VoidCallback? onDanger;
+
+  const _ActiveCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onMap,
+    this.detail,
+    this.rating,
+    this.onChat,
+    this.onCall,
+    this.primaryLabel,
+    this.onPrimary,
+    this.dangerLabel,
+    this.onDanger,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final extra = <String>[
+      if (rating != null && rating!.trim().isNotEmpty) '★ ' + rating!,
+      if (detail != null && detail!.trim().isNotEmpty) detail!,
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF0B1739), expressBlue],
+        ),
+        borderRadius: BorderRadius.circular(22),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 26,
+                backgroundColor: Colors.white,
+                child: Icon(icon, color: expressBlue),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      subtitle,
+                      style: const TextStyle(
+                        color: Color(0xFFDCEAFF),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    if (extra.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        extra.join(' · '),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFFBFD8FF),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 13),
+          Row(
+            children: [
+              Expanded(
+                child: _ActiveAction(
+                  icon: Icons.navigation_rounded,
+                  label: 'Waze',
+                  onTap: onMap,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _ActiveAction(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  label: 'Chat',
+                  onTap: onChat,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _ActiveAction(
+                  icon: Icons.phone_outlined,
+                  label: 'Llamar',
+                  onTap: onCall,
+                ),
+              ),
+            ],
+          ),
+          if (primaryLabel != null || dangerLabel != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                if (primaryLabel != null)
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: onPrimary,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: expressBlue,
+                      ),
+                      child: Text(primaryLabel!),
+                    ),
+                  ),
+                if (primaryLabel != null && dangerLabel != null)
+                  const SizedBox(width: 8),
+                if (dangerLabel != null)
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: onDanger,
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: Colors.white,
+                        side: const BorderSide(color: Color(0x99FFFFFF)),
+                      ),
+                      child: Text(dangerLabel!),
+                    ),
+                  ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ActiveAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+
+  const _ActiveAction({
+    required this.icon,
+    required this.label,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return OutlinedButton.icon(
+      onPressed: onTap,
+      style: OutlinedButton.styleFrom(
+        foregroundColor: Colors.white,
+        side: const BorderSide(color: Color(0x66FFFFFF)),
+        padding: const EdgeInsets.symmetric(vertical: 11),
+      ),
+      icon: Icon(icon, size: 18),
+      label: Text(label),
+    );
+  }
+}
+
 class _NoticeCard extends StatelessWidget {
   final IconData icon;
   final String title;
@@ -26565,7 +26017,7 @@ class _NoticeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = _riderHomeDark(context);
-    final surface = dark ? ExpressColors.text : ExpressColors.tile;
+    final surface = dark ? const Color(0xFF1E1E1E) : const Color(0xFFF8FAFC);
     final border = _riderBorder(context);
     final textColor = _riderText(context);
     final muted = _riderMuted(context);
@@ -26579,7 +26031,7 @@ class _NoticeCard extends StatelessWidget {
       child: Row(
         children: [
           CircleAvatar(
-            backgroundColor: ExpressColors.tile,
+            backgroundColor: const Color(0xFFEAF2FF),
             child: Icon(icon, color: expressBlue),
           ),
           const SizedBox(width: 12),
@@ -26592,7 +26044,7 @@ class _NoticeCard extends StatelessWidget {
                   style: TextStyle(
                     color: textColor,
                     fontSize: 17,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
                 const SizedBox(height: 3),
@@ -26609,87 +26061,6 @@ class _NoticeCard extends StatelessWidget {
   }
 }
 
-
-/// Brújula del mapa del conductor: mismo botón redondo blanco que el de
-/// ubicación; la aguja señala el norte y gira con el mapa. Toque: alterna
-/// «norte arriba» y «rumbo arriba».
-class _DriverCompassButton extends StatelessWidget {
-  final ValueListenable<double> rotation;
-  final bool headingUp;
-  final VoidCallback onPressed;
-
-  const _DriverCompassButton({
-    required this.rotation,
-    required this.headingUp,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = _riderHomeDark(context);
-    return Semantics(
-      button: true,
-      label: headingUp
-          ? 'Brújula: cambiar a norte arriba'
-          : 'Brújula: cambiar a rumbo arriba',
-      child: Material(
-        elevation: 5,
-        color: dark ? ExpressColors.text : Colors.white,
-        shape: const CircleBorder(),
-        child: InkWell(
-          onTap: onPressed,
-          customBorder: const CircleBorder(),
-          child: SizedBox(
-            width: 48,
-            height: 48,
-            child: Center(
-              child: ValueListenableBuilder<double>(
-                valueListenable: rotation,
-                builder: (context, degrees, _) => Transform.rotate(
-                  // El norte del mapa gira igual que el mapa.
-                  angle: degrees * math.pi / 180,
-                  child: CustomPaint(
-                    size: const Size(22, 28),
-                    painter: _CompassNeedlePainter(
-                      southColor: dark ? Colors.white54 : Colors.black38,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CompassNeedlePainter extends CustomPainter {
-  final Color southColor;
-
-  const _CompassNeedlePainter({required this.southColor});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final cx = size.width / 2;
-    final north = dui.Path()
-      ..moveTo(cx, 0)
-      ..lineTo(size.width, size.height / 2)
-      ..lineTo(0, size.height / 2)
-      ..close();
-    final south = dui.Path()
-      ..moveTo(cx, size.height)
-      ..lineTo(size.width, size.height / 2)
-      ..lineTo(0, size.height / 2)
-      ..close();
-    canvas.drawPath(south, Paint()..color = southColor);
-    canvas.drawPath(north, Paint()..color = ExpressColors.danger);
-  }
-
-  @override
-  bool shouldRepaint(_CompassNeedlePainter old) =>
-      old.southColor != southColor;
-}
 
 class _CircleButton extends StatelessWidget {
   final IconData icon;
@@ -26712,7 +26083,7 @@ class _CircleButton extends StatelessWidget {
       child: Material(
         elevation: 5,
         color: _riderHomeDark(context)
-            ? ExpressColors.text
+            ? const Color(0xFF151515)
             : Colors.white,
         shape: const CircleBorder(),
         child: InkWell(
@@ -26760,15 +26131,15 @@ class _MotoModePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final off = blocked || suspended;
     final bg = off
-        ? ExpressColors.textSoft
+        ? const Color(0xFF475467)
         : comfort
-            ? ExpressColors.blue
-            : ExpressColors.blue;
+            ? const Color(0xFF2E90FA)
+            : const Color(0xFFF5C451);
     final fg = off
         ? Colors.white
         : comfort
             ? Colors.white
-            : ExpressColors.text;
+            : const Color(0xFF3A2A00);
     final label = blocked
         ? 'Plus inhabilitado'
         : suspended
@@ -26803,7 +26174,7 @@ class _MotoModePill extends StatelessWidget {
                 style: TextStyle(
                   color: fg,
                   fontSize: 12,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
             ],
@@ -26834,7 +26205,7 @@ class _OnlineBadge extends StatelessWidget {
     final active = approved && online && !locked;
     return Material(
       elevation: 5,
-      color: active ? ExpressColors.ok : Colors.white,
+      color: active ? const Color(0xFF12B76A) : Colors.white,
       borderRadius: BorderRadius.circular(99),
       child: InkWell(
         onTap: busy || locked ? null : onPressed,
@@ -26857,7 +26228,7 @@ class _OnlineBadge extends StatelessWidget {
                 Icon(
                   Icons.circle,
                   size: 10,
-                  color: active ? Colors.white : ExpressColors.textFaint,
+                  color: active ? Colors.white : const Color(0xFF98A2B3),
                 ),
               const SizedBox(width: 6),
               Text(
@@ -26874,7 +26245,7 @@ class _OnlineBadge extends StatelessWidget {
                                 : 'Fuera de línea',
                 style: TextStyle(
                   color: active ? Colors.white : expressDark,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
             ],
@@ -26983,7 +26354,7 @@ class _MapSearchRadarState extends State<_MapSearchRadar>
                 border: Border.all(color: Colors.white, width: 3),
                 boxShadow: const [
                   BoxShadow(
-                    color: ExpressOverlay.blackA1F,
+                    color: Color(0x44000000),
                     blurRadius: 7,
                     offset: Offset(0, 2),
                   ),
@@ -27067,42 +26438,42 @@ class _DemandLevelInfo {
       case 'low':
         return const _DemandLevelInfo(
           .06,
-          ExpressColors.ok,
+          Color(0xFF16A34A),
           'Hay conductores de sobra',
           'Hay más conductores que pedidos en tu zona, por eso el precio baja un poco.',
         );
       case 'elevated':
         return const _DemandLevelInfo(
           .34,
-          ExpressColors.text,
+          Color(0xFF84A60E),
           'Algo más de pedidos',
           'Hay un poco más de pedidos que conductores en tu zona. El precio sube ligeramente y es temporal.',
         );
       case 'medium':
         return const _DemandLevelInfo(
           .56,
-          ExpressColors.blue,
+          Color(0xFFD99A00),
           'Precio un poco mayor',
           'Ahora hay más pedidos que conductores disponibles en tu zona. Subimos el precio para que más conductores vengan hacia ti. Es temporal.',
         );
       case 'high':
         return const _DemandLevelInfo(
           .78,
-          ExpressColors.blue,
+          Color(0xFFEA6A0A),
           'Alta demanda',
           'Hay muchos más pedidos que conductores en tu zona. El precio aumentó para atraer conductores. Este aumento es temporal.',
         );
       case 'critical':
         return const _DemandLevelInfo(
           .95,
-          ExpressColors.danger,
+          Color(0xFFDC2626),
           'Demanda muy alta',
           'Casi no hay conductores libres para tantos pedidos. El precio está en su punto más alto para traer conductores a tu zona. Es temporal.',
         );
       default:
         return const _DemandLevelInfo(
           .14,
-          ExpressColors.ok,
+          Color(0xFF16A34A),
           'Precio normal',
           'Hay conductores suficientes para los pedidos de tu zona, por eso el precio es el habitual.',
         );
@@ -27136,14 +26507,14 @@ class _DemandMeter extends StatelessWidget {
             borderRadius: BorderRadius.circular(26),
             boxShadow: const [
               BoxShadow(
-                  color: ExpressOverlay.blackA1F, blurRadius: 14, offset: Offset(0, 5)),
+                  color: Color(0x2E000000), blurRadius: 14, offset: Offset(0, 5)),
             ],
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               const Icon(Icons.directions_car_rounded,
-                  size: 17, color: ExpressColors.text),
+                  size: 17, color: Color(0xFF111827)),
               const SizedBox(width: 8),
               _DemandBar(position: info.position, color: info.color, width: 70),
               const SizedBox(width: 8),
@@ -27155,7 +26526,7 @@ class _DemandMeter extends StatelessWidget {
                   style: TextStyle(
                     color: info.color,
                     fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w900,
                   ),
                 ),
               ),
@@ -27203,7 +26574,16 @@ class _DemandBar extends StatelessWidget {
                     height: 8,
                     decoration: BoxDecoration(
                       borderRadius: BorderRadius.circular(5),
-                      color: ExpressColors.border,
+                      gradient: scale
+                          ? const LinearGradient(colors: [
+                              Color(0xFF16A34A),
+                              Color(0xFF84A60E),
+                              Color(0xFFD99A00),
+                              Color(0xFFEA6A0A),
+                              Color(0xFFDC2626),
+                            ])
+                          : null,
+                      color: scale ? null : const Color(0xFFE5E7EB),
                     ),
                   ),
                   if (!scale)
@@ -27260,7 +26640,7 @@ Future<void> _showDemandExplanation(
           children: [
             Text(info.title,
                 style: TextStyle(
-                    fontSize: 20, fontWeight: FontWeight.w700, color: text)),
+                    fontSize: 20, fontWeight: FontWeight.w900, color: text)),
             const SizedBox(height: 8),
             Text(info.detail,
                 style: TextStyle(fontSize: 14, height: 1.4, color: text)),
@@ -27299,7 +26679,7 @@ Future<void> _showDemandExplanation(
                       borderRadius: BorderRadius.circular(14)),
                 ),
                 child: const Text('Entendido',
-                    style: TextStyle(fontWeight: FontWeight.w700)),
+                    style: TextStyle(fontWeight: FontWeight.w800)),
               ),
             ),
           ],
@@ -27329,7 +26709,7 @@ class _RoutePointMapPin extends StatelessWidget {
         border: Border.all(color: Colors.white, width: 3),
         boxShadow: const [
           BoxShadow(
-            color: ExpressOverlay.blackA1F,
+            color: Color(0x33000000),
             blurRadius: 8,
             offset: Offset(0, 3),
           ),
@@ -27339,7 +26719,7 @@ class _RoutePointMapPin extends StatelessWidget {
         label,
         style: const TextStyle(
           color: Colors.white,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w900,
           fontSize: 17,
         ),
       ),
@@ -27365,7 +26745,7 @@ class _MapPin extends StatelessWidget {
         border: Border.all(color: Colors.white, width: 3),
         boxShadow: const [
           BoxShadow(
-            color: ExpressOverlay.blackA1F,
+            color: Color(0x33000000),
             blurRadius: 8,
             offset: Offset(0, 3),
           ),
@@ -27549,26 +26929,26 @@ Color _riderText(BuildContext context) {
 
 Color _riderMuted(BuildContext context) {
   return _riderHomeDark(context)
-      ? ExpressColors.textFaint
+      ? const Color(0xFF9CA3AF)
       : expressMuted;
 }
 
 Color _riderSurface(BuildContext context) {
   return _riderHomeDark(context)
-      ? ExpressColors.text
+      ? const Color(0xFF141414)
       : Colors.white;
 }
 
 Color _riderSoftSurface(BuildContext context) {
   return _riderHomeDark(context)
-      ? ExpressColors.text
-      : ExpressColors.tile;
+      ? const Color(0xFF1E1E1E)
+      : const Color(0xFFF8FAFC);
 }
 
 Color _riderBorder(BuildContext context) {
   return _riderHomeDark(context)
-      ? ExpressColors.text
-      : ExpressColors.border;
+      ? const Color(0xFF303030)
+      : const Color(0xFFE4E7EC);
 }
 
 String _passengerGreeting() {
@@ -27685,7 +27065,7 @@ class _PriceModeCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const accent = ExpressColors.blue;
+    const accent = Color(0xFF2F6BFF);
     final dark = _riderHomeDark(context);
     return Semantics(
       button: true,
@@ -27699,7 +27079,7 @@ class _PriceModeCard extends StatelessWidget {
           decoration: BoxDecoration(
             color: selected
                 ? accent.withOpacity(dark ? 0.18 : 0.10)
-                : (dark ? ExpressColors.text : ExpressColors.tile),
+                : (dark ? const Color(0xFF222222) : const Color(0xFFF7F8FA)),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: selected ? accent : _riderBorder(context),
@@ -27721,7 +27101,7 @@ class _PriceModeCard extends StatelessWidget {
                       style: TextStyle(
                         color: _riderText(context),
                         fontSize: 12.5,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
@@ -27740,7 +27120,7 @@ class _PriceModeCard extends StatelessWidget {
                 style: TextStyle(
                   color: _riderText(context),
                   fontSize: 20,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w900,
                 ),
               ),
               const SizedBox(height: 2),
@@ -27848,12 +27228,12 @@ class _PassengerQueuedTripView extends StatelessWidget {
           key: const ValueKey('queued-wait-banner'),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           decoration: BoxDecoration(
-            color: ExpressColors.tile,
+            color: const Color(0xFFFEF0C7),
             borderRadius: BorderRadius.circular(14),
           ),
           child: Row(children: [
             const Icon(Icons.hourglass_top_rounded,
-                size: 18, color: ExpressColors.text),
+                size: 18, color: Color(0xFFB54708)),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -27862,8 +27242,8 @@ class _PassengerQueuedTripView extends StatelessWidget {
                     : 'En espera · tu conductor está dejando a otro pasajero · llega en ~$eta min',
                 style: const TextStyle(
                   fontSize: 12.5,
-                  fontWeight: FontWeight.w700,
-                  color: ExpressColors.text,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF93370D),
                 ),
               ),
             ),
@@ -27920,7 +27300,7 @@ class _AppliedCouponBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const green = ExpressColors.ok;
+    const green = Color(0xFF22C55E);
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 4, 8),
       decoration: BoxDecoration(
@@ -27941,7 +27321,7 @@ class _AppliedCouponBanner extends StatelessWidget {
                   style: TextStyle(
                     color: _riderText(context),
                     fontSize: 13,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
                 Text(
@@ -28090,17 +27470,17 @@ class _MixedWalletToggleState extends State<_MixedWalletToggle> {
       padding: const EdgeInsets.only(top: 9),
       child: Container(
         decoration: BoxDecoration(
-          color: ExpressColors.blue.withValues(alpha: .07),
+          color: const Color(0xFF7A2CF3).withValues(alpha: .07),
           borderRadius: BorderRadius.circular(16),
         ),
         child: SwitchListTile.adaptive(
           dense: true,
           contentPadding: const EdgeInsets.symmetric(horizontal: 12),
           secondary: const Icon(Icons.account_balance_wallet_rounded,
-              color: ExpressColors.blue),
+              color: Color(0xFF7A2CF3)),
           title: Text(
             'Usar mi billetera · ${_rideMoney(_apply, widget.currency)}',
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
+            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
           ),
           subtitle: Text(
             widget.value
@@ -28200,7 +27580,7 @@ class _WalletPaymentSummaryState extends State<_WalletPaymentSummary> {
       warning = true;
       lines.add(('Saldo insuficiente', 'tienes ${_rideMoney(_available, currency)}'));
     }
-    final color = warning ? ExpressColors.danger : ExpressColors.blue;
+    final color = warning ? const Color(0xFFD92D20) : const Color(0xFF7A2CF3);
     return Padding(
       padding: const EdgeInsets.only(top: 9),
       child: Container(
@@ -28230,7 +27610,7 @@ class _WalletPaymentSummaryState extends State<_WalletPaymentSummary> {
                               style: TextStyle(
                                 color: color,
                                 fontSize: 12.5,
-                                fontWeight: FontWeight.w500,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
@@ -28240,7 +27620,7 @@ class _WalletPaymentSummaryState extends State<_WalletPaymentSummary> {
                               color: color,
                               fontSize: 13,
                               fontWeight: i == lines.length - 1
-                                  ? FontWeight.w700
+                                  ? FontWeight.w900
                                   : FontWeight.w700,
                               fontFeatures: const [FontFeature.tabularFigures()],
                             ),
@@ -28286,11 +27666,11 @@ Widget _driverScheduleBanner(String title, String detail, {Key? key}) {
     width: double.infinity,
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
     decoration: BoxDecoration(
-      color: ExpressColors.tile,
-      borderRadius: BorderRadius.circular(ExpressRadii.tile),
+      color: const Color(0xFF0B6B5F).withValues(alpha: .12),
+      borderRadius: BorderRadius.circular(12),
     ),
     child: Row(children: [
-      const Icon(Icons.schedule_rounded, size: 20, color: ExpressColors.blue),
+      const Icon(Icons.schedule_rounded, size: 20, color: Color(0xFF0B6B5F)),
       const SizedBox(width: 8),
       Expanded(
         child: Column(
@@ -28298,14 +27678,14 @@ Widget _driverScheduleBanner(String title, String detail, {Key? key}) {
           children: [
             Text(title,
                 style: const TextStyle(
-                    color: ExpressColors.text,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 16)),
+                    color: Color(0xFF0B6B5F),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 15)),
             Text(detail,
                 style: const TextStyle(
-                    color: ExpressColors.textSoft,
-                    fontWeight: FontWeight.w500,
-                    fontSize: 13)),
+                    color: Color(0xFF0B6B5F),
+                    fontWeight: FontWeight.w700,
+                    fontSize: 12.5)),
           ],
         ),
       ),
@@ -28338,19 +27718,19 @@ Widget _driverWalletBanner(String text, {Key? key}) {
     width: double.infinity,
     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
     decoration: BoxDecoration(
-      color: ExpressColors.tile,
-      borderRadius: BorderRadius.circular(ExpressRadii.tile),
+      color: const Color(0xFF7A2CF3).withValues(alpha: .12),
+      borderRadius: BorderRadius.circular(12),
     ),
     child: Row(children: [
       const Icon(Icons.account_balance_wallet_rounded,
-          size: 18, color: ExpressColors.blue),
+          size: 18, color: Color(0xFF7A2CF3)),
       const SizedBox(width: 8),
       Expanded(
         child: Text(
           text,
           style: const TextStyle(
-            color: ExpressColors.text,
-            fontWeight: FontWeight.w500,
+            color: Color(0xFF5B1DB8),
+            fontWeight: FontWeight.w900,
             fontSize: 13,
           ),
         ),
@@ -28360,81 +27740,525 @@ Widget _driverWalletBanner(String text, {Key? key}) {
 }
 
 // ---------------------------------------------------------------------------
-// Pedido de restaurante en la app del conductor: usa la MISMA tarjeta del taxi
-// (_DriverActiveTripCard) y la misma oferta (_DriverRequestPopup); solo cambian
-// los datos (local, cliente, ganancia, productos y liquidación en efectivo).
+// Pedido de restaurante en la app del conductor (maqueta de 6 pantallas):
+// 1 oferta · 2 camino al local · 3 en el local · 4 camino al cliente · 5 entrega
+// · 6 resumen. Colores y textos iguales a la maqueta aprobada.
 // ---------------------------------------------------------------------------
+const Color _rsBg = Color(0xFF0E1626);
+const Color _rsPanel = Color(0xFF161F33);
+const Color _rsSoft = Color(0xFF1F2A44);
+const Color _rsLine = Color(0xFF33415F);
+const Color _rsTxt = Color(0xFFF3F6FC);
+const Color _rsMuted = Color(0xFFA9B4CC);
+const Color _rsBlue = Color(0xFF2D5BFF);
+const Color _rsOrange = Color(0xFFF5A524);
+const Color _rsGreen = Color(0xFF12B76A);
+
 bool _isRestaurantDelivery(Map<String, dynamic>? d) =>
     d != null && d['marketplace_order_id'] != null;
+
+Map<String, dynamic> _restaurantInfoOf(Map<String, dynamic> d) {
+  final raw = d['restaurant_info'];
+  return raw is Map ? Map<String, dynamic>.from(raw) : <String, dynamic>{};
+}
+
+String _restaurantNameOf(Map<String, dynamic> d) {
+  final name = (d['merchant_name'] ?? _restaurantInfoOf(d)['merchant_name'])
+      ?.toString()
+      .trim();
+  return (name == null || name.isEmpty) ? 'Restaurante' : name;
+}
 
 String _restaurantKm(double? km) =>
     km == null ? '—' : km.toStringAsFixed(1).replaceAll('.', ',') + ' km';
 
+/// Minutos estimados en moto por ciudad (~18 km/h con paradas).
+String _restaurantEta(double? km) {
+  if (km == null) return '';
+  final min = math.max(1, (km / 18 * 60).round());
+  return '$min min';
+}
 
-/// Fila de detalle de un pedido, con el estilo de las filas del taxi.
-class _OrderDetailLine extends StatelessWidget {
-  final String label;
-  final String value;
-  final bool strong;
-
-  const _OrderDetailLine(this.label, this.value, {this.strong = false});
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Flexible(
-          child: Text(
-            label,
-            style: TextStyle(
-              color: strong ? _riderText(context) : _riderMuted(context),
-              fontSize: 12,
-              fontWeight: strong ? FontWeight.w700 : FontWeight.w700,
-            ),
-          ),
+Widget _rsTag(String label, Color color) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .15),
+        borderRadius: BorderRadius.circular(99),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: color,
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          letterSpacing: .4,
         ),
-        const SizedBox(width: 10),
-        Text(
-          value,
-          style: TextStyle(
-            color: strong ? expressBlue : _riderText(context),
-            fontSize: strong ? 14 : 12,
-            fontWeight: FontWeight.w700,
+      ),
+    );
+
+Widget _rsInfoRow(IconData icon, Color color, String title, String sub) => Row(
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: .17),
+            borderRadius: BorderRadius.circular(11),
+          ),
+          child: Icon(icon, color: color, size: 18),
+        ),
+        const SizedBox(width: 11),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: _rsTxt, fontSize: 14, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 1),
+              Text(sub,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: _rsMuted, fontSize: 12)),
+            ],
           ),
         ),
       ],
     );
+
+Widget _rsMoneyRow(String label, String value,
+    {bool strong = false, Color color = _rsTxt}) {
+  return Row(
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    children: [
+      Text(label,
+          style: TextStyle(
+              color: strong ? color : _rsMuted,
+              fontSize: strong ? 15 : 13,
+              fontWeight: strong ? FontWeight.w800 : FontWeight.w600)),
+      Text(value,
+          style: TextStyle(
+              color: color,
+              fontSize: strong ? 15 : 13,
+              fontWeight: strong ? FontWeight.w800 : FontWeight.w600)),
+    ],
+  );
+}
+
+Widget _rsButton(String label, VoidCallback? onTap,
+    {Color color = _rsBlue, bool primary = true, double height = 52}) {
+  return SizedBox(
+    height: height,
+    child: FilledButton(
+      onPressed: onTap,
+      style: FilledButton.styleFrom(
+        backgroundColor: primary ? color : _rsSoft,
+        foregroundColor: primary ? Colors.white : _rsMuted,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(label,
+            maxLines: 1,
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+      ),
+    ),
+  );
+}
+
+Widget _rsSmallAction(IconData icon, String label, VoidCallback? onTap) {
+  return Expanded(
+    child: SizedBox(
+      height: 46,
+      child: FilledButton.icon(
+        onPressed: onTap,
+        style: FilledButton.styleFrom(
+          backgroundColor: _rsSoft,
+          foregroundColor: _rsTxt,
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+        icon: Icon(icon, size: 18),
+        label: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(label,
+              maxLines: 1,
+              style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+        ),
+      ),
+    ),
+  );
+}
+
+Widget _rsNote(IconData icon, Color color, List<InlineSpan> spans) => Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: .12),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: color, size: 22),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text.rich(
+              TextSpan(
+                style: const TextStyle(
+                    color: _rsTxt, fontSize: 13, fontWeight: FontWeight.w700),
+                children: spans,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+
+/// Barra superior con los 4 pasos (Al local · Recoger · En camino · Entrega).
+class _RestaurantTopBar extends StatelessWidget {
+  final int step; // 1..4
+  final String trailing;
+  const _RestaurantTopBar({required this.step, required this.trailing});
+
+  @override
+  Widget build(BuildContext context) {
+    const names = ['Al local', 'Recoger', 'En camino', 'Entrega'];
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 11, 14, 9),
+      decoration: BoxDecoration(
+        color: _rsPanel.withValues(alpha: .93),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text('Pedido de restaurante',
+                  style: TextStyle(
+                      color: _rsTxt, fontSize: 14, fontWeight: FontWeight.w800)),
+              Flexible(
+                child: Text(trailing,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        color: _rsOrange,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 7),
+          Row(
+            children: [
+              for (var i = 0; i < names.length; i++) ...[
+                if (i > 0) const SizedBox(width: 6),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Container(
+                        height: 5,
+                        decoration: BoxDecoration(
+                          color: i < step ? _rsBlue : const Color(0xFF3A476A),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                      ),
+                      const SizedBox(height: 5),
+                      Text(names[i],
+                          style: TextStyle(
+                              color: i == step - 1 ? _rsTxt : _rsMuted,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700)),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
   }
 }
 
-/// Pedido de restaurante aceptado, según el paso del conductor.
+/// Pantalla 1: oferta de un pedido de restaurante.
+class _RestaurantOfferView extends StatelessWidget {
+  final Map<String, dynamic> ride;
+  final LatLng? current;
+  final bool automatic;
+  final DateTime? deadline;
+  final bool fixedTurn;
+  final VoidCallback onClose;
+  final VoidCallback onAccept;
+  final VoidCallback? onExpired;
+
+  const _RestaurantOfferView({
+    required this.ride,
+    required this.current,
+    required this.automatic,
+    required this.deadline,
+    required this.fixedTurn,
+    required this.onClose,
+    required this.onAccept,
+    this.onExpired,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final info = _restaurantInfoOf(ride);
+    final name = _restaurantNameOf(ride);
+    final fare = asDouble(ride['proposed_fare']) ?? 0;
+    final currency = ride['currency'];
+    final pickupKm = _pickupDistanceKm(
+      current,
+      asDouble(ride['pickup_latitude']),
+      asDouble(ride['pickup_longitude']),
+    );
+    final legKm = asDouble(ride['route_distance_km']);
+    final totalKm = (pickupKm ?? 0) + (legKm ?? 0);
+    final cash = ride['payment_method']?.toString() == 'cash';
+    final items = info['items'] is List
+        ? (info['items'] as List)
+            .whereType<Map>()
+            .map((i) => '${i['quantity'] ?? 1}× ${i['name'] ?? ''}')
+            .join(', ')
+        : '';
+
+    return Material(
+      type: MaterialType.transparency,
+      child: SafeArea(
+        child: Stack(
+          children: [
+            Positioned(
+              left: 14,
+              top: 14,
+              child: Container(
+                width: 46,
+                height: 46,
+                decoration:
+                    const BoxDecoration(color: _rsPanel, shape: BoxShape.circle),
+                child: IconButton(
+                  onPressed: onClose,
+                  tooltip: 'Cerrar',
+                  icon: const Icon(Icons.close_rounded, color: _rsTxt),
+                ),
+              ),
+            ),
+            Positioned(
+              left: 70,
+              right: 14,
+              top: 14,
+              child: Container(
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: _rsPanel,
+                  borderRadius: BorderRadius.circular(23),
+                ),
+                child: const Text('Nuevo pedido de restaurante',
+                    style: TextStyle(
+                        color: _rsTxt,
+                        fontSize: 15,
+                        fontWeight: FontWeight.w800)),
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: Container(
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 22),
+                decoration: const BoxDecoration(
+                  color: _rsPanel,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+                  boxShadow: [
+                    BoxShadow(
+                        color: Color(0x73000000),
+                        blurRadius: 30,
+                        offset: Offset(0, -8)),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 38,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF3A476A),
+                          borderRadius: BorderRadius.circular(9),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        _RequestCountdownRing(
+                          deadline: deadline,
+                          fixedTurn: fixedTurn,
+                          shortWindow: automatic && deadline != null,
+                          onExpired: onExpired,
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                      color: _rsTxt,
+                                      fontSize: 19,
+                                      fontWeight: FontWeight.w800)),
+                              const SizedBox(height: 5),
+                              Wrap(spacing: 6, children: [
+                                _rsTag('RESTAURANTE', _rsOrange),
+                                _rsTag(cash ? 'EFECTIVO' : 'PAGADO', _rsBlue),
+                              ]),
+                            ],
+                          ),
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            const Text('GANAS',
+                                style: TextStyle(
+                                    color: _rsMuted,
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: .6)),
+                            Text(_rideMoney(fare, currency),
+                                style: const TextStyle(
+                                    color: _rsGreen,
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.w800)),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 13),
+                    _rsInfoRow(
+                      Icons.storefront_rounded,
+                      _rsOrange,
+                      'Retirar en el local · ${_restaurantKm(pickupKm)}',
+                      '${ride['pickup_address'] ?? ''}'
+                          '${pickupKm == null ? '' : ' · ${_restaurantEta(pickupKm)}'}',
+                    ),
+                    const SizedBox(height: 13),
+                    _rsInfoRow(
+                      Icons.location_on_rounded,
+                      _rsGreen,
+                      'Entregar al cliente · ${_restaurantKm(legKm)}',
+                      '${ride['dropoff_address'] ?? ''}'
+                          '${legKm == null ? '' : ' · ${_restaurantEta(legKm)}'}',
+                    ),
+                    const SizedBox(height: 13),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _rsTile('PRODUCTOS',
+                              items.isEmpty ? 'Pedido del local' : items),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _rsTile(
+                              'TOTAL RUTA',
+                              pickupKm == null && legKm == null
+                                  ? '—'
+                                  : '${_restaurantKm(totalKm)} · ${_restaurantEta(totalKm)}'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 13),
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 52,
+                          height: 52,
+                          child: FilledButton(
+                            onPressed: onClose,
+                            style: FilledButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              backgroundColor: const Color(0xFF3A1D22),
+                              foregroundColor: const Color(0xFFFF6B6B),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16)),
+                            ),
+                            child: const Icon(Icons.close_rounded, size: 22),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _rsButton(
+                            'ACEPTAR · ${_rideMoney(fare, currency)}',
+                            onAccept,
+                            color: _rsGreen,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+Widget _rsTile(String label, String value) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      decoration: BoxDecoration(
+        color: _rsSoft,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(label,
+              style: const TextStyle(
+                  color: _rsMuted, fontSize: 10, fontWeight: FontWeight.w800)),
+          const SizedBox(height: 2),
+          Text(value,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  color: _rsTxt, fontSize: 14, fontWeight: FontWeight.w800)),
+        ],
+      ),
+    );
+
+/// Pantallas 2 a 5: pedido aceptado, según el paso del conductor.
 /// [step]: 1 camino al local · 2 en el local · 3 camino al cliente · 4 entrega.
-class _DriverOrderTripCard extends StatefulWidget {
+class _RestaurantActiveSheet extends StatefulWidget {
   final ExpressService service;
   final Map<String, dynamic> delivery;
   final Map<String, dynamic>? customer;
   final int step;
-  final bool navigating;
-  final String? navSummary;
-  final VoidCallback? onExitNavigation;
+  final LatLng? current;
   final VoidCallback onWaze;
   final VoidCallback onChat;
   final VoidCallback onArrivedLocal;
   final VoidCallback onArrivedCustomer;
-  final Future<bool> Function() onPickedUp;
+  final Future<void> Function() onPickedUp;
   final Future<void> Function() onDelivered;
   final VoidCallback? onCancel;
 
-  const _DriverOrderTripCard({
+  const _RestaurantActiveSheet({
     super.key,
     required this.service,
     required this.delivery,
     required this.customer,
     required this.step,
-    this.navigating = false,
-    this.navSummary,
-    this.onExitNavigation,
+    required this.current,
     required this.onWaze,
     required this.onChat,
     required this.onArrivedLocal,
@@ -28445,16 +28269,12 @@ class _DriverOrderTripCard extends StatefulWidget {
   });
 
   @override
-  State<_DriverOrderTripCard> createState() => _DriverOrderTripCardState();
+  State<_RestaurantActiveSheet> createState() => _RestaurantActiveSheetState();
 }
 
-class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
+class _RestaurantActiveSheetState extends State<_RestaurantActiveSheet> {
   Map<String, dynamic> _info = const {};
   Map<String, dynamic> _settlement = const {};
-
-  /// «El local libera el pedido» (interruptor por alcance). Vacío = como antes.
-  Map<String, dynamic> _release = const {};
-  RealtimeChannel? _liveChannel;
   Timer? _poll;
   bool _busy = false;
 
@@ -28463,73 +28283,25 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
     super.initState();
     _load();
     _poll = Timer.periodic(const Duration(seconds: 10), (_) => _load());
-    final orderId = widget.delivery['marketplace_order_id']?.toString();
-    if (orderId != null && orderId.isNotEmpty) {
-      // Aviso en vivo: cuando el local libera, se habilita el botón de recogido.
-      _liveChannel = supabase
-          .channel('driver-market-order-$orderId-${identityHashCode(this)}')
-          .onPostgresChanges(
-            event: PostgresChangeEvent.all,
-            schema: 'public',
-            table: 'marketplace_order_live',
-            filter: PostgresChangeFilter(
-              type: PostgresChangeFilterType.eq,
-              column: 'order_id',
-              value: orderId,
-            ),
-            callback: (_) {
-              if (mounted) unawaited(_load());
-            },
-          )
-          .subscribe();
-    }
   }
 
   @override
   void dispose() {
     _poll?.cancel();
-    final channel = _liveChannel;
-    if (channel != null) unawaited(supabase.removeChannel(channel));
     super.dispose();
   }
 
-  int _loadGen = 0;
-
   Future<void> _load() async {
-    final gen = ++_loadGen;
-    try {
-      final id = widget.delivery['id'].toString();
-      final info = await widget.service.restaurantOrderInfo([id]);
-      final orderId = widget.delivery['marketplace_order_id'].toString();
-      final settle =
-          await widget.service.marketplaceOrderSettlementView(orderId);
-      final release =
-          await widget.service.marketplaceOrderReleaseState(orderId);
-      // Una respuesta vieja no pisa a una más reciente.
-      if (!mounted || gen != _loadGen) return;
-      setState(() {
-        _info = info[id] ?? _info;
-        _settlement = settle;
-        _release = release;
-      });
-    } catch (_) {
-      // Se conserva lo último que se mostró; el sondeo reintenta.
-    }
+    final id = widget.delivery['id'].toString();
+    final info = await widget.service.restaurantOrderInfo([id]);
+    final settle = await widget.service.marketplaceOrderSettlementView(
+        widget.delivery['marketplace_order_id'].toString());
+    if (!mounted) return;
+    setState(() {
+      _info = info[id] ?? _info;
+      _settlement = settle;
+    });
   }
-
-  /// Llamar al cliente con la misma llamada del taxi (internet con plan B de
-  /// llamada normal); solo cambian los datos: cliente y repartidor del pedido.
-  Future<void> _callCustomer() => openDeliveryContact(
-        context: context,
-        service: widget.service,
-        deliveryId: widget.delivery['id']?.toString() ?? '',
-        customerId: (widget.delivery['customer_id'] ??
-                widget.customer?['id'] ??
-                '')
-            .toString(),
-        courierId: (widget.delivery['courier_id'] ?? widget.service.userId)
-            .toString(),
-      );
 
   Future<void> _run(Future<void> Function() action) async {
     if (_busy) return;
@@ -28541,24 +28313,15 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
     }
   }
 
-  Future<void> _settle(String kind) async {
-    try {
-      await widget.service.marketplaceDriverSettlementCheck(
-        orderId: widget.delivery['marketplace_order_id'].toString(),
-        kind: kind,
-        ok: true,
-      );
-    } catch (_) {}
-  }
-
   @override
   Widget build(BuildContext context) {
     final d = widget.delivery;
-    final step = widget.step;
     final currency = _settlement['currency'] ?? d['currency'] ?? 'CLP';
     final name = (_info['merchant_name']?.toString().trim().isNotEmpty ?? false)
         ? _info['merchant_name'].toString().trim()
         : 'Restaurante';
+    final orderRef = '#' +
+        d['marketplace_order_id'].toString().substring(0, 6).toUpperCase();
     final collector = _settlement['collector'];
     final cash = collector == 'driver' ||
         (collector == null && d['payment_method']?.toString() == 'cash');
@@ -28568,196 +28331,554 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
     final total = _settlement['total'] ?? d['customer_charge_amount'];
     final customerName =
         widget.customer?['full_name']?.toString().trim().isNotEmpty == true
-            ? widget.customer!['full_name'].toString().trim()
+            ? widget.customer!['full_name'].toString()
             : 'Cliente';
     final phone = _info['merchant_phone']?.toString();
     final ready = _info['order_status']?.toString() == 'ready';
     final km = asDouble(d['route_distance_km']);
+
+    final Widget body;
+    switch (widget.step) {
+      case 1:
+        body = _sheetToLocal(name, orderRef, d, ready, phone);
+        break;
+      case 2:
+        body = _sheetAtLocal(name, orderRef, ready, cash, payMerchant, total,
+            currency, phone, merchantPays, _settlement['merchant_pays_driver']);
+        break;
+      case 3:
+        body = _sheetToCustomer(customerName, d, km, cash, total, currency);
+        break;
+      default:
+        body = _sheetAtCustomer(
+            customerName, d, cash, total, payMerchant, currency);
+    }
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+      decoration: BoxDecoration(
+        color: _rsPanel,
+        borderRadius: BorderRadius.circular(26),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 38,
+              height: 4,
+              decoration: BoxDecoration(
+                color: const Color(0xFF3A476A),
+                borderRadius: BorderRadius.circular(9),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          body,
+        ],
+      ),
+    );
+  }
+
+  Widget _head(String kicker, Color color, String title, String sub,
+      {String? tag, Color tagColor = _rsBlue}) {
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(kicker,
+                  style: TextStyle(
+                      color: color,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: .5)),
+              const SizedBox(height: 3),
+              Text(title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                      color: _rsTxt, fontSize: 21, fontWeight: FontWeight.w800)),
+              if (sub.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(sub,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: _rsMuted, fontSize: 13)),
+              ],
+            ],
+          ),
+        ),
+        if (tag != null) ...[const SizedBox(width: 8), _rsTag(tag, tagColor)],
+      ],
+    );
+  }
+
+  Widget _sheetToLocal(String name, String ref, Map<String, dynamic> d,
+      bool ready, String? phone) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _head('VE AL LOCAL', _rsOrange, name, '${d['pickup_address'] ?? ''}',
+            tag: ref),
+        const SizedBox(height: 13),
+        Row(children: [
+          _rsSmallAction(Icons.navigation_rounded, 'Waze', widget.onWaze),
+          const SizedBox(width: 8),
+          _rsSmallAction(Icons.phone_rounded, 'Llamar al local',
+              phone == null ? null : () => callExpressNumber(context, phone)),
+          const SizedBox(width: 8),
+          _rsSmallAction(Icons.chat_bubble_outline_rounded, 'Chat', widget.onChat),
+        ]),
+        const SizedBox(height: 13),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          decoration: BoxDecoration(
+              color: _rsSoft, borderRadius: BorderRadius.circular(14)),
+          child: Text.rich(TextSpan(
+            style: const TextStyle(color: _rsMuted, fontSize: 13),
+            children: [
+              const TextSpan(text: 'Estado del local: '),
+              TextSpan(
+                text: ready ? 'Pedido listo' : 'Preparando',
+                style: const TextStyle(
+                    color: _rsTxt, fontWeight: FontWeight.w800),
+              ),
+            ],
+          )),
+        ),
+        const SizedBox(height: 13),
+        Row(children: [
+          if (widget.onCancel != null) ...[
+            SizedBox(
+              width: 96,
+              height: 52,
+              child: FilledButton(
+                onPressed: widget.onCancel,
+                style: FilledButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  backgroundColor: _rsSoft,
+                  foregroundColor: _rsMuted,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(16)),
+                ),
+                child: const Text('Cancelar',
+                    style:
+                        TextStyle(fontSize: 14, fontWeight: FontWeight.w700)),
+              ),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Expanded(child: _rsButton('Llegué al local', widget.onArrivedLocal)),
+        ]),
+      ],
+    );
+  }
+
+  Widget _sheetAtLocal(String name, String ref, bool ready, bool cash,
+      Object? payMerchant, Object? total, Object? currency, String? phone,
+      bool merchantPays, Object? merchantPaysAmount) {
+    final items = _info['items'] is List
+        ? (_info['items'] as List).whereType<Map>().toList()
+        : <Map>[];
+    final productsAmount = _info['products_amount'];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _head('RECOGE EL PEDIDO', _rsOrange, 'Pedido $ref · $name', ''),
+        const SizedBox(height: 13),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+              color: _rsSoft, borderRadius: BorderRadius.circular(16)),
+          child: Column(
+            children: [
+              for (final i in items)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 9),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Flexible(
+                        child: Text('${i['quantity'] ?? 1}× ${i['name'] ?? ''}',
+                            style: const TextStyle(
+                                color: _rsTxt,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700)),
+                      ),
+                    ],
+                  ),
+                ),
+              if (items.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 9),
+                  child: Text('Pedido del local',
+                      style: TextStyle(
+                          color: _rsTxt,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700)),
+                ),
+              if (productsAmount != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 9),
+                  child: _rsMoneyRow(
+                      'Productos', _rideMoney(productsAmount, currency)),
+                ),
+              Container(height: 1, color: _rsLine),
+              const SizedBox(height: 9),
+              Row(
+                children: [
+                  Icon(ready ? Icons.check_rounded : Icons.hourglass_top_rounded,
+                      color: ready ? _rsGreen : _rsOrange, size: 16),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      ready
+                          ? 'El local marcó «Pedido listo»'
+                          : 'El local sigue preparando el pedido',
+                      style: TextStyle(
+                          color: ready ? _rsGreen : _rsOrange,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        if (cash) ...[
+          const SizedBox(height: 13),
+          _rsNote(Icons.payments_outlined, _rsOrange, [
+            const TextSpan(text: 'Pago en efectivo: al recoger pagas '),
+            TextSpan(
+                text: _rideMoney(payMerchant, currency),
+                style: const TextStyle(color: _rsOrange)),
+            const TextSpan(text: ' al local y cobras '),
+            TextSpan(
+                text: _rideMoney(total, currency),
+                style: const TextStyle(color: _rsOrange)),
+            const TextSpan(text: ' al cliente.'),
+          ]),
+        ],
+        if (merchantPays) ...[
+          const SizedBox(height: 13),
+          _rsNote(Icons.payments_outlined, _rsOrange, [
+            const TextSpan(text: 'No cobres al cliente. El local te paga '),
+            TextSpan(
+                text: _rideMoney(merchantPaysAmount, currency),
+                style: const TextStyle(color: _rsOrange)),
+            const TextSpan(text: ' por el envío.'),
+          ]),
+        ],
+        const SizedBox(height: 13),
+        Row(children: [
+          _rsSmallAction(Icons.phone_rounded, 'Llamar al local',
+              phone == null ? null : () => callExpressNumber(context, phone)),
+          const SizedBox(width: 8),
+          _rsSmallAction(Icons.chat_bubble_outline_rounded, 'Chat', widget.onChat),
+        ]),
+        const SizedBox(height: 13),
+        _rsButton(
+          cash
+              ? 'Pedido recogido · pagué ${_rideMoney(payMerchant, currency)}'
+              : merchantPays
+                  ? 'Pedido recogido · el local me pagó'
+                  : 'Pedido recogido',
+          _busy
+              ? null
+              : () => _run(() async {
+                    if (cash || merchantPays) {
+                      try {
+                        await widget.service.marketplaceDriverSettlementCheck(
+                          orderId:
+                              widget.delivery['marketplace_order_id'].toString(),
+                          kind: cash ? 'paid_merchant' : 'merchant_paid_me',
+                          ok: true,
+                        );
+                      } catch (_) {}
+                    }
+                    await widget.onPickedUp();
+                  }),
+        ),
+      ],
+    );
+  }
+
+  Widget _sheetToCustomer(String customer, Map<String, dynamic> d, double? km,
+      bool cash, Object? total, Object? currency) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _head('LLEVA EL PEDIDO', _rsGreen, customer,
+            '${d['dropoff_address'] ?? ''}${km == null ? '' : ' · ${_restaurantKm(km)}'}',
+            tag: 'EN CAMINO', tagColor: _rsGreen),
+        const SizedBox(height: 13),
+        Row(children: [
+          _rsSmallAction(Icons.navigation_rounded, 'Waze', widget.onWaze),
+          const SizedBox(width: 8),
+          _rsSmallAction(
+              Icons.phone_rounded,
+              'Llamar',
+              () => callExpressNumber(
+                  context, widget.customer?['phone']?.toString())),
+          const SizedBox(width: 8),
+          _rsSmallAction(Icons.chat_bubble_outline_rounded, 'Chat', widget.onChat),
+        ]),
+        if (cash) ...[
+          const SizedBox(height: 13),
+          _rsNote(Icons.payments_outlined, _rsOrange, [
+            const TextSpan(text: 'Cobra al cliente '),
+            TextSpan(
+                text: _rideMoney(total, currency),
+                style: const TextStyle(color: _rsOrange)),
+            const TextSpan(text: ' en efectivo.'),
+          ]),
+        ],
+        const SizedBox(height: 13),
+        _rsButton('Llegué con el cliente', widget.onArrivedCustomer,
+            color: _rsGreen),
+      ],
+    );
+  }
+
+  Widget _sheetAtCustomer(String customer, Map<String, dynamic> d, bool cash,
+      Object? total, Object? payMerchant, Object? currency) {
     final payout = asDouble(_info['driver_payout']) ?? 0;
     final tip = asDouble(_info['driver_tip']) ?? 0;
     final earn = asDouble(d['proposed_fare']) ?? (payout + tip);
     final totalNum = asDouble(total) ?? 0;
     final merchantNum = asDouble(payMerchant) ?? 0;
     final expressDue = cash ? math.max(0.0, totalNum - merchantNum - earn) : 0.0;
-    final atLocal = step <= 2;
-    // Con el interruptor encendido, el local debe liberar el pedido antes del retiro.
-    final waitingRelease =
-        _release['applies'] == true && _release['released'] != true;
-    final items = _info['items'] is List
-        ? (_info['items'] as List).whereType<Map>().toList()
-        : <Map>[];
-
-    final title = switch (step) {
-      1 => 'Ve al local',
-      2 => 'En el local',
-      3 => 'Llevando el pedido',
-      _ => 'En el destino',
-    };
-    final primaryLabel = switch (step) {
-      1 => 'Llegué al local',
-      2 when waitingRelease => 'Esperando al local',
-      2 => cash
-          ? 'Pedido recogido · pagué ${_rideMoney(payMerchant, currency)}'
-          : merchantPays
-              ? 'Pedido recogido · el local me pagó'
-              : 'Pedido recogido',
-      3 => 'Llegué con el cliente',
-      _ => cash
-          ? 'Entregar pedido · cobré ${_rideMoney(total, currency)}'
-          : 'Entregar pedido',
-    };
-    final VoidCallback? onPrimary = switch (step) {
-      1 => widget.onArrivedLocal,
-      2 when waitingRelease => null,
-      2 => () => _run(() async {
-            // Pregunta antes de retirar para no hacerlo por error.
-            final sure = await confirmRestaurantOrderStep(context,
-                orderLabel: restaurantOrderLabel(d), pickup: true);
-            if (!sure || !context.mounted) return;
-            final pickedUp = await widget.onPickedUp();
-            // La confirmación se registra solo si el retiro funcionó (el
-            // servidor puede rechazarlo, p. ej. si el local no liberó).
-            if (pickedUp && (cash || merchantPays)) {
-              await _settle(cash ? 'paid_merchant' : 'merchant_paid_me');
-            }
-          }),
-      3 => widget.onArrivedCustomer,
-      _ => () => _run(() async {
-            // Pregunta antes de entregar y después pide el código del cliente.
-            final label = restaurantOrderLabel(d);
-            final sure = await confirmRestaurantOrderStep(context,
-                orderLabel: label, pickup: false);
-            if (!sure || !context.mounted) return;
-            final delivered = await showMarketDeliveryCodeDialog(
-              context,
-              orderLabel: label,
-              submit: (code) async {
-                if (cash) await _settle('collected_customer');
-                final result = await widget.service
-                    .marketplaceDriverDeliverWithCode(
-                  deliveryId: d['id'].toString(),
-                  code: code,
-                );
-                return marketDeliveryCodeMessage(result);
-              },
-            );
-            if (!delivered || !context.mounted) return;
-            await widget.onDelivered();
-          }),
-    };
-
-    final noteStyle = TextStyle(
-      color: _riderMuted(context),
-      fontSize: 11,
-      fontWeight: FontWeight.w700,
-    );
-    final cashNote = switch (step) {
-      2 when waitingRelease =>
-        'Esperando que el local libere el pedido. Se habilita solo cuando lo libere.',
-      2 when _release['applies'] == true &&
-          _release['release_mode'] == 'paid_driver' =>
-        'El local ya te pagó el envío. No cobres al cliente.',
-      2 when _release['applies'] == true && cash =>
-        'Cobra ${_rideMoney(total, currency)} en efectivo al cliente y paga ${_rideMoney(payMerchant, currency)} al local.',
-      2 when cash =>
-        'Pago en efectivo: al recoger pagas ${_rideMoney(payMerchant, currency)} al local y cobras ${_rideMoney(total, currency)} al cliente.',
-      2 when merchantPays =>
-        'No cobres al cliente. El local te paga ${_rideMoney(_settlement['merchant_pays_driver'], currency)} por el envío.',
-      3 when cash =>
-        'Cobra al cliente ${_rideMoney(total, currency)} en efectivo.',
-      4 when cash =>
-        'Confirma que cobraste ${_rideMoney(total, currency)} antes de entregar.',
-      _ => null,
-    };
-
-    final extra = <Widget>[
-      Padding(
-        padding: const EdgeInsets.only(top: 9),
-        child: Container(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        _head('ENTREGA EL PEDIDO', _rsGreen, customer,
+            '${d['dropoff_address'] ?? ''}'),
+        const SizedBox(height: 13),
+        Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
           decoration: BoxDecoration(
-            color: _riderSoftSurface(context),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _riderBorder(context)),
-          ),
+              color: _rsSoft, borderRadius: BorderRadius.circular(16)),
           child: Column(
             children: [
-              _OrderDetailLine('Pedido', restaurantOrderLabel(d)),
-              const SizedBox(height: 6),
-              if (atLocal) ...[
-                _OrderDetailLine(
-                    'Estado del local', ready ? 'Pedido listo' : 'Preparando'),
-                const SizedBox(height: 6),
-              ],
-              for (final i in items) ...[
-                _OrderDetailLine('${i['quantity'] ?? 1}× ${i['name'] ?? ''}', ''),
-                const SizedBox(height: 6),
-              ],
-              if (items.isEmpty) ...[
-                const _OrderDetailLine('Pedido del local', ''),
-                const SizedBox(height: 6),
-              ],
-              if (_info['products_amount'] != null) ...[
-                _OrderDetailLine('Productos',
-                    _rideMoney(_info['products_amount'], currency)),
-                const SizedBox(height: 6),
-              ],
-              if (step >= 3 && km != null) ...[
-                _OrderDetailLine('Distancia', _restaurantKm(km)),
-                const SizedBox(height: 6),
-              ],
-              if (step >= 3) ...[
-                _OrderDetailLine('Total pedido', _rideMoney(total, currency)),
-                const SizedBox(height: 6),
-                if (cash) ...[
-                  _OrderDetailLine('Entregas al local',
-                      '− ${_rideMoney(payMerchant, currency)}'),
-                  const SizedBox(height: 6),
-                  if (expressDue > 0) ...[
-                    _OrderDetailLine(
-                        'A Express', '− ${_rideMoney(expressDue, currency)}'),
-                    const SizedBox(height: 6),
-                  ],
+              _rsMoneyRow('Total pedido', _rideMoney(total, currency),
+                  strong: true),
+              if (cash) ...[
+                const SizedBox(height: 8),
+                _rsMoneyRow('Entregas al local',
+                    '− ${_rideMoney(payMerchant, currency)}'),
+                if (expressDue > 0) ...[
+                  const SizedBox(height: 8),
+                  _rsMoneyRow(
+                      'A Express', '− ${_rideMoney(expressDue, currency)}'),
                 ],
               ],
-              _OrderDetailLine('Te quedas (tu pago + propina)',
+              const SizedBox(height: 8),
+              _rsMoneyRow('Te quedas (tu pago + propina)',
                   _rideMoney(earn, currency),
-                  strong: true),
+                  strong: true, color: _rsGreen),
+            ],
+          ),
+        ),
+        if (cash) ...[
+          const SizedBox(height: 13),
+          _rsNote(Icons.payments_outlined, _rsOrange, [
+            const TextSpan(text: 'Confirma que cobraste '),
+            TextSpan(
+                text: _rideMoney(total, currency),
+                style: const TextStyle(color: _rsOrange)),
+            const TextSpan(text: ' antes de entregar.'),
+          ]),
+        ],
+        const SizedBox(height: 13),
+        Row(children: [
+          _rsSmallAction(
+              Icons.phone_rounded,
+              'Llamar',
+              () => callExpressNumber(
+                  context, widget.customer?['phone']?.toString())),
+          const SizedBox(width: 8),
+          _rsSmallAction(Icons.chat_bubble_outline_rounded, 'Chat', widget.onChat),
+        ]),
+        const SizedBox(height: 13),
+        _rsButton(
+          cash
+              ? 'Entregar pedido · cobré ${_rideMoney(total, currency)}'
+              : 'Entregar pedido',
+          _busy
+              ? null
+              : () => _run(() async {
+                    if (cash) {
+                      try {
+                        await widget.service.marketplaceDriverSettlementCheck(
+                          orderId:
+                              widget.delivery['marketplace_order_id'].toString(),
+                          kind: 'collected_customer',
+                          ok: true,
+                        );
+                      } catch (_) {}
+                    }
+                    await widget.onDelivered();
+                  }),
+          color: _rsGreen,
+        ),
+      ],
+    );
+  }
+}
+
+/// Pantalla 6: pedido entregado y resumen.
+class _RestaurantDeliveredPage extends StatefulWidget {
+  final ExpressService service;
+  final Map<String, dynamic> delivery;
+  const _RestaurantDeliveredPage(
+      {required this.service, required this.delivery});
+
+  @override
+  State<_RestaurantDeliveredPage> createState() =>
+      _RestaurantDeliveredPageState();
+}
+
+class _RestaurantDeliveredPageState extends State<_RestaurantDeliveredPage> {
+  Map<String, dynamic> _info = const {};
+
+  @override
+  void initState() {
+    super.initState();
+    () async {
+      final id = widget.delivery['id'].toString();
+      final r = await widget.service.restaurantOrderInfo([id]);
+      if (mounted) setState(() => _info = r[id] ?? const {});
+    }();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = widget.delivery;
+    final currency = d['currency'] ?? 'CLP';
+    final payout = asDouble(_info['driver_payout']);
+    final tip = asDouble(_info['driver_tip']);
+    final earn = asDouble(d['proposed_fare']) ?? ((payout ?? 0) + (tip ?? 0));
+    final total = asDouble(d['customer_charge_amount']) ?? 0;
+    final merchant = asDouble(_info['products_amount']) ?? 0;
+    final cash = d['payment_method']?.toString() == 'cash';
+    final km = asDouble(d['route_distance_km']);
+    final name = _restaurantNameOf({..._info, ...d});
+    final ref = '#' +
+        d['marketplace_order_id'].toString().substring(0, 6).toUpperCase();
+    final expressDue = cash ? math.max(0.0, total - merchant - earn) : 0.0;
+
+    return Scaffold(
+      backgroundColor: _rsBg,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 40, 22, 26),
+          child: Column(
+            children: [
+              Container(
+                width: 84,
+                height: 84,
+                decoration:
+                    const BoxDecoration(color: _rsGreen, shape: BoxShape.circle),
+                child: const Icon(Icons.check_rounded,
+                    color: Colors.white, size: 44),
+              ),
+              const SizedBox(height: 18),
+              const Text('Pedido entregado',
+                  style: TextStyle(
+                      color: _rsTxt, fontSize: 26, fontWeight: FontWeight.w800)),
+              const SizedBox(height: 6),
+              Text('$ref · $name',
+                  style: const TextStyle(color: _rsMuted, fontSize: 14)),
+              const SizedBox(height: 18),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(18),
+                decoration: BoxDecoration(
+                    color: _rsPanel, borderRadius: BorderRadius.circular(20)),
+                child: Column(
+                  children: [
+                    const Text('GANASTE',
+                        style: TextStyle(
+                            color: _rsMuted,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: .6)),
+                    Text(_rideMoney(earn, currency),
+                        style: const TextStyle(
+                            color: _rsGreen,
+                            fontSize: 42,
+                            fontWeight: FontWeight.w800)),
+                    const SizedBox(height: 8),
+                    Container(height: 1, color: _rsLine),
+                    const SizedBox(height: 11),
+                    if (payout != null) ...[
+                      _rsMoneyRow(
+                          'Pago por el reparto', _rideMoney(payout, currency)),
+                      const SizedBox(height: 11),
+                    ],
+                    if (tip != null) ...[
+                      _rsMoneyRow(
+                          'Propina del cliente', _rideMoney(tip, currency)),
+                      const SizedBox(height: 11),
+                    ],
+                    _rsMoneyRow('Distancia total', _restaurantKm(km)),
+                  ],
+                ),
+              ),
+              if (cash) ...[
+                const SizedBox(height: 14),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 18, vertical: 16),
+                  decoration: BoxDecoration(
+                      color: _rsPanel, borderRadius: BorderRadius.circular(20)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('LIQUIDACIÓN EN EFECTIVO',
+                          style: TextStyle(
+                              color: _rsOrange,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: .5)),
+                      const SizedBox(height: 10),
+                      _rsMoneyRow('Cobrado al cliente',
+                          _rideMoney(total, currency)),
+                      const SizedBox(height: 10),
+                      _rsMoneyRow(
+                          'Pagado al local', _rideMoney(merchant, currency)),
+                      if (expressDue > 0) ...[
+                        const SizedBox(height: 10),
+                        _rsMoneyRow('A Express (corte semanal)',
+                            _rideMoney(expressDue, currency)),
+                      ],
+                      const SizedBox(height: 10),
+                      _rsMoneyRow('Quedas con', _rideMoney(earn, currency),
+                          strong: true, color: _rsGreen),
+                    ],
+                  ),
+                ),
+              ],
+              const Spacer(),
+              SizedBox(
+                width: double.infinity,
+                child: _rsButton(
+                    'Volver al mapa', () => Navigator.of(context).pop()),
+              ),
             ],
           ),
         ),
       ),
-      if (cashNote != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 9),
-          child: Text(cashNote, style: noteStyle),
-        ),
-    ];
-
-    return _DriverActiveTripCard(
-      trip: const <String, dynamic>{'status': 'in_progress'},
-      passenger: widget.customer,
-      onMap: widget.onWaze,
-      navigating: widget.navigating,
-      navSummary: widget.navSummary,
-      onExitNavigation: widget.onExitNavigation,
-      onChat: widget.onChat,
-      contactVisible: atLocal ? (phone != null && phone.isNotEmpty) : true,
-      onCall: atLocal
-          ? () => callExpressNumber(context, phone)
-          : () => unawaited(_callCustomer()),
-      primaryLabel: primaryLabel,
-      onPrimary: onPrimary,
-      primaryBusy: _busy,
-      onCancel: step == 1 ? widget.onCancel : null,
-      titleText: title,
-      subtitleText: atLocal ? name : customerName,
-      priceText: _rideMoney(earn, currency),
-      photoUrl: atLocal ? null : widget.customer?['avatar_url']?.toString(),
-      pickupText: '${d['pickup_address'] ?? name}',
-      destinationText: '${d['dropoff_address'] ?? ''}',
-      extraDetails: extra,
     );
   }
 }

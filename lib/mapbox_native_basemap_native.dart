@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
@@ -27,7 +25,6 @@ class ExpressMapboxNativeBasemap extends StatefulWidget {
     required this.zoom,
     this.rotation = 0,
     this.onLoaded,
-    this.onFailed,
   });
 
   final String token;
@@ -40,9 +37,6 @@ class ExpressMapboxNativeBasemap extends StatefulWidget {
   final double rotation;
   final void Function(int milliseconds)? onLoaded;
 
-  /// El mapa no cargó (error de estilo/token o demasiado lento).
-  final VoidCallback? onFailed;
-
   @override
   State<ExpressMapboxNativeBasemap> createState() =>
       _ExpressMapboxNativeBasemapState();
@@ -53,26 +47,10 @@ class _ExpressMapboxNativeBasemapState
   MapboxMap? _map;
   late final Stopwatch _clock = Stopwatch()..start();
   bool _loadedReported = false;
-  bool _failedReported = false;
-  bool _styleLoaded = false;
-  Timer? _watchdog;
-
-  void _fail() {
-    if (_loadedReported || _styleLoaded || _failedReported || !mounted) return;
-    _failedReported = true;
-    widget.onFailed?.call();
-  }
-
-  @override
-  void dispose() {
-    _watchdog?.cancel();
-    super.dispose();
-  }
 
   @override
   void initState() {
     super.initState();
-    _watchdog = Timer(const Duration(seconds: 12), _fail);
     // El token debe estar puesto antes de crear el mapa.
     MapboxOptions.setAccessToken(widget.token);
   }
@@ -216,16 +194,10 @@ class _ExpressMapboxNativeBasemapState
         // Sin reconocedores: el mapa nativo no se queda con los gestos.
         gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{},
         onMapCreated: _onCreated,
-        onStyleLoadedListener: (_) {
-          // Estilo cargado: ya no hay riesgo de pantalla en blanco.
-          _styleLoaded = true;
-          _watchdog?.cancel();
-          _paintDark();
-        },
+        onStyleLoadedListener: (_) => _paintDark(),
         onMapLoadedListener: (_) {
           if (_loadedReported) return;
           _loadedReported = true;
-          _watchdog?.cancel();
           widget.onLoaded?.call(_clock.elapsedMilliseconds);
         },
       ),

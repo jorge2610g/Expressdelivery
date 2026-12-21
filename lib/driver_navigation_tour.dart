@@ -4,10 +4,9 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-import 'design/express_tokens.dart';
 const driverNavigationTourSeenKey = 'driver_navigation_tour_seen_v1';
 
-const _blue = ExpressColors.blue;
+const _blue = Color(0xFF0B57D0);
 
 /// Ya se mostró en este teléfono (guardado por dispositivo, no por cuenta).
 Future<bool> driverNavigationTourSeen() async {
@@ -240,8 +239,8 @@ class _DriverNavigationTourState extends State<DriverNavigationTour> {
                 info.title,
                 style: const TextStyle(
                   fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: ExpressColors.text,
+                  fontWeight: FontWeight.w800,
+                  color: Color(0xFF101828),
                 ),
               ),
               const SizedBox(height: 4),
@@ -250,7 +249,7 @@ class _DriverNavigationTourState extends State<DriverNavigationTour> {
                 style: const TextStyle(
                   fontSize: 14,
                   height: 1.4,
-                  color: ExpressColors.textSoft,
+                  color: Color(0xFF475467),
                 ),
               ),
               ...[
@@ -263,14 +262,14 @@ class _DriverNavigationTourState extends State<DriverNavigationTour> {
                         width: i == step ? 20 : 8,
                         height: 8,
                         decoration: BoxDecoration(
-                          color: i == step ? _blue : ExpressColors.border,
+                          color: i == step ? _blue : const Color(0xFFD0D5DD),
                           borderRadius: BorderRadius.circular(4),
                         ),
                       ),
                     const Spacer(),
                     Text(
                       '${step + 1} de 5',
-                      style: const TextStyle(fontSize: 12, color: ExpressColors.textSoft),
+                      style: const TextStyle(fontSize: 12, color: Color(0xFF667085)),
                     ),
                   ],
                 ),
@@ -284,7 +283,7 @@ class _DriverNavigationTourState extends State<DriverNavigationTour> {
                     onPressed: widget.onFinish,
                     style: TextButton.styleFrom(
                       minimumSize: const Size(72, 48),
-                      foregroundColor: ExpressColors.textSoft,
+                      foregroundColor: const Color(0xFF475467),
                     ),
                     child: const Text('Omitir'),
                   ),

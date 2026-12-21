@@ -6,7 +6,6 @@ import 'package:latlong2/latlong.dart' show LatLng;
 
 import 'map_vehicle_heading.dart';
 
-import 'design/express_tokens.dart';
 /// Medidas de los marcadores compactos del mapa: círculo pequeño con palito;
 /// el punto exacto es la punta del palito. Siempre activos (sin interruptor).
 class CompactMapMarkers {
@@ -36,8 +35,8 @@ class CompactMapPin extends StatelessWidget {
   Widget build(BuildContext context) {
     // Modo oscuro: palito, base y etiqueta en blanco para que se vean sobre el mapa.
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final line = dark ? Colors.white : ExpressColors.text;
-    final tagText = dark ? ExpressColors.text : Colors.white;
+    final line = dark ? Colors.white : const Color(0xFF16181D);
+    final tagText = dark ? const Color(0xFF16181D) : Colors.white;
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
@@ -56,7 +55,7 @@ class CompactMapPin extends StatelessWidget {
               style: TextStyle(
                 color: tagText,
                 fontSize: 10,
-                fontWeight: FontWeight.w700,
+                fontWeight: FontWeight.w800,
                 height: 1.1,
               ),
             ),
@@ -70,7 +69,7 @@ class CompactMapPin extends StatelessWidget {
             color: color,
             border: Border.all(color: Colors.white, width: 2),
             boxShadow: const [
-              BoxShadow(color: ExpressOverlay.blackA1F, blurRadius: 3, offset: Offset(0, 1)),
+              BoxShadow(color: Color(0x66000000), blurRadius: 3, offset: Offset(0, 1)),
             ],
           ),
           child: icon != null
@@ -80,7 +79,7 @@ class CompactMapPin extends StatelessWidget {
                   style: const TextStyle(
                     color: Colors.white,
                     fontSize: 10,
-                    fontWeight: FontWeight.w700,
+                    fontWeight: FontWeight.w900,
                     height: 1,
                   ),
                 ),
@@ -210,7 +209,7 @@ class _ExpressMapVehicleMarkerState extends State<ExpressMapVehicleMarker> {
               ? const Icon(
                   Icons.location_on_rounded,
                   size: 34,
-                  color: ExpressColors.blue,
+                  color: Color(0xFF0B57D0),
                 )
               : TopDownVehicle(
                   kind: mapVehicleKind(vehicleType: type),
@@ -232,7 +231,7 @@ class _NavigationArrow extends CustomPainter {
     canvas.drawCircle(
       const Offset(26, 26),
       24,
-      Paint()..color = ExpressOverlay.blueA22,
+      Paint()..color = const Color(0x220B57D0),
     );
     final arrow = Path()
       ..moveTo(26, 5)
@@ -245,7 +244,7 @@ class _NavigationArrow extends CustomPainter {
       ..lineTo(24, 8)
       ..quadraticBezierTo(25, 5, 26, 5)
       ..close();
-    canvas.drawShadow(arrow, ExpressOverlay.textAAA, 4, false);
+    canvas.drawShadow(arrow, const Color(0xAA001E4A), 4, false);
     canvas.drawPath(
       arrow,
       Paint()
@@ -257,7 +256,11 @@ class _NavigationArrow extends CustomPainter {
     canvas.drawPath(
       arrow,
       Paint()
-        ..color = ExpressColors.blue,
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFF24B6FF), Color(0xFF0753D9)],
+        ).createShader(const Rect.fromLTWH(8, 5, 36, 42)),
     );
     canvas.drawPath(
       Path()
@@ -265,7 +268,7 @@ class _NavigationArrow extends CustomPainter {
         ..lineTo(26, 36)
         ..lineTo(40, 45)
         ..close(),
-      Paint()..color = ExpressOverlay.textA55,
+      Paint()..color = const Color(0x55002D8F),
     );
     canvas.restore();
   }
@@ -423,16 +426,16 @@ class _TopDownVehicleMarkerState extends State<_TopDownVehicleMarker> {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               decoration: BoxDecoration(
-                color: dark ? Colors.white : ExpressColors.text,
+                color: dark ? Colors.white : const Color(0xFF16181D),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Text(
                 tag,
                 maxLines: 1,
                 style: TextStyle(
-                  color: dark ? ExpressColors.text : Colors.white,
+                  color: dark ? const Color(0xFF16181D) : Colors.white,
                   fontSize: 10,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                   height: 1.1,
                 ),
               ),
@@ -454,35 +457,20 @@ Marker mapMeDotMarker({required LatLng point, double? headingDegrees}) {
   );
 }
 
-class _MeDot extends StatefulWidget {
+class _MeDot extends StatelessWidget {
   final double? headingDegrees;
 
   const _MeDot({required this.headingDegrees});
 
   @override
-  State<_MeDot> createState() => _MeDotState();
-}
-
-class _MeDotState extends State<_MeDot> {
-  late double _unwrapped = widget.headingDegrees ?? 0;
-
-  @override
-  void didUpdateWidget(_MeDot old) {
-    super.didUpdateWidget(old);
-    final h = widget.headingDegrees;
-    // Gira por el camino más corto: 359° -> 1° no da la vuelta larga.
-    if (h != null) _unwrapped = MapVehicleHeading.shortestTurn(_unwrapped, h);
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final h = widget.headingDegrees;
+    final h = headingDegrees;
     return Stack(
       alignment: Alignment.center,
       children: [
         if (h != null)
           AnimatedRotation(
-            turns: _unwrapped / 360,
+            turns: h / 360,
             duration: const Duration(milliseconds: 250),
             child: const CustomPaint(size: Size(80, 80), painter: _ConePainter()),
           ),
@@ -491,10 +479,10 @@ class _MeDotState extends State<_MeDot> {
           height: 18,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: ExpressColors.blue,
+            color: const Color(0xFF2F6BFF),
             border: Border.all(color: Colors.white, width: 3),
             boxShadow: const [
-              BoxShadow(color: ExpressOverlay.blackA1F, blurRadius: 5, offset: Offset(0, 2)),
+              BoxShadow(color: Color(0x66000000), blurRadius: 5, offset: Offset(0, 2)),
             ],
           ),
         ),
@@ -517,7 +505,11 @@ class _ConePainter extends CustomPainter {
     canvas.drawPath(
       path,
       Paint()
-        ..color = ExpressOverlay.blueA44,
+        ..shader = const LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: [Color(0xA62F6BFF), Color(0x002F6BFF)],
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height / 2)),
     );
   }
 
@@ -533,7 +525,7 @@ class SquarePointPin extends StatelessWidget {
   final IconData icon;
   final bool dark;
 
-  static const Color _blue = ExpressColors.blue;
+  static const Color _blue = Color(0xFF0B57D0);
 
   @override
   Widget build(BuildContext context) {
@@ -548,7 +540,7 @@ class SquarePointPin extends StatelessWidget {
             borderRadius: BorderRadius.circular(13),
             border: Border.all(color: Colors.white, width: 3),
             boxShadow: const [
-              BoxShadow(color: ExpressOverlay.blackA1F, blurRadius: 8, offset: Offset(0, 4)),
+              BoxShadow(color: Color(0x55000000), blurRadius: 8, offset: Offset(0, 4)),
             ],
           ),
           child: Icon(icon, size: 26, color: Colors.white),
