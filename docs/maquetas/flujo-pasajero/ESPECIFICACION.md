@@ -242,13 +242,14 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
 1. **Handle** de 36 × 4 px `#D1D5DB` con el texto **«Desliza hacia abajo para ver menos»** (ícono `expand_more`) o **«Desliza hacia arriba para ver más»** (ícono `expand_less`), 11 px, peso 600, `#4B5563`. Al tocarlo o deslizarlo, la tarjeta se abre o se cierra.
 2. **Carrusel de servicios** (captura `05i-varios-servicios`). **Solo aparece si hay 2 o más servicios activos en la zona y la tarjeta está abierta.** Con uno solo, no se muestra.
    - Fila horizontal deslizable, con 8 px entre recuadros.
-   - Cada recuadro mide 78 px de ancho y al menos 62 px de alto, con radio 14.
-   - Dentro, **el ícono arriba (24 px) y el nombre abajo** (11,5 px, peso 800, centrado; si es largo, ocupa 2 líneas).
-   - Elegido: fondo `#E6EEFC`, borde azul de 1,5 px y texto azul. Los demás: fondo `#F1F3F6` y texto `#111827`.
+   - Cada recuadro toma **el ancho de su nombre en una sola línea** (mínimo 64 px; 10 px a cada lado), con al menos 52 px de alto y radio 14. Es bajo a propósito, para no tapar el mapa.
+   - Dentro, **la ilustración del vehículo arriba (44 px de ancho, el mismo tamaño que en las filas de precio) y el nombre abajo** (11 px, peso 800, centrado, sin cortar).
+   - **Ilustraciones de vehículos** (nuevas, propias de Express): dibujos en vista lateral con volumen, en el azul de la marca. Son 3: moto (Mototaxi), hatchback (Auto económico) y SUV azul oscuro (Auto plus). El código SVG está en `generador/vehiculos.py`; en la app se pasan como imágenes SVG (`flutter_svg`) o PNG en `assets/`, sin redibujarlas. El servicio elegido va a color y los demás en gris (escala de grises al 55 % de opacidad).
+   - Elegido: fondo `#E6EEFC`, borde azul de 1,5 px y texto azul. Los demás: fondo `#F1F3F6` y texto `#4B5563`.
    - Al cambiar de servicio cambian el ícono y el nombre en las filas, los precios, el mínimo y el ícono del medidor de demanda.
-   - Ejemplo de la maqueta: Mototaxi (`two_wheeler`), Auto económico (`directions_car`) y Auto plus (`local_taxi`). Los servicios reales salen de los servicios activos de la zona. Ver la decisión pendiente D4.
+   - Ejemplo de la maqueta: Mototaxi (moto), Auto económico (hatchback) y Auto plus (SUV). Un servicio nuevo sin ilustración propia no se inventa: se pide su dibujo antes de activarlo. Los servicios reales salen de los servicios activos de la zona. Ver la decisión pendiente D4.
 3. **Fila «Tú eliges tu precio»** (oferta):
-   - Recuadro del ícono de 46 × 44 px, radio 12: `#E6EEFC` si está elegida, `#F1F3F6` si no.
+   - Recuadro de la ilustración del vehículo (la misma del carrusel, 44 px de ancho) de 54 × 44 px, radio 12: `#E6EEFC` si está elegida, `#F1F3F6` si no.
    - Nombre del servicio (15,5 px, peso 800) con «👤 1» al lado (ícono `person` y la cantidad de pasajeros).
    - Debajo: «Tú eliges tu precio» (12,5 px, `#4B5563`).
    - A la derecha, cuando está elegida: **«− $ 2.500 +»**.
@@ -478,6 +479,25 @@ En la app hoy: `_ScheduledRideCard` y `_ReservedScheduledRideCard` (≈ líneas 
 - Botón **«✕ Cancelar viaje programado»**: 48 px, borde `#D1D5DB`, texto azul.
 - A la hora programada, el viaje pasa a 8 «Conductor en camino».
 
+### 4.13 Perfil (captura `13-perfil`): IGUAL QUE LA APP HOY, pendiente de decidir
+
+En la app hoy: `ExpressProfileHubPage` (`lib/express_account_pages.dart`, ≈ línea 2945). La maqueta lo copia **tal como está hoy** (con sus colores actuales `#101828`, `#667085`, `#E8EBF0`, `#F6F7F9`, que no son todavía la paleta única) para que el propietario decida qué se queda, qué se quita y qué cambia. **No se implementa ningún cambio aquí hasta que el propietario lo decida.**
+
+Inventario (pasajero), de arriba hacia abajo:
+
+1. Título «Perfil» centrado (25 px, peso 900) y botón «Ayuda» (`help_outline`) a la derecha.
+2. Foto de perfil redonda de 86 px (la del conductor aprobada o `avatar_url`). Solo el conductor puede tocarla para cambiar la foto (pasa por revisión).
+3. Solo conductor: tarjeta de cambios de perfil en revisión o rechazados (foto, nombre, teléfono).
+4. Nombre (21 px, peso 900; «Usuario Express» si no tiene) y correo (gris).
+5. Chip «WhatsApp verificado» (verde `#1B8A4B`) o «WhatsApp sin verificar · toca para verificar» (ámbar `#B26A00`).
+6. Tres datos: **Viajes** (completados), **Calificación** (pasajero «—»; conductor su nota) y **Miembro desde** (año).
+7. **Cuenta**: Editar perfil · Métodos de pago · Mi billetera · Lugares guardados · Mis pedidos de comida y súper · Historial de viajes. Solo conductor: Mis servicios autorizados · Plan/Suscripción · Mi nivel · Campeonato Express (si hay campeonato); sin Lugares guardados ni pedidos.
+8. **Soporte y seguridad**: Ayuda · Contactos de confianza · Privacidad y datos. Solo conductor: Mi QR de pago (Bolivia) · Vehículo y documentos.
+9. Caja final: «Conducir con Express» (el texto cambia según el estado de conductor: Cambiar de modo, Continuar registro de conductor, Solicitud de conductor en revisión, Revisar registro de conductor o Corregir documentos; en la web solo para cuentas de Prueba) y «Cerrar sesión» en rojo.
+10. «Versión 1.6.16 (205)» (con « · Preview» en cuentas de Prueba).
+
+Cada opción: tarjeta blanca de radio 20 con borde `#E8EBF0`, filas de 56 px, ícono gris de 24 px, texto de 16 px peso 700, flecha › y una división desde los 55 px.
+
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
 - **D1 – Letra.** La maqueta usa Inter en el inicio y el mapa, y Roboto en el resto; la app usa la letra del sistema. ¿Se agrega Inter o todo queda con la del sistema?
@@ -487,6 +507,7 @@ En la app hoy: `_ScheduledRideCard` y `_ReservedScheduledRideCard` (≈ líneas 
 - **D5 – Inventario del viaje.** Hay elementos de la app que la maqueta no muestra: lluvia, desglose de cupón y billetera, emergencia, modo QR, identidad de socio («SOCIOS»/«Pertenece a…»), foto del vehículo y botón de candado. ¿Cuáles se quedan?
 - **D6 – Conductor Moto Express / Plus.** ¿El conductor elige al conectarse o en cada oferta?
 - **D7 – Nombre «Mototaxi».** La maqueta llama «Mototaxi» al servicio del pasajero (sin la fila Moto Plus). Para cambiarlo en la app hace falta una migración nueva para el nombre y cambiar los textos fijos.
+- **D8 – Perfil.** Qué se queda, qué se quita y qué cambia del inventario de 4.13 (y si pasa a la paleta única).
 
 ## 6. Lista de verificación final (todas deben quedar ✅)
 
