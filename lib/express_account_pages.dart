@@ -965,10 +965,7 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
       totalText: fare,
       accountEmail: Supabase.instance.client.auth.currentUser?.email,
     );
-    await Navigator.push<void>(
-      context,
-      MaterialPageRoute(builder: (_) => TripReceiptPage(data: data)),
-    );
+    await showTripReceiptSheet(context, data);
   }
 
   void _openSupport() => Navigator.push(

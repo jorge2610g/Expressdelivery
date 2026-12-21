@@ -734,10 +734,13 @@ Future<void> raiseExpressTripEmergency(
   }
 }
 
+/// Hoja de motivos de cancelación. Si hay cobro, [feeNotice] lo muestra dentro
+/// de la misma hoja, antes de «Cancelar ahora» (sin un diálogo aparte).
 Future<String?> askExpressCancellationReason(
   BuildContext context,
-  String serviceLabel,
-) async {
+  String serviceLabel, {
+  String? feeNotice,
+}) async {
   const reasons = [
     'Cambié de planes',
     'El tiempo de espera es muy largo',
@@ -892,6 +895,39 @@ Future<String?> askExpressCancellationReason(
                           ),
                         ),
                       ),
+                      if (feeNotice != null) ...[
+                        const SizedBox(height: 4),
+                        Container(
+                          key: const ValueKey('cancel-fee-notice'),
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: ExpressColors.danger.withValues(alpha: .08),
+                            borderRadius: BorderRadius.circular(ExpressRadii.tile),
+                            border: Border.all(
+                              color: ExpressColors.danger.withValues(alpha: .35),
+                            ),
+                          ),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Icon(Icons.warning_amber_rounded,
+                                  size: 20, color: ExpressColors.danger),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  feeNotice,
+                                  style: TextStyle(
+                                    color: text,
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 10),
                       Row(
                         children: [
@@ -937,57 +973,114 @@ Future<String?> askExpressCancellationReason(
   return result;
 }
 
+/// Hoja de cancelación del pasajero: consulta el cobro al servidor y, si lo hay,
+/// lo muestra dentro de la hoja de motivos. Devuelve el motivo y el cobro que
+/// aceptó, o null si no cancela (o si no se pudo verificar el cobro).
+Future<({String reason, num fee})?> askPassengerCancellationWithFee(
+  BuildContext context,
+  ExpressService service,
+  String serviceLabel, {
+  String? tripId,
+  String? rideRequestId,
+}) async {
+  final quote = await loadCancellationQuote(
+    context,
+    () => tripId != null
+        ? service.cancellationFeeQuote(tripId)
+        : service.cancellationFeeQuoteForRideRequest(rideRequestId!),
+  );
+  if (quote == null || !context.mounted) return null;
+  final reason = await askExpressCancellationReason(
+    context,
+    serviceLabel,
+    feeNotice: cancellationFeeNotice(quote),
+  );
+  if (reason == null) return null;
+  return (reason: reason, fee: cancellationQuoteFee(quote));
+}
+
+/// Hoja de fin de viaje: estrellas, comentario y, si aplica, la pregunta de la
+/// sombrilla (Moto Plus), todo en una sola hoja. [askUmbrella] solo se pasa
+/// cuando el servidor tiene esa pregunta pendiente para este viaje.
 Future<bool> showExpressRatingDialog(
   BuildContext context,
   ExpressService service,
   Map<String, dynamic> pending, {
   required String counterpartLabel,
+  Future<void> Function(bool hadUmbrella)? askUmbrella,
 }) async {
   final kind = pending['kind']?.toString() ?? 'trip';
   final toUserId = pending['to_user_id']?.toString();
   if (toUserId == null || toUserId.isEmpty) return false;
   final label = kind == 'delivery' ? 'repartidor' : counterpartLabel;
 
-  final saved = await showDialog<bool>(
+  final saved = await showModalBottomSheet<bool>(
     context: context,
-    builder: (_) => _ExpressRatingDialog(
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    backgroundColor: ExpressColors.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius:
+          BorderRadius.vertical(top: Radius.circular(ExpressRadii.sheet)),
+    ),
+    builder: (_) => _ExpressRatingSheet(
       service: service,
       pending: pending,
       toUserId: toUserId,
       title: 'Califica al $label',
+      onUmbrellaAnswer: askUmbrella,
     ),
   );
   return saved == true;
 }
 
-/// Diálogo de calificación. Su controlador de comentario vive en el State y se
-/// libera en dispose(), cuando la ruta ya cerró; liberarlo justo después de
-/// `await showDialog` dejaba el TextField usando un controlador descartado.
-class _ExpressRatingDialog extends StatefulWidget {
-  const _ExpressRatingDialog({
+/// Hoja de calificación. Su controlador de comentario vive en el State y se
+/// libera en dispose(), cuando la ruta ya cerró.
+class _ExpressRatingSheet extends StatefulWidget {
+  const _ExpressRatingSheet({
     required this.service,
     required this.pending,
     required this.toUserId,
     required this.title,
+    this.onUmbrellaAnswer,
   });
 
   final ExpressService service;
   final Map<String, dynamic> pending;
   final String toUserId;
   final String title;
+  final Future<void> Function(bool hadUmbrella)? onUmbrellaAnswer;
 
   @override
-  State<_ExpressRatingDialog> createState() => _ExpressRatingDialogState();
+  State<_ExpressRatingSheet> createState() => _ExpressRatingSheetState();
 }
 
-class _ExpressRatingDialogState extends State<_ExpressRatingDialog> {
+class _ExpressRatingSheetState extends State<_ExpressRatingSheet> {
   int _score = 5;
+  bool? _hadUmbrella;
   final TextEditingController _comment = TextEditingController();
 
   @override
   void dispose() {
     _comment.dispose();
     super.dispose();
+  }
+
+  Future<void> _reportUmbrella() async {
+    final had = _hadUmbrella;
+    final report = widget.onUmbrellaAnswer;
+    if (had == null || report == null) return;
+    try {
+      await report(had);
+    } catch (_) {
+      // La pregunta es opcional: un fallo no debe interrumpir la calificación.
+    }
+  }
+
+  Future<void> _later() async {
+    await _reportUmbrella();
+    if (mounted) Navigator.pop(context, false);
   }
 
   Future<void> _submit() async {
@@ -1003,6 +1096,7 @@ class _ExpressRatingDialogState extends State<_ExpressRatingDialog> {
         score: _score,
         comment: comment.isEmpty ? null : comment,
       );
+      await _reportUmbrella();
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
@@ -1014,61 +1108,152 @@ class _ExpressRatingDialogState extends State<_ExpressRatingDialog> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.title),
-      content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'La calificación es privada: la otra persona no verá quién la envió y no recibirá un push.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: expressMuted),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(5, (index) {
-                final value = index + 1;
-                return IconButton(
-                  tooltip: value.toString(),
-                  onPressed: () => setState(() => _score = value),
-                  icon: Icon(
-                    value <= _score
-                        ? Icons.star_rounded
-                        : Icons.star_outline_rounded,
-                    color: const Color(0xFFF5A623),
-                    size: 32,
-                  ),
-                );
-              }),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _comment,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Comentario opcional',
-                hintText: 'Cuéntanos cómo fue el servicio',
+  Widget _umbrellaChoice(String label, bool value) {
+    final selected = _hadUmbrella == value;
+    return Expanded(
+      child: Material(
+        color: selected ? ExpressColors.blue : ExpressColors.control,
+        borderRadius: BorderRadius.circular(ExpressRadii.button),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(ExpressRadii.button),
+          onTap: () => setState(() => _hadUmbrella = value),
+          child: SizedBox(
+            height: ExpressSpace.touch,
+            child: Center(
+              child: Text(
+                label,
+                style: TextStyle(
+                  color: selected ? Colors.white : ExpressColors.text,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-          ],
+          ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Después'),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final askUmbrella = widget.onUmbrellaAnswer != null;
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 180),
+      padding: EdgeInsets.only(bottom: bottomInset),
+      child: SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                widget.title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  color: ExpressColors.text,
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'La calificación es privada: la otra persona no verá quién la envió y no recibirá un push.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: ExpressColors.textSoft, fontSize: 12),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(5, (index) {
+                  final value = index + 1;
+                  return IconButton(
+                    tooltip: value.toString(),
+                    onPressed: () => setState(() => _score = value),
+                    icon: Icon(
+                      value <= _score
+                          ? Icons.star_rounded
+                          : Icons.star_outline_rounded,
+                      color: const Color(0xFFF5A623),
+                      size: 32,
+                    ),
+                  );
+                }),
+              ),
+              if (askUmbrella) ...[
+                const SizedBox(height: 8),
+                Container(
+                  key: const ValueKey('rating-umbrella-question'),
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: ExpressColors.tile,
+                    borderRadius: BorderRadius.circular(ExpressRadii.tile),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        '¿El conductor tenía sombrilla?',
+                        style: TextStyle(
+                          color: ExpressColors.text,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'El conductor se ofreció con sombrilla. Si dices que no tenía, revisamos al conductor.',
+                        style: TextStyle(
+                          color: ExpressColors.textSoft,
+                          fontSize: 12,
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        children: [
+                          _umbrellaChoice('Sí, tenía', true),
+                          const SizedBox(width: 8),
+                          _umbrellaChoice('No tenía', false),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 12),
+              TextField(
+                controller: _comment,
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  labelText: 'Comentario opcional',
+                  hintText: 'Cuéntanos cómo fue el servicio',
+                ),
+              ),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _later,
+                      child: const Text('Después'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    flex: 2,
+                    child: FilledButton.icon(
+                      onPressed: _submit,
+                      icon: const Icon(Icons.star_rounded),
+                      label: const Text('Enviar calificación'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
-        FilledButton.icon(
-          onPressed: _submit,
-          icon: const Icon(Icons.star_rounded),
-          label: const Text('Enviar calificación'),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -4553,14 +4738,39 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
   }
 
+  /// Viaje de Moto Plus con la pregunta de la sombrilla pendiente, solo si es
+  /// el mismo que se va a calificar (así va dentro de la hoja de fin de viaje).
+  Future<String?> _umbrellaTripIdFor(Map<String, dynamic> pending) async {
+    if (pending['kind']?.toString() != 'trip') return null;
+    try {
+      final raw = await supabase
+          .rpc('passenger_pending_umbrella_trip_v1')
+          .timeout(const Duration(seconds: 3));
+      if (raw is! Map || raw['trip_id'] == null) return null;
+      final tripId = raw['trip_id'].toString();
+      if (tripId != pending['id']?.toString()) return null;
+      // Se marca como preguntada: si la deja sin responder no se repite ahora.
+      return _umbrellaAskedTrips.add(tripId) ? tripId : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _ratePending(Map<String, dynamic> pending) async {
+    final umbrellaTripId = await _umbrellaTripIdFor(pending);
+    if (!mounted) return;
     final saved = await showExpressRatingDialog(
       context,
       widget.service,
       pending,
       counterpartLabel: 'conductor',
+      askUmbrella: umbrellaTripId == null
+          ? null
+          : (had) async {
+              await supabase.rpc('passenger_report_umbrella_v1',
+                  params: {'p_trip_id': umbrellaTripId, 'p_had_umbrella': had});
+            },
     );
-    if (mounted) unawaited(_askUmbrellaIfPending());
     if (saved && mounted) {
       final ratedId = pending['id']?.toString();
       if (ratedId != null && ratedId.isNotEmpty) {
@@ -6214,16 +6424,16 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   }
 
   Future<void> _cancelOpenRide(Map<String, dynamic> ride) async {
-    final reason = await askExpressCancellationReason(context, 'solicitud');
-    if (reason == null || !mounted) return;
-
     final rideId = ride['id'].toString();
-    final confirmedFee = await confirmRideRequestCancellationFee(
+    final choice = await askPassengerCancellationWithFee(
       context,
       widget.service,
-      rideId,
+      'solicitud',
+      rideRequestId: rideId,
     );
-    if (confirmedFee == null || !mounted) return;
+    if (choice == null || !mounted) return;
+    final reason = choice.reason;
+    final confirmedFee = choice.fee;
     final previous = cachedData;
 
     setState(() {
@@ -6299,16 +6509,16 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   }
 
   Future<void> _cancelActiveTrip(Map<String, dynamic> trip) async {
-    final reason = await askExpressCancellationReason(context, 'viaje');
-    if (reason == null || !mounted) return;
-
     final tripId = trip['id'].toString();
-    final confirmedFee = await confirmTripCancellationFee(
+    final choice = await askPassengerCancellationWithFee(
       context,
       widget.service,
-      tripId,
+      'viaje',
+      tripId: tripId,
     );
-    if (confirmedFee == null || !mounted) return;
+    if (choice == null || !mounted) return;
+    final reason = choice.reason;
+    final confirmedFee = choice.fee;
     final previous = cachedData;
 
     setState(() {
@@ -25078,6 +25288,7 @@ class _PassengerQrPaymentCard extends StatelessWidget {
     required this.bytes,
     required this.driverName,
     required this.plate,
+    required this.vehicleLine,
     required this.amountText,
     required this.dark,
   });
@@ -25085,13 +25296,13 @@ class _PassengerQrPaymentCard extends StatelessWidget {
   final Uint8List bytes;
   final String driverName;
   final String? plate;
+  final String vehicleLine;
   final String amountText;
   final bool dark;
 
   @override
   Widget build(BuildContext context) {
     final surface = dark ? const Color(0xFF141414) : Colors.white;
-    final soft = dark ? const Color(0xFF1E1E1E) : const Color(0xFFF7F9FC);
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
@@ -25143,33 +25354,32 @@ class _PassengerQrPaymentCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 14),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: soft,
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Column(
-              children: [
-                Text(
-                  'QR de pago del conductor',
-                  style: TextStyle(
-                    color: _riderText(context),
-                    fontWeight: FontWeight.w800,
-                  ),
+          Text(
+            'Escanea el QR del conductor para pagarle.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: _riderMuted(context), fontSize: 12),
+          ),
+          const SizedBox(height: 10),
+          SizedBox(
+            height: 48,
+            child: FilledButton.icon(
+              key: const ValueKey('passenger-pay-with-qr'),
+              onPressed: () => showTripPaymentQrSheet(
+                context,
+                bytes: bytes,
+                driverName: driverName,
+                vehicleLine: vehicleLine,
+                amountText: amountText,
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: ExpressColors.blue,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(ExpressRadii.button),
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  'Escanea este QR para pagar al conductor.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: _riderMuted(context), fontSize: 12),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  height: 240,
-                  child: Image.memory(bytes, fit: BoxFit.contain),
-                ),
-              ],
+              ),
+              icon: const Icon(Icons.qr_code_2_rounded),
+              label: const Text('Pagar con QR',
+                  style: TextStyle(fontWeight: FontWeight.w700)),
             ),
           ),
         ],
@@ -25391,6 +25601,8 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
         bytes: qrBytes,
         driverName: (name == null || name.isEmpty) ? 'Conductor' : name,
         plate: (plate == null || plate.isEmpty) ? null : plate,
+        vehicleLine: _vehicleLabel() +
+            (plate == null || plate.isEmpty ? '' : ' · $plate'),
         amountText: _rideMoney(passengerDue ?? fare ?? 0, currency),
         dark: dark,
       );
@@ -25552,6 +25764,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
         if (widget.contactVisible)
           _TripQuickAction(icon: Icons.phone_outlined, label: 'Llamar', onTap: onCall),
         _TripQuickAction(icon: Icons.share_outlined, label: 'Compartir', onTap: onShare),
+        _TripQuickAction(icon: Icons.navigation_rounded, label: 'Waze', onTap: onMap),
         _TripQuickAction(icon: Icons.warning_amber_rounded, label: 'SOS', danger: true, onTap: onEmergency),
       ],
       belowActions: Column(
@@ -25754,8 +25967,6 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                     ),
                   ),
                 ],
-                const SizedBox(width: 10),
-                _TripWazeTile(onTap: onMap),
               ],
             ),
           ),
@@ -25833,43 +26044,6 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
             ),
           ],
         ],
-      ),
-    );
-  }
-}
-
-class _TripWazeTile extends StatelessWidget {
-  final VoidCallback onTap;
-
-  const _TripWazeTile({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    const wazeColor = Color(0xFF0B7FA8);
-    return Material(
-      color: const Color(0xFF33CCFF).withValues(alpha: .16),
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.navigation_rounded, size: 20, color: wazeColor),
-              SizedBox(height: 2),
-              Text(
-                'Waze',
-                style: TextStyle(
-                  color: wazeColor,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }

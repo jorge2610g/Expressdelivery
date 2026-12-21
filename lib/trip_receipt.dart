@@ -348,6 +348,21 @@ Future<Uint8List?> _loadLogo() async {
 }
 
 /// Pantalla «Recibo»: hoja del recibo y tres acciones (descargar, compartir, correo).
+/// Muestra el recibo en una hoja inferior alta (con descargar, compartir y
+/// correo), sin abrir una pantalla aparte.
+Future<void> showTripReceiptSheet(BuildContext context, TripReceiptData data) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    clipBehavior: Clip.antiAlias,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+    ),
+    builder: (_) => TripReceiptPage(data: data),
+  );
+}
+
 class TripReceiptPage extends StatefulWidget {
   final TripReceiptData data;
 

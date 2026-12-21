@@ -759,9 +759,14 @@ class ExpressPrivateVoiceCall {
   }
 
   /// Muestra el número y ofrece llamar por el teléfono del dispositivo.
+  ///
+  /// [confirm] pide la confirmación con el número solo cuando la persona no
+  /// eligió la llamada normal (plan B de una llamada por internet). Si ya la
+  /// eligió en la hoja «Llamar», se llama directo sin un diálogo intermedio.
   Future<void> _offerPhoneCall(
     BuildContext context, {
     required _CounterpartContact? counterpart,
+    bool confirm = true,
   }) async {
     final phone = counterpart?.phone;
     if (counterpart == null || phone == null) {
@@ -769,7 +774,7 @@ class ExpressPrivateVoiceCall {
       return;
     }
     final name = counterpart.name.isEmpty ? 'la otra persona' : counterpart.name;
-    final call = await showDialog<bool>(
+    final call = !confirm ? true : await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('¿Quieres llamar a $name?'),
@@ -829,7 +834,7 @@ class ExpressPrivateVoiceCall {
       delivery: trip[deliveryCallMarker] == true,
     );
     if (!context.mounted) return;
-    await _offerPhoneCall(context, counterpart: counterpart);
+    await _offerPhoneCall(context, counterpart: counterpart, confirm: false);
   }
 
   /// Llamada normal a un número externo (destinatario de un envío).
@@ -953,7 +958,7 @@ class ExpressPrivateVoiceCall {
       );
       if (choice == null || !context.mounted) return;
       if (choice == 'phone') {
-        await _offerPhoneCall(context, counterpart: counterpart);
+        await _offerPhoneCall(context, counterpart: counterpart, confirm: false);
         return;
       }
     }
