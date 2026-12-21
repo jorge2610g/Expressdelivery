@@ -767,14 +767,14 @@ Fuente en la maqueta: `generador/perfil.py`. En la app: `lib/edit_profile_dialog
     - **Límite conocido y aceptado por el propietario**: al no comparar, alguien podría poner la cara de otra persona real que se preste a la foto. El riesgo es bajo.
     - Las caras de la maqueta son dibujos de ejemplo; el botón «Simular» no pasa a la app.
 
-### 4.22 Conducir con Express (capturas `28` a `28b`)
+### 4.22 Conducir con Express (capturas `28` y `28a`)
 
 Fuente en la maqueta: `generador/cuenta.py`. Copiado como está hoy, con la paleta única (en la app estas pantallas usan `#01339E`, y la tarjeta de estado del registro es naranja).
 
 1. **Texto de la fila del Perfil** según el estado de conductor (se ve con el botón «Simular» de abajo): «Conducir con Express», «Continuar registro de conductor», «Solicitud de conductor en revisión», «Corregir documentos», «Revisar registro de conductor» y «Cambiar de modo». En revisión o rechazado abre «Vehículo y documentos» (`DriverVehicleDocumentsPage`), que es del conductor y no está en la maqueta. En la web de Producción la fila no aparece (solo cuentas de Prueba).
 2. **«¿Cómo quieres usar Express?»** (`28-elegir-modo`, `lib/mode_chooser.dart`): Pasajero, con «Modo actual», vuelve al Perfil; Conductor dice «Regístrate para conducir con Express» o «Entra a conducir con Express». Las fotos son `assets/modo/`. Es la misma pantalla que ve una cuenta nueva, sin la flecha de volver.
-3. **«Registro de conductor», paso 1 de 5** (`28a-registro-conductor`, `lib/driver_setup.dart`): zona por GPS, país, ciudad y servicios. Mensajes: «Express todavía no está disponible para conductores en esta zona.» y «Selecciona al menos un servicio activo de la ciudad.» Al volver sin terminar: «Completa tus datos de conductor y vehículo para enviar la solicitud.» Los pasos 2 a 5 son del conductor y no están en la maqueta.
-4. **Problema de hoy en Iquique** (`28b-registro-iquique`, consulta del 2026-12-21): el registro de conductores está abierto, pero no hay ningún servicio visible para conductores en Producción, así que nadie puede pasar del paso 1. Trinidad tiene Moto Express y Moto Plus (D19).
+3. **«Registro de conductor»**: rediseñado, ver 4.25. La captura `28a-registro-conductor` muestra cómo es hoy.
+4. **Problema de hoy en Iquique** (consulta del 2026-12-21): el registro de conductores está abierto, pero no hay ningún servicio visible para conductores en Producción, así que nadie puede pasar del paso 1. Trinidad tiene Moto Express y Moto Plus, que en el registro son «Mototaxi» (D19).
 
 ### 4.23 Cerrar sesión, entrar y crear cuenta (capturas `29` a `29b`)
 
@@ -803,6 +803,36 @@ Fuente: `generador/arranque.py`, `generador/ilustraciones/` (modelos 3D) y `gene
    - El ícono del teléfono solo cambia con una versión nueva de la app, y hace falta otra para quitarlo. El de la ficha de Play se sube aparte en Play Console.
    - Hoy `flutter_launcher_icons` genera solo el ícono clásico, sin capas adaptables; al implementar se agregan `adaptive_icon_background` y `adaptive_icon_foreground` con las dos capas (sin margen extra: el dibujo ya entra en la zona segura de 66 dp).
 
+### 4.25 Registro de conductor rediseñado (capturas `31` a `31g`)
+
+Fuente en la maqueta: `generador/registro.py`. En la app: `DriverSetupPage` (`lib/driver_setup.dart`). Pide los mismos datos que hoy y usa los mismos mensajes; cambia la presentación.
+
+**Qué cambia respecto de hoy**
+
+| Hoy | Rediseño |
+|---|---|
+| Tarjeta de estado, barra de avance y lista vertical de pasos, todo a la vez | Una pantalla por paso: título, «Paso N de M» y una barra por tramos |
+| Los servicios se eligen en Zona y otra vez en Vehículo | Solo en Zona; Vehículo muestra lo elegido |
+| Salen Moto Express y Moto Plus, y el conductor no sabe cuál apretar | Una sola opción, **Mototaxi** (pedido del propietario) |
+| El carné se carga en Perfil y reaparece en Documentos | Se carga en Perfil; en Documentos solo figura como «Ya la cargaste» |
+| La casilla «Confirmo que…» viene marcada y bloqueada | El conductor la marca; sin marcarla no se envía |
+| Para corregir algo hay que volver paso por paso | «Editar» en cada bloque de Revisión, y «Guardar» vuelve ahí |
+| Botones «Atrás» y «Continuar» abajo | Solo «Continuar»; volver es la flecha de arriba |
+| El aviso final es un cuadro de diálogo | Pantalla «Registro enviado» con el mismo texto |
+
+1. **Antes de empezar** (`31-registro-inicio`): nueva. Lista lo que hay que tener a mano. «Tu avance se guarda solo» es cierto hoy (`_persistDraftSoon`).
+2. **Zona** (`31a-registro-zona`, `31b-registro-zona-auto`): país, ciudad y «Detectar de nuevo». **Servicios:** se elige en qué trabaja, no la tarifa.
+   - `motorcycle` y `motorcycle_comfort` se agrupan en **Mototaxi**; `economy` es **Auto** y `comfort` es **Confort**. Cada uno sale solo si está activo y visible para conductores en la ciudad.
+   - Mototaxi registra `motorcycle`. No hace falta registrar `motorcycle_comfort`: el despacho mira el tipo de vehículo (`driver_vehicle_supports_ride`, `fixed_dispatch_vehicle_ok`) y la sombrilla se elige después, ya registrado (`driver_moto_mode_status_v1`). Comprobado en la base el 2026-12-21.
+   - Los envíos (`delivery`, `parcel_moto`) no están activos para conductores en ninguna ciudad; si se activan, hay que decidir su nombre aquí.
+   - Si hay uno solo, viene elegido (como hoy). Auto y Confort se pueden elegir juntos; pasar a otro tipo de vehículo reemplaza la elección, como hoy.
+3. **Perfil** (`31c-registro-perfil`): número, frente, reverso y foto de perfil. Las fotos usan la cámara guiada de hoy (`lib/driver_guided_capture.dart`, `31d-registro-camara`), con sus consejos previos, linterna y galería, que la maqueta no repite.
+4. **Vehículo** (`31e-registro-vehiculo`): marca, modelo, placa, año, color y de 1 a 4 fotos. Año y color siguen siendo opcionales. El color pasa de texto libre a muestras y guarda el nombre («Azul»); falta una opción «Otro» para colores que no están. Si la opción elegida admite más de un tipo de vehículo, aquí se pregunta cuál.
+5. **Documentos** (`31f-registro-documentos`): solo los que pide la ciudad además del carné. Hoy Chile pide la licencia (número, frente, reverso y vencimiento); Bolivia no pide nada más, así que el paso no aparece y son 4 en lugar de 5. La lista sale de `driver_document_requirements`.
+6. **Revisión** (`31g-registro-revision`) y **Registro enviado**. Al salir sin terminar, el Perfil avisa «Completa tus datos de conductor y vehículo para enviar la solicitud.» «Confirma que la información es correcta.» es el único mensaje nuevo.
+
+No cambia la base de datos. «Vehículo y documentos» (documentos rechazados y renovaciones) usa la misma página y todavía no está rediseñado.
+
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
 - **D1 – Letra.** La maqueta usa Inter en el inicio y el mapa, y Roboto en el resto; la app usa la letra del sistema. ¿Se agrega Inter o todo queda con la del sistema?
@@ -826,6 +856,7 @@ Fuente: `generador/arranque.py`, `generador/ilustraciones/` (modelos 3D) y `gene
 - **D18 – Métodos de pago.** Resuelto (propietario, 2026-12-21): saldo en Billetera Express, botón «Reintentar» y sin la etiqueta «Preferido / Seleccionar» (4.15).
 - **D19 – Cuenta.** (a) ¿Preguntar antes de cerrar sesión (sugerido)? (b) Iquique: ¿activar un servicio para conductores o cerrar el registro ahí hasta que lo haya (hoy se quedan trabados en el paso 1)?
 - **D20 – Navidad y arranque.** (a) Animación de arranque: resuelto, «Logo que se dibuja». (b) Ícono: resuelto, C. (c) ¿Desde y hasta qué fecha se ven los dibujos navideños?
+- **D21 – Registro de conductor.** (a) ¿Se aprueba el rediseño? (b) Bolivia no pide licencia de conducir: ¿es a propósito? (c) ¿Se rediseña también «Vehículo y documentos»?
 
 ## 6. Lista de verificación final (todas deben quedar ✅)
 

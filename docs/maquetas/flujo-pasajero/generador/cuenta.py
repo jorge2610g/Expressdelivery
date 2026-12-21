@@ -25,24 +25,7 @@ MODE = IF('cuMode', f"""<div style="{PAGE};background:{B};overflow-y:auto"><div 
 <span style="display:block;margin-top:12px;font-size:26px;line-height:1.15;font-weight:800">¿Cómo quieres usar Express?</span><span style="display:block;margin-top:8px;font-size:14px;line-height:1.4;color:#E6EEFC">Puedes cambiar de modo cuando quieras desde tu perfil.</span></div>
 <div style="flex:1;margin-top:-32px;border-radius:32px 32px 0 0;background:#F1F3F6;padding:32px 20px 32px;display:flex;flex-direction:column;gap:16px">{card('cuPass','modo_pasajero','Pasajero','Pide viajes, envíos y pedidos a domicilio',True)}{card('cuDrv','modo_conductor','Conductor','{{cuDrvText}}')}</div></div>""")
 
-# ---- Registro de conductor, paso 1 ----
 BOXF = 'width:100%;box-sizing:border-box;min-height:58px;border:1px solid #D1D5DB;border-radius:14px;background:#FFFFFF;display:flex;align-items:center;gap:12px;padding:6px 14px;'
-def drop(h, label, val, icon):
-    return BT(h, BOXF + 'text-align:left;color:#111827', f'{I(icon,24,"#4B5563")}<span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:12px;color:#4B5563">{label}</span><span style="font-size:16px">{val}</span></span>{I("arrow_drop_down",24,"#4B5563")}')
-def opts(k, l):
-    return IF(k, '<div style="margin-top:6px;padding:6px;border:1px solid #D1D5DB;border-radius:14px;background:#FFFFFF;display:flex;flex-direction:column">' + FOR(l, 'c', BT('c.pick', 'min-height:46px;border:none;border-radius:10px;background:transparent;padding:0 12px;font-size:16px;text-align:left;color:#111827', '{{c.name}}'), 2) + '</div>')
-def step(n, t, s, last=False):
-    return f'<div style="display:flex;align-items:center;gap:12px;min-height:58px"><span style="width:26px;height:26px;flex:none;border-radius:13px;background:#6B7280;color:#FFFFFF;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">{n}</span><span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:700;color:#4B5563">{t}</span><span style="font-size:12px;color:#4B5563">{s}</span></span></div>'
-REG = IF('cuReg', f"""<div style="{PAGE}">{bar('cuRegBack','Registro de conductor')}<div class="nosb" style="flex:1;min-height:0;overflow-y:auto;padding:16px 16px 20px;display:flex;flex-direction:column;gap:12px">
-<div style="flex:none;padding:16px;border-radius:20px;background:#E6EEFC;border:1px solid #A9C2F0;display:flex;align-items:center;gap:12px"><span style="width:40px;height:40px;flex:none;border-radius:20px;background:#FFFFFF;display:flex;align-items:center;justify-content:center">{I('hourglass_top',22,B)}</span><span style="display:flex;flex-direction:column;gap:3px"><span style="font-size:16px;font-weight:900">Registro de conductor</span><span style="font-size:14px;line-height:1.35">Completa los pasos. Tus documentos quedarán en revisión antes de recibir solicitudes.</span></span></div>
-<div style="flex:none;padding:14px 16px;border-radius:20px;border:1px solid #E5E7EB;background:#FFFFFF"><div style="display:flex;align-items:center"><span style="flex:1;font-size:15px;font-weight:900">Zona</span><span style="font-size:12px;font-weight:800;color:#4B5563">Paso 1 de 5</span></div><div style="margin-top:10px;height:7px;border-radius:4px;background:#E6EEFC"><div style="width:20%;height:7px;border-radius:4px;background:{B}"></div></div></div>
-<div style="flex:none;padding:8px 4px 0"><div style="display:flex;align-items:center;gap:12px;min-height:58px"><span style="width:26px;height:26px;flex:none;border-radius:13px;background:{B};color:#FFFFFF;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center">1</span><span style="display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:700">País, ciudad y servicios</span><span style="font-size:12px;color:#4B5563">GPS + disponibilidad local</span></span></div>
-<div style="margin-left:12px;padding:6px 0 12px 24px;border-left:1px solid #D1D5DB;display:flex;flex-direction:column">
-<div style="padding:14px;border-radius:16px;background:#E6EEFC;display:flex;gap:10px">{I('my_location',24,B)}<span style="flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:3px;font-size:14px"><span style="font-weight:900">Detectamos tu zona con GPS</span><span style="line-height:1.35;color:#4B5563">Express intentará detectar automáticamente tu ciudad. Si el GPS no está disponible, selecciona país y ciudad manualmente para continuar.</span>{BT('cuGps', f'min-height:44px;border:none;background:transparent;padding:0;display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600;color:{B}', I('gps_fixed',18,B) + 'Detectar de nuevo')}</span></div>
-<div style="height:14px"></div>{drop('cuCoTog','País','{{cuCo}}','public')}{opts('cuCoOn','cuCos')}<div style="height:12px"></div>{drop('cuCiTog','Ciudad','{{cuCi}}','location_city')}{opts('cuCiOn','cuCis')}
-<span style="margin-top:18px;font-size:16px;font-weight:900">Servicios activos en esta ciudad</span><span style="margin-top:6px;font-size:14px;line-height:1.4;color:#4B5563">{{{{cuSvText}}}}</span><div style="margin-top:10px;display:flex;flex-wrap:wrap;gap:8px">{FOR('cuSvs','c', BT('c.pick','{{c.style}}', I('two_wheeler',18,B) + '{{c.name}}', 'aria-pressed="{{c.on}}"'),2)}</div></div>
-{step(2,'Perfil','Foto personal')}{step(3,'Vehículo','Datos y fotografías de la moto')}{step(4,'Documentos','Requisitos activos de tu ciudad')}{step(5,'Revisar y enviar','Solicitud de aprobación')}</div></div>
-<div style="flex:none;padding:10px 16px 20px;border-top:1px solid #E5E7EB;background:#FFFFFF">{BT('cuNext', f'width:100%;height:52px;border:none;border-radius:14px;background:{B};color:#FFFFFF;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px', I('arrow_forward',20,'#FFFFFF') + 'Continuar')}</div></div>""")
 
 # ---- Entrar y crear cuenta ----
 def fld(label, val, on, icon, typ='text', right='', extra=''):
@@ -60,27 +43,20 @@ AUTH = IF('auIs', f"""<div style="{PAGE};overflow-y:auto"><div style="flex:none;
 {IF('auLog', '<div style="display:flex;align-items:center;gap:12px;margin:16px 0;font-size:14px;color:#6B7280"><span style="flex:1;height:1px;background:#E5E7EB"></span>o<span style="flex:1;height:1px;background:#E5E7EB"></span></div>' + BT('auIn', OUT + 'height:52px;color:#111827', f'<span style="font-size:21px;font-weight:900;color:{B}">G</span>Continuar con Google'), 'true')}
 <div style="height:14px;flex:none"></div>{BT('auTog', OUT + f'height:50px;color:{B}', '{{auTogTx}}')}
 <div style="margin-top:18px;display:flex;justify-content:center;align-items:center;font-size:14px;color:#4B5563">{BT('auWeb', LINK, 'Privacidad')}·{BT('auWeb', LINK, 'Términos')}</div></div></div></div>""")
-HTML = MODE + '\n' + REG + '\n' + AUTH
-STEPS = [('cumode','Conducir con Express: elegir modo'),('cureg','Registro de conductor (paso 1)'),('culogin','Cerrar sesión: pantalla de entrada'),('cusignup','Crear cuenta')]
+HTML = MODE + '\n' + AUTH
+STEPS = [('cumode','Conducir con Express: elegir modo'),('culogin','Cerrar sesión: pantalla de entrada'),('cusignup','Crear cuenta')]
 
 JS = r"""
     // ---- Conducir con Express, cerrar sesión y entrar (datos de ejemplo) ----
-    const cuS = st.cuSim || 0, cuCity = { Trinidad: ['Moto Express', 'Moto Plus'], Iquique: [] }, cuCo = st.cuCo || 'Bolivia', cuCis = cuCo === 'Bolivia' ? ['Trinidad'] : ['Iquique'], cuCi = st.cuCi === undefined ? 'Trinidad' : st.cuCi, cuSel = st.cuSel || [];
-    const cuNote = (t) => oToast('(Maqueta) ' + t), cuLeave = { screen: 'profile', cuCoOn: false, cuCiOn: false };
+    const cuS = st.cuSim || 0;
+    const cuNote = (t) => oToast('(Maqueta) ' + t), cuLeave = { screen: 'profile' };
     Object.assign(v, {
       cuRow: ['Conducir con Express', 'Continuar registro de conductor', 'Solicitud de conductor en revisión', 'Corregir documentos', 'Cambiar de modo'][cuS],
       cuSim: () => set({ cuSim: (cuS + 1) % 5, oToast: '' }), cuSimLabel: ['Simular: no es conductor ›', 'Simular: registro a medias ›', 'Simular: registro en revisión ›', 'Simular: documentos rechazados ›', 'Simular: conductor aprobado ›'][cuS],
       cuDrive: () => set(cuS === 2 || cuS === 3 ? cuNote('Abre «Vehículo y documentos», que es del conductor.') : { screen: 'mode', oToast: '' }),
-      cuMode: st.screen === 'mode', cuReg: st.screen === 'drvreg', cuBack: () => set(cuLeave), cuPass: () => set(cuLeave),
+      cuMode: st.screen === 'mode', cuBack: () => set(cuLeave), cuPass: () => set(cuLeave),
       cuDrvText: cuS ? 'Entra a conducir con Express' : 'Regístrate para conducir con Express',
-      cuDrv: () => set(cuS === 4 ? { ...cuLeave, ...cuNote('Aquí se abre el modo Conductor.') } : { screen: 'drvreg', cuCo: '', cuCi: undefined, cuSel: [], cuCoOn: false, cuCiOn: false, oToast: '' }),
-      cuRegBack: () => set({ ...cuLeave, ...oToast('Completa tus datos de conductor y vehículo para enviar la solicitud.') }),
-      cuGps: () => set({ cuCo: 'Bolivia', cuCi: 'Trinidad', cuSel: [], cuCoOn: false, cuCiOn: false }), cuCo, cuCi: cuCi || 'Ciudad',
-      cuCoTog: () => set({ cuCoOn: !st.cuCoOn, cuCiOn: false }), cuCoOn: !!st.cuCoOn, cuCos: ['Bolivia', 'Chile'].map((name) => ({ name, pick: () => set({ cuCo: name, cuCi: '', cuSel: [], cuCoOn: false }) })),
-      cuCiTog: () => set({ cuCiOn: !st.cuCiOn, cuCoOn: false }), cuCiOn: !!st.cuCiOn, cuCis: cuCis.map((name) => ({ name, pick: () => set({ cuCi: name, cuSel: [], cuCiOn: false }) })),
-      cuSvText: !cuCi ? 'Selecciona una ciudad para ver sus servicios.' : cuCity[cuCi].length ? 'Solo verás servicios habilitados para ' + cuCi + '.' : 'No hay servicios de conductor activos en esta ciudad.',
-      cuSvs: (cuCity[cuCi] || []).map((name) => { const on = cuSel.includes(name); return { name, on: on ? 'true' : 'false', pick: () => set({ cuSel: on ? cuSel.filter((x) => x !== name) : [...cuSel, name] }), style: 'min-height: 44px; padding: 0 14px 0 10px; border-radius: 12px; display: flex; align-items: center; gap: 8px; font-family: inherit; font-size: 14px; font-weight: 600; cursor: pointer; color: #111827; border: 1px solid ' + (on ? '#0B57D0' : '#D1D5DB') + '; background: ' + (on ? '#E6EEFC' : '#FFFFFF') }; }),
-      cuNext: () => set(!cuCi ? oToast('Express todavía no está disponible para conductores en esta zona.') : !cuSel.length ? oToast('Selecciona al menos un servicio activo de la ciudad.') : cuNote('Los pasos 2 a 5 son del conductor y no están aquí.')),
+      cuDrv: () => set(cuS === 4 ? { ...cuLeave, ...cuNote('Aquí se abre el modo Conductor.') } : { screen: 'drvreg', drS: 'intro', drCam: '', drEdit: false, oToast: '' }),
       cuOut: () => set({ screen: 'login', auR: false, auE: '', auW: '', auN: '', auP: '', auC: '', auSee: false, auS: 0, oToast: '' }),
     });
     const auR = !!st.auR, auS = st.auS || 0, auMail = (st.auE || '').trim(), auType = (k) => (e) => set({ [k]: e.target.value }), auCl = st.auCo !== 'BO';
@@ -105,6 +81,6 @@ JS = r"""
         set({ auR: false, ...oToast('Cuenta Express creada. Confirma tu correo para ingresar. Tu número quedará registrado sin código SMS.') }); },
     });
     const cuJ = { ...spZ, ...peShut, wlMet: false, cuSim: 0 };
-    Object.assign(jumps, { cumode: { ...cuJ, screen: 'mode' }, cureg: { ...cuJ, screen: 'drvreg', cuCo: '', cuCi: undefined, cuSel: [] }, culogin: { ...cuJ, screen: 'login', auR: false, auE: '', auW: '', auS: 0 }, cusignup: { ...cuJ, screen: 'login', auR: true, auE: '', auW: '', auN: '', auP: '', auC: '', auS: 0 } });
-    current = { mode: 'cumode', drvreg: 'cureg', login: auR ? 'cusignup' : 'culogin' }[st.screen] || current;
+    Object.assign(jumps, { cumode: { ...cuJ, screen: 'mode' }, culogin: { ...cuJ, screen: 'login', auR: false, auE: '', auW: '', auS: 0 }, cusignup: { ...cuJ, screen: 'login', auR: true, auE: '', auW: '', auN: '', auP: '', auC: '', auS: 0 } });
+    current = { mode: 'cumode', login: auR ? 'cusignup' : 'culogin' }[st.screen] || current;
 """
