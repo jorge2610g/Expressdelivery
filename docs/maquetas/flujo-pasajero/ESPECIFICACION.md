@@ -36,19 +36,56 @@ Este documento dice **qué** hay que pasar de la maqueta a la app y **cómo**, p
 - El código QR dibujado. En la app va la imagen real que subió el conductor.
 - El temporizador fijo «2:53», «Tienes 4:23 para abordar» y «Aceptar · 24 s». En la app son cuentas regresivas reales.
 
-## 2. Estilo general
+## 2. Estilo general: paleta única (2026-12-21)
 
-| Elemento | Valor en la maqueta |
+Toda la app usa **la misma paleta de la pantalla principal**, de principio a fin: nada de negro en unas pantallas y azul en otras. Los únicos colores fuera de esta paleta son los que tienen que **resaltar** (tabla de abajo). Si aparece un color que no está en estas dos tablas, es un error.
+
+**Paleta principal**
+
+| Uso | Color |
 |---|---|
-| Azul de marca | `#0B57D0`, el mismo `expressBlue` de `lib/video_style_home.dart`. |
-| Texto principal | `#111827` en inicio y mapa; `#101828` en tarjetas de viaje y ruta. |
-| Texto secundario | `#4B5563` (inicio/mapa) y `#667085` (tarjetas). |
-| Gris de fondo de recuadros | `#F1F3F6`; también `#F1F5F9` en el carrusel. |
+| Azul de marca: botones principales, marcadores y pines del mapa, ruta, íconos activos, enlaces, precios destacados | `#0B57D0` (`expressBlue` de `lib/video_style_home.dart`) |
+| Azul oscuro: banner del inicio, etiquetas y avisos sobre el mapa | `#0B3E91` |
+| Azul claro: elegido, píldoras, insignias, fondos de cajas azules | `#E6EEFC` |
+| Borde azul suave: caja o fila elegida | `#A9C2F0` |
+| Texto principal | `#111827` |
+| Texto secundario | `#4B5563` |
+| Gris de recuadros y botones secundarios | `#F1F3F6` |
+| Bordes, divisiones y handles | `#E5E7EB` (bordes de tarjetas y divisiones), `#D1D5DB` (campos, botones con borde y handles) |
+| Fondo | `#FFFFFF` |
+| Desactivado | Texto `#6B7280` o `#9CA3AF` sobre `#E5E7EB` o `#F1F3F6` |
+
+**Colores que resaltan (se quedan)**
+
+| Uso | Color |
+|---|---|
+| Rojo: cancelar, SOS, error, «No tenía» | `#D92D20` sobre `#FEF2F2`; borde suave `#E8A0A0` |
+| Verde: cupón aplicado, «Tu tarifa», viaje terminado, conductor aceptó, efectivo | `#16A34A` sobre `#ECFDF3` (franja `#DCFCE7`, borde `#B5E1C8`) |
+| Niveles de demanda | Los 6 colores de la tabla de 4.5.6 |
+| Tiempo por acabar en una oferta | Naranja `#F79009` |
+| Estrellas | `#F59E0B` |
+| Mapa | Colores propios del mapa real |
+
+**Lo que cambió con la paleta única** (respecto de la versión anterior de la maqueta y de la app):
+
+- Botones negros de «Fija tu destino» y «Punto de partida» → azul de marca.
+- Marcadores, pines y la caja de origen/destino de «Planifica tu viaje»: de negro a azul.
+- Etiqueta «Inicio de viaje en…» y aviso de 200 m: de negro a azul oscuro.
+- Tarjeta del viaje: avatar, «Ya voy», PIN y Waze en azul de marca; los grises `#111827`, `#4B5563`, `#E5E7EB`, `#F7F9FC` y el azul `#01339E` pasan a la paleta.
+- QR de pago: azul `#2E6BFF` → azul de marca.
+- Íconos de pago: efectivo en verde; QR del conductor y Billetera en azul de marca (antes naranja, verde, turquesa y morado).
+- Franja «Moto sin sombrilla»: de amarillo a gris.
+- Viaje programado: caja azul `#E6EEFC` con borde `#A9C2F0`; la caja de «aceptado», en el verde de la paleta.
+- Rojos (`#B42318`, `#B91C1C`) y verdes (`#047857`, `#027A48`, `#0B6B5F`, `#16A34A`) unificados en uno solo de cada uno.
+
+**Otros estilos**
+
+| Elemento | Valor |
+|---|---|
 | Letra | Inicio, mapa, escribir dirección y punto de partida: Inter. Ruta, ofertas, viaje, QR, programado y hojas: Roboto. La app hoy usa la letra del sistema (`ExpressType.family` = null; en Android es Roboto). Ver la decisión pendiente D1. |
-| Íconos | Material Icons (relleno) y Material Icons Outlined en las acciones del viaje. Los nombres de los íconos van en cada pantalla. |
+| Íconos | Material Icons (relleno) y Material Icons Outlined en las acciones del viaje. Los nombres van en cada pantalla. |
 | Hojas inferiores | Fondo blanco, esquinas superiores de 28 px (24 px en la tarjeta de viaje, la de programado y la de demanda) y sombra hacia arriba. |
-| Barra de arrastre (handle) | 36–44 × 4–5 px, color `#D0D5DD`/`#D1D5DB`/`#E4E7EC` según la hoja (está indicado en cada una). |
-| Botón «volver» flotante | Círculo blanco de 52 px, arriba a la izquierda (14, 20), con flecha y sombra `0 4px 12px rgba(17,24,39,.16)`. |
+| Botón «volver» flotante | Círculo blanco de 52 px, arriba a la izquierda (14, 20), con flecha `#111827` y sombra `0 4px 12px rgba(17,24,39,.16)`. |
 | Botón «Mi ubicación» | Círculo blanco de 48 px, a la derecha, sobre la hoja. |
 
 ## 3. Flujo completo (orden de pantallas)
@@ -117,7 +154,7 @@ En la app hoy: `_chooseSchedule` (≈ línea 8862).
 - Fondo oscuro `rgba(17,24,39,.35)`. Al tocar el fondo, la hoja se cierra.
 - Hoja blanca de radio 28 con handle. Tocar el handle o deslizarlo hacia abajo la cierra.
 - Título **«¿Cuándo lo necesitas?»** (20 px, peso 800).
-- Opciones de 52 px de alto y radio 14, con borde de 2 px: la elegida en azul sobre fondo `#EEF3FD`; las demás con borde `#E5E7EB`. Ejemplo: «Ahora», «Hoy 18:00», «Hoy 18:30», «Hoy 19:00».
+- Opciones de 52 px de alto y radio 14, con borde de 2 px: la elegida en azul sobre fondo `#E6EEFC`; las demás con borde `#E5E7EB`. Ejemplo: «Ahora», «Hoy 18:00», «Hoy 18:30», «Hoy 19:00».
 - Al elegir «Ahora», se cierra. Al elegir una hora, se cierra y abre 2 «Fija tu destino» con esa hora guardada.
 - Las horas reales salen del selector de fecha y hora actual (hasta 90 días y mínimo 15 minutos de anticipación). Ver la decisión pendiente D3.
 
@@ -126,7 +163,7 @@ En la app hoy: `_chooseSchedule` (≈ línea 8862).
 En la app hoy: `LocationPickerPage` (`lib/location_picker.dart`, título «Fija tu destino» / «Fija el punto de encuentro»).
 
 - Mapa a pantalla completa, **arrastrable**.
-- Marcador fijo al centro: círculo negro de 30 px con un cuadrado blanco y un palito negro de 22 px.
+- Marcador fijo al centro: círculo azul de marca de 30 px con un cuadrado blanco y un palito azul de 22 px.
 - Mientras no se mueve el mapa, se ve el punto azul de «mi ubicación» debajo del marcador.
 - Botón «volver» flotante: vuelve al Inicio, o a la pantalla del viaje si se vino desde ahí.
 - Botón «Mi ubicación» de 48 px a la derecha, encima de la hoja. Al tocarlo, centra el mapa y el campo vuelve a estar vacío.
@@ -134,11 +171,11 @@ En la app hoy: `LocationPickerPage` (`lib/location_picker.dart`, título «Fija 
   - Título **«Fija tu destino»**; si se está fijando el origen, **«Fija el punto de encuentro»**. 20 px, peso 700.
   - Subtítulo: «Arrastra el mapa para mover el marcador» (14 px, `#4B5563`).
   - Campo de 52 px, borde `#D1D5DB`, radio 8:
-    - a la izquierda, un cuadradito negro de 14 px;
-    - en el centro, el texto: antes de mover, «¿A dónde vas?» o «¿Dónde te recogemos?» en gris; después de mover, la dirección real del centro del mapa en negro;
+    - a la izquierda, un cuadradito azul de marca de 14 px;
+    - en el centro, el texto: antes de mover, «¿A dónde vas?» o «¿Dónde te recogemos?» en gris; después de mover, la dirección real del centro del mapa en `#111827`;
     - a la derecha, una lupa.
     - Al tocar el campo, abre 3.
-  - Botón negro `#111827`, 56 px de alto, radio 28, 18 px, peso 600:
+  - Botón azul de marca, 56 px de alto, radio 28, 18 px, peso 600:
     - antes de mover el mapa: **«Buscar destino»** o «Buscar dirección», y abre 3;
     - después de mover: **«Confirmar destino»** o «Confirmar punto de encuentro», y pasa a 4. Si se estaba cambiando el origen, pasa directo a 5.
 
@@ -148,10 +185,10 @@ En la app hoy: el buscador de `location_picker.dart` y `_HomeDestinationSearch`.
 
 - Hoja blanca a pantalla completa que **sube desde abajo** con una animación de 0,35 s.
 - Fila superior: flecha «Cerrar» (44 px) y el título **«Planifica tu viaje»** (en envíos, «Planifica tu envío»), 19 px, peso 700.
-- Caja de origen y destino con borde negro de 2 px y radio 14:
-  - a la izquierda, un círculo, una línea y un cuadrado azul;
+- Caja de origen y destino con borde azul de marca de 2 px y radio 14:
+  - a la izquierda, un círculo, una línea y un cuadrado, todos azul de marca;
   - dos campos: «¿Dónde te recogemos?» y «¿A dónde vas?» (en envíos, «¿A dónde enviamos?»), separados por una línea;
-  - el campo activo va con fondo `#EEF3FD` y peso 600.
+  - el campo activo va con fondo `#E6EEFC` y peso 600.
   - A la derecha de la caja, el botón redondo de 44 px **«Intercambiar origen y destino»**.
 - Texto azul (12 px, peso 700): «Cambiando el destino» / «Cambiando el origen». En envíos: «Cambiando dónde entregamos» / «Cambiando dónde retiramos».
 - Lista de resultados: ícono de pin, nombre (15 px, peso 600) y dirección (13 px), filtrados por lo que se escribe.
@@ -168,16 +205,16 @@ En la app hoy: `PickupConfirmationPage` (`lib/location_picker.dart`).
 
 - Mapa con un círculo punteado azul de **200 m** alrededor de tu ubicación y el punto azul de tu ubicación.
 - Al tocar el mapa, el marcador se mueve.
-  - Si sale de los 200 m, queda en el borde y aparece arriba el aviso negro: «Puedes mover el punto hasta 200 m de tu ubicación.»
+  - Si sale de los 200 m, queda en el borde y aparece arriba el aviso azul oscuro `#0B3E91`: «Puedes mover el punto hasta 200 m de tu ubicación.»
   - Una línea azul punteada une tu ubicación con el punto.
-- Marcador negro con una etiqueta negra: **«Inicio de viaje en {calle}»**.
+- Marcador azul de marca con una etiqueta azul oscuro `#0B3E91`: **«Inicio de viaje en {calle}»**.
 - Botón «volver», que vuelve a 2, y botón «Mi ubicación», que pone el punto otra vez en tu ubicación.
 - Hoja inferior:
   - Título centrado **«Confirma el punto de partida»** (17 px, peso 700) con una lupa a la derecha, que abre 3 para cambiar el origen.
   - Caja con borde `#E5E7EB` y radio 10:
     - arriba, la calle (15 px);
     - abajo, «Tu ubicación actual» o «Cerca de {tu ubicación}» (12 px).
-  - Botón negro de 56 px: **«Confirma el inicio de viaje»**. Lleva a 5.
+  - Botón azul de marca de 56 px: **«Confirma el inicio de viaje»**. Lleva a 5.
 
 ### 4.5 Tu ruta y pedir (capturas `05-…` a `05i-…`)
 
@@ -185,7 +222,7 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
 
 **Sobre el mapa:**
 
-- La ruta en azul de 5 px, el origen como círculo blanco con borde negro y el destino como cuadrado azul.
+- La ruta en azul de 5 px, el origen como círculo blanco con borde azul y el destino como cuadrado azul.
 - Botón «volver», que vuelve al Inicio y borra el destino.
 - **Caja de ruta** a la derecha del botón «volver», blanca, de radio 16 y 52 px de alto:
   - origen (12 px, gris) y destino (15 px, peso 700), cada uno en una línea con «…»;
@@ -202,18 +239,18 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
 
 **Tarjeta** (fondo blanco, radio 28 arriba, padding 7/12/12):
 
-1. **Handle** de 36 × 4 px `#D0D5DD` con el texto **«Desliza hacia abajo para ver menos»** (ícono `expand_more`) o **«Desliza hacia arriba para ver más»** (ícono `expand_less`), 11 px, peso 600, `#667085`. Al tocarlo o deslizarlo, la tarjeta se abre o se cierra.
+1. **Handle** de 36 × 4 px `#D1D5DB` con el texto **«Desliza hacia abajo para ver menos»** (ícono `expand_more`) o **«Desliza hacia arriba para ver más»** (ícono `expand_less`), 11 px, peso 600, `#4B5563`. Al tocarlo o deslizarlo, la tarjeta se abre o se cierra.
 2. **Carrusel de servicios** (captura `05i-varios-servicios`). **Solo aparece si hay 2 o más servicios activos en la zona y la tarjeta está abierta.** Con uno solo, no se muestra.
    - Fila horizontal deslizable, con 8 px entre recuadros.
    - Cada recuadro mide 78 px de ancho y al menos 62 px de alto, con radio 14.
    - Dentro, **el ícono arriba (24 px) y el nombre abajo** (11,5 px, peso 800, centrado; si es largo, ocupa 2 líneas).
-   - Elegido: fondo `rgba(11,87,208,.12)`, borde azul de 1,5 px y texto azul. Los demás: fondo `#F1F5F9` y texto `#101828`.
+   - Elegido: fondo `#E6EEFC`, borde azul de 1,5 px y texto azul. Los demás: fondo `#F1F3F6` y texto `#111827`.
    - Al cambiar de servicio cambian el ícono y el nombre en las filas, los precios, el mínimo y el ícono del medidor de demanda.
    - Ejemplo de la maqueta: Mototaxi (`two_wheeler`), Auto económico (`directions_car`) y Auto plus (`local_taxi`). Los servicios reales salen de los servicios activos de la zona. Ver la decisión pendiente D4.
 3. **Fila «Tú eliges tu precio»** (oferta):
    - Recuadro del ícono de 46 × 44 px, radio 12: `#E6EEFC` si está elegida, `#F1F3F6` si no.
    - Nombre del servicio (15,5 px, peso 800) con «👤 1» al lado (ícono `person` y la cantidad de pasajeros).
-   - Debajo: «Tú eliges tu precio» (12,5 px, `#667085`).
+   - Debajo: «Tú eliges tu precio» (12,5 px, `#4B5563`).
    - A la derecha, cuando está elegida: **«− $ 2.500 +»**.
      - Botones redondos de 28 px con fondo `#E6EEFC` e ícono azul.
      - El «−» queda gris y desactivado al llegar al mínimo.
@@ -221,23 +258,23 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
      - Cada toque sube o baja 100 (el paso real de la moneda de la zona).
    - Cuando no está elegida, muestra solo el precio (15 px, peso 800).
 4. **Fila «Precio fijo»**: el mismo diseño. Debajo del nombre dice «Precio fijo» y a la derecha va el precio fijo, sin «+» ni «−».
-   - Elegida: 20 px, peso 900, azul. No elegida: 15 px, peso 800, negro.
+   - Elegida: 20 px, peso 900, azul. No elegida: 15 px, peso 800, `#111827`.
    - **El cupón se aplica solo a esta fila.** Con cupón, se muestran:
      - el precio con descuento;
-     - debajo, la píldora verde «−$ 1.000» (`#16A34A` sobre `rgba(22,163,74,.12)`);
+     - debajo, la píldora verde «−$ 1.000» (`#16A34A` sobre `#ECFDF3`);
      - el precio original tachado (11 px).
-   - Fila elegida: borde de 2 px `#A9C2F0` y un anillo exterior de 3 px `#C9CCD3`. No elegida: sin borde visible.
+   - Fila elegida: borde de 2 px `#A9C2F0` y un anillo exterior de 3 px `#E6EEFC`. No elegida: sin borde visible.
    - Tocar una fila la elige.
 5. **Con la tarjeta abierta**, debajo de las filas:
    - **Barra de cupones**, de 37 px de alto y radio 12, con el ícono `local_offer`:
      - sin cupón: «Disfruta los cupones disponibles», en azul sobre `#E6EEFC`;
-     - con cupón y precio fijo elegido: «Cupón aplicado · −$ 1.000» en verde sobre `rgba(22,163,74,.10)` y, al lado, **«Cambiar»** en azul;
+     - con cupón y precio fijo elegido: «Cupón aplicado · −$ 1.000» en verde sobre `#ECFDF3` y, al lado, **«Cambiar»** en azul;
      - con cupón y oferta elegida: «Tu cupón se aplica al precio fijo».
      - Al tocar, abre la hoja de cupones (4.5.3).
    - Solo con la oferta elegida: el texto «{Servicio} · mínimo $ 2.000» (11,5 px, peso 700, gris).
    - Una línea divisoria.
    - **Fila de pago y cuándo**:
-     - a la izquierda, el ícono `payments` naranja `#F5A623`, el método («Efectivo») en 15 px peso 800 y una flecha ›; abre la hoja de pago (4.5.4);
+     - a la izquierda, el ícono `payments` verde `#16A34A`, el método («Efectivo») en 15 px peso 800 y una flecha ›; abre la hoja de pago (4.5.4);
      - a la derecha, el reloj y «Ahora» o «21/12/2026 · 19:30»; abre la hoja de cuándo (4.5.5).
 6. **Con la tarjeta cerrada**: solo se ve la fila elegida (oferta o precio fijo) y el botón. No se ven el carrusel, los cupones ni la fila de pago.
 7. **Botón principal**: azul, 52 px de alto, radio 26, 16 px, peso 900.
@@ -263,9 +300,9 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
 
 - Título «Métodos de pago» (20 px, peso 900) y subtítulo «Elige cómo prefieres pagar tu viaje.»
 - Opciones de 60 px de alto y radio 16, con ícono de color, nombre (15 px, peso 800) y una línea de detalle:
-  - Efectivo (`payments`, `#22C55E`): «Pagas al conductor al llegar»;
-  - QR del conductor (`qr_code_2`, `#0E9384`): «Escaneas el QR del conductor»;
-  - Billetera Express (`account_balance_wallet`, `#7A2CF3`): «Saldo $ …».
+  - Efectivo (`payments`, `#16A34A`): «Pagas al conductor al llegar»;
+  - QR del conductor (`qr_code_2`, `#0B57D0`): «Escaneas el QR del conductor»;
+  - Billetera Express (`account_balance_wallet`, `#0B57D0`): «Saldo $ …».
 - La elegida lleva borde azul de 2 px y `check_circle` azul.
 - Al elegir, se cierra. Los métodos disponibles son los reales de `_choosePayment`.
 
@@ -274,7 +311,7 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
 - Opciones de 56 px: «Ahora» (ícono `flash_on`) y «Programar viaje» (ícono `event`).
 - Al tocar «Programar viaje»:
   - aparece la nota «Programa el viaje con al menos 15 minutos de anticipación.»;
-  - debajo, una cuadrícula de 2 columnas con horarios (46 px, radio 12, borde `#D0D5DD`).
+  - debajo, una cuadrícula de 2 columnas con horarios (46 px, radio 12, borde `#D1D5DB`).
 - Al elegir un horario, se cierra y el botón muestra la fecha «dd/mm/aaaa · HH:MM». Ver la decisión pendiente D3.
 
 #### 4.5.6 Hoja de demanda (captura `05h-demanda`)
@@ -304,7 +341,7 @@ En la app hoy: `_PassengerSearchStatusCard` (≈ línea 22633) y `_MapSearchRada
 
 - En el mapa, dos círculos azules translúcidos (de 260 y 150 px) alrededor del marcador azul cuadrado con una persona.
 - Botón «volver», que cancela la búsqueda y vuelve a 5.
-- Hoja con fondo `#F8FAFC`:
+- Hoja con fondo `#F1F3F6`:
   1. Caja blanca:
      - círculo `#E6EEFC` con un ícono de radar;
      - **«Ofreciendo tu tarifa»** (18 px, peso 700); con precio fijo y cupón, «Buscando conductor» (como en la app);
@@ -312,7 +349,7 @@ En la app hoy: `_PassengerSearchStatusCard` (≈ línea 22633) y `_MapSearchRada
      - barra de progreso azul de 4 px;
      - «10 vehículos disponibles cerca» (13 px, azul).
   2. Interruptor **«Aceptar automáticamente al más cercano»** con el texto «Se elegirá la oferta con menor tiempo de llegada.»
-  3. Botón **«✕ Cancelar búsqueda»**: 48 px, borde `#E8A0A0`, texto `#B91C1C`.
+  3. Botón **«✕ Cancelar búsqueda»**: 48 px, borde `#E8A0A0`, texto `#D92D20`.
 
 ### 4.7 Ofertas de conductores (captura `07-ofertas`)
 
@@ -321,12 +358,12 @@ En la app hoy: `_OffersHeaderV2` y `_PassengerDriverOfferCardV2` (≈ líneas 23
 - Encabezado blanco de radio 22:
   - **«Tienes 2 ofertas»** («Tienes 1 oferta» si es una), 20 px, peso 900;
   - «🛡 Elige a tu conductor · todos verificados» (ícono `verified_user` azul);
-  - a la derecha, la píldora **«Cancelar»** roja (`#B42318` sobre `rgba(180,35,24,.10)`).
+  - a la derecha, la píldora **«Cancelar»** roja (`#D92D20` sobre `#FEF2F2`).
 - Cada oferta va en una tarjeta blanca de radio 24:
   1. Arriba, una barra de tiempo de 4 px: azul, o naranja `#F79009` cuando quedan 8 segundos o menos.
   2. Foto de 62 px, nombre (16 px, peso 900), «★ 4.9 · 312 viajes» y vehículo · patente.
   3. Precio a la derecha (26 px, peso 900, azul). Si es igual a lo ofrecido, debajo va la píldora verde «Tu tarifa».
-  4. **Franja de sombrilla**: «Moto con sombrilla» (ícono `beach_access`, azul sobre `rgba(46,144,250,.18)`) o «Moto sin sombrilla» (ícono `two_wheeler`, sobre `rgba(245,196,81,.18)`).
+  4. **Franja de sombrilla**: «Moto con sombrilla» (ícono `beach_access`, azul sobre `#E6EEFC`) o «Moto sin sombrilla» (ícono `two_wheeler`, gris, sobre `#F1F3F6`).
      - **Nuevo (2026-12-21): solo se muestra dentro del horario de Moto Plus**: de 6:00 a 18:00, con la hora de la zona.
      - Fuera de ese horario **no se muestra ninguna de las dos**.
      - La regla ya está en la base: `moto_comfort_hours_ok_for_v1(zona)` / `moto_comfort_window_open_for_v1(zona)` (migración `20261203140000`).
@@ -334,7 +371,7 @@ En la app hoy: `_OffersHeaderV2` y `_PassengerDriverOfferCardV2` (≈ líneas 23
      - Las cuentas de Prueba siempre tienen la ventana abierta, igual que en la base.
      - Fuera de horario tampoco aplica lo de sombrilla en el resto del viaje: ni la línea «Moto Plus · con sombrilla» ni la pregunta de la sombrilla al final (porque fuera de horario no hay viajes Moto Plus).
   5. Dos píldoras grises: «🕒 Llega en 3 min» y «➤ a 0.8 km».
-  6. Botones: **«Rechazar»** (borde `#98A2B3`, flex 2) y **«Aceptar · 24 s»** (azul, flex 3, 16 px, peso 900).
+  6. Botones: **«Rechazar»** (borde `#D1D5DB`, flex 2) y **«Aceptar · 24 s»** (azul, flex 3, 16 px, peso 900).
 - Al rechazar todas, se vuelve a 6.
 
 ### 4.8–4.10 Tarjeta del viaje: en camino, llegó y en viaje (capturas `08…`, `09…`, `10…`)
@@ -344,7 +381,7 @@ En la app hoy: `_PassengerActiveTripCard` (≈ línea 25383), `ExpressTripCard` 
 **Cambio principal: la tarjeta flota sobre el mapa, sin panel blanco detrás.**
 
 - El contenedor es transparente, con 12 px a los lados y 14 px abajo.
-- La tarjeta es blanca, con borde `#E4E7EC`, radio 24, padding 14 y sombra `0 8px 24px rgba(0,0,0,.18)`.
+- La tarjeta es blanca, con borde `#E5E7EB`, radio 24, padding 14 y sombra `0 8px 24px rgba(0,0,0,.18)`.
 
 Partes de la tarjeta:
 
@@ -352,32 +389,32 @@ Partes de la tarjeta:
   - círculo blanco de 60 px con sombra y el ícono `qr_code_2` de 36 px;
   - debajo, una píldora blanca «QR de pago» (11,5 px, peso 800).
   - Se ve en los 3 estados, **solo si el conductor subió su QR** (como hoy).
-- **Handle** de 38 × 4 px `#E4E7EC` con el texto **«Desliza hacia arriba para ver más»** (`keyboard_arrow_up`) o **«Desliza hacia abajo para ocultar»** (`keyboard_arrow_down`). Al tocarlo o deslizarlo, la tarjeta se abre o se cierra. Empieza cerrada.
+- **Handle** de 38 × 4 px `#E5E7EB` con el texto **«Desliza hacia arriba para ver más»** (`keyboard_arrow_up`) o **«Desliza hacia abajo para ocultar»** (`keyboard_arrow_down`). Al tocarlo o deslizarlo, la tarjeta se abre o se cierra. Empieza cerrada.
 - **Fila del conductor**:
-  - avatar de 50 px `#DCE1FF` con el ícono `person` `#01339E` (o la foto real) y una insignia de ampliar abajo a la derecha;
+  - avatar de 50 px `#E6EEFC` con el ícono `person` azul de marca (o la foto real) y una insignia de ampliar abajo a la derecha;
   - título (16 px, peso 900):
     - en camino: **«Conductor en camino · 3 min»**;
     - llegó: **«Tu conductor llegó»**;
     - en viaje: **«Viaje en curso»**;
   - debajo, la línea del vehículo: «Roja Honda CB 125 · ABCD12» (12,5 px, peso 600, gris);
   - a la derecha:
-    - en camino y llegó: el **PIN**, con «PIN» (9 px) sobre los 4 dígitos (18 px, peso 900, espaciado 2), en azul sobre `rgba(11,87,208,.10)`;
+    - en camino y llegó: el **PIN**, con «PIN» (9 px) sobre los 4 dígitos (18 px, peso 900, espaciado 2), en azul sobre `#E6EEFC`;
     - en viaje: el **precio** en una píldora azul.
 - **4 acciones** en una cuadrícula, cada una de 46 px de alto y radio 14, con ícono Outlined de 19 px y texto de 10,5 px:
-  - Chat (`chat_bubble_outline`), Llamar (`phone`) y Compartir (`share`), sobre `rgba(228,231,236,.35)`;
-  - **SOS** (`warning_amber`) en rojo `#D92D20` sobre `rgba(217,45,32,.08)`.
+  - Chat (`chat_bubble_outline`), Llamar (`phone`) y Compartir (`share`), sobre `#F1F3F6`;
+  - **SOS** (`warning_amber`) en rojo `#D92D20` sobre `#FEF2F2`.
 - **Solo en «llegó»**: el aviso azul claro (radio 16):
   - ícono `timer`;
   - **«Tienes 4:23 para abordar»** (con cuenta regresiva real) y «Confirma para avisarle que estás bajando.»;
-  - botón **«Ya voy»** `#01339E` de 56 px, radio 12, 17 px, peso 700.
+  - botón **«Ya voy»** azul de marca de 56 px, radio 12, 17 px, peso 700.
   - Al tocarlo, el botón pasa a «Avisado» en gris y el texto cambia a «El conductor ya sabe que vas.».
 - **Con la tarjeta abierta**:
   - Texto de apoyo (12 px, gris): en llegó, «Dirígete al punto de encuentro»; en viaje, «Vas camino a tu destino». En camino no lleva.
   - En camino y llegó: la caja **«Tarifa del viaje»** con el ícono `payments` y el precio en azul.
-  - Caja del conductor (`#F7F9FC`, radio 18):
+  - Caja del conductor (`#F1F3F6`, radio 18):
     - nombre (16 px, peso 900) y «★ 4.9 · 312 viajes»;
     - solo si es Moto Plus: «⛱ Moto Plus · con sombrilla» en azul;
-    - a la derecha, el botón **Waze** (`navigation`, `#0B7FA8` sobre `rgba(51,204,255,.16)`).
+    - a la derecha, el botón **Waze** (`navigation`, azul de marca sobre `#E6EEFC`).
   - En camino y llegó: el botón **«Cancelar viaje»** con borde rojo `#D92D20`, 48 px, en forma de píldora. En viaje no se muestra.
 - **En el mapa**:
   - la moto del conductor;
@@ -392,11 +429,11 @@ En la app hoy: `TripPaymentQrScreen` (`lib/trip_payment_qr.dart`).
 - Pantalla blanca completa:
   - arriba, una ✕ de 48 px y el título **«QR de pago»** (20 px, peso 900);
   - «Pagar a» (13 px), el nombre (18 px, peso 900) y la línea del vehículo;
-  - el QR en una caja blanca de 220 px, con borde `#D0D5DD` de 1,5 px y radio 18;
-  - la píldora «Tarifa del viaje · $ 2.500» (`#2E6BFF` sobre `rgba(46,107,255,.09)`);
+  - el QR en una caja blanca de 220 px, con borde `#D1D5DB` de 1,5 px y radio 18;
+  - la píldora «Tarifa del viaje · $ 2.500» (azul de marca sobre `#E6EEFC`);
   - el texto: «Puedes pagar antes de subir o al llegar. Escanea este código con la app de tu banco.»
 - Botones de 50 px, radio 16:
-  - **«Ampliar QR»** (`zoom_out_map`, con borde) y **«Descargar»** (`download`, `#2E6BFF`).
+  - **«Ampliar QR»** (`zoom_out_map`, con borde) y **«Descargar»** (`download`, azul de marca).
   - Con el QR ampliado, el QR ocupa todo el ancho, el nombre va debajo y el botón dice «Reducir».
 - «Descargar» **guarda la imagen en la galería** (ya hecho en #1023).
 
@@ -428,17 +465,17 @@ En la app hoy: `_ratePending` y `_ExpressRatingDialog`; la pregunta de sombrilla
 En la app hoy: `_ScheduledRideCard` y `_ReservedScheduledRideCard` (≈ líneas 22206 y 22010) y `_driverScheduleBanner`.
 
 - Mapa con la ruta y una hoja blanca de radio 24 con handle.
-- **Antes de que un conductor acepte**, caja azul `#EAF2FF` con borde `#B8D4FF` y radio 22:
+- **Antes de que un conductor acepte**, caja azul `#E6EEFC` con borde `#A9C2F0` y radio 22:
   - círculo azul con `event_available` y el título **«Viaje programado»** (19 px, peso 900);
   - la fecha «21/12/2026 · 19:30» (18 px, peso 900, azul);
   - «origen → destino»;
   - «Los conductores recibirán tu viaje 10 minutos antes de la hora programada.»
-- **Cuando un conductor acepta**, caja verde `#EAF7F0` con borde `#B5E1C8`:
-  - círculo `#0B6B5F` con `verified` y **«{Nombre} aceptó tu viaje programado»**;
+- **Cuando un conductor acepta**, caja verde `#ECFDF3` con borde `#B5E1C8`:
+  - círculo verde `#16A34A` con `verified` y **«{Nombre} aceptó tu viaje programado»**;
   - «vehículo · ★ 4.9»;
   - franja verde con reloj: **«Tu viaje comenzará a las 19:30»** y «Tu conductor saldrá hacia ti unos minutos antes.»;
   - «origen → destino».
-- Botón **«✕ Cancelar viaje programado»**: 48 px, borde `#D0D5DD`, texto azul.
+- Botón **«✕ Cancelar viaje programado»**: 48 px, borde `#D1D5DB`, texto azul.
 - A la hora programada, el viaje pasa a 8 «Conductor en camino».
 
 ## 5. Decisiones pendientes (preguntar antes de implementar)
