@@ -731,6 +731,19 @@ Fuente en la maqueta: `generador/lugares.py`. En la app hoy: `SavedAddressesPage
 5. En el Inicio, Casa y Trabajo salen de esta lista; si falta uno, su fila dice «Agregar» y abre el mapa.
 6. Error de carga con «Reintentar» (hoy un error se ve como lista vacía). Se mantiene el aviso de dirección sin ubicación en el mapa.
 
+### 4.21 Editar perfil y verificación por WhatsApp (capturas `27` a `27e`)
+
+Fuente en la maqueta: `generador/perfil.py`. En la app: `lib/edit_profile_dialog.dart`, `lib/profile_phone_save.dart`, `lib/whatsapp_verification_gate.dart` y `_edit` en `lib/express_account_pages.dart`. **Está copiado como funciona hoy**, con la paleta única; todavía no cambia nada.
+
+1. **Ventana «Editar perfil»** (`27-editar-perfil`, `27a-pais`): Nombre completo, código de país (Bolivia +591 / Chile +56) con Número de teléfono, Cancelar y Guardar. El correo no se edita y el pasajero no puede cambiar su foto (solo el conductor, con revisión).
+2. **País inicial**: el del número guardado; si no hay, la ubicación, luego el país del perfil y al final Bolivia.
+3. **Guardar solo el nombre** vuelve al Perfil sin mensaje. Si es un conductor aprobado, el cambio va a revisión: «Solicitud enviada. Se aplicará cuando la administración la apruebe.»
+4. **Número nuevo** (`27b-verificar`, `27c-codigo`): abre «Verifica tu nuevo número», se envía el código por WhatsApp y se escribe (6 dígitos; el sexto confirma solo) o se pega. Al volver de WhatsApp, un código copiado se pega solo. «Pedir otro código» espera la cuenta regresiva. **Cerrar** no cambia nada, tampoco el nombre.
+5. **Sin código**: el primer teléfono de la cuenta y las zonas con la verificación apagada se guardan directo.
+6. **Errores al guardar** (salen abajo, con la ventana ya cerrada, y se pierde lo escrito): «Escribe un nombre y un teléfono válidos.», «Este número de teléfono ya está registrado en otra cuenta. Usa otro número o entra con tu cuenta existente.» y «No se pudo guardar tu perfil.»
+7. **Errores del código** (`27d-codigo-incorrecto`): incorrecto y vencido están en la maqueta; demasiados intentos, espera, límite diario y fallo de envío usan los textos de `whatsAppVerificationErrorText`.
+8. **Chip del Perfil** (`27e-sin-verificar`): «WhatsApp verificado» o «WhatsApp sin verificar · toca para verificar», que abre «Verifica tu WhatsApp».
+
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
 - **D1 – Letra.** La maqueta usa Inter en el inicio y el mapa, y Roboto en el resto; la app usa la letra del sistema. ¿Se agrega Inter o todo queda con la del sistema?
@@ -750,6 +763,7 @@ Fuente en la maqueta: `generador/lugares.py`. En la app hoy: `SavedAddressesPage
 
 - **D15 – Avisos, soporte y calificaciones.** (a) Resuelto: Avisos es solo para lo que envía Express; las notificaciones de viajes y pedidos no se guardan ahí. (b) ¿El pasajero ve su nota en el Perfil (sugerido)? (c) ¿El chat abierto desde un viaje le dice a soporte de qué viaje se trata (sugerido)? Hoy no lo dice. (d) ¿Se avisa cuando soporte responde, con un contador? (e) ¿Poder eliminar o cambiar un contacto de confianza? Hoy solo se agregan.
 - **D16 – Lugares guardados.** ¿Se agregan «Cambiar nombre» y «Cambiar ubicación» (sugerido)?
+- **D17 – Editar perfil.** (a) ¿Mostrar los errores dentro de la ventana, sin cerrarla ni perder lo escrito (sugerido)? (b) ¿Avisar «Perfil actualizado» al guardar (sugerido)? (c) Si se cierra la verificación, ¿guardar igual el nombre (sugerido)? (d) ¿El pasajero puede poner su foto?
 
 ## 6. Lista de verificación final (todas deben quedar ✅)
 
