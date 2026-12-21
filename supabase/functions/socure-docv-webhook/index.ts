@@ -36,7 +36,9 @@ Deno.serve(async (request) => {
   if (request.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
 
   const expected = Deno.env.get('SOCURE_WEBHOOK_TOKEN') ?? '';
-  const supplied = new URL(request.url).searchParams.get('token') ?? '';
+  // Acepta la contraseña en `?token=` o como «Bearer Auth» de Socure (Authorization: Bearer).
+  const bearer = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
+  const supplied = new URL(request.url).searchParams.get('token') || bearer;
   if (!expected || !supplied || !timingSafeEqual(supplied, expected)) {
     return json({ ok: false, error: 'unauthorized' }, 401);
   }
