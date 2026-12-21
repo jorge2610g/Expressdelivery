@@ -30,10 +30,11 @@ Este documento dice **qué** hay que pasar de la maqueta a la app y **cómo**, p
   - «Simular: de noche…» / «Simular: de día…»;
   - «Simular: normal ›» / «vacío» / «error» / «falla al bajar» (en Historial);
   - «Simular: normal ›» / «vacía» / «con deudas» / «error» (en Billetera) y «Simular: Trinidad ›» / «Iquique» (en Métodos de pago);
-  - «Simular: 4 servicios activos ›» / «Simular: solo Viajes activo ›» / «Simular: Viajes y Restaurante ›» (en el inicio).
+  - «Simular: todos los servicios ›» / «solo Viajes activo» / «Viajes y Restaurante» / «sin Restaurante» (en el inicio);
+  - «Simular: datos completos ›» (en los datos del paquete).
 
   Son controles para probar la maqueta. En la app, esos cambios los produce la realidad: el conductor avanza el viaje, la hora, la demanda real o la respuesta del conductor.
-- La pantalla de Restaurante/Súper es un **cuadro de texto de relleno**. En la app se mantienen las pantallas actuales, sin cambios. Perfil (4.13), Historial (4.14) y Billetera (4.15) sí están dibujadas.
+- La **tienda** de cada local (productos, carrito y pago) es un cuadro de texto de relleno: en la app se mantiene la actual, sin cambios. Las portadas de Restaurante y Súper (4.16) y Envíos (4.17) sí están dibujadas.
 - El dibujo del mapa, la ruta dibujada y las motos dibujadas. En la app van el mapa, la ruta y los conductores reales.
 - El código QR dibujado. En la app va la imagen real que subió el conductor.
 - El temporizador fijo «2:53», «Tienes 4:23 para abordar» y «Aceptar · 24 s». En la app son cuentas regresivas reales.
@@ -134,8 +135,9 @@ En la app hoy: `PassengerMapHome` y `_PassengerInitialPanel` (`lib/video_style_h
      - Ejemplo: Casa · Bolívar 471, Iquique / Trabajo · Av. Arturo Prat 1050 / Mall Zofri. Al tocar, va directo a 4 «Tu ruta y pedir» con ese destino.
   4. **«Servicios»** (18 px, peso 800): cuadrícula de 4 recuadros `#F1F3F6`, 84 px de alto, radio 16, ícono azul de 30 px arriba y nombre de 12 px abajo.
      - Viajes: abre 2 «Fija tu destino».
-     - Restaurante y Súper: abren el Market actual.
-     - Envíos: abre 2 en modo envío.
+     - Envíos: abre 2 en modo envío (4.17).
+     - Restaurante y Súper: cada uno abre su propia portada (4.16). **No se fusionan** (decisión del propietario, 2026-12-21).
+     - **Orden (propietario, 2026-12-21): Viajes · Envíos · Restaurante · Súper.** Hoy el orden normal de la app es Viajes, Restaurante, Envíos, Supermercado (`passengerServiceBarOrder`): al implementar, cambia el orden normal. El orden que se guarde en el panel sigue mandando.
      - Solo se muestran los servicios **activos** de la zona (los que no están en «Muy pronto» ni apagados en el panel), en el orden del panel, como ya hace `passenger_service_bar.dart`. Los recuadros mantienen su tamaño (cuadrícula de 4 columnas) y se alinean a la izquierda.
      - **Con un solo servicio activo (por ejemplo, solo Viajes), la sección «Servicios» entera desaparece**: título y recuadros. El inicio pasa del buscador y los lugares guardados directo a «Cerca de ti» (captura `01a-inicio-un-servicio`).
      - Cuando se vuelve a activar otro servicio en el panel, la sección reaparece sola, con los servicios activos.
@@ -579,6 +581,52 @@ Detalles de hoy que conviene decidir en D10: el texto «Efectivo activo · tarje
 
 En la maqueta no abren nada los botones de pago y de revisión.
 
+### 4.16 Restaurante y Súper: dos portadas separadas (capturas `16-restaurante`, `16a-super`)
+
+En la app: `_DeliveryCategoryPageV2` y `_MerchantListSection` (`lib/express_delivery_v2_page.dart`) y `MarketServiceHomeHeader` (`lib/market_service_home.dart`). La misma pantalla sirve para los dos servicios; cambia la categoría (`restaurants` o `markets`). Se copió el contenido actual con la paleta única.
+
+De arriba hacia abajo:
+
+1. Flecha «Volver» al Inicio y título «Restaurante» o «Súper».
+2. Buscador «Buscar en …», con resultados de locales y productos.
+3. Banners y categorías con foto del servicio, configurados en el panel. Sin foto, la inicial. Si no hay nada configurado, el buscador, los banners y las categorías no se muestran, igual que hoy.
+4. Filtros: Ordenar (Recomendados, Mejor calificados, Más rápido, Menor costo de envío), Descuentos, Express Plus y Tiempo (Cualquier tiempo, 20, 30, 45 y 60 min).
+5. «Platos y productos irresistibles», con precio, descuento y precio anterior.
+6. «Locales», con cuántos hay disponibles y dos vistas: fotos grandes o lista compacta. Vacío: «Sin locales por ahora» / «Prueba otro filtro o categoría.».
+
+Se mantienen aunque la maqueta no los dibuje: chips de etiquetas de productos, secciones del inicio del servicio, locales cerrados atenuados y al final, y «Anuncio».
+
+### 4.17 Envíos (capturas `17` a `17k`)
+
+Mismo recorrido que un viaje, con un paso más: los datos del paquete. En la app: `serviceType == 'delivery'` en `lib/video_style_home.dart` (`_ParcelTwoPanels`, `_ParcelDetailsSecondPanel`, `_ParcelCollapsedFields`); la solicitud se guarda con `service_mode = 'parcel'` y `parcel_kind`.
+
+```
+Inicio ──(Envíos)──▶ 1 Dirección de entrega ──▶ 2 Vehículo y precio ──(«Ingresar detalles»)──▶ 3 Datos del paquete
+3 ──(«Continuar»)──▶ 4 Punto de recogida ──(«Solicitar envío»)──▶ 5 Buscando repartidor ──▶ 6 Ofertas
+6 ──(Aceptar)──▶ 7 Camino a recoger ──▶ 8 En la recogida ──▶ 9 Paquete en camino ──▶ 10 Entregado y calificar
+```
+
+1. **Dirección de entrega:** igual a 4.2, con «Fija la dirección de entrega», «¿A dónde enviamos?» y «Confirmar entrega».
+2. **Vehículo y precio:** igual a 4.4, con tres vehículos siempre a la vista: **Moto, Auto y Carga** (`expressParcelVehicleCards`), cada uno con la tarifa propia de envíos (`parcel_moto`, `parcel_auto`, `parcel_carga`). En vez del número de pasajeros dice «Paquete». Sin cupones. Botón «Ingresar detalles».
+3. **Datos del paquete** («Detalles de la solicitud»): tres partes que se abren y se cierran:
+   - Remitente: nombre y teléfono (obligatorios);
+   - Destinatario: nombre y teléfono (obligatorios);
+   - Descripción y fotos (opcional): hasta 4 fotos.
+   - Cada parte completa muestra un visto verde y su resumen. Si falta algo: «Completa remitente y destinatario para el envío.». Volver regresa al precio sin perder lo escrito.
+4. **Punto de recogida:** igual a 4.5, con «Confirma el punto de recogida», «El repartidor recoge el paquete en la calle», marcador «Recogida · …» y botón «Solicitar envío», que es el que envía la solicitud. En la app hoy «Solicitar envío» está en los datos del paquete; aquí pasa a este último paso y allí queda «Continuar».
+5. y 6. **Búsqueda y ofertas:** iguales a 4.6 y 4.7, con «repartidor» en vez de «conductor». Sin sombrilla.
+7. a 9. **Seguimiento:** la tarjeta de 4.8–4.10 con los textos de la app y **sin PIN** ni cuenta de espera:
+
+| Etapa | Título | Texto |
+|---|---|---|
+| 7 | Repartidor camino a recoger | Llegará a recoger en aproximadamente N min |
+| 8 | Repartidor en la recogida | Entrega el paquete al conductor asignado · Cuando el repartidor reciba el paquete, comenzará la ruta de entrega. |
+| 9 | Paquete en camino | Tu envío se dirige al destinatario |
+
+10. **Entregado:** «Paquete entregado en …», total del envío y «Califica al repartidor». Sin pregunta de sombrilla ni viaje gratis.
+
+Textos nuevos de la maqueta, que hoy no están en la app: los de la dirección de entrega, los del punto de recogida, «Continuar», «Cancelar envío», «Envío programado» y los de la pantalla final.
+
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
 - **D1 – Letra.** La maqueta usa Inter en el inicio y el mapa, y Roboto en el resto; la app usa la letra del sistema. ¿Se agrega Inter o todo queda con la del sistema?
@@ -593,6 +641,7 @@ En la maqueta no abren nada los botones de pago y de revisión.
 - **D10 – Billetera.** Qué se queda, qué se quita y qué cambia del inventario de 4.15.
 - **D11 – Puntos de recogida.** Si no hay puntos registrados cerca, ¿se deja el punto libre o no se permite pedir? ¿El panel podrá agregar, mover o quitar puntos (terminal, hospital, mall)? ¿El destino también usa puntos fijos? Al ser un cambio grande, ¿lleva interruptor por zona?
 - **D12 – Precio y punto de partida.** El precio se ve antes de elegir el punto exacto, que puede moverse hasta 200 m. ¿Se mantiene el precio mostrado (sugerido) o se recalcula?
+- **D13 – Envíos.** (a) En la app hay que elegir el vehículo; la maqueta entra con Moto ya elegida. (b) ¿Llenar solo el remitente con el nombre y teléfono de la cuenta? (c) ¿Pedir un código al destinatario para confirmar la entrega? Hoy los envíos no tienen PIN. (d) ¿Qué métodos de pago admite un envío y puede pagar el destinatario?
 
 ## 6. Lista de verificación final (todas deben quedar ✅)
 
