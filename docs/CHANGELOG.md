@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR pendiente) **Maqueta del pasajero: Métodos de pago completo.** Se abre desde el Perfil, con los casos sin métodos, error al cargar y error al guardar; el preferido se separa del elegido para un viaje. Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: la foto de perfil pasa por verificación de persona real.** Cámara guiada con óvalo, comprobación y rechazo de dibujos o fotos sin cara; no se compara con otra foto. Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: mejoras en Editar perfil y foto del pasajero.** Los errores salen dentro de la ventana, se avisa al guardar, el nombre se guarda aunque el número quede sin verificar y el pasajero puede tomarse su foto. Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: Editar perfil y verificación por WhatsApp**, copiados como están hoy en la app, con sus errores y el chip «WhatsApp sin verificar»; inventario en `ESPECIFICACION.md` 4.21. Solo diseño. Sin interruptor.

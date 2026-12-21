@@ -560,7 +560,7 @@ Cada opción: tarjeta blanca de radio 20 con borde `#E5E7EB`, filas de 56 px, í
 
 En la maqueta no abren nada: las filas de restaurante y súper, «Recibo» y «Soporte».
 
-### 4.15 Billetera (capturas `15` a `15e`): contenido de la app de hoy, con la paleta única
+### 4.15 Billetera (capturas `15` a `15h`): contenido de la app de hoy, con la paleta única
 
 En la app: `ExpressWalletPage` (`lib/express_account_pages.dart`, ≈ línea 1458) y `ExpressPaymentMethodsPage` (≈ línea 2363). Se copió **el contenido de hoy del pasajero**; solo cambian los colores (paleta única) y el formato del precio («$ 4.500» en vez de «CLP 4.500»). Qué cambia lo decide el propietario (D10).
 
@@ -576,7 +576,14 @@ En la app: `ExpressWalletPage` (`lib/express_account_pages.dart`, ≈ línea 145
 
 Solo conductor (no está en la maqueta): Recargar, Ingresos y Comisiones, retiros, plan o suscripción, recarga pendiente y aviso de moneda distinta.
 
-**«Métodos de pago»** (desde «Ver métodos» o desde el Perfil): «Método preferido para viajes», explicación y una tarjeta por método activo **en la zona** (`my_ride_payment_methods`). El elegido dice «Preferido»; al cambiar sale «Método preferido actualizado.». En Producción al 2026-12-21: Trinidad tiene Efectivo, QR del conductor y Billetera Express; Iquique solo Efectivo.
+**«Métodos de pago»** (`generador/pagos.py`; en la app, `ExpressPaymentMethodsPage`). Se abre desde el Perfil y desde «Ver métodos» en Billetera, y «Volver» regresa a donde se abrió:
+
+1. «Método preferido para viajes» y su explicación.
+2. Una tarjeta por método activo **en la zona** (`my_ride_payment_methods`), con ícono, nombre, texto y «Preferido» o «Seleccionar» (`15c-metodos-trinidad`). En Producción al 2026-12-21: Trinidad tiene Efectivo, QR del conductor y Billetera Express; Iquique solo Efectivo (`15d-metodos-iquique`).
+3. Tocar otro guarda enseguida (`set_my_preferred_ride_payment_method`): «Método preferido actualizado.» (`15e-metodo-cambiado`). Si falla: «No se pudo cambiar el método de pago.» y sigue el anterior (`15h-metodo-no-guardado`).
+4. Sin métodos en la zona: «Sin métodos disponibles» (`15f-sin-metodos`). Error al cargar: «No pudimos cargar los métodos de pago.», sin botón para reintentar (`15g-metodos-error`).
+5. **Relación con el viaje**: el preferido sale elegido en «Tu ruta y pedir». Cambiarlo en la hoja de un viaje vale solo para ese viaje y no cambia el preferido. Si el preferido no existe en la zona, se usa el primero disponible. La hoja del viaje solo muestra los métodos de la zona.
+6. Solo conductor (no está en la maqueta): «Métodos de cobro», donde puede aceptar varios.
 
 Detalles de hoy que conviene decidir en D10: el texto «Efectivo activo · tarjeta y billetera próximamente» sale de una columna global (`app_settings.allow_wallet`) y es falso en Trinidad; las recargas muestran un código interno; los movimientos con referencia no muestran la fecha; los movimientos no cargan por partes.
 
@@ -780,6 +787,7 @@ Fuente en la maqueta: `generador/perfil.py`. En la app: `lib/edit_profile_dialog
 - **D15 – Avisos, soporte y calificaciones.** (a) Resuelto: Avisos es solo para lo que envía Express; las notificaciones de viajes y pedidos no se guardan ahí. (b) ¿El pasajero ve su nota en el Perfil (sugerido)? (c) ¿El chat abierto desde un viaje le dice a soporte de qué viaje se trata (sugerido)? Hoy no lo dice. (d) ¿Se avisa cuando soporte responde, con un contador? (e) ¿Poder eliminar o cambiar un contacto de confianza? Hoy solo se agregan.
 - **D16 – Lugares guardados.** ¿Se agregan «Cambiar nombre» y «Cambiar ubicación» (sugerido)?
 - **D17 – Editar perfil.** Resuelto (propietario, 2026-12-21): errores dentro de la ventana, «Perfil actualizado», guardar el nombre aunque se cierre la verificación, y foto del pasajero solo con la cámara y con verificación de persona real, sin comparar (4.21).
+- **D18 – Métodos de pago.** (a) ¿Mostrar el saldo en la tarjeta de Billetera Express, como ya hace la hoja del viaje, en vez de «Método disponible para este viaje.» (sugerido)? (b) ¿Botón «Reintentar» cuando no carga (sugerido)? (c) ¿Quitar la etiqueta «Preferido / Seleccionar», que repite lo que ya dice la marca de la derecha y parte los nombres en dos líneas (sugerido)?
 
 ## 6. Lista de verificación final (todas deben quedar ✅)
 
