@@ -858,7 +858,7 @@ La maqueta no muestra lo que sigue y debe conservarse: los avisos de vencimiento
 |---|---|---|
 | Frente y reverso del carné | El panel los rechaza por separado con motivo (`admin_driver_kyc_bolivia_manual_review_part`) y avisa | Solo la pantalla nueva |
 | Licencia y otros documentos | Igual (`admin_driver_license_review_part`, `admin_driver_document_review_part_v2`) | Solo la pantalla nueva |
-| Vehículo | Al registrarse nadie lo revisa. Pero **al editarlo**, `update_my_driver_vehicle_for_review` pone al conductor `pending` y `offline` | Que editar el vehículo no lo saque de línea (D22) |
+| Vehículo | Nadie lo revisa; editarlo no cambia el estado del conductor (migración `20261221233000`) | Nada |
 | Foto única | Se guarda en `selfie_object_path` y en `profile_photo_path`. En el panel salen dos tarjetas, «Fotografía facial» y «Foto de perfil», que se aprueban por separado. De 72 conductores con foto facial, 57 usan el mismo archivo y 15 tienen dos archivos distintos (4 de ellos con idéntico contenido) | Una sola tarjeta en el panel; en la base, que cambiar una cambie la otra; en la app, no subir la copia (`profileMirrorPath`) |
 
 Los avisos de carné y foto abren hoy el formulario del carné; deben abrir la lista. Los conductores con dos fotos distintas no se tocan sin decidir antes cuál queda (D22).
@@ -934,7 +934,7 @@ Sin el cambio del conductor libre, consultar más seguido no sirve: la posición
 - **D20 – Navidad y arranque.** (a) Animación de arranque: resuelto, «Logo que se dibuja». (b) Ícono: resuelto, C. (c) ¿Desde y hasta qué fecha se ven los dibujos navideños?
 - **D21 – Registro de conductor.** (a) ¿Se aprueba el rediseño? (b) Bolivia no pide licencia de conducir: ¿es a propósito? (c) «Vehículo y documentos»: rediseñado, ver 4.26.
 - **D23 – Precisión en «Cerca de ti»: DECIDIDO (2026-12-21).** De unos 110 m a unos 11 m. Ya aplicado en la base.
-- **D22 – Correcciones y foto única.** (a) ¿Se aprueba 4.26? (b) A los 11 conductores que tienen dos fotos con contenido distinto, ¿se les deja la de perfil o la facial? (c) Si el vehículo se aprueba solo, ¿editarlo debe dejar de poner al conductor en revisión? Hoy lo saca de línea.
+- **D22 – Correcciones y foto única.** (a) ¿Se aprueba 4.26? (b) A los 11 conductores que tienen dos fotos con contenido distinto, ¿se les deja la de perfil o la facial? (c) **Decidido (2026-12-21):** editar el vehículo no manda a revisión ni saca de línea; solo carné, licencia y foto de perfil. Migración `20261221233000_editar_vehiculo_sin_revision`. Verificar vehículos queda para más adelante.
 
 ## 6. Lista de verificación final (todas deben quedar ✅)
 
