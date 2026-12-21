@@ -36,7 +36,15 @@ class PassengerServiceBarState {
   /// Envíos, Supermercado); null si todos lo están.
   final String? initial;
 
-  const PassengerServiceBarState({required this.soon, required this.initial});
+  /// Claves que se dibujan en la barra: las que NO están en «Muy pronto», en el
+  /// orden elegido en el panel.
+  final List<String> visible;
+
+  const PassengerServiceBarState({
+    required this.soon,
+    required this.initial,
+    this.visible = const [],
+  });
 }
 
 /// [modules] es `landing['modules']`. [marketModules] es
@@ -46,6 +54,7 @@ class PassengerServiceBarState {
 PassengerServiceBarState passengerServiceBarState(
   List<Map<String, dynamic>> modules, {
   Map<String, dynamic>? marketModules,
+  List<String>? order,
 }) {
   Map<String, dynamic>? find(String key) {
     for (final row in modules) {
@@ -71,14 +80,39 @@ PassengerServiceBarState passengerServiceBarState(
     if (moduleSoon('delivery')) 'delivery',
     if (marketSoon('markets')) 'markets',
   };
-  String? initial;
-  for (final key in passengerServiceBarOrder) {
-    if (!soon.contains(key)) {
-      initial = key;
-      break;
+  final visible = [
+    for (final key in _normalizedOrder(order))
+      if (!soon.contains(key)) key,
+  ];
+  return PassengerServiceBarState(
+    soon: soon,
+    initial: visible.isEmpty ? null : visible.first,
+    visible: visible,
+  );
+}
+
+/// Orden válido: claves conocidas sin repetir; las que falten van al final en
+/// el orden normal. Null o vacío: orden normal.
+List<String> _normalizedOrder(List<String>? order) {
+  final out = <String>[];
+  for (final key in order ?? const <String>[]) {
+    if (passengerServiceBarOrder.contains(key) && !out.contains(key)) {
+      out.add(key);
     }
   }
-  return PassengerServiceBarState(soon: soon, initial: initial);
+  for (final key in passengerServiceBarOrder) {
+    if (!out.contains(key)) out.add(key);
+  }
+  return out;
+}
+
+/// Orden de la barra elegido en el panel (`landing.service_bar_order`).
+List<String> passengerServiceBarOrderOf(Map<String, dynamic>? data) {
+  final landing = data?['landing'];
+  final raw = landing is Map ? landing['service_bar_order'] : null;
+  return _normalizedOrder(
+    raw is List ? raw.map((e) => e.toString()).toList() : null,
+  );
 }
 
 /// Estados de Restaurante y Supermercado del aterrizaje (`market_modules`).
@@ -98,12 +132,16 @@ String passengerServiceBarModule(String key) => switch (key) {
 class PassengerServiceBar extends StatelessWidget {
   final String selectedKey;
   final Set<String> soon;
+
+  /// Claves a dibujar, en orden (solo los servicios activos de la zona).
+  final List<String> keys;
   final ValueChanged<String> onSelect;
 
   const PassengerServiceBar({
     super.key,
     required this.selectedKey,
-    required this.soon,
+    this.soon = const {},
+    this.keys = passengerServiceBarOrder,
     required this.onSelect,
   });
 
@@ -140,7 +178,7 @@ class PassengerServiceBar extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           child: Row(
             children: [
-              for (final key in passengerServiceBarOrder)
+              for (final key in keys)
                 Expanded(child: _item(context, key, dark)),
             ],
           ),
