@@ -8,7 +8,6 @@ void main() {
   late String page;
   late String home;
   late String backgroundLocation;
-  late String connected;
   late String androidBuildScript;
 
   setUpAll(() {
@@ -16,7 +15,6 @@ void main() {
     home = File('lib/video_style_home.dart').readAsStringSync();
     backgroundLocation =
         File('lib/driver_background_location.dart').readAsStringSync();
-    connected = File('lib/connected_experience.dart').readAsStringSync();
     androidBuildScript =
         File('.github/scripts/apply_floating_overlay.py').readAsStringSync();
   });
@@ -110,11 +108,12 @@ void main() {
     expect(backgroundLocation, contains('Geolocator.checkPermission()'));
     expect(backgroundLocation, contains('LocationPermission.whileInUse'));
     expect(backgroundLocation, contains('Geolocator.requestPermission()'));
-    expect(connected, contains('ensureDriverBackgroundLocation(context)'));
-    expect(connected, contains('setDriverOnline(true'));
+    // El interruptor «en línea» real vive en DriverMapHome (video_style_home.dart).
+    // El inicio de conductor antiguo de connected_experience.dart se borró por no usarse.
+    expect(home, contains('locationService.currentPosition('));
+    expect(home, contains('setDriverOnline(true'));
     expect(File('lib/location_service.dart').readAsStringSync(), contains('foregroundNotificationConfig: driverBackgroundTracking'));
     expect(home, contains('driverBackgroundTracking: true'));
-    expect(connected, contains('driverBackgroundTracking: true'));
     expect(androidBuildScript, isNot(contains('ACCESS_BACKGROUND_LOCATION')));
   });
 

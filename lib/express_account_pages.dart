@@ -27,6 +27,7 @@ import 'driver_subscription_page.dart';
 import 'driver_wallet_gateway_dialog.dart';
 import 'driver_withdrawal_card.dart';
 import 'driver_portrait.dart';
+import 'driver_photo_reupload_banner.dart';
 import 'money_format.dart';
 import 'trip_receipt.dart';
 import 'map_provider.dart';
@@ -3244,6 +3245,13 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
               if (widget.driver)
                 _ProfileChangeRequestsCard(
                   key: ValueKey('profile-requests-$refresh'),
+                  service: widget.service,
+                ),
+              // Aviso si el panel rechazó la foto de perfil: el conductor la
+              // vuelve a subir desde aquí.
+              if (widget.driver)
+                DriverPhotoReuploadBanner(
+                  key: ValueKey('photo-rejected-$refresh'),
                   service: widget.service,
                 ),
               const SizedBox(height: 10),

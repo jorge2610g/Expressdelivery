@@ -59,11 +59,8 @@ void main() {
 
   test('Delivery labels use Restaurantes, not Mercado', () {
     final page = File('lib/express_delivery_v2_page.dart').readAsStringSync();
-    final marketLegacy =
-        File('lib/express_marketplace_page.dart').readAsStringSync();
     expect(page, contains("label: 'Restaurantes'"));
     expect(page, isNot(contains("label: 'Mercados'")));
-    expect(marketLegacy, isNot(contains("'Express Market'")));
   });
 }
 

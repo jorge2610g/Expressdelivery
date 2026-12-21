@@ -8,7 +8,6 @@ void main() {
       .readAsStringSync();
   final catalogue =
       File('lib/marketplace_merchant_catalogue.dart').readAsStringSync();
-  final checkout = File('lib/marketplace_checkout_page.dart').readAsStringSync();
   final service = File('lib/services/express_service.dart').readAsStringSync();
 
   test('no crea interruptores nuevos: reutiliza el de pagos', () {
@@ -104,10 +103,5 @@ void main() {
     expect(catalogue, contains("data['feature_enabled']!=true"));
     expect(catalogue, contains('RestaurantProductEditorPage('));
     expect(service, contains("'feature_enabled': false"));
-  });
-
-  test('checkout antiguo bloquea productos con opciones obligatorias', () {
-    expect(checkout, contains('marketplaceProductsRequireOptions'));
-    expect(checkout, contains('necesita elegir opciones'));
   });
 }

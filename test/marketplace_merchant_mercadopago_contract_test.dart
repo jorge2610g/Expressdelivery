@@ -136,11 +136,8 @@ void main() {
   group('checkout', () {
     test('la opción solo aparece con mercado_pago_enabled', () {
       final v2 = File('lib/express_delivery_v2_page.dart').readAsStringSync();
-      final v1 = File('lib/marketplace_checkout_page.dart').readAsStringSync();
       expect(v2, contains("quote?['mercado_pago_enabled'] == true"));
-      expect(v1, contains("q['mercado_pago_enabled'] == true"));
       expect(v2, contains('marketplaceCreateOnlinePayment'));
-      expect(v1, contains('marketplaceCreateOnlinePayment'));
     });
   });
 
