@@ -75,7 +75,7 @@ def placeholder(title, text):
 <p style="margin:0;font-size:26px;font-weight:800">{title}</p>
 <div style="border:1px dashed #9CA3AF;border-radius:16px;padding:18px;font-size:14px;line-height:1.5;color:#374151">{text}</div></div>'''
 
-STEPS=[('home','1. Inicio'),('homeone','1b. Inicio con un solo servicio activo'),('map','2. Fija tu destino en el mapa'),('plan','3. Escribir la dirección (hoja que sube)'),('route','4. Tu ruta y pedir'),('routemulti','4b. Tu ruta con varios servicios'),('pickup','5. Punto de partida (hasta 200 m)'),('searching','6. Buscando conductor'),('offers','7. Ofertas de conductores'),('assigned','8. Conductor en camino'),('arrived','9. Tu conductor llegó (PIN)'),('ontrip','10. En viaje'),('done','11. Llegaste: total y calificar'),('schedule','Programar («Ahora»)'),('scheduled','Viaje programado (después de confirmar)'),('e_map','Envío 1. Dónde se entrega'),('e_route','Envío 2. Vehículo y precio'),('e_parcel','Envío 3. Datos del paquete'),('e_pickup','Envío 4. Punto de recogida'),('e_searching','Envío 5. Buscando repartidor'),('e_offers','Envío 6. Ofertas de repartidores'),('e_assigned','Envío 7. Repartidor camino a recoger'),('e_arrived','Envío 8. Repartidor en la recogida'),('e_ontrip','Envío 9. Paquete en camino'),('e_done','Envío 10. Entregado y calificar'),*pedidos.STEPS,('wallet','Billetera'),('history','Historial'),('profile','Perfil'),*pagos.STEPS,*perfil.STEPS,*cuenta.STEPS,*arranque.STEPS,*lugares.STEPS,*soporte.STEPS]
+STEPS=[*arranque.STEPS,('home','1. Inicio'),('homeone','1b. Inicio con un solo servicio activo'),('map','2. Fija tu destino en el mapa'),('plan','3. Escribir la dirección (hoja que sube)'),('route','4. Tu ruta y pedir'),('routemulti','4b. Tu ruta con varios servicios'),('pickup','5. Punto de partida (hasta 200 m)'),('searching','6. Buscando conductor'),('offers','7. Ofertas de conductores'),('assigned','8. Conductor en camino'),('arrived','9. Tu conductor llegó (PIN)'),('ontrip','10. En viaje'),('done','11. Llegaste: total y calificar'),('schedule','Programar («Ahora»)'),('scheduled','Viaje programado (después de confirmar)'),('e_map','Envío 1. Dónde se entrega'),('e_route','Envío 2. Vehículo y precio'),('e_parcel','Envío 3. Datos del paquete'),('e_pickup','Envío 4. Punto de recogida'),('e_searching','Envío 5. Buscando repartidor'),('e_offers','Envío 6. Ofertas de repartidores'),('e_assigned','Envío 7. Repartidor camino a recoger'),('e_arrived','Envío 8. Repartidor en la recogida'),('e_ontrip','Envío 9. Paquete en camino'),('e_done','Envío 10. Entregado y calificar'),*pedidos.STEPS,('wallet','Billetera'),('history','Historial'),('profile','Perfil'),*pagos.STEPS,*perfil.STEPS,*cuenta.STEPS,*lugares.STEPS,*soporte.STEPS]
 steps_html=''.join(f'<button type="button" onClick="{{{{jump_{k}}}}}" style="{{{{stepStyle_{k}}}}}">{l}</button>' for k,l in STEPS)
 
 html=f'''<!doctype html>
@@ -548,8 +548,11 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 class Component extends DCLogic {{
   constructor(props) {{
     super(props);
-    this.state = this.fresh();
+    this.state = {{ ...this.fresh(), ln: 3, lnN: 3 }};
   }}
+  // al abrir la maqueta se ve la animación de inicio, como en la app
+  componentDidMount() {{ this.lnT = setTimeout(() => this.setState({{ ln: 0 }}), 2500); }}
+  componentWillUnmount() {{ clearTimeout(this.lnT); }}
   fresh() {{
     return {{ screen: 'home', plan: false, sched: false, origin: 'Calle Arturo Pérez Canto 2062', dest: '', focus: 'dest', query: '', when: 'Ahora', service: 'ride' }};
   }}
@@ -1043,7 +1046,7 @@ class Component extends DCLogic {{
     }});
     for (const k of Object.keys(jumps)) {{
       const on = current === k;
-      v['jump_' + k] = () => set(jumps[k]);
+      v['jump_' + k] = k === 'open' ? () => {{ this.setState(jumps.home); lnPlay(st.lnPick || 3); }} : () => set(jumps[k]);
       v['stepStyle_' + k] = 'min-height: 34px; border: none; border-radius: 10px; text-align: left; padding: 0 12px; font-size: 14px; cursor: pointer; font-weight: ' + (on ? '800' : '500') + '; color: ' + (on ? '{BLUE}' : '#111827') + '; background: ' + (on ? '#E6EEFC' : 'transparent');
     }}
     return v;
