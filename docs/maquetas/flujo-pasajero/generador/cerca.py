@@ -1,6 +1,7 @@
 """«Cerca de ti» y «Fija tu destino»: el mismo mapa vivo, con los mismos conductores.
 
-Cada conductor tiene una posición en metros respecto de la persona (0,0) y avanza por las calles una vez por segundo. El número y los
+Los conductores y la persona tienen una posición en metros y avanzan una vez por segundo: ellos por la calle, la persona por la vereda.
+El mapa sigue a la persona; si lo arrastran, se queda quieto y el punto azul sigue moviéndose dentro de él. El número y los
 minutos NO están escritos a mano: salen de esas posiciones. En la app el mapa es Mapbox y las posiciones vienen de
 nearby_online_driver_markers; aquí se simulan (y van unas 3 veces más rápido, para que se note).
 proto.py inserta CSS, CARD, BIG y JS. Aquí las llaves van normales, sin doblar.
@@ -9,11 +10,11 @@ from pedidos import B, I, IF, FOR, BT, SIM
 from cuenta import img
 
 BX, BY, OX, OY, ROT = 120, 120, -70, -45, -8   # cuadras de 120 m; la persona está dentro de una cuadra
-CSS = '''.nbv{position:absolute;left:0;top:0;width:0;height:0;transition:transform 1s linear}.nbi{position:absolute;background-size:contain;background-repeat:no-repeat;background-position:center;transition:transform .25s}
+CSS = '''.nbv,.nbw{position:absolute;left:0;top:0;width:0;height:0;transition:transform 1s linear}.nbi{position:absolute;background-size:contain;background-repeat:no-repeat;background-position:center;transition:transform .25s}
 .nbi.m{width:22px;height:34px;left:-11px;top:-17px;background-image:url(''' + img('map_moto') + ''')}.nbi.a{width:24px;height:38px;left:-12px;top:-19px;background-image:url(''' + img('map_auto') + ''')}
 @keyframes nbP{0%{transform:scale(.4);opacity:.55}100%{transform:scale(2.6);opacity:0}}.nbp{position:absolute;left:-26px;top:-26px;width:52px;height:52px;border-radius:26px;background:rgba(11,87,208,.35);animation:nbP 1.8s ease-out infinite}
 @keyframes nbL{50%{opacity:.25}}.nbl{width:8px;height:8px;border-radius:4px;background:#16A34A;animation:nbL 1.6s ease-in-out infinite}
-@media (prefers-reduced-motion:reduce){.nbv,.nbi{transition:none}.nbp,.nbl{animation:none}}'''
+@media (prefers-reduced-motion:reduce){.nbv,.nbw,.nbi{transition:none}.nbp,.nbl{animation:none}}'''
 HN = ['Riquelme', 'Zegers', 'Orella', 'O’Higgins', 'Bulnes', 'Tarapacá', 'Thompson', 'Serrano', 'San Martín', 'Bolívar', 'Sotomayor']
 VN = ['Baquedano', 'Obispo Labbé', 'Ramírez', 'Vivar', 'Barros Arana', 'Amunátegui', 'Juan Martínez', '18 de Septiembre', 'Arturo Fernández']
 
@@ -39,10 +40,10 @@ ME = lambda s: f'<div style="position:absolute;left:-{s//2}px;top:-{s//2}px;widt
 TURN = lambda x: f'<div style="position:absolute;left:0;top:0;width:0;height:0;transform:rotate({ROT}deg)">{x}</div>'
 CARD = ('<div style="display:flex;align-items:center;justify-content:space-between;min-height:30px"><p style="margin:0;font-size:18px;font-weight:800">Cerca de ti</p>' + BT('nbSim', SIM + 'min-height:30px;padding:0 9px;font-size:11px;', '{{nbSimTx}}') + '</div>'
   + BT('openPlan', 'position:relative;display:block;width:100%;height:178px;border:none;padding:0;border-radius:16px;overflow:hidden;background:#E3E7EC;text-align:left;color:#111827',
-    '<span aria-hidden="true" style="position:absolute;left:50%;top:44%;display:block;width:0;height:0">' + TURN(streets(.27, 7, 5, False) + IF('nbShow', VEH('nbMini'), 'true')) + IF('nbWait', '<span class="nbp"></span>') + IF('nbGps', ME(18), 'true') + '</span>'
+    '<span aria-hidden="true" style="position:absolute;left:50%;top:44%;display:block;width:0;height:0">' + TURN('<div class="nbw" style="{{nbWMini}}">' + streets(.27, 9, 7, False) + IF('nbShow', VEH('nbMini'), 'true') + '</div>') + IF('nbWait', '<span class="nbp"></span>') + IF('nbGps', ME(18), 'true') + '</span>'
     + IF('nbLive', '<span style="position:absolute;right:10px;top:10px;height:24px;padding:0 9px;border-radius:12px;background:#FFFFFF;box-shadow:0 1px 5px rgba(17,24,39,.16);display:flex;align-items:center;gap:6px;font-size:11px;font-weight:700"><span class="nbl"></span>En vivo</span>', 'true')
     + f'<span role="status" style="position:absolute;left:10px;bottom:10px;max-width:calc(100% - 20px);box-sizing:border-box;min-height:36px;padding:5px 13px;border-radius:18px;background:#FFFFFF;box-shadow:0 2px 8px rgba(17,24,39,.16);display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700"><span class="mi" style="font-size:18px;color:{B}">{{{{nbIc}}}}</span>{{{{nbTx}}}}</span>', 'aria-label="{{nbAria}}"'))
-BIG = '<div aria-hidden="true" style="position:absolute;inset:0;background:#E3E7EC;overflow:hidden"><div style="{{mapPan}}"><div style="position:absolute;left:50%;top:304px;width:0;height:0">' + TURN(streets(.62, 11, 13, True) + IF('nbShow', VEH('nbBig'), 'true')) + '</div></div></div>'
+BIG = '<div aria-hidden="true" style="position:absolute;inset:0;background:#E3E7EC;overflow:hidden"><div style="{{mapPan}}"><div style="position:absolute;left:50%;top:304px;width:0;height:0">' + TURN('<div class="nbw" style="{{nbWBig}}">' + streets(.62, 13, 14, True) + IF('nbShow', VEH('nbBig'), 'true') + IF('nbGps', '<div class="nbv" data-me="1" style="{{nbMe}}">' + ME(18) + '</div>', 'true') + '</div>') + '</div></div></div>'
 PILL = f'<div role="status" style="position:absolute;left:70px;right:12px;top:20px;z-index:3;display:flex;justify-content:center;pointer-events:none"><span style="min-height:36px;padding:5px 13px;border-radius:18px;background:#FFFFFF;box-shadow:0 2px 8px rgba(17,24,39,.16);display:flex;align-items:center;gap:6px;font-size:12.5px;white-space:nowrap;font-weight:700;color:#111827;font-family:Roboto,sans-serif"><span class="mi" style="font-size:18px;color:{B}">{{{{nbIc}}}}</span>{{{{nbTx}}}}</span></div>'
 
 # métodos de la clase: reloj y movimiento
@@ -55,19 +56,24 @@ CLASS = r"""
       x += D[d][0] * go; y += D[d][1] * go; left -= go;
       if (to - go < 1e-6) { if (h) x = o + 120 * next; else y = o + 120 * next; seed = (seed * 31 + 17) % 9973; const i = Math.round((x + 70) / 120), j = Math.round((y + 45) / 120), ok = (e) => Math.abs(i + D[e][0]) <= 5 && Math.abs(j + D[e][1]) <= 3; const t = [0, 0, 1, 3][seed % 4], e = [(d + t) % 4, (d + 1) % 4, (d + 3) % 4, d].find(ok); a += e === d ? 0 : (e - d + 4) % 4 === 1 ? 90 : -90; d = e; left = 0; } }
     return { ...c, x, y, d, a, seed }; }
+  // la persona camina por la vereda dando la vuelta a unas cuadras; n: metros caminados
+  nbWalk(n) { const X0 = -58, X1 = 278, Y0 = -33, Y1 = 183, w = X1 - X0, h = Y1 - Y0; let q = (58 + n) % (2 * (w + h));
+    if (q < w) return { x: X0 + q, y: Y0 }; q -= w; if (q < h) return { x: X1, y: Y0 + q }; q -= h; if (q < w) return { x: X1 - q, y: Y1 }; return { x: X0, y: Y1 - (q - w) }; }
   nbTick() { const s = this.state; if (s.plan || s.sched || !['home', 'map'].includes(s.screen) || this.drag) return;
     const t = (s.nbT || 0) + 1; let l = (s.nbL || this.nbStart(6)).map((c) => this.nbMove(c));
     // de vez en cuando uno se conecta o se desconecta
     if (!s.nbS && t % 14 === 0) l = l.length > 5 ? l.slice(0, -1) : [...l, { ...this.nbStart(8)[7], id: t }];
-    this.setState({ nbT: t, nbL: l }); }
+    const n = (s.nbN || 0) + (s.nbS === 3 ? 0 : 5), p = this.nbWalk(n);
+    this.setState({ nbT: t, nbL: l, nbN: n, ...(s.pinMoved && s.screen === 'map' ? {} : { nbA: p }) }); }
 """
 JS = r"""
     // ---- Cerca de ti: conductores en vivo ----
+    const nbP = this.nbWalk(st.nbN || 0), nbA = st.nbA || nbP, nbAt = (p, k, s) => 'transform: translate(' + (s * p.x * k).toFixed(1) + 'px, ' + (s * p.y * k).toFixed(1) + 'px)';
     const nbS = st.nbS || 0, nbWait = (st.nbT || 0) < 2, nbV = st.lnV || 0, nbAll = (st.nbL || this.nbStart(6)).slice(0, nbS === 1 ? 1 : nbS >= 2 ? 0 : 99).map((c, i) => ({ ...c, car: nbV === 2 || nbV === 1 && i % 2 === 1 }));
     // minutos: distancia por las calles a 22 km/h, igual que courierEtaMinutes; nunca menos de 1
-    const nbMin = (c) => Math.max(1, Math.ceil((Math.abs(c.x) + Math.abs(c.y)) / (22000 / 3600) / 60)), nbNear = nbAll.length ? Math.min(...nbAll.map(nbMin)) : 0, nbW = nbV === 0 ? ['moto', 'motos'] : nbV === 2 ? ['auto', 'autos'] : ['conductor', 'conductores'];
+    const nbMin = (c) => Math.max(1, Math.ceil((Math.abs(c.x - nbP.x) + Math.abs(c.y - nbP.y)) / (22000 / 3600) / 60)), nbNear = nbAll.length ? Math.min(...nbAll.map(nbMin)) : 0, nbW = nbV === 0 ? ['moto', 'motos'] : nbV === 2 ? ['auto', 'autos'] : ['conductor', 'conductores'];
     const nbPut = (k) => (c) => ({ at: 'transform: translate(' + (c.x * k).toFixed(1) + 'px, ' + (c.y * k).toFixed(1) + 'px)', cls: 'nbi ' + (c.car ? 'a' : 'm'), turn: 'transform: rotate(' + (c.a + 90) + 'deg)' });
-    Object.assign(v, { nbWait: nbWait && nbS !== 3, nbShow: !nbWait, nbGps: nbS !== 3, nbLive: nbS < 3 && !nbWait, nbMini: nbAll.map(nbPut(.27)), nbBig: nbAll.map(nbPut(.62)),
+    Object.assign(v, { nbWait: nbWait && nbS !== 3, nbShow: !nbWait, nbGps: nbS !== 3, nbLive: nbS < 3 && !nbWait, nbWMini: nbAt(nbP, .27, -1), nbWBig: nbAt(nbA, .62, -1), nbMe: nbAt(nbP, .62, 1), centerMe: () => set({ pinMoved: false, mx: 0, my: 0, nbA: nbP }), nbMini: nbAll.map(nbPut(.27)), nbBig: nbAll.map(nbPut(.62)),
       nbIc: nbS === 3 ? 'location_off' : nbWait ? 'radar' : nbAll.length ? nbV === 2 ? 'directions_car' : 'two_wheeler' : 'schedule',
       nbTx: nbS === 3 ? 'Activa tu ubicación para ver quién está cerca' : nbWait ? 'Buscando conductores cerca…' : !nbAll.length ? 'Ahora no hay conductores cerca' : nbAll.length + ' ' + nbW[nbAll.length > 1 ? 1 : 0] + ' cerca · ' + (nbAll.length > 1 ? (nbV === 0 ? 'la más cercana' : 'el más cercano') + ' a ' : 'a ') + nbNear + ' min',
       nbSim: () => set({ nbS: (nbS + 1) % 4, nbT: 0, nbL: this.nbStart(6) }), nbSimTx: ['Simular: en vivo ›', 'Simular: solo 1 ›', 'Simular: nadie cerca ›', 'Simular: sin ubicación ›'][nbS] });
