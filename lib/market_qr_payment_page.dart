@@ -1,3 +1,4 @@
+import 'design/passenger_palette.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -335,7 +336,7 @@ class _MarketQrPaymentPageState extends State<MarketQrPaymentPage> {
           child: Center(
             child: Text(
               'No pudimos mostrar el QR.',
-              style: TextStyle(color: Colors.black87),
+              style: TextStyle(color: PassengerPalette.ink),
             ),
           ),
         ),
@@ -347,7 +348,7 @@ class _MarketQrPaymentPageState extends State<MarketQrPaymentPage> {
         child: Center(
           child: Text(
             'El QR recibido no es válido.',
-            style: TextStyle(color: Colors.black87),
+            style: TextStyle(color: PassengerPalette.ink),
           ),
         ),
       );
@@ -415,14 +416,14 @@ class _MarketQrPaymentPageState extends State<MarketQrPaymentPage> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFF4D6),
+                          color: PassengerPalette.gray,
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: const Text(
                           'Prueba real: este QR cobra 1 Bs con Veripagos.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Color(0xFF7A5200),
+                            color: PassengerPalette.ink,
                             fontWeight: FontWeight.w900,
                             fontSize: 13,
                           ),
@@ -590,7 +591,7 @@ class _MarketQrPaidPageState extends State<MarketQrPaidPage> {
                 const Spacer(),
                 const CircleAvatar(
                   radius: 44,
-                  backgroundColor: Color(0xFF14804A),
+                  backgroundColor: PassengerPalette.green,
                   child: Icon(Icons.check_rounded, size: 56, color: Colors.white),
                 ),
                 const SizedBox(height: 20),

@@ -33,6 +33,7 @@ import 'marketplace_chat_attachments.dart';
 import 'delivery_customer_coupons_page.dart';
 import 'passenger_ads.dart';
 import 'content_sized_collections.dart';
+import 'design/passenger_palette.dart';
 import 'services/express_service.dart';
 import 'tracked_market_order.dart';
 import 'trip_contact_options.dart' show openDeliveryContact;
@@ -40,46 +41,37 @@ import 'trip_contact_options.dart' show openDeliveryContact;
 part 'market_store_page.dart';
 part 'market_service_home.dart';
 
-const _dBlue = Color(0xFF1769E0);
+/// Colores del pedido: todos salen de la paleta única del pasajero
+/// (lib/design/passenger_palette.dart); el modo oscuro se conserva.
+const _dBlue = PassengerPalette.blue;
 
 /// Azul de marca Express para botones llenos, portadas y barras.
-Color _dBrand(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF4A7BFF) : const Color(0xFF01339E);
+Color _dBrand(BuildContext context) => PassengerPalette.accent(context);
 
-Color _dBrandSoft(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF16224A) : const Color(0xFFE8EEFB);
+Color _dBrandSoft(BuildContext context) => PassengerPalette.accentSoft(context);
 
 Color _dAmber(BuildContext context) =>
     _dDark(context) ? const Color(0xFFE0A93F) : const Color(0xFFB7791F);
 
 Color _dAmberSoft(BuildContext context) =>
     _dDark(context) ? const Color(0xFF2F2511) : const Color(0xFFFBF3E2);
-const _dInkLight = Color(0xFF101828);
-const _dMutedLight = Color(0xFF667085);
 
-bool _dDark(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark;
+bool _dDark(BuildContext context) => PassengerPalette.isDark(context);
 
 Color _dCanvas(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF0B1020) : const Color(0xFFF5F7FB);
+    _dDark(context) ? const Color(0xFF0B1020) : PassengerPalette.gray;
 
-Color _dSurface(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF131A2D) : Colors.white;
+Color _dSurface(BuildContext context) => PassengerPalette.surface(context);
 
-Color _dSurfaceAlt(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF1A2430) : const Color(0xFFF2F4F7);
+Color _dSurfaceAlt(BuildContext context) => PassengerPalette.soft(context);
 
-Color _dText(BuildContext context) =>
-    _dDark(context) ? const Color(0xFFF5F7FA) : _dInkLight;
+Color _dText(BuildContext context) => PassengerPalette.text(context);
 
-Color _dMutedText(BuildContext context) =>
-    _dDark(context) ? const Color(0xFFA7B0BE) : _dMutedLight;
+Color _dMutedText(BuildContext context) => PassengerPalette.muted(context);
 
-Color _dBorderColor(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF242E4A) : const Color(0xFFE3E7EF);
+Color _dBorderColor(BuildContext context) => PassengerPalette.border(context);
 
-Color _dSoftBlue(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF132B4F) : const Color(0xFFEAF2FF);
+Color _dSoftBlue(BuildContext context) => PassengerPalette.accentSoft(context);
 
 double _dNumber(Object? value) {
   if (value is num) return value.toDouble();
@@ -173,6 +165,9 @@ class DeliveryCartItem {
     'note': note,
   };
 }
+
+/// Agrega una línea al carrito; devuelve false si el cliente no quiso vaciarlo.
+typedef DeliveryAddItem = Future<bool> Function(DeliveryCartItem item);
 
 /// Carrito compartido entre las páginas de Delivery: avisa a todas cuando cambia.
 class SharedMarketCart extends ChangeNotifier {
@@ -288,7 +283,30 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
 
   void _reload() => setState(() => revision++);
 
-  void _addCartItem(DeliveryCartItem item) {
+  Future<bool> _addCartItem(DeliveryCartItem item) async {
+    if (cart.isNotEmpty && cart.first.merchantId != item.merchantId) {
+      // El carrito es de un solo local: se pregunta antes de vaciarlo.
+      final replace = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('¿Vaciar el carrito?'),
+          content: const Text(
+            'Tu carrito tiene productos de otro local. Si agregas este, se vaciará el carrito.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Vaciar y agregar'),
+            ),
+          ],
+        ),
+      );
+      if (replace != true || !mounted) return false;
+    }
     setState(() {
       if (cart.isNotEmpty && cart.first.merchantId != item.merchantId) {
         cart.clear();
@@ -301,6 +319,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
       }
     });
     widget.sharedCart?.changed();
+    return true;
   }
 
   void _clearCart() {
@@ -544,7 +563,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
                         width: 8,
                         height: 8,
                         decoration: const BoxDecoration(
-                          color: Color(0xFFE53935),
+                          color: PassengerPalette.red,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -900,7 +919,7 @@ class _DeliveryHomeTab extends StatelessWidget {
                           restaurantCategory['name']?.toString() ??
                           'Restaurantes',
                       subtitle: merchants.length.toString() + ' locales',
-                      colors: const [Color(0xFF01339E), Color(0xFF3558B8)],
+                      colors: const [PassengerPalette.blue, PassengerPalette.blueDark],
                       onTap: () => onCategory(restaurantCategory),
                     ),
                   ),
@@ -912,7 +931,7 @@ class _DeliveryHomeTab extends StatelessWidget {
                       icon: Icons.shopping_basket_rounded,
                       title: marketCategory['name']?.toString() ?? 'Mercados',
                       subtitle: 'Compras del día',
-                      colors: const [Color(0xFF0B6B3A), Color(0xFF27A561)],
+                      colors: const [PassengerPalette.green, PassengerPalette.green],
                       onTap: () => onCategory(marketCategory),
                     ),
                   ),
@@ -1685,7 +1704,7 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
                         index < rating
                             ? Icons.star_rounded
                             : Icons.star_border_rounded,
-                        color: const Color(0xFFFFB020),
+                        color: PassengerPalette.star,
                       ),
                     ),
                   ),
@@ -1874,7 +1893,7 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
                             color: status == 'delivered'
                                 ? (_dDark(context)
                                       ? const Color(0xFF112A1C)
-                                      : const Color(0xFFE7F4EC))
+                                      : PassengerPalette.greenLight)
                                 : _dBrandSoft(context),
                             borderRadius: BorderRadius.circular(8),
                           ),
@@ -1884,7 +1903,7 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
                               color: status == 'delivered'
                                   ? (_dDark(context)
                                         ? const Color(0xFF4ADE80)
-                                        : const Color(0xFF15803D))
+                                        : PassengerPalette.green)
                                   : _dBrand(context),
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
@@ -2561,7 +2580,7 @@ class _DeliveryCategoryPageV2State extends State<_DeliveryCategoryPageV2> {
 class _DeliveryMerchantPageV2 extends StatefulWidget {
   final ExpressService service;
   final Map<String, dynamic> merchant;
-  final ValueChanged<DeliveryCartItem> onAdd;
+  final DeliveryAddItem onAdd;
   final VoidCallback onCart;
   final int Function() cartCount;
 
@@ -2665,7 +2684,10 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
 
   /// Suma una unidad con el botón +. Si el producto tiene opciones por elegir
   /// se abre su hoja; si el local está cerrado no se agrega.
-  void _marketAdd(Map<String, dynamic> product, Map<String, dynamic> merchant) {
+  Future<void> _marketAdd(
+    Map<String, dynamic> product,
+    Map<String, dynamic> merchant,
+  ) async {
     if (marketMerchantClosed(merchant, MarketMerchantLive.notifier.value)) {
       ScaffoldMessenger.of(
         context,
@@ -2682,7 +2704,7 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
     final unit = _dNumber(
       product['effective_price'] ?? marketPriceInfo(product).current,
     );
-    widget.onAdd(
+    await widget.onAdd(
       DeliveryCartItem(
         product: {...product, 'merchant_name': merchant['name']},
         modifierIds: const [],
@@ -2692,7 +2714,7 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
         unitPrice: unit,
       ),
     );
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   Widget _buildThemed(BuildContext context) {
@@ -3254,7 +3276,7 @@ class _DRoundButton extends StatelessWidget {
 class _DeliveryProductPage extends StatefulWidget {
   final ExpressService service;
   final String productId;
-  final ValueChanged<DeliveryCartItem> onAdd;
+  final DeliveryAddItem onAdd;
   final VoidCallback onCart;
   final int Function() cartCount;
 
@@ -3438,13 +3460,13 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
                         decoration: BoxDecoration(
                           color: _dDark(context)
                               ? const Color(0xFF143326)
-                              : const Color(0xFFE8F7EE),
+                              : PassengerPalette.greenLight,
                           borderRadius: BorderRadius.circular(99),
                         ),
                         child: Text(
                           product['promo_label']?.toString() ?? 'Promoción',
                           style: TextStyle(
-                            color: Color(0xFF14804A),
+                            color: PassengerPalette.green,
                             fontWeight: FontWeight.w900,
                             fontSize: 11,
                           ),
@@ -3492,7 +3514,7 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
                         const Spacer(),
                         Icon(
                           Icons.star_rounded,
-                          color: Color(0xFFFFB020),
+                          color: PassengerPalette.star,
                           size: 18,
                         ),
                         Text(
@@ -3597,7 +3619,7 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
     List<Map<String, dynamic>> groups,
     List<Map<String, dynamic>> selectedOptions,
     double unitPrice,
-  ) {
+  ) async {
     for (final group in groups) {
       final options = _dRows(group['options']);
       final ids = options
@@ -3622,7 +3644,7 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
       }
     }
 
-    widget.onAdd(
+    final added = await widget.onAdd(
       DeliveryCartItem(
         product: product,
         modifierIds: selected.toList(),
@@ -3632,6 +3654,7 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
         unitPrice: unitPrice,
       ),
     );
+    if (!added || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Producto agregado al carrito.')),
     );
@@ -4031,7 +4054,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                                       service: widget.service,
                                       productId: recommendations[index]['id']
                                           .toString(),
-                                      onAdd: (item) {
+                                      onAdd: (item) async {
                                         setState(() {
                                           final existing = widget.items
                                               .indexWhere(
@@ -4046,6 +4069,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                                           }
                                           widget.onChanged();
                                         });
+                                        return true;
                                       },
                                       onCart: () => Navigator.pop(context),
                                       cartCount: () => widget.items.fold<int>(
@@ -5253,8 +5277,8 @@ class _DeliveryOrderTrackingPageState
       children.addAll([
         notice(
           'Todavía no transfieras',
-          const Color(0xFFFEF0C7),
-          const Color(0xFF93370D),
+          PassengerPalette.blueLight,
+          PassengerPalette.blueDark,
         ),
         const SizedBox(height: 8),
         Text(
@@ -5278,8 +5302,8 @@ class _DeliveryOrderTrackingPageState
         if (payStatus == 'rejected') ...[
           notice(
             'Tu comprobante no fue aprobado. Revisa el monto y sube otro comprobante.',
-            const Color(0xFFFEE4E2),
-            const Color(0xFFB42318),
+            PassengerPalette.redLight,
+            PassengerPalette.red,
           ),
           const SizedBox(height: 8),
         ],
@@ -6401,7 +6425,7 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
             children: [
               Icon(
                 paid ? Icons.verified_rounded : Icons.qr_code_2_rounded,
-                color: paid ? const Color(0xFF14804A) : _dBlue,
+                color: paid ? PassengerPalette.green : _dBlue,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -6432,14 +6456,14 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF4D6),
+                  color: PassengerPalette.gray,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Text(
                   'Prueba real: este QR cobra 1 Bs con Veripagos.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Color(0xFF7A5200),
+                    color: PassengerPalette.ink,
                     fontWeight: FontWeight.w900,
                     fontSize: 13,
                   ),
@@ -6664,7 +6688,7 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
       child: IconButton(
         tooltip: tooltip,
         onPressed: onTap,
-        icon: Icon(icon, color: const Color(0xFF101828)),
+        icon: Icon(icon, color: PassengerPalette.ink),
       ),
     );
   }
@@ -6783,7 +6807,7 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
                       height: 42,
                       child: const _DeliveryMapBubble(
                         icon: Icons.home_rounded,
-                        color: Color(0xFF14804A),
+                        color: PassengerPalette.green,
                       ),
                     ),
                   if (driverPoint != null)
@@ -6793,7 +6817,7 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
                       height: 46,
                       child: const _DeliveryMapBubble(
                         icon: Icons.two_wheeler_rounded,
-                        color: Color(0xFFFF8A00),
+                        color: PassengerPalette.orange,
                       ),
                     ),
                 ],
@@ -7286,7 +7310,7 @@ class _DHeroBanner extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF01339E), Color(0xFF0A56D6)],
+          colors: [PassengerPalette.blue, PassengerPalette.blueDark],
         ),
       ),
       child: Stack(
@@ -7326,7 +7350,7 @@ class _DHeroBanner extends StatelessWidget {
                   onPressed: onTap,
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF01339E),
+                    foregroundColor: PassengerPalette.blue,
                     minimumSize: const Size(0, 40),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -7488,7 +7512,7 @@ class _DPlusBanner extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF012A82), Color(0xFF01339E), Color(0xFF1D52C9)],
+          colors: [PassengerPalette.blueDark, PassengerPalette.blue],
         ),
       ),
       child: Column(
@@ -7509,13 +7533,13 @@ class _DPlusBanner extends StatelessWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFD166),
+                          color: PassengerPalette.blueLight,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Text(
                           'Express Plus',
                           style: TextStyle(
-                            color: Color(0xFF4A3300),
+                            color: PassengerPalette.blue,
                             fontSize: 11,
                             fontWeight: FontWeight.w900,
                           ),
@@ -7539,7 +7563,7 @@ class _DPlusBanner extends StatelessWidget {
                   onPressed: onMore,
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF01339E),
+                    foregroundColor: PassengerPalette.blue,
                     minimumSize: const Size(0, 40),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -8567,7 +8591,7 @@ class _PreviewReviewCard extends StatelessWidget {
               for (var i = 0; i < 5; i++)
                 Icon(
                   i < rating ? Icons.star_rounded : Icons.star_border_rounded,
-                  color: const Color(0xFFFFB020),
+                  color: PassengerPalette.star,
                   size: 17,
                 ),
               const Spacer(),
@@ -8631,7 +8655,7 @@ class _ReviewCard extends StatelessWidget {
                 for (var i = 0; i < 5; i++)
                   Icon(
                     i < rating ? Icons.star_rounded : Icons.star_border_rounded,
-                    color: const Color(0xFFFFB020),
+                    color: PassengerPalette.star,
                     size: 17,
                   ),
                 const Spacer(),
@@ -9415,7 +9439,7 @@ class _TinyTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
       decoration: BoxDecoration(
-        color: highlighted ? const Color(0xFF14804A) : _dSurface(context),
+        color: highlighted ? PassengerPalette.green : _dSurface(context),
         borderRadius: BorderRadius.circular(99),
       ),
       child: Text(
@@ -9542,7 +9566,7 @@ class _Skeleton extends StatelessWidget {
       decoration: BoxDecoration(
         color: _dDark(context)
             ? const Color(0xFF1D2733)
-            : const Color(0xFFE9EDF3),
+            : PassengerPalette.gray,
         borderRadius: BorderRadius.circular(18),
       ),
     );

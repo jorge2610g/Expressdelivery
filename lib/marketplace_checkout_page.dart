@@ -1,3 +1,4 @@
+import 'design/passenger_palette.dart';
 import 'dart:async';
 import 'friendly_app_error.dart';
 import 'dart:math' as math;
@@ -75,9 +76,9 @@ class MarketplaceCheckoutPage extends StatefulWidget {
 }
 
 class _MarketplaceCheckoutPageState extends State<MarketplaceCheckoutPage> {
-  static const blue = Color(0xFF1769E0);
-  static const ink = Color(0xFF101828);
-  static const muted = Color(0xFF667085);
+  static const blue = PassengerPalette.blue;
+  static const ink = PassengerPalette.ink;
+  static const muted = PassengerPalette.inkSoft;
 
   final address = TextEditingController(text: 'Mi ubicación actual');
   final note = TextEditingController();
@@ -410,7 +411,7 @@ class _MarketplaceCheckoutPageState extends State<MarketplaceCheckoutPage> {
         ExpressRuntimeChannel.previewMode;
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F8FC),
+      backgroundColor: PassengerPalette.gray,
       appBar: AppBar(
         title: const Text(
           'Finalizar pedido',
@@ -583,14 +584,14 @@ class _MarketplaceCheckoutPageState extends State<MarketplaceCheckoutPage> {
                       ),
                       secondary: const Icon(
                         Icons.bolt_rounded,
-                        color: Color(0xFFFFA000),
+                        color: PassengerPalette.star,
                       ),
                     ),
                     if (q['plus_subscription_applied'] == true)
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFEAF7EE),
+                          color: PassengerPalette.greenLight,
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: Text(
@@ -604,7 +605,7 @@ class _MarketplaceCheckoutPageState extends State<MarketplaceCheckoutPage> {
                                   ? 'Express Plus aplicado: envío gratis.'
                                   : 'Express Plus aplicado a este pedido.',
                           style: const TextStyle(
-                            color: Color(0xFF14804A),
+                            color: PassengerPalette.green,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
@@ -683,7 +684,7 @@ class _MarketplaceCheckoutPageState extends State<MarketplaceCheckoutPage> {
                               'Descuento Express Plus',
                               -marketNumber(q['product_discount']),
                               currency,
-                              color: const Color(0xFF14804A),
+                              color: PassengerPalette.green,
                             ),
                           _moneyRow(
                             'Costo de servicio / envío',
@@ -962,8 +963,8 @@ class _MarketplaceOrderPageState extends State<MarketplaceOrderPage> {
             children: [
               CircleAvatar(
                 backgroundColor: cancelled
-                    ? const Color(0xFFFEE4E2)
-                    : const Color(0xFFEAF2FF),
+                    ? PassengerPalette.redLight
+                    : PassengerPalette.blueLight,
                 child: Icon(
                   cancelled
                       ? Icons.close_rounded
@@ -971,8 +972,8 @@ class _MarketplaceOrderPageState extends State<MarketplaceOrderPage> {
                           ? Icons.check_rounded
                           : Icons.delivery_dining_rounded,
                   color: cancelled
-                      ? const Color(0xFFD92D20)
-                      : const Color(0xFF1769E0),
+                      ? PassengerPalette.red
+                      : PassengerPalette.blue,
                 ),
               ),
               const SizedBox(width: 12),
@@ -983,7 +984,7 @@ class _MarketplaceOrderPageState extends State<MarketplaceOrderPage> {
                     Text(
                       _orderTitle(status),
                       style: const TextStyle(
-                        color: Color(0xFF101828),
+                        color: PassengerPalette.ink,
                         fontSize: 19,
                         fontWeight: FontWeight.w900,
                       ),
@@ -992,7 +993,7 @@ class _MarketplaceOrderPageState extends State<MarketplaceOrderPage> {
                     Text(
                       _orderSubtitle(status),
                       style: const TextStyle(
-                        color: Color(0xFF667085),
+                        color: PassengerPalette.inkSoft,
                         height: 1.35,
                       ),
                     ),
@@ -1006,7 +1007,7 @@ class _MarketplaceOrderPageState extends State<MarketplaceOrderPage> {
             Text(
               'Llegada estimada: $etaMin-$etaMax min',
               style: const TextStyle(
-                color: Color(0xFF1769E0),
+                color: PassengerPalette.blue,
                 fontWeight: FontWeight.w900,
               ),
             ),
@@ -1015,8 +1016,8 @@ class _MarketplaceOrderPageState extends State<MarketplaceOrderPage> {
           if (cancelled)
             const LinearProgressIndicator(
               value: 1,
-              color: Color(0xFFD92D20),
-              backgroundColor: Color(0xFFFEE4E2),
+              color: PassengerPalette.red,
+              backgroundColor: PassengerPalette.redLight,
             )
           else
             Row(
@@ -1032,8 +1033,8 @@ class _MarketplaceOrderPageState extends State<MarketplaceOrderPage> {
                           height: 27,
                           decoration: BoxDecoration(
                             color: i <= progress
-                                ? const Color(0xFF1769E0)
-                                : const Color(0xFFE4E7EC),
+                                ? PassengerPalette.blue
+                                : PassengerPalette.line,
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
@@ -1052,8 +1053,8 @@ class _MarketplaceOrderPageState extends State<MarketplaceOrderPage> {
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             color: i <= progress
-                                ? const Color(0xFF101828)
-                                : const Color(0xFF98A2B3),
+                                ? PassengerPalette.ink
+                                : PassengerPalette.disabledInk,
                             fontSize: 9,
                             fontWeight: i <= progress
                                 ? FontWeight.w800
@@ -1073,7 +1074,7 @@ class _MarketplaceOrderPageState extends State<MarketplaceOrderPage> {
                   'Pago: ' +
                       (order['payment_status']?.toString() ?? 'pendiente'),
                   style: const TextStyle(
-                    color: Color(0xFF667085),
+                    color: PassengerPalette.inkSoft,
                     fontWeight: FontWeight.w700,
                   ),
                 ),
@@ -1081,7 +1082,7 @@ class _MarketplaceOrderPageState extends State<MarketplaceOrderPage> {
               Text(
                 marketMoney(order['total_amount'], currency),
                 style: const TextStyle(
-                  color: Color(0xFF1769E0),
+                  color: PassengerPalette.blue,
                   fontWeight: FontWeight.w900,
                 ),
               ),
@@ -1117,7 +1118,7 @@ class _MarketplaceOrderPageState extends State<MarketplaceOrderPage> {
           const Text(
             'Tu pedido',
             style: TextStyle(
-              color: Color(0xFF101828),
+              color: PassengerPalette.ink,
               fontSize: 17,
               fontWeight: FontWeight.w900,
             ),
@@ -1131,7 +1132,7 @@ class _MarketplaceOrderPageState extends State<MarketplaceOrderPage> {
                   Text(
                     (item['quantity'] ?? 1).toString() + '×',
                     style: const TextStyle(
-                      color: Color(0xFF1769E0),
+                      color: PassengerPalette.blue,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -1140,7 +1141,7 @@ class _MarketplaceOrderPageState extends State<MarketplaceOrderPage> {
                     child: Text(
                       item['product_name']?.toString() ?? 'Producto',
                       style: const TextStyle(
-                        color: Color(0xFF101828),
+                        color: PassengerPalette.ink,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -1148,7 +1149,7 @@ class _MarketplaceOrderPageState extends State<MarketplaceOrderPage> {
                   Text(
                     marketMoney(item['line_total'], currency),
                     style: const TextStyle(
-                      color: Color(0xFF101828),
+                      color: PassengerPalette.ink,
                       fontWeight: FontWeight.w800,
                     ),
                   ),
@@ -1198,7 +1199,7 @@ class _MarketplaceOrderPageState extends State<MarketplaceOrderPage> {
         final online = order['payment_method'] == 'mercado_pago';
 
         return Scaffold(
-          backgroundColor: const Color(0xFFF6F8FC),
+          backgroundColor: PassengerPalette.gray,
           appBar: AppBar(
             title: Text(
               'Pedido · ' +
@@ -1249,7 +1250,7 @@ class _MarketplaceOrderPageState extends State<MarketplaceOrderPage> {
                 Container(
                   padding: const EdgeInsets.all(14),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFFF7E8),
+                    color: PassengerPalette.gray,
                     borderRadius: BorderRadius.circular(16),
                   ),
                   child: Text(
@@ -1547,10 +1548,10 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
           width: 44,
           height: 44,
           decoration: BoxDecoration(
-            color: const Color(0xFFECF3FF),
+            color: PassengerPalette.blueLight,
             borderRadius: BorderRadius.circular(14),
           ),
-          child: Icon(icon, color: const Color(0xFF1769E0)),
+          child: Icon(icon, color: PassengerPalette.blue),
         ),
         const SizedBox(width: 13),
         Expanded(child: Column(
@@ -1558,10 +1559,10 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
           children: [
             Text(title, style: const TextStyle(
                 fontSize: 14, fontWeight: FontWeight.w800,
-                color: Color(0xFF182238))),
+                color: PassengerPalette.ink)),
             const SizedBox(height: 4),
             Text(description, style: const TextStyle(
-                fontSize: 12, color: Color(0xFF667085), height: 1.3)),
+                fontSize: 12, color: PassengerPalette.inkSoft, height: 1.3)),
           ],
         )),
       ]),
@@ -1571,7 +1572,7 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF7F9FC),
+      backgroundColor: PassengerPalette.gray,
       appBar: AppBar(
         backgroundColor: Colors.white,
         title: const Text('Express Plus',
@@ -1589,7 +1590,7 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
               padding: const EdgeInsets.all(24),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 const Icon(Icons.wifi_off_rounded,
-                    color: Color(0xFF1769E0), size: 44),
+                    color: PassengerPalette.blue, size: 44),
                 const SizedBox(height: 12),
                 const Text('No pudimos cargar Express Plus.'),
                 const SizedBox(height: 12),
@@ -1640,9 +1641,9 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                       colors: [
-                        Color(0xFF4A2CC8),
-                        Color(0xFF2B1B8F),
-                        Color(0xFF01339E),
+                        PassengerPalette.blue,
+                        PassengerPalette.blueDark,
+                        PassengerPalette.blueDark,
                       ],
                     ),
                   ),
@@ -1651,7 +1652,7 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                       padding: const EdgeInsets.symmetric(
                           horizontal: 16, vertical: 5),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF7EC8FF).withValues(alpha: .18),
+                        color: PassengerPalette.blueLight.withValues(alpha: .18),
                         borderRadius: BorderRadius.circular(40),
                         border: Border.all(
                             color: Colors.white.withValues(alpha: .38)),
@@ -1669,7 +1670,7 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                         borderRadius: BorderRadius.circular(28),
                       ),
                       child: const Icon(Icons.card_giftcard_rounded,
-                          color: Color(0xFFFFD46E), size: 62),
+                          color: PassengerPalette.star, size: 62),
                     ),
                     const SizedBox(height: 20),
                     const Text('Más beneficios en cada pedido',
@@ -1681,7 +1682,7 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                     const Text(
                         'Disfruta las ventajas disponibles en los locales participantes de tu zona.',
                         textAlign: TextAlign.center,
-                        style: TextStyle(color: Color(0xFFDBEAFE),
+                        style: TextStyle(color: PassengerPalette.blueLight,
                             fontSize: 13, height: 1.4)),
                   ]),
                 ),
@@ -1695,14 +1696,14 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                           width: double.infinity,
                           padding: const EdgeInsets.all(16),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFE8F8EF),
+                            color: PassengerPalette.greenLight,
                             borderRadius: BorderRadius.circular(18),
                             border: Border.all(
-                                color: const Color(0xFFB5E2C8)),
+                                color: PassengerPalette.greenBorder),
                           ),
                           child: Row(children: [
                             const Icon(Icons.verified_rounded,
-                                color: Color(0xFF087443), size: 29),
+                                color: PassengerPalette.green, size: 29),
                             const SizedBox(width: 12),
                             Expanded(child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1726,13 +1727,13 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                       const Text('Tus beneficios Plus',
                           style: TextStyle(fontSize: 20,
                               fontWeight: FontWeight.w900,
-                              color: Color(0xFF182238))),
+                              color: PassengerPalette.ink)),
                       const SizedBox(height: 6),
                       Text(
                         selected == null
                             ? 'Consulta los beneficios que se activen en tu zona.'
                             : 'Beneficios incluidos en el plan seleccionado:',
-                        style: const TextStyle(color: Color(0xFF667085)),
+                        style: const TextStyle(color: PassengerPalette.inkSoft),
                       ),
                       const SizedBox(height: 12),
                       if (selected != null && selected['free_delivery'] == true)
@@ -1753,7 +1754,7 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                       const Text('Elige tu plan',
                           style: TextStyle(fontSize: 20,
                               fontWeight: FontWeight.w900,
-                              color: Color(0xFF182238))),
+                              color: PassengerPalette.ink)),
                       const SizedBox(height: 12),
                       if (plans.isEmpty)
                         Container(
@@ -1766,7 +1767,7 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                           child: const Text(
                               'Todavía no hay planes Plus habilitados en tu zona. '
                               'Puedes seguir comprando sin suscribirte.',
-                              style: TextStyle(color: Color(0xFF667085))),
+                              style: TextStyle(color: PassengerPalette.inkSoft)),
                         )
                       else
                         ...plans.map((plan) {
@@ -1787,8 +1788,8 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                                     borderRadius: BorderRadius.circular(18),
                                     border: Border.all(
                                       color: chosen
-                                          ? const Color(0xFF1769E0)
-                                          : const Color(0xFFE0E6EF),
+                                          ? PassengerPalette.blue
+                                          : PassengerPalette.line,
                                       width: chosen ? 2 : 1,
                                     ),
                                   ),
@@ -1796,7 +1797,7 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                                     Icon(chosen
                                         ? Icons.radio_button_checked_rounded
                                         : Icons.radio_button_unchecked_rounded,
-                                        color: const Color(0xFF1769E0)),
+                                        color: PassengerPalette.blue),
                                     const SizedBox(width: 12),
                                     Expanded(child: Column(
                                       crossAxisAlignment:
@@ -1811,7 +1812,7 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                                                 ?? 'Plan Plus',
                                             style: const TextStyle(
                                                 fontSize: 12,
-                                                color: Color(0xFF667085))),
+                                                color: PassengerPalette.inkSoft)),
                                       ],
                                     )),
                                     const SizedBox(width: 8),
@@ -1821,7 +1822,7 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                                               ?? 'CLP'),
                                       style: const TextStyle(
                                           fontWeight: FontWeight.w900,
-                                          color: Color(0xFF1769E0)),
+                                          color: PassengerPalette.blue),
                                     ),
                                   ]),
                                 ),
@@ -1832,12 +1833,12 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                       const SizedBox(height: 14),
                       const Row(children: [
                         Icon(Icons.lock_outline_rounded,
-                            color: Color(0xFF667085), size: 18),
+                            color: PassengerPalette.inkSoft, size: 18),
                         SizedBox(width: 9),
                         Expanded(child: Text(
                           'El pago se realiza en la pasarela segura del proveedor de tu zona.',
                           style: TextStyle(
-                              fontSize: 12, color: Color(0xFF667085)),
+                              fontSize: 12, color: PassengerPalette.inkSoft),
                         )),
                       ]),
                     ],
@@ -1848,7 +1849,7 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
             Container(
               decoration: const BoxDecoration(
                 color: Colors.white,
-                border: Border(top: BorderSide(color: Color(0xFFE6EAF1))),
+                border: Border(top: BorderSide(color: PassengerPalette.line)),
               ),
               child: SafeArea(top: false, child: Padding(
                 padding: const EdgeInsets.fromLTRB(18, 10, 18, 12),
@@ -1877,7 +1878,7 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
                           ? null
                           : () => _buy(selected),
                       style: FilledButton.styleFrom(
-                          backgroundColor: const Color(0xFF1769E0)),
+                          backgroundColor: PassengerPalette.blue),
                       child: Text(paying
                           ? 'Abriendo el pago…'
                           : subscription != null

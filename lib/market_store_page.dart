@@ -457,7 +457,7 @@ class _MarketStoreViewState extends State<MarketStoreView> {
             width: double.infinity,
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [_dBrand(context), const Color(0xFF1769E0)],
+                colors: [_dBrand(context), PassengerPalette.blue],
               ),
             ),
             child: Stack(
@@ -681,7 +681,7 @@ class _OpenStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = open ? const Color(0xFF14804A) : const Color(0xFFB42318);
+    final color = open ? PassengerPalette.green : PassengerPalette.red;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
@@ -842,7 +842,7 @@ class _MarketProductCard extends StatelessWidget {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFD92D20),
+                              color: PassengerPalette.red,
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -899,7 +899,7 @@ class _MarketProductCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: info.onOffer
-                                  ? const Color(0xFFD92D20)
+                                  ? PassengerPalette.red
                                   : _dText(context),
                               fontSize: 15,
                               fontWeight: FontWeight.w900,
