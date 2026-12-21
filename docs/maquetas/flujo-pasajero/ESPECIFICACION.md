@@ -31,10 +31,11 @@ Este documento dice **qué** hay que pasar de la maqueta a la app y **cómo**, p
   - «Simular: normal ›» / «vacío» / «error» / «falla al bajar» (en Historial);
   - «Simular: normal ›» / «vacía» / «con deudas» / «error» (en Billetera) y «Simular: Trinidad ›» / «Iquique» (en Métodos de pago);
   - «Simular: todos los servicios ›» / «solo Viajes activo» / «Viajes y Restaurante» / «sin Restaurante» (en el inicio);
-  - «Simular: datos completos ›» (en los datos del paquete).
+  - «Simular: datos completos ›» (en los datos del paquete);
+  - «Simular: Trinidad ›» / «Iquique», «Simular: cupón válido ›», «Simular: pago recibido ›», «Simular: el QR venció ›», «Simular: el local cancela ›» y «Simular: comprobante rechazado ›» (en los pedidos).
 
   Son controles para probar la maqueta. En la app, esos cambios los produce la realidad: el conductor avanza el viaje, la hora, la demanda real o la respuesta del conductor.
-- La **tienda** de cada local (productos, carrito y pago) es un cuadro de texto de relleno: en la app se mantiene la actual, sin cambios. Las portadas de Restaurante y Súper (4.16) y Envíos (4.17) sí están dibujadas.
+- Las fotos: cada local, producto y portada usa un ícono de relleno; en la app van las fotos reales.
 - El dibujo del mapa, la ruta dibujada y las motos dibujadas. En la app van el mapa, la ruta y los conductores reales.
 - El código QR dibujado. En la app va la imagen real que subió el conductor.
 - El temporizador fijo «2:53», «Tienes 4:23 para abordar» y «Aceptar · 24 s». En la app son cuentas regresivas reales.
@@ -627,6 +628,54 @@ Inicio ──(Envíos)──▶ 1 Dirección de entrega ──▶ 2 Vehículo y 
 
 Textos nuevos de la maqueta, que hoy no están en la app: los de la dirección de entrega, los del punto de recogida, «Continuar», «Cancelar envío», «Envío programado» y los de la pantalla final.
 
+### 4.18 Pedidos de Restaurante y Súper (capturas `18` a `21h`)
+
+Fuente en la maqueta: `generador/pedidos.py`. Se copió lo que hoy tiene la app, con la paleta única. Los dos servicios tienen portada y local distintos; desde el carrito, los pasos son los mismos.
+
+```
+Restaurante ──▶ Portada ──▶ Menú del local ──▶ Producto ─┐
+Súper ──▶ Portada ──▶ Tienda ──▶ Categoría ─────────────┴─▶ Carrito ──▶ Último paso
+Último paso ──(Efectivo / Transferencia / Mercado Pago)──▶ Seguimiento
+Último paso ──(QR, Bolivia)──▶ Paga con QR ──▶ ¡Pago recibido! ──▶ Seguimiento
+Seguimiento: Pedido ▶ Preparando ▶ Repartidor ▶ En camino ▶ Entregado ▶ Calificar
+```
+
+1. **Menú del restaurante** (`18-menu`, `18d-opiniones`; `_DeliveryMerchantPageV2`): foto, logo, nombre, descripción, nota, tiempo, envío y Express Plus. Pestañas Menú, Opiniones e Información (dirección, horario y pedido mínimo). Chips por sección. Tocar un producto abre su hoja. Con productos: «Ver carrito · N».
+2. **Tienda del súper** (`18b-tienda-super`, `18c-categoria`; `MarketStoreView`): buscador, portada, «Abierto hasta…», tiempo / envío / compra mínima, categorías, banner, y filas «Ofertas del día», «Los más vendidos» y una por categoría, con «Ver todo». El botón + suma sin abrir la hoja; si el producto tiene opciones, la abre. Barra: «Ver carrito · N · total».
+3. **Producto** (`18a-producto`; `_DeliveryProductPage`): hoja al 92 %. Foto, promoción, precio y precio anterior, grupos de opciones («Elige 1», «Opcional»; «Incluido» o «+ $»), nota, «Otras personas lo combinaron con», cantidad y «Agregar · total». Si falta una opción: «Completa la opción: …». Al agregar: «Producto agregado al carrito.».
+4. **Carrito** (`19-carrito`; `_DeliveryCartPage`): local, productos con opciones y nota, + y −, productos sugeridos del mismo local, «Volver al local y agregar más», subtotal e «Ir a pagar · total». Vacío: «Tu carrito está vacío». El carrito es de un solo local: al agregar de otro, se reemplaza (así funciona hoy).
+5. **Último paso** (`20-ultimo-paso`, `20a-factura`, `20b-resumen`, `20j-direccion`; `_DeliveryCheckoutV2Page`), en este orden:
+   - Entrega: mapa pequeño, dirección y «Cambiar» (direcciones guardadas o «Agregar nueva dirección», que abre el mapa).
+   - Cómo entregar: En puerta, Llamarme, Conserjería, Dejar afuera; e indicaciones al repartidor.
+   - Nota para el local, propina, entrega prioritaria y cupón.
+   - Método de pago. Chile: Efectivo, Transferencia y Mercado Pago (si el local lo tiene). Bolivia: Efectivo y QR.
+   - Facturación, donación y resumen (productos, descuentos, envío, prioridad, propina, donación y total).
+   - Botón «Confirmar · total» o «Pagar con QR · total».
+6. **Paga con QR** (`20c-qr`, `20d-qr-pagado`, `20e-qr-vencido`; `lib/market_qr_payment_page.dart`): se paga antes de enviar el pedido al local. El pago se detecta solo; «¡Pago recibido!» abre el seguimiento a los 3 segundos o al tocar «Ver mi pedido» (la maqueta solo usa el botón). Vencido o cancelado: volver a intentar o cambiar forma de pago.
+7. **Transferencia** (`20f` a `20i`; `_transferCard`): «Todavía no transfieras» → datos del banco y «Subir foto del comprobante» → «Verificando tu pago» → aprobado o rechazado.
+8. **Seguimiento** (`21` a `21e`; `_DeliveryOrderTrackingPage`): mapa con local, casa y repartidor, y la misma tarjeta del viaje, que sube y baja:
+
+| Estado | Título | Texto |
+|---|---|---|
+| Recibido | Esperando al local | Recibimos tu pedido |
+| Preparando | El local está preparando tu pedido | Te avisaremos cuando salga |
+| Buscando | Buscando repartidor… | Buscando un repartidor cerca del local |
+| Asignado | Repartidor camino al local | (sin texto) |
+| En camino | Pedido en camino | (sin texto) |
+| Entregado | Pedido entregado | Entrega completada |
+| Cancelado | Pedido cancelado | El pedido fue cancelado |
+
+   Con repartidor: Chat, Llamar y Código («Código de entrega»). El cliente no elige repartidor ni oferta: se asigna solo. Abierta, la tarjeta muestra repartidor, local, dirección, productos y pago.
+9. **Entregado y calificar** (`21f`, `21g`, `21h`): resumen y «Calificar pedido»: el comercio o un producto, 1 a 5 estrellas y opinión.
+
+Diferencias con la app de hoy, a propósito:
+
+- «Calificar pedido» está en el pedido entregado. Hoy está en «Mis pedidos», que se quita porque el historial es único (4.14).
+- Tocar un pedido del Historial abre este seguimiento.
+- Con repartidor asignado, la app muestra todavía «Recibimos tu pedido»; en la maqueta ese texto no sale.
+
+Se mantienen aunque la maqueta no los dibuje: local cerrado («Local cerrado», sin poder pedir), opiniones de cada producto, «QR Veripagos» de la prueba real y errores de conexión.
+
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
 - **D1 – Letra.** La maqueta usa Inter en el inicio y el mapa, y Roboto en el resto; la app usa la letra del sistema. ¿Se agrega Inter o todo queda con la del sistema?
@@ -642,6 +691,7 @@ Textos nuevos de la maqueta, que hoy no están en la app: los de la dirección d
 - **D11 – Puntos de recogida.** Si no hay puntos registrados cerca, ¿se deja el punto libre o no se permite pedir? ¿El panel podrá agregar, mover o quitar puntos (terminal, hospital, mall)? ¿El destino también usa puntos fijos? Al ser un cambio grande, ¿lleva interruptor por zona?
 - **D12 – Precio y punto de partida.** El precio se ve antes de elegir el punto exacto, que puede moverse hasta 200 m. ¿Se mantiene el precio mostrado (sugerido) o se recalcula?
 - **D13 – Envíos.** (a) En la app hay que elegir el vehículo; la maqueta entra con Moto ya elegida. (b) ¿Llenar solo el remitente con el nombre y teléfono de la cuenta? (c) ¿Pedir un código al destinatario para confirmar la entrega? Hoy los envíos no tienen PIN. (d) ¿Qué métodos de pago admite un envío y puede pagar el destinatario?
+- **D14 – Pedidos.** (a) Hoy el cliente no puede cancelar un pedido desde el seguimiento: ¿se permite hasta que el local lo acepte (sugerido)? (b) Al agregar de otro local el carrito se vacía sin avisar: ¿se pregunta antes (sugerido)? (c) Un cupón que no sirve no muestra ningún aviso: ¿se agrega (sugerido)? (d) La compra mínima solo se muestra: ¿debe impedir pagar?
 
 ## 6. Lista de verificación final (todas deben quedar ✅)
 
