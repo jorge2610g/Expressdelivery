@@ -579,9 +579,9 @@ Solo conductor (no está en la maqueta): Recargar, Ingresos y Comisiones, retiro
 **«Métodos de pago»** (`generador/pagos.py`; en la app, `ExpressPaymentMethodsPage`). Se abre desde el Perfil y desde «Ver métodos» en Billetera, y «Volver» regresa a donde se abrió:
 
 1. «Método preferido para viajes» y su explicación.
-2. Una tarjeta por método activo **en la zona** (`my_ride_payment_methods`), con ícono, nombre, texto y «Preferido» o «Seleccionar» (`15c-metodos-trinidad`). En Producción al 2026-12-21: Trinidad tiene Efectivo, QR del conductor y Billetera Express; Iquique solo Efectivo (`15d-metodos-iquique`).
+2. Una tarjeta por método activo **en la zona** (`my_ride_payment_methods`), con ícono, nombre, texto y círculo de selección (`15c-metodos-trinidad`). **CAMBIA (D18)**: se quita la etiqueta «Preferido / Seleccionar» y Billetera Express muestra «Saldo $ 4.500», como la hoja del viaje. En Producción al 2026-12-21: Trinidad tiene Efectivo, QR del conductor y Billetera Express; Iquique solo Efectivo (`15d-metodos-iquique`).
 3. Tocar otro guarda enseguida (`set_my_preferred_ride_payment_method`): «Método preferido actualizado.» (`15e-metodo-cambiado`). Si falla: «No se pudo cambiar el método de pago.» y sigue el anterior (`15h-metodo-no-guardado`).
-4. Sin métodos en la zona: «Sin métodos disponibles» (`15f-sin-metodos`). Error al cargar: «No pudimos cargar los métodos de pago.», sin botón para reintentar (`15g-metodos-error`).
+4. Sin métodos en la zona: «Sin métodos disponibles» (`15f-sin-metodos`). Error al cargar: «No pudimos cargar los métodos de pago.» **CAMBIA (D18)**: con botón «Reintentar» (`15g-metodos-error`); hoy no lo tiene.
 5. **Relación con el viaje**: el preferido sale elegido en «Tu ruta y pedir». Cambiarlo en la hoja de un viaje vale solo para ese viaje y no cambia el preferido. Si el preferido no existe en la zona, se usa el primero disponible. La hoja del viaje solo muestra los métodos de la zona.
 6. Solo conductor (no está en la maqueta): «Métodos de cobro», donde puede aceptar varios.
 
@@ -767,6 +767,26 @@ Fuente en la maqueta: `generador/perfil.py`. En la app: `lib/edit_profile_dialog
     - **Límite conocido y aceptado por el propietario**: al no comparar, alguien podría poner la cara de otra persona real que se preste a la foto. El riesgo es bajo.
     - Las caras de la maqueta son dibujos de ejemplo; el botón «Simular» no pasa a la app.
 
+### 4.22 Conducir con Express (capturas `28` a `28b`)
+
+Fuente en la maqueta: `generador/cuenta.py`. Copiado como está hoy, con la paleta única (en la app estas pantallas usan `#01339E`, y la tarjeta de estado del registro es naranja).
+
+1. **Texto de la fila del Perfil** según el estado de conductor (se ve con el botón «Simular» de abajo): «Conducir con Express», «Continuar registro de conductor», «Solicitud de conductor en revisión», «Corregir documentos», «Revisar registro de conductor» y «Cambiar de modo». En revisión o rechazado abre «Vehículo y documentos» (`DriverVehicleDocumentsPage`), que es del conductor y no está en la maqueta. En la web de Producción la fila no aparece (solo cuentas de Prueba).
+2. **«¿Cómo quieres usar Express?»** (`28-elegir-modo`, `lib/mode_chooser.dart`): Pasajero, con «Modo actual», vuelve al Perfil; Conductor dice «Regístrate para conducir con Express» o «Entra a conducir con Express». Las fotos son `assets/modo/`. Es la misma pantalla que ve una cuenta nueva, sin la flecha de volver.
+3. **«Registro de conductor», paso 1 de 5** (`28a-registro-conductor`, `lib/driver_setup.dart`): zona por GPS, país, ciudad y servicios. Mensajes: «Express todavía no está disponible para conductores en esta zona.» y «Selecciona al menos un servicio activo de la ciudad.» Al volver sin terminar: «Completa tus datos de conductor y vehículo para enviar la solicitud.» Los pasos 2 a 5 son del conductor y no están en la maqueta.
+4. **Problema de hoy en Iquique** (`28b-registro-iquique`, consulta del 2026-12-21): el registro de conductores está abierto, pero no hay ningún servicio visible para conductores en Producción, así que nadie puede pasar del paso 1. Trinidad tiene Moto Express y Moto Plus (D19).
+
+### 4.23 Cerrar sesión, entrar y crear cuenta (capturas `29` a `29b`)
+
+En la app: `_logout` (`lib/mobile_main.dart`) y `ExpressAuthPage` (`lib/auth_entry.dart`). Copiado como está hoy.
+
+1. **Cerrar sesión** sale al instante, sin preguntar, y muestra la pantalla de entrada (D19).
+2. **Entrar** (`29-entrar`, `29b-entrar-error`): correo, contraseña con ojo, «¿Olvidaste tu contraseña?», Ingresar, Continuar con Google (y con Apple solo en iPhone), Crear una cuenta, Privacidad y Términos. Los mensajes son los exactos de la app.
+3. **Crear cuenta** (`29a-crear-cuenta`): nombre, país y teléfono, código de asesor (opcional), correo y contraseña de 8 caracteres o más. Google no aparece aquí, salvo si se llegó por el QR de un asesor. Al terminar vuelve a Entrar con «Cuenta Express creada. Confirma tu correo para ingresar. Tu número quedará registrado sin código SMS.»
+4. No están en la maqueta: la corrección de correos mal escritos («¿Quisiste decir…?»), la revisión del código de asesor y la pantalla de contraseña nueva que abre el enlace del correo.
+
+Los mensajes que empiezan con «(Maqueta)» y los botones «Simular» no pasan a la app.
+
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
 - **D1 – Letra.** La maqueta usa Inter en el inicio y el mapa, y Roboto en el resto; la app usa la letra del sistema. ¿Se agrega Inter o todo queda con la del sistema?
@@ -787,7 +807,8 @@ Fuente en la maqueta: `generador/perfil.py`. En la app: `lib/edit_profile_dialog
 - **D15 – Avisos, soporte y calificaciones.** (a) Resuelto: Avisos es solo para lo que envía Express; las notificaciones de viajes y pedidos no se guardan ahí. (b) ¿El pasajero ve su nota en el Perfil (sugerido)? (c) ¿El chat abierto desde un viaje le dice a soporte de qué viaje se trata (sugerido)? Hoy no lo dice. (d) ¿Se avisa cuando soporte responde, con un contador? (e) ¿Poder eliminar o cambiar un contacto de confianza? Hoy solo se agregan.
 - **D16 – Lugares guardados.** ¿Se agregan «Cambiar nombre» y «Cambiar ubicación» (sugerido)?
 - **D17 – Editar perfil.** Resuelto (propietario, 2026-12-21): errores dentro de la ventana, «Perfil actualizado», guardar el nombre aunque se cierre la verificación, y foto del pasajero solo con la cámara y con verificación de persona real, sin comparar (4.21).
-- **D18 – Métodos de pago.** (a) ¿Mostrar el saldo en la tarjeta de Billetera Express, como ya hace la hoja del viaje, en vez de «Método disponible para este viaje.» (sugerido)? (b) ¿Botón «Reintentar» cuando no carga (sugerido)? (c) ¿Quitar la etiqueta «Preferido / Seleccionar», que repite lo que ya dice la marca de la derecha y parte los nombres en dos líneas (sugerido)?
+- **D18 – Métodos de pago.** Resuelto (propietario, 2026-12-21): saldo en Billetera Express, botón «Reintentar» y sin la etiqueta «Preferido / Seleccionar» (4.15).
+- **D19 – Cuenta.** (a) ¿Preguntar antes de cerrar sesión (sugerido)? (b) Iquique: ¿activar un servicio para conductores o cerrar el registro ahí hasta que lo haya (hoy se quedan trabados en el paso 1)?
 
 ## 6. Lista de verificación final (todas deben quedar ✅)
 
