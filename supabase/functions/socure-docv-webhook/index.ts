@@ -35,11 +35,23 @@ export function statusForDecision(decision: unknown): 'accepted' | 'rejected' | 
 Deno.serve(async (request) => {
   if (request.method !== 'POST') return json({ ok: false, error: 'method_not_allowed' }, 405);
 
-  const expected = Deno.env.get('SOCURE_WEBHOOK_TOKEN') ?? '';
+  // trim(): el cuadro de secretos de Supabase admite saltos de línea al final.
+  const expected = (Deno.env.get('SOCURE_WEBHOOK_TOKEN') ?? '').trim();
   // Acepta la contraseña en `?token=` o como «Bearer Auth» de Socure (Authorization: Bearer).
   const bearer = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
-  const supplied = new URL(request.url).searchParams.get('token') || bearer;
-  if (!expected || !supplied || !timingSafeEqual(supplied, expected)) {
+  const queryToken = (new URL(request.url).searchParams.get('token') ?? '').trim();
+  const ok = !!expected && (
+    (!!queryToken && timingSafeEqual(queryToken, expected)) ||
+    (!!bearer && timingSafeEqual(bearer, expected))
+  );
+  if (!ok) {
+    // Diagnóstico sin valores: solo largos, nunca la contraseña.
+    console.warn('socure webhook unauthorized', JSON.stringify({
+      expected_len: expected.length,
+      query_len: queryToken.length,
+      bearer_len: bearer.length,
+      has_auth_header: request.headers.has('authorization'),
+    }));
     return json({ ok: false, error: 'unauthorized' }, 401);
   }
 
