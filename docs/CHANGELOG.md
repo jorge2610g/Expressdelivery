@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR pendiente) **Maqueta del pasajero: puntos fijos de recogida.** El punto de partida solo puede ser una esquina o la mitad de una cuadra (8 por cuadra, hasta 200 m); al arrastrar el mapa salta al más cercano y nunca queda dentro de un edificio. En el Perfil se quita «Mis pedidos de comida y súper» y queda solo «Historial». Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: Billetera y Métodos de pago** con el contenido de hoy de la app y la paleta única; inventario en `ESPECIFICACION.md` 4.15 para decidir qué cambia. Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: historial único** de viajes, envíos, restaurante y súper. Sin botones de fecha ni estado; el servicio se elige en una hoja que abre el botón de rayitas y la lista carga de 10 en 10 al bajar. Solo diseño. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: Historial («Actividad») y detalle del viaje** copiados tal como están hoy en la app, con inventario en `ESPECIFICACION.md` 4.14 para decidir qué cambia. El agente `programador` pasa a Sonnet 5.6. Solo diseño y documentación. Sin interruptor.
