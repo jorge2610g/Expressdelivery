@@ -14,6 +14,7 @@ abstract final class ExpressColors {
   static const control = Color(0xFFEEEEEE); // buscador, botón secundario, chips
   static const tile = Color(0xFFF3F3F3); // cuadros de servicios, tarjetas, placa
   static const surface = Color(0xFFFFFFFF);
+  static const blueTint = Color(0xFFEAF1FB); // fondo suave azul: tarjetas e íconos
   static const ok = Color(0xFF15803D);
   static const danger = Color(0xFFC2413B);
 
@@ -279,6 +280,7 @@ abstract final class ExpressDarkColors {
   static const text = Color(0xFFF5F5F5);
   static const textSoft = Color(0xFFA6A6A6);
   static const blue = Color(0xFF7FB0F5);
+  static const blueTint = Color(0xFF16263D);
 }
 
 /// Velos y sombras suaves: un token de la guía con transparencia fija (se usan
