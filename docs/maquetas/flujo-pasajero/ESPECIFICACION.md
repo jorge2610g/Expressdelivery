@@ -29,10 +29,11 @@ Este documento dice **qué** hay que pasar de la maqueta a la app y **cómo**, p
   - «Simular: ofreció sombrilla ✓» / «Simular: sin sombrilla»;
   - «Simular: de noche…» / «Simular: de día…»;
   - «Simular: normal ›» / «vacío» / «error» / «falla al bajar» (en Historial);
+  - «Simular: normal ›» / «vacía» / «con deudas» / «error» (en Billetera) y «Simular: Trinidad ›» / «Iquique» (en Métodos de pago);
   - «Simular: 4 servicios activos ›» / «Simular: solo Viajes activo ›» / «Simular: Viajes y Restaurante ›» (en el inicio).
 
   Son controles para probar la maqueta. En la app, esos cambios los produce la realidad: el conductor avanza el viaje, la hora, la demanda real o la respuesta del conductor.
-- Las pantallas de Restaurante/Súper y Billetera son **cuadros de texto de relleno**. En la app se mantienen las pantallas actuales, sin cambios. Perfil (4.13) e Historial (4.14) sí están dibujadas.
+- La pantalla de Restaurante/Súper es un **cuadro de texto de relleno**. En la app se mantienen las pantallas actuales, sin cambios. Perfil (4.13), Historial (4.14) y Billetera (4.15) sí están dibujadas.
 - El dibujo del mapa, la ruta dibujada y las motos dibujadas. En la app van el mapa, la ruta y los conductores reales.
 - El código QR dibujado. En la app va la imagen real que subió el conductor.
 - El temporizador fijo «2:53», «Tienes 4:23 para abordar» y «Aceptar · 24 s». En la app son cuentas regresivas reales.
@@ -539,6 +540,28 @@ Cada opción: tarjeta blanca de radio 20 con borde `#E5E7EB`, filas de 56 px, í
 
 En la maqueta no abren nada: las filas de restaurante y súper, «Recibo» y «Soporte».
 
+### 4.15 Billetera (capturas `15` a `15e`): contenido de la app de hoy, con la paleta única
+
+En la app: `ExpressWalletPage` (`lib/express_account_pages.dart`, ≈ línea 1458) y `ExpressPaymentMethodsPage` (≈ línea 2363). Se copió **el contenido de hoy del pasajero**; solo cambian los colores (paleta única) y el formato del precio («$ 4.500» en vez de «CLP 4.500»). Qué cambia lo decide el propietario (D10).
+
+**«Pagos y billetera»**, de arriba hacia abajo:
+
+1. Tarjeta azul «Billetera Express» con el saldo (36 px) y «Saldo disponible», o «Saldo por regularizar» si es negativo. El pasajero **no** tiene botón «Recargar» (solo el conductor).
+2. Solo si hay un pago sin terminar: botón «Revisar recarga digital pendiente» o «Revisar pago de deuda pendiente».
+3. Solo si debe una cancelación: «Deuda por cancelación pendiente», total y botón «Pagar deuda con Mercado Pago» (Bolivia: VeriPagos).
+4. Solo si hay un ajuste del panel: «Ajuste pendiente», monto, hasta 3 motivos y «Pagar ajuste pendiente».
+5. «Métodos de pago»: texto y botón «Ver métodos».
+6. «Movimientos»: ícono + verde o − rojo, nombre (Ingreso por viaje, Comisión Express, Pago de servicio, Devolución, Recarga, Ajuste de billetera, Cupón Express acreditado, Bono de reto), referencia (o la fecha si no hay referencia) y monto. Vacío: «Sin movimientos todavía».
+7. Error: «No pudimos cargar esta sección.» y «Reintentar».
+
+Solo conductor (no está en la maqueta): Recargar, Ingresos y Comisiones, retiros, plan o suscripción, recarga pendiente y aviso de moneda distinta.
+
+**«Métodos de pago»** (desde «Ver métodos» o desde el Perfil): «Método preferido para viajes», explicación y una tarjeta por método activo **en la zona** (`my_ride_payment_methods`). El elegido dice «Preferido»; al cambiar sale «Método preferido actualizado.». En Producción al 2026-12-21: Trinidad tiene Efectivo, QR del conductor y Billetera Express; Iquique solo Efectivo.
+
+Detalles de hoy que conviene decidir en D10: el texto «Efectivo activo · tarjeta y billetera próximamente» sale de una columna global (`app_settings.allow_wallet`) y es falso en Trinidad; las recargas muestran un código interno; los movimientos con referencia no muestran la fecha; los movimientos no cargan por partes.
+
+En la maqueta no abren nada los botones de pago y de revisión.
+
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
 - **D1 – Letra.** La maqueta usa Inter en el inicio y el mapa, y Roboto en el resto; la app usa la letra del sistema. ¿Se agrega Inter o todo queda con la del sistema?
@@ -550,6 +573,7 @@ En la maqueta no abren nada: las filas de restaurante y súper, «Recibo» y «S
 - **D7 – Nombre «Mototaxi».** La maqueta llama «Mototaxi» al servicio del pasajero (sin la fila Moto Plus). Para cambiarlo en la app hace falta una migración nueva para el nombre y cambiar los textos fijos.
 - **D8 – Perfil.** Qué se queda, qué se quita y qué cambia del inventario de 4.13 (los colores ya pasaron a la paleta única).
 - **D9 – Historial único.** ¿Se quita «Mis pedidos de comida y súper» del Perfil, ahora que los pedidos están en el Historial? ¿Hace falta algún filtro por estado (solo cancelados)?
+- **D10 – Billetera.** Qué se queda, qué se quita y qué cambia del inventario de 4.15.
 
 ## 6. Lista de verificación final (todas deben quedar ✅)
 
