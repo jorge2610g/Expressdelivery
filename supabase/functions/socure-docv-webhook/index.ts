@@ -40,10 +40,25 @@ Deno.serve(async (request) => {
   // Acepta la contraseña en `?token=` o como «Bearer Auth» de Socure (Authorization: Bearer).
   const bearer = (request.headers.get('authorization') ?? '').replace(/^Bearer\s+/i, '').trim();
   const queryToken = (new URL(request.url).searchParams.get('token') ?? '').trim();
+  // Socure agrega unos pocos caracteres alrededor de la ficha (siempre +3 en las pruebas):
+  // se acepta si la ficha configurada aparece entera dentro, con como mucho 8 extra.
+  const bearerIndex = expected.length >= 20 && bearer.length - expected.length <= 8
+    ? bearer.indexOf(expected)
+    : -1;
+  const bearerWrapped = bearerIndex >= 0;
   const ok = !!expected && (
     (!!queryToken && timingSafeEqual(queryToken, expected)) ||
-    (!!bearer && timingSafeEqual(bearer, expected))
+    (!!bearer && timingSafeEqual(bearer, expected)) ||
+    bearerWrapped
   );
+  if (bearerWrapped && bearer.length !== expected.length) {
+    // Solo los caracteres que agrega Socure, nunca la ficha.
+    console.log('socure webhook bearer extra', JSON.stringify({
+      index: bearerIndex,
+      before: bearer.slice(0, bearerIndex),
+      after: bearer.slice(bearerIndex + expected.length),
+    }));
+  }
   if (!ok) {
     // Diagnóstico sin valores: solo largos, nunca la contraseña.
     console.warn('socure webhook unauthorized', JSON.stringify({

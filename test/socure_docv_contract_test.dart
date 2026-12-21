@@ -68,6 +68,8 @@ void main() {
     expect(webhook, contains('SOCURE_WEBHOOK_TOKEN'));
     expect(webhook, contains('timingSafeEqual(bearer, expected)'));
     expect(webhook, contains("request.headers.get('authorization')"));
+    expect(webhook, contains('bearer.length - expected.length <= 8'));
+    expect(webhook, contains('expected.length >= 20'));
     expect(webhook, contains("'unauthorized' }, 401"));
     expect(webhook, contains('/api/evaluation/\${encodeURIComponent(evalId)}'));
     expect(webhook, contains("'evaluation_completed'"));
