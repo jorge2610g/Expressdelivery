@@ -1313,10 +1313,14 @@ class PickupConfirmationPage extends StatefulWidget {
   /// pasajero se queda en esta pantalla.
   final Future<bool> Function(BuildContext context)? beforeConfirm;
 
+  /// Texto del botón principal.
+  final String confirmLabel;
+
   const PickupConfirmationPage({
     super.key,
     required this.initial,
     this.beforeConfirm,
+    this.confirmLabel = 'Solicitar',
   });
 
   @override
@@ -1470,18 +1474,17 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
   Future<void> _snapPickupToCorner(LatLng target) async {
     final serial = pickupReverseSerial;
     const distance = Distance();
-    var point = target;
-    var clamped = false;
-    if (distance(limitCenter, point) > _pickupLimitMeters) {
-      final bearing = distance.bearing(limitCenter, point);
-      point = distance.offset(limitCenter, _pickupLimitMeters - 5, bearing);
-      clamped = true;
-      _showLimitMessage();
-    }
+    final clamped = distance(limitCenter, target) > _pickupLimitMeters;
+    if (clamped) _showLimitMessage();
     if (cornerDots.isEmpty) await _loadCornerDots();
     if (!mounted || serial != pickupReverseSerial || pickupMapMoving) return;
-    final corner = StreetCorners.nearest(point, cornerDots);
-    final dest = corner ?? (clamped ? point : null);
+    // Mismas reglas que se aplican solas al tocar Solicitar (street_corners.dart).
+    final snapped = snapPickupLatLng(
+      point: target,
+      anchor: limitCenter,
+      corners: cornerDots,
+    );
+    final dest = (!clamped && snapped == target) ? null : snapped;
     if (dest == null) {
       _resolvePickupAddress(point: target, force: true);
       return;
@@ -1925,9 +1928,9 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                               borderRadius: BorderRadius.circular(20),
                             ),
                           ),
-                          child: const Text(
-                            'Solicitar',
-                            style: TextStyle(
+                          child: Text(
+                            widget.confirmLabel,
+                            style: const TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w900,
                             ),

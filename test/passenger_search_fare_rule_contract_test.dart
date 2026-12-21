@@ -70,12 +70,12 @@ void main() {
     expect(service, contains('return null;'));
     expect(
       home,
-      contains(r"final rule = await widget.service.passengerSearchFareRule(rideId);"),
+      contains('rule = await widget.service.passengerSearchFareRule('),
     );
     expect(
       home,
       contains(r"asDouble(rule?['step']) ?? expressSearchFareStep(ruleCurrency)"),
     );
-    expect(home, contains('late final num step = widget.step;'));
+    expect(home, contains('num get _step => widget.prompt.step;'));
   });
 }

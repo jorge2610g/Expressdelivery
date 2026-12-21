@@ -53,7 +53,7 @@ jobs:
           native = Path('lib/push_notifications_native.dart').read_text()
           branding = Path('.github/scripts/prepare_android_branding.py').read_text()
           web_push = Path('web/express_push_sw.js').read_text()
-          assert home.count("'Elige tu viaje'") == 2
+          assert home.count("'Elige tu viaje'") == 1
           assert "'¿A dónde vas?',\n                textAlign: TextAlign.center" in home
           assert home.count("textAlign: TextAlign.center") >= 12
           assert "largeIcon: const DrawableResourceAndroidBitmap(" in native

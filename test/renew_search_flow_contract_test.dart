@@ -17,7 +17,7 @@ void main() {
 
   String decisionBody() {
     final start = home.indexOf('Future<void> _showSearchRenewalDecision(');
-    final end = home.indexOf('Future<num?> _askSearchFare(');
+    final end = home.indexOf('Future<void> _searchAgainFor(');
     expect(start, isNonNegative, reason: 'missing _showSearchRenewalDecision');
     expect(end, greaterThan(start));
     return home.substring(start, end);
@@ -67,30 +67,34 @@ void main() {
     expect(helper, contains('renewRideRequest('));
   });
 
-  test('Subir is a direct adjust panel with the confirmed fare as floor and the request currency', () {
-    final start = home.indexOf('class _SearchFareDialogState');
-    final end = home.indexOf('class _SearchRoundDecisionDialog');
+  test('Subir is the inline − / + of the search card with the confirmed fare as floor and the request currency', () {
+    final start = home.indexOf('class _SearchRenewalInlineState');
+    final end = home.indexOf('class _PassengerSearchStatusCard ');
     expect(start, isNonNegative);
     expect(end, greaterThan(start));
     final panel = home.substring(start, end);
-    expect(panel, contains('late final num step = widget.step;'));
     expect(panel, contains('No puedes bajar de la oferta confirmada.'));
-    expect(panel, contains('bool get _canDecrease => offer - step >= widget.initialFare;'));
-    expect(panel, contains('offer > widget.initialFare'));
-    expect(panel, contains('Navigator.pop(context, offer)'));
-    expect(panel, contains('Buscar 3 min más'));
+    expect(panel, contains('bool get _canDecrease => offer - _step >= widget.prompt.currentFare;'));
+    expect(panel, contains('bool get _raised => offer > widget.prompt.currentFare;'));
+    expect(panel, contains("_SearchRenewalChoice('raise', offer)"));
+    expect(panel, contains('Seguir buscando 3 min'));
     expect(panel, isNot(contains('TextField(')));
+    // Ya no hay diálogos: ni «Ajusta tu oferta» ni un segundo diálogo de decisión.
+    expect(home, isNot(contains('_SearchFareDialog')));
+    expect(home, isNot(contains('_SearchRoundDecisionDialog')));
+    expect(home, isNot(contains("Text('Ajusta tu oferta')")));
 
     final raise = home.substring(
-      home.indexOf("if (result == 'raise') {"),
-      home.indexOf('Future<num?> _askSearchFare('),
+      home.indexOf('Future<void> _showSearchRenewalDecision('),
+      home.indexOf('Future<void> _searchAgainFor('),
     );
     expect(raise, contains("ride['currency']?.toString()"));
+    expect(raise, isNot(contains('showDialog')));
   });
 
   test('decision copy names the request type and never says repartidor', () {
     expect(home, contains("'Seguimos buscando un conductor para tu '"));
-    expect(home, contains("'\${widget.isParcel ? 'envío' : 'viaje'}. '"));
+    expect(home, contains("'\${widget.prompt.isParcel ? 'envío' : 'viaje'}. '"));
     expect(home, isNot(contains('Seguimos buscando un repartidor')));
   });
 
