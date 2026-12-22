@@ -1,0 +1,58 @@
+name: Icono de la ficha de Google Play
+
+# Solo manual y solo desde main. Cambia únicamente el icono público de la ficha;
+# no toca versiones, pistas, textos ni capturas. Guarda el icono anterior.
+on:
+  workflow_dispatch:
+    inputs:
+      icon:
+        description: 'Icono que se publica'
+        required: true
+        type: choice
+        options: [navidad, normal]
+      confirm:
+        description: 'Escribe CAMBIAR ICONO PUBLICO para confirmar'
+        required: true
+      dry_run:
+        description: 'true = sube y valida, pero no confirma nada'
+        required: true
+        default: 'true'
+
+permissions:
+  contents: read
+
+# Mismo grupo que la compilación: dos ediciones de Play a la vez se invalidan.
+concurrency:
+  group: express-android-builder
+  cancel-in-progress: false
+
+jobs:
+  icon:
+    if: github.ref == 'refs/heads/main' && inputs.confirm == 'CAMBIAR ICONO PUBLICO'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v5
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Cambiar el icono de la ficha
+        shell: bash
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          ICON: ${{ inputs.icon }}
+          DRY_RUN: ${{ inputs.dry_run }}
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check --quiet 'google-auth==2.62.0' 'requests==2.34.2'
+          python scripts/play_update_store_icon.py
+
+      - name: Guardar el icono anterior
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: icono-anterior-${{ github.run_id }}
+          path: icono-anterior/
+          if-no-files-found: ignore
+          retention-days: 90
