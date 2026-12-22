@@ -23,7 +23,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 | Panel `https://admin.expressviajes.online/` | Adminexpress 1.0.2+47, commit `ca34981` | `version.json`, desplegado el 2026-12-19 04:24 UTC |
 | Android `com.express.usuario1` | 1.6.16+205 (`build_jobs` `b8cc393a…`) | En Play Producción según `sync-play-production`. Publicada en `app_releases` como **actualización obligatoria** el 2026-12-18 16:48 UTC; se avisó a 272 usuarios. El propietario aprobó la prueba en teléfono |
 
-- **Siguiente build Android: 206.** Solo se genera cuando el propietario escribe «genera APK».
+- **Siguiente build Android: 208** (la 206 está en Prueba interna y la 207 está solicitada). Solo se genera cuando el propietario escribe «genera APK».
 - Todo lo unido después de la 205 (#956 en adelante: Market, portada por entorno, cupón automático y conductores de Prueba sin bloqueo de zona) está **solo en la web**. Llegará a Android con el próximo APK.
 
 ## Base de datos (Supabase `zgpijrznvaskgcmauwxx`)
@@ -79,7 +79,7 @@ Tiempo real del local (2026-12-20, migración `market_pedido_en_vivo_local`): la
 
 `express-push-dispatch` está desplegada en la versión 129 (2026-12-22, autorizada por el propietario): con la app cerrada, los pedidos de restaurante y súper llegan en la tarjeta flotante desde la build 206; las anteriores siguen con la notificación normal. Falta verla con un pedido real.
 
-En la 206: tarjeta flotante blanca con restaurante y supermercado (PR #1106) y ofertas que encienden la pantalla bloqueada (`LockOfferActivity`). La 206 (1.6.17) está en Prueba interna desde el 2026-12-22, sin promover a Producción; siguiente build: 207. En la prueba del propietario, la pantalla de bloqueo sale sin tarjeta: corregido en `main`, llega con la 207. El icono navideño de la ficha de Play espera a que la cuenta `play-publisher` tenga permiso sobre la ficha (el ensayo respondió 403 al validar). Falta probar en teléfonos (Android 14 o más con y sin el permiso de pantalla completa, y un Xiaomi o Samsung).
+En la 206: tarjeta flotante blanca con restaurante y supermercado (PR #1106) y ofertas que encienden la pantalla bloqueada (`LockOfferActivity`). La 206 (1.6.17) está en Prueba interna desde el 2026-12-22, sin promover a Producción; la 207 (1.6.18) está solicitada para Prueba interna. En la prueba del propietario, la pantalla de bloqueo de la 206 salía sin tarjeta: corregido en la 207 (PR #1113). El icono navideño de la ficha de Play lo subió el propietario el 2026-12-22; el proceso `play-store-icon.yml` no puede confirmar cambios hasta que la cuenta `play-publisher` tenga permiso sobre la ficha. Falta probar en teléfonos (Android 14 o más con y sin el permiso de pantalla completa, y un Xiaomi o Samsung).
 
 ## Pendientes
 
