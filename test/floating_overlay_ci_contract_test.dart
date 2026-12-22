@@ -65,10 +65,20 @@ void main() {
 
   test('native overlay reuses the same Express task instead of starting a blank Flutter task', () {
     final native = File(
-      'android_overlay/kotlin/com/express/usuario1/FloatingOfferService.kt',
+      'android_overlay/kotlin/com/express/usuario1/ExpressTask.kt',
     ).readAsStringSync();
+    // Solo la Activity principal: la pantalla de bloqueo es del mismo paquete y
+    // traerla al frente no abría Express (207).
+    expect(native, contains('baseIntent.component?.className == main'));
+    for (final file in ['FloatingOfferService', 'DriverBubbleService']) {
+      final source = File(
+        'android_overlay/kotlin/com/express/usuario1/$file.kt',
+      ).readAsStringSync();
+      expect(source, contains('ExpressTask.open(this)'));
+      expect(source, isNot(contains('moveToFront')));
+    }
     expect(native, contains('activityManager.appTasks.firstOrNull'));
-    expect(native, contains('ownTask.moveToFront()'));
+    expect(native, contains('ownTask?.moveToFront()'));
     expect(native, isNot(contains('Intent.FLAG_ACTIVITY_CLEAR_TOP')));
     expect(native, isNot(contains('Intent.FLAG_ACTIVITY_REORDER_TO_FRONT')));
     expect(workflow, contains('android:taskAffinity'));

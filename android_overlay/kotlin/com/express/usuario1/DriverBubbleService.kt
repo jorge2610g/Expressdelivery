@@ -1,6 +1,5 @@
 package com.express.usuario1
 
-import android.app.ActivityManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
@@ -137,7 +136,7 @@ class DriverBubbleService : Service() {
                         // Tap: open Express. Dart hides the bubble once Express is visible.
                         removeDismissTarget()
                         FloatingOfferPlugin.emitBubble("open_app")
-                        openApp()
+                        ExpressTask.open(this)
                         hide()
                     } else if (isOverDismissTarget(lp, size, metrics.heightPixels)) {
                         removeDismissTarget()
@@ -283,28 +282,6 @@ class DriverBubbleService : Service() {
         lp.x = if (centerX < screenWidth / 2) margin else screenWidth - size - margin
         lp.y = lp.y.coerceIn(dp(24), screenHeight - size - dp(24))
         windowManager?.updateViewLayout(view, lp)
-    }
-
-    private fun openApp() {
-        // Mismo criterio que la tarjeta: traer la tarea propia al frente en lugar
-        // de crear una segunda Activity singleInstance.
-        val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val restored = runCatching {
-            val ownTask = activityManager.appTasks.firstOrNull { task ->
-                val base = task.taskInfo.baseIntent
-                base?.component?.packageName == packageName || base?.getPackage() == packageName
-            }
-            if (ownTask != null) {
-                ownTask.moveToFront()
-                true
-            } else {
-                false
-            }
-        }.getOrDefault(false)
-        if (restored) return
-        val launch = packageManager.getLaunchIntentForPackage(packageName) ?: return
-        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        runCatching { startActivity(launch) }
     }
 
     private fun hide() {

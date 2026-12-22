@@ -175,7 +175,9 @@ class LockOfferActivity : Activity() {
     private fun finishQuietly() {
         handler.removeCallbacks(expire)
         if (current?.get() === this) current = null
-        if (!isFinishing) finish()
+        // Con su tarea: si quedara en el sistema, «abrir Express» podría traerla de vuelta
+        // y se cerraría al instante (visto en la 207).
+        if (!isFinishing) finishAndRemoveTask()
     }
 
     companion object {
@@ -230,8 +232,11 @@ class LockOfferActivity : Activity() {
                 host,
                 object : KeyguardManager.KeyguardDismissCallback() {
                     override fun onDismissSucceeded() {
-                        host.finishQuietly()
+                        // Express pasa al frente antes de cerrar el fondo: sin
+                        // `current`, la acción sigue sin volver a pedir la huella.
+                        if (current?.get() === host) current = null
                         onUnlocked()
+                        host.finishQuietly()
                     }
                 },
             )

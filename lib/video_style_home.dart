@@ -10024,6 +10024,16 @@ class _DriverMapHomeState extends State<DriverMapHome>
     // Consume native intent independently of expensive Supabase initialization.
     // The offer itself is not opened until cachedData is ready and a fresh
     // authorized, unexpired row has been fetched from the backend.
+    final exit = await _floatingOffers.bridge.takeLastExit();
+    if (exit != null) {
+      unawaited(AppErrorReporter.event(
+        'ANDROID_LAST_EXIT',
+        source: 'android_process',
+        screen: 'driver_home',
+        message: exit['reason']?.toString() ?? 'unknown',
+        context: exit,
+      ));
+    }
     // ✕ / deslizar que la tarjeta guardó mientras el motor no vivía.
     final dismissals = await _floatingOffers.bridge.consumeDismissed();
     if (!mounted) return;

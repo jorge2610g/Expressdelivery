@@ -423,6 +423,16 @@ class DriverFloatingOfferBridge {
     }
   }
 
+  /// Por qué cerró Android la app la última vez; null si no hay un cierre nuevo.
+  Future<Map<String, dynamic>?> takeLastExit() async {
+    try {
+      final raw = await _channel.invokeMethod<Object?>('takeLastExit');
+      return raw is Map ? Map<String, dynamic>.from(raw) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<bool> hasPermission() async {
     try {
       return await _channel.invokeMethod<bool>('hasPermission') ?? false;
