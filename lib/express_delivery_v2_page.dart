@@ -59,7 +59,7 @@ Color _dAmberSoft(BuildContext context) =>
 bool _dDark(BuildContext context) => PassengerPalette.isDark(context);
 
 Color _dCanvas(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF0B1020) : PassengerPalette.gray;
+    _dDark(context) ? PassengerPalette.surface(context) : PassengerPalette.gray;
 
 Color _dSurface(BuildContext context) => PassengerPalette.surface(context);
 
@@ -1921,7 +1921,7 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
                             Text(
                               _dMoney(order['total_amount'], currency),
                               style: TextStyle(
-                                color: _dBlue,
+                                color: _dBrand(context),
                                 fontWeight: FontWeight.w900,
                               ),
                             ),
@@ -2918,7 +2918,7 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
                   child: FilledButton.icon(
                     onPressed: widget.onCart,
                     style: FilledButton.styleFrom(
-                      backgroundColor: _dBrand(context),
+                      backgroundColor: _dBlue,
                       foregroundColor: Colors.white,
                       minimumSize: const Size.fromHeight(50),
                       shape: RoundedRectangleBorder(
@@ -3324,9 +3324,18 @@ class _DTheme extends StatelessWidget {
     return Theme(
       data: base.copyWith(
         scaffoldBackgroundColor: _dCanvas(context),
+        colorScheme: base.colorScheme.copyWith(
+          primary: brand,
+          onPrimary: _dDark(context) ? PassengerPalette.ink : Colors.white,
+          primaryContainer: _dBrandSoft(context),
+          onPrimaryContainer: brand,
+          secondaryContainer: _dBrandSoft(context),
+          onSecondaryContainer: brand,
+        ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-            backgroundColor: brand,
+            // El relleno es el azul de marca también en modo oscuro.
+            backgroundColor: _dBlue,
             foregroundColor: Colors.white,
             disabledBackgroundColor: _dSurfaceAlt(context),
             disabledForegroundColor: _dMutedText(context),
@@ -3629,7 +3638,7 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
                                 base + extras,
                               ),
                         style: FilledButton.styleFrom(
-                          backgroundColor: _dBrand(context),
+                          backgroundColor: _dBlue,
                           foregroundColor: Colors.white,
                           minimumSize: const Size.fromHeight(50),
                           shape: RoundedRectangleBorder(
@@ -4897,6 +4906,10 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
                 ),
                 const SizedBox(width: 7),
                 FilledButton.tonal(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _dBrandSoft(context),
+                    foregroundColor: _dBrand(context),
+                  ),
                   onPressed: () => _requote(notifyCoupon: true),
                   child: const Text('Aplicar'),
                 ),
@@ -5897,6 +5910,7 @@ class _DeliveryOrderTrackingPageState
         padding: const EdgeInsets.only(top: 12),
         child: _orderStagesStrip(context, status),
       ),
+      expandable: status != 'delivered' && status != 'cancelled',
       details: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -6038,11 +6052,12 @@ class _DeliveryOrderTrackingPageState
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text(
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
                   stages[i],
                   textAlign: TextAlign.center,
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: i <= current
                         ? ExpressTripColors.text(context)
@@ -6052,6 +6067,7 @@ class _DeliveryOrderTrackingPageState
                         ? FontWeight.w900
                         : FontWeight.w600,
                   ),
+                ),
                 ),
               ],
             ),
@@ -6122,9 +6138,14 @@ class _DeliveryOrderTrackingPageState
           backgroundColor: _dSurface(context),
           surfaceTintColor: _dSurface(context),
           foregroundColor: _dText(context),
-          title: const Text(
-            'Seguimiento del pedido',
-            style: TextStyle(fontWeight: FontWeight.w900),
+          titleSpacing: 0,
+          title: const FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Seguimiento del pedido',
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
+            ),
           ),
           actions: [
             IconButton(
@@ -6260,9 +6281,16 @@ class _DeliveryOrderTrackingPageState
                           Icons.location_on_rounded,
                           color: _dBlue,
                         ),
-                        title: const Text('Dirección de entrega'),
+                        title: const Text(
+                          'Dirección de entrega',
+                          style: TextStyle(fontSize: 13),
+                        ),
                         subtitle: Text(
                           order['dropoff_address']?.toString() ?? '—',
+                          style: TextStyle(
+                            color: _dMutedText(context),
+                            fontSize: 11,
+                          ),
                         ),
                       ),
                     ),
@@ -6479,7 +6507,7 @@ class _DeliveryOrderTrackingPageState
           Text(
             value,
             style: TextStyle(
-              color: strong ? _dBlue : _dText(context),
+              color: strong ? _dBrand(context) : _dText(context),
               fontWeight: strong ? FontWeight.w900 : FontWeight.w700,
             ),
           ),
@@ -8664,7 +8692,7 @@ class _ProductCard extends StatelessWidget {
                   Text(
                     _dMoney(effective, currency),
                     style: TextStyle(
-                      color: _dBlue,
+                      color: _dBrand(context),
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -9460,7 +9488,7 @@ class _CheckoutBlock extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
       decoration: BoxDecoration(
         color: _dSurface(context),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _dBorderColor(context)),
       ),
       child: Column(
@@ -9468,28 +9496,23 @@ class _CheckoutBlock extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: _dBrandSoft(context),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: _dBrand(context), size: 18),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                title,
-                style: TextStyle(
-                  color: _dText(context),
-                  fontWeight: FontWeight.w900,
-                  fontSize: 15,
+              Icon(icon, color: _dBrand(context), size: 18),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: _dText(context),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          child,
+          const SizedBox(height: 10),
+          // Los ListTile de dentro pintan sobre este Material.
+          Material(type: MaterialType.transparency, child: child),
         ],
       ),
     );

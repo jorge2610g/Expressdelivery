@@ -251,9 +251,14 @@ class _MarketStoreViewState extends State<MarketStoreView> {
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             sliver: SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              // Alto = foto cuadrada + nombre de dos líneas (crece con la
+              // letra del sistema).
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 4,
-                childAspectRatio: .82,
+                mainAxisExtent:
+                    (MediaQuery.sizeOf(context).width - 24 - 18) / 4 +
+                    6 +
+                    MediaQuery.textScalerOf(context).scale(28),
                 mainAxisSpacing: 6,
                 crossAxisSpacing: 6,
               ),

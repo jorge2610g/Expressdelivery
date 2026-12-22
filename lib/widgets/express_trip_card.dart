@@ -121,6 +121,9 @@ class ExpressTripCard extends StatefulWidget {
   /// llegar al final del detalle cuando no cabe en pantalla.
   final ScrollController? scrollController;
 
+  /// false: tarjeta fija (sin manija) con el detalle siempre a la vista.
+  final bool expandable;
+
   const ExpressTripCard({
     super.key,
     required this.leading,
@@ -133,6 +136,7 @@ class ExpressTripCard extends StatefulWidget {
     this.belowActions,
     this.details,
     this.scrollController,
+    this.expandable = true,
   });
 
   @override
@@ -198,15 +202,17 @@ class _ExpressTripCardState extends State<ExpressTripCard>
     final actions = widget.actions;
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
-      onVerticalDragStart: (_) => _scrollingPanel = false,
-      onVerticalDragUpdate: (d) {
+      onVerticalDragStart: !widget.expandable
+          ? null
+          : (_) => _scrollingPanel = false,
+      onVerticalDragUpdate: !widget.expandable ? null : (d) {
         if (_scrollPanel(d.delta.dy)) return;
         _open.value = (_open.value - d.delta.dy / _detailsHeight).clamp(
           0.0,
           1.0,
         );
       },
-      onVerticalDragEnd: (d) {
+      onVerticalDragEnd: !widget.expandable ? null : (d) {
         if (_scrollingPanel) {
           _scrollingPanel = false;
           return;
@@ -230,7 +236,7 @@ class _ExpressTripCardState extends State<ExpressTripCard>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            GestureDetector(
+            if (widget.expandable) GestureDetector(
               behavior: HitTestBehavior.opaque,
               onTap: () => _settle(velocity: _open.value > .5 ? 400 : -400),
               child: SizedBox(
@@ -334,7 +340,9 @@ class _ExpressTripCardState extends State<ExpressTripCard>
               ),
             ],
             if (widget.belowActions != null) widget.belowActions!,
-            if (widget.details != null)
+            if (widget.details != null && !widget.expandable)
+              widget.details!,
+            if (widget.details != null && widget.expandable)
               AnimatedBuilder(
                 animation: _open,
                 builder: (context, child) => ClipRect(
