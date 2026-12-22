@@ -4,17 +4,23 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'driver_notice_sheet.dart';
+import 'driver_page_kit.dart';
 import 'services/express_service.dart';
 
 class DriverWalletGatewayDialog extends StatefulWidget {
   final ExpressService service;
   final Map<String, dynamic> checkout;
   final FutureOr<void> Function() onApproved;
+
+  /// Contenido de la hoja del conductor en vez de ventana.
+  final bool sheet;
   const DriverWalletGatewayDialog({
     super.key,
     required this.service,
     required this.checkout,
     required this.onApproved,
+    this.sheet = false,
   });
   @override
   State<DriverWalletGatewayDialog> createState() =>
@@ -124,16 +130,85 @@ class _DriverWalletGatewayDialogState
     }
   }
 
+  Widget _sheet(String title, String amount) {
+    const gap = SizedBox(height: 10);
+    if (confirmed) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          DriverBadgeMessage(
+            icon: Icons.check_rounded,
+            tone: DriverTone.ok,
+            title: '¡Pago confirmado!',
+            text: message.replaceFirst('¡Pago confirmado! ', ''),
+          ),
+          gap,
+          DriverSheetButton(
+            label: 'Finalizar',
+            onPressed: checking ? null : () => Navigator.pop(context),
+          ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DriverSheetTitle(title),
+        if (!mercadoPago) Center(child: _qr()),
+        DriverBadgeMessage(
+          icon: mercadoPago
+              ? Icons.credit_card_rounded
+              : Icons.qr_code_2_rounded,
+          title: amount,
+          text: mercadoPago
+              ? 'Se paga en el sitio seguro de Mercado Pago. Al volver, '
+                  'Express lo verifica.'
+              : 'Paga este QR desde la aplicación de tu banco.',
+        ),
+        gap,
+        DriverBanner(
+          tone: DriverTone.wait,
+          icon: Icons.schedule_rounded,
+          title: message,
+          text: cancellationDebt
+              ? 'La deuda se considera pagada solo cuando el proveedor '
+                  'confirma el pago.'
+              : 'El saldo se acredita solo cuando el proveedor confirma el '
+                  'pago.',
+        ),
+        const SizedBox(height: 14),
+        if (mercadoPago) ...[
+          DriverSheetButton(
+              label: 'Pagar con Mercado Pago', onPressed: _openCheckout),
+          gap,
+        ],
+        DriverSheetButton(
+          label: checking ? 'Verificando…' : 'Verificar pago',
+          outlined: mercadoPago,
+          onPressed: checking ? null : _verify,
+        ),
+        gap,
+        DriverSheetButton(
+          label: 'Cerrar',
+          outlined: true,
+          onPressed: checking ? null : () => Navigator.pop(context),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final amount = widget.checkout['amount']?.toString() ?? '';
     final currency = widget.checkout['currency_code']?.toString() ?? '';
-    return AlertDialog(
-      title: Text(extraTrip
+    final title = extraTrip
           ? (mercadoPago ? 'Viaje adicional con Mercado Pago' : 'Pago del viaje adicional')
           : mercadoPago
               ? (cancellationDebt ? 'Deuda con Mercado Pago' : 'Recarga con Mercado Pago')
-              : (cancellationDebt ? 'Deuda con VeriPagos' : 'Recarga con VeriPagos')),
+              : (cancellationDebt ? 'Deuda con VeriPagos' : 'Recarga con VeriPagos');
+    if (widget.sheet) return _sheet(title, driverMoney(amount, currency));
+    return AlertDialog(
+      title: Text(title),
       content: SizedBox(
         width: 380,
         child: SingleChildScrollView(

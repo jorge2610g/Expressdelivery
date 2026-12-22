@@ -41,12 +41,13 @@ void main() {
     );
   });
 
-  test('la billetera del conductor muestra la tarjeta de retiro', () {
-    final src = File('lib/express_account_pages.dart').readAsStringSync();
-    expect(src, contains('DriverWithdrawalCard('));
-    final card = File('lib/driver_withdrawal_card.dart').readAsStringSync();
-    expect(card, contains("driverWithdrawalStatus()"));
-    expect(card, contains("enabled'] != true"));
+  test('la billetera solo ofrece retirar si el servidor lo activa', () {
+    final view = File('lib/driver_wallet_part.dart').readAsStringSync();
+    expect(view, contains("final withdrawals = w['enabled'] == true;"));
+    expect(view, contains("onPressed: canWithdraw ? onWithdraw : null"));
+    final page = File('lib/express_account_pages.dart').readAsStringSync();
+    expect(page, contains('driverWithdrawalStatus()'));
+    expect(page, contains('openDriverWithdrawal('));
   });
 
   test('número de cuenta: solo dígitos, entre 5 y 20, acepta espacios y guiones', () {

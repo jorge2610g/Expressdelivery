@@ -1285,6 +1285,24 @@ class ExpressService {
     return row == null ? null : Map<String, dynamic>.from(row);
   }
 
+  /// Nombres de varios usuarios a la vez, por id. Vacío si falla.
+  Future<Map<String, String>> userNames(List<String> ids) async {
+    if (ids.isEmpty) return const {};
+    try {
+      final rows = await supabase
+          .from('users')
+          .select('id,full_name')
+          .inFilter('id', ids);
+      return {
+        for (final row in rows)
+          if ((row['full_name']?.toString().trim() ?? '').isNotEmpty)
+            row['id'].toString(): row['full_name'].toString().trim(),
+      };
+    } catch (_) {
+      return const {};
+    }
+  }
+
   Future<Map<String, dynamic>?> driverProfileById(String id) async {
     final row = await supabase.rpc(
       'driver_profile_for_viewer',
