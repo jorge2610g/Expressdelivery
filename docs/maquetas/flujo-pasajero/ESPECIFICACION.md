@@ -765,6 +765,8 @@ Fuente en la maqueta: `generador/perfil.py`. En la app: `lib/edit_profile_dialog
     4. **Rechazada** (`27m-foto-rechazada`, nueva): «No aceptamos esta foto», con el motivo: «Tiene que ser una foto tuya, tomada en el momento. No sirven dibujos ni fotos de otra foto.» o «No vemos tu cara en la foto.» Botones «Tomar otra foto» y «Cerrar».
     5. **Servicio caído, sin respuesta o sin cupo** (`27n-foto-servicio-caido`, nueva): nunca se acepta la foto sin comprobar. «No pudimos comprobar tu foto», con «Reintentar» y «Cerrar».
 
+    6. **La misma foto en el primer viaje y en la selfie del día** (propietario, 2026-12-22; capturas `27o` a `27r`): detalle en `CAMBIOS_PENDIENTES.md`, punto 9.
+
     Cómo implementarlo en el servidor:
     - **Dos comprobaciones, en este orden**: (a) que haya una cara, con el detector propio y gratuito (`face_detector.mjs`); (b) que sea una persona real, con Luxand `/photo/liveness/v2`, como en `passenger-identity-run`, pero sin `/photo/similarity`. La (b) sola no basta: hasta el 2026-12-21 aprobó todas las fotos comprobadas, incluidas 7 en las que la comparación no encontró cara en alguna de las dos fotos.
     - **Probar antes de encender**: dibujos, muñecos, foto de una pantalla, foto impresa y varias personas reales, y ajustar el mínimo (hoy 0.60). No hay ningún caso rechazado en los datos, así que **no está demostrado que rechace dibujos**.
@@ -915,6 +917,21 @@ Sin el cambio del conductor libre, consultar más seguido no sirve: la posición
 3. **Minutos:** para el más cercano, tiempo de ruta de Mapbox; se recalcula solo si cambia el más cercano o se movió más de 200 m. Si la ruta falla, distancia a 22 km/h, como `courierEtaMinutes`. Nunca menos de 1 minuto.
 4. Si una consulta falla, se conserva la última lista hasta 25 segundos (`_nearbyDriversStaleGrace`); después no se muestra un número viejo.
 5. **Precisión: hecho.** La posición se entrega con 4 decimales (unos 11 m; antes 110 m) desde la migración `20261221230000_conductores_cerca_precision_11m` (D23).
+
+### 4.28 Cupones y beneficios (capturas `33` a `33d`)
+
+Fuente en la maqueta: `generador/beneficios.py`. En la app reemplaza a `lib/benefits_page.dart`, solo para el pasajero. Se abre desde Perfil → «Cupones y beneficios». De arriba hacia abajo:
+
+1. **Viaje gratis** (`33-beneficios`): tarjeta `#0B3E91` con «Te faltan 2 viajes para uno gratis», una casilla por viaje y el regalo al final. Con el premio ganado (`33c-beneficios-gratis`): «¡Tu próximo viaje es gratis!» y «Usar mi viaje gratis». Datos: `benefit_loyalty_progress_v1` (`threshold`, `progress`, `remaining`, `free_trip_cap`, `ends_at`, `coupon_available`). La cantidad de casillas sale de `threshold`; con más de 6, usar una barra. Sin programa activo en la zona, no se muestra.
+2. **Tus cupones**: un boleto por cupón, con el descuento en grande, dónde vale, cuándo vence (en naranja si vence hoy o mañana) y «Usar». Junta los de viaje (`my_benefits_overview.coupons`) y los de comida (`deliveryMyCoupons`). Los programas para todos (por ejemplo, primer viaje) solo aparecen si esa persona los puede usar.
+3. **Detalle** (`33a-beneficios-detalle`): al tocar el boleto; descuento, dónde vale, fecha, código con «Copiar» y el botón para usarlo.
+4. **Usar**: en viajes abre «Fija tu destino» con el cupón ya puesto y el precio fijo elegido; en comida abre los restaurantes.
+5. **¿Tienes un código?**: escribir y «Agregar» (`claim_gift_coupon_v1`; si no es un regalo, los de comida con `deliverySaveCoupon`). El error sale debajo del campo, con el mensaje del servidor.
+6. **Cómo funcionan**: tres líneas.
+7. **Cupones usados** (`33b-beneficios-abajo`): cerrado al entrar; nombre, fecha y cuánto ahorró (`history`). El servidor hoy no manda el nombre del cupón: hay que agregarlo.
+8. **Vacío** (`33d-beneficios-vacio`) y **error**, con «Reintentar».
+
+Los botones «Simular» no pasan a la app.
 
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 

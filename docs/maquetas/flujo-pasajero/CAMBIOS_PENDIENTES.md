@@ -101,6 +101,7 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 **Pedido del propietario:** usar el reconocimiento facial que ya existe (Luxand) para saber si es una persona real. En el primer viaje no se pide el carnet: basta una selfie, que queda como foto de perfil. Las siguientes selfies se comparan con esa foto y no la reemplazan. Para cambiarla, la persona va a su Perfil.
 
 - **Hoy:** la primera vez se pide carnet (frente y reverso) y selfie, y cada día una selfie que se compara con la primera (`lib/passenger_identity.dart`, función `passenger-identity-run`, tabla `passenger_identity`).
+- **Dónde está activa hoy:** solo en Producción de Iquique. En Trinidad y en Pruebas está apagada; el propietario decide cuándo encenderla.
 - **Queda:**
   1. **Sin foto de perfil** (`27o-primer-viaje-selfie`): al confirmar el punto de recogida se pide la selfie, solo con la cámara. Se comprueba que hay una cara y que es una persona real. Si pasa, se guarda como foto de perfil y como referencia, y se busca conductor sin más pasos.
   2. **Con foto, una vez al día** (`27p-selfie-del-dia`): la selfie se compara con la foto de perfil. La foto no cambia y la selfie se borra, como hoy.
@@ -120,5 +121,5 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 ## 10. Rediseño de «Cupones y beneficios»
 
 - **Hoy** (`lib/benefits_page.dart`): cuatro pestañas («Vista general», «Cupones», «Reglas», «Fidelidad») que repiten lo mismo, con textos largos. Los cupones de comida están en otra pantalla (`lib/delivery_customer_coupons_page.dart`).
-- **Queda:** una sola pantalla. Detalle en `ESPECIFICACION.md` 4.27; capturas `33` a `33d`. En Perfil vuelve la fila «Cupones y beneficios», que faltaba en la maqueta.
+- **Queda:** una sola pantalla. Detalle en `ESPECIFICACION.md` 4.28; capturas `33` a `33d`. En Perfil vuelve la fila «Cupones y beneficios», que faltaba en la maqueta.
 - La pantalla del conductor (retos y referidos) usa el mismo archivo y no cambia.
