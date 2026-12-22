@@ -243,20 +243,26 @@ class _PassengerBarAutoHideState extends State<PassengerBarAutoHide> {
   }
 }
 
+/// Pestaña de la barra flotante.
+typedef PassengerTab = ({String label, IconData icon, IconData activeIcon});
+
 /// Barra inferior flotante del pasajero: Inicio, Billetera, Historial y Perfil.
 /// Flota sobre el contenido; las pantallas dejan [passengerBarClearance] libres.
 class PassengerTabBar extends StatelessWidget {
   /// Posición elegida según [tabs]; -1 = ninguna.
   final int selected;
   final ValueChanged<int> onSelect;
+
+  /// Pestañas que se muestran; el conductor usa las suyas.
+  final List<PassengerTab> items;
   const PassengerTabBar({
     super.key,
+    this.items = tabs,
     required this.selected,
     required this.onSelect,
   });
 
-  static const List<({String label, IconData icon, IconData activeIcon})> tabs =
-      [
+  static const List<PassengerTab> tabs = [
     (
       label: 'Inicio',
       icon: Icons.home_outlined,
@@ -302,7 +308,7 @@ class PassengerTabBar extends StatelessWidget {
           ),
           child: Row(
             children: [
-              for (var i = 0; i < tabs.length; i++)
+              for (var i = 0; i < items.length; i++)
                 Expanded(child: _tab(context, i)),
             ],
           ),
@@ -312,7 +318,7 @@ class PassengerTabBar extends StatelessWidget {
   }
 
   Widget _tab(BuildContext context, int i) {
-    final tab = tabs[i];
+    final tab = items[i];
     final active = i == selected;
     final color = active
         ? PassengerPalette.accent(context)

@@ -54,6 +54,7 @@ import 'push_permission_prompt.dart';
 import 'services/express_service.dart';
 import 'service_tracking.dart';
 import 'video_style_home.dart';
+import 'driver_home_pieces.dart';
 
 bool _usablePassengerLocationLabel(String? value) {
   final label = value?.trim() ?? '';
@@ -694,21 +695,8 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
       }
     }
 
-    final approvalStatus =
-        profile?['approval_status']?.toString().trim().toLowerCase() ??
-            'pending';
-    if (approvalStatus != 'approved') {
-      final message = approvalStatus == 'rejected'
-          ? 'Tu solicitud de conductor necesita correcciones. '
-              'Revísala desde Perfil > Registro de conductor.'
-          : 'Tu solicitud de conductor está en revisión. '
-              'Mientras tanto puedes seguir usando Express como pasajero.';
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(message)),
-      );
-      return false;
-    }
-
+    // Enviada la solicitud, entra al modo conductor aunque falte la aprobación:
+    // el Inicio muestra «Aprobación pendiente» y no deja conectarse.
     return true;
   }
 
@@ -2929,16 +2917,6 @@ class _DriverShellState extends State<_DriverShell> {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final navActive =
-        dark ? const Color(0xFF9CC2FF) : const Color(0xFF0B57D0);
-    final navInactive =
-        dark ? const Color(0xFFB7BDC8) : const Color(0xFF667085);
-    final navBackground =
-        dark ? const Color(0xFF121212) : Colors.white;
-    final navIndicator =
-        dark ? const Color(0xFF17315E) : const Color(0xFFDDE8FF);
-
     final pages = [
       DriverMapHome(
         service: widget.service,
@@ -2992,67 +2970,36 @@ class _DriverShellState extends State<_DriverShell> {
 
 
     return Scaffold(
-      body: IndexedStack(index: index, children: pages),
+      // La barra flota: el mapa y las listas pasan por detrás.
+      extendBody: true,
+      body: NotificationListener<UserScrollNotification>(
+        onNotification: _barScroll.onScroll,
+        child: PassengerBarScope(
+          scroll: _barScroll,
+          child: IndexedStack(index: index, children: pages),
+        ),
+      ),
       // Incoming offer, awaiting passenger, active trip or delivery:
       // keep the driver focused and let the map occupy the full height.
-      bottomNavigationBar: driverInteractionLocked ? null : NavigationBarTheme(
-          data: NavigationBarThemeData(
-            backgroundColor: navBackground,
-            indicatorColor: navIndicator,
-            iconTheme: WidgetStateProperty.resolveWith<IconThemeData>(
-              (states) => IconThemeData(
-                color: states.contains(WidgetState.selected)
-                    ? navActive
-                    : navInactive,
+      bottomNavigationBar: driverInteractionLocked
+          ? null
+          : PassengerBarAutoHide(
+              scroll: _barScroll,
+              page: index,
+              child: DriverTabBar(
+                selected: index,
+                onSelect: (value) => setState(() => index = value),
               ),
             ),
-            labelTextStyle: WidgetStateProperty.resolveWith<TextStyle>(
-              (states) => TextStyle(
-                color: states.contains(WidgetState.selected)
-                    ? navActive
-                    : navInactive,
-                fontSize: 12,
-                fontWeight: states.contains(WidgetState.selected)
-                    ? FontWeight.w800
-                    : FontWeight.w600,
-              ),
-            ),
-          ),
-          child: NavigationBar(
-            height: 72,
-            labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-            selectedIndex: index,
-            onDestinationSelected: (value) => setState(() => index = value),
-            destinations: const [
-              NavigationDestination(
-                icon: Icon(Icons.dashboard_outlined),
-                selectedIcon: Icon(Icons.dashboard_rounded),
-                label: 'Inicio',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.history_outlined),
-                selectedIcon: Icon(Icons.history_rounded),
-                label: 'Historial',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.bar_chart_outlined),
-                selectedIcon: Icon(Icons.bar_chart_rounded),
-                label: 'Ganancias',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.account_balance_wallet_outlined),
-                selectedIcon: Icon(Icons.account_balance_wallet_rounded),
-                label: 'Billetera',
-              ),
-              NavigationDestination(
-                icon: Icon(Icons.person_outline_rounded),
-                selectedIcon: Icon(Icons.person_rounded),
-                label: 'Perfil',
-              ),
-            ],
-          ),
-      ),
     );
+  }
+
+  final _barScroll = PassengerBarScroll();
+
+  @override
+  void dispose() {
+    _barScroll.dispose();
+    super.dispose();
   }
 }
 
@@ -4693,7 +4640,8 @@ class _DriverEarningsState extends State<_DriverEarnings> {
           return RefreshIndicator(
             onRefresh: () async => _reloadEarnings(),
             child: ListView(
-              padding: const EdgeInsets.all(18),
+              padding: EdgeInsets.fromLTRB(
+                  18, 18, 18, passengerBarInset(context)),
               children: [
                 const _TopBrand(role: 'Ganancias'),
                 const SizedBox(height: 20),

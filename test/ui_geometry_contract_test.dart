@@ -18,10 +18,11 @@ void main() {
   }
 
   test('driver menu sheet is allowed to grow with its content', () {
-    final menu = section('void _showDriverMenu() {', 2600);
+    expect(section('void _showDriverMenu() {', 1200), contains('showDriverSheet<void>('));
+    final source = File('lib/driver_notice_sheet.dart').readAsStringSync();
+    final menu = source.substring(source.indexOf('Future<T?> showDriverSheet<T>('));
     expect(menu, contains('isScrollControlled: true,'));
-    // Un único desplazamiento: el de la hoja. No se añade un segundo contenedor con altura fija.
-    expect(menu, isNot(contains('SizedBox(height:')));
+    expect(menu, contains('SingleChildScrollView('));
     expect(menu, isNot(contains('ListView(shrinkWrap')));
   });
 

@@ -22,9 +22,10 @@ void main() {
     expect(profile, contains("ExpressSocialLinksRow(audience: 'passenger')"));
   });
 
-  test('el menú del conductor muestra las redes en su cabecera', () {
-    final body = _methodBody(home, 'void _showDriverMenu()');
-    expect(body, contains("trailing: ExpressSocialLinksRow(audience: 'driver')"));
+  test('el menú del conductor muestra las redes', () {
+    expect(_methodBody(home, 'void _showDriverMenu()'), contains('DriverMenu('));
+    final body = File('lib/driver_home_pieces.dart').readAsStringSync();
+    expect(body, contains("ExpressSocialLinksRow(audience: 'driver'"));
     expect(body, contains("'Modo Conductor'"));
   });
 

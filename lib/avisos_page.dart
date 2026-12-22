@@ -1,5 +1,4 @@
 import 'design/express_skeleton.dart';
-import 'view_request.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -539,45 +538,6 @@ class _AvisoDetailPageState extends State<AvisoDetailPage> {
           ],
         ],
       ),
-    );
-  }
-}
-
-/// Entrada «Centro Express» de los menús (conductor y pasajero) con contador de no leídos.
-class AvisosMenuTile extends StatelessWidget {
-  final ExpressService service;
-  final VoidCallback onTap;
-
-  const AvisosMenuTile({super.key, required this.service, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return ViewRequest<int>(
-      key: ValueKey((service.userId, service.runtimeChannel)),
-      open: () => service.unreadAnnouncementsCount().asStream(),
-      builder: (context, snapshot) {
-        final unread = snapshot.data ?? 0;
-        return ListTile(
-          leading: const Icon(Icons.notifications_none_rounded),
-          title: const Text('Centro Express'),
-          subtitle: const Text('Avisos, chat y calificaciones'),
-          trailing: unread > 0
-              ? CircleAvatar(
-                  radius: 12,
-                  backgroundColor: const Color(0xFFD92D20),
-                  child: Text(
-                    unread > 99 ? '99+' : '$unread',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                )
-              : null,
-          onTap: onTap,
-        );
-      },
     );
   }
 }

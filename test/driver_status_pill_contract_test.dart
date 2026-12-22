@@ -10,7 +10,7 @@ void main() {
     final window = source.substring(start, start + 400);
     // The server keeps an active driver in 'busy'. The label must read
     // "En servicio", not "Fuera de línea", so 'busy' has to count as online.
-    expect(window, contains("== 'busy'"));
+    expect(window, contains("{'online', 'busy'}.contains("));
     expect(window, isNot(contains('? false')));
   });
 }

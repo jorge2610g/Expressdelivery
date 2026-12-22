@@ -36,7 +36,7 @@ import 'dart:math' as math;
 import 'dart:ui' as dui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart' show kIsWeb, ValueListenable;
+import 'package:flutter/foundation.dart' show kIsWeb, listEquals, ValueListenable;
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart' show Geolocator, Position;
 import 'package:image_picker/image_picker.dart';
@@ -50,7 +50,6 @@ import 'merchant_courier_cash.dart';
 import 'cancellation_debt_messages.dart';
 import 'core/supabase_client.dart';
 import 'core/runtime_channel.dart';
-import 'avisos_page.dart';
 import 'connected_center.dart';
 import 'driver_focus_navigation.dart';
 import 'driver_realtime_scope.dart';
@@ -68,7 +67,6 @@ import 'passenger_read_fallback.dart';
 import 'passenger_verification_page.dart';
 import 'express_journey_dialog.dart';
 import 'location_picker.dart';
-import 'social_links.dart';
 import 'location_service.dart';
 import 'vector_basemap.dart';
 import 'map_provider.dart';
@@ -109,6 +107,9 @@ import 'driver_accept_entry_policy.dart';
 import 'widgets/express_active_card.dart';
 import 'widgets/express_trip_card.dart';
 import 'marketplace_settlement_cards.dart';
+import 'driver_heat_layer.dart';
+import 'driver_home_pieces.dart';
+import 'driver_notice_sheet.dart';
 
 // Official Flutter panels reused by the public, backend-free presentation.
 part 'express_moto_demo_widgets.dart';
@@ -9400,56 +9401,38 @@ class _DriverDailyEarningsBadgeState extends State<_DriverDailyEarningsBadge> {
   @override
   Widget build(BuildContext context) {
     final text = !loaded ? '—' : _amountLabel();
-    // Width is defined by the independently centered header slot, not by
-    // the online-status badge or the amount's number of digits.
-    return Material(
-      color: const Color(0xFF22252D).withValues(alpha: .98),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(44),
-        side: BorderSide(
-          color: const Color(0xFF7B8390).withValues(alpha: .75),
-          width: 1.2,
-        ),
-      ),
-      elevation: 5,
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
+    return Semantics(
+      label: 'Ganancia de hoy',
+      child: DriverFloatPill(
+        height: 48,
+        padding: const EdgeInsets.fromLTRB(16, 0, 12, 0),
         onTap: _showSummary,
-        borderRadius: BorderRadius.circular(44),
-        child: SizedBox(
-          width: double.infinity,
-          height: 74,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Row(children: [
-                  // Equal leading/trailing space keeps the amount centered
-                  // with only the chevron visible on the right.
-                  const SizedBox(width: 21),
-                  Expanded(child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.center,
-                    child: Text(showAmount ? text : '••••',
-                      maxLines: 1,
-                      style: const TextStyle(
-                        color: Colors.white, fontSize: 21,
-                        fontWeight: FontWeight.w900)),
-                  )),
-                  const SizedBox(width: 2),
-                  const Icon(Icons.keyboard_arrow_down_rounded,
-                    size: 19, color: Colors.white),
-                ]),
-                const SizedBox(height: 5),
-                const Text('Ganancia de hoy', maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11, color: Color(0xFFE5E7EB),
-                    fontWeight: FontWeight.w500)),
-              ],
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              showAmount ? text : '••••',
+              maxLines: 1,
+              style: TextStyle(
+                color: PassengerPalette.text(context),
+                fontSize: 18,
+                fontWeight: FontWeight.w900,
+              ),
             ),
-          ),
+            const SizedBox(width: 7),
+            Text(
+              'hoy',
+              style: TextStyle(
+                color: PassengerPalette.muted(context),
+                fontSize: 13,
+              ),
+            ),
+            Icon(
+              Icons.keyboard_arrow_down_rounded,
+              size: 20,
+              color: PassengerPalette.muted(context),
+            ),
+          ],
         ),
       ),
     );
@@ -10434,7 +10417,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
   Timer? driverHeadingResumeTimer;
   bool driverFollowLocation = true;
   bool driverMapContextLoading = false;
-  List<Map<String, dynamic>> driverHeatCells = const [];
+  // Anuncio cerrado con la X: no vuelve hasta abrir de nuevo el modo conductor.
+  bool driverHomeAdHidden = false;
+  List<DriverHeatCell> driverHeatCells = const [];
   Timer? driverHeatTimer;
   DateTime? driverLastLocationSyncAt;
   LatLng? driverLastSyncedPoint;
@@ -10446,66 +10431,17 @@ class _DriverMapHomeState extends State<DriverMapHome>
   DateTime? driverPendingRatingLoadedAt;
   final Set<String> driverAddressHydrationInFlight = <String>{};
 
-  List<CircleMarker> driverHeatCircles = const [];
-  List<Marker> driverHeatMarkers = const [];
-
-  void _updateHeatCells(List<Map<String, dynamic>> cells) {
-    if (sameHeatCells(driverHeatCells, cells)) return;
-    final heatCircles = <CircleMarker>[];
-    final heatMarkers = <Marker>[];
-    for (final cell in cells) {
-      final latitude = asDouble(cell['latitude']);
-      final longitude = asDouble(cell['longitude']);
-      final multiplier = asDouble(cell['multiplier']);
-      if (latitude == null || longitude == null ||
-          multiplier == null || multiplier <= 1.05) continue;
-      final level = multiplier >= 4 ? const Color(0xFFEF4444)
-          : multiplier >= 3 ? const Color(0xFFF97316)
-          : const Color(0xFFF59E0B);
-      final point = LatLng(latitude, longitude);
-      heatCircles.add(CircleMarker(
-        point: point,
-        radius: asDouble(cell['radius_m']) ?? 230,
-        useRadiusInMeter: true,
-        color: level.withValues(alpha: .24),
-        borderColor: level.withValues(alpha: .48),
-        borderStrokeWidth: 1,
-      ));
-      final label = multiplier == multiplier.roundToDouble()
-          ? multiplier.toStringAsFixed(0)
-          : multiplier.toStringAsFixed(1);
-      heatMarkers.add(Marker(
-        point: point, width: 58, height: 34,
-        child: Container(
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: level, borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: Colors.white,width: 1.5),
-          ),
-          child: Text('x$label',style: const TextStyle(
-            color: Colors.white,fontWeight: FontWeight.w900)),
-        ),
-      ));
-    }
-    setState(() {
-      driverHeatCells = cells;
-      driverHeatCircles = heatCircles;
-      driverHeatMarkers = heatMarkers;
-    });
-  }
-
   // One scoped backend aggregation every ~90s, never per GPS point.
   Future<void> _refreshDriverMapContext() async {
     if (driverMapContextLoading || !mounted) return;
     driverMapContextLoading = true;
     try {
-      final contextData = await widget.service.driverHeatmapContext();
+      final glow = await widget.service.driverHeatGlow();
       if (!mounted) return;
-      final raw = contextData['heat'];
-      final cells = raw is List ? raw.whereType<Map>()
-          .map((row) => Map<String,dynamic>.from(row)).toList()
-          : <Map<String,dynamic>>[];
-      _updateHeatCells(cells);
+      final cells = driverHeatCellsOf(glow['glow']);
+      if (!listEquals(cells, driverHeatCells)) {
+        setState(() => driverHeatCells = cells);
+      }
       // Demand-zone bounds must not override the driver's street-level zoom.
     } catch (_) {
       // Network outages keep the last valid map, never crash driver mode.
@@ -11519,7 +11455,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
     unawaited(_refreshDriverMapContext());
     driverHeatTimer = Timer.periodic(const Duration(seconds: 90), (_) {
       if (!mounted) return;
-      if (cachedData?.profile['online_status'] == 'online') {
+      final profile = cachedData?.profile;
+      if (profile?['online_status'] == 'online' ||
+          profile?['online_status'] == 'offline') {
         unawaited(_refreshDriverMapContext());
       }
     });
@@ -11816,28 +11754,17 @@ class _DriverMapHomeState extends State<DriverMapHome>
 
   Future<void> _showSubscriptionExpiredDialog() async {
     if (!mounted) return;
-    final buy = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Tu suscripción venció'),
-        content: const Text(
-          'Sin una suscripción activa no puedes recibir viajes, así que te '
+    final buy = await showDriverNotice(
+      context,
+      icon: Icons.event_busy_rounded,
+      danger: true,
+      title: 'Tu suscripción venció',
+      message: 'Sin una suscripción activa no puedes recibir viajes, así que te '
           'pusimos fuera de línea. Compra una suscripción para volver a '
           'conectarte.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Ahora no'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Ver planes'),
-          ),
-        ],
-      ),
+      primaryLabel: 'Ver planes',
     );
-    if (buy == true && mounted) {
+    if (buy && mounted) {
       _openDriverBlockerAction(DriverBlockerAction.plans);
     }
   }
@@ -12629,25 +12556,20 @@ class _DriverMapHomeState extends State<DriverMapHome>
           ? ''
           : ' Podrás conectarte de nuevo el ${two(until.day)}/${two(until.month)}/${until.year} '
               '${two(until.hour)}:${two(until.minute)}.';
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          icon: const Icon(Icons.gpp_bad_outlined, size: 36),
-          title: Text(suspended
-              ? 'Cuenta suspendida por un día'
-              : 'Tu cuenta está en revisión'),
-          content: Text(suspended
-              ? 'Estás suspendido por un día por irregularidad en tu cuenta.'
-                  '$untilText'
-              : 'Detectamos irregularidades repetidas en tus viajes. Un '
-                  'administrador de Express está revisando tu cuenta.'),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Entendido'),
-            ),
-          ],
-        ),
+      await showDriverNotice(
+        context,
+        icon: Icons.gpp_bad_rounded,
+        danger: true,
+        title: suspended
+            ? 'Cuenta suspendida por un día'
+            : 'Tu cuenta está en revisión',
+        message: suspended
+            ? 'Estás suspendido por un día por irregularidad en tu cuenta.'
+                '$untilText'
+            : 'Detectamos irregularidades repetidas en tus viajes. Un '
+                'administrador de Express está revisando tu cuenta.',
+        primaryLabel: 'Entendido',
+        secondaryLabel: null,
       );
     } catch (_) {}
   }
@@ -12678,87 +12600,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
       return true;
     }
     if (!mounted) return false;
-    var comfort = status['mode'] == 'comfort';
-    var accepted = false;
-    final choice = await showDialog<String>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogContext) => StatefulBuilder(
-        builder: (context, setLocal) => AlertDialog(
-          title: const Text('¿Cómo quieres conectarte?'),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Moto Plus se ofrece de 6:00 a 18:00.'),
-                const SizedBox(height: 10),
-                RadioListTile<bool>(
-                  contentPadding: EdgeInsets.zero,
-                  value: false,
-                  groupValue: comfort,
-                  onChanged: (v) => setLocal(() => comfort = v == true),
-                  title: const Text('Moto Express'),
-                  subtitle: const Text('Con o sin sombrilla. Precio económico.'),
-                ),
-                RadioListTile<bool>(
-                  contentPadding: EdgeInsets.zero,
-                  value: true,
-                  groupValue: comfort,
-                  onChanged: (v) => setLocal(() => comfort = v == true),
-                  title: const Text('Moto Plus'),
-                  subtitle: const Text(
-                      'Solo si tu moto tiene sombrilla. Tarifa Plus.'),
-                ),
-                if (comfort) ...[
-                  const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0x1FFF5A4A),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: const Text(
-                      'Regla de Moto Plus: si un pasajero reporta que tu '
-                      'moto no tenía sombrilla, tu cuenta puede quedar '
-                      'inhabilitada para Moto Plus. Verifica que la tengas '
-                      'antes de conectarte.',
-                      style: TextStyle(fontSize: 12.5),
-                    ),
-                  ),
-                  CheckboxListTile(
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    value: accepted,
-                    onChanged: (v) => setLocal(() => accepted = v == true),
-                    title: const Text(
-                      'Mi moto tiene sombrilla y acepto la regla.',
-                      style: TextStyle(fontSize: 13),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, 'cancel'),
-              child: const Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: comfort && !accepted
-                  ? null
-                  : () => Navigator.pop(
-                      dialogContext, comfort ? 'comfort' : 'economy'),
-              child: Text(comfort
-                  ? 'Conectarme como Moto Plus'
-                  : 'Conectarme como Moto Express'),
-            ),
-          ],
-        ),
-      ),
+    final choice = await showDriverMotoModeSheet(
+      context,
+      comfort: status['mode'] == 'comfort',
     );
-    if (choice == null || choice == 'cancel') return false;
+    if (choice == null) return false;
     try {
       await supabase.rpc('driver_set_moto_mode_v1',
           params: {'p_mode': choice, 'p_accept': choice == 'comfort'});
@@ -12791,6 +12637,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
       if (mounted) widget.onChanged();
     });
   }
+
+  Future<void> _showDocumentsInReviewNotice() => showDriverNotice(
+        context,
+        icon: Icons.hourglass_top_rounded,
+        title: documentReviewPendingTitle,
+        message: 'Te avisaremos cuando termine.',
+        primaryLabel: 'Entendido',
+        secondaryLabel: null,
+      );
 
   Future<void> _toggleOnline(Map<String, dynamic> profile) async {
     if (busy) return;
@@ -12845,38 +12700,32 @@ class _DriverMapHomeState extends State<DriverMapHome>
           if (!mounted) return;
           setState(() => busy = false);
           final notice = driverBlockerNoticeFor(missing);
-          await showDialog<void>(
-            context: context,
-            builder: (dialogContext) => AlertDialog(
-              title: Text(notice.title),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(notice.message),
-                  if (notice.items.isNotEmpty) const SizedBox(height: 10),
-                  for (final item in notice.items)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 6),
-                      child: Text('• $item'),
-                    ),
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Ahora no'),
+          final plans = notice.action == DriverBlockerAction.plans;
+          final open = await showDriverNotice(
+            context,
+            icon: plans ? Icons.workspace_premium_rounded : Icons.badge_rounded,
+            title: notice.title,
+            message: notice.message,
+            rows: [
+              for (final item in notice.items)
+                DriverNoticeRow(
+                  item,
+                  icon: item.toLowerCase().contains('veh')
+                      ? Icons.two_wheeler_rounded
+                      : Icons.badge_rounded,
                 ),
-                FilledButton(
-                  onPressed: () {
-                    Navigator.pop(dialogContext);
-                    _openDriverBlockerAction(notice.action);
-                  },
-                  child: Text(driverBlockerActionLabel(notice.action)),
-                ),
-              ],
-            ),
+            ],
+            primaryLabel: driverBlockerActionLabel(notice.action),
           );
+          if (open) _openDriverBlockerAction(notice.action);
+          return;
+        }
+
+        // Ya envió todo y falta la aprobación: se explica, no se intenta conectar.
+        if (profile['approval_status'] != 'approved') {
+          if (!mounted) return;
+          setState(() => busy = false);
+          await _showDocumentsInReviewNotice();
           return;
         }
 
@@ -12975,51 +12824,78 @@ class _DriverMapHomeState extends State<DriverMapHome>
           ? e.message.trim()
           : e.toString().replaceFirst('Bad state: ', '').trim();
       final normalized = rawMessage.toLowerCase();
-      final String displayMessage;
-      SnackBarAction? blockerAction;
       if (normalized.contains('no coincide con tu zona')) {
-        displayMessage = 'Tu GPS actual no coincide con tu zona registrada. '
-            'Comprueba tu zona en Perfil y vuelve a intentarlo dentro '
-            'de su cobertura.';
-      } else if (normalized.contains('todavía no está disponible') ||
-          normalized.contains('todavia no esta disponible')) {
-        displayMessage = 'Express todavía no está disponible para '
-            'conductores en esta ubicación.';
-      } else if (normalized.contains('activa el gps') ||
-          normalized.contains('ubicación') ||
-          normalized.contains('ubicacion') ||
-          normalized.contains('señal gps') ||
-          normalized.contains('gps reciente')) {
-        displayMessage = 'No fue posible validar tu GPS. '
-            'Activa la ubicación precisa y vuelve a intentarlo.';
-        blockerAction = SnackBarAction(
-          label: 'Abrir ajustes',
-          onPressed: () => Geolocator.openAppSettings(),
+        final open = await showDriverNotice(
+          context,
+          icon: Icons.wrong_location_rounded,
+          danger: true,
+          title: 'Estás fuera de tu zona',
+          message: 'Tu GPS actual no coincide con tu zona registrada. '
+              'Comprueba tu zona en Perfil y vuelve a intentarlo dentro '
+              'de su cobertura.',
+          primaryLabel: 'Ver mi zona',
         );
-      } else if (isDocumentReviewPendingError(e)) {
-        displayMessage = documentReviewOnlineBlockedText;
-      } else if (normalized.contains('suspendido por irregularidad')) {
-        displayMessage = rawMessage;
-      } else if (normalized.contains('suscripci')) {
-        displayMessage = 'Necesitas una suscripción activa '
-            'para conectarte en esta zona.';
-        blockerAction = SnackBarAction(
-          label: 'Ver planes',
-          onPressed: () => _openDriverBlockerAction(DriverBlockerAction.plans),
+        if (open) _openDriverBlockerAction(DriverBlockerAction.documents);
+        return;
+      }
+      final notInCity = normalized.contains('todavía no está disponible') ||
+          normalized.contains('todavia no esta disponible');
+      if (!notInCity &&
+          (normalized.contains('activa el gps') ||
+              normalized.contains('ubicación') ||
+              normalized.contains('ubicacion') ||
+              normalized.contains('señal gps') ||
+              normalized.contains('gps reciente'))) {
+        final open = await showDriverNotice(
+          context,
+          icon: Icons.location_off_rounded,
+          danger: true,
+          title: 'No fue posible validar tu GPS',
+          message: 'Activa la ubicación precisa y vuelve a intentarlo.',
+          // El navegador no deja abrir sus ajustes desde la página.
+          primaryLabel: kIsWeb ? 'Entendido' : 'Abrir ajustes',
+          secondaryLabel: kIsWeb ? null : 'Ahora no',
         );
-      } else {
-        // Si el servidor explica el motivo en español, se muestra; si no,
-        // el aviso genérico de reintento.
-        displayMessage = friendlyActionError('No pudimos conectarte', e);
+        if (open && !kIsWeb) unawaited(Geolocator.openAppSettings());
+        return;
+      }
+      if (isDocumentReviewPendingError(e)) {
+        await _showDocumentsInReviewNotice();
+        return;
+      }
+      if (normalized.contains('suspendido por irregularidad')) {
+        await showDriverNotice(
+          context,
+          icon: Icons.gpp_bad_rounded,
+          danger: true,
+          title: 'Cuenta suspendida por un día',
+          message: rawMessage,
+          primaryLabel: 'Entendido',
+          secondaryLabel: null,
+        );
+        return;
+      }
+      if (normalized.contains('suscripci')) {
+        final notice = driverBlockerNoticeFor(const []);
+        final open = await showDriverNotice(
+          context,
+          icon: Icons.workspace_premium_rounded,
+          title: notice.title,
+          message: notice.message,
+          primaryLabel: driverBlockerActionLabel(notice.action),
+        );
+        if (open) _openDriverBlockerAction(notice.action);
+        return;
       }
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(
-          content: Text(displayMessage),
-          action: blockerAction,
-          duration: blockerAction == null
-              ? const Duration(seconds: 4)
-              : const Duration(seconds: 8),
+          content: Text(notInCity
+              ? 'Express todavía no está disponible para '
+                  'conductores en esta ubicación.'
+              // Si el servidor explica el motivo en español, se muestra; si no,
+              // el aviso genérico de reintento.
+              : friendlyActionError('No pudimos conectarte', e)),
         ));
     }
   }
@@ -14014,126 +13890,30 @@ class _DriverMapHomeState extends State<DriverMapHome>
       return;
     }
 
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      // La hoja crece con su contenido (sin el límite de media pantalla) y solo
-      // desplaza si el contenido supera la altura disponible.
-      isScrollControlled: true,
-      builder: (sheetContext) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(14, 0, 14, 18),
-          // El menú ya tiene más opciones que la altura de la hoja en pantallas
-          // pequeñas: sin desplazamiento, la parte inferior se corta.
-          child: SingleChildScrollView(
-            child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const ListTile(
-                leading: CircleAvatar(
-                  backgroundColor: expressBlue,
-                  child: Icon(Icons.drive_eta_rounded, color: Colors.white),
-                ),
-                title: Text(
-                  'Modo Conductor',
-                  style: TextStyle(fontWeight: FontWeight.w900),
-                ),
-                subtitle: Text('Viajes'),
-                trailing: ExpressSocialLinksRow(audience: 'driver'),
-              ),
-              const Divider(),
-              ListTile(
-                leading: const Icon(Icons.flag_outlined),
-                title: const Text('Retos'),
-                subtitle: const Text('Inscríbete y revisa tu progreso'),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  Navigator.push(context, MaterialPageRoute<void>(
-                    builder: (_) => const BenefitsPage(driver: true, initialModule: 'driver_challenge'),
-                  ));
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.people_alt_outlined),
-                title: const Text('Referidos'),
-                subtitle: const Text('Invita a otro conductor'),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  Navigator.push(context, MaterialPageRoute<void>(
-                    builder: (_) => const BenefitsPage(driver: true, initialModule: 'referral'),
-                  ));
-                },
-              ),
-              DriverTutorialsMenuTile(
-                service: widget.service,
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  openDriverTutorials(context, widget.service);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.bar_chart_rounded),
-                title: const Text('Ganancias'),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  widget.onEarnings();
-                },
-              ),
-              AvisosMenuTile(
-                service: widget.service,
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) =>
-                          ExpressCenterPage(service: widget.service),
-                    ),
-                  );
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.checklist_rtl_rounded),
-                title: const Text('Permisos y servicios'),
-                subtitle: const Text('Qué está activo y qué falta activar'),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (_) => DriverPermissionsPage(
-                        service: widget.service,
-                      ),
-                    ),
-                  );
-                },
-              ),
-              // Siempre visible: es el único lugar para activar la burbuja y las
-              // ofertas flotantes. Sin permiso, el interruptor queda deshabilitado
-              // y el diálogo ofrece abrir los ajustes de Android.
-              ListTile(
-                leading: const Icon(Icons.layers_outlined),
-                title: const Text('Ventana flotante'),
-                subtitle: const Text('Burbuja fuera de la app'),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  unawaited(_showFloatingOfferSettings());
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.swap_horiz_rounded),
-                title: const Text('Cambiar de modo'),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  widget.onSwitchMode();
-                },
-              ),
-            ],
-          ),
+    void push(Widget page) => Navigator.push(
+        context, MaterialPageRoute<void>(builder: (_) => page));
+    unawaited(showDriverSheet<void>(
+      context,
+      builder: (_) => [
+        DriverMenu(
+          service: widget.service,
+          photoPath: data?.profile['profile_photo_path']?.toString(),
+          actions: DriverMenuActions(
+            onChallenges: () => push(const BenefitsPage(
+                driver: true, initialModule: 'driver_challenge')),
+            onReferrals: () => push(
+                const BenefitsPage(driver: true, initialModule: 'referral')),
+            onTutorials: () => openDriverTutorials(context, widget.service),
+            onEarnings: widget.onEarnings,
+            onCenter: () => push(ExpressCenterPage(service: widget.service)),
+            onPermissions: () =>
+                push(DriverPermissionsPage(service: widget.service)),
+            onFloatingWindow: () => unawaited(_showFloatingOfferSettings()),
+            onSwitchMode: widget.onSwitchMode,
           ),
         ),
-      ),
-    );
+      ],
+    ));
   }
 
   void _syncDriverRequestPopup(_DriverStateData data) {
@@ -15351,8 +15131,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
         }
         final markers = <Marker>[];
         final showHeat = data?.activeTrip == null && data?.activeDelivery == null;
-        final heatCircles = showHeat ? driverHeatCircles : const <CircleMarker>[];
-        final heatMarkers = showHeat ? driverHeatMarkers : const <Marker>[];
+
+
 
         Map<String, dynamic>? driverPopupRide;
         if (driverRequestPopupId != null && data != null) {
@@ -15681,10 +15461,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   ),
                   children: [
                     if (!driverVectorMapTest) _expressMapTileLayer(context),
-                    if (driverPopupJob == null && heatCircles.isNotEmpty)
-                      CircleLayer(circles: heatCircles),
-                    if (driverPopupJob == null && heatMarkers.isNotEmpty)
-                      MarkerLayer(markers: heatMarkers, rotate: true),
+                    if (driverPopupJob == null &&
+                        showHeat &&
+                        driverHeatCells.isNotEmpty)
+                      DriverHeatLayer(cells: driverHeatCells),
                     if (driverPopupJob != null)
                       PolylineLayer(
                         polylines: [
@@ -15866,160 +15646,65 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     ),
                   ),
                 ),
-              Positioned(
-                top: 2,
-                left: 10,
-                right: 10,
-                child: SafeArea(
-                  bottom: false,
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final width = constraints.maxWidth;
-                      // Stable independent slots: a status change, first-load
-                      // placeholder or a larger earning never shifts center.
-                      final statusWidth = width < 380 ? 100.0
-                          : width < 520 ? 112.0 : 150.0;
-                      final earningsWidth = math.min(
-                        width < 520 ? 178.0 : 258.0,
-                        math.max(110.0, width - 2 * (statusWidth + 8.0)),
-                      );
-                      // Con el detalle de una solicitud abierto, menú y "En línea"
-                      // se ocultan para que la cabecera de la solicitud quede arriba.
-                      // Also while an offer waits for the passenger (oferta enviada).
-                      if (driverRequestPopupId != null ||
-                          driverOfferPendingRideId != null ||
-                          driverNav.active) {
-                        return const SizedBox.shrink();
-                      }
-                      final showMotoMode = _motoModeVisible &&
-                          data != null &&
-                          data.profile['online_status'] == 'online';
-                      // El botón Tutoriales cuelga en top 64 (alto ~56). La caja
-                      // debe contenerlo entero: fuera de sus límites el Stack no
-                      // recibe toques y, desconectado (alto 72), no respondía.
-                      final showTutorialsFab =
-                          !hasActiveDriverService && driverPopupJob == null;
-                      return SizedBox(
-                        height: math.max(showMotoMode ? 108.0 : 72.0,
-                            showTutorialsFab ? 124.0 : 0.0),
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          alignment: Alignment.topCenter,
-                          children: [
-                            if (showMotoMode)
-                              Positioned(
-                                top: 64,
-                                left: 0,
-                                child: _MotoModePill(
-                                  comfort: motoModeStatus['mode'] == 'comfort',
-                                  blocked: motoModeStatus['blocked'] == true,
-                                  suspended: motoModeStatus['suspended'] == true,
-                                  onTap: _onMotoModePillTap,
+              // Con el detalle de una solicitud, una oferta enviada o la
+              // navegación, la cabecera se oculta.
+              if (driverRequestPopupId == null &&
+                  driverOfferPendingRideId == null &&
+                  !driverNav.active)
+                Positioned(
+                  top: 8,
+                  left: 12,
+                  right: 12,
+                  child: SafeArea(
+                    bottom: false,
+                    child: _DriverHomeHeader(
+                      idle: !hasActiveDriverService && driverPopupJob == null,
+                      menuEnabled: !hasActiveDriverService,
+                      onMenu: _showDriverMenu,
+                      earnings: _DriverDailyEarningsBadge(
+                        service: widget.service,
+                        onDetails: widget.onEarnings,
+                      ),
+                      status: data == null
+                          ? DriverFloatPill(
+                              child: Text(
+                                'Verificando…',
+                                style: TextStyle(
+                                  color: PassengerPalette.text(context),
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w800,
                                 ),
                               ),
-                            if (showMotoMode &&
-                                motoModeEndedBannerUntil != null &&
-                                DateTime.now().isBefore(motoModeEndedBannerUntil!))
-                              Positioned(
-                                top: 100,
-                                left: 0,
-                                right: 0,
-                                child: Container(
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xF2161616),
-                                    borderRadius: BorderRadius.circular(14),
-                                  ),
-                                  child: const Text(
-                                    'Terminó el horario de Moto Plus. Sigues en '
-                                    'línea como Moto Express. Mañana desde las '
-                                    '6:00 puedes volver a Plus.',
-                                    style: TextStyle(
-                                        color: Colors.white, fontSize: 12),
-                                  ),
-                                ),
-                              ),
-                            Align(
-                              alignment: Alignment.topLeft,
-                              child: _CircleButton(
-                                icon: Icons.menu_rounded,
-                                onPressed: _showDriverMenu,
-                                enabled: !hasActiveDriverService,
-                              ),
+                            )
+                          : _OnlineBadge(
+                              approved:
+                                  data.profile['approval_status'] == 'approved',
+                              // Con un servicio activo el servidor deja al
+                              // conductor en 'busy': sigue conectado.
+                              online: hasActiveDriverService
+                                  ? const {'online', 'busy'}.contains(
+                                      data.profile['online_status'])
+                                  : data.profile['online_status'] == 'online',
+                              busy: busy,
+                              locked: hasActiveDriverService,
+                              onPressed: () => _toggleOnline(data.profile),
                             ),
-                            if (showTutorialsFab)
-                              Positioned(
-                                right: 0,
-                                top: 64,
-                                child: DriverTutorialsFab(service: widget.service),
-                              ),
-                            // Only the idle driver's main map shows earnings.
-                            // Hide it during rides, deliveries and incoming offers.
-                            if (!hasActiveDriverService && driverPopupJob == null)
-                              Align(
-                                alignment: Alignment.topCenter,
-                                child: SizedBox(
-                                  width: earningsWidth,
-                                  child: _DriverDailyEarningsBadge(
-                                    service: widget.service,
-                                    onDetails: widget.onEarnings,
-                                  ),
-                                ),
-                              ),
-                            Align(
-                              alignment: Alignment.topRight,
-                              child: SizedBox(
-                                width: statusWidth,
-                                height: 50,
-                                child: data == null
-                                    ? Center(child: Material(
-                                        color: const Color(0xFF22252D),
-                                        borderRadius:
-                                            BorderRadius.circular(30),
-                                        child: const Padding(
-                                          padding: EdgeInsets.symmetric(
-                                            horizontal: 8, vertical: 12),
-                                          child: Text(
-                                            'Verificando…',
-                                            maxLines: 1,
-                                            style: TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 11),
-                                          ),
-                                        ),
-                                      ))
-                                    : FittedBox(
-                                        fit: BoxFit.scaleDown,
-                                        alignment: Alignment.topRight,
-                                        child: _OnlineBadge(
-                                          approved: data.profile[
-                                              'approval_status'] == 'approved',
-                                          // Con un servicio activo el servidor deja
-                                          // al conductor en 'busy': sigue conectado.
-                                          // El botón ya está bloqueado (locked), así
-                                          // que el color verde no cambia.
-                                          online: hasActiveDriverService
-                                              ? (data.profile['online_status']
-                                                      == 'online' ||
-                                                  data.profile['online_status']
-                                                      == 'busy')
-                                              : data.profile['online_status']
-                                                  == 'online',
-                                          busy: busy,
-                                          locked: hasActiveDriverService,
-                                          onPressed: () =>
-                                              _toggleOnline(data.profile),
-                                        ),
-                                      ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+                      motoMode: _motoModeVisible &&
+                              data != null &&
+                              data.profile['online_status'] == 'online'
+                          ? _MotoModePill(
+                              comfort: motoModeStatus['mode'] == 'comfort',
+                              blocked: motoModeStatus['blocked'] == true,
+                              suspended: motoModeStatus['suspended'] == true,
+                              onTap: _onMotoModePillTap,
+                            )
+                          : null,
+                      plusEnded: motoModeEndedBannerUntil != null &&
+                          DateTime.now().isBefore(motoModeEndedBannerUntil!),
+                      tutorials: DriverTutorialsFab(service: widget.service),
+                    ),
                   ),
                 ),
-              ),
               if (driverNav.active)
                 Positioned(
                   top: MediaQuery.paddingOf(context).top + 8,
@@ -16112,7 +15797,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Padding(
-                        padding: const EdgeInsets.only(left: 14, right: 14, bottom: 8),
+                        padding:
+                            const EdgeInsets.only(left: 12, right: 12, bottom: 10),
                         child: ListenableBuilder(
                           listenable: driverNav,
                           builder: (context, _) {
@@ -16141,11 +15827,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                 // Aviso de lluvia: abajo, al lado del botón de centrar el mapa.
                                 Expanded(
                                   child: Align(
-                                    alignment: Alignment.bottomCenter,
+                                    alignment: Alignment.bottomLeft,
                                     child: RainNoticeBanner(
                                       position: current,
                                       driver: true,
-                                      margin: const EdgeInsets.symmetric(horizontal: 8),
+                                      margin: const EdgeInsets.only(right: 10),
                                     ),
                                   ),
                                 ),
@@ -16198,6 +15884,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     duration: const Duration(milliseconds: 220),
                     curve: Curves.easeOutCubic,
                     alignment: Alignment.bottomCenter,
+                    clipBehavior: Clip.none,
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
                         maxHeight: MediaQuery.sizeOf(context).height *
@@ -16212,16 +15899,14 @@ class _DriverMapHomeState extends State<DriverMapHome>
                           if (snapshot.connectionState ==
                                   ConnectionState.waiting &&
                               data == null) {
-                            return _PanelShell(
-                              controller: null,
+                            return _DriverFloatPanel(
                               children: const [
                                 ExpressSkeleton.inline(ExpressSkeletonKind.list, count: 3),
                               ],
                             );
                           }
                           if (snapshot.hasError || data == null) {
-                            return _PanelShell(
-                              controller: null,
+                            return _DriverFloatPanel(
                               children: [
                                 const Icon(
                                   Icons.error_outline_rounded,
@@ -16236,15 +15921,29 @@ class _DriverMapHomeState extends State<DriverMapHome>
                               ],
                             );
                           }
+                          if (!hasActiveDriverService) {
+                            return _DriverIdlePanel(
+                              data: data,
+                              busy: busy,
+                              adHidden: driverHomeAdHidden,
+                              onHideAd: () =>
+                                  setState(() => driverHomeAdHidden = true),
+                              onToggle: () => _toggleOnline(data.profile),
+                              onRequests: () => _showDriverRequests(
+                                  _listableRides(data.rides),
+                                  _listableDeliveries(data.deliveries)),
+                              onRatePending: _ratePending,
+                              onPending: () => _openDriverBlockerAction(
+                                  DriverBlockerAction.documents),
+                              reservation: driverReservation,
+                              onReleaseReservation: _releaseDriverReservation,
+                            );
+                          }
                           return _DriverBottomPanel(
                             contactSwitches: contactSwitches,
                             controller: null,
                             data: data,
-                            transitionBusy: busy,
                             current: current,
-                            onToggle: () => _toggleOnline(data.profile),
-                            onRequests: () => _showDriverRequests(
-                                _listableRides(data.rides), _listableDeliveries(data.deliveries)),
                             onDelivery: _claimDelivery,
                             onTripTracking: _openTripInWaze,
                             navigating: driverNav.active,
@@ -16259,9 +15958,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
                             onRestaurantDelivered: _restaurantDelivered,
                             onCancelTrip: _cancelDriverTrip,
                             onCancelDelivery: _cancelDriverDelivery,
-                            onRatePending: _ratePending,
-                            reservation: driverReservation,
-                            onReleaseReservation: _releaseDriverReservation,
                           );
                         },
                       ),
@@ -17273,10 +16969,7 @@ class _DriverBottomPanel extends StatelessWidget {
   final TripContactSwitches contactSwitches;
   final ScrollController? controller;
   final _DriverStateData data;
-  final bool transitionBusy;
   final LatLng? current;
-  final VoidCallback onToggle;
-  final VoidCallback onRequests;
   final ValueChanged<Map<String, dynamic>> onDelivery;
   final ValueChanged<Map<String, dynamic>> onTripTracking;
   final bool navigating;
@@ -17291,18 +16984,12 @@ class _DriverBottomPanel extends StatelessWidget {
   final Future<void> Function(Map<String, dynamic>)? onRestaurantDelivered;
   final ValueChanged<Map<String, dynamic>> onCancelTrip;
   final ValueChanged<Map<String, dynamic>> onCancelDelivery;
-  final ValueChanged<Map<String, dynamic>> onRatePending;
-  final Map<String, dynamic>? reservation;
-  final ValueChanged<Map<String, dynamic>>? onReleaseReservation;
 
   const _DriverBottomPanel({
     this.contactSwitches = TripContactSwitches.beforeLoad,
     required this.controller,
     required this.data,
-    required this.transitionBusy,
     required this.current,
-    required this.onToggle,
-    required this.onRequests,
     required this.onDelivery,
     required this.onTripTracking,
     this.navigating = false,
@@ -17317,15 +17004,10 @@ class _DriverBottomPanel extends StatelessWidget {
     this.onRestaurantDelivered,
     required this.onCancelTrip,
     required this.onCancelDelivery,
-    required this.onRatePending,
-    this.reservation,
-    this.onReleaseReservation,
   });
 
   @override
   Widget build(BuildContext context) {
-    final approved = data.profile['approval_status'] == 'approved';
-    final online = data.profile['online_status'] == 'online';
     final activeIsRestaurantOrder =
         data.activeDelivery?['marketplace_order_id'] != null;
 
@@ -17334,41 +17016,8 @@ class _DriverBottomPanel extends StatelessWidget {
       darkSurface: _riderHomeDark(context),
       // When the outer driver tabs are hidden, preserve Android's gesture
       // navigation safe area for the Arrived/Finish/Cancel trip actions.
-      bottomPadding: data.activeTrip != null || data.activeDelivery != null
-          ? 8 + MediaQuery.viewPaddingOf(context).bottom
-          : 6,
+      bottomPadding: 8 + MediaQuery.viewPaddingOf(context).bottom,
       children: [
-        if (approved && data.activeTrip == null && data.activeDelivery == null) ...[
-          PassengerAdSlot(
-            service: data.service,
-            zoneId: data.profile['zone_id']?.toString(),
-            placement: 'driver_home_top',
-            audience: 'driver',
-            compact: true,
-          ),
-          const SizedBox(height: 8),
-        ],
-        // Con un viaje o pedido en curso no se muestra la calificación pendiente.
-        if (data.pendingRating != null &&
-            data.activeTrip == null &&
-            data.activeDelivery == null) ...[
-          _PendingRatingCard(
-            pending: data.pendingRating!,
-            onTap: () => onRatePending(data.pendingRating!),
-            counterpartLabel: data.pendingRating!['service_mode'] == 'parcel'
-                ? 'cliente del envío' : 'pasajero',
-          ),
-          const SizedBox(height: 10),
-        ],
-        if (reservation != null &&
-            data.activeTrip == null &&
-            data.activeDelivery == null)
-          _DriverScheduledReservationCard(
-            reservation: reservation!,
-            onRelease: onReleaseReservation == null
-                ? null
-                : () => onReleaseReservation!(reservation!),
-          ),
         if (data.activeTrip != null &&
             !_expressIsParcelTrip(data.activeTrip!) &&
             data.activeTrip!['status']?.toString() == 'in_progress')
@@ -17520,225 +17169,257 @@ class _DriverBottomPanel extends StatelessWidget {
               service: data.service,
             ),
         ]
-        else if (!approved)
-          const _NoticeCard(
-            icon: Icons.hourglass_top_rounded,
-            title: 'Aprobación pendiente',
-            subtitle:
-                'Completa tu licencia y los datos del vehículo. Te avisaremos cuando tu perfil esté listo.',
-          )
-        else if (!online) ...[
-          Row(
-            children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFEAF2FF),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(
-                  Icons.power_settings_new_rounded,
-                  color: expressBlue,
-                ),
-              ),
-              const SizedBox(width: 11),
-              const Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Estás fuera de línea',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    SizedBox(height: 2),
-                    Text(
-                      'Actívate para recibir solicitudes.',
-                      style: TextStyle(
-                        color: expressMuted,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 7),
-          SizedBox(
-            width: double.infinity,
-            height: 46,
-            child: FilledButton.icon(
-              onPressed: transitionBusy ? null : onToggle,
-              icon: transitionBusy
-                  ? const SizedBox(
-                      width: 18,
-                      height: 18,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.2,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Icon(
-                      Icons.power_settings_new_rounded,
-                      size: 19,
-                    ),
-              label: Text(
-                transitionBusy ? 'Activando…' : 'Ponerme en línea',
-              ),
-            ),
-          ),
-        ] else ...[
-          _DriverRequestsButton(
-            count: _listableRides(data.rides).length + _listableDeliveries(data.deliveries).length,
-            onTap: onRequests,
-          ),
-          const SizedBox(height: 10),
-          if (_listableRides(data.rides).isEmpty && _listableDeliveries(data.deliveries).isEmpty)
-            const _NoticeCard(
-              icon: Icons.radar_rounded,
-              title: 'Esperando solicitudes…',
-              subtitle:
-                  'Cuando llegue un viaje o una entrega aparecerá aquí automáticamente.',
-            )
-          else if (_listableRides(data.rides).isNotEmpty)
-            const _NoticeCard(
-              icon: Icons.notifications_active_outlined,
-              title: 'Buscando viajes cerca',
-              subtitle:
-                  'La solicitud prioritaria aparece arriba. Toca “Solicitudes” para ver todas.',
-            )
-          else
-            _NoticeCard(
-              icon: Icons.local_shipping_outlined,
-              title: _listableDeliveries(data.deliveries).any(
-                      (delivery) => delivery['marketplace_order_id'] != null)
-                  ? 'Pedido de restaurante disponible'
-                  : 'Envío disponible',
-              subtitle:
-                  'Toca Solicitudes para ver envíos y pedidos disponibles.',
-            ),
-        ],
-        if (approved && data.activeTrip == null && data.activeDelivery == null) ...[
-          const SizedBox(height: 8),
-          PassengerAdSlot(
-            service: data.service,
-            zoneId: data.profile['zone_id']?.toString(),
-            placement: 'driver_home_bottom',
-            audience: 'driver',
-            compact: true,
-          ),
-        ],
       ],
     );
   }
 }
 
-class _DriverRequestsButton extends StatelessWidget {
-  final int count;
-  final VoidCallback onTap;
+/// Cabecera del Inicio: menú, ganancia de hoy y estado; debajo, el modo de la
+/// moto y Tutoriales.
+class _DriverHomeHeader extends StatelessWidget {
+  /// Sin servicio en curso ni solicitud abierta: se ven ganancias y Tutoriales.
+  final bool idle;
+  final bool menuEnabled;
+  final VoidCallback onMenu;
+  final Widget earnings;
+  final Widget status;
+  final Widget? motoMode;
+  final bool plusEnded;
+  final Widget tutorials;
 
-  const _DriverRequestsButton({
-    required this.count,
-    required this.onTap,
+  const _DriverHomeHeader({
+    required this.idle,
+    required this.menuEnabled,
+    required this.onMenu,
+    required this.earnings,
+    required this.status,
+    required this.motoMode,
+    required this.plusEnded,
+    required this.tutorials,
   });
 
   @override
-  Widget build(BuildContext context) {
-    final dark = _riderHomeDark(context);
-    final surface = dark ? const Color(0xFF1E1E1E) : Colors.white;
-    final border = _riderBorder(context);
-    final textColor = _riderText(context);
-    final muted = _riderMuted(context);
-    return Material(
-      color: surface,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: 14,
-            vertical: 13,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: border),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 44,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: dark
-                      ? const Color(0xFF17315E)
-                      : const Color(0xFFEAF2FF),
-                  borderRadius: BorderRadius.circular(14),
+  Widget build(BuildContext context) => LayoutBuilder(
+        builder: (context, constraints) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                _CircleButton(
+                  icon: Icons.menu_rounded,
+                  onPressed: onMenu,
+                  enabled: menuEnabled,
                 ),
-                child: const Icon(
-                  Icons.inbox_rounded,
-                  color: expressBlue,
+                const SizedBox(width: 8),
+                Expanded(
+                  child: idle
+                      ? Center(
+                          child: FittedBox(
+                              fit: BoxFit.scaleDown, child: earnings),
+                        )
+                      : const SizedBox.shrink(),
                 ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Solicitudes',
-                      style: TextStyle(
-                        color: textColor,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w900,
-                      ),
+                const SizedBox(width: 8),
+                ConstrainedBox(
+                  constraints:
+                      BoxConstraints(maxWidth: constraints.maxWidth * .4),
+                  child: FittedBox(fit: BoxFit.scaleDown, child: status),
+                ),
+              ],
+            ),
+            if (motoMode != null || idle) ...[
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: motoMode == null
+                          ? null
+                          : FittedBox(fit: BoxFit.scaleDown, child: motoMode),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      'Ver solicitudes activas',
-                      style: TextStyle(
-                        color: muted,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                  if (idle) ...[const SizedBox(width: 10), tutorials],
+                ],
               ),
+            ],
+            if (motoMode != null && plusEnded) ...[
+              const SizedBox(height: 12),
               Container(
-                constraints: const BoxConstraints(minWidth: 34),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 9,
-                  vertical: 6,
-                ),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
                 decoration: BoxDecoration(
-                  color: count > 0
-                      ? expressBlue
-                      : dark
-                          ? const Color(0xFF2A2A2A)
-                          : const Color(0xFFF2F4F7),
-                  borderRadius: BorderRadius.circular(99),
+                  color: PassengerPalette.blueDark,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: driverFloatShadow,
                 ),
-                child: Text(
-                  count.toString(),
-                  textAlign: TextAlign.center,
+                child: const Text(
+                  'Terminó el horario de Moto Plus. Sigues en '
+                  'línea como Moto Express. Mañana desde las '
+                  '6:00 puedes volver a Plus.',
                   style: TextStyle(
-                    color: count > 0 ? Colors.white : muted,
-                    fontWeight: FontWeight.w900,
+                    color: Colors.white,
+                    fontSize: 13.5,
+                    height: 1.4,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
-              const SizedBox(width: 4),
-              Icon(
-                Icons.chevron_right_rounded,
-                color: muted,
-              ),
             ],
+          ],
+        ),
+      );
+}
+
+/// Panel flotante sobre la barra (carga y error del Inicio).
+class _DriverFloatPanel extends StatelessWidget {
+  final List<Widget> children;
+  const _DriverFloatPanel({required this.children});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: EdgeInsets.fromLTRB(12, 0, 12, passengerBarInset(context) - 4),
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: PassengerPalette.surface(context),
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: driverFloatShadow,
+          ),
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: children),
           ),
         ),
+      );
+}
+
+/// Parte de abajo del Inicio sin servicio en curso: una sola barra según el
+/// estado y, encima, calificación pendiente, anuncio y viaje programado.
+class _DriverIdlePanel extends StatelessWidget {
+  final _DriverStateData data;
+  final bool busy;
+  final bool adHidden;
+  final VoidCallback onHideAd;
+  final VoidCallback onToggle;
+  final VoidCallback onRequests;
+  final ValueChanged<Map<String, dynamic>> onRatePending;
+  final VoidCallback onPending;
+  final Map<String, dynamic>? reservation;
+  final ValueChanged<Map<String, dynamic>> onReleaseReservation;
+
+  const _DriverIdlePanel({
+    required this.data,
+    required this.busy,
+    required this.adHidden,
+    required this.onHideAd,
+    required this.onToggle,
+    required this.onRequests,
+    required this.onRatePending,
+    required this.onPending,
+    required this.reservation,
+    required this.onReleaseReservation,
+  });
+
+  Widget _ad(String placement) => PassengerAdSlot(
+        service: data.service,
+        zoneId: data.profile['zone_id']?.toString(),
+        placement: placement,
+        audience: 'driver',
+        compact: true,
+        onClose: onHideAd,
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final approval = data.profile['approval_status']?.toString();
+    final approved = approval == 'approved';
+    final online = data.profile['online_status'] == 'online';
+    final rating = data.pendingRating;
+    final booked = reservation;
+    final count = _listableRides(data.rides).length +
+        _listableDeliveries(data.deliveries).length;
+    final sent =
+        data.profile['onboarding_completed_at']?.toString().isNotEmpty == true;
+
+    final Widget? main;
+    if (!approved) {
+      main = approval == 'rejected'
+          ? DriverHomeCard(
+              icon: Icons.error_outline_rounded,
+              iconColor: PassengerPalette.red,
+              iconBackground: PassengerPalette.red.withValues(alpha: .1),
+              title: 'Tu solicitud necesita correcciones',
+              subtitle: 'Toca aquí para corregir tus datos y enviarlos otra vez.',
+              onTap: onPending,
+            )
+          : DriverHomeCard(
+              icon: Icons.hourglass_top_rounded,
+              title: 'Aprobación pendiente',
+              subtitle: sent
+                  ? 'Ya recibimos tu solicitud. Te avisaremos cuando tu perfil esté listo.'
+                  : 'Completa tu licencia y los datos del vehículo. Te avisaremos cuando tu perfil esté listo.',
+              onTap: onPending,
+            );
+    } else if (!online) {
+      main = DriverGoOnlineButton(busy: busy, onPressed: onToggle);
+    } else if (booked != null) {
+      main = null;
+    } else if (count == 0) {
+      main = DriverHomeCard(
+        icon: Icons.radar_rounded,
+        title: 'Buscando viajes',
+        subtitle: 'Ver solicitudes activas',
+        onTap: onRequests,
+      );
+    } else {
+      main = DriverHomeCard(
+        icon: Icons.inbox_rounded,
+        title: 'Solicitudes',
+        subtitle: 'Toca para verlas todas',
+        count: count,
+        onTap: onRequests,
+      );
+    }
+
+    final cards = <Widget>[
+      if (rating != null)
+        DriverHomeCard(
+          icon: Icons.star_rounded,
+          iconColor: const Color(0xFFB45309),
+          iconBackground: const Color(0xFFFEF3C7),
+          title: rating['service_mode'] == 'parcel' || rating['kind'] == 'delivery'
+              ? 'Califica al cliente del envío'
+              : 'Califica al pasajero',
+          subtitle: 'Toca aquí para dejar tu calificación.',
+          onTap: () => onRatePending(rating),
+        ),
+      if (approved && !adHidden) _ad('driver_home_top'),
+      if (booked != null)
+        _DriverScheduledReservationCard(
+          reservation: booked,
+          onRelease: () => onReleaseReservation(booked),
+        ),
+      if (approved && !adHidden) _ad('driver_home_bottom'),
+      if (main != null) main,
+    ];
+    return SingleChildScrollView(
+      clipBehavior: Clip.none,
+      padding: EdgeInsets.fromLTRB(12, 0, 12, passengerBarInset(context) - 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final card in cards)
+            // Un anuncio sin contenido no deja hueco.
+            card is PassengerAdSlot
+                ? card
+                : Padding(
+                    padding:
+                        EdgeInsets.only(bottom: identical(card, cards.last) ? 0 : 10),
+                    child: card,
+                  ),
+        ],
       ),
     );
   }
@@ -19307,81 +18988,79 @@ class _DriverScheduledReservationCard extends StatelessWidget {
         at.isAfter(DateTime.now().add(const Duration(minutes: 3))) &&
         onRelease != null;
     final fare = asDouble(reservation['proposed_fare']);
+    final text = PassengerPalette.text(context);
+    final muted = PassengerPalette.muted(context);
     return Container(
       key: const ValueKey('driver-scheduled-reservation'),
       width: double.infinity,
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: const Color(0xFFEAF7F0),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: const Color(0xFFB5E1C8)),
+        color: PassengerPalette.surface(context),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: driverFloatShadow,
       ),
-      // Fondo verde claro fijo: el texto es oscuro también en modo oscuro.
-      child: DefaultTextStyle.merge(
-        style: const TextStyle(color: Color(0xFF12372F)),
-        child: Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             'PROGRAMADO · $when',
-            style: const TextStyle(
-              color: Color(0xFF0B6B5F),
+            style: TextStyle(
+              color: PassengerPalette.accent(context),
+              fontSize: 13,
               fontWeight: FontWeight.w900,
             ),
           ),
           const SizedBox(height: 6),
-          const Text(
+          Text(
             'Viaje programado aceptado',
-            style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900),
+            style: TextStyle(
+                color: text, fontSize: 19, fontWeight: FontWeight.w900),
           ),
-          const SizedBox(height: 10),
-          _driverScheduleBanner(
-            'Tu viaje comenzará a las $when',
-            'No recibirás otras solicitudes hasta entonces. El viaje se activará 3 minutos antes.',
-            key: const ValueKey('driver-scheduled-reservation-line'),
-          ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 6),
           Text(
             '${reservation['pickup_address'] ?? ''} → ${reservation['destination_address'] ?? ''}',
-            style: const TextStyle(color: expressMuted),
+            style: TextStyle(
+                color: text, fontSize: 14, fontWeight: FontWeight.w700),
           ),
           if (fare != null) ...[
             const SizedBox(height: 6),
             Text(
-              'Precio fijo ${fare.toStringAsFixed(2)}',
-              style: const TextStyle(fontWeight: FontWeight.w900),
+              'Precio fijo ${_rideMoney(fare, reservation['currency'])}',
+              style: TextStyle(color: text, fontSize: 14),
             ),
           ],
+          const SizedBox(height: 6),
+          Text(
+            'No recibirás otras solicitudes hasta entonces. El viaje se activará 3 minutos antes.',
+            key: const ValueKey('driver-scheduled-reservation-line'),
+            style: TextStyle(color: muted, fontSize: 13, height: 1.4),
+          ),
           const SizedBox(height: 12),
-          SizedBox(
-            width: double.infinity,
-            child: FilledButton(
-              onPressed: null,
-              style: FilledButton.styleFrom(
-                disabledBackgroundColor: const Color(0xFFCFE6DA),
-                disabledForegroundColor: const Color(0xFF4A6B5F),
-              ),
-              child: const Text('Aún no puedes iniciar el viaje'),
+          FilledButton(
+            onPressed: null,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              shape: const StadiumBorder(),
+              disabledBackgroundColor: PassengerPalette.border(context),
+              disabledForegroundColor: muted,
             ),
+            child: const Text('Aún no puedes iniciar el viaje'),
           ),
           if (canRelease) ...[
             const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: OutlinedButton.icon(
-                key: const ValueKey('driver-scheduled-release'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF0B6B5F),
-                  side: const BorderSide(color: Color(0xFF0B6B5F)),
-                ),
-                onPressed: onRelease,
-                icon: const Icon(Icons.undo_rounded),
-                label: const Text('Liberar viaje'),
+            OutlinedButton(
+              key: const ValueKey('driver-scheduled-release'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size.fromHeight(48),
+                shape: const StadiumBorder(),
+                foregroundColor: text,
+                side: BorderSide(color: PassengerPalette.border(context)),
               ),
+              onPressed: onRelease,
+              child: const Text('Liberar viaje'),
             ),
           ],
         ],
-      ),
       ),
     );
   }
@@ -23772,7 +23451,7 @@ class _MotoModePill extends StatelessWidget {
     final bg = off
         ? const Color(0xFF475467)
         : comfort
-            ? const Color(0xFF2E90FA)
+            ? PassengerPalette.blue
             : const Color(0xFFF5C451);
     final fg = off
         ? Colors.white
@@ -23786,39 +23465,29 @@ class _MotoModePill extends StatelessWidget {
             : comfort
                 ? 'Modo Plus'
                 : 'Modo Express';
-    return Material(
-      elevation: 4,
+    return DriverFloatPill(
       color: bg,
-      borderRadius: BorderRadius.circular(99),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(99),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                off
-                    ? Icons.block_rounded
-                    : comfort
-                        ? Icons.beach_access_rounded
-                        : Icons.two_wheeler_rounded,
-                size: 16,
-                color: fg,
-              ),
-              const SizedBox(width: 5),
-              Text(
-                label,
-                style: TextStyle(
-                  color: fg,
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-            ],
+      onTap: onTap,
+      padding: const EdgeInsets.fromLTRB(12, 0, 15, 0),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            off
+                ? Icons.block_rounded
+                : comfort
+                    ? Icons.beach_access_rounded
+                    : Icons.two_wheeler_rounded,
+            size: 18,
+            color: fg,
           ),
-        ),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+                color: fg, fontSize: 14, fontWeight: FontWeight.w900),
+          ),
+        ],
       ),
     );
   }
@@ -23842,54 +23511,47 @@ class _OnlineBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final active = approved && online && !locked;
-    return Material(
-      elevation: 5,
-      color: active ? const Color(0xFF12B76A) : Colors.white,
-      borderRadius: BorderRadius.circular(99),
-      child: InkWell(
-        onTap: busy || locked ? null : onPressed,
-        borderRadius: BorderRadius.circular(99),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (busy)
-                SizedBox(
-                  width: 13,
-                  height: 13,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: active ? Colors.white : expressBlue,
-                  ),
-                )
-              else
-                Icon(
-                  Icons.circle,
-                  size: 10,
-                  color: active ? Colors.white : const Color(0xFF98A2B3),
-                ),
-              const SizedBox(width: 6),
-              Text(
-                !approved
-                    ? 'Pendiente'
-                    : locked
-                        // El conductor sigue conectado durante un servicio; solo
-                        // el botón queda bloqueado. No mostrar "Fuera de línea".
-                        ? (online ? 'En servicio' : 'Fuera de línea')
-                        : busy
-                            ? (online ? 'Desconectando…' : 'Activando…')
-                            : active
-                                ? 'En línea'
-                                : 'Fuera de línea',
-                style: TextStyle(
-                  color: active ? Colors.white : expressDark,
-                  fontWeight: FontWeight.w900,
-                ),
+    final ink = active ? Colors.white : PassengerPalette.text(context);
+    return DriverFloatPill(
+      color: active ? const Color(0xFF0F7A37) : null,
+      onTap: busy || locked ? null : onPressed,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (busy)
+            SizedBox.square(
+              dimension: 13,
+              child: CircularProgressIndicator(
+                strokeWidth: 2,
+                color: active ? Colors.white : PassengerPalette.accent(context),
               ),
-            ],
+            )
+          else
+            Icon(
+              Icons.circle,
+              size: 9,
+              color: active ? Colors.white : PassengerPalette.disabledInk,
+            ),
+          const SizedBox(width: 7),
+          Text(
+            !approved
+                ? 'Pendiente'
+                : locked
+                    // El conductor sigue conectado durante un servicio; solo
+                    // el botón queda bloqueado. No mostrar "Fuera de línea".
+                    ? (online ? 'En servicio' : 'Fuera de línea')
+                    : busy
+                        ? (online ? 'Desconectando…' : 'Activando…')
+                        : active
+                            ? 'En línea'
+                            : 'Fuera de línea',
+            style: TextStyle(
+              color: ink,
+              fontSize: active ? 14 : 12.5,
+              fontWeight: FontWeight.w900,
+            ),
           ),
-        ),
+        ],
       ),
     );
   }

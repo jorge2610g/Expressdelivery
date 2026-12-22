@@ -385,10 +385,9 @@ class _ExpressMotoPresentationPhoneState extends State<ExpressMotoPresentationPh
     if(s<=4){
       final data=_DriverStateData(service:ExpressService(),profile:{'approval_status':'approved','online_status':s>=3?'online':'offline'},
         rides:s==4?[ride]:[]);
-      return officialSurface(_DriverBottomPanel(controller:null,data:data,transitionBusy:false,
-        current:_start,onToggle:()=>send('advance'),onRequests:()=>send('advance'),
-        onDelivery:(_){},onTripTracking:(_){},onDeliveryTracking:(_){},
-        onAdvanceTrip:(_){},onAdvanceDelivery:(_){},onCancelTrip:(_){},onCancelDelivery:(_){},onRatePending:(_){},
+      return officialSurface(_DriverIdlePanel(data:data,busy:false,adHidden:true,onHideAd:(){},
+        onToggle:()=>send('advance'),onRequests:()=>send('advance'),onRatePending:(_){},
+        onPending:(){},reservation:null,onReleaseReservation:(_){},
       ));
     }
     if(s==5||s==6) return _DriverRequestPopup(

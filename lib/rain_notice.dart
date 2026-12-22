@@ -186,17 +186,21 @@ class _RainNoticeBannerState extends State<RainNoticeBanner>
           margin: widget.margin,
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           decoration: BoxDecoration(
-            color: const Color(0xFFE8F1FF),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: const Color(0xFFB9D3FF)),
+            color: widget.driver
+                ? const Color(0xFF0B3E91)
+                : const Color(0xFFE8F1FF),
+            borderRadius: BorderRadius.circular(widget.driver ? 20 : 14),
+            border: widget.driver
+                ? null
+                : Border.all(color: const Color(0xFFB9D3FF)),
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
+              Icon(
                 Icons.water_drop_rounded,
                 size: 18,
-                color: Color(0xFF1769E0),
+                color: widget.driver ? Colors.white : const Color(0xFF1769E0),
               ),
               const SizedBox(width: 8),
               Flexible(
@@ -204,10 +208,11 @@ class _RainNoticeBannerState extends State<RainNoticeBanner>
                   inIquique
                       ? 'Está lloviendo en Iquique (lluvia simulada de prueba).'
                       : rainNoticeText(status!, driver: widget.driver),
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF12315F),
+                    color:
+                        widget.driver ? Colors.white : const Color(0xFF12315F),
                   ),
                 ),
               ),

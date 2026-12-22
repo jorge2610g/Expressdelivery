@@ -39,9 +39,12 @@ void main() {
   });
 
   test('calificación pendiente oculta con viaje o pedido activo', () {
-    expect(
-      src,
-      contains('data.pendingRating != null &&\n            data.activeTrip == null &&\n            data.activeDelivery == null'),
+    // La calificación vive solo en el panel sin servicio en curso.
+    final active = src.substring(
+      src.indexOf('class _DriverBottomPanel extends'),
+      src.indexOf('class _DriverHomeHeader extends'),
     );
+    expect(active, isNot(contains('pendingRating')));
+    expect(src, contains('if (!hasActiveDriverService) {\n                            return _DriverIdlePanel('));
   });
 }

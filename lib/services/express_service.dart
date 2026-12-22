@@ -1620,11 +1620,10 @@ class ExpressService {
     }
   }
 
-  /// One backend aggregation per minute (not per GPS point). Always uses the
-  /// runtime channel bound to this logged-in account.
-  Future<Map<String, dynamic>> driverHeatmapContext() async {
+  /// Zonas del mapa de calor con su intensidad (0 a 1), del entorno de la cuenta.
+  Future<Map<String, dynamic>> driverHeatGlow() async {
     final result = await supabase.rpc(
-      'my_driver_heatmap_context',
+      'my_driver_heat_glow_v1',
       params: {'p_channel': runtimeChannel},
     );
     return result is Map
