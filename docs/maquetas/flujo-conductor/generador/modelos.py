@@ -1,21 +1,14 @@
 """Prediseños A, B y C del Inicio del conductor. Genera proyecto/Inicio-modelos.dc.html. Usa el marco de proto.py."""
-import os, sys, base64
+import os, sys
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [here, os.path.join(here, '..', '..', 'flujo-pasajero', 'generador')]
 from pedidos import B, I, IF, BT
-from cerca import streets, TURN
-from inicio import ME
+from inicio import MAP
 import proto
 
 INK, MUT, SOFT, LINE = '#111827', '#4B5563', '#E6EEFC', '#E5E7EB'
-K = .36   # px por metro
 SH = 'box-shadow:0 3px 12px rgba(17,24,39,.18);'
 def rnd(h, icon, label, x=''): return BT(h, f'width:48px;height:48px;flex:none;border-radius:24px;border:none;background:#FFFFFF;padding:0;display:flex;align-items:center;justify-content:center;{SH}{x}', I(icon, 24, INK), f'aria-label="{label}"')
-
-# ---- Mapa de calor: solo colores, sin números, etiquetas ni botones ----
-def heat(n): return 'data:image/webp;base64,' + base64.b64encode(open(os.path.join(here, 'img', n + '.webp'), 'rb').read()).decode()
-def glow(n): return f'<img alt="" class="zp" src="{heat(n)}" style="position:absolute;left:-320px;top:-500px;width:640px;height:1000px;max-width:none">'
-MAP = f'<div aria-hidden="true" style="position:absolute;inset:0;background:#E3E7EC;overflow:hidden"><div style="{{{{center}}}}">' + TURN(streets(K, 9, 12, True).replace('font-size="7.5"', 'font-size="9"') + IF('busy', glow('calor'), 'true') + IF('quiet', glow('calor_suave'))) + ME + '</div></div>'
 
 def tab(icon, label, on=False):
     return BT('noop', f'flex:1;min-width:0;border:none;border-radius:30px;background:{SOFT if on else "transparent"};padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;color:{B if on else MUT}', f'<span class="{"mi" if on else "mio"}" style="font-size:23px">{icon}</span><span style="font-size:11.5px;font-weight:{800 if on else 600}">{label}</span>')

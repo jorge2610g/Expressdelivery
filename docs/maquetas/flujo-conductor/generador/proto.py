@@ -43,11 +43,11 @@ def save(name, html):
     print('ok', name, len(html))
 
 LEFT = '''<div style="display:flex;flex-direction:column;gap:8px"><h1 style="margin:0;font-size:28px;line-height:1.15;font-weight:800">Conductor, pantalla por pantalla</h1>
-<p style="margin:0;font-size:14px;line-height:1.5;color:#4B5563">Pantalla 1: Inicio, tal como está hoy en la app. Toca el teléfono o salta a cada estado desde la lista.</p></div>
+<p style="margin:0;font-size:14px;line-height:1.5;color:#4B5563">Pantalla 1: Inicio, con el modelo A. Toca el teléfono o salta a cada estado desde la lista.</p></div>
 <div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:6px">''' + steps + '''</div>
 '''
 JS = '''class Component extends DCLogic {
-  constructor(props) { super(props); this.state = { on: false, pend: false, req: 0, heat: false, sum: false, menu: false, rate: false, plus: 0, rain: false, hid: false }; }
+  constructor(props) { super(props); this.state = { on: false, pend: false, req: 0, quiet: false, sum: false, menu: false, rate: false, plus: 0, rain: false, hid: false }; }
   renderVals() {
     const st = this.state, set = (p) => this.setState(p), v = {};
 ''' + inicio.JS + '''
@@ -60,4 +60,4 @@ JS = '''class Component extends DCLogic {
   }
 }'''
 if __name__ == '__main__':
-    save('Prototipo.dc.html', page('Prototipo del conductor', '', LEFT, inicio.HTML, JS, '#101828'))
+    save('Prototipo.dc.html', page('Prototipo del conductor', inicio.CSS, LEFT, inicio.HTML, JS, '#111827'))

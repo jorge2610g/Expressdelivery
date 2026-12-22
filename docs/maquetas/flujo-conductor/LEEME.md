@@ -8,7 +8,7 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 
 | # | Pantalla | Código hoy | Estado |
 |---|---|---|---|
-| 1 | Inicio (mapa, en línea, ganancia de hoy, menú) | `lib/video_style_home.dart` (`DriverMapHome`, `_DriverBottomPanel`), `lib/connected_experience.dart` (`_DriverShell`) | Recreada como está. Prediseños A, B y C listos; falta que el propietario elija |
+| 1 | Inicio (mapa, en línea, ganancia de hoy, menú) | `lib/video_style_home.dart` (`DriverMapHome`, `_DriverBottomPanel`), `lib/connected_experience.dart` (`_DriverShell`) | Rediseñada con el modelo A en la maqueta principal; falta el visto bueno final para pasarla a la app |
 | 2 | Llega una solicitud y oferta | `_DriverRequestPopup`, `_DriverOfferWaitingOverlay`, `lib/driver_offer_amount_dialog.dart` | Pendiente |
 | 3 | Lista de solicitudes | `lib/connected_experience.dart` (`_DriverRequestsInbox`) | Pendiente |
 | 4 | Viaje en curso y navegación | `_DriverActiveTripCard`, `lib/driver_navigation.dart` | Pendiente |
@@ -19,7 +19,16 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 | 9 | Perfil, vehículo y documentos | `ExpressProfileHubPage`, `lib/driver_setup.dart` | Pendiente |
 | 10 | Menú: retos, referidos, tutoriales, permisos y ventana flotante | `lib/benefits_page.dart`, `lib/driver_tutorials_page.dart`, `lib/driver_permissions_page.dart`, `lib/driver_floating_offers.dart` | Pendiente |
 
-## Pantalla 1: todo lo que tiene hoy
+## Pantalla 1: Inicio, modelo A
+
+- **Arriba, flotando:** menú (punto rojo si hay tutoriales nuevos), ganancia de hoy (abre el resumen) y estado. Debajo, solo en moto, «Modo Express» o «Modo Plus».
+- **Mapa:** ocupa toda la pantalla, con el calor en colores y el punto azul. «Mi ubicación» a la derecha; la brújula aparece solo con el mapa girado.
+- **Abajo, una sola barra según el estado:** «Ponerme en línea», «Buscando viajes», «Solicitudes» con su número o «Aprobación pendiente». Encima, si corresponde, «Califica al pasajero» y el aviso de lluvia.
+- **Barra inferior flotante**, como la del pasajero. «Tutoriales» queda solo en el menú.
+- Colores: la paleta única del pasajero.
+- Falta dibujar: el viaje programado aceptado y los anuncios del panel de administración, que en la app se conservan.
+
+## Pantalla 1: lo que tiene hoy la app (`capturas/hoy/`)
 
 - **Arriba:** menú, cápsula «Ganancia de hoy» (abre el resumen) y estado: «Fuera de línea», «En línea», «En servicio» o «Pendiente». Debajo, «Tutoriales» y, en moto, «Modo Express» o «Modo Plus».
 - **Mapa:** punto azul con la dirección hacia donde mira, zonas con más demanda («x1.5», «x3», «x4»), brújula y «Mi ubicación». Si llueve, el aviso va al lado de esos botones.
@@ -52,7 +61,7 @@ https://claude.ai/artifact/GLw4nstMTvdeNeRK713n3t (privada del propietario)
 
 ## Archivos
 
-- `generador/inicio.py`: la pantalla 1. `generador/modelos.py`: los prediseños del Inicio; `generador/calor.py` pinta el mapa de calor de ejemplo. `generador/proto.py`: el marco. Usa piezas de `../flujo-pasajero/generador/`.
+- `generador/inicio.py`: la pantalla 1 (modelo A). `generador/modelos.py`: los prediseños del Inicio; `generador/calor.py` pinta el mapa de calor de ejemplo. `generador/proto.py`: el marco. Usa piezas de `../flujo-pasajero/generador/`.
 - `proyecto/Prototipo.dc.html`: se genera con `python3 -I docs/maquetas/flujo-conductor/generador/proto.py`; no se edita a mano.
 - `capturas/`: una imagen por estado.
 - Los datos (ganancias, viajes, calles) son de ejemplo.
