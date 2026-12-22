@@ -17217,6 +17217,9 @@ class _DriverBottomPanel extends StatelessWidget {
       darkSurface: _riderHomeDark(context),
       // When the outer driver tabs are hidden, preserve Android's gesture
       // navigation safe area for the Arrived/Finish/Cancel trip actions.
+      bottomPadding: data.activeTrip != null || data.activeDelivery != null
+          ? 8 + MediaQuery.viewPaddingOf(context).bottom
+          : 6,
       children: [
         if (approved && data.activeTrip == null && data.activeDelivery == null) ...[
           PassengerAdSlot(
@@ -17664,23 +17667,32 @@ class _PendingRatingCard extends StatelessWidget {
                 children: [
                   Text(
                     'Califica al ${kind == 'delivery' ? 'repartidor' : counterpartLabel}',
-                    style: const TextStyle(
-                      color: PassengerPalette.ink,
+                    style: TextStyle(
+                      color: counterpartLabel != 'conductor'
+                          ? expressDark
+                          : PassengerPalette.ink,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
                   const SizedBox(height: 2),
-                  const Text(
+                  Text(
                     'Toca aquí para dejar tu calificación.',
                     style: TextStyle(
-                      color: PassengerPalette.inkSoft,
+                      color: counterpartLabel != 'conductor'
+                          ? expressMuted
+                          : PassengerPalette.inkSoft,
                       fontSize: 11,
                     ),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: PassengerPalette.inkSoft),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: counterpartLabel != 'conductor'
+                  ? expressMuted
+                  : PassengerPalette.inkSoft,
+            ),
           ],
         ),
       ),
@@ -17706,6 +17718,7 @@ class _PanelShell extends StatelessWidget {
   final ScrollController? controller;
   final List<Widget> children;
   final bool darkSurface;
+  final double? bottomPadding;
 
   /// Fondo gris claro (buscando conductor).
   final bool soft;
@@ -17717,6 +17730,7 @@ class _PanelShell extends StatelessWidget {
     required this.controller,
     required this.children,
     this.darkSurface = false,
+    this.bottomPadding,
     this.soft = false,
     this.handle = false,
   });
@@ -17765,7 +17779,7 @@ class _PanelShell extends StatelessWidget {
             16,
             6,
             16,
-            18 + MediaQuery.viewPaddingOf(context).bottom,
+            bottomPadding ?? 18 + MediaQuery.viewPaddingOf(context).bottom,
           );
 
           if (controller == null) {

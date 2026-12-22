@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:expressdelivery/passenger_home_view.dart';
 import 'package:expressdelivery/video_style_home.dart';
 import 'package:flutter/material.dart';
@@ -186,6 +188,15 @@ void main() {
     expect((s.fare, s.couponDiscount, s.walletPaid, s.total),
         (2500, 1000, 500, 1000));
     expect((s.destination, s.parcel, s.currency), ('Mall Zofri', false, 'CLP'));
+  });
+
+  test('el panel del conductor conserva su espacio inferior', () {
+    final home = File('lib/video_style_home.dart').readAsStringSync();
+    final start = home.indexOf('class _DriverBottomPanel');
+    final body = home.substring(start, start + 4500);
+    expect(body,
+        contains('? 8 + MediaQuery.viewPaddingOf(context).bottom'));
+    expect(home, contains('bottomPadding ?? 18 + MediaQuery'));
   });
 
   for (final dark in [false, true]) {
