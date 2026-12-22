@@ -1,5 +1,6 @@
 # Registro de cambios de Express
-- (PR pendiente) **Maqueta del conductor: Historial, Ganancias, Billetera y Perfil** completos, con todas sus pantallas interiores y la barra inferior funcionando. Solo maqueta.
+- (PR pendiente) **Maqueta del conductor completa**: se agregan el menú (retos, referidos, tutoriales, Centro Express y permisos), los estados que faltaban de documentos, campeonato y suscripción, y el viaje programado y el anuncio en el Inicio. Se corrige «Ver 10 más» del Historial. Solo maqueta.
+- (PR #1088) **Maqueta del conductor: Historial, Ganancias, Billetera y Perfil** completos, con todas sus pantallas interiores y la barra inferior funcionando. Solo maqueta.
 - (PR #1087) **Maqueta del conductor: servicio completo y ofertas fuera de la app**: viaje, envío, restaurante y supermercado de principio a fin con la misma tarjeta; burbuja, oferta sobre otra app, pantalla de bloqueo y aviso normal. Solo maqueta.
 - (PR #1086) **Maqueta del conductor: los envíos ofertados vuelven a «Solicitudes activas»**; solo queda fuera lo de precio fijo. Solo maqueta.
 - (PR #1085) **Maqueta del conductor: la ruta nunca queda debajo de la tarjeta**, tampoco con letra muy grande, y en «Solicitudes activas» quedan solo los viajes ofertados. Solo maqueta.

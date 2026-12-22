@@ -15,8 +15,9 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 | 5 | Historial | `lib/express_account_pages.dart` (`_DriverHistoryPage`) | Diseñada en la maqueta principal; falta el visto bueno |
 | 6 | Ganancias | `_DriverEarnings` | Diseñada en la maqueta principal; falta el visto bueno |
 | 7 | Billetera, recargas y retiros | `ExpressWalletPage`, `lib/driver_withdrawal_card.dart` | Diseñada en la maqueta principal; falta el visto bueno |
-| 8 | Perfil, vehículo y documentos | `ExpressProfileHubPage`, `lib/driver_setup.dart` | Diseñada en la maqueta principal; falta el visto bueno |
-| 9 | Menú: retos, referidos, tutoriales, permisos y ventana flotante | `lib/benefits_page.dart`, `lib/driver_tutorials_page.dart`, `lib/driver_permissions_page.dart`, `lib/driver_floating_offers.dart` | Pendiente |
+| 8 | Perfil: cuenta, dinero, soporte | `ExpressProfileHubPage` | Diseñada en la maqueta principal; falta el visto bueno |
+| 9 | Trabajo: vehículo y documentos, servicios, nivel, campeonato y suscripción (se abren desde Perfil) | `lib/driver_setup.dart`, `lib/driver_work_permissions_page.dart`, `lib/driver_level_page.dart`, `lib/driver_championship_page.dart`, `lib/driver_subscription_page.dart` | Diseñada en la maqueta principal; falta el visto bueno |
+| 10 | Menú: retos, referidos, tutoriales, Centro Express, permisos y ventana flotante | `lib/benefits_page.dart`, `lib/driver_tutorials_page.dart`, `lib/connected_center.dart`, `lib/avisos_page.dart`, `lib/driver_permissions_page.dart` | Diseñada en la maqueta principal; falta el visto bueno |
 
 ## Pantalla 1: Inicio, modelo A
 
@@ -25,7 +26,7 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 - **Abajo, una sola barra según el estado:** «Ponerme en línea», «Buscando viajes», «Solicitudes» con su número o «Aprobación pendiente». Encima, si corresponde, «Califica al pasajero» y el aviso de lluvia.
 - **Barra inferior flotante**, como la del pasajero. «Tutoriales» está también en el menú.
 - Colores: la paleta única del pasajero.
-- Falta dibujar: el viaje programado aceptado y los anuncios del panel de administración, que en la app se conservan.
+- **Viaje programado aceptado** (con «Liberar viaje», que solo aparece cuando se permite) y **anuncio del panel**: dibujados en 1k y 1l. El contenido del anuncio lo pone el panel.
 
 ## Pantalla 2: Solicitudes
 
@@ -83,7 +84,7 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 - **«Ventana flotante»:** la ventana de ajustes de hoy pasa a pantalla, con los mismos permisos.
 - En la web y en iPhone no existe burbuja ni tarjeta flotante. Todo esto exige una versión nueva de Android; no llega por la web.
 
-## Pantallas 5 a 8: Historial, Ganancias, Billetera y Perfil
+## Pantallas 5 a 10: Historial, Ganancias, Billetera, Perfil, Trabajo y Menú
 
 La barra inferior ya navega entre las cinco pantallas y se oculta al bajar, como en el pasajero. «Ver detalle diario y semanal» del Inicio abre Ganancias en «Semana».
 
@@ -107,7 +108,15 @@ La barra inferior ya navega entre las cinco pantallas y se oculta al bajar, como
 - Las mismas opciones, agrupadas en Trabajo, Dinero, Cuenta y Soporte y seguridad. No se quita ninguna. «Métodos de pago» pasa a «Métodos de cobro», y las filas muestran su estado.
 - «Mi QR de pago» solo existe en Bolivia (allí «Suscripción» se llama «Plan»); el campeonato, solo si está activo. Los criterios y textos del nivel llegan del servidor.
 - El vehículo se aprueba solo; se revisan carné, foto de perfil y licencia si está activa.
-- Sin dibujar, se conservan: código de país, pantalla del código de WhatsApp, cuenta regresiva con horas y minutos de la suscripción, «Regalo de bienvenida», sin suscripción, documentos vencidos y servicio no disponible en la ciudad.
+- Cambiar el número abre el código de WhatsApp. El límite de pedidos y los errores del código usan los textos de hoy.
+
+**9. Trabajo**
+- Mismas pantallas y reglas de hoy: documento por vencer, vencido, en revisión y rechazado; servicio rechazado o no disponible en la ciudad; aceptar las reglas del campeonato; regalo de bienvenida, sin suscripción y confirmación al pagar con la billetera.
+
+**10. Menú**
+- «Beneficios Express» no se dibuja como pantalla general: Retos y Referidos se abren directo desde el menú, como hoy.
+- El premio, la meta y los textos de cada reto o programa de referidos vienen del panel; los de la maqueta son ejemplos.
+- «Ventana flotante» abre la pantalla 4j.
 
 Los montos cuadran entre pantallas: hoy $ 18.400 en Inicio, Historial y Ganancias.
 
@@ -117,7 +126,6 @@ Los montos cuadran entre pantallas: hoy $ 18.400 en Inicio, Historial y Ganancia
 - **Mapa:** punto azul con la dirección hacia donde mira, zonas con más demanda («x1.5», «x3», «x4»), brújula y «Mi ubicación». Si llueve, el aviso va al lado de esos botones.
 - **Panel:** fuera de línea, botón «Ponerme en línea»; en línea, «Solicitudes» con el número y el aviso de espera. También «Califica al pasajero», «Aprobación pendiente», el viaje programado aceptado y los anuncios del panel de administración.
 - **Barra inferior:** Inicio, Historial, Ganancias, Billetera y Perfil. No se ve durante una oferta o un servicio.
-- **No está en la maqueta:** el viaje programado aceptado y los anuncios, porque dependen de datos reales.
 
 ## Inicio: prediseños (2026-12-22)
 
@@ -144,7 +152,7 @@ https://claude.ai/artifact/GLw4nstMTvdeNeRK713n3t (privada del propietario)
 
 ## Archivos
 
-- `generador/inicio.py`: la pantalla 1 (modelo A). `generador/solicitudes.py`: la pantalla 2. `generador/servicio.py`: la 3. `generador/fuera.py`: la 4. `generador/paginas.py`: de la 5 a la 8. `generador/flujos.py`: el cuadro de los cuatro servicios (`proyecto/Flujos.dc.html`). `generador/modelos.py`: los prediseños del Inicio; `generador/calor.py` pinta el mapa de calor de ejemplo. `generador/proto.py`: el marco. Usa piezas de `../flujo-pasajero/generador/`.
+- `generador/inicio.py`: la pantalla 1 (modelo A). `generador/solicitudes.py`: la pantalla 2. `generador/servicio.py`: la 3. `generador/fuera.py`: la 4. `generador/paginas.py`: de la 5 a la 10. `generador/flujos.py`: el cuadro de los cuatro servicios (`proyecto/Flujos.dc.html`). `generador/modelos.py`: los prediseños del Inicio; `generador/calor.py` pinta el mapa de calor de ejemplo. `generador/proto.py`: el marco. Usa piezas de `../flujo-pasajero/generador/`.
 - `proyecto/Prototipo.dc.html`: se genera con `python3 -I docs/maquetas/flujo-conductor/generador/proto.py`; no se edita a mano.
 - `capturas/`: una imagen por estado.
 - Los datos (ganancias, viajes, calles) son de ejemplo.
