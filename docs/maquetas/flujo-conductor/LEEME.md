@@ -30,13 +30,22 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 
 ## Pantalla 2: Solicitudes
 
-- **Lista:** se abre al tocar «Buscando viajes» o «Solicitudes» en Inicio. Junta viajes, envíos y pedidos de restaurante con servicio, distancia hasta la recogida, precio, recogida, destino, kilómetros, minutos y pago. Tocar una abre su detalle; al cerrarlo se vuelve a la lista. Como hoy, los viajes de precio fijo por turno no se listan: solo llegan como aviso.
+- **Lista «Solicitudes activas»: solo viajes ofertados** (regla del propietario, 2026-12-22), porque el conductor puede volver a verlos y volver a ofertar. Envío, restaurante, supermercado y los viajes a precio fijo llegan únicamente como aviso y nunca quedan en la lista ni suman en el número de «Solicitudes». **Cambio para la app:** hoy `_showDriverRequests` y `_listableDeliveries` también listan envíos y pedidos que no van por turno. Se abre al tocar «Buscando viajes» o «Solicitudes» en Inicio; tocar una abre su detalle y al cerrarlo se vuelve a la lista.
 - **Llega una solicitud:** el mapa deja el calor y muestra la ruta: punteada hasta la recogida y llena de A a B. Se ocultan los botones del Inicio.
 - **Tarjeta:** cuenta atrás, foto y verificado del pasajero (solo si la tiene), calificación, precio, servicio, avisos, recogida y destino, «A recoger / Viaje / Pago» y botones.
 - **Ofertado (30 s):** «Pedir más por este viaje» suma 250, 500 o 750 pesos (en Bolivia, Bs 1, 2 o 3); el botón pasa de «Aceptar» a «Contraofertar». Sin cupón ni billetera.
 - **Precio fijo (15 s, turno del servidor):** solo aceptar o rechazar. Precio en verde y contador en rojo. Variantes: cupón, viaje gratis y billetera. El pago mixto de hoy usa el mismo aviso, con su texto.
 - **Programado:** etiqueta con la hora; si falta más de una hora, el contador dice «Abierta».
-- **Lluvia, viaje en espera, envío y pedido de restaurante:** los mismos textos y reglas de hoy.
+- **Envío, restaurante y supermercado:** siempre precio fijo, 15 s, solo aceptar o rechazar. Hoy la app deja pedir más en un envío ofertado; con esta regla ya no.
+- **Lluvia y viaje en espera:** los mismos textos y reglas de hoy.
+- **La ruta nunca queda debajo de la tarjeta** (pedido del propietario, 2026-12-22). El conductor, A, B y toda la ruta entran siempre en el espacio libre entre el título y la tarjeta:
+  - Se mide el alto real de la tarjeta ya dibujada y el mapa ajusta acercamiento y centro a ese espacio, con margen para los marcadores.
+  - Se vuelve a ajustar cuando cambia el alto (letra del teléfono, avisos, pasar a la espera), cuando llega la ruta por calles y al girar el mapa. Si el conductor mueve el mapa con la mano, se respeta su vista y se reencuadra después de la misma pausa que usa hoy `_mapUserPause`.
+  - La tarjeta ocupa como máximo el 62 % de la pantalla. Si no alcanza, la cabecera (contador, pasajero, precio) y los botones quedan fijos y solo el medio se desliza.
+  - Con letra grande crecen los textos y el precio baja a su propia línea; nada se corta.
+  - **Por qué falla hoy:** `_presentDriverRequestPopup` y `_openDeliveryRequestPopup` encuadran una sola vez, con un margen inferior fijo de 340 y solo con tres puntos (no con la ruta por calles).
+  - La misma regla vale para las próximas pantallas con mapa y tarjeta (viaje en curso y navegación, que hoy usan 330 fijo).
+  - En la maqueta se prueba con «Letra del teléfono: Muy grande».
 - **Espera:** 30 s con «Tu oferta: …» (el monto es nuevo; el resto del texto es el de hoy) y todo lo demás bloqueado.
 - Abierta desde la lista, el contador muestra lo que le queda a la solicitud, no los segundos del aviso.
 - Solo en la maqueta: el contador vuelve a empezar para poder mirar la pantalla; en la app, al llegar a 0 se cierra. El mensaje punteado «Viaje asignado…» no va en la app.

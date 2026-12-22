@@ -24,7 +24,7 @@ def circ(h, inner, label, x=''):
 ME = f'<svg aria-hidden="true" width="80" height="80" viewBox="0 0 80 80" style="position:absolute;left:-40px;top:-40px"><path d="M40 40L22 6a40 40 0 0 1 36 0z" fill="rgba(11,87,208,.28)"></path><circle cx="40" cy="40" r="11" fill="#FFFFFF"></circle><circle cx="40" cy="40" r="8" fill="{B}"></circle></svg>'
 def heat(n): return 'data:image/webp;base64,' + base64.b64encode(open(os.path.join(HERE, 'img', n + '.webp'), 'rb').read()).decode()
 def glow(n): return f'<img alt="" class="zp" src="{heat(n)}" style="position:absolute;left:-320px;top:-500px;width:640px;height:1000px;max-width:none">'
-MAP = f'<div aria-hidden="true" style="position:absolute;inset:0;background:#E3E7EC;overflow:hidden"><div style="{{{{center}}}}">' + TURN(streets(K, 9, 12, True).replace('font-size="7.5"', 'font-size="9"') + IF('busy', glow('calor'), 'true') + IF('quiet', glow('calor_suave')) + '<!--ruta-->') + ME + '</div></div>'
+MAP = f'<div aria-hidden="true" style="position:absolute;inset:0;background:#E3E7EC;overflow:hidden"><div style="{{{{center}}}}">' + TURN(streets(K, 14, 20, True).replace('font-size="7.5"', 'font-size="9"') + IF('busy', glow('calor'), 'true') + IF('quiet', glow('calor_suave')) + '<!--ruta-->') + ME + '</div></div>'
 
 # ---- Arriba: menú, ganancia de hoy, estado; debajo, el modo de la moto ----
 EARN = BT('openSum', f'height:48px;border:none;border-radius:24px;background:#FFFFFF;padding:0 14px 0 16px;display:flex;align-items:center;gap:7px;white-space:nowrap;color:{INK};{SH}', f'<span style="font-size:18px;font-weight:900">{{{{amount}}}}</span><span style="font-size:13px;color:{MUT}">hoy</span>{I("keyboard_arrow_down", 20, MUT)}', 'aria-label="Ganancia de hoy"')
@@ -78,7 +78,7 @@ CSS = '@keyframes zP{50%{opacity:.7}}.zp{animation:zP 2.2s ease-in-out infinite}
 
 JS = r"""
     const base = { job: null, ask: null, wait: false, list: false, manual: false, toast: false, sec: null, sec1: null, on: false, pend: false, req: 0, quiet: false, sum: false, menu: false, rate: false, plus: 0, rain: false, hid: false };
-    const jumps = { off: {}, on: { on: true }, req: { on: true, req: 4 }, quiet: { on: true, quiet: true }, sum: { on: true, sum: true }, menu: { menu: true }, rate: { on: true, rate: true }, plus: { on: true, plus: 1 }, rain: { on: true, rain: true }, pend: { pend: true } };
+    const jumps = { off: {}, on: { on: true }, req: { on: true, req: 3 }, quiet: { on: true, quiet: true }, sum: { on: true, sum: true }, menu: { menu: true }, rate: { on: true, rate: true }, plus: { on: true, plus: 1 }, rain: { on: true, rain: true }, pend: { pend: true } };
     const pill = (bg, fg) => 'height:44px;border:none;border-radius:22px;padding:0 15px 0 12px;display:flex;align-items:center;gap:5px;white-space:nowrap;font-family:inherit;font-size:14px;font-weight:900;cursor:pointer;box-shadow:0 3px 12px rgba(17,24,39,.18);background:' + bg + ';color:' + fg;
     const live = st.on && !st.pend;
     Object.assign(v, {
