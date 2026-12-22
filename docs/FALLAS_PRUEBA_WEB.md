@@ -12,7 +12,7 @@ Se anotan mientras prueba y se corrigen todas juntas cuando lo pida. Cada arregl
 
 ## Conductor y pasajero
 
-2. **Las tarjetas de viaje no deben tener scroll interno** (2026-12-22, video 65900, «Esperando al pasajero»). Regla del propietario: la tarjeta crece con su información, sube completa y baja completa. Al cambiar de alto, el mapa se vuelve a centrar en el punto A, el punto B y la ruta, en el espacio que queda libre.
+2. **Las tarjetas de viaje no deben tener scroll interno** — *conductor: corregido (PR #NNC); falta el pasajero* (2026-12-22, video 65900, «Esperando al pasajero»). Regla del propietario: la tarjeta crece con su información, sube completa y baja completa. Al cambiar de alto, el mapa se vuelve a centrar en el punto A, el punto B y la ruta, en el espacio que queda libre.
    - Causa: cada tarjeta tiene un alto máximo fijo y lo que no cabe se desliza por dentro.
    - Conductor, servicio en curso (viaje, envío, restaurante, súper): máximo 64 % (`lib/video_style_home.dart`, `hasActiveDriverService`) y `DriverFadeScroll` en `lib/driver_service_card.dart`.
    - Conductor, solicitud nueva y espera de confirmación: máximo 62 % (`driverRequestCardMaxShare`, `lib/driver_request_card.dart`).
@@ -22,3 +22,13 @@ Se anotan mientras prueba y se corrigen todas juntas cuando lo pida. Cada arregl
    - Ayuda a que quepa: en «Esperando al pasajero» la recogida y el pago mixto salen dos veces; dejarlos una sola vez (por confirmar).
    - Límite: con letra muy grande o pantalla muy baja puede no caber todo; solo ahí se permite deslizar, para no perder botones.
    - No aplica a las listas (solicitudes activas, ofertas recibidas), que pueden tener muchas filas.
+
+3. **«No se pudo solicitar el viaje» al ofertar** (2026-12-22, video 65901). *Corregido (PR #1099).* La app volvía sola a Billetera y a precio fijo.
+
+4. **Llegan muchos avisos push seguidos** (2026-12-22, pedido de restaurante). Revisado, sin corregir. En el último pedido salieron 11 avisos, 4 de ellos en dos décimas de segundo al recoger.
+   - Pedidos: avisan dos partes a la vez, `marketplace_order_status_notification` (trigger del pedido) y `claim_delivery` / `advance_delivery` (reparto). Además la app marca «recogido» y «en camino» seguidos.
+   - Viaje: al asignar y al llegar se suma el mensaje automático del chat (`trip_auto_chat_message_v1` → `notify_service_message`).
+   - Quien cancela también recibe el aviso de su propia cancelación.
+   - «Pedido confirmado» y «se está preparando» de una cuenta de Prueba quedan marcados como Producción: `notification_runtime_channel` no mira `marketplace_order_id`.
+   - Promociones programadas en el panel: 10 al día por persona en Producción.
+   - Propuesto, sin confirmar: un aviso por cambio importante.

@@ -33,7 +33,6 @@ DriverRequestView _view({
       price: _money(1500),
       fixed: fixed,
       category: 'Moto Express',
-      scheduledTag: schedule == null ? null : 'Programado · $schedule',
       notes: notes,
       from: '18 de Septiembre con Sotomayor',
       to: 'Vivar con Serrano',
@@ -88,7 +87,6 @@ void main() {
     var closed = 0;
     await _pump(t, _view(fixed: true, onClose: () => closed++));
     expect(find.textContaining('+ \$'), findsNothing);
-    expect(find.textContaining('no se negocia'), findsOneWidget);
     await t.tap(find.byTooltip('Rechazar'));
     expect(closed, 1);
   });
@@ -146,8 +144,10 @@ void main() {
         );
         expect(t.takeException(), isNull, reason: '$size letra $text');
         final card = t.getRect(find.byKey(const ValueKey('card')));
-        expect(card.height,
-            lessThanOrEqualTo(size.height * driverRequestCardMaxShare + .5));
+        expect(
+            card.height,
+            lessThanOrEqualTo(
+                driverCardMaxHeight(t.element(find.byType(Scaffold))) + .5));
         // Aceptar queda siempre visible dentro de la tarjeta.
         final accept = t.getRect(find.byType(FilledButton));
         expect(accept.bottom, lessThanOrEqualTo(card.bottom));

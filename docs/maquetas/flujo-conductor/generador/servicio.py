@@ -5,7 +5,7 @@ _confirmTripCompletion, _restaurantStepOf, askExpressCancellationReason, _Expres
 express_boarding_pin_dialog.dart, market_delivery_code_dialog.dart, trip_contact_options.dart, queued_trip_ui.dart.
 """
 from pedidos import B, I, IF, FOR, BT, SIM
-from solicitudes import INK, MUT, LINE, SOFT, SH, CUT, CARD, big, dots
+from solicitudes import INK, MUT, LINE, SOFT, SH, CUT, CARD, big
 
 S1 = lambda h: h.replace('{{{{', '{{').replace('}}}}', '}}')
 def rnd(h, inner, label): return BT(h, f'width:48px;height:48px;border-radius:24px;border:none;background:#FFFFFF;padding:0;display:flex;align-items:center;justify-content:center;{SH}', inner, f'aria-label="{label}"')
@@ -26,14 +26,14 @@ HEAD = f'''<div style="flex:none;display:flex;flex-wrap:wrap;align-items:center;
 NOTE = FOR('t.notes', 'n', '<div style="{{n.st}}"><span class="mi" style="font-size:19px">{{n.ic}}</span><span>{{n.t}}</span></div>', 1)
 NEXT = f'<div style="flex:none;display:flex;align-items:center;gap:10px"><span aria-hidden="true" style="width:30px;height:30px;flex:none;border-radius:15px;background:{{{{t.ptBg}}}};color:#FFFFFF;font-size:14px;font-weight:900;display:flex;align-items:center;justify-content:center">{{{{t.pt}}}}</span><span style="min-width:0;display:flex;flex-direction:column"><span style="font-size:12px;color:{MUT}">{{{{t.ptL}}}}</span><span style="font-size:15.5px;line-height:1.25;font-weight:800">{{{{t.ptA}}}}</span></span></div>'
 ACT = '<div style="flex:none;display:flex;gap:8px">' + FOR('t.acts', 'a', BT('a.go', '{{a.st}}', '<span class="mi" style="font-size:23px">{{a.ic}}</span><span>{{a.t}}</span>'), 4) + '</div>'
-DET = IF('t.up', f'''<div style="flex:none;border-radius:16px;background:#F1F3F6;padding:12px;display:flex;flex-direction:column;gap:8px"><div style="display:flex;gap:8px">{dots()}<div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:8px"><span style="font-size:14px;font-weight:700">{{{{t.from}}}}</span><span style="font-size:14px;font-weight:700">{{{{t.to}}}}</span></div></div></div>
-{IF('t.hasLines', f'<div style="flex:none;border-radius:16px;background:#F1F3F6;padding:12px;display:flex;flex-direction:column;gap:7px">' + FOR('t.lines', 'l', '<span style="{{l.st}}"><span>{{l.a}}</span><span style="font-weight:900;white-space:nowrap">{{l.b}}</span></span>', 4) + '</div>')}
-{IF('t.info', f'<span style="flex:none;font-size:13px;line-height:1.4;color:{MUT}">{{{{t.info}}}}</span>')}''')
+AFTER = f'<div style="flex:none;display:flex;align-items:center;gap:10px"><span aria-hidden="true" style="width:30px;height:30px;flex:none;border-radius:15px;background:#0B3E91;color:#FFFFFF;font-size:14px;font-weight:900;display:flex;align-items:center;justify-content:center">B</span><span style="min-width:0;display:flex;flex-direction:column"><span style="font-size:12px;color:{MUT}">{{{{t.afterL}}}}</span><span style="font-size:15.5px;line-height:1.25;font-weight:800">{{{{t.to}}}}</span></span></div>'
+DET = IF('t.up', f'''{IF('t.after', AFTER)}
+{IF('t.hasLines', f'<div style="flex:none;border-radius:16px;background:#F1F3F6;padding:12px;display:flex;flex-direction:column;gap:7px">' + FOR('t.lines', 'l', '<span style="{{l.st}}"><span>{{l.a}}</span><span style="font-weight:900;white-space:nowrap">{{l.b}}</span></span>', 4) + '</div>')}''')
 HELP = IF('t.help', f'<span style="flex:none;font-size:13.5px;line-height:1.35;color:{MUT}">{{{{t.help}}}}</span>')
 GO = IF('t.btn', BT('stepGo', '{{t.btnSt}}', '{{t.btn}}'), 'true')
 EXIT = BT('navOut', 'flex:1;min-height:54px;border:2px solid #D92D20;border-radius:27px;background:#FFFFFF;color:#D92D20;font-size:17px;font-weight:900', 'Salir')
 SIMB = IF('t.sim', BT('simGo', SIM + 'flex:none;align-self:center', '{{t.sim}}'))
-TRIP = IF('isTrip', TOP + BAN + BTNS + f'<section data-card="1" aria-label="Servicio en curso" style="{S1(CARD)}display:flex;flex-direction:column;gap:12px;padding-top:8px">' + big(GRIP + HEAD
+TRIP = IF('isTrip', TOP + BAN + BTNS + f'<section data-card="1" aria-label="Servicio en curso" style="{S1(CARD)}display:flex;flex-direction:column;gap:12px;{{{{grpPad}}}}">' + big(IF('hasUp', GRIP) + HEAD
   + IF('noNav', '<div data-mid="1" class="nosb" tabindex="0" aria-label="Detalle del servicio" style="flex:0 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:12px;{{fade}}">' + NOTE + NEXT + ACT + HELP + DET + SIMB + '</div>' + GO, 'true')
   + IF('navOn', f'<span style="flex:none;font-size:20px;font-weight:900">{{{{navSum}}}}</span><div style="flex:none;display:flex;gap:10px">{EXIT}' + IF('t.btn', BT('stepGo', f'flex:1;min-height:54px;border:none;border-radius:27px;background:{B};color:#FFFFFF;padding:4px 8px;font-size:17px;line-height:1.15;font-weight:900', '{{t.btn}}'), 'true') + '</div>')) + '</section>')
 
@@ -70,7 +70,7 @@ JS = r"""
     Object.assign(v, { hasTour: !!sv && st.nav && !!st.tour, tourIc: tq[0], tourT: tq[1], tourS: tq[2], tourN: 'Paso ' + (st.tour || 1) + ' de 5', tourB: st.tour === 5 ? 'Entendido' : 'Siguiente', tourGo: () => set({ tour: st.tour === 5 ? null : st.tour + 1 }), tourNo: () => set({ tour: null }) });
     const go2 = (p) => set({ tour: null, nav: false, ov: false, dl: null, up: false, val: '', err: '', ...p }), say = (msgT, msgS, p) => go2({ toast: [msgT, msgS || ''], ...p });
     const home = (p) => set({ ...base, on: true, ...p });
-    Object.assign(v, { isTrip: !!sv, navOn: !!sv && st.nav, noNav: !st.nav, msg: !!st.toast, msgT: st.toast ? st.toast[0] : '', msgS: st.toast ? st.toast[1] : '', hasDlg: !!st.dl, d: { cells: [], keys: [], star: [], opt: [] }, t: { notes: [], acts: [], lines: [] }, meOn: !(sv && st.nav), mePos: '', dNext: '', showA: true, pinTx: true, pinShop: false, turnIc: '', turnTx: '', turnM: '', navSum: '', btnRow: '', canNav: false,
+    Object.assign(v, { isTrip: !!sv, navOn: !!sv && st.nav, noNav: !st.nav, msg: !!st.toast, msgT: st.toast ? st.toast[0] : '', msgS: st.toast ? st.toast[1] : '', hasDlg: !!st.dl, d: { cells: [], keys: [], star: [], opt: [] }, t: { notes: [], acts: [], lines: [] }, hasUp: false, grpPad: '', meOn: !(sv && st.nav), mePos: '', dNext: '', showA: true, pinTx: true, pinShop: false, turnIc: '', turnTx: '', turnM: '', navSum: '', btnRow: '', canNav: false,
       fareBox: st.big ? 'width:100%;font-size:' + px(22) + ';font-weight:900;color:#0B57D0' : 'flex:none;padding:7px 12px;border-radius:14px;background:#E6EEFC;color:#0B57D0;font-size:17px;font-weight:900;white-space:nowrap',
       voice: () => set({ mute: !st.mute }), voiceIc: st.mute ? 'volume_off' : 'volume_up', voiceTx: st.mute ? 'Activar la voz' : 'Silenciar la voz', ovTap: () => set({ ov: !st.ov }), ovIc: st.ov ? 'navigation' : 'alt_route', ovTx: st.ov ? 'Volver a seguirme' : 'Ver toda la ruta', center1: () => set({ ov: false }),
       navGo: () => set({ nav: true, ov: false, up: false }), navOut: () => set({ nav: false, ov: false }), upTap: () => set({ up: !st.up }), upIc: st.up ? 'keyboard_arrow_down' : 'keyboard_arrow_up', upTx: st.up ? 'Desliza hacia abajo para ocultar' : 'Desliza hacia arriba para ver más', stepGo: () => {}, simGo: () => {}, dlgOk: () => {}, dlgNo: () => set({ dl: null, val: '', err: '' }) });
@@ -81,13 +81,14 @@ JS = r"""
       const cash = shopSv && vr !== 'paid', lock = shopSv && n === 2 && st.lock;
       const btn = { ride: ['Llegué', 'Iniciar viaje', 'Completar viaje'], parcel: ['Llegué a recoger', 'Confirmar recogida', 'Confirmar entrega'] }[sv] || ['Llegué al local', lock ? 'Esperando al local' : cash ? 'Pedido recogido · pagué ' + M(G.buy) : 'Pedido recogido · el local me pagó', 'Llegué con el cliente', cash ? 'Entregar pedido · cobré ' + M(total) : 'Entregar pedido'];
       const notes = [], N = (ic, t, k) => notes.push({ ic, t, st: noteSt(k) });
-      if (st.sos) N('warning_amber', 'Alerta SOS activa. El ' + (sv === 'parcel' ? 'envío' : 'viaje') + ' está pausado mientras el administrador revisa la alerta. Llamar y chat siguen disponibles.', 3);
+      if (st.sos) N('warning_amber', 'Alerta SOS activa. El ' + (sv === 'parcel' ? 'envío' : 'viaje') + ' está pausado mientras el administrador la revisa.', 3);
       if (sv === 'ride' && n === 2) vr === 'onway' ? N('directions_walk', 'El pasajero avisó «Ya voy». Tiempo de abordaje: ' + clk, 1) : st.w <= 0 ? N('timer', 'Se cumplió el tiempo de cortesía de 5 minutos.', 3) : N('timer', 'Al pasajero le quedan ' + clk + ' para abordar.', 2);
-      if (sv === 'ride' && tj.at && n === 1) N('event', 'Viaje programado · ' + tj.at + '. Llega al punto de recogida unos minutos antes de esa hora.', 0);
+      if (sv === 'ride' && tj.at && n === 1) N('event', 'Programado para las ' + tj.at + '. Llega unos minutos antes.', 0);
       if (sv === 'ride' && tj.extra) N('water_drop', 'Adicional por lluvia + ' + M(tj.extra), 0);
       if (vr === 'next') N('hourglass_top', 'Siguiente viaje · Rosa. ' + M(1800) + ' · empieza al terminar este viaje', 2);
-      if (sv === 'ride' && n === 3 && isWal) N('account_balance_wallet', 'Pago con billetera Express: NO cobras al pasajero. Express te acredita ' + M(qf) + ' en tu billetera.', 1);
-      if (sv === 'ride' && n === 3 && isFree) N('card_giftcard', 'Viaje gratis con cupón: el pasajero no te paga. Express te acredita ' + M(qf) + ' en tu billetera.', 1);
+      if (sv === 'ride' && isWal) N('account_balance_wallet', 'No cobres: pagó con su billetera Express. ' + M(qf) + ' van a tu billetera.', 1);
+      if (sv === 'ride' && vr === 'coupon') N('account_balance_wallet', 'Cobra ' + M(qf) + ' en efectivo. ' + M(500) + ' del cupón van a tu billetera.', 1);
+      if (sv === 'ride' && isFree) N('card_giftcard', 'No cobres. ' + M(qf) + ' del cupón van a tu billetera.', 1);
       if (shopSv && n === 2) lock ? N('hourglass_top', 'Esperando que el local libere el pedido. Se habilita solo cuando lo libere.', 2) : cash ? N('payments', 'Cobra ' + M(total) + ' en efectivo al cliente y paga ' + M(G.buy) + ' al local.', 0) : N('payments', 'El local ya te pagó el envío. No cobres al cliente.', 1);
       if (shopSv && n === 3 && cash) N('payments', 'Cobra al cliente ' + M(total) + ' en efectivo.', 0);
       if (shopSv && n === 4 && cash) N('payments', 'Confirma que cobraste ' + M(total) + ' antes de entregar.', 0);
@@ -96,13 +97,13 @@ JS = r"""
       const noop = () => {}, acts = [act('navigation', 'Waze', noop), act('chat_bubble_outline', 'Chat', noop), act('phone', 'Llamar', () => set({ dl: sv === 'parcel' ? 'who' : 'call' }))];
       if (n === 1 || (n === 2 && !shopSv)) acts.push(act('close', 'Cancelar', () => set({ dl: 'cancel' }), 1)); else if (!shopSv && !st.sos) acts.push(act('warning_amber', 'SOS', () => set({ dl: 'sos' }), 1));
       const L = (a, b, hot) => ({ a, b, st: 'display:flex;justify-content:space-between;gap:10px;font-size:' + px(hot ? 15 : 14) + ';font-weight:' + (hot ? 900 : 700) + ';color:' + (hot ? '#0B57D0' : '#111827') });
-      const lines = !shopSv ? [] : [L('Pedido', G.code)].concat(atA ? [L('Estado del local', lock ? 'Preparando' : 'Pedido listo')] : [], G.items.map((x) => L(x, '')), [L('Productos', M(G.buy))], n >= 3 ? [L('Distancia', tr.km), L('Total pedido', M(total))].concat(cash ? [L('Entregas al local', '− ' + M(G.buy))] : []) : [], [L('Te quedas (tu pago + propina)', M(qf), 1)]);
-      const help = sv === 'ride' && n === 2 ? 'Pide al pasajero el PIN de 4 dígitos antes de iniciar el viaje.' : sv === 'parcel' && n === 2 ? 'Cuando recibas el paquete del remitente, confirma la recogida.' : '';
+      const lines = !shopSv ? [] : [L('Pedido', G.code)].concat(atA && !lock ? [L('Estado del local', 'Pedido listo')] : [], n === 1 && cash ? [L('Al recoger pagas', M(G.buy))] : [], n >= 3 && cash ? [L('Cobras al cliente', M(total)), L('Pagaste al local', '− ' + M(G.buy)), L('Te quedas', M(qf), 1)] : [], G.items.map((x) => L(x, '')));
+      const help = sv === 'ride' && n === 2 ? 'Pide el PIN de 4 dígitos para iniciar.' : sv === 'parcel' && n === 3 ? 'Teléfono del destinatario: +56 9 5555 0142' : '';
       v.t = { title: title[n - 1], sub: sv === 'ride' ? who : sv === 'parcel' ? (atA ? 'Remitente: ' + (vr === 'shop' ? 'La Caleta' : 'Camila R.') : 'Destinatario: Luis M.') : atA ? tj.name : who, ini: sv === 'ride' || (shopSv && !atA) ? (sv === 'ride' ? tj.ini || tj.name[0] : 'CR') : '', ic: sv === 'parcel' ? 'inventory_2' : shopSv && atA ? (sv === 'food' ? 'storefront' : 'shopping_basket') : '',
-        price: M(qf), notes, acts, lines, hasLines: !!lines.length, up: st.up, from: tr.from, to: tr.to, help, pt: atA ? 'A' : 'B', ptBg: atA ? '#0B57D0' : '#0B3E91', ptL: atA ? (shopSv ? 'Recoger en el local' : 'Recogida') : sv === 'ride' ? 'Destino' : 'Entrega', ptA: atA ? tr.from : tr.to,
-        info: sv === 'parcel' && n === 3 ? 'Teléfono del destinatario: lo ves aquí, como hoy.' : vr === 'coupon' ? 'Tarifa ' + M(qf + 500) + ' · cobras ' + M(qf) + ' · $ 500 de cupón acreditados en tu billetera' : '',
+        price: M(qf), notes, acts, lines, hasLines: !!lines.length, up: st.up && (atA || shopSv), after: atA, afterL: sv === 'ride' ? 'Después, destino' : 'Después, entrega en', to: tr.to, help, pt: atA ? 'A' : 'B', ptBg: atA ? '#0B57D0' : '#0B3E91', ptL: atA ? (shopSv ? 'Recoger en el local' : 'Recogida') : sv === 'ride' ? 'Destino' : 'Entrega', ptA: atA ? tr.from : tr.to,
         btn: st.sos ? '' : btn[n - 1], sim: lock ? 'Simular: el local libera el pedido' : sv === 'ride' && n === 2 && vr !== 'onway' ? 'Simular: el pasajero avisa «Ya voy»' : st.sos ? 'Simular: el administrador cierra la alerta' : '',
         btnSt: 'flex:none;width:100%;min-height:56px;border:none;border-radius:28px;padding:4px 10px;font-size:' + px(17) + ';line-height:1.15;font-weight:900;' + (lock ? 'background:#E5E7EB;color:#4B5563' : 'background:#0B57D0;color:#FFFFFF') };
+      v.hasUp = !st.nav && (atA || shopSv); v.grpPad = 'padding-top:' + (v.hasUp ? 8 : 16) + 'px'; v.cardMax = '644px';
       v.simGo = () => lock ? say('El local liberó el pedido', 'Ya puedes retirarlo.', { lock: false }) : st.sos ? go2({ sos: false }) : set({ vr: 'onway' });
       v.stepGo = () => {
         if (lock) return;

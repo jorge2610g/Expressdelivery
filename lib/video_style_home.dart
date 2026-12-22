@@ -15240,7 +15240,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
 
         final hasActiveDriverService =
             data?.activeTrip != null || data?.activeDelivery != null;
-        final hasPendingDriverRating = data?.pendingRating != null;
         if (driverNav.active && !driverNavStarting) {
           final navKey = _driverNavJob(data)?.key;
           // Llegué al punto A (o cambió el destino a B): la navegación se cierra y

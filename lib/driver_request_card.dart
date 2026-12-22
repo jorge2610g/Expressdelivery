@@ -15,7 +15,6 @@ import 'map_vehicle_marker.dart';
 
 const Color _okGreen = Color(0xFF0F7A37);
 
-/// La tarjeta ocupa como máximo esta parte de la pantalla.
 /// Alto máximo de una tarjeta del conductor. La tarjeta mide lo que ocupa su
 /// información; este tope solo actúa con letra muy grande o pantallas muy bajas,
 /// para que siempre quede a la vista un trozo de mapa y sus botones.
