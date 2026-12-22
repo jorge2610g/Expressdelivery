@@ -139,6 +139,36 @@ void main() {
       expect(selected, [2]);
     });
 
+    testWidgets('lo que flota sobre la barra baja cuando ella se oculta',
+        (t) async {
+      final scroll = PassengerBarScroll();
+      addTearDown(scroll.dispose);
+      await t.pumpWidget(MaterialApp(
+        home: PassengerBarScope(
+          scroll: scroll,
+          child: const Stack(children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: PassengerAboveBar(
+                child: SizedBox(key: ValueKey('carrito'), height: 50),
+              ),
+            ),
+          ]),
+        ),
+      ));
+      double bottom() =>
+          t.getBottomLeft(find.byKey(const ValueKey('carrito'))).dy;
+      expect(bottom(), 500);
+      scroll.value = false;
+      await t.pumpAndSettle();
+      expect(bottom(), 584);
+      scroll.value = true;
+      await t.pumpAndSettle();
+      expect(bottom(), 500);
+    });
+
     testWidgets('se oculta al bajar, vuelve al subir y al cambiar de página',
         (t) async {
       final scroll = PassengerBarScroll();

@@ -1907,7 +1907,10 @@ class _CustomerShellState extends State<_CustomerShell> {
         extendBody: true,
         body: NotificationListener<UserScrollNotification>(
           onNotification: _barScroll.onScroll,
-          child: IndexedStack(index: index, children: pages),
+          child: PassengerBarScope(
+            scroll: _barScroll,
+            child: IndexedStack(index: index, children: pages),
+          ),
         ),
         bottomNavigationBar: barVisible
             ? PassengerBarAutoHide(
