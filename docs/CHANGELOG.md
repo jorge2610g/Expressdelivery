@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR #1115) **Documentación:** la 1.6.18+207 está compilada y en Prueba interna; siguiente build, 208.
 - (PR #1114) **Versión Android 1.6.18+207 solicitada para Prueba interna**, por orden «genera APK» del propietario. No se promueve a Producción ni se avisa a usuarios.
 - (PR #1113) **La tarjeta sale en la pantalla de bloqueo.** En la 206 el propietario vio el fondo con la hora, pero sin tarjeta: Android oculta las ventanas sobre otras apps con el teléfono bloqueado. Ahora la misma tarjeta, con su reloj y sus botones, pasa dentro de la pantalla de bloqueo. Rechazar funciona sin desbloquear; aceptar pide huella o PIN. Llega con la próxima versión Android.
 - (PR #1113) **La sombrilla se pregunta una sola vez.** Al terminar un viaje, la pregunta salía en «Llegaste a …» y otra vez en una ventana que quedaba debajo. La ventana suelta queda solo para un viaje ya calificado sin esa respuesta.
