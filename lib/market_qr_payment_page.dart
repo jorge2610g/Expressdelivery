@@ -1,3 +1,4 @@
+import 'design/express_skeleton.dart';
 import 'design/passenger_order_theme.dart';
 import 'design/passenger_palette.dart';
 import 'dart:async';
@@ -375,7 +376,7 @@ class _MarketQrPaymentPageState extends State<MarketQrPaymentPage> {
             ),
             body: SafeArea(
               child: _loading
-                  ? const Center(child: CircularProgressIndicator())
+                  ? const ExpressSkeleton(ExpressSkeletonKind.qr)
                   : _error != null
                   ? Center(
                       child: Padding(

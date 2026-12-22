@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'design/express_skeleton.dart';
 import 'business_hours.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
@@ -37,7 +38,7 @@ void _snack(BuildContext context, String text) {
 
 Widget _loadingOrError(
     {required bool loading, String? error, required VoidCallback retry}) {
-  if (loading) return const Center(child: CircularProgressIndicator());
+  if (loading) return const ExpressSkeleton(ExpressSkeletonKind.list);
   return Center(
     child: Column(mainAxisSize: MainAxisSize.min, children: [
       Text(error ?? 'No se pudo cargar.', textAlign: TextAlign.center),
@@ -1913,7 +1914,7 @@ class _RestaurantSupportPageState extends State<RestaurantSupportPage> {
 
   @override
   Widget build(BuildContext context) {
-    if (!_loaded) return const Center(child: CircularProgressIndicator());
+    if (!_loaded) return const ExpressSkeleton(ExpressSkeletonKind.chat);
     return Center(
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 860),

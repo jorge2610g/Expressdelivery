@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'design/express_skeleton.dart';
 import 'core/runtime_channel.dart';
 import 'driver_priority_page.dart';
 import 'services/express_service.dart';
@@ -78,7 +79,7 @@ class _DriverLevelPageState extends State<DriverLevelPage> {
         future: future,
         builder: (context, snap) {
           if (snap.connectionState == ConnectionState.waiting && !snap.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const ExpressSkeleton(ExpressSkeletonKind.detail);
           }
           if (snap.hasError) {
             return Center(

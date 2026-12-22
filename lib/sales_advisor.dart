@@ -7,6 +7,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'design/express_skeleton.dart';
 import 'core/supabase_client.dart';
 import 'sales_code_intake.dart';
 
@@ -514,7 +515,7 @@ class _SalesAdvisorPortalPageState extends State<SalesAdvisorPortalPage> {
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const ExpressSkeleton(ExpressSkeletonKind.detail);
           }
           if (snapshot.hasError || snapshot.data == null) {
             return Center(

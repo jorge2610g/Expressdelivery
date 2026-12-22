@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'design/express_skeleton.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'map_provider.dart';
@@ -743,7 +744,7 @@ class _RestaurantApplicationPageState extends State<RestaurantApplicationPage> {
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
             child: _loading
-                ? const Center(child: CircularProgressIndicator())
+                ? const ExpressSkeleton(ExpressSkeletonKind.form)
                 : ListView(
                     padding: const EdgeInsets.fromLTRB(18, 10, 18, 28),
                     children: [

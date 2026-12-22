@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'design/express_skeleton.dart';
 import 'services/express_service.dart';
 
 const String driverPaymentQrBucket = 'driver-payment-qr';
@@ -321,7 +322,7 @@ class _DriverPaymentQrPageState extends State<DriverPaymentQrPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Mi QR de pago')),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const ExpressSkeleton(ExpressSkeletonKind.qr)
           : DriverPaymentQrView(
               imageBytes: _bytes,
               busy: _busy,

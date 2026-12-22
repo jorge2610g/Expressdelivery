@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'design/express_skeleton.dart';
 import 'core/supabase_client.dart';
 import 'express_branding.dart';
 import 'map_provider.dart';
@@ -308,7 +309,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
   Widget build(BuildContext context) {
     if (_loading && _state == null) {
       return const Scaffold(
-        body: Center(child: CircularProgressIndicator()),
+        body: ExpressSkeleton(ExpressSkeletonKind.map),
       );
     }
 

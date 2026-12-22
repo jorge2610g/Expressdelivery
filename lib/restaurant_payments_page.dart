@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'design/express_skeleton.dart';
 import 'core/runtime_channel.dart';
 import 'design/express_tokens.dart';
 import 'restaurant_ui.dart';
@@ -320,7 +321,7 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
   @override
   Widget build(BuildContext context) {
     if (_data == null) {
-      if (_error == null) return const Center(child: CircularProgressIndicator());
+      if (_error == null) return const ExpressSkeleton(ExpressSkeletonKind.wallet);
       return Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(_error!, textAlign: TextAlign.center),

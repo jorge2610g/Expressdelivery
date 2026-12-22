@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'design/express_skeleton.dart';
 import 'avisos_page.dart'
     show avisoButtons, avisoDate, avisoExpiryNote, openAvisoLink;
 import 'core/runtime_channel.dart';
@@ -483,7 +484,7 @@ class _PassengerAvisosPageState extends State<PassengerAvisosPage> {
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const ExpressSkeleton(ExpressSkeletonKind.list);
           }
           if (snapshot.hasError) {
             return _errorView(
@@ -1403,7 +1404,7 @@ class _PassengerSupportChatPageState extends State<PassengerSupportChatPage> {
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting &&
                     !snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const ExpressSkeleton(ExpressSkeletonKind.chat);
                 }
                 if (snapshot.hasError) {
                   return Center(
@@ -1876,7 +1877,7 @@ class _PassengerRatingsPageState extends State<PassengerRatingsPage> {
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const ExpressSkeleton(ExpressSkeletonKind.cards);
           }
           if (snapshot.hasError) {
             return _errorView(
@@ -2198,7 +2199,7 @@ class _PassengerContactsPageState extends State<PassengerContactsPage> {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
             children: [
               if (loading)
-                const Center(child: CircularProgressIndicator())
+                const ExpressSkeleton.inline(ExpressSkeletonKind.list, count: 3)
               else if (rows.isEmpty)
                 Container(
                   padding: const EdgeInsets.all(22),

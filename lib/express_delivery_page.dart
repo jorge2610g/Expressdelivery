@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'design/express_skeleton.dart';
 import 'core/runtime_channel.dart';
 import 'marketplace_category_page.dart';
 import 'marketplace_checkout_page.dart';
@@ -275,7 +276,7 @@ class _ExpressDeliveryPageState extends State<ExpressDeliveryPage> {
         builder: (context, snapshot) {
           if (!snapshot.hasData &&
               snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const ExpressSkeleton(ExpressSkeletonKind.shops);
           }
           if (snapshot.hasError) {
             return _Message(
@@ -662,7 +663,7 @@ class _DeliveryMerchantPageState extends State<_DeliveryMerchantPage> {
         if (!snapshot.hasData &&
             snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+            body: ExpressSkeleton(ExpressSkeletonKind.shop),
           );
         }
         if (snapshot.hasError) {

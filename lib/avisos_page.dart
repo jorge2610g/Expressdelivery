@@ -1,3 +1,4 @@
+import 'design/express_skeleton.dart';
 import 'view_request.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -147,7 +148,7 @@ class _AvisosListState extends State<AvisosList> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
+          return const ExpressSkeleton(ExpressSkeletonKind.list);
         }
         if (snapshot.hasError) {
           return Center(

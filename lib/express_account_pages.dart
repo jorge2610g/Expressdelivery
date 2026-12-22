@@ -1,3 +1,4 @@
+import 'design/express_skeleton.dart';
 import 'driver_work_permissions_page.dart';
 import 'friendly_app_error.dart';
 import 'driver_payment_qr.dart';
@@ -509,7 +510,7 @@ class _ExpressHistoryPageState extends State<_DriverHistoryPage> {
         future: historyFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const ExpressSkeleton(ExpressSkeletonKind.list);
           }
           if (snapshot.hasError) {
             return _HubError(
@@ -1960,7 +1961,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
         future: _load(),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const ExpressSkeleton(ExpressSkeletonKind.wallet);
           }
           if (snapshot.hasError) {
             return _HubError(
@@ -2666,7 +2667,7 @@ class _ExpressPaymentMethodsPageState
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const ExpressSkeleton(ExpressSkeletonKind.list);
           }
           if (snapshot.hasError) {
             return Center(
@@ -3396,7 +3397,7 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
         future: _profileFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const ExpressSkeleton(ExpressSkeletonKind.profile);
           }
           final data = snapshot.data ??
               const _ProfileBundle(

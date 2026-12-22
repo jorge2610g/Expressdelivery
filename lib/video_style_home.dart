@@ -1,3 +1,4 @@
+import 'design/express_skeleton.dart';
 import 'coupon_payment_policy.dart';
 import 'tracked_market_order.dart';
 import 'driver_offer_wait_policy.dart';
@@ -16149,7 +16150,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                             return _PanelShell(
                               controller: null,
                               children: const [
-                                Center(child: CircularProgressIndicator()),
+                                ExpressSkeleton.inline(ExpressSkeletonKind.list, count: 3),
                               ],
                             );
                           }

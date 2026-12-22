@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'design/express_skeleton.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'design/express_tokens.dart';
@@ -840,7 +841,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
 
   Widget _content() {
     if (_loading && _state.isEmpty) {
-      return const Center(child: CircularProgressIndicator());
+      return const ExpressSkeleton(ExpressSkeletonKind.list);
     }
     if (_error != null && _state.isEmpty) {
       return Center(

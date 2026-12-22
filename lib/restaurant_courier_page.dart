@@ -7,6 +7,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'design/express_skeleton.dart';
 import 'core/runtime_channel.dart';
 import 'merchant_noun.dart';
 import 'core/supabase_client.dart';
@@ -93,7 +94,7 @@ class _RestaurantCourierPageState extends State<RestaurantCourierPage> {
   Widget build(BuildContext context) {
     final p = _profile;
     if (p == null) {
-      if (_error == null) return const Center(child: CircularProgressIndicator());
+      if (_error == null) return const ExpressSkeleton(ExpressSkeletonKind.detail);
       return Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(_error!, textAlign: TextAlign.center),
@@ -1424,7 +1425,7 @@ class _CourierRequestsState extends State<_CourierRequests> {
   Widget build(BuildContext context) {
     final rows = _rows;
     if (rows == null) {
-      if (_error == null) return const Center(child: CircularProgressIndicator());
+      if (_error == null) return const ExpressSkeleton(ExpressSkeletonKind.cards);
       return Center(child: Text(_error!));
     }
     if (rows.isEmpty) {

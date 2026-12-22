@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'design/express_skeleton.dart';
 import 'money_format.dart';
 import 'services/express_service.dart';
 
@@ -274,7 +275,7 @@ class _DeliveryCustomerCouponsPageState
         future: _future,
         builder: (context, snapshot) {
           if (!snapshot.hasData && snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const ExpressSkeleton(ExpressSkeletonKind.cards);
           }
           if (snapshot.hasError) {
             return Center(child: Padding(

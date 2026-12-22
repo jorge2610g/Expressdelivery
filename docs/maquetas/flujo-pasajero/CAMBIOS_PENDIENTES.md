@@ -19,7 +19,8 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 | 11 | 2026-12-22 | La barra inferior se oculta al deslizar hacia abajo y vuelve al subir | ✅ | ✅ | No aplica |
 | 12 | 2026-12-22 | «Fija tu destino»: textos blancos al entrar | Ya estaba bien | ✅ | No aplica |
 | 13 | 2026-12-22 | La billetera se ve como un cupón y solo vale con precio fijo | ✅ (4 y 4d) | Espera el visto bueno de la maqueta | Pendiente |
-| 14 | 2026-12-22 | Esqueletos de carga en vez del círculo que gira | Pendiente | Pendiente | No aplica |
+| 14 | 2026-12-22 | Esqueletos de carga en vez del círculo que gira | ✅ (4.29) | ✅ | No aplica |
+| 15 | 2026-12-22 | Restaurante y Súper: la dirección de entrega bajo el título | ✅ (16) | Espera el visto bueno de la maqueta | No aplica |
 
 ## 1. Llegada y demanda sobre el mapa
 
@@ -153,3 +154,8 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 ## 14. Esqueletos de carga
 
 - **Pedido del propietario:** donde la app carga información, mostrar esqueletos (formas grises con brillo) en vez del círculo que gira, en todas las secciones del pasajero, en la app y en la maqueta.
+
+## 15. La dirección de entrega bajo el título en Restaurante y Súper
+
+- **Pedido del propietario:** hoy solo se ve la palabra «Restaurante» y no se nota que al tocarla se cambia la ubicación. Debe verse debajo la ubicación actual del cliente o la que escogió. Igual en Súper.
+- **Diseño:** en `ESPECIFICACION.md` 4.16, punto 1.

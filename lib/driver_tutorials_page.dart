@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:video_player/video_player.dart';
 
+import 'design/express_skeleton.dart';
 import 'friendly_app_error.dart';
 import 'services/express_service.dart';
 
@@ -365,7 +366,7 @@ class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
         future: _future,
         builder: (context, snap) {
           if (snap.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
+            return const ExpressSkeleton(ExpressSkeletonKind.cards);
           }
           if (snap.hasError) {
             return Center(
