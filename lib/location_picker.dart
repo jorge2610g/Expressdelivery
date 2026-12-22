@@ -8,18 +8,19 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'design/passenger_palette.dart';
 import 'location_service.dart';
 import 'map_provider.dart';
-import 'map_vehicle_marker.dart' show SquarePointPin;
+import 'map_vehicle_marker.dart' show mapMeDotMarker;
+import 'passenger_nearby.dart';
 import 'street_corners.dart';
 import 'location_permission_disclosure.dart';
 
 const Color _expressBlue = Color(0xFF0B57D0);
 const Color _expressDarkSurface = Color(0xFF141414);
-const Color _expressDarkSoft = Color(0xFF1E1E1E);
 const Color _expressDarkBorder = Color(0xFF343434);
 const Color _expressMutedDark = Color(0xFFAAB0BA);
-const Color _expressMutedLight = Color(0xFF667085);
+const Color _expressMutedLight = PassengerPalette.gray;
 
 
 // Tope de espera para la dirección del pin: el botón nunca queda bloqueado más tiempo.
@@ -36,6 +37,9 @@ class PickedLocation {
     required this.longitude,
   });
 }
+
+/// Campo activo de la hoja «Planifica tu viaje».
+enum LocationPlanField { origin, destination }
 
 class _PlaceSuggestion {
   final String label;
@@ -64,12 +68,35 @@ class LocationPickerPage extends StatefulWidget {
   final LatLng? zoneCenter;
   final double? zoneRadiusKm;
 
+  /// Envío: cambian los textos («Fija la dirección de entrega»…).
+  final bool parcel;
+
+  /// Origen del viaje: con [onPlanOrigin], la hoja para escribir muestra
+  /// origen y destino y permite cambiar o intercambiar los dos.
+  final PickedLocation? planOrigin;
+
+  /// Calle del origen automático («Mi ubicación actual»), solo para mostrar.
+  final String? planOriginLabel;
+  final ValueChanged<PickedLocation>? onPlanOrigin;
+
+  /// Abre directo la hoja para escribir con ese campo activo.
+  final LocationPlanField? openPlan;
+
+  /// Conductores en vivo sobre el mapa.
+  final NearbyDriversController? nearby;
+
   const LocationPickerPage({
     super.key,
     required this.title,
     this.countryCode,
     this.zoneCenter,
     this.zoneRadiusKm,
+    this.parcel = false,
+    this.planOrigin,
+    this.planOriginLabel,
+    this.onPlanOrigin,
+    this.openPlan,
+    this.nearby,
     this.initialLabel,
     this.initialLatitude,
     this.initialLongitude,
@@ -87,12 +114,9 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
   final mapController = MapController();
   final locationService = const ExpressLocationService();
   late final TextEditingController labelController;
-  final searchController = TextEditingController();
-  final searchFocus = FocusNode();
 
   LatLng? selected;
   bool locating = false;
-  bool searching = false;
   bool reverseGeocoding = false;
   // Evita dos confirmaciones seguidas (dos pop dejan la pantalla en negro).
   bool confirming = false;
@@ -100,23 +124,25 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
   bool mapMoving = false;
   bool guidedMoveInProgress = false;
   bool showMoveTutorial = false;
-  // La búsqueda se abre al tocar el campo de dirección de la hoja inferior.
-  bool searchOpen = false;
+  /// Origen elegido en la hoja (null = sigue el de la pantalla anterior).
+  PickedLocation? _newOrigin;
+  PickedLocation? get _planOrigin => _newOrigin ?? widget.planOrigin;
   String? error;
   LatLng? dragOrigin;
   LatLng? centerHint;
 
-  Timer? searchDebounce;
   Timer? mapSettleDebounce;
-  int searchSerial = 0;
   int reverseSerial = 0;
-  List<_PlaceSuggestion> suggestions = const [];
 
   @override
   void initState() {
     super.initState();
     labelController = TextEditingController(text: widget.initialLabel ?? '');
-    searchFocus.addListener(_handleSearchFocus);
+    if (widget.openPlan != null) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _openPlan(widget.openPlan!, closesPicker: true),
+      );
+    }
     if (widget.initialLatitude != null && widget.initialLongitude != null) {
       selected = LatLng(widget.initialLatitude!, widget.initialLongitude!);
       centerHint = selected;
@@ -130,7 +156,10 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
         widget.forbiddenLongitude!,
       );
       centerHint = selected;
-      if (labelController.text.trim().isEmpty) {
+      // Sin mover el mapa todavía no hay destino elegido.
+      if (_destinationMode) {
+        labelController.clear();
+      } else if (labelController.text.trim().isEmpty) {
         labelController.text = 'Mi ubicación actual';
       }
     } else {
@@ -140,11 +169,10 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
     }
   }
 
-  void _handleSearchFocus() {
-    if (!searchFocus.hasFocus) return;
-    final query = searchController.text.trim();
-    if (query.length >= 2) _queueSuggestions(query);
-  }
+  bool get _destinationMode =>
+      widget.parcel ||
+      widget.title.contains('dónde') ||
+      widget.title.contains('destino');
 
   Future<void> _useCurrentLocation({bool silent = false}) async {
     if (locating) return;
@@ -176,8 +204,8 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
       setState(() {
         selected = point;
         centerHint = point;
-        labelController.text = 'Mi ubicación actual';
-        suggestions = const [];
+        // En destino, volver a tu ubicación deja el campo vacío.
+        labelController.text = _destinationMode ? '' : 'Mi ubicación actual';
         error = null;
       });
       mapController.move(point, 16);
@@ -190,8 +218,8 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
   }
 
   bool _isForbidden(LatLng point) {
-    final lat = widget.forbiddenLatitude;
-    final lng = widget.forbiddenLongitude;
+    final lat = _newOrigin?.latitude ?? widget.forbiddenLatitude;
+    final lng = _newOrigin?.longitude ?? widget.forbiddenLongitude;
     if (lat == null || lng == null) return false;
 
     final meters = const Distance().as(
@@ -206,7 +234,6 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
     if (!mounted) return;
     setState(() {
       error = widget.forbiddenMessage;
-      suggestions = const [];
     });
     unawaited(_runMoveTutorial());
   }
@@ -265,28 +292,6 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
         });
       }
     }
-  }
-
-  void _queueSuggestions(String value) {
-    searchDebounce?.cancel();
-    final query = value.trim();
-
-    if (mounted) {
-      setState(() {
-        if (error != null && query.isNotEmpty) error = null;
-      });
-    }
-
-    if (query.length < 2) {
-      if (suggestions.isNotEmpty) {
-        setState(() => suggestions = const []);
-      }
-      return;
-    }
-
-    searchDebounce = Timer(const Duration(milliseconds: 850), () {
-      _loadSuggestions(query);
-    });
   }
 
   // En OpenStreetMap casi no hay números de casa: «Fresia 2039» no existe y no
@@ -498,79 +503,104 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
     return 'No se pudo obtener la dirección. Intenta nuevamente.';
   }
 
-  Future<void> _loadSuggestions(String query) async {
-    final requestId = ++searchSerial;
-    if (mounted) {
-      setState(() {
-        searching = true;
-        error = null;
-      });
+  /// Hoja «Planifica tu viaje». Con origen (viaje o envío) el resultado vuelve
+  /// listo a la pantalla anterior; si no, se marca en este mapa.
+  Future<void> _openPlan(
+    LocationPlanField field, {
+    bool closesPicker = false,
+  }) async {
+    final withOrigin = widget.onPlanOrigin != null;
+    final typed = labelController.text.trim();
+    final point = selected;
+    final hasPoint = point != null &&
+        typed.isNotEmpty &&
+        typed != 'Buscando dirección…';
+    final current = hasPoint
+        ? PickedLocation(
+            label: typed,
+            latitude: point.latitude,
+            longitude: point.longitude,
+          )
+        : null;
+    final result = await Navigator.push<_PlanResult>(
+      context,
+      _SlideUpRoute<_PlanResult>(
+        builder: (_) => _PlanTripSheet(
+          field: withOrigin
+              ? field
+              : _destinationMode
+                  ? LocationPlanField.destination
+                  : LocationPlanField.origin,
+          singleField: !withOrigin,
+          parcel: widget.parcel,
+          origin: withOrigin
+              ? _planOrigin
+              : _destinationMode
+                  ? null
+                  : current,
+          originLabel: _newOrigin == null ? widget.planOriginLabel : null,
+          pickOrigin: _pickOriginOnMap,
+          destination: _destinationMode ? current : null,
+          search: _fetchSuggestions,
+          describeError: _friendlyLocationError,
+        ),
+      ),
+    );
+    if (!mounted) return;
+    if (result == null) {
+      if (closesPicker) Navigator.maybePop(context);
+      return;
     }
-
-    try {
-      final results = await _fetchSuggestions(query);
-      if (!mounted || requestId != searchSerial) return;
-      setState(() {
-        suggestions = results;
-        if (results.isEmpty) {
-          error = 'No encontramos coincidencias para esa búsqueda.';
-        }
-      });
-    } catch (e) {
-      if (!mounted || requestId != searchSerial) return;
-      setState(() => error = _friendlyLocationError(e));
-    } finally {
-      if (mounted && requestId == searchSerial) {
-        setState(() => searching = false);
-      }
+    if (result.originChanged && result.origin != null) {
+      _newOrigin = result.origin;
+      widget.onPlanOrigin?.call(result.origin!);
     }
+    if (result.fixOnMap) return;
+    final place = _destinationMode ? result.destination : result.origin;
+    if (place == null) return;
+    if (!withOrigin) {
+      _showPlace(place);
+      return;
+    }
+    final origin = result.origin;
+    if (origin != null &&
+        const Distance()(
+              LatLng(origin.latitude, origin.longitude),
+              LatLng(place.latitude, place.longitude),
+            ) <
+            25) {
+      _showPlace(place);
+      setState(() => error = widget.forbiddenMessage);
+      return;
+    }
+    Navigator.pop(context, place);
   }
 
-  Future<void> _searchAddress() async {
-    final query = searchController.text.trim();
-    if (query.isEmpty || searching) return;
+  /// «Fijar en el mapa» con el origen activo.
+  Future<PickedLocation?> _pickOriginOnMap(PickedLocation? origin) =>
+      Navigator.push<PickedLocation>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => LocationPickerPage(
+            title: 'Seleccionar origen',
+            countryCode: widget.countryCode,
+            zoneCenter: widget.zoneCenter,
+            zoneRadiusKm: widget.zoneRadiusKm,
+            initialLabel: origin?.label,
+            initialLatitude: origin?.latitude,
+            initialLongitude: origin?.longitude,
+          ),
+        ),
+      );
 
-    setState(() {
-      searching = true;
-      error = null;
-    });
-
-    try {
-      final results = await _fetchSuggestions(query);
-      if (!mounted) return;
-
-      setState(() {
-        suggestions = results;
-        if (results.isEmpty) {
-          error = 'No encontramos esa dirección.';
-        }
-      });
-      if (results.isNotEmpty) {
-        searchFocus.requestFocus();
-      }
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => error = _friendlyLocationError(e));
-    } finally {
-      if (mounted) setState(() => searching = false);
-    }
-  }
-
-  void _selectSuggestion(_PlaceSuggestion place) {
+  void _showPlace(PickedLocation place) {
     final point = LatLng(place.latitude, place.longitude);
     setState(() {
       selected = point;
       labelController.text = place.label;
-      // La dirección elegida queda en la tarjeta de abajo. El campo se limpia
-      // para que la siguiente búsqueda no se mezcle con el texto anterior: si
-      // no, Photon devuelve de nuevo la misma calle y el mapa no cambia.
-      searchController.clear();
-      suggestions = const [];
-      searchOpen = false;
       error = null;
     });
     mapController.move(point, 17);
-    FocusScope.of(context).unfocus();
   }
 
   Future<void> _reverseGeocode(LatLng point) async {
@@ -628,11 +658,6 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
   }
 
   void _onMapPositionChanged(MapCamera camera, bool hasGesture) {
-    // En cuanto se mueve el mapa, manda el pin del centro; no dejes el teclado
-    // de búsqueda capturando el gesto ni exijas escribir una dirección.
-    if (hasGesture && searchFocus.hasFocus) {
-      searchFocus.unfocus();
-    }
     // Programmatic camera moves happen after GPS/search/tap selections.
     // Those flows already own the selected point and label; treating them as
     // a manual drag used to overwrite a valid address with "Buscando…" and
@@ -648,7 +673,6 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
         mapMoving = true;
         reverseGeocoding = false;
         labelController.text = 'Buscando dirección…';
-        suggestions = const [];
         error = null;
       });
     }
@@ -685,7 +709,6 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
     setState(() {
       selected = point;
       labelController.text = 'Buscando dirección…';
-      suggestions = const [];
       error = null;
     });
 
@@ -753,12 +776,8 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
 
   @override
   void dispose() {
-    searchDebounce?.cancel();
     mapSettleDebounce?.cancel();
-    searchFocus.removeListener(_handleSearchFocus);
     labelController.dispose();
-    searchController.dispose();
-    searchFocus.dispose();
     mapController.dispose();
     super.dispose();
   }
@@ -771,22 +790,22 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
     final darkMap = inheritedBrightness == Brightness.dark ||
         MediaQuery.platformBrightnessOf(context) == Brightness.dark;
     final surface = darkMap ? const Color(0xFF141414) : Colors.white;
-    final textColor = darkMap ? Colors.white : const Color(0xFF0F172A);
+    final textColor = darkMap ? Colors.white : PassengerPalette.ink;
     final mutedColor =
-        darkMap ? const Color(0xFFAAB0BA) : const Color(0xFF667085);
+        darkMap ? const Color(0xFFAAB0BA) : PassengerPalette.gray;
     final borderColor =
-        darkMap ? const Color(0xFF3B3B3B) : const Color(0xFFE2E7EE);
-    final destinationMode =
-        widget.title.contains('dónde') || widget.title.contains('destino');
-    // La lista no depende del foco: en el teléfono, al tocar una sugerencia el
-    // teclado se cierra y el campo pierde el foco antes de que termine el
-    // toque, y la lista desaparecía sin seleccionar nada.
-    final addressSearchActive =
-        (searchFocus.hasFocus && MediaQuery.viewInsetsOf(context).bottom > 0) ||
-            suggestions.isNotEmpty ||
-            searching;
-    final bottomTitle =
-        destinationMode ? 'Fija tu destino' : 'Fija el punto de encuentro';
+        darkMap ? const Color(0xFF3B3B3B) : PassengerPalette.line;
+    final destinationMode = _destinationMode;
+    final bottomTitle = widget.parcel
+        ? 'Fija la dirección de entrega'
+        : destinationMode
+            ? 'Fija tu destino'
+            : 'Fija el punto de encuentro';
+    final emptyText = widget.parcel
+        ? '¿A dónde enviamos?'
+        : destinationMode
+            ? '¿A dónde vas?'
+            : '¿Dónde te recogemos?';
     final addressText = labelController.text.trim();
     final hasAddress = selected != null &&
         addressText.isNotEmpty &&
@@ -794,33 +813,17 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
     // Sin punto/dirección válida el botón principal abre la búsqueda.
     final needsSearch = !hasAddress && !_addressBusy;
     final confirmLabel = needsSearch
-        ? (destinationMode ? 'Buscar destino' : 'Buscar dirección')
-        : destinationMode
-            ? 'Confirmar destino'
-            : 'Confirmar punto de encuentro';
-    final showSearchBar = searchOpen || suggestions.isNotEmpty || searching;
-
-    void focusSearch() {
-      setState(() => searchOpen = true);
-      searchController.text = labelController.text;
-      searchController.selection = TextSelection(
-        baseOffset: 0,
-        extentOffset: searchController.text.length,
-      );
-      searchFocus.requestFocus();
-    }
-
-    void closeSearch() {
-      searchDebounce?.cancel();
-      searchFocus.unfocus();
-      searchController.clear();
-      setState(() {
-        searchOpen = false;
-        suggestions = const [];
-        searching = false;
-        searchSerial++;
-      });
-    }
+        ? (destinationMode && !widget.parcel
+            ? 'Buscar destino'
+            : 'Buscar dirección')
+        : widget.parcel
+            ? 'Confirmar entrega'
+            : destinationMode
+                ? 'Confirmar destino'
+                : 'Confirmar punto de encuentro';
+    void focusSearch() => unawaited(_openPlan(destinationMode
+        ? LocationPlanField.destination
+        : LocationPlanField.origin));
 
     return Scaffold(
       backgroundColor: surface,
@@ -848,6 +851,23 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                   ),
                   tileBuilder: darkMap ? darkModeTileBuilder : null,
                 ),
+                // Conductores reales cerca y tu punto azul, hasta mover el mapa.
+                if (widget.nearby != null)
+                  NearbyWatch(
+                    controller: widget.nearby!,
+                    child: NearbyMarkersLayer(controller: widget.nearby!),
+                  )
+                else if (_planOrigin != null)
+                  MarkerLayer(
+                    markers: [
+                      mapMeDotMarker(
+                        point: LatLng(
+                          _planOrigin!.latitude,
+                          _planOrigin!.longitude,
+                        ),
+                      ),
+                    ],
+                  ),
                 const ExpressMapAttribution(),
               ],
             ),
@@ -893,7 +913,6 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                 ),
               ),
             ),
-          if (!showSearchBar)
             Positioned(
               left: 16,
               top: 0,
@@ -930,177 +949,6 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                 ),
               ),
             ),
-          if (showSearchBar)
-          Positioned(
-            left: 18,
-            right: 18,
-            top: 14,
-            child: SafeArea(
-              bottom: false,
-              child: Column(
-                children: [
-                  Material(
-                    elevation: 4,
-                    shadowColor: const Color(0x1F000000),
-                    borderRadius: BorderRadius.circular(20),
-                    color: surface,
-                    child: Container(
-                      height: 60,
-                      padding: const EdgeInsets.fromLTRB(9, 6, 7, 6),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: borderColor),
-                      ),
-                      child: Row(
-                        children: [
-                          IconButton(
-                            tooltip: 'Volver',
-                            onPressed: closeSearch,
-                            constraints: const BoxConstraints(
-                              minWidth: 44,
-                              minHeight: 44,
-                            ),
-                            icon: Icon(
-                              Icons.arrow_back_rounded,
-                              color: textColor,
-                              size: 24,
-                            ),
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: TextField(
-                              focusNode: searchFocus,
-                              autofocus: true,
-                              controller: searchController,
-                              textInputAction: TextInputAction.search,
-                              style: TextStyle(
-                                color: textColor,
-                                fontSize: 15.5,
-                                fontWeight: FontWeight.w700,
-                              ),
-                              onChanged: _queueSuggestions,
-                              onSubmitted: (_) => _searchAddress(),
-                              decoration: InputDecoration(
-                                hintText: 'Buscar dirección o lugar',
-                                hintStyle: TextStyle(
-                                  color: mutedColor,
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                border: InputBorder.none,
-                                filled: false,
-                                contentPadding: EdgeInsets.zero,
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 6),
-                          IconButton.filled(
-                            tooltip: 'Buscar',
-                            onPressed: searching ? null : _searchAddress,
-                            style: IconButton.styleFrom(
-                              backgroundColor: _expressBlue,
-                              foregroundColor: Colors.white,
-                              disabledBackgroundColor:
-                                  _expressBlue.withValues(alpha: .55),
-                              disabledForegroundColor: Colors.white,
-                            ),
-                            icon: searching
-                                ? const SizedBox.square(
-                                    dimension: 17,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Icon(
-                                    Icons.search_rounded,
-                                    size: 22,
-                                  ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  if (suggestions.isNotEmpty || searching)
-                    Container(
-                      margin: const EdgeInsets.only(top: 8),
-                      decoration: BoxDecoration(
-                        color: surface,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: borderColor),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x1A000000),
-                            blurRadius: 18,
-                            offset: Offset(0, 8),
-                          ),
-                        ],
-                      ),
-                      constraints: const BoxConstraints(maxHeight: 260),
-                      child: searching && suggestions.isEmpty
-                          ? Padding(
-                              padding: const EdgeInsets.all(18),
-                              child: Row(
-                                children: [
-                                  const SizedBox.square(
-                                    dimension: 18,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 12),
-                                  Text(
-                                    'Buscando lugares cercanos…',
-                                    style: TextStyle(
-                                      color: mutedColor,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            )
-                          : ListView.separated(
-                              shrinkWrap: true,
-                              padding: const EdgeInsets.symmetric(vertical: 6),
-                              itemCount: suggestions.length,
-                              separatorBuilder: (_, __) =>
-                                  Divider(height: 1, color: borderColor),
-                              itemBuilder: (context, index) {
-                                final place = suggestions[index];
-                                return ListTile(
-                                  dense: true,
-                                  leading: Container(
-                                    width: 36,
-                                    height: 36,
-                                    decoration: BoxDecoration(
-                                      color:
-                                          _expressBlue.withValues(alpha: .10),
-                                      borderRadius: BorderRadius.circular(12),
-                                    ),
-                                    child: const Icon(
-                                      Icons.location_on_outlined,
-                                      color: _expressBlue,
-                                      size: 20,
-                                    ),
-                                  ),
-                                  title: Text(
-                                    place.label,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      color: textColor,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                  onTap: () => _selectSuggestion(place),
-                                );
-                              },
-                            ),
-                    ),
-                ],
-              ),
-            ),
-          ),
           if (showMoveTutorial)
             Positioned(
               top: MediaQuery.paddingOf(context).top + 84,
@@ -1154,7 +1002,6 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                 ),
               ),
             ),
-          if (!addressSearchActive && !showSearchBar)
             Align(
               alignment: Alignment.bottomCenter,
               child: Column(
@@ -1179,11 +1026,11 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                             child: Tooltip(
                               message: 'Mi ubicación',
                               child: SizedBox(
-                                width: 52,
-                                height: 52,
+                                width: 48,
+                                height: 48,
                                 child: locating
                                     ? const Padding(
-                                        padding: EdgeInsets.all(16),
+                                        padding: EdgeInsets.all(14),
                                         child: CircularProgressIndicator(
                                           strokeWidth: 2,
                                         ),
@@ -1242,7 +1089,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                                 bottomTitle,
                                 style: TextStyle(
                                   color: textColor,
-                                  fontSize: 22,
+                                  fontSize: 20,
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
@@ -1259,23 +1106,28 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                                 button: true,
                                 label: 'Buscar dirección',
                                 child: InkWell(
-                                  borderRadius: BorderRadius.circular(10),
+                                  borderRadius: BorderRadius.circular(8),
                                   onTap: focusSearch,
                                   child: Container(
-                                    height: 56,
+                                    constraints:
+                                        const BoxConstraints(minHeight: 52),
                                     padding:
                                         const EdgeInsets.symmetric(horizontal: 14),
                                     decoration: BoxDecoration(
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: borderColor),
+                                      borderRadius: BorderRadius.circular(8),
+                                      border: Border.all(
+                                        color: darkMap
+                                            ? borderColor
+                                            : PassengerPalette.fieldLine,
+                                      ),
                                     ),
                                     child: Row(
                                       children: [
                                         Container(
-                                          width: 12,
-                                          height: 12,
+                                          width: 14,
+                                          height: 14,
                                           decoration: BoxDecoration(
-                                            color: textColor,
+                                            color: _expressBlue,
                                             borderRadius:
                                                 BorderRadius.circular(2),
                                           ),
@@ -1288,9 +1140,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                                                 : _addressBusy &&
                                                         selected != null
                                                     ? 'Buscando dirección…'
-                                                    : destinationMode
-                                                        ? '¿A dónde vas?'
-                                                        : '¿Dónde te recogemos?',
+                                                    : emptyText,
                                             maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                             style: TextStyle(
@@ -1350,8 +1200,8 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                                   child: Text(
                                     confirmLabel,
                                     style: const TextStyle(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w700,
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600,
                                     ),
                                   ),
                                 ),
@@ -1382,8 +1232,8 @@ class _CenterPin extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
-          width: 40,
-          height: 40,
+          width: 30,
+          height: 30,
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: _expressBlue,
@@ -1397,15 +1247,15 @@ class _CenterPin extends StatelessWidget {
             ],
           ),
           child: Container(
-            width: 12,
-            height: 12,
+            width: 10,
+            height: 10,
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.circular(2),
             ),
           ),
         ),
-        Container(width: 3, height: 20, color: _expressBlue),
+        Container(width: 3, height: 22, color: _expressBlue),
       ],
     );
   }
@@ -1418,10 +1268,14 @@ class PickupConfirmationPage extends StatefulWidget {
   /// pasajero se queda en esta pantalla.
   final Future<bool> Function(BuildContext context)? beforeConfirm;
 
+  /// Envío: textos de recogida del paquete.
+  final bool parcel;
+
   const PickupConfirmationPage({
     super.key,
     required this.initial,
     this.beforeConfirm,
+    this.parcel = false,
   });
 
   @override
@@ -1562,7 +1416,7 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
     limitMessageTimer?.cancel();
     setState(() {
       limitMessage =
-          'Tu punto de abordaje no puede estar a más de 200 metros de tu ubicación.';
+          'Puedes mover el punto hasta 200 m de tu ubicación.';
     });
     limitMessageTimer = Timer(const Duration(seconds: 3), () {
       if (mounted) setState(() => limitMessage = null);
@@ -1685,12 +1539,13 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
     final dark = Theme.of(context).brightness == Brightness.dark ||
         MediaQuery.platformBrightnessOf(context) == Brightness.dark;
     final surface = dark ? _expressDarkSurface : Colors.white;
-    final softSurface =
-        dark ? _expressDarkSoft : const Color(0xFFF7F9FC);
+    final meters = const Distance()(limitCenter, point).round();
+    final parcel = widget.parcel;
+    final busy = pickupMapMoving || resolvingPickup;
     final borderColor =
-        dark ? _expressDarkBorder : const Color(0xFFE2E7EE);
-    final textColor = dark ? Colors.white : const Color(0xFF101828);
-    final muted = dark ? _expressMutedDark : _expressMutedLight;
+        dark ? _expressDarkBorder : PassengerPalette.line;
+    final textColor = dark ? Colors.white : PassengerPalette.ink;
+    final muted = PassengerPalette.muted(context);
 
     return Scaffold(
       backgroundColor: surface,
@@ -1726,8 +1581,34 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                     ),
                   ],
                 ),
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: [limitCenter, point],
+                      color: _expressBlue,
+                      strokeWidth: 2.5,
+                      pattern: StrokePattern.dashed(segments: const [3, 5]),
+                    ),
+                  ],
+                ),
                 MarkerLayer(
                   markers: [
+                    Marker(
+                      point: limitCenter,
+                      width: 22,
+                      height: 22,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _expressBlue,
+                          border: Border.all(
+                            color: _expressBlue.withValues(alpha: .25),
+                            width: 5,
+                            strokeAlign: BorderSide.strokeAlignOutside,
+                          ),
+                        ),
+                      ),
+                    ),
                     for (final c in cornerDots)
                       Marker(
                         point: c,
@@ -1736,20 +1617,10 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                         child: Container(
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: const Color(0xFFD5D8E0),
+                            color: Colors.white,
                             border: Border.all(
-                              color: const Color(0xFF8B91A0),
-                              width: 2,
-                            ),
-                          ),
-                          child: Center(
-                            child: Container(
-                              width: 5,
-                              height: 5,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Color(0xFF111111),
-                              ),
+                              color: _expressBlue,
+                              width: 2.5,
                             ),
                           ),
                         ),
@@ -1768,8 +1639,8 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
               child: SafeArea(
                 bottom: false,
                 child: Material(
-                  color: const Color(0xFF111111),
-                  borderRadius: BorderRadius.circular(14),
+                  color: PassengerPalette.blueDark,
+                  borderRadius: BorderRadius.circular(10),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Text(
@@ -1788,38 +1659,31 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
+                  // La punta del marcador queda en el centro exacto.
                   Transform.translate(
-                    offset: const Offset(0, 4),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      width: pickupMapMoving ? 12 : 20,
-                      height: pickupMapMoving ? 4 : 7,
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(
-                          alpha: pickupMapMoving ? .16 : .30,
-                        ),
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                    ),
+                    offset: Offset(0, pickupMapMoving ? -34 : -27),
+                    child: const _CenterPin(),
                   ),
-                  Transform.translate(
-                    offset: const Offset(0, -34),
-                    child: AnimatedSlide(
-                      offset: pickupMapMoving
-                          ? const Offset(0, -.14)
-                          : Offset.zero,
-                      duration: const Duration(milliseconds: 170),
-                      curve: Curves.easeOutCubic,
-                      child: AnimatedScale(
-                        scale: pickupMapMoving ? 1.06 : 1,
-                        duration: const Duration(milliseconds: 150),
-                        child: SquarePointPin(
-                          icon: Icons.person_rounded,
-                          dark: dark,
+                  if (!busy)
+                    Transform.translate(
+                      offset: const Offset(0, -76),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: PassengerPalette.blueDark,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text(
+                          parcel ? 'Recogida' : 'Inicio de viaje',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -1840,209 +1704,150 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
               ),
             ),
           ),
-          // La dirección ya aparece en la tarjeta de abajo: la burbuja solo se
-          // muestra mientras se ajusta el punto.
-          if (pickupMapMoving || resolvingPickup)
-          Align(
-            // Más arriba del pin: antes el texto tapaba la punta del marcador.
-            alignment: const Alignment(0, -.24),
-            child: IgnorePointer(
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 290),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(
-                  color: surface,
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x22000000),
-                      blurRadius: 18,
-                      offset: Offset(0, 7),
-                    ),
-                  ],
-                ),
-                child: Text(
-                  pickupMapMoving || resolvingPickup
-                      ? 'Ajustando punto de encuentro…'
-                      : 'Aborda en ' + pickup.label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: textColor,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    height: 1.2,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            right: 18,
-            bottom: 290,
-            child: FloatingActionButton.small(
-              heroTag: 'pickup-center',
-              backgroundColor: surface,
-              foregroundColor: _expressBlue,
-              elevation: 7,
-              onPressed:
-                  locatingPickup ? null : _centerPickupOnCurrentLocation,
-              child: locatingPickup
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.my_location_rounded),
-            ),
-          ),
           Align(
             alignment: Alignment.bottomCenter,
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: surface,
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(30)),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x26000000),
-                    blurRadius: 32,
-                    offset: Offset(0, -8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 14, bottom: 14),
+                  child: FloatingActionButton.small(
+                    heroTag: 'pickup-center',
+                    tooltip: 'Mi ubicación',
+                    shape: const CircleBorder(),
+                    backgroundColor: surface,
+                    foregroundColor: textColor,
+                    elevation: 4,
+                    onPressed: locatingPickup
+                        ? null
+                        : _centerPickupOnCurrentLocation,
+                    child: locatingPickup
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.my_location_rounded),
                   ),
-                ],
-              ),
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 11, 24, 20),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Align(
-                        alignment: Alignment.center,
-                        child: Container(
-                          width: 44,
-                          height: 5,
-                          decoration: BoxDecoration(
-                            color: dark
-                                ? _expressDarkBorder
-                                : const Color(0xFFD7DCE3),
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 17),
-                      Text(
-                        'Selecciona un punto de encuentro',
-                        style: TextStyle(
-                          color: textColor,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      Container(
-                        padding: const EdgeInsets.fromLTRB(14, 11, 10, 11),
-                        decoration: BoxDecoration(
-                          color: softSurface,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: borderColor),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.my_location_rounded,
-                              color: _expressBlue,
-                              size: 22,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                pickupMapMoving || resolvingPickup
-                                    ? 'Buscando dirección…'
-                                    : pickup.label,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: textColor,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            TextButton(
-                              onPressed:
-                                  pickupMapMoving || resolvingPickup
-                                      ? null
-                                      : _changePickup,
-                              style: TextButton.styleFrom(
-                                foregroundColor:
-                                    dark ? Colors.white : _expressBlue,
-                                backgroundColor: dark
-                                    ? const Color(0xFF262626)
-                                    : const Color(0xFFEAF2FF),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 10,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  side: BorderSide(color: borderColor),
-                                ),
-                              ),
-                              child: const Text(
-                                'Cambiar',
-                                style: TextStyle(fontWeight: FontWeight.w900),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Confirma dónde quieres que el conductor te recoja.',
-                        style: TextStyle(
-                          color: muted,
-                          fontSize: 12,
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 58,
-                        child: FilledButton(
-                          onPressed: pickupMapMoving || resolvingPickup
-                              ? null
-                              : () async {
-                                  final check = widget.beforeConfirm;
-                                  if (check != null && !await check(context)) return;
-                                  if (!context.mounted) return;
-                                  Navigator.pop(context, pickup);
-                                },
-                          style: FilledButton.styleFrom(
-                            backgroundColor: _expressBlue,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                          ),
-                          child: const Text(
-                            'Solicitar',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
+                ),
+                Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: surface,
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(20)),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x26000000),
+                        blurRadius: 24,
+                        offset: Offset(0, -6),
                       ),
                     ],
                   ),
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            children: [
+                              const SizedBox(width: 48),
+                              Expanded(
+                                child: Text(
+                                  parcel
+                                      ? 'Confirma el punto de recogida'
+                                      : 'Confirma el punto de partida',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: textColor,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                key: const ValueKey('pickup-search'),
+                                tooltip: 'Buscar dirección',
+                                onPressed: busy ? null : _changePickup,
+                                icon: Icon(Icons.search_rounded,
+                                    color: textColor),
+                              ),
+                            ],
+                          ),
+                          Text(
+                            parcel
+                                ? 'El repartidor recoge el paquete en la calle'
+                                : 'El conductor te espera en la calle',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: muted, fontSize: 13),
+                          ),
+                          const SizedBox(height: 12),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 12),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: borderColor),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  busy ? 'Buscando dirección…' : pickup.label,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color: textColor, fontSize: 15),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  'A $meters m de ti',
+                                  style:
+                                      TextStyle(color: muted, fontSize: 12),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 56,
+                            child: FilledButton(
+                              key: const ValueKey('pickup-confirm'),
+                              onPressed: busy
+                                  ? null
+                                  : () async {
+                                      final check = widget.beforeConfirm;
+                                      if (check != null &&
+                                          !await check(context)) return;
+                                      if (!context.mounted) return;
+                                      Navigator.pop(context, pickup);
+                                    },
+                              style: FilledButton.styleFrom(
+                                backgroundColor: _expressBlue,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(28),
+                                ),
+                                textStyle: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              child: Text(parcel
+                                  ? 'Solicitar envío'
+                                  : 'Confirma el inicio de viaje'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ],
@@ -2074,4 +1879,548 @@ bool expressInsideZone({
     LatLng(latitude, longitude),
   );
   return meters <= radiusKm * 1000;
+}
+
+class _PlanResult {
+  final PickedLocation? origin;
+  final PickedLocation? destination;
+  final bool originChanged;
+  final bool fixOnMap;
+  const _PlanResult({
+    this.origin,
+    this.destination,
+    this.originChanged = false,
+    this.fixOnMap = false,
+  });
+}
+
+/// Sube desde abajo en 0,35 s.
+class _SlideUpRoute<T> extends PageRouteBuilder<T> {
+  _SlideUpRoute({required WidgetBuilder builder})
+      : super(
+          pageBuilder: (context, _, __) => builder(context),
+          transitionDuration: const Duration(milliseconds: 350),
+          reverseTransitionDuration: const Duration(milliseconds: 250),
+          transitionsBuilder: (context, animation, _, child) =>
+              MediaQuery.disableAnimationsOf(context)
+                  ? child
+                  : SlideTransition(
+                      position: Tween(
+                        begin: const Offset(0, 1),
+                        end: Offset.zero,
+                      ).animate(CurvedAnimation(
+                        parent: animation,
+                        curve: Curves.easeOutCubic,
+                      )),
+                      child: child,
+                    ),
+        );
+}
+
+class _PlanTripSheet extends StatefulWidget {
+  final LocationPlanField field;
+  final bool singleField;
+  final bool parcel;
+  final PickedLocation? origin;
+  final String? originLabel;
+  final Future<PickedLocation?> Function(PickedLocation? origin) pickOrigin;
+  final PickedLocation? destination;
+  final Future<List<_PlaceSuggestion>> Function(String query) search;
+  final String Function(Object error) describeError;
+
+  const _PlanTripSheet({
+    required this.field,
+    required this.singleField,
+    required this.parcel,
+    required this.origin,
+    required this.originLabel,
+    required this.pickOrigin,
+    required this.destination,
+    required this.search,
+    required this.describeError,
+  });
+
+  @override
+  State<_PlanTripSheet> createState() => _PlanTripSheetState();
+}
+
+class _PlanTripSheetState extends State<_PlanTripSheet> {
+  late LocationPlanField _field = widget.field;
+  late PickedLocation? _origin = widget.origin;
+  late PickedLocation? _destination = widget.destination;
+  late String? _originLabel = widget.originLabel;
+  bool _originChanged = false;
+  final _originText = TextEditingController();
+  final _destinationText = TextEditingController();
+  final _originFocus = FocusNode();
+  final _destinationFocus = FocusNode();
+  Timer? _debounce;
+  int _serial = 0;
+  bool _searching = false;
+  bool _searched = false;
+  String? _error;
+  List<_PlaceSuggestion> _results = const [];
+
+  bool get _editingOrigin => _field == LocationPlanField.origin;
+
+  @override
+  void initState() {
+    super.initState();
+    _fillTexts();
+    _originFocus.addListener(() => _onFocus(LocationPlanField.origin));
+    _destinationFocus
+        .addListener(() => _onFocus(LocationPlanField.destination));
+    WidgetsBinding.instance.addPostFrameCallback((_) => _focus(_field));
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _originText.dispose();
+    _destinationText.dispose();
+    _originFocus.dispose();
+    _destinationFocus.dispose();
+    super.dispose();
+  }
+
+  void _fillTexts() {
+    _originText.text = _originLabel ?? _origin?.label ?? '';
+    _destinationText.text = _destination?.label ?? '';
+  }
+
+  void _focus(LocationPlanField field) {
+    if (!mounted) return;
+    final origin = field == LocationPlanField.origin;
+    final text = origin ? _originText : _destinationText;
+    text.selection =
+        TextSelection(baseOffset: 0, extentOffset: text.text.length);
+    (origin ? _originFocus : _destinationFocus).requestFocus();
+  }
+
+  void _onFocus(LocationPlanField field) {
+    final node = field == LocationPlanField.origin
+        ? _originFocus
+        : _destinationFocus;
+    if (!node.hasFocus || field == _field) return;
+    setState(() {
+      _field = field;
+      _resetResults();
+    });
+  }
+
+  void _resetResults() {
+    _debounce?.cancel();
+    _serial++;
+    _results = const [];
+    _searching = false;
+    _searched = false;
+    _error = null;
+  }
+
+  void _changed(String value) {
+    final query = value.trim();
+    setState(_resetResults);
+    if (query.length < 2) return;
+    _debounce = Timer(
+      const Duration(milliseconds: 850),
+      () => unawaited(_search(query)),
+    );
+  }
+
+  Future<void> _search(String query) async {
+    if (query.length < 2) return;
+    _debounce?.cancel();
+    final serial = ++_serial;
+    setState(() {
+      _searching = true;
+      _error = null;
+    });
+    try {
+      final found = await widget.search(query);
+      if (!mounted || serial != _serial) return;
+      setState(() {
+        _results = found;
+        _searched = true;
+        _searching = false;
+      });
+    } catch (error) {
+      if (!mounted || serial != _serial) return;
+      setState(() {
+        _error = widget.describeError(error);
+        _searching = false;
+      });
+    }
+  }
+
+  Future<void> _fixOnMap() async {
+    if (widget.singleField || !_editingOrigin) {
+      _close(fixOnMap: true);
+      return;
+    }
+    final picked = await widget.pickOrigin(_origin);
+    if (picked != null && mounted) _apply(picked);
+  }
+
+  void _select(_PlaceSuggestion place) => _apply(PickedLocation(
+        label: place.label,
+        latitude: place.latitude,
+        longitude: place.longitude,
+      ));
+
+  void _apply(PickedLocation picked) {
+    if (_editingOrigin) {
+      _origin = picked;
+      _originLabel = null;
+      _originChanged = true;
+    } else {
+      _destination = picked;
+    }
+    _finishOrContinue();
+  }
+
+  /// Con origen y destino se sigue; si falta uno, el foco pasa a ese campo.
+  void _finishOrContinue() {
+    if (widget.singleField || (_origin != null && _destination != null)) {
+      _close();
+      return;
+    }
+    setState(() {
+      _resetResults();
+      _fillTexts();
+      _field = _origin == null
+          ? LocationPlanField.origin
+          : LocationPlanField.destination;
+    });
+    _focus(_field);
+  }
+
+  void _close({bool fixOnMap = false}) => Navigator.pop(
+        context,
+        _PlanResult(
+          origin: _origin,
+          destination: _destination,
+          originChanged: _originChanged,
+          fixOnMap: fixOnMap,
+        ),
+      );
+
+  void _swap() {
+    final origin = _origin;
+    setState(() {
+      _origin = _destination;
+      _destination = origin == null
+          ? null
+          : PickedLocation(
+              label: _originLabel ?? origin.label,
+              latitude: origin.latitude,
+              longitude: origin.longitude,
+            );
+      _originLabel = null;
+      _originChanged = _origin != null;
+      _resetResults();
+      _fillTexts();
+    });
+    if (_origin == null) _focus(LocationPlanField.origin);
+  }
+
+  Widget _input(LocationPlanField field) {
+    final origin = field == LocationPlanField.origin;
+    final active = field == _field;
+    return TextField(
+      controller: origin ? _originText : _destinationText,
+      focusNode: origin ? _originFocus : _destinationFocus,
+      onChanged: _changed,
+      onSubmitted: (value) => unawaited(_search(value.trim())),
+      textInputAction: TextInputAction.search,
+      style: TextStyle(
+        fontSize: 16,
+        fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+        color: PassengerPalette.text(context),
+      ),
+      decoration: InputDecoration(
+        hintText: origin
+            ? (widget.parcel ? '¿Dónde retiramos?' : '¿Dónde te recogemos?')
+            : (widget.parcel ? '¿A dónde enviamos?' : '¿A dónde vas?'),
+        hintStyle: TextStyle(color: PassengerPalette.muted(context)),
+        isDense: true,
+        filled: true,
+        fillColor: active
+            ? PassengerPalette.accentSoft(context)
+            : Colors.transparent,
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 10, vertical: 12),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide.none,
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide.none,
+        ),
+      ),
+    );
+  }
+
+  Widget _box(BuildContext context) {
+    final accent = PassengerPalette.accent(context);
+    final both = !widget.singleField;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(12, 6, 6, 6),
+      decoration: BoxDecoration(
+        color: PassengerPalette.surface(context),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: accent, width: 2),
+      ),
+      child: Row(
+        children: [
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (both || _editingOrigin)
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: accent, width: 3),
+                  ),
+                ),
+              if (both)
+                Container(
+                  width: 2,
+                  height: 34,
+                  margin: const EdgeInsets.symmetric(vertical: 3),
+                  color: accent,
+                ),
+              if (both || !_editingOrigin)
+                Container(
+                  width: 12,
+                  height: 12,
+                  decoration: BoxDecoration(
+                    color: accent,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (both || _editingOrigin) _input(LocationPlanField.origin),
+                if (both)
+                  Divider(
+                      height: 7,
+                      thickness: 1,
+                      color: PassengerPalette.border(context)),
+                if (both || !_editingOrigin)
+                  _input(LocationPlanField.destination),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _row({
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    bool action = false,
+    required VoidCallback onTap,
+  }) {
+    final accent = PassengerPalette.accent(context);
+    return InkWell(
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 56),
+        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+        child: Row(
+          children: [
+            CircleAvatar(
+              radius: 19,
+              backgroundColor: action
+                  ? PassengerPalette.accentSoft(context)
+                  : PassengerPalette.soft(context),
+              child: Icon(icon,
+                  size: 20,
+                  color: action ? accent : PassengerPalette.text(context)),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: action ? FontWeight.w700 : FontWeight.w600,
+                      color: action ? accent : PassengerPalette.text(context),
+                    ),
+                  ),
+                  if (subtitle != null && subtitle.isNotEmpty)
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 13, color: PassengerPalette.muted(context)),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final accent = PassengerPalette.accent(context);
+    final changing = widget.parcel
+        ? (_editingOrigin
+            ? 'Cambiando dónde retiramos'
+            : 'Cambiando dónde entregamos')
+        : (_editingOrigin ? 'Cambiando el origen' : 'Cambiando el destino');
+    return Scaffold(
+      backgroundColor: PassengerPalette.surface(context),
+      body: SafeArea(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(8, 8, 18, 8),
+              child: Row(
+                children: [
+                  IconButton(
+                    tooltip: 'Cerrar',
+                    constraints:
+                        const BoxConstraints(minWidth: 44, minHeight: 44),
+                    onPressed: () => Navigator.maybePop(context),
+                    icon: Icon(Icons.arrow_back_rounded,
+                        color: PassengerPalette.text(context)),
+                  ),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      widget.singleField
+                          ? 'Buscar dirección'
+                          : widget.parcel
+                              ? 'Planifica tu envío'
+                              : 'Planifica tu viaje',
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w700,
+                        color: PassengerPalette.text(context),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 10, 0),
+              child: Row(
+                children: [
+                  Expanded(child: _box(context)),
+                  if (!widget.singleField) ...[
+                    const SizedBox(width: 6),
+                    IconButton(
+                      tooltip: 'Intercambiar origen y destino',
+                      constraints:
+                          const BoxConstraints(minWidth: 44, minHeight: 44),
+                      style: IconButton.styleFrom(
+                        backgroundColor: PassengerPalette.soft(context),
+                        foregroundColor: PassengerPalette.text(context),
+                      ),
+                      onPressed: _swap,
+                      icon: const Icon(Icons.swap_vert_rounded, size: 22),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (!widget.singleField)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 0),
+                child: Text(
+                  changing,
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: accent,
+                  ),
+                ),
+              ),
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 2,
+              child: _searching
+                  ? LinearProgressIndicator(minHeight: 2, color: accent)
+                  : null,
+            ),
+            Expanded(
+              child: ListView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                children: [
+                  for (final place in _results)
+                    _row(
+                      icon: Icons.location_on_outlined,
+                      title: place.label.split(', ').first,
+                      subtitle: place.label.split(', ').skip(1).join(', '),
+                      onTap: () => _select(place),
+                    ),
+                  if (_error != null || (_searched && _results.isEmpty))
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 10, 18, 10),
+                      child: Text(
+                        _error ??
+                            'Sin resultados. Prueba con otra dirección o fíjala en el mapa.',
+                        style: TextStyle(
+                            fontSize: 14,
+                            color: PassengerPalette.muted(context)),
+                      ),
+                    ),
+                  if (_origin != null && _destination != null &&
+                      _originChanged && _results.isEmpty && !_searching)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 8, 18, 8),
+                      child: SizedBox(
+                        height: 52,
+                        child: FilledButton(
+                          onPressed: _close,
+                          style: FilledButton.styleFrom(
+                            backgroundColor: _expressBlue,
+                            foregroundColor: Colors.white,
+                            shape: const StadiumBorder(),
+                          ),
+                          child: const Text('Continuar'),
+                        ),
+                      ),
+                    ),
+                  _row(
+                    icon: Icons.my_location_rounded,
+                    title: 'Fijar en el mapa',
+                    action: true,
+                    onTap: () => unawaited(_fixOnMap()),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

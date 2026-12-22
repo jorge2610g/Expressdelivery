@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'design/passenger_palette.dart';
 import 'phone_country_location.dart';
 
 /// País disponible para el teléfono. Solo los que tiene Express.
@@ -91,6 +92,8 @@ Future<ExpressProfileEdit?> showExpressEditProfileDialog(
   required String initialName,
   required String initialPhone,
   required String initialDial,
+  bool passenger = false,
+  ExpressProfileSubmit? onSubmit,
 }) {
   return showDialog<ExpressProfileEdit>(
     context: context,
@@ -98,19 +101,32 @@ Future<ExpressProfileEdit?> showExpressEditProfileDialog(
       initialName: initialName,
       initialPhone: initialPhone,
       initialDial: initialDial,
+      passenger: passenger,
+      onSubmit: onSubmit,
     ),
   );
 }
+
+/// Guarda lo escrito. Devuelve el texto de error (se muestra en rojo dentro de
+/// la ventana, sin cerrarla ni perder lo escrito) o `null` si todo quedó bien.
+typedef ExpressProfileSubmit = Future<String?> Function(ExpressProfileEdit edit);
 
 class ExpressEditProfileDialog extends StatefulWidget {
   final String initialName;
   final String initialPhone;
   final String initialDial;
+
+  /// Pasajero: paleta única y errores dentro de la ventana (con [onSubmit]).
+  /// El conductor sigue con la ventana de siempre.
+  final bool passenger;
+  final ExpressProfileSubmit? onSubmit;
   const ExpressEditProfileDialog({
     super.key,
     required this.initialName,
     required this.initialPhone,
     required this.initialDial,
+    this.passenger = false,
+    this.onSubmit,
   });
 
   @override
@@ -130,6 +146,38 @@ class _ExpressEditProfileDialogState extends State<ExpressEditProfileDialog> {
       ? widget.initialDial
       : expressProfileCountries.first.dial;
   bool _open = false;
+  bool _saving = false;
+  String? _error;
+
+  ExpressProfileEdit get _edit =>
+      ExpressProfileEdit(name: _name.text, dial: _dial, phone: _phone.text);
+
+  Future<void> _submit() async {
+    final submit = widget.onSubmit;
+    if (submit == null) {
+      Navigator.pop(context, _edit);
+      return;
+    }
+    if (_saving) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    final error = await submit(_edit);
+    if (!mounted) return;
+    if (error == null) {
+      Navigator.pop(context, _edit);
+    } else {
+      setState(() {
+        _saving = false;
+        _error = error;
+      });
+    }
+  }
+
+  void _clearError() {
+    if (_error != null) setState(() => _error = null);
+  }
 
   @override
   void dispose() {
@@ -145,14 +193,27 @@ class _ExpressEditProfileDialogState extends State<ExpressEditProfileDialog> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final border = dark ? scheme.outline : const Color(0xFFC4C7CF);
-    final label = dark ? scheme.onSurfaceVariant : const Color(0xFF5B5F68);
-    final text = dark ? scheme.onSurface : const Color(0xFF1B1B1F);
-    final accent = dark ? scheme.primary : const Color(0xFF0B57D0);
-    final accentBg = dark
+    final pax = widget.passenger;
+    final border = pax
+        ? (dark ? PassengerPalette.border(context) : PassengerPalette.fieldLine)
+        : dark ? scheme.outline : const Color(0xFFC4C7CF);
+    final label = pax
+        ? PassengerPalette.muted(context)
+        : dark ? scheme.onSurfaceVariant : const Color(0xFF5B5F68);
+    final text = pax
+        ? PassengerPalette.text(context)
+        : dark ? scheme.onSurface : const Color(0xFF1B1B1F);
+    final accent = pax
+        ? PassengerPalette.accent(context)
+        : dark ? scheme.primary : const Color(0xFF0B57D0);
+    final accentBg = pax
+        ? PassengerPalette.accentSoft(context)
+        : dark
         ? scheme.primary.withValues(alpha: .16)
         : const Color(0xFFEEF3FC);
-    final onAccent = dark ? scheme.onPrimary : Colors.white;
+    final onAccent = pax
+        ? Colors.white
+        : dark ? scheme.onPrimary : Colors.white;
     final fieldStyle = TextStyle(fontSize: 17, color: text);
     final labelStyle = TextStyle(fontSize: 12, color: label);
 
@@ -163,7 +224,9 @@ class _ExpressEditProfileDialogState extends State<ExpressEditProfileDialog> {
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
-      backgroundColor: dark ? null : Colors.white,
+      backgroundColor: pax
+          ? PassengerPalette.surface(context)
+          : dark ? null : Colors.white,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       child: ConstrainedBox(
@@ -202,6 +265,7 @@ class _ExpressEditProfileDialogState extends State<ExpressEditProfileDialog> {
                     TextField(
                       key: const ValueKey('edit-profile-name'),
                       controller: _name,
+                      onChanged: (_) => _clearError(),
                       textCapitalization: TextCapitalization.words,
                       style: fieldStyle,
                       decoration: bare(),
@@ -279,6 +343,7 @@ class _ExpressEditProfileDialogState extends State<ExpressEditProfileDialog> {
                               TextField(
                                 key: const ValueKey('edit-profile-phone'),
                                 controller: _phone,
+                                onChanged: (_) => _clearError(),
                                 keyboardType: TextInputType.phone,
                                 style: fieldStyle,
                                 decoration: bare(),
@@ -355,6 +420,18 @@ class _ExpressEditProfileDialogState extends State<ExpressEditProfileDialog> {
                   ),
                 ),
               ],
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(
+                  _error!,
+                  key: const ValueKey('edit-profile-error'),
+                  style: const TextStyle(
+                    fontSize: 14,
+                    height: 1.35,
+                    color: PassengerPalette.red,
+                  ),
+                ),
+              ],
               const SizedBox(height: 20),
               Row(
                 children: [
@@ -362,7 +439,7 @@ class _ExpressEditProfileDialogState extends State<ExpressEditProfileDialog> {
                     child: SizedBox(
                       height: 48,
                       child: OutlinedButton(
-                        onPressed: () => Navigator.pop(context),
+                        onPressed: _saving ? null : () => Navigator.pop(context),
                         style: OutlinedButton.styleFrom(
                           foregroundColor: accent,
                           side: BorderSide(color: border),
@@ -381,14 +458,7 @@ class _ExpressEditProfileDialogState extends State<ExpressEditProfileDialog> {
                     child: SizedBox(
                       height: 48,
                       child: FilledButton(
-                        onPressed: () => Navigator.pop(
-                          context,
-                          ExpressProfileEdit(
-                            name: _name.text,
-                            dial: _dial,
-                            phone: _phone.text,
-                          ),
-                        ),
+                        onPressed: _saving ? null : _submit,
                         style: FilledButton.styleFrom(
                           backgroundColor: accent,
                           foregroundColor: onAccent,

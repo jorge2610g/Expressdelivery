@@ -8,28 +8,21 @@ void main() {
 
   test('Mis direcciones permite elegir una dirección como destino', () {
     expect(page, contains('final bool selectable;'));
-    expect(page, contains('onTap: widget.selectable ? () => choose(row) : null'));
+    expect(page, contains('onTap: has\n                      ? (_canGo ? () => choose(row) : null)'));
     expect(page, contains('Navigator.pop(context, row)'));
     // Una dirección sin coordenadas avisa en vez de fallar en silencio.
     expect(page, contains('no tiene ubicación en el mapa'));
   });
 
-  test('Ver todos abre la lista para elegir y cotiza como Casa y Trabajo', () {
-    expect(home, contains('SavedAddressesPage(service: widget.service, selectable: true)'));
-    expect(home, contains('onSavedPlaces: _openSavedPlaces'));
-    expect(home, contains('onSaved: _applySavedPlace'));
+  test('Casa, Trabajo e «Ir a este lugar» abren la ruta con ese destino', () {
     expect(home, contains('void _applySavedPlace(Map<String, dynamic> row)'));
-    // La ruta pasa a confirmar (de ahí se cotiza), igual que Casa y Trabajo.
     final start = home.indexOf('void _applySavedPlace');
     final body = home.substring(start, start + 900);
     expect(body, contains('routeConfirmed = false'));
-    expect(body, contains('_fitRoute()'));
-  });
-
-  test('el menú de lugares guardados sigue siendo solo de gestión', () {
+    expect(body, contains('_openRoute()'));
     final connected = File('lib/connected_experience.dart').readAsStringSync();
-    expect(connected, contains('SavedAddressesPage(service: widget.service)'));
-    expect(connected, isNot(contains('selectable: true')));
+    expect(connected, contains('onGo: (place) {'));
+    expect(connected, contains('savedPlaceRoute = place;'));
   });
   menuYQr();
 }
@@ -37,22 +30,18 @@ void main() {
 void menuYQr() {
   test('el menú lateral no repite opciones que ya están en Perfil', () {
     final home = File('lib/video_style_home.dart').readAsStringSync();
-    final menu = home.substring(
-      home.indexOf('void _showPassengerMenu()'),
-      home.indexOf('Cambiar de modo'),
-    );
-    for (final repetida in [
+    // El pasajero ya no tiene menú lateral: todo está en Perfil.
+    expect(home, isNot(contains('void _showPassengerMenu()')));
+    final profile = File('lib/passenger_profile_part.dart').readAsStringSync();
+    for (final opcion in [
       'Lugares guardados',
       'Contactos de confianza',
-      'Mi perfil',
-      'Mis servicios',
-      'Pagos y movimientos',
+      'Cupones y beneficios',
+      'Historial',
+      'Avisos',
     ]) {
-      expect(menu, isNot(contains("Text('$repetida')")), reason: repetida);
+      expect(profile, contains("title: '$opcion'"), reason: opcion);
     }
-    expect(menu, contains('AvisosMenuTile'));
-    // Un solo acceso: avisos, chat y calificaciones viven en el Centro Express.
-    expect(menu, isNot(contains("Text('Avisos')")));
     final driver = home.substring(
       home.indexOf('void _showDriverMenu()'),
       home.indexOf('Cambiar de modo', home.indexOf('void _showDriverMenu()')),

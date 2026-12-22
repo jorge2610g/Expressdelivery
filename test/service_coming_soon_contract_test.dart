@@ -9,9 +9,9 @@ void main() {
     expect(home, contains("'coming_soon': true"));
     // Un servicio «Muy pronto» no cuenta como disponible al pedir el viaje.
     expect(home, contains("service['coming_soon'] != true"));
-    // El grupo se ve tachado solo si no tiene otro servicio activo.
-    expect(home, contains('soonServices'));
-    expect(home, contains('llega muy pronto'));
+    // En el carrusel avisa y no se puede elegir.
+    final card = File('lib/passenger_route_card.dart').readAsStringSync();
+    expect(card, contains('llega muy pronto'));
     // Ya no depende de los interruptores sueltos auto/motocar.
     expect(home, isNot(contains("p.settings['auto_coming_soon_enabled']")));
     expect(home, isNot(contains("p.settings['motocar_coming_soon_enabled']")));

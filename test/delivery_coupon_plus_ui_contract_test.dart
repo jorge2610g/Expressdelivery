@@ -121,7 +121,6 @@ void giftCouponClaimContract() {
     expect(src, contains("'Otros cupones tuyos'"));
     expect(src, contains("actionLabel: 'Quitar'"));
     expect(src, contains("return 'REGALO';"));
-    expect(src, contains("'Tienes \${offered.length} cupones'"));
     final sql = File('supabase/migrations/20261211010000_available_coupons_source.sql')
         .readAsStringSync();
     expect(sql, contains("'source', r.source"));
@@ -145,7 +144,10 @@ void walletBalanceCheckContract() {
   });
 
   test('billetera: debajo del precio dice cuánto se descuenta y cuánto se paga al conductor', () {
-    final home = File('lib/video_style_home.dart').readAsStringSync();
+    final home = File('lib/video_style_home.dart').readAsStringSync() +
+        File('lib/passenger_route_card.dart').readAsStringSync();
+    // El pago mixto sigue a la vista en la tarjeta de la ruta.
+    expect(home, contains("ValueKey('mixed-wallet-toggle')"));
     expect(home, contains('class _WalletPaymentSummary'));
     expect(home, contains("wallet-payment-summary"));
     expect(home, contains("wallet-payment-summary-v2"));

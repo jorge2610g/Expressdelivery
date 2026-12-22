@@ -8,6 +8,7 @@ import 'package:sign_in_with_apple/sign_in_with_apple.dart';
 
 import 'auth_apple_nonce.dart';
 import 'core/auth_redirect.dart';
+import 'design/passenger_palette.dart';
 import 'phone_country_location.dart';
 import 'core/runtime_access.dart';
 import 'core/runtime_channel.dart';
@@ -484,11 +485,64 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
     }
   }
 
+  // La entrada del pasajero usa la paleta única de la maqueta (4.23). El registro
+  // de conductor en la web (driverRegistrationMode) se queda como hoy.
+  bool get _passengerStyle => !widget.driverRegistrationMode;
+
+  // Campos y botones de la maqueta: borde 1 px #D1D5DB, radio 14 en campos y 12 en botones.
+  ThemeData _entryTheme(ThemeData base, bool dark) {
+    final line = dark ? const Color(0xFF3B424E) : PassengerPalette.fieldLine;
+    OutlineInputBorder border(Color c, [double w = 1]) => OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: c, width: w),
+        );
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+    final accent = PassengerPalette.accent(context);
+    return base.copyWith(
+      inputDecorationTheme: base.inputDecorationTheme.copyWith(
+        filled: true,
+        fillColor: PassengerPalette.surface(context),
+        border: border(line),
+        enabledBorder: border(line),
+        focusedBorder: border(accent, 1.5),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: FilledButton.styleFrom(
+          backgroundColor: PassengerPalette.blue,
+          foregroundColor: Colors.white,
+          disabledBackgroundColor:
+              dark ? const Color(0xFF293B5F) : PassengerPalette.line,
+          disabledForegroundColor:
+              dark ? const Color(0xFF9CA3AF) : PassengerPalette.disabledInk,
+          shape: shape,
+          textStyle: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: OutlinedButton.styleFrom(
+          foregroundColor: accent,
+          side: BorderSide(color: line),
+          shape: shape,
+          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: accent,
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+        ),
+      ),
+      dividerTheme: DividerThemeData(color: PassengerPalette.border(context), space: 1),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
-      backgroundColor: dark ? const Color(0xFF0F1115) : const Color(0xFFF5F7FB),
+      backgroundColor: dark
+          ? const Color(0xFF0F1115)
+          : (_passengerStyle ? PassengerPalette.gray : const Color(0xFFF5F7FB)),
       body: SafeArea(
         child: LayoutBuilder(
           builder: (context, constraints) {
@@ -516,7 +570,7 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
       padding: const EdgeInsets.fromLTRB(22, 28, 22, 28),
       child: Column(
         children: [
-          const _CompactBrand(),
+          _CompactBrand(passenger: _passengerStyle),
           const SizedBox(height: 28),
           _authCard(),
         ],
@@ -538,21 +592,30 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
 
   Widget _authCard() {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    final titleColor = dark ? const Color(0xFFF8FAFC) : const Color(0xFF101828);
-    final bodyColor = dark ? const Color(0xFFB9C0CC) : const Color(0xFF667085);
+    final pass = _passengerStyle;
+    final titleColor = pass
+        ? PassengerPalette.text(context)
+        : (dark ? const Color(0xFFF8FAFC) : const Color(0xFF101828));
+    final bodyColor = pass
+        ? PassengerPalette.muted(context)
+        : (dark ? const Color(0xFFB9C0CC) : const Color(0xFF667085));
     final cardColor = dark ? const Color(0xFF17191E) : Colors.white;
-    final borderColor = dark ? const Color(0xFF2B2F36) : const Color(0xFFE4E9F0);
+    final borderColor = pass
+        ? PassengerPalette.border(context)
+        : (dark ? const Color(0xFF2B2F36) : const Color(0xFFE4E9F0));
 
-    return Container(
+    final card = Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(28),
+      padding: EdgeInsets.all(pass ? 24 : 28),
       decoration: BoxDecoration(
         color: cardColor,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: borderColor),
         boxShadow: [
           BoxShadow(
-            color: dark ? const Color(0x66000000) : const Color(0x0A0F172A),
+            color: dark
+                ? const Color(0x66000000)
+                : (pass ? const Color(0x0A111827) : const Color(0x0A0F172A)),
             blurRadius: 16,
             offset: const Offset(0, 4),
           ),
@@ -726,9 +789,11 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
               alignment: Alignment.centerRight,
               child: TextButton(
                 style: TextButton.styleFrom(
-                  foregroundColor: dark
-                      ? const Color(0xFF9CC2FF)
-                      : const Color(0xFF01339E),
+                  foregroundColor: pass
+                      ? PassengerPalette.accent(context)
+                      : (dark
+                          ? const Color(0xFF9CC2FF)
+                          : const Color(0xFF01339E)),
                 ),
                 onPressed: busy ? null : _resetPassword,
                 child: const Text('¿Olvidaste tu contraseña?'),
@@ -769,9 +834,11 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
                   child: Text(
                     'o',
                     style: TextStyle(
-                      color: dark
-                          ? const Color(0xFFAAB2C0)
-                          : const Color(0xFF98A2B3),
+                      color: pass
+                          ? PassengerPalette.disabledInk
+                          : (dark
+                              ? const Color(0xFFAAB2C0)
+                              : const Color(0xFF98A2B3)),
                     ),
                   ),
                 ),
@@ -784,13 +851,17 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
               height: 52,
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: dark
-                      ? const Color(0xFFF1F5F9)
-                      : const Color(0xFF101828),
+                  foregroundColor: pass
+                      ? PassengerPalette.text(context)
+                      : (dark
+                          ? const Color(0xFFF1F5F9)
+                          : const Color(0xFF101828)),
                   side: BorderSide(
                     color: dark
                         ? const Color(0xFF3B424E)
-                        : const Color(0xFFD0D5DD),
+                        : (pass
+                            ? PassengerPalette.fieldLine
+                            : const Color(0xFFD0D5DD)),
                   ),
                 ),
                 onPressed: busy ? null : _signInWithGoogle,
@@ -878,6 +949,9 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
         ],
       ),
     );
+    return pass
+        ? Theme(data: _entryTheme(Theme.of(context), dark), child: card)
+        : card;
   }
 }
 
@@ -1146,19 +1220,23 @@ class _BrandPanel extends StatelessWidget {
 }
 
 class _CompactBrand extends StatelessWidget {
-  const _CompactBrand();
+  final bool passenger;
+  const _CompactBrand({this.passenger = false});
 
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       children: [
-        const _LogoMark(light: false),
+        _LogoMark(light: false, passenger: passenger),
         const SizedBox(height: 10),
         Text(
           'Viajes en una sola app',
           style: TextStyle(
-            color: dark ? const Color(0xFFB9C0CC) : const Color(0xFF667085),
+            color: passenger
+                ? PassengerPalette.muted(context)
+                : (dark ? const Color(0xFFB9C0CC) : const Color(0xFF667085)),
+            fontSize: passenger ? 14 : null,
           ),
         ),
       ],
@@ -1168,7 +1246,8 @@ class _CompactBrand extends StatelessWidget {
 
 class _LogoMark extends StatelessWidget {
   final bool light;
-  const _LogoMark({required this.light});
+  final bool passenger;
+  const _LogoMark({required this.light, this.passenger = false});
 
   @override
   Widget build(BuildContext context) {
@@ -1183,7 +1262,9 @@ class _LogoMark extends StatelessWidget {
           style: TextStyle(
             color: light
                 ? Colors.white
-                : (dark ? const Color(0xFFF8FAFC) : const Color(0xFF101828)),
+                : (passenger
+                    ? PassengerPalette.text(context)
+                    : (dark ? const Color(0xFFF8FAFC) : const Color(0xFF101828))),
             fontSize: 30,
             fontWeight: FontWeight.w900,
           ),

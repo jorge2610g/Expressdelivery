@@ -7,8 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('la lista se muestra mientras haya sugerencias, con o sin foco', () {
     final picker = File('lib/location_picker.dart').readAsStringSync();
-    expect(picker, contains('if (suggestions.isNotEmpty || searching)'));
-    expect(picker, isNot(contains('if (searchFocus.hasFocus &&\n                      (suggestions.isNotEmpty || searching))')));
-    expect(picker, contains('suggestions.isNotEmpty ||\n            searching;'));
+    expect(picker, contains('for (final place in _results)'));
+    expect(picker, isNot(contains('hasFocus && _results')));
   });
 }

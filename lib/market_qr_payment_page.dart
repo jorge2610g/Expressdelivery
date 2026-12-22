@@ -1,3 +1,5 @@
+import 'design/passenger_order_theme.dart';
+import 'design/passenger_palette.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -175,7 +177,8 @@ class _MarketQrPaymentPageState extends State<MarketQrPaymentPage> {
       if (!mounted) return;
       setState(() {
         _loading = false;
-        _error = 'No pudimos generar el QR. Revisa tu conexión e inténtalo de nuevo.';
+        _error =
+            'No pudimos generar el QR. Revisa tu conexión e inténtalo de nuevo.';
       });
     }
   }
@@ -232,7 +235,9 @@ class _MarketQrPaymentPageState extends State<MarketQrPaymentPage> {
       if (!silent) setState(() => _info = 'Todavía no recibimos tu pago.');
     } catch (_) {
       if (mounted && !silent) {
-        setState(() => _info = 'No pudimos consultar el pago. Inténtalo de nuevo.');
+        setState(
+          () => _info = 'No pudimos consultar el pago. Inténtalo de nuevo.',
+        );
       }
     } finally {
       _checking = false;
@@ -309,13 +314,11 @@ class _MarketQrPaymentPageState extends State<MarketQrPaymentPage> {
     final raw = _order['online_checkout_url']?.toString() ?? '';
     const size = 240.0;
     if (_simTest && raw.isNotEmpty) {
-      return QrImageView(
-        data: raw,
-        size: size,
-        backgroundColor: Colors.white,
-      );
+      return QrImageView(data: raw, size: size, backgroundColor: Colors.white);
     }
-    final payload = raw.contains(',') ? raw.substring(raw.indexOf(',') + 1) : raw;
+    final payload = raw.contains(',')
+        ? raw.substring(raw.indexOf(',') + 1)
+        : raw;
     try {
       // Se decodifica una sola vez: el reloj redibuja la pantalla cada segundo y
       // una imagen nueva en cada redibujo hacía parpadear el QR.
@@ -335,7 +338,7 @@ class _MarketQrPaymentPageState extends State<MarketQrPaymentPage> {
           child: Center(
             child: Text(
               'No pudimos mostrar el QR.',
-              style: TextStyle(color: Colors.black87),
+              style: TextStyle(color: PassengerPalette.ink),
             ),
           ),
         ),
@@ -347,7 +350,7 @@ class _MarketQrPaymentPageState extends State<MarketQrPaymentPage> {
         child: Center(
           child: Text(
             'El QR recibido no es válido.',
-            style: TextStyle(color: Colors.black87),
+            style: TextStyle(color: PassengerPalette.ink),
           ),
         ),
       );
@@ -356,133 +359,174 @@ class _MarketQrPaymentPageState extends State<MarketQrPaymentPage> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final expiry = DateTime.tryParse(
       _order['payment_expires_at']?.toString() ?? '',
     );
     return PopScope(
       canPop: true,
-      child: Scaffold(
-        appBar: AppBar(
-          title: const Text(
-            'Paga con QR',
-            style: TextStyle(fontWeight: FontWeight.w900),
-          ),
-        ),
-        body: SafeArea(
-          child: _loading
-              ? const Center(child: CircularProgressIndicator())
-              : _error != null
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.error_outline_rounded, size: 48, color: scheme.error),
-                        const SizedBox(height: 12),
-                        Text(_error!, textAlign: TextAlign.center),
-                        const SizedBox(height: 16),
-                        FilledButton(
-                          style: FilledButton.styleFrom(minimumSize: const Size(160, 48)),
-                          onPressed: _start,
-                          child: const Text('Reintentar'),
+      child: PassengerOrderTheme(
+        child: Builder(
+          builder: (context) => Scaffold(
+            appBar: AppBar(
+              title: const Text(
+                'Paga con QR',
+                style: TextStyle(fontWeight: FontWeight.w900),
+              ),
+            ),
+            body: SafeArea(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : _error != null
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.error_outline_rounded,
+                              size: 48,
+                              color: PassengerPalette.red,
+                            ),
+                            const SizedBox(height: 12),
+                            Text(_error!, textAlign: TextAlign.center),
+                            const SizedBox(height: 16),
+                            FilledButton(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(160, 48),
+                              ),
+                              onPressed: _start,
+                              child: const Text('Reintentar'),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
-                )
-              : ListView(
-                  padding: const EdgeInsets.all(16),
-                  children: [
-                    const MarketQrStepsBar(step: 2),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Tu pedido aún no se envía al local',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: scheme.onSurfaceVariant),
-                    ),
-                    const SizedBox(height: 14),
-                    Center(
-                      child: Container(
-                        color: Colors.white,
-                        padding: const EdgeInsets.all(10),
-                        child: _qr(),
                       ),
-                    ),
-                    if (_realTest) ...[
-                      const SizedBox(height: 12),
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFF4D6),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: const Text(
-                          'Prueba real: este QR cobra 1 Bs con Veripagos.',
+                    )
+                  : ListView(
+                      padding: const EdgeInsets.all(16),
+                      children: [
+                        const MarketQrStepsBar(step: 2),
+                        const SizedBox(height: 8),
+                        Text(
+                          'Tu pedido aún no se envía al local',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: Color(0xFF7A5200),
+                            color: PassengerPalette.muted(context),
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        Center(
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: PassengerPalette.line),
+                            ),
+                            padding: const EdgeInsets.all(10),
+                            child: _qr(),
+                          ),
+                        ),
+                        if (_realTest) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(
+                              color: PassengerPalette.gray,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: const Text(
+                              'Prueba real: este QR cobra 1 Bs con Veripagos.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: PassengerPalette.ink,
+                                fontWeight: FontWeight.w900,
+                                fontSize: 13,
+                              ),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 14),
+                        Text(
+                          _money(
+                            _order['total_amount'],
+                            _order['currency_code'],
+                          ),
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 26,
                             fontWeight: FontWeight.w900,
-                            fontSize: 13,
                           ),
                         ),
-                      ),
-                    ],
-                    const SizedBox(height: 14),
-                    Text(
-                      _money(_order['total_amount'], _order['currency_code']),
-                      textAlign: TextAlign.center,
-                      style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Vence en ${marketQrTimeLeft(expiry, DateTime.now())}',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: scheme.onSurfaceVariant, fontWeight: FontWeight.w700),
-                    ),
-                    const SizedBox(height: 14),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const SizedBox.square(
-                          dimension: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                        const SizedBox(width: 10),
-                        Flexible(
-                          child: Text(
-                            'Esperando tu pago… Lo detectamos solo, no cierres esta pantalla.',
-                            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Vence en ${marketQrTimeLeft(expiry, DateTime.now())}',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: PassengerPalette.muted(context),
+                            fontWeight: FontWeight.w700,
                           ),
+                        ),
+                        const SizedBox(height: 14),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            const SizedBox.square(
+                              dimension: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            const SizedBox(width: 10),
+                            Flexible(
+                              child: Text(
+                                'Esperando tu pago… Lo detectamos solo, no cierres esta pantalla.',
+                                style: TextStyle(
+                                  color: PassengerPalette.muted(context),
+                                  fontSize: 13,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        if (_info != null) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            _info!,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: PassengerPalette.muted(context),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 18),
+                        FilledButton(
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size.fromHeight(50),
+                          ),
+                          onPressed: _busy
+                              ? null
+                              : () => _check(
+                                  action: _simTest ? 'simulate' : 'verify',
+                                ),
+                          child: _busy
+                              ? const SizedBox.square(
+                                  dimension: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text('Ya pagué'),
+                        ),
+                        const SizedBox(height: 8),
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size.fromHeight(50),
+                          ),
+                          onPressed: _busy ? null : _cancel,
+                          child: const Text('Cancelar'),
                         ),
                       ],
                     ),
-                    if (_info != null) ...[
-                      const SizedBox(height: 8),
-                      Text(_info!, textAlign: TextAlign.center, style: TextStyle(color: scheme.onSurfaceVariant)),
-                    ],
-                    const SizedBox(height: 18),
-                    FilledButton(
-                      style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                      onPressed: _busy
-                          ? null
-                          : () => _check(action: _simTest ? 'simulate' : 'verify'),
-                      child: _busy
-                          ? const SizedBox.square(
-                              dimension: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Text('Ya pagué'),
-                    ),
-                    const SizedBox(height: 8),
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                      onPressed: _busy ? null : _cancel,
-                      child: const Text('Cancelar'),
-                    ),
-                  ],
-                ),
+            ),
+          ),
         ),
       ),
     );
@@ -518,8 +562,10 @@ class MarketQrStepsBar extends StatelessWidget {
                     labels[i],
                     style: TextStyle(
                       fontSize: 11,
-                      fontWeight: i + 1 == step ? FontWeight.w900 : FontWeight.w500,
-                      color: scheme.onSurfaceVariant,
+                      fontWeight: i + 1 == step
+                          ? FontWeight.w900
+                          : FontWeight.w500,
+                      color: PassengerPalette.muted(context),
                     ),
                   ),
                 ],
@@ -580,57 +626,70 @@ class _MarketQrPaidPageState extends State<MarketQrPaidPage> {
     final scheme = Theme.of(context).colorScheme;
     return PopScope(
       canPop: false,
-      child: Scaffold(
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              children: [
-                const MarketQrStepsBar(step: 3),
-                const Spacer(),
-                const CircleAvatar(
-                  radius: 44,
-                  backgroundColor: Color(0xFF14804A),
-                  child: Icon(Icons.check_rounded, size: 56, color: Colors.white),
-                ),
-                const SizedBox(height: 20),
-                const Text(
-                  '¡Pago recibido!',
-                  style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  'Tu pedido ya se envió a ${widget.merchantName}. '
-                  'Te avisamos cuando lo empiecen a preparar.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: scheme.onSurfaceVariant),
-                ),
-                const SizedBox(height: 18),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(
-                    color: scheme.surfaceContainerHighest,
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Pagado con QR Veripagos'),
-                      Text(
-                        widget.amountText,
-                        style: const TextStyle(fontWeight: FontWeight.w900),
+      child: PassengerOrderTheme(
+        child: Builder(
+          builder: (context) => Scaffold(
+            body: SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  children: [
+                    const MarketQrStepsBar(step: 3),
+                    const Spacer(),
+                    const CircleAvatar(
+                      radius: 44,
+                      backgroundColor: PassengerPalette.green,
+                      child: Icon(
+                        Icons.check_rounded,
+                        size: 56,
+                        color: Colors.white,
                       ),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 20),
+                    const Text(
+                      '¡Pago recibido!',
+                      style: TextStyle(
+                        fontSize: 26,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Text(
+                      'Tu pedido ya se envió a ${widget.merchantName}. '
+                      'Te avisamos cuando lo empiecen a preparar.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: PassengerPalette.muted(context)),
+                    ),
+                    const SizedBox(height: 18),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: scheme.surfaceContainerHighest,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Pagado con QR Veripagos'),
+                          Text(
+                            widget.amountText,
+                            style: const TextStyle(fontWeight: FontWeight.w900),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Spacer(),
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(50),
+                      ),
+                      onPressed: _open,
+                      child: const Text('Ver mi pedido'),
+                    ),
+                  ],
                 ),
-                const Spacer(),
-                FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                  onPressed: _open,
-                  child: const Text('Ver mi pedido'),
-                ),
-              ],
+              ),
             ),
           ),
         ),
@@ -670,55 +729,70 @@ class MarketQrFailedPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          cancelled ? 'Pago cancelado' : 'El QR venció',
-          style: const TextStyle(fontWeight: FontWeight.w900),
-        ),
-      ),
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            children: [
-              const Spacer(),
-              Icon(
-                cancelled ? Icons.cancel_outlined : Icons.timer_off_outlined,
-                size: 72,
-                color: scheme.error,
+    return PassengerOrderTheme(
+      child: Builder(
+        builder: (context) => Scaffold(
+          appBar: AppBar(
+            title: Text(
+              cancelled ? 'Pago cancelado' : 'El QR venció',
+              style: const TextStyle(fontWeight: FontWeight.w900),
+            ),
+          ),
+          body: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                children: [
+                  const Spacer(),
+                  Icon(
+                    cancelled
+                        ? Icons.cancel_outlined
+                        : Icons.timer_off_outlined,
+                    size: 72,
+                    color: scheme.error,
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    cancelled ? 'Pago cancelado' : 'El QR venció',
+                    style: const TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Text(
+                    marketQrFailedMessage(unverified: unverified),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: PassengerPalette.muted(context)),
+                  ),
+                  const Spacer(),
+                  if (fromCheckout) ...[
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(50),
+                      ),
+                      onPressed: () => _backToCheckout(context),
+                      child: const Text('Volver a intentar'),
+                    ),
+                    const SizedBox(height: 8),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(50),
+                      ),
+                      onPressed: () => _backToCheckout(context),
+                      child: const Text('Cambiar forma de pago'),
+                    ),
+                  ] else
+                    FilledButton(
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(50),
+                      ),
+                      onPressed: () => _backToMarket(context),
+                      child: const Text('Volver al Market'),
+                    ),
+                ],
               ),
-              const SizedBox(height: 18),
-              Text(
-                cancelled ? 'Pago cancelado' : 'El QR venció',
-                style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900),
-              ),
-              const SizedBox(height: 10),
-              Text(
-                marketQrFailedMessage(unverified: unverified),
-                textAlign: TextAlign.center,
-                style: TextStyle(color: scheme.onSurfaceVariant),
-              ),
-              const Spacer(),
-              if (fromCheckout) ...[
-                FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                  onPressed: () => _backToCheckout(context),
-                  child: const Text('Volver a intentar'),
-                ),
-                const SizedBox(height: 8),
-                OutlinedButton(
-                  style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                  onPressed: () => _backToCheckout(context),
-                  child: const Text('Cambiar forma de pago'),
-                ),
-              ] else
-                FilledButton(
-                  style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(50)),
-                  onPressed: () => _backToMarket(context),
-                  child: const Text('Volver al Market'),
-                ),
-            ],
+            ),
           ),
         ),
       ),

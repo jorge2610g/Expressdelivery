@@ -2,19 +2,15 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Al elegir una sugerencia, el campo de búsqueda debe quedar vacío para que la
-/// siguiente búsqueda no se mezcle con la dirección anterior.
+/// Al elegir una sugerencia se cierra la hoja (o pasa al otro campo con la
+/// búsqueda en blanco): la siguiente búsqueda no se mezcla con la anterior.
 void main() {
-  test('elegir una sugerencia limpia el campo de búsqueda', () {
+  test('elegir una sugerencia limpia la búsqueda', () {
     final picker = File('lib/location_picker.dart').readAsStringSync();
-    final start = picker.indexOf('void _selectSuggestion(_PlaceSuggestion place) {');
+    final start = picker.indexOf('void _finishOrContinue() {');
     expect(start, greaterThan(0));
-    final end = picker.indexOf('mapController.move(point, 17);', start);
-    expect(end, greaterThan(start));
-
-    final body = picker.substring(start, end);
-    expect(body, contains('searchController.clear();'));
-    expect(body, isNot(contains('searchController.text = place.label')));
-    expect(body, contains('labelController.text = place.label;'));
+    final body = picker.substring(start, picker.indexOf('void _close(', start));
+    expect(body, contains('_resetResults();'));
+    expect(body, contains('_fillTexts();'));
   });
 }

@@ -60,12 +60,12 @@ void main() {
       expect(s.initial, 'ride');
     });
 
-    test('inicial sigue el orden Viajes, Restaurante, Envíos, Supermercado', () {
+    test('inicial sigue el orden Viajes, Envíos, Restaurante, Súper', () {
       expect(
         passengerServiceBarState(
           [_m('ride', soon: true), _m('delivery'), _m('market', soon: false)],
         ).initial,
-        'restaurants',
+        'delivery',
       );
       expect(passengerServiceBarState([_m('delivery')]).initial, 'delivery');
       expect(passengerServiceBarState([]).initial, isNull);
@@ -92,11 +92,11 @@ void main() {
       final s = passengerServiceBarState(
         [_m('ride'), _m('delivery'), _m('market')],
       );
-      expect(s.visible, ['ride', 'restaurants', 'delivery', 'markets']);
+      expect(s.visible, ['ride', 'delivery', 'restaurants', 'markets']);
     });
 
     test('passengerServiceBarOrderOf normaliza el orden', () {
-      const normal = ['ride', 'restaurants', 'delivery', 'markets'];
+      const normal = ['ride', 'delivery', 'restaurants', 'markets'];
       expect(passengerServiceBarOrderOf(null), normal);
       expect(passengerServiceBarOrderOf({'landing': {}}), normal);
       expect(passengerServiceBarOrderOf({'landing': {'service_bar_order': 'x'}}),
@@ -123,68 +123,20 @@ void main() {
     });
   });
 
-  group('PassengerServiceBar', () {
-    Future<List<String>> pump(
-      WidgetTester tester, {
-      Set<String> soon = const {'markets'},
-    }) async {
-      final selected = <String>[];
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          bottomNavigationBar: PassengerServiceBar(
-            selectedKey: 'ride',
-            soon: soon,
-            onSelect: selected.add,
-          ),
-        ),
-      ));
-      return selected;
-    }
-
-    testWidgets('solo dibuja las claves visibles, en orden', (t) async {
+  group('PassengerTabBar', () {
+    testWidgets('muestra las cuatro secciones y avisa cuál se toca', (t) async {
+      final selected = <int>[];
       await t.pumpWidget(MaterialApp(
         home: Scaffold(
-          bottomNavigationBar: PassengerServiceBar(
-            selectedKey: 'delivery',
-            keys: const ['delivery', 'ride'],
-            onSelect: (_) {},
-          ),
+          bottomNavigationBar:
+              PassengerTabBar(selected: 0, onSelect: selected.add),
         ),
       ));
-      expect(find.text('Envíos'), findsOneWidget);
-      expect(find.text('Viajes'), findsOneWidget);
-      expect(find.text('Restaurante'), findsNothing);
-      expect(find.text('Supermercado'), findsNothing);
-      expect(find.text('Muy pronto'), findsNothing);
-      expect(t.getTopLeft(find.text('Envíos')).dx,
-          lessThan(t.getTopLeft(find.text('Viajes')).dx));
-    });
-
-    testWidgets('muestra las 4 etiquetas, tachado y Muy pronto', (t) async {
-      await pump(t);
-      for (final l in ['Viajes', 'Restaurante', 'Envíos', 'Supermercado']) {
+      for (final l in ['Inicio', 'Billetera', 'Historial', 'Perfil']) {
         expect(find.text(l), findsOneWidget);
       }
-      expect(find.text('Muy pronto'), findsOneWidget);
-      final soonLabel = t.widget<Text>(find.text('Supermercado'));
-      expect(soonLabel.style?.decoration, TextDecoration.lineThrough);
-      final active = t.widget<Text>(find.text('Viajes'));
-      expect(active.style?.decoration, TextDecoration.none);
-    });
-
-    testWidgets('tocar uno en Muy pronto avisa y no selecciona', (t) async {
-      final selected = await pump(t);
-      await t.tap(find.byKey(const ValueKey('passenger-service-markets')));
-      await t.pump();
-      expect(find.text('Supermercado llega muy pronto.'), findsOneWidget);
-      expect(selected, isEmpty);
-    });
-
-    testWidgets('tocar uno activo llama a onSelect', (t) async {
-      final selected = await pump(t);
-      await t.tap(find.byKey(const ValueKey('passenger-service-restaurants')));
-      await t.pump();
-      expect(selected, ['restaurants']);
+      await t.tap(find.text('Historial'));
+      expect(selected, [2]);
     });
   });
 
@@ -243,14 +195,11 @@ void main() {
   });
 }
 
-// El botón de cuenta abre Perfil directo (sin hoja «Mi cuenta»).
 void passengerAccountButtonContract() {
-  test('el botón de cuenta abre Perfil directamente', () {
+  test('Perfil es una sección de la barra (sin hoja «Mi cuenta»)', () {
     final src = File('lib/connected_experience.dart').readAsStringSync();
     expect(src, isNot(contains('_openAccountSheet')));
     expect(src, isNot(contains("'Mi cuenta'")));
-    expect(src, contains('PassengerAccountButton(onPressed: _openProfile)'));
-    final hub = File('lib/express_account_pages.dart').readAsStringSync();
-    expect(hub, contains('Mis pedidos de comida y súper'));
+    expect(src, contains('PassengerTabBar('));
   });
 }

@@ -19,12 +19,11 @@ void main() {
     );
   });
 
-  test('entrar directo a Delivery oculta la barra inferior general', () {
+  test('Restaurante y Súper conservan la barra inferior', () {
     final start = shell.indexOf("if (module == 'market') {");
     expect(start, greaterThan(0));
-    final block = shell.substring(start, start + 900);
-    expect(block, contains('passengerFlowActive = true'));
-    expect(block, contains('addPostFrameCallback'));
+    expect(shell.substring(start, start + 200),
+        contains('passengerFlowActive = false'));
   });
 
   test('inicio y navegación de Delivery siguen la maqueta aprobada', () {
@@ -49,7 +48,7 @@ void main() {
     final shell = File('lib/connected_experience.dart').readAsStringSync();
     expect(page, contains("tooltip: 'Volver al inicio'"));
     expect(page, contains('widget.onOpenServices == null'));
-    expect(shell, contains('passengerLandingModuleCount <= 1'));
+    expect(shell, contains('onOpenServices: _hasMapService ? _closeMarketService : null'));
   });
 
   test('portal de restaurantes: el entorno lo resuelve la cuenta, no el canal por defecto', () {

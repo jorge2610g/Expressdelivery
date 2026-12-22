@@ -7,9 +7,9 @@ import 'package:flutter/material.dart';
 import 'driver_payment_qr.dart';
 import 'trip_qr_image_saver.dart';
 
-const _qrBlue = Color(0xFF2E6BFF);
-const _qrInk = Color(0xFF101828);
-const _qrMuted = Color(0xFF667085);
+const _qrBlue = Color(0xFF0B57D0);
+const _qrInk = Color(0xFF111827);
+const _qrMuted = Color(0xFF4B5563);
 
 /// Extensión y tipo del archivo según sus primeros bytes.
 ({String ext, String mime}) tripQrFileType(Uint8List bytes) {
@@ -199,7 +199,7 @@ class _TripPaymentQrScreenState extends State<TripPaymentQrScreen> {
     decoration: BoxDecoration(
       color: Colors.white,
       borderRadius: BorderRadius.circular(18),
-      border: Border.all(color: const Color(0xFFD0D5DD), width: 1.5),
+      border: Border.all(color: const Color(0xFFD1D5DB), width: 1.5),
     ),
     child: Image.memory(widget.bytes, fit: BoxFit.contain),
   );
@@ -216,9 +216,10 @@ class _TripPaymentQrScreenState extends State<TripPaymentQrScreen> {
           ? FilledButton.icon(
               onPressed: onTap,
               icon: Icon(icon, size: 20),
-              label: Text(label),
+              label: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
               style: FilledButton.styleFrom(
                 backgroundColor: _qrBlue,
+                foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
@@ -231,9 +232,12 @@ class _TripPaymentQrScreenState extends State<TripPaymentQrScreen> {
           : OutlinedButton.icon(
               onPressed: onTap,
               icon: Icon(icon, size: 20, color: _qrInk),
-              label: Text(label, style: const TextStyle(color: _qrInk)),
+              label: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(label, style: const TextStyle(color: _qrInk)),
+              ),
               style: OutlinedButton.styleFrom(
-                side: const BorderSide(color: Color(0xFFD0D5DD)),
+                side: const BorderSide(color: Color(0xFFD1D5DB)),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
@@ -266,7 +270,9 @@ class _TripPaymentQrScreenState extends State<TripPaymentQrScreen> {
                   IconButton(
                     tooltip: 'Cerrar',
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded, size: 28),
+                    constraints:
+                        const BoxConstraints(minWidth: 48, minHeight: 48),
+                    icon: const Icon(Icons.close_rounded, size: 28, color: _qrInk),
                   ),
                   const SizedBox(width: 4),
                   const Text(
@@ -321,7 +327,7 @@ class _TripPaymentQrScreenState extends State<TripPaymentQrScreen> {
                         child: _qr(
                           _enlarged
                               ? width - 32
-                              : (width - 70).clamp(200.0, 340.0),
+                              : 220,
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -343,7 +349,7 @@ class _TripPaymentQrScreenState extends State<TripPaymentQrScreen> {
                             vertical: 9,
                           ),
                           decoration: BoxDecoration(
-                            color: _qrBlue.withValues(alpha: .09),
+                            color: const Color(0xFFE6EEFC),
                             borderRadius: BorderRadius.circular(99),
                           ),
                           child: Text(

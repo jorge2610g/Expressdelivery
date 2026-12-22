@@ -17,7 +17,6 @@ import 'package:geolocator/geolocator.dart' show Position;
 import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'core/local_cache.dart';
 import 'core/runtime_channel.dart';
 import 'cancellation_debt_messages.dart';
 import 'core/supabase_client.dart';
@@ -38,12 +37,11 @@ import 'location_permission_disclosure.dart';
 import 'driver_background_location.dart';
 import 'map_provider.dart';
 import 'money_format.dart';
-import 'passenger_landing_decision.dart';
 import 'passenger_service_bar.dart';
+import 'passenger_support_pages.dart';
 import 'passenger_landing_artwork.dart';
 import 'passenger_ads.dart';
 import 'content_sized_collections.dart';
-import 'package:url_launcher/url_launcher.dart';
 import 'phone_utils.dart';
 import 'phone_country_location.dart';
 import 'edit_profile_dialog.dart';
@@ -499,8 +497,10 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
           segments.length > 1 && segments.first == 'avisos' ? segments.last : null;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) =>
-              ExpressCenterPage(service: service, openAvisoId: announcementId),
+          builder: (_) => mode == 'driver'
+              ? ExpressCenterPage(service: service, openAvisoId: announcementId)
+              : PassengerAvisosPage(
+                  service: service, openAvisoId: announcementId),
         ),
       );
       return;
@@ -997,7 +997,6 @@ class _CustomerShellState extends State<_CustomerShell> {
   int revision = 0;
   int passengerHomeEpoch = 0;
   bool passengerFlowActive = false;
-  int passengerLandingModuleCount = 0;
   bool passengerTripNavigationLocked = false;
   String? _selectedHomeModule;
   String? get selectedHomeModule => _selectedHomeModule;
@@ -1007,9 +1006,11 @@ class _CustomerShellState extends State<_CustomerShell> {
   }
 
   String? restoreMarketOrderId;
-  String? _directEntryAdShownFor;
   bool quickDestinationOnEntry = false;
   Map<String, dynamic>? repeatTripRoute;
+
+  /// Lugar guardado elegido con «Ir a este lugar».
+  Map<String, dynamic>? savedPlaceRoute;
   double? passengerLandingLatitude;
   double? passengerLandingLongitude;
   String? passengerLandingLabel;
@@ -1018,15 +1019,12 @@ class _CustomerShellState extends State<_CustomerShell> {
   Map<String, dynamic>? passengerLandingZone;
   late Future<Map<String, dynamic>> passengerLandingFuture;
 
-  // Barra de servicios (interruptor por alcance `passenger_service_bar_enabled`).
-  // null = todavía no se sabe: todo se comporta como siempre.
-  bool? serviceBarOn;
-
-  /// Barra en uso con un solo servicio activo: accesos Inicio/Historial/
-  /// Billetera/Perfil en lugar de la barra de servicios.
-  bool barSingleService = false;
   String marketCategoryKey = 'restaurants';
-  String? serviceBarInitial;
+
+  /// Servicios activos de la zona, en el orden del panel.
+  List<String> homeServices = const ['ride'];
+  bool get _hasMapService =>
+      homeServices.contains('ride') || homeServices.contains('delivery');
 
   @override
   void dispose() {
@@ -1042,25 +1040,6 @@ class _CustomerShellState extends State<_CustomerShell> {
   @override
   void initState() {
     super.initState();
-    // Si la configuración ya está en memoria se decide de inmediato, sin
-    // mostrar un instante la portada clásica. Apagado = nada cambia.
-    final cachedConfig = LocalJsonCache.peek('runtime_config_v1')?.value;
-    if (cachedConfig is Map && cachedConfig['settings'] is Map) {
-      serviceBarOn =
-          (cachedConfig['settings'] as Map)['passenger_service_bar_enabled'] ==
-              true;
-    }
-    // Último valor resuelto (sobrevive entre sesiones): evita pintar un
-    // instante el inicio clásico mientras llega la configuración.
-    if (serviceBarOn == null) {
-      final last = LocalJsonCache.peek(_serviceBarLastKey)?.value;
-      if (last is bool) serviceBarOn = last;
-    }
-    final restored = serviceBarOn == null
-        ? _restoreServiceBarLast()
-        : Future<void>.value();
-    unawaited(_loadServiceBarSwitch(restored));
-
     passengerLandingLatitude = widget.initialPassengerLatitude;
     passengerLandingLongitude = widget.initialPassengerLongitude;
     passengerLandingLabel = widget.initialPassengerLanding?['location_label']
@@ -1090,50 +1069,10 @@ class _CustomerShellState extends State<_CustomerShell> {
           );
   }
 
-  static const String _serviceBarLastKey = 'passenger_service_bar_last_v1';
-
-  Future<void> _restoreServiceBarLast() async {
-    try {
-      final cached = await LocalJsonCache.read(_serviceBarLastKey);
-      final value = cached?.value;
-      if (mounted && serviceBarOn == null && value is bool) {
-        setState(() => serviceBarOn = value);
-      }
-    } catch (_) {}
-  }
-
-  Future<void> _loadServiceBarSwitch(Future<void> restored) async {
-    var on = false;
-    var resolved = true;
-    try {
-      final config = await widget.service
-          .runtimeConfig()
-          .timeout(const Duration(seconds: 6));
-      final settings = config['settings'];
-      on = settings is Map &&
-          settings['passenger_service_bar_enabled'] == true;
-    } catch (_) {
-      resolved = false;
-      // Primero termina de leer el valor guardado: sin red y con barra
-      // encendida no se debe caer al inicio clásico.
-      await restored;
-      on = serviceBarOn ?? false;
-    }
-    if (resolved) {
-      unawaited(LocalJsonCache.write(_serviceBarLastKey, on).catchError((_) {}));
-    }
-    if (!mounted || serviceBarOn == on) return;
-    setState(() => serviceBarOn = on);
-  }
-
-  /// Módulos del aterrizaje si la barra de servicios se puede usar (zona con
-  /// cobertura y al menos un servicio que no esté en «Muy pronto»); si no,
-  /// null y se muestra lo de siempre.
-  List<Map<String, dynamic>>? _barModulesOf(
-    Map<String, dynamic>? data,
-    String? zoneKey,
-  ) {
-    if (serviceBarOn != true || data == null) return null;
+  /// Módulos del aterrizaje si la zona tiene cobertura y al menos un servicio
+  /// que no esté en «Muy pronto»; si no, null.
+  List<Map<String, dynamic>>? _barModulesOf(Map<String, dynamic>? data) {
+    if (data == null) return null;
     if (data['country_change_declined'] == true ||
         data['location_unavailable'] == true ||
         data['inside_coverage'] != true) {
@@ -1156,54 +1095,56 @@ class _CustomerShellState extends State<_CustomerShell> {
     return state.initial == null ? null : modules;
   }
 
-  String _currentServiceKey() {
-    switch (selectedHomeModule) {
-      case 'market':
-        return marketCategoryKey;
-      case 'delivery':
-      case 'delivery_tracking':
-        return 'delivery';
-      case 'ride':
-        return 'ride';
-      default:
-        return serviceBarInitial ?? 'ride';
-    }
-  }
-
-  void _selectServiceBarKey(String key, String? zoneId, Set<String> soon) {
+  /// Restaurante o Súper desde el inicio.
+  void _openMarketService(String key) {
     if (passengerTripNavigationLocked) return;
-    if (key == _currentServiceKey()) {
-      if (index != 0) setState(() => index = 0);
-      return;
-    }
-    final adTarget = passengerServiceBarModule(key);
     setState(() {
       index = 0;
       quickDestinationOnEntry = false;
-      passengerFlowActive = false;
-      selectedHomeModule = adTarget;
-      if (adTarget == 'market') marketCategoryKey = key;
+      marketCategoryKey = key;
+      selectedHomeModule = 'market';
     });
-    if (_barAdShown.add(key)) _showServiceEntryAd(adTarget, zoneId);
+    if (_barAdShown.add(key)) {
+      _showServiceEntryAd('market', passengerLandingZone?['id']?.toString());
+    }
   }
 
-  /// El botón de cuenta abre directamente la pantalla Perfil.
-  void _openProfile() {
-    if (passengerTripNavigationLocked) return;
-    setState(() => index = 3);
+  void _closeMarketService() {
+    if (!mounted) return;
+    setState(() {
+      index = 0;
+      selectedHomeModule = null;
+      passengerFlowActive = false;
+    });
   }
 
-  void _openMyMarketOrders() {
-    if (!mounted || passengerTripNavigationLocked) return;
-    Navigator.push(
+  void _openPage(Widget page) => unawaited(Navigator.push<void>(
+        context,
+        MaterialPageRoute<void>(builder: (_) => page),
+      ));
+
+  /// Lugares guardados. «Ir a este lugar» abre «Tu ruta y pedir» con ese
+  /// destino; al volver, el inicio muestra Casa y Trabajo al día.
+  Future<void> _openSavedPlaces() async {
+    await Navigator.push<void>(
       context,
-      MaterialPageRoute(
-        builder: (_) => MyMarketOrdersPage(
+      MaterialPageRoute<void>(
+        builder: (pageContext) => SavedAddressesPage(
           service: widget.service,
-          countryCode: passengerLandingZone?['country_code']?.toString(),
+          onGo: (place) {
+            Navigator.pop(pageContext);
+            if (!mounted || passengerTripNavigationLocked) return;
+            setState(() {
+              savedPlaceRoute = place;
+              passengerHomeEpoch++;
+              selectedHomeModule = null;
+              index = 0;
+            });
+          },
         ),
       ),
     );
+    if (mounted && savedPlaceRoute == null) refreshAll();
   }
 
   /// Si el cliente estaba viendo el seguimiento de un pedido de restaurante,
@@ -1547,63 +1488,38 @@ class _CustomerShellState extends State<_CustomerShell> {
     // Taxi and Envíos enter the *same* PassengerMapHome.
     // The selected modality only changes the inline fields/labels.
     if (module == 'market') {
-      // Si se entra directo al servicio (sin pasar por el selector), la barra
-      // inferior general ya se dibujó en este mismo cuadro. Se reconstruye
-      // para ocultarla y que no se vean dos barras a la vez.
-      final needsRebuild = !passengerFlowActive;
-      passengerFlowActive = true;
-      if (needsRebuild) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) setState(() {});
-        });
-      }
+      passengerFlowActive = false;
       final restoreId = restoreMarketOrderId;
       restoreMarketOrderId = null;
-      final inBar = serviceBarOn == true;
       final marketPage = ExpressDeliveryV2Page(
-        key: inBar ? ValueKey('market-$marketCategoryKey') : null,
+        key: ValueKey('market-$marketCategoryKey'),
         service: widget.service,
+        bell: PassengerBellButton(service: widget.service),
         restoreOrderId: restoreId,
-        initialCategoryKey: inBar ? marketCategoryKey : null,
-        embeddedInServiceBar: inBar,
-        sharedCart: inBar ? _marketCart : null,
-        trailingAction: inBar && !barSingleService && !passengerTripNavigationLocked
-            ? PassengerAccountButton(onPressed: _openProfile)
-            : null,
+        initialCategoryKey: marketCategoryKey,
+        embeddedInServiceBar: true,
+        sharedCart: _marketCart,
         latitude: passengerLandingLatitude,
         longitude: passengerLandingLongitude,
-        onOpenRide: () {
-          if (!mounted) return;
-          setState(() {
-            index = 0;
-            selectedHomeModule = 'ride';
-            passengerFlowActive = false;
-          });
-        },
+        onOpenRide: _closeMarketService,
         onOpenDriver: widget.onSwitchMode,
-        // Si Delivery es el único servicio, no hay a dónde volver: sin botón.
-        onOpenServices: serviceBarOn == true || passengerLandingModuleCount <= 1
-            ? null
-            : () {
-                if (!mounted) return;
-                setState(() {
-                  index = 0;
-                  selectedHomeModule = null;
-                  passengerFlowActive = false;
-                });
-              },
+        // Sin Viajes ni Envíos en la zona no hay inicio al que volver.
+        onOpenServices: _hasMapService ? _closeMarketService : null,
       );
-      if (!inBar) return marketPage;
-      // Con la barra, el mapa del inicio queda montado (fuera de pantalla)
-      // mientras se ve Restaurante/Supermercado: al volver está al instante.
+      // El mapa del inicio queda montado (fuera de pantalla) mientras se ve
+      // Restaurante o Súper: al volver está al instante.
       return IndexedStack(
         index: 1,
-        children: [_passengerMapHome(_lastMapModule), marketPage],
+        children: [
+          _hasMapService
+              ? _passengerMapHome(_lastMapModule)
+              : const SizedBox.shrink(),
+          marketPage,
+        ],
       );
     }
 
     final mapHome = _passengerMapHome(module);
-    if (serviceBarOn != true) return mapHome;
     return IndexedStack(
       index: 0,
       children: [mapHome, const SizedBox.shrink()],
@@ -1617,11 +1533,14 @@ class _CustomerShellState extends State<_CustomerShell> {
   Widget _passengerMapHome(String module) {
     final replayTrip = repeatTripRoute;
     repeatTripRoute = null;
+    final place = savedPlaceRoute;
+    savedPlaceRoute = null;
     return PassengerMapHome(
       // Sin el módulo en la llave: cambiar entre Viajes y Envíos conserva el
       // mapa (el modo se cambia en PassengerMapHome.didUpdateWidget).
       key: ValueKey('passenger-home-$passengerHomeEpoch'),
       service: widget.service,
+      bell: PassengerBellButton(service: widget.service),
       initialState:
           passengerHomeEpoch == 0 ? widget.initialPassengerState : null,
       initialZone: passengerLandingZone,
@@ -1636,22 +1555,16 @@ class _CustomerShellState extends State<_CustomerShell> {
           : replayTrip['pickup_address']?.toString(),
       initialPickupIsManual: replayTrip != null || passengerLandingIsManual,
       initialFromTripReplay: replayTrip != null,
-      initialDestinationLatitude: replayTrip == null
-          ? null
-          : _asDouble(replayTrip['destination_latitude']),
-      initialDestinationLongitude: replayTrip == null
-          ? null
-          : _asDouble(replayTrip['destination_longitude']),
-      initialDestinationLabel: replayTrip == null
-          ? null
-          : replayTrip['destination_address']?.toString(),
+      initialDestinationLatitude: _asDouble(
+          replayTrip?['destination_latitude'] ?? place?['latitude']),
+      initialDestinationLongitude: _asDouble(
+          replayTrip?['destination_longitude'] ?? place?['longitude']),
+      initialDestinationLabel:
+          (replayTrip?['destination_address'] ?? place?['address'])
+              ?.toString(),
       initialServiceType: module == 'delivery' ? 'delivery' : 'ride',
-      topRightAction: serviceBarOn == true &&
-              !barSingleService &&
-              !passengerTripNavigationLocked &&
-              !passengerFlowActive
-          ? PassengerAccountButton(onPressed: _openProfile)
-          : null,
+      homeServices: homeServices,
+      onOpenMarketService: _openMarketService,
       openDestinationPickerOnStart: quickDestinationOnEntry,
       onDestinationPickerOpened: () {
         if (mounted && quickDestinationOnEntry) {
@@ -1666,7 +1579,7 @@ class _CustomerShellState extends State<_CustomerShell> {
         setState(() {
           index = 0;
           selectedHomeModule = 'market';
-          passengerFlowActive = true;
+          passengerFlowActive = false;
         });
       },
       onHistory: () {
@@ -1708,18 +1621,8 @@ class _CustomerShellState extends State<_CustomerShell> {
           }
         });
       },
-      onSavedPlaces: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => SavedAddressesPage(service: widget.service),
-        ),
-      ),
-      onSafety: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => _SafetyPage(service: widget.service),
-        ),
-      ),
+      onSavedPlaces: _openSavedPlaces,
+      onSafety: () => _openPage(PassengerContactsPage(service: widget.service)),
     );
   }
 
@@ -1751,26 +1654,19 @@ class _CustomerShellState extends State<_CustomerShell> {
     return FutureBuilder<Map<String, dynamic>>(
       future: passengerLandingFuture,
       builder: (context, snapshot) {
+        final active = _barModulesOf(snapshot.data);
+        if (active != null) {
+          homeServices = passengerServiceBarState(
+            active,
+            marketModules: passengerMarketModulesOf(snapshot.data),
+            order: passengerServiceBarOrderOf(snapshot.data),
+          ).visible;
+        }
         final selected = selectedHomeModule;
         if (selected != null) return _passengerModulePage(selected);
-        // Con la barra encendida (o aún sin saberlo) no se pinta la portada
-        // clásica ni su esqueleto: fondo neutro hasta resolver.
-        if (serviceBarOn != false &&
-            ((snapshot.connectionState == ConnectionState.waiting &&
-                    !snapshot.hasData) ||
-                (serviceBarOn == null && snapshot.hasData))) {
-          return const _PassengerNeutralLoading();
-        }
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
-          // Do not briefly open the Trips map while the landing decision is
-          // still loading. The first authenticated frame should already look
-          // like Home; actual service cards appear when the zone is resolved.
-          return _PassengerLandingLoadingPage(
-            zoneName: _usablePassengerLocationLabel(passengerLandingLabel)
-                ? passengerLandingLabel!
-                : 'Detectando ubicación',
-          );
+          return const _PassengerNeutralLoading();
         }
 
         final data = snapshot.data ?? const <String, dynamic>{};
@@ -1851,23 +1747,7 @@ class _CustomerShellState extends State<_CustomerShell> {
         final landing = data['landing'] is Map
             ? Map<String, dynamic>.from(data['landing'] as Map)
             : const <String, dynamic>{};
-        final modules = landing['modules'] is List
-            ? (landing['modules'] as List)
-                .whereType<Map>()
-                .map((row) => Map<String, dynamic>.from(row))
-                .toList()
-            : <Map<String, dynamic>>[];
-
-        final mode = landing['mode']?.toString() ?? 'direct';
-        final defaultModule =
-            landing['default_module']?.toString() ?? 'ride';
-        final choice = passengerLandingDecision(
-          mode: mode,
-          availableServiceCount: modules.length,
-        );
-        passengerLandingModuleCount = modules.length;
-        // Disabled services must never be entered through a stale default.
-        if (choice == PassengerLandingDecision.unavailable) {
+        if (_barModulesOf(data) == null) {
           passengerFlowActive = false;
           const message = 'No hay servicios activos para tu ubicación.';
           final showNotice = (String module) =>
@@ -1890,78 +1770,19 @@ class _CustomerShellState extends State<_CustomerShell> {
           );
         }
 
-        // Con la barra de servicios no hay portada de selección: se entra al
-        // primer servicio activo y la barra hace de selector.
-        final barZoneKey = zone['id']?.toString();
-        final barModules = _barModulesOf(data, barZoneKey);
-        if (barModules != null) {
-          final barState = passengerServiceBarState(
-            barModules,
-            marketModules: passengerMarketModulesOf(data),
-            order: passengerServiceBarOrderOf(data),
-          );
-          final initialKey = barState.initial!;
-          barSingleService = barState.visible.length == 1;
-          serviceBarInitial = initialKey;
-          final target = passengerServiceBarModule(initialKey);
-          if (target != 'market') _lastMapModule = target;
-          if (target == 'market') marketCategoryKey = initialKey;
-          if (_directEntryAdShownFor != target) {
-            _directEntryAdShownFor = target;
-            if (_barAdShown.add(initialKey)) {
-              _showServiceEntryAd(target, barZoneKey);
-            }
+        final zoneKey = zone['id']?.toString();
+        if (!_hasMapService) {
+          // Zona solo con Restaurante o Súper: se entra directo a su portada.
+          final key = homeServices.first;
+          if (!homeServices.contains(marketCategoryKey)) {
+            marketCategoryKey = key;
           }
-          return _passengerModulePage(target);
+          if (_barAdShown.add(key)) _showServiceEntryAd('market', zoneKey);
+          return _passengerModulePage('market');
         }
-
-        if (choice == PassengerLandingDecision.directService) {
-          var target = defaultModule;
-          if (!modules.any(
-            (row) => row['module_key']?.toString() == target,
-          )) {
-            target = modules.first['module_key']?.toString() ?? 'ride';
-          }
-          // Con un solo servicio no hay lanzador: el banner de pantalla completa
-          // sale una vez al entrar a ese servicio.
-          if (_directEntryAdShownFor != target) {
-            _directEntryAdShownFor = target;
-            _showServiceEntryAd(target, zone['id']?.toString());
-          }
-          return _passengerModulePage(target);
-        }
-
-        passengerFlowActive = false;
-        return _PassengerLandingPage(
-          service: widget.service,
-          zoneId: zone['id']?.toString(),
-          zoneName: data['location_label']?.toString() ??
-              zone['name']?.toString() ??
-              zone['city']?.toString() ??
-              'Express',
-          title: landing['title']?.toString() ?? '¿Qué necesitas hoy?',
-          subtitle: landing['subtitle']?.toString() ??
-              'Elige un servicio de Express',
-          modules: modules,
-          onRefresh: _reloadPassengerLanding,
-          onChooseLocation: _choosePassengerLocationManually,
-          onSelect: (module) {
-            setState(() {
-              quickDestinationOnEntry = false;
-              passengerFlowActive = false;
-              selectedHomeModule = module;
-            });
-            _showServiceEntryAd(module, zone['id']?.toString());
-          },
-          onQuickDestination: (module) {
-            setState(() {
-              quickDestinationOnEntry = true;
-              passengerFlowActive = false;
-              selectedHomeModule = module;
-            });
-            _showServiceEntryAd(module, zone['id']?.toString());
-          },
-        );
+        final target = homeServices.contains('ride') ? 'ride' : 'delivery';
+        if (_barAdShown.add(target)) _showServiceEntryAd(target, zoneKey);
+        return _passengerModulePage(target);
       },
     );
   }
@@ -1985,6 +1806,7 @@ class _CustomerShellState extends State<_CustomerShell> {
         service: widget.service,
         driver: false,
         initialFilter: historyInitialFilter,
+        activeServices: homeServices.toSet(),
         onStartTripFromHistory: _startTripFromHistory,
       ),
       ExpressWalletPage(
@@ -1996,162 +1818,72 @@ class _CustomerShellState extends State<_CustomerShell> {
         driver: false,
         onSwitchMode: widget.onSwitchMode,
         onExit: widget.onExit,
-        onSavedAddresses: () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => SavedAddressesPage(service: widget.service),
-          ),
-        ),
-        onSafety: () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => _SafetyPage(service: widget.service),
-          ),
-        ),
+        onSavedAddresses: _openSavedPlaces,
+        onSafety: () =>
+            _openPage(PassengerContactsPage(service: widget.service)),
+        onAvisos: () => _openPage(PassengerAvisosPage(service: widget.service)),
+        onRatings: () =>
+            _openPage(PassengerRatingsPage(service: widget.service)),
+        onSupport: () =>
+            _openPage(PassengerSupportPage(service: widget.service)),
+        onPrivacy: () =>
+            _openPage(PassengerPrivacyPage(service: widget.service)),
         onStartTripFromHistory: _startTripFromHistory,
-        onMyMarketOrders: _openMyMarketOrders,
       ),
     ];
 
-    return FutureBuilder<Map<String, dynamic>>(
-      future: passengerLandingFuture,
-      builder: (context, landingSnapshot) {
-        final landingData = landingSnapshot.data;
-        final zoneKey = (landingData?['zone'] is Map
-                ? (landingData!['zone'] as Map)['id']?.toString()
-                : null) ??
-            passengerLandingZone?['id']?.toString();
-        final barModules = _barModulesOf(landingData, zoneKey);
-        final useBar = barModules != null;
-        final barVisible = useBar &&
-            !passengerTripNavigationLocked &&
-            !(index == 0 &&
-                passengerFlowActive &&
-                selectedHomeModule != 'market');
-
-        final barState = useBar
-            ? passengerServiceBarState(
-                barModules,
-                marketModules: passengerMarketModulesOf(landingData),
-                order: passengerServiceBarOrderOf(landingData),
-              )
-            : null;
-        final barSoon = barState?.soon ?? const <String>{};
-        // Con un solo servicio activo en la zona, la barra de servicios se
-        // cambia por los accesos Inicio / Historial / Billetera / Perfil.
-        final singleService = barState != null && barState.visible.length == 1;
-        if (barSingleService != singleService) barSingleService = singleService;
-
-        Widget? bottom;
-        if (useBar) {
-          bottom = !barVisible
-              ? null
-              : singleService
-                  ? _classicNavigationBar(walletLabel: 'Billetera')
-                  : PassengerServiceBar(
-                      selectedKey: _currentServiceKey(),
-                      keys: barState!.visible,
-                      onSelect: (key) =>
-                          _selectServiceBarKey(key, zoneKey, barSoon),
-                    );
-        } else if (serviceBarOn == null ||
-            (serviceBarOn == true && landingData == null)) {
-          // Con la barra encendida, o sin saber aún si lo está (valor en
-          // espera), y el aterrizaje sin resolver: sin barra, para no mostrar
-          // la clásica (Inicio / Historial / Pagos / Perfil) un instante.
-          bottom = null;
+    final barVisible = !passengerTripNavigationLocked &&
+        !(index == 0 && passengerFlowActive);
+    return PopScope(
+      canPop: !passengerTripNavigationLocked &&
+          index == 0 &&
+          selectedHomeModule != 'market' &&
+          !passengerFlowActive,
+      onPopInvokedWithResult: (didPop, result) {
+        if (didPop || !mounted || passengerTripNavigationLocked) return;
+        if (index != 0) {
+          setState(() => index = 0);
+        } else if (selectedHomeModule == 'market' && _hasMapService) {
+          _closeMarketService();
         } else {
-          bottom = passengerTripNavigationLocked ||
-                  (index == 0 &&
-                      (passengerFlowActive ||
-                          selectedHomeModule == 'market'))
-              ? null
-              : _classicNavigationBar();
+          setState(() {
+            passengerHomeEpoch++;
+            passengerFlowActive = false;
+          });
         }
-
-        return PopScope(
-          canPop: useBar
-              ? (!passengerTripNavigationLocked &&
-                  index == 0 &&
-                  (selectedHomeModule == 'market' || !passengerFlowActive))
-              : (!passengerTripNavigationLocked &&
-                  selectedHomeModule == null &&
-                  index == 0),
-          onPopInvokedWithResult: (didPop, result) {
-            if (didPop || !mounted || passengerTripNavigationLocked) return;
-            setState(() {
-              if (index != 0) {
-                index = 0;
-                return;
-              }
-              if (useBar) {
-                // Con la barra no hay portada: se vuelve al inicio del
-                // servicio actual sin cambiar de servicio.
-                passengerHomeEpoch++;
-                passengerFlowActive = false;
-                return;
-              }
-              selectedHomeModule = null;
-              passengerFlowActive = false;
-            });
-          },
-          child: Scaffold(
-            body: Stack(
-              fit: StackFit.expand,
-              children: [
-                IndexedStack(index: index, children: pages),
-              ],
-            ),
-            bottomNavigationBar: bottom,
-          ),
-        );
       },
+      child: Scaffold(
+        // La barra flota: el contenido pasa por detrás.
+        extendBody: true,
+        body: IndexedStack(index: index, children: pages),
+        bottomNavigationBar: barVisible
+            ? PassengerTabBar(
+                selected: _tabPages.indexOf(index),
+                onSelect: _selectTab,
+              )
+            : null,
+      ),
     );
   }
 
-  Widget _classicNavigationBar({String walletLabel = 'Pagos'}) {
-    return NavigationBar(
-      height: 72,
-      labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-      selectedIndex: index,
-      onDestinationSelected: (value) {
-        if (passengerTripNavigationLocked) return;
-        setState(() {
-          if (value == 0 && index == 0) {
-            if (barSingleService) {
-              // Un solo servicio: Inicio vuelve al inicio de ese servicio.
-              passengerHomeEpoch++;
-            } else {
-              selectedHomeModule = null;
-            }
-            passengerFlowActive = false;
-          }
-          index = value;
-        });
-      },
-      destinations: [
-        const NavigationDestination(
-          icon: Icon(Icons.home_outlined),
-          selectedIcon: Icon(Icons.home_rounded),
-          label: 'Inicio',
-        ),
-        const NavigationDestination(
-          icon: Icon(Icons.receipt_long_outlined),
-          selectedIcon: Icon(Icons.receipt_long_rounded),
-          label: 'Historial',
-        ),
-        NavigationDestination(
-          icon: const Icon(Icons.account_balance_wallet_outlined),
-          selectedIcon: const Icon(Icons.account_balance_wallet_rounded),
-          label: walletLabel,
-        ),
-        const NavigationDestination(
-          icon: Icon(Icons.person_outline_rounded),
-          selectedIcon: Icon(Icons.person_rounded),
-          label: 'Perfil',
-        ),
-      ],
-    );
+  /// Páginas de cada pestaña: Inicio, Billetera, Historial y Perfil.
+  static const List<int> _tabPages = [0, 2, 1, 3];
+
+  void _selectTab(int tab) {
+    if (passengerTripNavigationLocked) return;
+    final page = _tabPages[tab];
+    setState(() {
+      if (page == 0 && index == 0) {
+        // Inicio, estando en Restaurante o Súper, vuelve al inicio.
+        selectedHomeModule = null;
+        passengerFlowActive = false;
+      }
+      if (page == 1 && index != 1 && historyInitialFilter != 'all') {
+        historyInitialFilter = 'all';
+        historyEpoch++;
+      }
+      index = page;
+    });
   }
 }
 
@@ -2294,96 +2026,6 @@ class _PassengerNeutralLoading extends StatelessWidget {
     return ColoredBox(
       color: dark ? const Color(0xFF1F2430) : const Color(0xFFE8EAED),
       child: const SizedBox.expand(),
-    );
-  }
-}
-
-class _PassengerLandingLoadingPage extends StatelessWidget {
-  final String zoneName;
-
-  const _PassengerLandingLoadingPage({required this.zoneName});
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = _experienceDark(context);
-    final text = dark ? Colors.white : const Color(0xFF101828);
-    final muted = _experienceMuted(context);
-    final skeleton = dark ? const Color(0xFF343A46) : const Color(0xFFD9E1EE);
-
-    return SafeArea(
-      child: ListView(
-        physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(18, 18, 18, 30),
-        children: [
-          Row(children: [
-            const ExpressOfficialLogo(size: 46, radius: 15),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('EXPRESS', style: TextStyle(
-                    color: text,
-                    fontSize: 21,
-                    fontWeight: FontWeight.w900,
-                  )),
-                  Text(zoneName, maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: muted,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    )),
-                ],
-              ),
-            ),
-          ]),
-          const SizedBox(height: 22),
-          Text('¿Qué necesitas hoy?', style: TextStyle(
-            color: text,
-            fontSize: 28,
-            height: 1.08,
-            fontWeight: FontWeight.w900,
-          )),
-          const SizedBox(height: 5),
-          Text('Estamos preparando Express para tu zona.', style: TextStyle(
-            color: muted,
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-          )),
-          const SizedBox(height: 17),
-          SizedBox(
-            height: 210,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: 2,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (_, __) => Container(
-                width: 182,
-                decoration: BoxDecoration(
-                  color: skeleton,
-                  borderRadius: BorderRadius.circular(24),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          Text('Accesos rápidos', style: TextStyle(
-            color: text,
-            fontSize: 18,
-            fontWeight: FontWeight.w900,
-          )),
-          const SizedBox(height: 11),
-          Container(
-            height: 78,
-            decoration: BoxDecoration(
-              color: skeleton,
-              borderRadius: BorderRadius.circular(20),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -2719,51 +2361,6 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
       ),
     );
   }
-}
-
-Future<Map<String, dynamic>?> _chooseSavedAddress(
-  BuildContext context,
-  ExpressService service,
-) async {
-  final rows = await service.savedAddresses();
-  if (!context.mounted) return null;
-
-  if (rows.isEmpty) {
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Todavía no tienes direcciones guardadas.'),
-      ),
-    );
-    return null;
-  }
-
-  return showModalBottomSheet<Map<String, dynamic>>(
-    context: context,
-    showDragHandle: true,
-    builder: (sheetContext) => SafeArea(
-      child: ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-        children: [
-          const Text(
-            'Direcciones guardadas',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 10),
-          ...rows.map(
-            (row) => ListTile(
-              leading: const CircleAvatar(
-                child: Icon(Icons.location_on_outlined),
-              ),
-              title: Text(row['label']?.toString() ?? 'Dirección'),
-              subtitle: Text(row['address']?.toString() ?? ''),
-              onTap: () => Navigator.pop(sheetContext, row),
-            ),
-          ),
-        ],
-      ),
-    ),
-  );
 }
 
 // Legacy delivery orders can still reopen old offers in History.

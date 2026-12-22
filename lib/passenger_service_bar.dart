@@ -1,13 +1,13 @@
 import 'package:flutter/material.dart';
 
-/// Barra inferior de servicios del pasajero (interruptor por alcance
-/// `passenger_service_bar_enabled`). Reemplaza a Inicio/Historial/Pagos/Perfil.
-///
-/// Claves de servicio de la barra, en el orden en que se dibujan.
+import 'design/passenger_palette.dart';
+
+/// Servicios del inicio del pasajero, en el orden normal. El orden guardado en
+/// el panel (`landing.service_bar_order`) sigue mandando.
 const List<String> passengerServiceBarOrder = [
   'ride',
-  'restaurants',
   'delivery',
+  'restaurants',
   'markets',
 ];
 
@@ -15,25 +15,16 @@ const Map<String, String> passengerServiceBarLabels = {
   'ride': 'Viajes',
   'restaurants': 'Restaurante',
   'delivery': 'Envíos',
-  'markets': 'Supermercado',
+  'markets': 'Súper',
 };
-
-const Map<String, IconData> passengerServiceBarIcons = {
-  'ride': Icons.directions_car_rounded,
-  'restaurants': Icons.restaurant_rounded,
-  'delivery': Icons.inventory_2_rounded,
-  'markets': Icons.local_grocery_store_rounded,
-};
-
-const Color _barBlue = Color(0xFF0B57D0);
 
 /// Resultado puro de «qué servicios están en Muy pronto y cuál es el inicial».
 class PassengerServiceBarState {
   /// Claves de servicio de la barra que están en «Muy pronto».
   final Set<String> soon;
 
-  /// Primer servicio que no está en «Muy pronto» (orden Viajes, Restaurante,
-  /// Envíos, Supermercado); null si todos lo están.
+  /// Primer servicio que no está en «Muy pronto» (orden Viajes, Envíos,
+  /// Restaurante, Súper); null si todos lo están.
   final String? initial;
 
   /// Claves que se dibujan en la barra: las que NO están en «Muy pronto», en el
@@ -129,43 +120,54 @@ String passengerServiceBarModule(String key) => switch (key) {
       _ => 'market',
     };
 
-class PassengerServiceBar extends StatelessWidget {
-  final String selectedKey;
-  final Set<String> soon;
-
-  /// Claves a dibujar, en orden (solo los servicios activos de la zona).
-  final List<String> keys;
-  final ValueChanged<String> onSelect;
-
-  const PassengerServiceBar({
+/// Barra inferior flotante del pasajero: Inicio, Billetera, Historial y Perfil.
+/// Flota sobre el contenido; las pantallas dejan [passengerBarClearance] libres.
+class PassengerTabBar extends StatelessWidget {
+  /// Posición elegida según [tabs]; -1 = ninguna.
+  final int selected;
+  final ValueChanged<int> onSelect;
+  const PassengerTabBar({
     super.key,
-    required this.selectedKey,
-    this.soon = const {},
-    this.keys = passengerServiceBarOrder,
+    required this.selected,
     required this.onSelect,
   });
 
-  void _comingSoon(BuildContext context, String name) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text('$name llega muy pronto.'),
-        duration: const Duration(seconds: 2),
-      ));
-  }
+  static const List<({String label, IconData icon, IconData activeIcon})> tabs =
+      [
+    (
+      label: 'Inicio',
+      icon: Icons.home_outlined,
+      activeIcon: Icons.home_rounded,
+    ),
+    (
+      label: 'Billetera',
+      icon: Icons.account_balance_wallet_outlined,
+      activeIcon: Icons.account_balance_wallet_rounded,
+    ),
+    (
+      label: 'Historial',
+      icon: Icons.history_rounded,
+      activeIcon: Icons.history_rounded,
+    ),
+    (
+      label: 'Perfil',
+      icon: Icons.person_outline_rounded,
+      activeIcon: Icons.person_rounded,
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return SafeArea(
       top: false,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
         child: Container(
-          key: const ValueKey('passenger-service-bar'),
+          key: const ValueKey('passenger-tab-bar'),
           height: 72,
+          padding: const EdgeInsets.all(6),
           decoration: BoxDecoration(
-            color: dark ? const Color(0xFF17191D) : Colors.white,
+            color: PassengerPalette.surface(context),
             borderRadius: BorderRadius.circular(36),
             boxShadow: const [
               BoxShadow(
@@ -175,11 +177,10 @@ class PassengerServiceBar extends StatelessWidget {
               ),
             ],
           ),
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
           child: Row(
             children: [
-              for (final key in keys)
-                Expanded(child: _item(context, key, dark)),
+              for (var i = 0; i < tabs.length; i++)
+                Expanded(child: _tab(context, i)),
             ],
           ),
         ),
@@ -187,92 +188,42 @@ class PassengerServiceBar extends StatelessWidget {
     );
   }
 
-  Widget _item(BuildContext context, String key, bool dark) {
-    final name = passengerServiceBarLabels[key]!;
-    final isSoon = soon.contains(key);
-    final active = !isSoon && key == selectedKey;
-    final blue = dark ? const Color(0xFF8AB4F8) : _barBlue;
-    final muted = dark ? const Color(0xFF8E939B) : const Color(0xFF6B7280);
-    final color = isSoon ? muted : (active ? blue : muted);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
+  Widget _tab(BuildContext context, int i) {
+    final tab = tabs[i];
+    final active = i == selected;
+    final color = active
+        ? PassengerPalette.accent(context)
+        : PassengerPalette.muted(context);
+    return Semantics(
+      selected: active,
+      button: true,
       child: Material(
         color: active
-            ? (dark ? const Color(0x331A73E8) : const Color(0xFFE6EEFC))
+            ? PassengerPalette.accentSoft(context)
             : Colors.transparent,
         borderRadius: BorderRadius.circular(30),
         child: InkWell(
-          key: ValueKey('passenger-service-$key'),
+          key: ValueKey('passenger-tab-$i'),
           borderRadius: BorderRadius.circular(30),
-          onTap: () {
-            if (isSoon) {
-              _comingSoon(context, name);
-              return;
-            }
-            onSelect(key);
-          },
+          onTap: () => onSelect(i),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(passengerServiceBarIcons[key], size: 22, color: color),
-              const SizedBox(height: 2),
-              Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: active ? FontWeight.w900 : FontWeight.w700,
-                  color: color,
-                  decoration:
-                      isSoon ? TextDecoration.lineThrough : TextDecoration.none,
-                ),
-              ),
-              if (isSoon)
-                Text(
-                  'Muy pronto',
+              Icon(active ? tab.activeIcon : tab.icon, size: 22, color: color),
+              const SizedBox(height: 3),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  tab.label,
                   maxLines: 1,
                   style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w800,
-                    color: dark
-                        ? const Color(0xFFFFB74D)
-                        : const Color(0xFFB54708),
+                    fontSize: 11,
+                    fontWeight: active ? FontWeight.w900 : FontWeight.w700,
+                    color: color,
                   ),
                 ),
+              ),
             ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Botón redondo de cuenta (ícono persona, 44 px) que abre directamente el Perfil.
-class PassengerAccountButton extends StatelessWidget {
-  final VoidCallback onPressed;
-  const PassengerAccountButton({super.key, required this.onPressed});
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Material(
-      color: dark ? const Color(0xFF17191D) : Colors.white,
-      shape: const CircleBorder(),
-      elevation: 3,
-      shadowColor: const Color(0x55000000),
-      child: InkWell(
-        key: const ValueKey('passenger-account-button'),
-        customBorder: const CircleBorder(),
-        onTap: onPressed,
-        child: SizedBox(
-          width: 44,
-          height: 44,
-          child: Icon(
-            Icons.person_rounded,
-            size: 24,
-            color: dark ? const Color(0xFF8AB4F8) : _barBlue,
-            semanticLabel: 'Mi cuenta',
           ),
         ),
       ),

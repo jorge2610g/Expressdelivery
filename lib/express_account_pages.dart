@@ -12,6 +12,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'phone_country_location.dart';
 import 'edit_profile_dialog.dart';
+import 'passenger_support_pages.dart';
+import 'edit_profile_flow.dart';
 import 'profile_phone_save.dart';
 import 'whatsapp_verification_gate.dart';
 
@@ -31,34 +33,78 @@ import 'money_format.dart';
 import 'trip_receipt.dart';
 import 'map_provider.dart';
 import 'services/express_service.dart';
+import 'design/passenger_palette.dart';
+import 'benefits_page.dart';
+import 'social_links.dart';
+import 'express_delivery_v2_page.dart' show MarketOrderDetailPage, marketOrderStatusLabel;
+
+part 'passenger_history_part.dart';
+part 'passenger_profile_part.dart';
 
 const Color _hubBlue = Color(0xFF0B57D0);
 const Color _hubDark = Color(0xFF101828);
 const Color _hubMuted = Color(0xFF667085);
 const Color _hubBg = Color(0xFFF6F7F9);
 
+/// Aspecto del pasajero (paleta única). Las pantallas compartidas con el
+/// conductor se envuelven en esto solo cuando `driver == false`; el conductor
+/// no lo usa y se ve exactamente como hoy.
+class _PassengerSkin extends InheritedWidget {
+  const _PassengerSkin({required super.child});
+
+  @override
+  bool updateShouldNotify(_PassengerSkin oldWidget) => false;
+}
+
+bool _hubPax(BuildContext context) =>
+    context.getInheritedWidgetOfExactType<_PassengerSkin>() != null;
+
+/// Envuelve [build] con el aspecto del pasajero cuando [driver] es falso.
+Widget _hubSkinned(
+  bool driver,
+  Widget Function(BuildContext context) build,
+) =>
+    driver
+        ? Builder(builder: build)
+        : _PassengerSkin(child: Builder(builder: build));
+
+/// Importe con el formato del pasajero: «$ 4.500» en vez de «CLP 4.500».
+String _hubFmt(BuildContext context, Object? value, Object? currency) {
+  final text = expressMoney(value, currency);
+  if (_hubPax(context) && text.startsWith('CLP ')) {
+    return '\$ ${text.substring(4)}';
+  }
+  return text;
+}
+
 bool _hubDarkMode(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark;
 
-Color _hubBackground(BuildContext context) =>
-    _hubDarkMode(context) ? const Color(0xFF0F1115) : _hubBg;
+Color _hubBackground(BuildContext context) => _hubPax(context)
+    ? PassengerPalette.soft(context)
+    : _hubDarkMode(context) ? const Color(0xFF0F1115) : _hubBg;
 
-Color _hubSurface(BuildContext context) =>
-    _hubDarkMode(context) ? const Color(0xFF17191D) : Colors.white;
+Color _hubSurface(BuildContext context) => _hubPax(context)
+    ? PassengerPalette.surface(context)
+    : _hubDarkMode(context) ? const Color(0xFF17191D) : Colors.white;
 
-Color _hubSoftSurface(BuildContext context) =>
-    _hubDarkMode(context)
+Color _hubSoftSurface(BuildContext context) => _hubPax(context)
+    ? PassengerPalette.soft(context)
+    : _hubDarkMode(context)
         ? const Color(0xFF22252B)
         : const Color(0xFFF5F7FA);
 
-Color _hubText(BuildContext context) =>
-    _hubDarkMode(context) ? const Color(0xFFF5F7FA) : _hubDark;
+Color _hubText(BuildContext context) => _hubPax(context)
+    ? PassengerPalette.text(context)
+    : _hubDarkMode(context) ? const Color(0xFFF5F7FA) : _hubDark;
 
-Color _hubMutedText(BuildContext context) =>
-    _hubDarkMode(context) ? const Color(0xFFB3BBC8) : _hubMuted;
+Color _hubMutedText(BuildContext context) => _hubPax(context)
+    ? PassengerPalette.muted(context)
+    : _hubDarkMode(context) ? const Color(0xFFB3BBC8) : _hubMuted;
 
-Color _hubBorder(BuildContext context) =>
-    _hubDarkMode(context)
+Color _hubBorder(BuildContext context) => _hubPax(context)
+    ? PassengerPalette.border(context)
+    : _hubDarkMode(context)
         ? const Color(0xFF343840)
         : const Color(0xFFE8EBF0);
 
@@ -157,7 +203,17 @@ String _hubStatusLabel(Object? value) {
   }
 }
 
-Color _hubStatusColor(Object? value) {
+Color _hubStatusColor(Object? value, {bool pax = false}) {
+  if (pax) {
+    switch (value?.toString()) {
+      case 'completed':
+        return PassengerPalette.green;
+      case 'cancelled':
+        return PassengerPalette.red;
+      default:
+        return PassengerPalette.blue;
+    }
+  }
   switch (value?.toString()) {
     case 'completed':
       return const Color(0xFF16A34A);
@@ -218,10 +274,16 @@ Map<String, dynamic> tripRouteForReplay(
   return replay;
 }
 
-class ExpressHistoryPage extends StatefulWidget {
+/// Historial. El pasajero ve el historial único (viajes, envíos, restaurante y
+/// súper, de 10 en 10); el conductor conserva el de siempre.
+///
+/// [activeServices] son las claves de servicio activas de la zona (`ride`,
+/// `delivery`, `restaurants`, `markets`); null = los cuatro.
+class ExpressHistoryPage extends StatelessWidget {
   final ExpressService service;
   final bool driver;
   final String initialFilter;
+  final Set<String>? activeServices;
   final void Function(Map<String, dynamic> route, bool reverse)? onStartTripFromHistory;
 
   const ExpressHistoryPage({
@@ -229,14 +291,45 @@ class ExpressHistoryPage extends StatefulWidget {
     required this.service,
     required this.driver,
     this.initialFilter = 'all',
+    this.activeServices,
     this.onStartTripFromHistory,
   });
 
   @override
-  State<ExpressHistoryPage> createState() => _ExpressHistoryPageState();
+  Widget build(BuildContext context) => driver
+      ? _DriverHistoryPage(
+          service: service,
+          driver: driver,
+          initialFilter: initialFilter,
+          onStartTripFromHistory: onStartTripFromHistory,
+        )
+      : _PassengerHistoryView(
+          service: service,
+          initialFilter: initialFilter,
+          activeServices: activeServices,
+          onStartTripFromHistory: onStartTripFromHistory,
+        );
 }
 
-class _ExpressHistoryPageState extends State<ExpressHistoryPage> {
+/// Historial del conductor (sin cambios).
+class _DriverHistoryPage extends StatefulWidget {
+  final ExpressService service;
+  final bool driver;
+  final String initialFilter;
+  final void Function(Map<String, dynamic> route, bool reverse)? onStartTripFromHistory;
+
+  const _DriverHistoryPage({
+    required this.service,
+    required this.driver,
+    this.initialFilter = 'all',
+    this.onStartTripFromHistory,
+  });
+
+  @override
+  State<_DriverHistoryPage> createState() => _ExpressHistoryPageState();
+}
+
+class _ExpressHistoryPageState extends State<_DriverHistoryPage> {
   int refresh = 0;
   late String filter;
   String period = 'today';
@@ -972,7 +1065,11 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
 
   void _openSupport() => Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => ExpressCenterPage(service: widget.service)),
+        MaterialPageRoute(
+          builder: (_) => widget.driver
+              ? ExpressCenterPage(service: widget.service)
+              : PassengerSupportPage(service: widget.service),
+        ),
       );
 
   void _startTripFromHistory(bool reverse) {
@@ -986,11 +1083,16 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _hubSkinned(widget.driver, _buildPage);
+
+  Widget _buildPage(BuildContext context) {
+    final pax = !widget.driver;
     final entry = widget.entry;
     final route = entry.route;
     final status = entry.data['status'];
-    final statusColor = _hubStatusColor(status);
+    final scheduled = pax && route['scheduled_for'] != null &&
+        status != 'completed' && status != 'cancelled';
+    final statusColor = _hubStatusColor(status, pax: pax);
     final isParcel = entry.delivery || route['service_mode'] == 'parcel';
     final fare = entry.trip
         ? entry.data['final_fare'] ?? route['proposed_fare']
@@ -1052,7 +1154,12 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
                 CircleAvatar(
                   backgroundColor: statusColor.withValues(alpha: .14),
                   child: Icon(
-                    status == 'cancelled' ? Icons.close_rounded : Icons.check_rounded,
+                    status == 'cancelled'
+                        ? Icons.close_rounded
+                        // Pasajero: en curso o programado llevan reloj.
+                        : scheduled || (pax && status != 'completed')
+                            ? Icons.schedule_rounded
+                            : Icons.check_rounded,
                     color: statusColor,
                   ),
                 ),
@@ -1062,7 +1169,7 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        _hubStatusLabel(status),
+                        scheduled ? 'Programado' : _hubStatusLabel(status),
                         style: TextStyle(
                           color: statusColor,
                           fontWeight: FontWeight.w900,
@@ -1070,7 +1177,7 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
                         ),
                       ),
                       Text(
-                        _hubDate(entry.data['completed_at'] ?? entry.data['created_at']),
+                        _hubDate(scheduled ? route['scheduled_for'] : (entry.data['completed_at'] ?? entry.data['created_at'])),
                         style: TextStyle(
                           color: _hubMutedText(context),
                         ),
@@ -1079,7 +1186,7 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
                   ),
                 ),
                 Text(
-                  _hubMoney(fare, currency: currency),
+                  pax ? _hubFmt(context, fare, currency) : _hubMoney(fare, currency: currency),
                   style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
                 ),
               ],
@@ -1117,7 +1224,7 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
                               ? roadRoute
                               : <LatLng>[pickupPoint, destinationPoint],
                           strokeWidth: 5,
-                          color: _hubBlue,
+                          color: pax ? PassengerPalette.blue : _hubBlue,
                         ),
                       ],
                     ),
@@ -1127,18 +1234,18 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
                           point: pickupPoint,
                           width: 44,
                           height: 44,
-                          child: const _DetailMapPin(
+                          child: _DetailMapPin(
                             icon: Icons.my_location_rounded,
-                            color: Color(0xFF22A559),
+                            color: pax ? PassengerPalette.green : const Color(0xFF22A559),
                           ),
                         ),
                         Marker(
                           point: destinationPoint,
                           width: 44,
                           height: 44,
-                          child: const _DetailMapPin(
+                          child: _DetailMapPin(
                             icon: Icons.location_on_rounded,
-                            color: Color(0xFFEF4444),
+                            color: pax ? PassengerPalette.red : const Color(0xFFEF4444),
                           ),
                         ),
                       ],
@@ -1159,7 +1266,7 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
               children: [
                 _DetailValue(
                   icon: Icons.my_location_rounded,
-                  iconColor: const Color(0xFF22A559),
+                  iconColor: pax ? PassengerPalette.green : const Color(0xFF22A559),
                   label: 'Origen',
                   value: _hubRouteAddress(
                     route,
@@ -1170,7 +1277,7 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
                 const SizedBox(height: 15),
                 _DetailValue(
                   icon: Icons.location_on_rounded,
-                  iconColor: const Color(0xFFEF4444),
+                  iconColor: pax ? PassengerPalette.red : const Color(0xFFEF4444),
                   label: 'Destino',
                   value: _hubRouteAddress(
                     route,
@@ -1203,10 +1310,12 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
                   ),
                 _DetailTableRow(
                   label: couponCredit > 0 ? 'Tarifa del viaje' : 'Tarifa',
-                  value: _hubMoney(
-                    couponCredit > 0 && originalFare != null ? originalFare : fare,
-                    currency: currency,
-                  ),
+                  value: pax
+                      ? _hubFmt(context, couponCredit > 0 && originalFare != null ? originalFare : fare, currency)
+                      : _hubMoney(
+                          couponCredit > 0 && originalFare != null ? originalFare : fare,
+                          currency: currency,
+                        ),
                 ),
                 _DetailTableRow(
                   label: 'Método de pago',
@@ -1259,7 +1368,7 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
                 durationMinutes: duration,
                 origin: _hubRouteAddress(route, addressKey: 'pickup_address', fallback: 'Origen'),
                 destination: _hubRouteAddress(route, addressKey: 'destination_address', fallback: 'Destino'),
-                fare: _hubMoney(fare, currency: currency),
+                fare: pax ? _hubFmt(context, fare, currency) : _hubMoney(fare, currency: currency),
                 paymentMethod: _hubPaymentLabel(paymentMethod),
               ),
               onSupport: _openSupport,
@@ -1274,6 +1383,10 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                foregroundColor: pax ? PassengerPalette.accent(context) : null,
+                side: pax
+                    ? const BorderSide(color: PassengerPalette.fieldLine)
+                    : null,
               ),
             ),
         ],
@@ -1420,7 +1533,9 @@ class _DetailTableRow extends StatelessWidget {
                 textAlign: TextAlign.right,
                 style: TextStyle(
                   color: danger
-                      ? const Color(0xFFDC2626)
+                      ? (_hubPax(context)
+                          ? PassengerPalette.red
+                          : const Color(0xFFDC2626))
                       : _hubText(context),
                   fontWeight: FontWeight.w800,
                 ),
@@ -1824,7 +1939,10 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _hubSkinned(widget.driver, _buildPage);
+
+  Widget _buildPage(BuildContext context) {
+    final pax = !widget.driver;
     return Scaffold(
       backgroundColor: _hubBackground(context),
       appBar: AppBar(
@@ -1878,13 +1996,20 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
           return RefreshIndicator(
             onRefresh: () async => setState(() => refresh++),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(18, 18, 18, 30),
+              padding: EdgeInsets.fromLTRB(
+                18,
+                18,
+                18,
+                pax ? passengerBarClearance : 30,
+              ),
               children: [
                 Container(
                   padding: const EdgeInsets.all(22),
                   decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      colors: [Color(0xFF0B1739), _hubBlue],
+                    gradient: LinearGradient(
+                      colors: pax
+                          ? const [PassengerPalette.blueDark, PassengerPalette.blue]
+                          : const [Color(0xFF0B1739), _hubBlue],
                     ),
                     borderRadius: BorderRadius.circular(26),
                   ),
@@ -1906,7 +2031,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                       ),
                       const SizedBox(height: 18),
                       Text(
-                        expressMoney(balance, currency),
+                        _hubFmt(context, balance, currency),
                         style: const TextStyle(
                           color: Colors.white,
                           fontSize: 36,
@@ -1915,7 +2040,11 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                       ),
                       Text(
                         balance < 0 ? 'Saldo por regularizar' : 'Saldo disponible',
-                        style: const TextStyle(color: Color(0xFFDCEAFF)),
+                        style: TextStyle(
+                          color: pax
+                              ? PassengerPalette.blueLight
+                              : const Color(0xFFDCEAFF),
+                        ),
                       ),
                       if (widget.driver) ...[
                         const SizedBox(height: 12),
@@ -2034,7 +2163,9 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                   Card(
                     color: _hubDarkMode(context)
                         ? const Color(0xFF3A2520)
-                        : const Color(0xFFFFF4ED),
+                        : pax
+                            ? PassengerPalette.redLight
+                            : const Color(0xFFFFF4ED),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
@@ -2046,7 +2177,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Total: ${expressMoney(num.tryParse(data.cancellationDebts['total']?.toString() ?? '') ?? 0, zoneCurrency)}. Págala con ${zoneCurrency == 'CLP' ? 'Mercado Pago' : zoneCurrency == 'BOB' ? 'VeriPagos' : 'el medio de pago de tu zona'} para volver a usar Taxi en Express.',
+                            'Total: ${_hubFmt(context, num.tryParse(data.cancellationDebts['total']?.toString() ?? '') ?? 0, zoneCurrency)}. Págala con ${zoneCurrency == 'CLP' ? 'Mercado Pago' : zoneCurrency == 'BOB' ? 'VeriPagos' : 'el medio de pago de tu zona'} para volver a usar Taxi en Express.',
                           ),
                           const SizedBox(height: 10),
                           FilledButton.icon(
@@ -2083,7 +2214,9 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                   Card(
                     color: _hubDarkMode(context)
                         ? const Color(0xFF3A2520)
-                        : const Color(0xFFFFF4ED),
+                        : pax
+                            ? PassengerPalette.redLight
+                            : const Color(0xFFFFF4ED),
                     child: Padding(
                       padding: const EdgeInsets.all(16),
                       child: Column(
@@ -2095,7 +2228,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Tienes ${expressMoney(num.tryParse(data.adminAdjustmentDebts['total']?.toString() ?? '') ?? 0, zoneCurrency)} por regularizar. ${widget.driver ? 'No podrás conectarte ni aceptar trabajos' : 'No podrás solicitar viajes'} hasta completar el pago.',
+                            'Tienes ${_hubFmt(context, num.tryParse(data.adminAdjustmentDebts['total']?.toString() ?? '') ?? 0, zoneCurrency)} por regularizar. ${widget.driver ? 'No podrás conectarte ni aceptar trabajos' : 'No podrás solicitar viajes'} hasta completar el pago.',
                           ),
                           for (final debt
                               in (data.adminAdjustmentDebts['debts'] is List
@@ -2325,11 +2458,11 @@ class _WalletMovement extends StatelessWidget {
         child: Row(
           children: [
             CircleAvatar(
-              backgroundColor: (positive ? const Color(0xFF16A34A) : const Color(0xFFDC2626))
+              backgroundColor: (positive ? (_hubPax(context) ? PassengerPalette.green : const Color(0xFF16A34A)) : (_hubPax(context) ? PassengerPalette.red : const Color(0xFFDC2626)))
                   .withValues(alpha: .10),
               child: Icon(
                 positive ? Icons.add_rounded : Icons.remove_rounded,
-                color: positive ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+                color: positive ? (_hubPax(context) ? PassengerPalette.green : const Color(0xFF16A34A)) : (_hubPax(context) ? PassengerPalette.red : const Color(0xFFDC2626)),
               ),
             ),
             const SizedBox(width: 11),
@@ -2341,15 +2474,18 @@ class _WalletMovement extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: const TextStyle(color: _hubMuted, fontSize: 11),
+                    style: TextStyle(
+                      color: _hubPax(context) ? _hubMutedText(context) : _hubMuted,
+                      fontSize: 11,
+                    ),
                   ),
                 ],
               ),
             ),
             Text(
-              (positive ? '+' : '-') + expressMoney(amount.abs(), currency),
+              (positive ? '+' : '-') + _hubFmt(context, amount.abs(), currency),
               style: TextStyle(
-                color: positive ? const Color(0xFF16A34A) : const Color(0xFFDC2626),
+                color: positive ? (_hubPax(context) ? PassengerPalette.green : const Color(0xFF16A34A)) : (_hubPax(context) ? PassengerPalette.red : const Color(0xFFDC2626)),
                 fontWeight: FontWeight.w900,
               ),
             ),
@@ -2386,8 +2522,16 @@ class _ExpressPaymentMethodsPageState
     List<Map<String, dynamic>> methods,
     Map<String, dynamic>? user,
     Map<String, dynamic>? driverProfile,
+    Map<String, dynamic>? wallet,
   })> _load() async {
     final methodsFuture = widget.service.myRidePaymentMethods();
+    // Solo el pasajero muestra el saldo; si falla, la tarjeta sale sin saldo.
+    final walletFuture = widget.driver
+        ? Future<Map<String, dynamic>?>.value(null)
+        : widget.service
+            .myWallet()
+            .then<Map<String, dynamic>?>((row) => row)
+            .catchError((_) => null);
     final userFuture = widget.service.myUser(forceRefresh: true);
     final driverFuture = widget.driver
         ? widget.service.myDriverProfile(forceRefresh: true)
@@ -2396,6 +2540,7 @@ class _ExpressPaymentMethodsPageState
       methods: await methodsFuture,
       user: await userFuture,
       driverProfile: await driverFuture,
+      wallet: await walletFuture,
     );
   }
 
@@ -2493,7 +2638,10 @@ class _ExpressPaymentMethodsPageState
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _hubSkinned(widget.driver, _buildPage);
+
+  Widget _buildPage(BuildContext context) {
+    final pax = !widget.driver;
     return Scaffold(
       backgroundColor: _hubBackground(context),
       appBar: AppBar(
@@ -2510,6 +2658,7 @@ class _ExpressPaymentMethodsPageState
             List<Map<String, dynamic>> methods,
             Map<String, dynamic>? user,
             Map<String, dynamic>? driverProfile,
+            Map<String, dynamic>? wallet,
           })>(
         key: ValueKey(revision),
         future: _load(),
@@ -2522,12 +2671,33 @@ class _ExpressPaymentMethodsPageState
             return Center(
               child: Padding(
                 padding: const EdgeInsets.all(24),
-                child: Text(
-                  ExpressRuntimeChannel.userSafeError(
-                    snapshot.error,
-                    fallback: 'No pudimos cargar los métodos de pago.',
-                  ),
-                  textAlign: TextAlign.center,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (pax) ...[
+                      const Icon(Icons.error_outline_rounded, size: 44),
+                      const SizedBox(height: 10),
+                    ],
+                    Text(
+                      ExpressRuntimeChannel.userSafeError(
+                        snapshot.error,
+                        fallback: 'No pudimos cargar los métodos de pago.',
+                      ),
+                      textAlign: TextAlign.center,
+                      style: pax
+                          ? const TextStyle(fontWeight: FontWeight.w900)
+                          : null,
+                    ),
+                    // Solo el pasajero (D18): botón para volver a intentar.
+                    if (pax) ...[
+                      const SizedBox(height: 14),
+                      FilledButton.icon(
+                        onPressed: () => setState(() => revision++),
+                        icon: const Icon(Icons.refresh_rounded),
+                        label: const Text('Reintentar'),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             );
@@ -2541,6 +2711,8 @@ class _ExpressPaymentMethodsPageState
               .where((key) => key.isNotEmpty)
               .toSet();
 
+          final walletBalance = data?.wallet?['balance'];
+          final walletCurrency = data?.wallet?['currency'];
           final storedPassenger =
               data?.user?['preferred_payment_method']?.toString() ?? 'cash';
           final passengerMethod = passengerSelected ??
@@ -2613,8 +2785,10 @@ class _ExpressPaymentMethodsPageState
                             ? Icons.qr_code_2_rounded
                             : cash
                                 ? Icons.payments_rounded
-                                : Icons
-                                    .account_balance_wallet_outlined,
+                                : pax
+                                    ? Icons.account_balance_wallet_rounded
+                                    : Icons
+                                        .account_balance_wallet_outlined,
                         title: label,
                         subtitle: directQr
                             ? (widget.driver
@@ -2628,20 +2802,27 @@ class _ExpressPaymentMethodsPageState
                                   ))
                             : cash
                                 ? 'El pago se entrega directamente al conductor al finalizar el viaje.'
+                                : (pax && key == 'wallet' && walletBalance != null)
+                                ? 'Saldo ${_hubFmt(context, walletBalance, walletCurrency)}'
                                 : ExpressRuntimeChannel.technicalOr(
                                     production: 'Método disponible para este viaje.',
                                     preview: 'Puedes usar este método para pagar tu viaje.',
                                   ),
-                        color: directQr
+                        color: pax
+                            ? (cash
+                                ? PassengerPalette.green
+                                : PassengerPalette.accent(context))
+                            : directQr
                             ? const Color(0xFF0E9384)
                             : cash
                                 ? const Color(0xFF22C55E)
                                 : const Color(0xFF2563EB),
                         enabled: true,
                         selected: selected,
+                        // D18: el pasajero ya no ve «Preferido / Seleccionar».
                         selectionLabel: widget.driver
                             ? (selected ? 'Aceptado' : 'No aceptado')
-                            : (selected ? 'Preferido' : 'Seleccionar'),
+                            : null,
                         onTap: saving
                             ? null
                             : () => widget.driver
@@ -2835,13 +3016,23 @@ class _PaymentMethodSummary extends StatelessWidget {
               cash && !card && !wallet
                   ? 'Efectivo activo · tarjeta y billetera próximamente'
                   : 'Métodos disponibles configurados por Express',
-              style: const TextStyle(color: _hubMuted),
+              style: TextStyle(
+                color: _hubPax(context) ? _hubMutedText(context) : _hubMuted,
+              ),
             ),
             const SizedBox(height: 10),
             OutlinedButton.icon(
               onPressed: onOpen,
               icon: const Icon(Icons.credit_card_rounded),
               label: const Text('Ver métodos'),
+              style: _hubPax(context)
+                  ? OutlinedButton.styleFrom(
+                      foregroundColor: PassengerPalette.accent(context),
+                      side: const BorderSide(color: PassengerPalette.fieldLine),
+                      minimumSize: const Size(0, 40),
+                      shape: const StadiumBorder(),
+                    )
+                  : null,
             ),
           ],
         ),
@@ -2950,8 +3141,19 @@ class ExpressProfileHubPage extends StatefulWidget {
   final VoidCallback onSavedAddresses;
   final VoidCallback onSafety;
   final void Function(Map<String, dynamic> route, bool reverse)? onStartTripFromHistory;
-  /// Abre «Mis pedidos de comida y súper» (solo pasajero).
+  /// Abre «Mis pedidos de comida y súper». Ya no se usa: el Historial único
+  /// incluye esos pedidos y abre su seguimiento. Se conserva el parámetro.
   final VoidCallback? onMyMarketOrders;
+
+  /// Pasajero, grupo «Soporte y seguridad»: pantallas nuevas de Avisos,
+  /// Calificaciones y Ayuda y soporte. Si vienen nulos se abre lo de hoy
+  /// (Avisos y Ayuda); sin Calificaciones la fila no se muestra.
+  final VoidCallback? onAvisos;
+  final VoidCallback? onRatings;
+  final VoidCallback? onSupport;
+
+  /// Pasajero: pantalla nueva de Privacidad y datos; nulo = la de hoy.
+  final VoidCallback? onPrivacy;
 
   const ExpressProfileHubPage({
     super.key,
@@ -2963,6 +3165,10 @@ class ExpressProfileHubPage extends StatefulWidget {
     required this.onSafety,
     this.onStartTripFromHistory,
     this.onMyMarketOrders,
+    this.onAvisos,
+    this.onRatings,
+    this.onSupport,
+    this.onPrivacy,
   });
 
   @override
@@ -3047,6 +3253,11 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
   }
 
   Future<void> _edit(Map<String, dynamic>? user) async {
+    if (!widget.driver) {
+      final saved = await editPassengerProfile(context, widget.service, user);
+      if (saved && mounted) _refreshProfile();
+      return;
+    }
     final dial0 = await expressProfileInitialDial(
         Supabase.instance.client, user);
     if (!mounted) return;
@@ -3148,7 +3359,9 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => _hubSkinned(widget.driver, _buildPage);
+
+  Widget _buildPage(BuildContext context) {
     return SafeArea(
       child: FutureBuilder<_ProfileBundle>(
         key: ValueKey(refresh),
@@ -3188,6 +3401,55 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
               : '—';
           final created = DateTime.tryParse(user?['created_at']?.toString() ?? '');
           final memberYear = created?.year.toString() ?? DateTime.now().year.toString();
+
+          if (!widget.driver) {
+            return _PassengerProfileBody(
+              service: widget.service,
+              displayName: displayName,
+              email: email,
+              avatarPath: data.driverProfile?['profile_photo_path']?.toString(),
+              avatarUrl: user?['avatar_url']?.toString(),
+              completedTrips: completed,
+              memberYear: memberYear,
+              modeTitle: (!kIsWeb || ExpressRuntimeChannel.webDriverModeAllowed)
+                  ? (data.driverProfile == null
+                      ? 'Conducir con Express'
+                      : driverApproval == 'approved'
+                          ? 'Cambiar de modo'
+                          : manualKycRejected
+                              ? 'Corregir documentos'
+                              : driverApproval == 'rejected'
+                                  ? 'Revisar registro de conductor'
+                                  : driverOnboardingCompleted
+                                      ? 'Solicitud de conductor en revisión'
+                                      : 'Continuar registro de conductor')
+                  : null,
+              onMode: data.driverProfile != null &&
+                      driverApproval != 'approved' &&
+                      (driverOnboardingCompleted || driverRejected)
+                  ? () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => DriverVehicleDocumentsPage(
+                            service: widget.service,
+                          ),
+                        ),
+                      ).then((_) {
+                        _refreshProfile();
+                      })
+                  : widget.onSwitchMode,
+              onEdit: () => _edit(user),
+              onSavedAddresses: widget.onSavedAddresses,
+              onSafety: widget.onSafety,
+              onExit: widget.onExit,
+              onAvisos: widget.onAvisos,
+              onRatings: widget.onRatings,
+              onSupport: widget.onSupport,
+              onPrivacy: widget.onPrivacy,
+              onStartTripFromHistory: widget.onStartTripFromHistory,
+              packageInfoFuture: _packageInfoFuture,
+            );
+          }
 
           return ListView(
             padding: const EdgeInsets.fromLTRB(18, 14, 18, 30),
@@ -3857,14 +4119,18 @@ class _ProfileMenu extends StatelessWidget {
                 leading: Icon(
                   items[i].icon,
                   color: items[i].danger
-                      ? const Color(0xFFF87171)
+                      ? (_hubPax(context)
+                          ? PassengerPalette.red
+                          : const Color(0xFFF87171))
                       : _hubMutedText(context),
                 ),
                 title: Text(
                   items[i].title,
                   style: TextStyle(
                     color: items[i].danger
-                        ? const Color(0xFFF87171)
+                        ? (_hubPax(context)
+                            ? PassengerPalette.red
+                            : const Color(0xFFF87171))
                         : _hubText(context),
                     fontWeight: FontWeight.w700,
                   ),
