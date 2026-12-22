@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR #NNC) **Versión Android 1.6.17+206 solicitada para Prueba interna**, por orden «genera APK» del propietario. No se promueve a Producción ni se avisa a usuarios.
 - (PR #1106) **Tarjeta flotante nueva del conductor** (Android 206), según la maqueta aprobada: blanca, con pasajero o local, precio, recorrido, distancia, pago y avisos de cupón o billetera. «+ Bs 1» primero se elige y después se confirma. La misma tarjeta sale con el teléfono bloqueado.
 - (PR #1106) **Los pedidos de restaurante y supermercado salen en la tarjeta flotante** y se aceptan o rechazan desde ahí (Android 206). Las versiones anteriores siguen con la notificación. Si un pedido vuelve al mismo conductor en otra vuelta, empieza con su propio reloj.
 - (PR #1105) **«Buscando viajes» en movimiento.** En el Inicio del conductor, el círculo es un radar que gira, los puntos aparecen uno a uno y una rayita recorre el borde de abajo. Si el teléfono pide reducir el movimiento, queda quieta.

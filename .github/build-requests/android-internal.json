@@ -1,5 +1,5 @@
 {
-  "version_name": "1.6.16",
-  "build_number": 205,
-  "changelog": "Express 1.6.16 build 205 para Prueba interna. Arreglos tras probar el 204: en ofertado, la ✕ de la tarjeta ya no esconde la oferta de Solicitudes al entrar a la app (se refresca al instante). Si el pasajero rechaza la oferta, el conductor ve «El pasajero rechazó tu oferta» y se cierra la espera (también si cancela, la toma otro conductor o vence). Pasajero: con billetera los cupones se ven marcados «solo efectivo» y al cambiar el método de pago se recargan al instante. QA manual en Android pendiente."
+  "version_name": "1.6.17",
+  "build_number": 206,
+  "changelog": "Express 1.6.17 build 206 para Prueba interna. Diseño nuevo completo de pasajero y conductor. Tarjeta flotante blanca: pasajero o local, precio, recorrido y pago; elegir un monto y confirmar. Las ofertas encienden la pantalla bloqueada. Los pedidos de restaurante y supermercado se aceptan o rechazan desde la tarjeta. Las tarjetas crecen con su información y el mapa se encuadra solo. Las llamadas web se cuelgan con un toque, el chat no se repite y cerrar sesión corta los avisos. QA manual en Android pendiente."
 }
