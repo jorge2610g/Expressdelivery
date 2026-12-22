@@ -22,7 +22,7 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 ## Pantalla 1: Inicio, modelo A
 
 - **Arriba, flotando:** menú, ganancia de hoy (abre el resumen) y estado. Debajo, a la derecha, «Tutoriales» con el número de videos nuevos (el propietario pidió conservarlo) y, a la izquierda, solo en moto, «Modo Express» o «Modo Plus».
-- **Mapa:** ocupa toda la pantalla, con el calor en colores y el punto azul. «Mi ubicación» a la derecha; la brújula aparece solo con el mapa girado.
+- **Mapa:** ocupa toda la pantalla, con el calor en colores y el punto azul. A la derecha, la brújula (siempre visible, su aguja gira con el mapa y al tocarla alterna «norte arriba» y «rumbo arriba», como hoy) y, debajo, «Mi ubicación».
 - **Abajo, una sola barra según el estado:** «Ponerme en línea», «Buscando viajes», «Solicitudes» con su número o «Aprobación pendiente». Encima, si corresponde, «Califica al pasajero» y el aviso de lluvia.
 - **Barra inferior flotante**, como la del pasajero. «Tutoriales» está también en el menú.
 - Colores: la paleta única del pasajero.
@@ -53,7 +53,7 @@ Pedido: aprovechar todo el mapa y que se vea dónde hay más solicitudes para qu
 - El color sale de los viajes y solicitudes recientes de cada zona y se va apagando con el tiempo. No depende del recargo ni toca los precios.
 - Como hay pocas solicitudes a la vez (en Trinidad Producción, solo 14 de 486 en 30 días coincidieron con otro pasajero cerca dentro de 30 minutos), con poco movimiento se ve un brillo suave según lo habitual a esa hora. Falta definir con el propietario cuánto tiempo cuenta como reciente.
 - El servidor entrega zonas con su intensidad, nunca la dirección ni el punto exacto de un pasajero.
-- La brújula sale solo con el mapa girado. Se conservan calificación pendiente, viaje programado, Modo Express/Plus, lluvia y aprobación pendiente; se dibujan en el modelo elegido.
+- Se conservan calificación pendiente, viaje programado, Modo Express/Plus, lluvia y aprobación pendiente; se dibujan en el modelo elegido.
 
 ## Ver la maqueta
 
