@@ -25,7 +25,7 @@ Se anotan mientras prueba y se corrigen todas juntas cuando lo pida. Cada arregl
 
 3. **«No se pudo solicitar el viaje» al ofertar** (2026-12-22, video 65901). *Corregido (PR #1099).* La app volvía sola a Billetera y a precio fijo.
 
-4. **Llegan muchos avisos push seguidos** (2026-12-22, pedido de restaurante). Revisado, sin corregir. En el último pedido salieron 11 avisos, 4 de ellos en dos décimas de segundo al recoger.
+4. **Llegan muchos avisos push seguidos** (2026-12-22, pedido de restaurante). Corregido en el PR #1103. En el último pedido salieron 11 avisos, 4 de ellos en dos décimas de segundo al recoger.
    - Pedidos: avisan dos partes a la vez, `marketplace_order_status_notification` (trigger del pedido) y `claim_delivery` / `advance_delivery` (reparto). Además la app marca «recogido» y «en camino» seguidos.
    - Viaje: al asignar y al llegar se suma el mensaje automático del chat (`trip_auto_chat_message_v1` → `notify_service_message`).
    - Quien cancela también recibe el aviso de su propia cancelación.

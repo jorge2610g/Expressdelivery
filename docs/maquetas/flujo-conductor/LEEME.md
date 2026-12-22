@@ -84,9 +84,10 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 
 - **Burbuja:** solo con Express en segundo plano, conductor en línea y disponible, y con el permiso. Se arrastra, al tocarla abre Express y al soltarla en la ✕ se quita sin desconectarlo. Con una oferta, el anillo verde se vacía con el tiempo.
 - **Oferta sobre otra aplicación:** la misma tarjeta de la pantalla 2, con el logo de Express y «Abrir Express». Mismo plazo que dentro de la app. Deslizarla la quita sin rechazar.
-- **Pantalla de bloqueo:** enciende la pantalla, hora, «Nueva oferta de Express» y la misma tarjeta. Rechazar funciona sin desbloquear; aceptar, pedir más o abrir piden huella o PIN. **Ya está programada para la versión Android 206, que no está publicada.** Android 14 o posterior pide además el permiso «Ofertas con el teléfono bloqueado».
+- **Pantalla de bloqueo:** enciende la pantalla, hora, «Nueva oferta de Express» y la misma tarjeta. Rechazar funciona sin desbloquear; aceptar, pedir más o abrir piden huella o PIN. **Programada para la versión Android 206.** Android 14 o posterior pide además el permiso «Ofertas con el teléfono bloqueado».
 - **Sin el permiso:** la notificación normal de hoy.
-- **Restaurante y supermercado, NUEVO:** hoy no salen en la tarjeta flotante, solo llega la notificación (`driverFloatingCardFromRow` devuelve null). La maqueta propone la misma tarjeta. Los envíos hoy solo permiten abrir la app; la propuesta es que también se acepten desde la tarjeta.
+- **En la app (PR #NNC, desde Android 206):** la tarjeta blanca está pasada a `express_floating_offer.xml` y `FloatingOfferService.kt`. El primer toque en «+ Bs 1» elige el monto y el botón grande lo confirma. Las iniciales reemplazan la foto y la letra crece con el teléfono hasta 1,3 veces. Captura del diseño nativo dibujado sin teléfono: `capturas/04-android-dibujada.png`.
+- **Restaurante y supermercado:** salen en la misma tarjeta (servicio `market`), con precio fijo, aceptar y rechazar. Con la app cerrada llegan por aviso de solo datos, únicamente a teléfonos con la 206 o posterior; los anteriores siguen con la notificación normal.
 - **«Ventana flotante»:** la ventana de ajustes de hoy pasa a pantalla, con los mismos permisos.
 - En la web y en iPhone no existe burbuja ni tarjeta flotante. Todo esto exige una versión nueva de Android; no llega por la web.
 

@@ -35,7 +35,8 @@ void main() {
     expect(home, contains('final marketplaceOrder = counterRules.marketplaceDelivery;'));
     expect(home, contains(
         'fixed: fixedCoupon || couponFree || sequentialFixed || marketplaceOrder'));
-    expect(home, contains("'Tarifa del pedido'"));
+    expect(File('lib/driver_floating_offer_data.dart').readAsStringSync(),
+        contains("'Tarifa del pedido'"));
     expect(home, contains("delivery['fixed_attempt_expires_at']"));
     expect(home, contains('.declineDeliveryFixedDispatch('));
     expect(home, contains('_deliveryViewKey(delivery)'));

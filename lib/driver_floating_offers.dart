@@ -36,7 +36,7 @@ class FloatingOfferIntent {
   final String? fareAmount;
 
   /// Solo para 'decline'/'dismiss': si la tarjeta era de precio fijo uno a uno
-  /// y de qué servicio ('taxi' o 'delivery'). Null = Dart lo deduce de su caché.
+  /// y de qué servicio ('taxi', 'delivery' o 'market'). Null = Dart lo deduce de su caché.
   final bool? sequential;
   final String? service;
 
@@ -58,6 +58,14 @@ class FloatingOfferDisplayState {
 
   final DateTime? deadline;
   final bool dismissed;
+
+  /// ¿Este reloj es del turno que vence en [turn]? En precio fijo la misma
+  /// solicitud puede volver al mismo conductor en otra vuelta: el reloj y el
+  /// descarte del turno anterior ya no valen. Sin turno (ofertado), siempre sí.
+  bool belongsToTurn(DateTime? turn) =>
+      turn == null ||
+      deadline == null ||
+      turn.difference(deadline!).abs() <= const Duration(seconds: 3);
 
   /// La tarjeta ya no está vigente: fue descartada o su reloj terminó.
   bool isOverAt(DateTime now) =>
@@ -155,6 +163,13 @@ class FloatingOfferCard {
     this.paymentLabel,
     this.fareAmount,
     this.counterLabels = const <String>[],
+    this.counterTotals = const <String>[],
+    this.personName,
+    this.personSub,
+    this.personVerified = false,
+    this.priceCaption,
+    this.serviceTag,
+    this.note,
     this.acceptLabel,
     this.actions = 'open_only',
     this.sharedDeadline,
@@ -181,6 +196,13 @@ class FloatingOfferCard {
         paymentLabel: paymentLabel,
         fareAmount: fareAmount,
         counterLabels: counterLabels,
+        counterTotals: counterTotals,
+        personName: personName,
+        personSub: personSub,
+        personVerified: personVerified,
+        priceCaption: priceCaption,
+        serviceTag: serviceTag,
+        note: note,
         acceptLabel: acceptLabel,
         actions: actions,
         sharedDeadline: deadline,
@@ -214,6 +236,25 @@ class FloatingOfferCard {
 
   /// «+ Bs 1»… (3 textos). Vacío = sin «Pedir más por este viaje».
   final List<String> counterLabels;
+
+  /// Total que pediría con cada paso, para el botón «Contraofertar · Bs 16».
+  final List<String> counterTotals;
+
+  /// Pasajero («Camila R.») o local («La Caleta»). Null = se muestra el servicio.
+  final String? personName;
+
+  /// «★ 4.9 (37)», «Recoger un pedido» o «Llevar un paquete».
+  final String? personSub;
+  final bool personVerified;
+
+  /// «Ofrece», «Precio fijo», «Tarifa del pedido»…
+  final String? priceCaption;
+
+  /// Servicio de la etiqueta: categoría del viaje, «Restaurante» o «Supermercado».
+  final String? serviceTag;
+
+  /// Cupón, billetera, lluvia u hora programada; el mismo texto que en la app.
+  final String? note;
   final String? acceptLabel;
 
   /// 'full' (aceptar/contraofertar desde la tarjeta) u 'open_only' (solo abre).
@@ -237,6 +278,13 @@ class FloatingOfferCard {
         if (paymentLabel != null) 'paymentLabel': paymentLabel!,
         if (fareAmount != null) 'fareAmount': fareAmount!,
         if (counterLabels.isNotEmpty) 'counterLabels': counterLabels,
+        if (counterTotals.isNotEmpty) 'counterTotals': counterTotals,
+        if (personName != null) 'personName': personName!,
+        if (personSub != null) 'personSub': personSub!,
+        if (personVerified) 'personVerified': true,
+        if (priceCaption != null) 'priceCaption': priceCaption!,
+        if (serviceTag != null) 'serviceTag': serviceTag!,
+        if (note != null) 'note': note!,
         if (acceptLabel != null) 'acceptLabel': acceptLabel!,
         'actions': actions,
         if (sharedDeadline != null)

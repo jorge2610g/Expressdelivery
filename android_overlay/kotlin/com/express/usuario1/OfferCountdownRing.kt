@@ -38,7 +38,13 @@ class OfferCountdownRing @JvmOverloads constructor(
         }
 
     fun setColor(value: Int) {
+        if (arc.color == value) return
         arc.color = value
+        invalidate()
+    }
+
+    fun setTrackColor(value: Int) {
+        track.color = value
         invalidate()
     }
 

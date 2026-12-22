@@ -21,10 +21,10 @@ void main() {
   test('native retirement is scoped to this package, urgent channel and offer title', () {
     expect(plugin, contains('"cancelOfferNotifications"'));
     expect(plugin, contains('RIDE_OFFER_CHANNEL = "express_urgent"'));
-    expect(plugin, contains('RIDE_OFFER_TITLE = "Nueva solicitud disponible"'));
+    expect(plugin, contains('"Nueva solicitud disponible"'));
     expect(plugin, contains('if (active.packageName != ctx.packageName) continue'));
     expect(plugin, contains('if (notification.channelId != RIDE_OFFER_CHANNEL) continue'));
-    expect(plugin, contains('if (title != RIDE_OFFER_TITLE) continue'));
+    expect(plugin, contains('if (title !in OFFER_TITLES) continue'));
     expect(plugin, contains('manager.cancel(active.tag, active.id)'));
   });
 

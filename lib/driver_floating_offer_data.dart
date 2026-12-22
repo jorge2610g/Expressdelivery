@@ -99,13 +99,16 @@ FloatingOfferCard? driverFloatingCardFromRow(
   required String Function(Object amount, String currency) formatPrice,
   double? pickupDistanceKm,
   String Function(String)? paymentLabel,
+  String Function(String)? categoryLabel,
+  String? Function(Map<String, dynamic> row)? noteOf,
   bool? rideTable,
 }) {
-  if (service == FloatingOfferService.delivery &&
-      row['marketplace_order_id'] != null) return null;
+  // Pedido de restaurante o supermercado: precio fijo, se acepta o se rechaza.
+  final market = service != FloatingOfferService.taxi &&
+      row['marketplace_order_id'] != null;
   final id = row['id']?.toString().trim() ?? '';
   var expiry = DateTime.tryParse(row['expires_at']?.toString() ?? '')?.toUtc();
-  if (service == FloatingOfferService.delivery && expiry == null) {
+  if (service != FloatingOfferService.taxi && expiry == null) {
     // Verified DB contract (2026-10-15): delivery_requests has created_at but
     // NO expires_at. Cap only the floating card to 3 minutes; this does NOT
     // expire the backend request or assume that the delivery was cancelled.
@@ -138,7 +141,7 @@ FloatingOfferCard? driverFloatingCardFromRow(
 
   final pickup = label(row['pickup_address']) ?? 'Ubicación de recogida';
   final destination = label(
-      service == FloatingOfferService.delivery
+      service != FloatingOfferService.taxi
           ? (row['dropoff_address'] ?? row['destination_address'])
           : row['destination_address']) ?? 'Ubicación de destino';
   final currency = label(row['currency']);
@@ -173,11 +176,18 @@ FloatingOfferCard? driverFloatingCardFromRow(
   final rules = driverCounterOfferRules(row);
   final priceValid = priceLabel != 'Precio no disponible';
   // rideTable: la fila viene de ride_requests (taxi o envío tipo parcel).
-  final full = (rideTable ?? service == FloatingOfferService.taxi) &&
+  // Un pedido (market) también: se toma con el mismo botón de la app.
+  final fromRides = (rideTable ?? service == FloatingOfferService.taxi) &&
       row['_express_delivery'] != true &&
-      row['marketplace_order_id'] == null &&
+      row['marketplace_order_id'] == null;
+  final full = (fromRides || market) &&
       priceValid &&
       (_floatingNumber(amount) ?? 0) > 0;
+  final parcel = !market &&
+      (service == FloatingOfferService.delivery ||
+          row['service_mode'] == 'parcel');
+  final merchant = row['merchant_name']?.toString().trim() ?? '';
+  final category = row['category']?.toString().trim() ?? '';
   final tripKm = _floatingNumber(row['route_distance_km']);
   final payment = row['payment_method']?.toString().trim();
   final chipParts = <String>[
@@ -186,16 +196,18 @@ FloatingOfferCard? driverFloatingCardFromRow(
       '★ ${passenger.rating!.toStringAsFixed(1).replaceAll('.', ',')}',
     if (passenger?.firstName != null) passenger!.firstName!.toUpperCase(),
   ];
-  final counterLabels = full && rules.allowed
+  final canCounter = full && fromRides && rules.allowed;
+  final counterLabels = canCounter
       ? <String>[
           for (final step in rules.steps)
             '+ ${formatPrice(step, isoCurrency ?? 'BOB')}',
         ]
       : const <String>[];
 
+  final note = noteOf?.call(row)?.trim();
   return FloatingOfferCard(
     offerId: id,
-    service: service,
+    service: market ? FloatingOfferService.market : service,
     priceLabel: priceLabel,
     routeLabel: '$passengerPrefix$pickup → $destination',
     expiresAt: expiry,
@@ -213,9 +225,42 @@ FloatingOfferCard? driverFloatingCardFromRow(
         : (paymentLabel ?? (value) => value)(payment),
     fareAmount: amount?.toString(),
     counterLabels: counterLabels,
-    acceptLabel: full ? 'ACEPTAR · $priceLabel' : null,
+    counterTotals: canCounter
+        ? <String>[
+            for (final step in rules.steps)
+              formatPrice(rules.fare + step, isoCurrency ?? 'BOB'),
+          ]
+        : const <String>[],
+    personName: market
+        ? (merchant.isEmpty ? null : merchant)
+        : passenger?.displayName ?? (parcel ? 'Envíos' : null),
+    personSub: market
+        ? 'Recoger un pedido'
+        : passenger?.shortRatingLabel ?? (parcel ? 'Llevar un paquete' : null),
+    personVerified: passenger?.verified == true,
+    priceCaption: driverFloatingPriceCaption(rules, market: market, parcel: parcel),
+    serviceTag: market
+        ? (row['merchant_category'] == 'markets' ? 'Supermercado' : 'Restaurante')
+        : parcel || category.isEmpty
+            ? null
+            : (categoryLabel ?? (value) => value)(category),
+    note: note == null || note.isEmpty ? null : note,
+    acceptLabel: full ? 'Aceptar · $priceLabel' : null,
     actions: full ? 'full' : 'open_only',
   );
+}
+
+/// Texto sobre el precio, igual en la oferta de la app y en la tarjeta flotante.
+String driverFloatingPriceCaption(
+  DriverCounterOfferRules rules, {
+  required bool market,
+  required bool parcel,
+}) {
+  if (rules.fixedCoupon) return 'Paga el pasajero';
+  if (rules.couponFree) return 'Express te paga';
+  if (market) return 'Tarifa del pedido';
+  if (parcel) return 'Tarifa del envío';
+  return rules.sequentialFixed ? 'Precio fijo' : 'Ofrece';
 }
 
 /// Foto https del pasajero para la tarjeta; null si no hay pasajero o no es válida.
@@ -225,7 +270,7 @@ String? passengerPhotoFor(DriverRequestPassenger? passenger) {
   return url;
 }
 
-/// Only Taxi and package-delivery requests already authorized by backend.
+/// Viajes, envíos y pedidos que el servidor ya autorizó para este conductor.
 FloatingOfferCard? firstDriverFloatingCard({
   required List<Map<String, dynamic>> rides,
   required List<Map<String, dynamic>> deliveries,
@@ -233,6 +278,8 @@ FloatingOfferCard? firstDriverFloatingCard({
   required String Function(Object amount, String currency) formatPrice,
   double? Function(Map<String, dynamic> row)? pickupDistanceKmOf,
   String Function(String)? paymentLabel,
+  String Function(String)? categoryLabel,
+  String? Function(Map<String, dynamic> row)? noteOf,
 }) {
   for (final ride in rides) {
     final service = ride['service_mode'] == 'parcel'
@@ -240,12 +287,15 @@ FloatingOfferCard? firstDriverFloatingCard({
     final card = driverFloatingCardFromRow(
       ride, service, now, formatPrice: formatPrice,
       pickupDistanceKm: pickupDistanceKmOf?.call(ride),
-      paymentLabel: paymentLabel, rideTable: true);
+      paymentLabel: paymentLabel, categoryLabel: categoryLabel,
+      noteOf: noteOf, rideTable: true);
     if (card != null) return card;
   }
   for (final delivery in deliveries) {
     final card = driverFloatingCardFromRow(
-      delivery, FloatingOfferService.delivery, now, formatPrice: formatPrice);
+      delivery, FloatingOfferService.delivery, now, formatPrice: formatPrice,
+      pickupDistanceKm: pickupDistanceKmOf?.call(delivery),
+      paymentLabel: paymentLabel, categoryLabel: categoryLabel, noteOf: noteOf);
     if (card != null) return card;
   }
   return null;

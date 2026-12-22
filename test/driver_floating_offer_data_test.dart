@@ -1,5 +1,6 @@
 import 'package:expressdelivery/driver_floating_offer_data.dart';
 import 'package:expressdelivery/driver_floating_offer_policy.dart';
+import 'package:expressdelivery/driver_floating_offers.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -103,9 +104,63 @@ void main() {
         FloatingOfferService.taxi, now, formatPrice: money), isNull);
   });
 
-  test('restaurant marketplace deliveries are excluded from Express conductor', () {
-    expect(driverFloatingCardFromRow({...delivery, 'marketplace_order_id': 'm1'},
-        FloatingOfferService.delivery, now, formatPrice: money), isNull);
+  group('pedido de restaurante o supermercado', () {
+    final turn = now.add(const Duration(seconds: 25));
+    final order = <String, dynamic>{
+      ...delivery,
+      'marketplace_order_id': 'm1',
+      'merchant_name': 'La Caleta',
+      'merchant_category': 'restaurants',
+      'dispatch_style': 'sequential',
+      'fixed_attempt_expires_at': turn.toIso8601String(),
+      'route_distance_km': 0.8,
+      'payment_method': 'cash',
+    };
+
+    test('sale en la tarjeta: local, precio fijo y aceptar', () {
+      final card = firstDriverFloatingCard(
+        rides: const [], deliveries: [order], now: now,
+        formatPrice: (a, c) => '\$ $a',
+        pickupDistanceKmOf: (_) => 0.2,
+        paymentLabel: (_) => 'Efectivo',
+      )!;
+      expect(card.service, FloatingOfferService.market);
+      expect(card.toMap()['service'], 'market');
+      expect(card.expiresAt, turn);
+      expect(card.personName, 'La Caleta');
+      expect(card.personSub, 'Recoger un pedido');
+      expect(card.serviceTag, 'Restaurante');
+      expect(card.priceCaption, 'Tarifa del pedido');
+      expect(card.pickupDistanceLabel, '200 m');
+      expect(card.tripLabel, '0,8 km');
+      expect(card.paymentLabel, 'Efectivo');
+      expect(card.actions, 'full');
+      expect(card.acceptLabel, 'Aceptar · \$ 2400');
+      expect(card.counterLabels, isEmpty);
+      expect(card.counterTotals, isEmpty);
+    });
+
+    test('un supermercado se nombra y sin turno no sale', () {
+      expect(driverFloatingCardFromRow(
+          {...order, 'merchant_category': 'markets'},
+          FloatingOfferService.delivery, now, formatPrice: money)!.serviceTag,
+          'Supermercado');
+      expect(driverFloatingCardFromRow(
+          {...order, 'fixed_attempt_expires_at': null},
+          FloatingOfferService.delivery, now, formatPrice: money), isNull);
+      expect(driverFloatingOfferMatches(
+          order, 'd1', FloatingOfferService.delivery, now), isTrue);
+    });
+  });
+
+  test('el reloj de un turno anterior no vale para el nuevo', () {
+    final turn = now.add(const Duration(seconds: 30));
+    final old = FloatingOfferDisplayState(
+        deadline: now.subtract(const Duration(seconds: 30)));
+    expect(old.isOverAt(now), isTrue);
+    expect(old.belongsToTurn(turn), isFalse);
+    expect(old.belongsToTurn(null), isTrue);
+    expect(FloatingOfferDisplayState(deadline: turn).belongsToTurn(turn), isTrue);
   });
 
   test('selects first eligible offer after an expired Taxi row', () {
@@ -165,7 +220,12 @@ void main() {
       expect(card.paymentLabel, 'Efectivo');
       expect(card.fareAmount, '15');
       expect(card.counterLabels, ['+ Bs 1.0', '+ Bs 2.0', '+ Bs 3.0']);
-      expect(card.acceptLabel, 'ACEPTAR · Bs 15');
+      expect(card.acceptLabel, 'Aceptar · Bs 15');
+      expect(card.counterTotals, ['Bs 16.0', 'Bs 17.0', 'Bs 18.0']);
+      expect(card.personName, 'María');
+      expect(card.personSub, '★ 4.9 (12)');
+      expect(card.priceCaption, 'Ofrece');
+      expect(card.serviceTag, 'motorcycle');
       expect(card.actions, 'full');
       final map = card.toMap();
       expect(map['actions'], 'full');

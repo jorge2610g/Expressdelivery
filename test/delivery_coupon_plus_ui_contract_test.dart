@@ -106,7 +106,7 @@ void giftCouponClaimContract() {
     final rules = File('lib/driver_floating_offer_data.dart').readAsStringSync();
     expect(rules, contains('final couponFree = ride[\'pricing_mode\'] == \'fixed\''));
     expect(src, contains('final couponFree = counterRules.couponFree;'));
-    expect(src, contains("'Express te paga'"));
+    expect(rules, contains("'Express te paga'"));
     expect(src, contains('free-coupon-offer-line'));
     expect(src, contains('Viaje gratis con cupón: no cobres. '));
     expect(src, contains('fixed: fixedCoupon || couponFree || sequentialFixed || marketplaceOrder,'));
