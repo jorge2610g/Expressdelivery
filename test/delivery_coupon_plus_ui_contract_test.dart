@@ -71,7 +71,7 @@ void driverFreeCouponContract() {
   test('el conductor no cobra un viaje cubierto por cupón', () {
     final src = File('lib/video_style_home.dart').readAsStringSync();
     expect(src, contains("trip['passenger_due_amount']"));
-    expect(src, contains('NO COBRAR AL PASAJERO'));
+    expect(src, contains('No cobrar al pasajero'));
     expect(src, contains('No recibas dinero del pasajero.'));
   });
 }

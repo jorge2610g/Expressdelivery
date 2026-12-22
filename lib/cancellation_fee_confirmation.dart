@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'driver_service_sheets.dart';
 import 'services/express_service.dart';
 
 /// Displays the server-calculated fee before the user confirms cancellation.
@@ -65,6 +66,20 @@ Future<num?> _confirmQuotedCancellationFee(
       ? ' Quedan ${(seconds ~/ 60)}:${(seconds % 60).toString().padLeft(2, '0')} para que termine el plazo de espera.'
       : '';
   final explanation = isPassenger ? 'El conductor ya aceptó el viaje. ' : '';
+  if (!isPassenger) {
+    final accepted = await showDriverConfirm(
+      context,
+      icon: Icons.warning_amber_rounded,
+      title: 'Cancelar con cobro',
+      message:
+          'Se registrará una deuda de ${quote['currency'] ?? ''} ${_amount(fee)}.'
+          '$remaining ¿Quieres continuar?',
+      okLabel: 'Cancelar y aceptar el cobro',
+      noLabel: 'Seguir esperando',
+      danger: true,
+    );
+    return accepted ? fee : null;
+  }
   return await showDialog<num>(
         context: context,
         builder: (dialogContext) => AlertDialog(

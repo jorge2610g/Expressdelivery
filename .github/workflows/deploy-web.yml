@@ -57,7 +57,11 @@ jobs:
           pickup = Path('lib/location_picker.dart').read_text()
           assert start.count("'¿A dónde vas?'") == 1
           assert "'Confirma el punto de partida',\n                                  textAlign: TextAlign.center" in pickup
-          assert home.count("textAlign: TextAlign.center") >= 12
+          # Los títulos del conductor viven también en su tarjeta y sus hojas.
+          titles = home + ''.join(Path('lib', f).read_text() for f in (
+              'driver_request_card.dart', 'driver_service_sheets.dart',
+              'driver_notice_sheet.dart'))
+          assert titles.count("textAlign: TextAlign.center") >= 20
           assert "largeIcon: const DrawableResourceAndroidBitmap(" in native
           assert 'ic_express_notification_large' in branding
           assert 'express_app_icon.png' in branding

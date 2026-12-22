@@ -303,9 +303,10 @@ void main() {
     final home = File('lib/video_style_home.dart').readAsStringSync();
     final start = home.indexOf('class _DriverBottomPanel');
     final body = home.substring(start, start + 4500);
-    expect(body,
-        contains('bottomPadding: 8 + MediaQuery.viewPaddingOf(context).bottom'));
-    expect(home, contains('bottomPadding ?? 18 + MediaQuery'));
+    expect(
+        body,
+        contains('driverRequestCardMargin + '
+            'MediaQuery.viewPaddingOf(context).bottom'));
   });
 
   for (final dark in [false, true]) {

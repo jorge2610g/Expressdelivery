@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'design/passenger_palette.dart';
+
 const driverNavigationTourSeenKey = 'driver_navigation_tour_seen_v1';
 
 const _blue = Color(0xFF0B57D0);
@@ -29,29 +31,35 @@ Future<void> markDriverNavigationTourSeen() async {
 class DriverNavigationTourStep {
   final String title;
   final String text;
-  const DriverNavigationTourStep(this.title, this.text);
+  final IconData icon;
+  const DriverNavigationTourStep(this.title, this.text, this.icon);
 }
 
 const driverNavigationTourSteps = <DriverNavigationTourStep>[
   DriverNavigationTourStep(
     'Sigue la flecha de arriba',
     'Ahí ves hacia dónde girar y a cuántos metros.',
+    Icons.turn_right_rounded,
   ),
   DriverNavigationTourStep(
     'Voz de la ruta',
     'Te avisa cada giro hablando. Toca el parlante para silenciarla.',
+    Icons.volume_up_rounded,
   ),
   DriverNavigationTourStep(
     'Mira toda la ruta',
     'El botón de ruta muestra el recorrido completo. La mira te devuelve a tu posición.',
+    Icons.route_rounded,
   ),
   DriverNavigationTourStep(
     'Si te desvías, no pasa nada',
     'La ruta se recalcula sola. Toca Salir para cerrar la navegación.',
+    Icons.sync_rounded,
   ),
   DriverNavigationTourStep(
     'Al llegar',
     'Verás Llegaste en verde y la navegación se cierra. Para el siguiente tramo, toca Navegar otra vez.',
+    Icons.flag_rounded,
   ),
 ];
 
@@ -220,82 +228,71 @@ class _DriverNavigationTourState extends State<DriverNavigationTour> {
   }
 
   Widget _card(DriverNavigationTourStep info, int step, bool more) {
-    final last = !more;
+    TextStyle style(double size, FontWeight weight, Color color) =>
+        TextStyle(fontSize: size, fontWeight: weight, color: color);
+    final accent = PassengerPalette.accent(context);
+    final muted = PassengerPalette.muted(context);
     return Semantics(
       container: true,
       label: 'Guía de navegación, paso ${step + 1} de 5',
       child: Material(
         key: _cardKey,
-        color: Colors.white,
+        color: PassengerPalette.surface(context),
         elevation: 8,
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(22),
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(18, 14, 18, 4),
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
-                info.title,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF101828),
-                ),
+              Row(
+                children: [
+                  Icon(info.icon, size: 24, color: accent),
+                  const SizedBox(width: 9),
+                  Expanded(
+                    child: Text(
+                      info.title,
+                      style: style(16.5, FontWeight.w900,
+                          PassengerPalette.text(context)),
+                    ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Text(
                 info.text,
-                style: const TextStyle(
-                  fontSize: 14,
-                  height: 1.4,
-                  color: Color(0xFF475467),
-                ),
+                style: style(
+                        14, FontWeight.w400, PassengerPalette.text(context))
+                    .copyWith(height: 1.4),
               ),
-              ...[
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    for (var i = 0; i < driverNavigationTourSteps.length; i++)
-                      Container(
-                        margin: const EdgeInsets.only(right: 6),
-                        width: i == step ? 20 : 8,
-                        height: 8,
-                        decoration: BoxDecoration(
-                          color: i == step ? _blue : const Color(0xFFD0D5DD),
-                          borderRadius: BorderRadius.circular(4),
-                        ),
-                      ),
-                    const Spacer(),
-                    Text(
-                      '${step + 1} de 5',
-                      style: const TextStyle(fontSize: 12, color: Color(0xFF667085)),
-                    ),
-                  ],
-                ),
-              ],
-              const SizedBox(height: 4),
               Wrap(
                 alignment: WrapAlignment.spaceBetween,
                 crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
                 children: [
+                  Text('Paso ${step + 1} de 5',
+                      style: style(12.5, FontWeight.w400, muted)),
                   TextButton(
                     onPressed: widget.onFinish,
                     style: TextButton.styleFrom(
-                      minimumSize: const Size(72, 48),
-                      foregroundColor: const Color(0xFF475467),
+                      minimumSize: const Size(48, 48),
+                      foregroundColor: muted,
                     ),
-                    child: const Text('Omitir'),
+                    child: const Text('Omitir',
+                        style: TextStyle(
+                            fontSize: 14.5, fontWeight: FontWeight.w800)),
                   ),
-                  FilledButton(
-                      onPressed: _next,
-                      style: FilledButton.styleFrom(
-                        backgroundColor: _blue,
-                        minimumSize: const Size(48, 48),
-                        padding: const EdgeInsets.symmetric(horizontal: 28),
-                      ),
-                      child: Text(last ? 'Entendido' : 'Siguiente'),
+                  TextButton(
+                    onPressed: _next,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(48, 48),
+                      foregroundColor: accent,
                     ),
+                    child: Text(more ? 'Siguiente' : 'Entendido',
+                        style: const TextStyle(
+                            fontSize: 14.5, fontWeight: FontWeight.w900)),
+                  ),
                 ],
               ),
             ],

@@ -296,11 +296,11 @@ class DriverNavOverlay extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Material(
-              color: arrived ? const Color(0xFF12805C) : Colors.black,
+              color: arrived ? const Color(0xFF0F7A37) : const Color(0xFF0B3E91),
               elevation: 6,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(24),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 child: Row(
                   children: [
                     Icon(
@@ -359,7 +359,7 @@ class DriverNavOverlay extends StatelessWidget {
   }
 }
 
-/// «Navegar» flotante, translúcido, sobre la tarjeta del viaje.
+/// «Navegar» flotante sobre la tarjeta del viaje.
 class DriverNavFloatingButton extends StatelessWidget {
   final VoidCallback onTap;
   final bool busy;
@@ -367,14 +367,14 @@ class DriverNavFloatingButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-        color: _expressBlue.withValues(alpha: .84),
-        elevation: 4,
-        shape: const StadiumBorder(side: BorderSide(color: Colors.white70, width: 1.5)),
+        color: _expressBlue,
+        elevation: 5,
+        shape: const StadiumBorder(),
         child: InkWell(
           customBorder: const StadiumBorder(),
           onTap: busy ? null : onTap,
           child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+            padding: const EdgeInsets.fromLTRB(16, 12, 20, 12),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -385,14 +385,14 @@ class DriverNavFloatingButton extends StatelessWidget {
                     child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
                   )
                 else
-                  const Icon(Icons.near_me_rounded, color: Colors.white, size: 18),
+                  const Icon(Icons.near_me_rounded, color: Colors.white, size: 21),
                 const SizedBox(width: 8),
                 const Text(
                   'Navegar',
                   style: TextStyle(
                     color: Colors.white,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                    fontSize: 16,
                   ),
                 ),
               ],

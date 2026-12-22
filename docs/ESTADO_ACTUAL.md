@@ -1,6 +1,6 @@
 # Estado actual de Express — 2026-12-22
 
-> **2026-12-22: el modo conductor pasa a la maqueta aprobada, por partes** (`docs/maquetas/flujo-conductor/`). Parte 1 en la web (PR #1092): Inicio, menú, avisos, barra flotante, mapa de calor y entrada directa al modo conductor al enviar la solicitud. En la web el modo conductor solo existe para cuentas de Prueba; Android lo recibe con el próximo APK. Probado con pruebas automáticas y capturas, **no en un teléfono real**. Parte 2 (PR #1093): solicitudes, espera y lista. **Faltan:** servicio en curso, historial, ganancias, billetera, perfil y trabajo.
+> **2026-12-22: el modo conductor pasa a la maqueta aprobada, por partes** (`docs/maquetas/flujo-conductor/`). Parte 1 en la web (PR #1092): Inicio, menú, avisos, barra flotante, mapa de calor y entrada directa al modo conductor al enviar la solicitud. En la web el modo conductor solo existe para cuentas de Prueba; Android lo recibe con el próximo APK. Probado con pruebas automáticas y capturas, **no en un teléfono real**. Parte 2 (PR #1093): solicitudes, espera y lista. Parte 3 (PR #1094): servicio en curso, navegación y sus ventanas. **Faltan:** historial, ganancias, billetera, perfil y trabajo.
 
 > **2026-12-22: la app solo muestra lo que está activo en la ciudad** (PR #1090), para pasajero y conductor; en la web, Android con el próximo APK. **Pendiente:** cambio de foto y documentos del conductor con verificación automática (hoy solo al registrarse).
 

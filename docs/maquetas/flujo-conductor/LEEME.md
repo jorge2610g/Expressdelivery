@@ -10,7 +10,7 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 |---|---|---|---|
 | 1 | Inicio (mapa, en línea, ganancia de hoy, menú) | `lib/video_style_home.dart` (`DriverMapHome`, `_DriverBottomPanel`), `lib/connected_experience.dart` (`_DriverShell`) | **En la app** desde el 2026-12-22, con el menú (1f), los avisos (11) y la barra flotante |
 | 2 | Solicitudes: la lista, cada solicitud que llega, la oferta y la espera | `_showDriverRequests`, `_DriverRequestPopup`, `_DriverOfferWaitingOverlay` (`lib/video_style_home.dart`) | **En la app** desde el 2026-12-22 (`lib/driver_request_card.dart`) |
-| 3 | Servicio en curso: viaje, envío, restaurante y supermercado, con navegación | `_DriverActiveTripCard`, `_DriverOrderTripCard` (`lib/video_style_home.dart`), `lib/driver_navigation.dart` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
+| 3 | Servicio en curso: viaje, envío, restaurante y supermercado, con navegación | `_DriverActiveTripCard`, `_DriverOrderTripCard` (`lib/video_style_home.dart`), `lib/driver_navigation.dart` | **En la app** desde el 2026-12-22 (`lib/driver_service_card.dart`, `lib/driver_service_sheets.dart`) |
 | 4 | Fuera de la app: burbuja, oferta sobre otra app, pantalla de bloqueo y aviso | `android_overlay/kotlin/com/express/usuario1/`, `lib/driver_floating_offers.dart` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
 | 5 | Historial | `lib/express_account_pages.dart` (`_DriverHistoryPage`) | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
 | 6 | Ganancias | `_DriverEarnings` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
@@ -18,7 +18,7 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 | 8 | Perfil: cuenta, dinero, soporte | `ExpressProfileHubPage` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
 | 9 | Trabajo: vehículo y documentos, servicios, nivel, campeonato y suscripción (se abren desde Perfil) | `lib/driver_setup.dart`, `lib/driver_work_permissions_page.dart`, `lib/driver_level_page.dart`, `lib/driver_championship_page.dart`, `lib/driver_subscription_page.dart` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
 | 10 | Menú: retos, referidos, tutoriales, Centro Express, permisos y ventana flotante | `lib/benefits_page.dart`, `lib/driver_tutorials_page.dart`, `lib/connected_center.dart`, `lib/avisos_page.dart`, `lib/driver_permissions_page.dart` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
-| 11 | Avisos al conectarse: documentos, suscripción, deuda, videos, Moto Plus, WhatsApp, GPS, zona, revisión y suspensión | `_toggleOnline`, `_chooseMotoMode`, `_checkIntegrityStatus`, `_showSubscriptionExpiredDialog` (`lib/video_style_home.dart`), `lib/driver_blocker_actions.dart`, `lib/whatsapp_verification_gate.dart` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
+| 11 | Avisos al conectarse: documentos, suscripción, deuda, videos, Moto Plus, WhatsApp, GPS, zona, revisión y suspensión | `_toggleOnline`, `_chooseMotoMode`, `_checkIntegrityStatus`, `_showSubscriptionExpiredDialog` (`lib/video_style_home.dart`), `lib/driver_blocker_actions.dart`, `lib/whatsapp_verification_gate.dart` | **En la app** desde el 2026-12-22 (`lib/driver_notice_sheet.dart`) |
 
 ## Pantalla 1: Inicio, modelo A
 
@@ -75,7 +75,8 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 - **Cambia el diseño:** la dirección del punto al que va está siempre visible (hoy hay que desplegar); el tramo siguiente se ve en gris; todas las confirmaciones usan la misma hoja inferior.
 - **La ruta nunca queda debajo de la tarjeta:** misma regla de la pantalla 2, dejando libres también los botones del mapa. Reemplaza el margen fijo de 330.
 - Detalles sin dibujar que se conservan: teléfono del destinatario, envío de un local que solo se entrega («NO COBRAR AL CLIENTE»), pago en parte con billetera, cancelar con cobro y ampliar la foto.
-- **Por comprobar en la app (no verificado):** con cupón parcial en efectivo, la ventana de cobro parece usar `final_fare` y no `passenger_due_amount`.
+- **Cupón parcial en efectivo, comprobado (2026-12-22):** en los viajes reales con cupón, `final_fare` ya es lo que debe el pasajero, así que la ventana de cobro muestra el monto correcto.
+- **En la app:** sin navegar, el mapa muestra la ruta completa y se acerca al avanzar. «Mi ubicación» acerca el mapa al conductor 10 segundos y después vuelve a la ruta. La calificación empieza en 5 estrellas, como antes. Con SOS activo se sigue pudiendo navegar. Si el conductor cancela sin elegir motivo, queda «Cancelado por el conductor» (antes decía «por el pasajero»).
 
 ## Pantalla 4: ofertas fuera de la app (Android)
 

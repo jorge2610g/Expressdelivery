@@ -17,9 +17,10 @@ void main() {
   });
 
   test('la tarjeta del taxi sigue arrastrándose (abre y cierra con el dedo)', () {
-    expect(src, contains('onVerticalDragUpdate'));
-    expect(src, contains('_TripSheetGrip('));
-    expect(src, contains('_settle(velocity'));
+    expect(src, contains('return DriverServiceCard('));
+    final card = File('lib/driver_service_card.dart').readAsStringSync();
+    expect(card, contains('onVerticalDragUpdate'));
+    expect(card, contains('_settle(velocity'));
   });
 
   test('sin tarjetas ni colores inventados del pedido', () {

@@ -82,7 +82,9 @@ void main() {
           File('lib/express_boarding_pin_dialog.dart').readAsStringSync();
       expect(home, isNot(contains("hintText: '0000'")));
       expect(pinDialog, isNot(contains("hintText: '0000'")));
-      expect(pinDialog, contains('helperMaxLines: 2'));
+      // Las casillas vacías muestran un punto, no un cero.
+      expect(File('lib/driver_service_sheets.dart').readAsStringSync(),
+          contains("i < text.length ? text[i] : '·'"));
     });
 
     test('both widgets import the shared countdown', () {

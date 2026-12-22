@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'private_voice_call.dart';
+import 'driver_service_sheets.dart';
 import 'services/express_service.dart';
 import 'trip_whatsapp.dart';
 
@@ -101,10 +102,48 @@ bool tripContactButtonVisible({
             isRestaurant: isRestaurant)
         .isNotEmpty;
 
+IconData _contactIcon(TripContactOption option) => switch (option) {
+      TripContactOption.internet => Icons.wifi_calling_3_rounded,
+      TripContactOption.phone => Icons.phone_rounded,
+      TripContactOption.whatsapp => Icons.chat_rounded,
+    };
+
+String _contactTitle(TripContactOption option) => switch (option) {
+      TripContactOption.internet => 'Llamada gratis por internet',
+      TripContactOption.phone => 'Llamada normal',
+      TripContactOption.whatsapp => 'Mensaje por WhatsApp',
+    };
+
+String _contactSubtitle(TripContactOption option) => switch (option) {
+      TripContactOption.internet => 'Dentro de Express, sin costo',
+      TripContactOption.phone => 'Con el teléfono de tu equipo',
+      TripContactOption.whatsapp => 'Abre WhatsApp con el mensaje listo',
+    };
+
 Future<TripContactOption?> _showContactSheet(
   BuildContext context,
-  List<TripContactOption> options,
-) {
+  List<TripContactOption> options, {
+  required bool asDriver,
+}) {
+  if (asDriver) {
+    return showDriverOptions<TripContactOption>(
+      context,
+      title: 'Llamar',
+      options: [
+        for (final option in options)
+          DriverSheetOption(
+            option,
+            key: ValueKey('trip-contact-${option.name}'),
+            icon: _contactIcon(option),
+            title: _contactTitle(option),
+            subtitle: _contactSubtitle(option),
+            color: option == TripContactOption.whatsapp
+                ? const Color(0xFF1FA855)
+                : null,
+          ),
+      ],
+    );
+  }
   return showModalBottomSheet<TripContactOption>(
     context: context,
     showDragHandle: true,
@@ -124,25 +163,13 @@ Future<TripContactOption?> _showContactSheet(
               ListTile(
                 key: ValueKey('trip-contact-${option.name}'),
                 leading: Icon(
-                  switch (option) {
-                    TripContactOption.internet => Icons.wifi_calling_3_rounded,
-                    TripContactOption.phone => Icons.phone_rounded,
-                    TripContactOption.whatsapp => Icons.chat_rounded,
-                  },
+                  _contactIcon(option),
                   color: option == TripContactOption.whatsapp
                       ? const Color(0xFF1FA855)
                       : null,
                 ),
-                title: Text(switch (option) {
-                  TripContactOption.internet => 'Llamada gratis por internet',
-                  TripContactOption.phone => 'Llamada normal',
-                  TripContactOption.whatsapp => 'Mensaje por WhatsApp',
-                }),
-                subtitle: Text(switch (option) {
-                  TripContactOption.internet => 'Dentro de Express, sin costo',
-                  TripContactOption.phone => 'Con el teléfono de tu equipo',
-                  TripContactOption.whatsapp => 'Abre WhatsApp con el mensaje listo',
-                }),
+                title: Text(_contactTitle(option)),
+                subtitle: Text(_contactSubtitle(option)),
                 onTap: () => Navigator.pop(sheetContext, option),
               ),
           ],
@@ -153,40 +180,25 @@ Future<TripContactOption?> _showContactSheet(
 }
 
 Future<bool?> _askRecipient(BuildContext context, String senderName,
-    String recipientName) {
-  return showModalBottomSheet<bool>(
-    context: context,
-    showDragHandle: true,
-    builder: (sheetContext) => SafeArea(
-      top: false,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Text('¿A quién quieres contactar?',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-            const SizedBox(height: 10),
-            ListTile(
-              leading: const Icon(Icons.person_rounded),
-              title: const Text('Al remitente'),
-              subtitle: senderName.isEmpty ? null : Text(senderName),
-              onTap: () => Navigator.pop(sheetContext, false),
-            ),
-            ListTile(
-              leading: const Icon(Icons.inventory_2_rounded),
-              title: const Text('Al destinatario'),
-              subtitle: recipientName.isEmpty ? null : Text(recipientName),
-              onTap: () => Navigator.pop(sheetContext, true),
-            ),
-          ],
+        String recipientName) =>
+    showDriverOptions<bool>(
+      context,
+      title: '¿A quién quieres contactar?',
+      options: [
+        DriverSheetOption(
+          false,
+          icon: Icons.person_rounded,
+          title: 'Al remitente',
+          subtitle: senderName,
         ),
-      ),
-    ),
-  );
-}
+        DriverSheetOption(
+          true,
+          icon: Icons.inventory_2_rounded,
+          title: 'Al destinatario',
+          subtitle: recipientName,
+        ),
+      ],
+    );
 
 /// Botón «Llamar»: abre la ventana con las opciones encendidas. Con una sola
 /// opción la ejecuta directo, sin ventana.
@@ -231,7 +243,7 @@ Future<void> openTripContact({
   );
   if (options.isEmpty) return;
   final choice =
-      options.length == 1 ? options.first : await _showContactSheet(context, options);
+      options.length == 1 ? options.first : await _showContactSheet(context, options, asDriver: asDriver);
   if (choice == null || !context.mounted) return;
 
   final voice = ExpressPrivateVoiceCall.instance;
@@ -271,6 +283,7 @@ Future<void> openDeliveryContact({
   required String customerId,
   required String courierId,
   TripContactSwitches switches = TripContactSwitches.beforeLoad,
+  bool asDriver = false,
 }) async {
   if (deliveryId.isEmpty || customerId.isEmpty || courierId.isEmpty) return;
   final target = deliveryCallTarget(
@@ -286,7 +299,7 @@ Future<void> openDeliveryContact({
   ];
   if (options.isEmpty) return;
   final choice =
-      options.length == 1 ? options.first : await _showContactSheet(context, options);
+      options.length == 1 ? options.first : await _showContactSheet(context, options, asDriver: asDriver);
   if (choice == null || !context.mounted) return;
   final voice = ExpressPrivateVoiceCall.instance;
   if (choice == TripContactOption.internet) {
