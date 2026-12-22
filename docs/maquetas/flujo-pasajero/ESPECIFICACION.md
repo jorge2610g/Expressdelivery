@@ -290,7 +290,7 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
 
 - Fondo oscuro; al tocarlo, se cierra. Hoja con handle.
 - Título «Tus cupones» (20 px, peso 900).
-- Campo «Escribe un código», con la ayuda «Se aplica al precio base del viaje.», y botón azul «Agregar».
+- Campo «Escribe un código», con la ayuda «Se aplica a viajes con precio fijo.», y botón azul «Agregar».
 - Sección «Tus cupones», o «Puesto en este viaje» si ya hay uno puesto.
 - Cada cupón va en una caja con borde: ícono `local_offer` azul, título (por ejemplo «BIENVENIDA · −$ 1.000») y subtítulo (por ejemplo «Vence el 31 de diciembre»).
   - El botón con borde azul dice «Poner» o «Quitar».
@@ -360,12 +360,12 @@ En la app hoy: `PickupConfirmationPage` (`lib/location_picker.dart`).
 
 **Para pasarlo a la app:**
 
-- La app ya tiene un comienzo: `lib/street_corners.dart` (`StreetCorners`) y `_snapPickupToCorner`, que pega el punto a la esquina más cercana. Hoy **no hace nada**, porque depende de `ExpressMapProvider.osmEnabled`, que está en `false`, y aun encendido solo usa esquinas, a 70 m como máximo.
-- **Las calles salen de Mapbox**, el único proveedor de mapas de la app. No usar OpenStreetMap, Overpass, Nominatim ni OSRM: están apagados por orden del propietario y no se encienden para esto. `StreetCorners.around` consulta Overpass, así que esa parte se reemplaza; el cálculo de cruces sirve de base.
-- Los puntos son los cruces y la mitad de cada tramo entre cruces. Antes de programar hay que confirmar en los términos de Mapbox si se pueden guardar en nuestra base de datos o si se calculan en el momento con su mapa.
+- **Ya está en la app** (2026-12-22): `lib/street_corners.dart` (`StreetCorners.around`) lee las calles del mapa vectorial de Mapbox (`mapbox-streets-v8`, zoom 16) y calcula en el momento los cruces y la mitad de cada cuadra. `PickupConfirmationPage` salta al más cercano al entrar y al soltar.
+- **Las calles salen de Mapbox**, el único proveedor de mapas de la app. No usar OpenStreetMap, Overpass, Nominatim ni OSRM: están apagados por orden del propietario.
+- Los puntos son los cruces y la mitad de cada tramo entre cruces.
 - Quedan fuera los pasajes peatonales y las autopistas. En cuadras muy cortas, de menos de unos 60 m, no hace falta el punto del medio.
 - Si no hay calles cerca, la persona pone el punto a mano (propietario, 2026-12-22).
-- El servidor debe comprobar que el origen del viaje sea un punto válido, no solo la app.
+- Los puntos se calculan en el teléfono y no se guardan en nuestra base de datos: los términos de Mapbox no lo autorizan con claridad. Por eso **el servidor todavía no comprueba** que el origen sea uno de esos puntos.
 
 ### 4.6 Buscando conductor (captura `06-buscando`)
 

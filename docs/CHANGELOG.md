@@ -1,4 +1,10 @@
 # Registro de cambios de Express
+- (PR pendiente) **Pasajero: cupones solo con precio fijo, puntos fijos de recogida y botones del mapa más grandes.** Sin interruptor.
+  - **Cupones:** el precio ofertado nunca lleva cupón. Si el servicio solo tiene precio ofertado, no se ven. El cupón de primer viaje elige solo el precio fijo. El servidor rechaza un cupón en una oferta y calcula el descuento sobre la tarifa fija (migración `20261222220000`).
+  - **Precio fijo y ofertado a la vez** en Mototaxi: Trinidad (Pruebas y Producción) e Iquique solo en Pruebas. Un viaje programado respeta el precio fijo elegido.
+  - **Billetera:** «Usar mi billetera» cuenta lo que falta después del cupón y no sale si queda en 0. Colores de la paleta única.
+  - **Punto de partida:** salta a la esquina o mitad de cuadra más cercana, hasta 200 m, con calles de Mapbox. Sin calles cerca, se pone a mano.
+  - **Botones del mapa** (ruta y demanda) de 52 px.
 - (PR #1066) **Maqueta del pasajero: selfie en el primer viaje y rediseño de «Cupones y beneficios»**, con los pendientes 9 y 10 anotados. Solo diseño y documentación. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: «Tu próximo viaje es gratis» con fondo navideño**, y pendiente 8 anotado: el fondo se elegirá desde el panel. Solo diseño y documentación. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: billetera con cupón y cupón de primer viaje.** «Usar mi billetera» descuenta sobre lo que falta por pagar y no sale si el viaje queda en $ 0; el cupón de primer viaje se pone solo en el precio fijo. Pendientes 5, 6 y 7 anotados. Solo diseño y documentación. Sin interruptor.

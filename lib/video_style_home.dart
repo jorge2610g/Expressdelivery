@@ -4354,11 +4354,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   bool get _bothPrices =>
       fareQuote['price_mode']?.toString() == 'both' && fixedQuote.isNotEmpty;
 
-  /// Cupón con precio ofertado (interruptor del panel): con cupón la tarifa queda
-  /// en la base por km, sin −/+, y el conductor solo acepta o rechaza.
-  bool get _couponInOfferAllowed => true;
-
-  bool get _couponAllowed => _fixedChosen || _couponInOfferAllowed;
+  /// Los cupones son solo para precio fijo (orden del propietario, 2026-12-22):
+  /// si el servicio solo tiene precio ofertado no hay cupones.
+  bool get _couponAllowed =>
+      _bothPrices || fareQuote['price_mode']?.toString() == 'fixed';
 
   bool get _fixedChosen =>
       fareQuote['price_mode']?.toString() == 'fixed' ||
@@ -4384,7 +4383,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       scheduledFixedPrice = fixed;
       if (fixed) {
         fareManuallyEdited = false;
-        final base = _offerAmount();
+        final base = _bothPrices ? _fixedAmount() : _offerAmount();
         if (base != null && base > 0) fare = base;
       }
     });
@@ -4410,7 +4409,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       walletFixedPrice = fixed;
       if (fixed) {
         fareManuallyEdited = false;
-        final base = _offerAmount();
+        final base = _bothPrices ? _fixedAmount() : _offerAmount();
         if (base != null && base > 0) fare = base;
       }
     });
@@ -4425,6 +4424,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       asDouble(fareQuote['minimum_allowed_fare']) ??
       asDouble(fareQuote['recommended_fare']) ??
       asDouble(fareQuote['amount']);
+
+  /// Tarifa sobre la que descuenta un cupón: siempre la del precio fijo.
+  double? _couponBaseFare() => _bothPrices
+      ? _fixedAmount()
+      : asDouble(fareQuote['minimum_allowed_fare']);
 
   /// El pasajero tocó «Tú eliges tu precio»: el cupón automático no lo saca de ahí.
   bool _offerChosenByUser = false;
@@ -4601,7 +4605,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         if (!fareManuallyEdited || fare.toDouble() < recommended) {
           fare = recommended;
         }
-        if (altQuote.isNotEmpty && priceChoice == 'fixed') {
+        if (altQuote.isNotEmpty && _fixedChosen) {
           fare = _fixedAmount() ?? fare;
         }
       });
@@ -5573,13 +5577,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     if (_autoCouponDismissed || _autoCouponChecking) return;
     final origin = pickup;
     if (origin == null || serviceType == 'delivery') return;
-    if (!_couponAllowed) return; // cupones: precio fijo (u ofertado si el panel lo permite)
+    if (!_couponAllowed) return; // cupones: solo con precio fijo
     if (benefitCoupon.text.trim().isNotEmpty) return;
     if (_couponOnHold && _offerChosenByUser) return;
     _autoCouponChecking = true;
     try {
       // Con cupón la tarifa es la mínima del servidor: se consulta con esa tarifa.
-      final quoteMinimum = asDouble(fareQuote['minimum_allowed_fare']);
+      final quoteMinimum = _couponBaseFare();
       final checkFare =
           (quoteMinimum != null && quoteMinimum > 0) ? quoteMinimum : fare;
       final check = await BenefitsService().autoFirstTripCoupon(
@@ -5654,7 +5658,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   }
 
   Future<void> _loadAvailableCoupons() async {
-    if (serviceType == 'delivery') {
+    if (serviceType == 'delivery' || !_couponAllowed) {
+      _availableCouponsEpoch++;
       if (availableCoupons.isNotEmpty && mounted) {
         setState(() => availableCoupons = const []);
       }
@@ -5663,7 +5668,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     final origin = pickup;
     if (origin == null) return;
     final epoch = ++_availableCouponsEpoch;
-    final quoteMinimum = asDouble(fareQuote['minimum_allowed_fare']);
+    final quoteMinimum = _couponBaseFare();
     final checkFare =
         (quoteMinimum != null && quoteMinimum > 0) ? quoteMinimum : fare;
     try {
@@ -5745,7 +5750,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         appliedDiscount: benefitCouponDiscount,
         available: offered,
         currency: dialogCurrency,
-        offerAllowed: _couponInOfferAllowed,
       ),
     );
     if (result == null || !mounted) return;
@@ -5814,9 +5818,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         fareManuallyEdited = false;
       });
     }
-    final quoteMinimum = _bothPrices && priceChoice == 'fixed'
-        ? _fixedAmount()
-        : asDouble(fareQuote['minimum_allowed_fare']);
+    final quoteMinimum = _couponBaseFare();
     if (quoteMinimum != null && quoteMinimum > 0 && fare.toDouble() != quoteMinimum) {
       setState(() => fare = quoteMinimum);
     }
@@ -6120,10 +6122,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           pickupAddress: resolvedPickupAddress,
           destinationAddress: resolvedDestinationAddress,
           proposedFare: fare,
-          pricingMode: (_fixedChosen || _couponForRequest(serviceType) != null) &&
-                  serviceType != 'delivery'
-              ? 'fixed'
-              : null,
+          pricingMode:
+              _fixedChosen && serviceType != 'delivery' ? 'fixed' : null,
           paymentMethod: payment,
           useWallet: useWalletMixed &&
               serviceType != 'delivery' &&
@@ -7013,7 +7013,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                           )
                         : null,
                     demandQuote: fareQuote,
-                    minimumFare: (_bothPrices && priceChoice == 'fixed'
+                    minimumFare: (_bothPrices && _fixedChosen
                             ? _fixedAmount()
                             : null) ??
                         asDouble(fareQuote['minimum_allowed_fare']) ??
@@ -7055,7 +7055,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                       setState(() {
                         payment = value;
                         paymentChosenByUser = true;
-                        if (value != 'wallet') walletFixedPrice = false;
+                        if (value != 'wallet' && walletFixedPrice) {
+                          walletFixedPrice = false;
+                          // Vuelve a la tarifa de la fila que tenía elegida.
+                          if (_bothPrices && !_fixedChosen) {
+                            fare = _offerAmount() ?? fare;
+                          }
+                        }
                       });
                       if (value == 'wallet') unawaited(_refreshWalletFixedPrice());
                       _onPaymentChangedForCoupons();
@@ -7077,6 +7083,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                         _clearBenefitCoupon();
                       });
                     },
+                    couponsAllowed: _couponAllowed,
                     onCoupon: () => _chooseCoupon(),
                     availableCoupons: _couponsToOffer(),
                     onAddCoupon: _addAvailableCoupon,
@@ -7088,14 +7095,17 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                                 fare.toDouble();
                         fare = value.toDouble() < floor ? floor : value;
                         fareManuallyEdited = true;
-                        // El cupón se vuelve a validar con la tarifa nueva.
-                        if (benefitCouponFare != fare) {
+                        // El cupón se vuelve a validar con la tarifa nueva. Si está
+                        // en espera del precio fijo, la oferta no lo cambia.
+                        if (!_couponOnHold && benefitCouponFare != fare) {
                           benefitCouponDiscount = 0;
                           benefitCouponFare = null;
                         }
                       });
                       final code = benefitCoupon.text.trim();
-                      if (code.isNotEmpty && serviceType != 'delivery') {
+                      if (code.isNotEmpty &&
+                          !_couponOnHold &&
+                          serviceType != 'delivery') {
                         unawaited(_validateBenefitCoupon(code, announce: false));
                       }
                     },
@@ -8234,6 +8244,9 @@ class _PassengerBottomPanel extends StatelessWidget {
   final String benefitCouponCode;
   final double benefitCouponDiscount;
   final bool benefitCouponAuto;
+
+  /// Falso si el servicio solo tiene precio ofertado: no se muestran cupones.
+  final bool couponsAllowed;
   final VoidCallback? onRemoveCoupon;
   final VoidCallback onCoupon;
   final List<Map<String, dynamic>> availableCoupons;
@@ -8313,6 +8326,7 @@ class _PassengerBottomPanel extends StatelessWidget {
     required this.benefitCouponCode,
     this.benefitCouponDiscount = 0,
     this.benefitCouponAuto = false,
+    this.couponsAllowed = true,
     this.onRemoveCoupon,
     required this.onCoupon,
     this.availableCoupons = const [],
@@ -8436,6 +8450,7 @@ class _PassengerBottomPanel extends StatelessWidget {
         benefitCouponCode: benefitCouponCode,
         benefitCouponDiscount: benefitCouponDiscount,
         benefitCouponAuto: benefitCouponAuto,
+        couponsAllowed: couponsAllowed,
         onRemoveCoupon: onRemoveCoupon,
         onCoupon: onCoupon,
         availableCoupons: availableCoupons,
@@ -18436,6 +18451,9 @@ class _RideServiceChooserPanel extends StatelessWidget {
   final String benefitCouponCode;
   final double benefitCouponDiscount;
   final bool benefitCouponAuto;
+
+  /// Falso si el servicio solo tiene precio ofertado: no se muestran cupones.
+  final bool couponsAllowed;
   final VoidCallback? onRemoveCoupon;
   final VoidCallback onCoupon;
   final List<Map<String, dynamic>> availableCoupons;
@@ -18490,6 +18508,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
     required this.benefitCouponCode,
     this.benefitCouponDiscount = 0,
     this.benefitCouponAuto = false,
+    this.couponsAllowed = true,
     this.onRemoveCoupon,
     required this.onCoupon,
     this.availableCoupons = const [],
@@ -18673,7 +18692,6 @@ class _CouponSheet extends StatefulWidget {
     required this.appliedDiscount,
     required this.available,
     required this.currency,
-    required this.offerAllowed,
   });
 
   final String appliedCode;
@@ -18681,7 +18699,6 @@ class _CouponSheet extends StatefulWidget {
   final double appliedDiscount;
   final List<Map<String, dynamic>> available;
   final String currency;
-  final bool offerAllowed;
 
   @override
   State<_CouponSheet> createState() => _CouponSheetState();
@@ -18889,9 +18906,7 @@ class _CouponSheetState extends State<_CouponSheet> {
                         ),
                         decoration: InputDecoration(
                           labelText: 'Escribe un código',
-                          helperText: widget.offerAllowed
-                              ? 'Se aplica al precio base del viaje.'
-                              : 'Se aplica a viajes con precio fijo.',
+                          helperText: 'Se aplica a viajes con precio fijo.',
                           helperMaxLines: 2,
                           contentPadding: const EdgeInsets.symmetric(
                               horizontal: 14, vertical: 14),
@@ -24669,7 +24684,8 @@ class _MixedWalletToggleState extends State<_MixedWalletToggle> {
   Future<void> _load() async {
     final epoch = ++_epoch;
     var apply = 0.0;
-    try {
+    // Un viaje que el cupón deja en 0 no necesita billetera.
+    if (widget.fare > 0) try {
       final status = await widget.service.passengerMixedWalletStatus(widget.fare, zoneId: widget.zoneId);
       if (status['enabled'] == true) {
         apply = asDouble(status['apply']) ?? 0;
@@ -24686,30 +24702,36 @@ class _MixedWalletToggleState extends State<_MixedWalletToggle> {
 
   @override
   Widget build(BuildContext context) {
-    if (_apply <= 0) return const SizedBox.shrink();
-    final rest = (widget.fare.toDouble() - _apply).clamp(0, double.infinity);
+    final apply = _apply.clamp(0, widget.fare < 0 ? 0 : widget.fare).toDouble();
+    if (apply <= 0) return const SizedBox.shrink();
+    final rest = (widget.fare.toDouble() - apply).clamp(0, double.infinity);
+    final accent = PassengerPalette.accent(context);
     return Padding(
-      padding: const EdgeInsets.only(top: 9),
-      child: Container(
-        decoration: BoxDecoration(
-          color: const Color(0xFF7A2CF3).withValues(alpha: .07),
-          borderRadius: BorderRadius.circular(16),
-        ),
+      padding: const EdgeInsets.only(top: 4, bottom: 10),
+      child: Material(
+        color: PassengerPalette.accentSoft(context),
+        borderRadius: BorderRadius.circular(14),
+        clipBehavior: Clip.antiAlias,
         child: SwitchListTile.adaptive(
           dense: true,
           contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-          secondary: const Icon(Icons.account_balance_wallet_rounded,
-              color: Color(0xFF7A2CF3)),
+          activeTrackColor: PassengerPalette.blue,
+          secondary: Icon(Icons.account_balance_wallet_rounded, color: accent),
           title: Text(
-            'Usar mi billetera · ${_rideMoney(_apply, widget.currency)}',
-            style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14),
+            'Usar mi billetera · ${_rideMoney(apply, widget.currency)}',
+            style: TextStyle(
+              color: PassengerPalette.text(context),
+              fontWeight: FontWeight.w800,
+              fontSize: 14,
+            ),
           ),
           subtitle: Text(
             widget.value
-                ? 'Pagas ${_rideMoney(_apply, widget.currency)} con tu billetera y '
+                ? 'Pagas ${_rideMoney(apply, widget.currency)} con tu billetera y '
                     '${_rideMoney(rest, widget.currency)} al conductor.'
                 : 'Paga una parte con tu saldo y el resto al conductor.',
-            style: const TextStyle(fontSize: 12),
+            style: TextStyle(
+                color: PassengerPalette.muted(context), fontSize: 12),
           ),
           value: widget.value,
           onChanged: widget.onChanged,
@@ -24804,7 +24826,7 @@ class _WalletPaymentSummaryState extends State<_WalletPaymentSummary> {
     }
     final color = warning ? PassengerPalette.red : PassengerPalette.blue;
     return Padding(
-      padding: const EdgeInsets.only(top: 9),
+      padding: const EdgeInsets.only(top: 4, bottom: 10),
       child: Container(
         width: double.infinity,
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),

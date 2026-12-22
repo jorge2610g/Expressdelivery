@@ -21,11 +21,20 @@ void main() {
     expect(card, contains('PassengerPalette.blueBorder'));
   });
 
+  test('los cupones son solo para precio fijo', () {
+    expect(home, isNot(contains('_couponInOfferAllowed')));
+    expect(home, contains("couponsAllowed: _couponAllowed"));
+    expect(card, contains("if (!parcel && p.couponsAllowed)"));
+    expect(card, contains("'Cupones solo con precio fijo'"));
+  });
+
+  test('la billetera cubre solo lo que falta después del cupón', () {
+    expect('fare: toPay'.allMatches(card).length, 2);
+    expect(card, isNot(contains('fare: p.fare,')));
+  });
+
   test('el viaje se crea con el precio fijo solo si el pasajero lo eligió', () {
-    // Precio fijo elegido, o cupón con precio ofertado: el
-    // servidor convierte la solicitud con cupón en precio fijo (aceptar/rechazar).
-    expect(home, contains("pricingMode: (_fixedChosen || _couponForRequest(serviceType) != null) &&"));
-    expect(home, contains("bool get _couponInOfferAllowed => true;"));
+    expect(home, contains("_fixedChosen && serviceType != 'delivery' ? 'fixed' : null"));
     expect(service, contains("if (pricingMode == 'fixed') 'pricing_mode': 'fixed'"));
     expect(service, contains("if (priceMode == 'fixed') 'p_price_mode': 'fixed'"));
   });
