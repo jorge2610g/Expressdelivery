@@ -59,7 +59,7 @@ void main() {
     expect(find.text('Nuevo'), findsOneWidget);
     expect(find.text('Cómo retirar tu saldo'), findsOneWidget);
     expect(find.text('Visto'), findsOneWidget);
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Billetera'));
+    await tester.tap(find.text('Billetera'));
     await tester.pumpAndSettle();
     expect(find.text('Ponerte en línea'), findsNothing);
     expect(find.text('Cómo retirar tu saldo'), findsOneWidget);
@@ -140,8 +140,9 @@ void mandatoryTutorialTests() {
     ));
     await tester.pumpAndSettle();
     expect(find.text('Obligatorio'), findsOneWidget);
-    expect(find.text('Opcional'), findsOneWidget);
-    expect(find.text('Pendiente'), findsNWidgets(2));
-    expect(find.textContaining('Te faltan 1'), findsOneWidget);
+    expect(find.text('General · Opcional'), findsOneWidget);
+    expect(find.text('Pendiente'), findsOneWidget);
+    expect(find.text('Te falta 1 video obligatorio'), findsOneWidget);
+    expect(find.textContaining('Para conectarte'), findsOneWidget);
   });
 }

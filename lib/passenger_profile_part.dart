@@ -191,11 +191,12 @@ class _PassengerProfileBody extends StatelessWidget {
               ),
               // «Cupones y beneficios» solo estaba en el menú ☰ del inicio, que
               // desaparece: queda aquí, en Cuenta.
-              _ProfileAction(
-                icon: Icons.card_giftcard_outlined,
-                title: 'Cupones y beneficios',
-                onTap: onBenefits ?? () => _push(context, const BenefitsPage()),
-              ),
+              if (onBenefits != null)
+                _ProfileAction(
+                  icon: Icons.card_giftcard_outlined,
+                  title: 'Cupones y beneficios',
+                  onTap: onBenefits!,
+                ),
               _ProfileAction(
                 icon: Icons.history_rounded,
                 title: 'Historial',

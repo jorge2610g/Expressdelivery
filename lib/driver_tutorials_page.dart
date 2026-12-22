@@ -11,6 +11,7 @@ import 'services/express_service.dart';
 import 'design/passenger_palette.dart';
 import 'driver_home_pieces.dart';
 import 'driver_notice_sheet.dart';
+import 'driver_page_kit.dart';
 
 /// Categorías de los tutoriales (las mismas que valida el servidor).
 const Map<String, String> tutorialCategories = <String, String>{
@@ -348,237 +349,164 @@ class _DriverTutorialsPageState extends State<DriverTutorialsPage> {
       }
       break;
     }
-    setState(() => _future = _load());
+    _reload();
   }
 
+  void _reload() => setState(() {
+        _future = _load();
+      });
+
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Tutoriales')),
-      body: FutureBuilder<List<DriverTutorial>>(
+  Widget build(BuildContext context) => DriverFuturePage<List<DriverTutorial>>(
+        title: 'Tutoriales',
         future: _future,
-        builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) {
-            return const ExpressSkeleton(ExpressSkeletonKind.cards);
-          }
-          if (snap.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(friendlyAppError(snap.error!),
-                        textAlign: TextAlign.center),
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      onPressed: () => setState(() => _future = _load()),
-                      child: const Text('Reintentar'),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-          final all = snap.data ?? const <DriverTutorial>[];
+        onReload: _reload,
+        skeleton: ExpressSkeletonKind.cards,
+        errorTitle: 'No se pudieron cargar los tutoriales',
+        builder: (context, all) {
           if (all.isEmpty) {
-            return const Center(
-              child: Padding(
-                padding: EdgeInsets.all(24),
-                child: Text(
-                  'Todavía no hay tutoriales para tu zona.',
-                  textAlign: TextAlign.center,
-                ),
+            return const [
+              DriverBadgeMessage(
+                icon: Icons.school_rounded,
+                title: 'Sin tutoriales por ahora',
+                text: 'Todavía no hay tutoriales para tu zona.',
               ),
-            );
+            ];
           }
           final cats = <String>[
             for (final k in tutorialCategories.keys)
               if (all.any((t) => t.category == k)) k,
           ];
           final shown = driverTutorialSequence(all, _category);
-          final pendingRequired =
-              all.where((t) => t.required && !t.completed).length;
-          return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            children: [
-              if (pendingRequired > 0)
-                Container(
-                  margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).colorScheme.errorContainer,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    widget.mustWatch
-                        ? 'Para conectarte debes ver completos los videos '
-                            'obligatorios. Te faltan $pendingRequired.'
-                        : 'Tienes $pendingRequired video(s) obligatorio(s) '
-                            'pendiente(s) de ver completo.',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: Theme.of(context).colorScheme.onErrorContainer,
-                    ),
-                  ),
-                ),
-              SizedBox(
-                height: 44,
-                child: ListView(
-                  scrollDirection: Axis.horizontal,
-                  children: [
-                    _chip('Todos', 'all'),
-                    for (final k in cats) _chip(tutorialCategoryLabel(k), k),
-                  ],
-                ),
+          final missing = all.where((t) => t.required && !t.completed).length;
+          return [
+            if (missing > 0)
+              DriverBanner(
+                tone: DriverTone.wait,
+                icon: Icons.school_rounded,
+                title: missing == 1
+                    ? 'Te falta 1 video obligatorio'
+                    : 'Te faltan $missing videos obligatorios',
+                text: 'Para conectarte debes ver completos los videos '
+                    'obligatorios.',
               ),
-              const SizedBox(height: 10),
-              for (var i = 0; i < shown.length; i++)
-                _card(context, shown[i], shown, i),
-            ],
-          );
+            if (cats.length > 1)
+              DriverSegments<String>(
+                options: [
+                  ('all', 'Todos'),
+                  for (final k in cats)
+                    (
+                      k,
+                      k == 'primeros_pasos' ? 'Inicio' : tutorialCategoryLabel(k)
+                    ),
+                ],
+                value: _category,
+                onChanged: (key) => setState(() => _category = key),
+              ),
+            DriverSheetCard(children: [
+              for (var i = 0; i < shown.length; i++) _row(shown, i),
+            ]),
+          ];
         },
-      ),
-    );
-  }
-
-  Widget _chip(String label, String key) => Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: ChoiceChip(
-          label: Text(label),
-          selected: _category == key,
-          onSelected: (_) => setState(() => _category = key),
-        ),
       );
 
-  Widget _card(
-      BuildContext context, DriverTutorial t, List<DriverTutorial> seq, int index) {
-    final scheme = Theme.of(context).colorScheme;
-    final thumb = t.thumbnailPath == null ? null : _thumbs[t.thumbnailPath];
-    return Card(
+  Widget _row(List<DriverTutorial> seq, int index) {
+    final t = seq[index];
+    final text = PassengerPalette.text(context);
+    final muted = PassengerPalette.muted(context);
+    final (chip, tone) = t.completed
+        ? ('Visto', DriverTone.ok)
+        : t.required
+            ? ('Obligatorio', DriverTone.bad)
+            : t.isNew
+                ? ('Nuevo', DriverTone.blue)
+                : ('Pendiente', DriverTone.wait);
+    return InkWell(
       key: ValueKey('tutorial-${t.id}'),
-      margin: const EdgeInsets.only(bottom: 10),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: () => _open(seq, index),
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 120,
-                child: AspectRatio(
-                  aspectRatio: 16 / 10,
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        Container(
-                          color: scheme.primaryContainer,
-                          child: thumb == null
-                              ? (widget.service != null &&
-                                      (t.thumbnailPath == null ||
-                                          t.thumbnailPath!.isEmpty)
-                                  ? _VideoFrameCover(
-                                      service: widget.service!,
-                                      videoPath: t.videoPath,
-                                      fallbackColor:
-                                          scheme.onPrimaryContainer,
-                                    )
-                                  : Icon(Icons.play_circle_fill_rounded,
-                                      size: 34,
-                                      color: scheme.onPrimaryContainer))
-                              : Image.network(thumb,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => Icon(
-                                      Icons.play_circle_fill_rounded,
-                                      size: 34,
-                                      color: scheme.onPrimaryContainer)),
-                        ),
-                        if (t.durationSeconds != null)
-                          Positioned(
-                            right: 4,
-                            bottom: 4,
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 5, vertical: 1),
-                              decoration: BoxDecoration(
-                                color: Colors.black87,
-                                borderRadius: BorderRadius.circular(5),
-                              ),
-                              child: Text(
-                                formatTutorialDuration(t.durationSeconds),
-                                style: const TextStyle(
-                                    color: Colors.white, fontSize: 10),
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+      onTap: () => _open(seq, index),
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 92,
+              height: 60,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(14),
+                child: ColoredBox(
+                  color: PassengerPalette.accentSoft(context),
+                  child: _cover(t),
+                ),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    t.title,
+                    maxLines: 3,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: text,
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w800),
                   ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(t.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.w800, fontSize: 14)),
-                    const SizedBox(height: 4),
-                    Wrap(
-                      spacing: 6,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        _pill(
-                            t.required ? 'Obligatorio' : 'Opcional',
-                            t.required
-                                ? scheme.errorContainer
-                                : scheme.surfaceContainerHighest,
-                            t.required
-                                ? scheme.onErrorContainer
-                                : scheme.onSurfaceVariant),
-                        if (t.isNew)
-                          _pill('Nuevo', scheme.primaryContainer,
-                              scheme.onPrimaryContainer),
-                        if (t.completed)
-                          _pill('Visto', scheme.secondaryContainer,
-                              scheme.onSecondaryContainer)
-                        else
-                          _pill('Pendiente', scheme.tertiaryContainer,
-                              scheme.onTertiaryContainer),
-                        Text(tutorialCategoryLabel(t.category),
-                            style: TextStyle(
-                                fontSize: 12, color: scheme.onSurfaceVariant)),
-                      ],
+                  const SizedBox(height: 2),
+                  Text(
+                    [
+                      tutorialCategoryLabel(t.category),
+                      if (t.durationSeconds != null)
+                        formatTutorialDuration(t.durationSeconds),
+                      if (!t.required) 'Opcional',
+                    ].join(' · '),
+                    style: TextStyle(color: muted, fontSize: 13),
+                  ),
+                  const SizedBox(height: 6),
+                  DriverChip(chip, tone: tone),
+                  if (!t.completed && t.progressFraction > 0) ...[
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: t.progressFraction,
+                        minHeight: 5,
+                        color: PassengerPalette.blue,
+                        backgroundColor: PassengerPalette.accentSoft(context),
+                      ),
                     ),
-                    if (t.progressFraction > 0) ...[
-                      const SizedBox(height: 8),
-                      LinearProgressIndicator(
-                          value: t.progressFraction, minHeight: 3),
-                    ],
                   ],
-                ),
+                ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 6),
+            Icon(Icons.chevron_right_rounded, color: muted),
+          ],
         ),
       ),
     );
   }
 
-  Widget _pill(String text, Color bg, Color fg) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1),
-        decoration:
-            BoxDecoration(color: bg, borderRadius: BorderRadius.circular(99)),
-        child: Text(text,
-            style: TextStyle(
-                color: fg, fontSize: 10, fontWeight: FontWeight.w800)),
-      );
+  Widget _cover(DriverTutorial t) {
+    final accent = PassengerPalette.accent(context);
+    final icon = Icon(Icons.play_circle_fill_rounded, size: 34, color: accent);
+    final path = t.thumbnailPath;
+    if (path == null || path.isEmpty) {
+      return widget.service == null
+          ? icon
+          : _VideoFrameCover(
+              service: widget.service!,
+              videoPath: t.videoPath,
+              fallbackColor: accent,
+            );
+    }
+    final thumb = _thumbs[path];
+    return thumb == null
+        ? icon
+        : Image.network(thumb,
+            fit: BoxFit.cover, errorBuilder: (_, __, ___) => icon);
+  }
 }
 
 class DriverTutorialPlayerPage extends StatefulWidget {
@@ -709,14 +637,12 @@ class _DriverTutorialPlayerPageState extends State<DriverTutorialPlayerPage> {
   Widget build(BuildContext context) {
     final t = widget.tutorial;
     final c = _controller;
-    final scheme = Theme.of(context).colorScheme;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Tutorial')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-        children: [
+    return DriverPage(
+      title: 'Tutorial',
+      tabBar: false,
+      children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(20),
             child: AspectRatio(
               aspectRatio: c != null && c.value.isInitialized
                   ? c.value.aspectRatio
@@ -798,77 +724,50 @@ class _DriverTutorialPlayerPageState extends State<DriverTutorialPlayerPage> {
               ),
             ),
           ),
-          const SizedBox(height: 14),
-          Text(t.title,
-              style:
-                  const TextStyle(fontSize: 20, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 4),
-          Text(tutorialCategoryLabel(t.category),
-              style: TextStyle(color: scheme.onSurfaceVariant)),
-          if (t.description.isNotEmpty) ...[
-            const SizedBox(height: 10),
-            Text(t.description),
-          ],
-          if (t.steps.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(14),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text('En este video',
-                        style: TextStyle(fontWeight: FontWeight.w800)),
-                    const SizedBox(height: 6),
-                    for (var i = 0; i < t.steps.length; i++)
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 2),
-                        child: Text('${i + 1}. ${t.steps[i]}'),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-          const SizedBox(height: 14),
-          // El video se marca como visto solo al terminar; no hay botón manual.
-          Chip(
-            avatar: Icon(
-              _completed
-                  ? Icons.check_circle_rounded
-                  : Icons.hourglass_bottom_rounded,
-              size: 18,
-            ),
-            label: Text(_completed
-                ? 'Visto completo'
-                : 'Pendiente: se marca solo al terminar el video'),
+        DriverHeading(t.title),
+        DriverText([
+          tutorialCategoryLabel(t.category),
+          if (t.durationSeconds != null)
+            formatTutorialDuration(t.durationSeconds),
+          t.required ? 'Obligatorio' : 'Opcional',
+        ].join(' · ')),
+        // El video se marca como visto solo al terminar; no hay botón manual.
+        if (_completed)
+          const DriverBanner(
+            tone: DriverTone.ok,
+            icon: Icons.check_circle_rounded,
+            title: 'Visto completo',
+          )
+        else
+          const DriverBanner(
+            tone: DriverTone.wait,
+            icon: Icons.schedule_rounded,
+            title: 'Pendiente: se marca solo al terminar el video',
+            text: 'Este video cuenta como visto solo si lo terminas.',
           ),
-          if (widget.next != null) ...[
-            const SizedBox(height: 8),
-            if (_completed)
-              FilledButton(
-                onPressed: _goNext,
-                child: Text('Siguiente: ${widget.next!.title}'),
-              )
-            else ...[
-              OutlinedButton(
-                onPressed: _goNext,
-                child: Text('Saltar a: ${widget.next!.title}'),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Este video cuenta como visto solo si lo terminas',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 12, color: scheme.onSurfaceVariant),
-              ),
-            ],
-          ],
+        if (t.description.isNotEmpty) DriverText(t.description),
+        if (t.steps.isNotEmpty) ...[
+          const DriverHeading('En este video'),
+          for (var i = 0; i < t.steps.length; i++)
+            DriverText('${i + 1}. ${t.steps[i]}'),
         ],
-      ),
+        if (c != null)
+          DriverSheetButton(
+            label: 'Pantalla completa',
+            outlined: true,
+            onPressed: () => _openFullscreen(c),
+          ),
+        if (widget.next != null)
+          DriverSheetButton(
+            label: '${_completed ? 'Siguiente' : 'Saltar a'}: '
+                '${widget.next!.title}',
+            outlined: !_completed,
+            onPressed: _goNext,
+          ),
+      ],
     );
   }
 }
-
 
 /// Pantalla completa del video. Usa el MISMO controlador del reproductor
 /// (no lo crea ni lo libera) para que el progreso y el marcado de «visto»

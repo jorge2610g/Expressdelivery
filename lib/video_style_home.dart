@@ -56,7 +56,7 @@ import 'core/runtime_channel.dart';
 import 'connected_center.dart';
 import 'driver_focus_navigation.dart';
 import 'driver_realtime_scope.dart';
-import 'benefits_page.dart';
+import 'driver_benefits_pages.dart';
 import 'benefits_service.dart';
 import 'express_account_pages.dart';
 import 'driver_blocker_actions.dart';
@@ -14062,10 +14062,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
           service: widget.service,
           photoPath: data?.profile['profile_photo_path']?.toString(),
           actions: DriverMenuActions(
-            onChallenges: () => push(const BenefitsPage(
-                driver: true, initialModule: 'driver_challenge')),
-            onReferrals: () => push(
-                const BenefitsPage(driver: true, initialModule: 'referral')),
+            onChallenges: () => push(const DriverChallengesPage()),
+            onReferrals: () => push(const DriverReferralsPage()),
             onTutorials: () => openDriverTutorials(context, widget.service),
             onEarnings: widget.onEarnings,
             onCenter: () => push(ExpressCenterPage(service: widget.service)),

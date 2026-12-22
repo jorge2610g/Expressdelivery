@@ -224,6 +224,9 @@ class DriverRow extends StatelessWidget {
 
   /// Con valor, la fila es un interruptor.
   final bool? switchOn;
+
+  /// Muestra el subtítulo entero en vez de cortarlo en dos líneas.
+  final bool fullText;
   const DriverRow({
     super.key,
     required this.icon,
@@ -241,6 +244,7 @@ class DriverRow extends StatelessWidget {
     this.danger = false,
     this.selected = false,
     this.switchOn,
+    this.fullText = false,
   });
 
   @override
@@ -252,8 +256,8 @@ class DriverRow extends StatelessWidget {
     final big = MediaQuery.textScalerOf(context).scale(10) > 12.5;
     Widget line(String value) => Text(
           value,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
+          maxLines: fullText ? null : 2,
+          overflow: fullText ? null : TextOverflow.ellipsis,
           style: TextStyle(color: muted, fontSize: 13, height: 1.35),
         );
     return Semantics(
@@ -583,8 +587,8 @@ class DriverBadgeMessage extends StatelessWidget {
               fontWeight: FontWeight.w900,
             ),
           ),
-          const SizedBox(height: 6),
-          Text(
+          if (text.isNotEmpty) const SizedBox(height: 6),
+          if (text.isNotEmpty) Text(
             text,
             textAlign: TextAlign.center,
             style: TextStyle(

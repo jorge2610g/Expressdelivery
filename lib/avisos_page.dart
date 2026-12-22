@@ -1,8 +1,11 @@
-import 'design/express_skeleton.dart';
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'core/runtime_channel.dart';
+import 'design/express_skeleton.dart';
+import 'design/passenger_palette.dart';
+import 'driver_notice_sheet.dart';
+import 'driver_page_kit.dart';
 import 'services/express_service.dart';
 
 /// Avisos de la empresa: invitaciones, novedades y comunicados que el usuario
@@ -12,16 +15,16 @@ import 'services/express_service.dart';
 class AvisoCategory {
   final String label;
   final IconData icon;
-  final Color color;
+  final DriverTone tone;
 
-  const AvisoCategory(this.label, this.icon, this.color);
+  const AvisoCategory(this.label, this.icon, this.tone);
 
   static const _all = <String, AvisoCategory>{
-    'aviso': AvisoCategory('Aviso', Icons.campaign_outlined, Color(0xFF0B57D0)),
-    'evento': AvisoCategory('Evento', Icons.celebration_outlined, Color(0xFF7C3AED)),
+    'aviso': AvisoCategory('Aviso', Icons.campaign_rounded, DriverTone.blue),
+    'evento': AvisoCategory('Evento', Icons.celebration_rounded, DriverTone.blue),
     'importante':
-        AvisoCategory('Importante', Icons.priority_high_rounded, Color(0xFFD92D20)),
-    'novedad': AvisoCategory('Novedad', Icons.auto_awesome_outlined, Color(0xFF15803D)),
+        AvisoCategory('Importante', Icons.priority_high_rounded, DriverTone.bad),
+    'novedad': AvisoCategory('Novedad', Icons.auto_awesome_rounded, DriverTone.ok),
   };
 
   static AvisoCategory of(Object? key) =>
@@ -75,8 +78,14 @@ enum _AvisoFilter { all, unread, aviso, evento, importante, novedad }
 class AvisosList extends StatefulWidget {
   final ExpressService service;
   final String? openId;
+  final VoidCallback? onOpenedRequested;
 
-  const AvisosList({super.key, required this.service, this.openId});
+  const AvisosList({
+    super.key,
+    required this.service,
+    this.openId,
+    this.onOpenedRequested,
+  });
 
   @override
   State<AvisosList> createState() => _AvisosListState();
@@ -94,7 +103,9 @@ class _AvisosListState extends State<AvisosList> {
   }
 
   void _reload() {
-    setState(() => future = widget.service.myAnnouncements());
+    setState(() {
+      future = widget.service.myAnnouncements();
+    });
   }
 
   Future<void> _open(Map<String, dynamic> aviso) async {
@@ -110,6 +121,7 @@ class _AvisosListState extends State<AvisosList> {
     final id = widget.openId;
     if (id == null || id.isEmpty || openedRequested) return;
     openedRequested = true;
+    widget.onOpenedRequested?.call();
     final match = rows.where((row) => row['id']?.toString() == id);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -150,34 +162,26 @@ class _AvisosListState extends State<AvisosList> {
           return const ExpressSkeleton(ExpressSkeletonKind.list);
         }
         if (snapshot.hasError) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    ExpressRuntimeChannel.userSafeError(
-                      snapshot.error,
-                      fallback: 'No se pudieron cargar los avisos.',
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton(
-                    onPressed: _reload,
-                    child: const Text('Reintentar'),
-                  ),
-                ],
+          return ListView(
+            padding: const EdgeInsets.all(14),
+            children: [
+              DriverBanner(
+                tone: DriverTone.bad,
+                icon: Icons.cloud_off_rounded,
+                title: 'No se pudieron cargar los avisos',
+                text: ExpressRuntimeChannel.userSafeError(
+                  snapshot.error,
+                  fallback: 'Revisa tu conexión e inténtalo de nuevo.',
+                ),
+                action: 'Reintentar',
+                onAction: _reload,
               ),
-            ),
+            ],
           );
         }
         final all = snapshot.data ?? const <Map<String, dynamic>>[];
         _maybeOpenRequested(all);
         final rows = all.where(_matches).toList();
-        final scheme = Theme.of(context).colorScheme;
-
         final chips = <(_AvisoFilter, String)>[
           (_AvisoFilter.all, 'Todos'),
           (_AvisoFilter.unread, 'Sin leer'),
@@ -190,69 +194,47 @@ class _AvisosListState extends State<AvisosList> {
         return RefreshIndicator(
           onRefresh: () async => _reload(),
           child: ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 24),
             children: [
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    for (final chip in chips)
-                      Padding(
-                        padding: const EdgeInsets.only(right: 8),
-                        child: ChoiceChip(
-                          label: Text(chip.$2),
-                          selected: filter == chip.$1,
-                          onSelected: (_) => setState(() => filter = chip.$1),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 12),
-              if (rows.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 48),
-                  child: Column(
-                    children: [
-                      Icon(
-                        Icons.campaign_outlined,
-                        size: 56,
-                        color: scheme.outline,
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        all.isEmpty
-                            ? 'No tienes avisos'
-                            : 'No hay avisos en este filtro',
-                        style: const TextStyle(
-                          fontSize: 18,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Aquí verás eventos, novedades y comunicados de Express.',
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: scheme.onSurfaceVariant),
-                      ),
-                    ],
-                  ),
-                )
-              else
-                for (final row in rows)
-                  _AvisoCard(aviso: row, onTap: () => _open(row)),
-              if (rows.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 8),
-                  child: Text(
-                    'Los avisos se eliminan solos cuando llega la fecha indicada en cada uno.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: scheme.onSurfaceVariant,
-                      fontSize: 11,
+              if (all.isNotEmpty)
+                DriverFormTheme(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final chip in chips)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              label: Text(chip.$2),
+                              showCheckmark: false,
+                              selected: filter == chip.$1,
+                              onSelected: (_) =>
+                                  setState(() => filter = chip.$1),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ),
+              const SizedBox(height: 12),
+              if (rows.isEmpty)
+                DriverBadgeMessage(
+                  icon: Icons.campaign_rounded,
+                  title: all.isEmpty
+                      ? 'No tienes avisos'
+                      : 'No hay avisos en este filtro',
+                  text: 'Aquí verás eventos, novedades y comunicados de Express.',
+                )
+              else ...[
+                DriverSheetCard(children: [
+                  for (final row in rows)
+                    _AvisoRow(aviso: row, onTap: () => _open(row)),
+                ]),
+                const SizedBox(height: 12),
+                const DriverText('Los avisos se eliminan solos cuando llega la '
+                    'fecha indicada en cada uno.'),
+              ],
             ],
           ),
         );
@@ -261,166 +243,50 @@ class _AvisosListState extends State<AvisosList> {
   }
 }
 
-class _AvisoCard extends StatelessWidget {
+class _AvisoRow extends StatelessWidget {
   final Map<String, dynamic> aviso;
   final VoidCallback onTap;
 
-  const _AvisoCard({required this.aviso, required this.onTap});
+  const _AvisoRow({required this.aviso, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final category = AvisoCategory.of(aviso['category']);
-    final unread = aviso['is_read'] != true;
-    final image = aviso['image_url']?.toString() ?? '';
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: unread ? category.color.withValues(alpha: 0.5) : scheme.outlineVariant,
+    final buttons = avisoButtons(aviso['buttons']);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        DriverRow(
+          icon: category.icon,
+          tone: category.tone,
+          title: aviso['title']?.toString() ?? 'Aviso',
+          subtitle: '${category.label} · ${avisoDate(aviso['publish_at'])}',
+          chip: aviso['is_read'] != true ? 'Sin leer' : null,
+          chipTone: DriverTone.blue,
+          chevron: true,
+          onTap: onTap,
         ),
-      ),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: SizedBox(
-                  width: 72,
-                  height: 72,
-                  child: image.isEmpty
-                      ? _CategoryTile(category: category)
-                      : Image.network(
-                          image,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) =>
-                              _CategoryTile(category: category),
-                        ),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        _CategoryTag(category: category),
-                        const Spacer(),
-                        Text(
-                          avisoDate(aviso['publish_at']),
-                          style: TextStyle(
-                            color: scheme.onSurfaceVariant,
-                            fontSize: 11,
-                          ),
-                        ),
-                      ],
+        if (buttons.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(72, 0, 12, 12),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final b in buttons)
+                  FilledButton.tonalIcon(
+                    style: FilledButton.styleFrom(
+                      backgroundColor: PassengerPalette.accentSoft(context),
+                      foregroundColor: PassengerPalette.accent(context),
                     ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            aviso['title']?.toString() ?? 'Aviso',
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontWeight:
-                                  unread ? FontWeight.w900 : FontWeight.w700,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ),
-                        if (unread)
-                          Padding(
-                            padding: const EdgeInsets.only(left: 6),
-                            child: Icon(
-                              Icons.circle,
-                              size: 9,
-                              color: category.color,
-                            ),
-                          ),
-                      ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      aviso['body']?.toString() ?? '',
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: scheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                    if (avisoButtons(aviso['buttons']).isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 6,
-                        children: [
-                          for (final b in avisoButtons(aviso['buttons']))
-                            FilledButton.tonalIcon(
-                              style: FilledButton.styleFrom(
-                                visualDensity: VisualDensity.compact,
-                              ),
-                              onPressed: () => openAvisoLink(context, b['url']!),
-                              icon: const Icon(Icons.open_in_new_rounded, size: 16),
-                              label: Text(b['label']!),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-            ],
+                    onPressed: () => openAvisoLink(context, b['url']!),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 16),
+                    label: Text(b['label']!),
+                  ),
+              ],
+            ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _CategoryTile extends StatelessWidget {
-  final AvisoCategory category;
-  const _CategoryTile({required this.category});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      color: category.color.withValues(alpha: 0.12),
-      child: Icon(category.icon, color: category.color, size: 32),
-    );
-  }
-}
-
-class _CategoryTag extends StatelessWidget {
-  final AvisoCategory category;
-  const _CategoryTag({required this.category});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: category.color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        category.label,
-        style: TextStyle(
-          color: category.color,
-          fontSize: 10,
-          fontWeight: FontWeight.w800,
-        ),
-      ),
+      ],
     );
   }
 }
@@ -452,92 +318,58 @@ class _AvisoDetailPageState extends State<AvisoDetailPage> {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     final aviso = widget.aviso;
     final category = AvisoCategory.of(aviso['category']);
     final image = aviso['image_url']?.toString() ?? '';
+    final body = aviso['body']?.toString() ?? '';
+    final date = avisoDate(aviso['publish_at']);
     final expiry = avisoExpiryNote(aviso['expires_at']);
-    final buttons = avisoButtons(aviso['buttons']);
-    return Scaffold(
-      appBar: AppBar(title: Text(category.label)),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
-        children: [
-          if (image.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 14),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: Image.network(
-                  image,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-                ),
+    return DriverPage(
+      title: 'Aviso',
+      tabBar: false,
+      children: [
+        DriverBanner(
+          tone: category.tone,
+          icon: category.icon,
+          title: category.label,
+          text: date.isEmpty ? null : date,
+        ),
+        if (image.isNotEmpty)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: Image.network(
+              image,
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+          ),
+        DriverBadgeMessage(
+          icon: Icons.campaign_rounded,
+          tone: category.tone,
+          title: aviso['title']?.toString() ?? 'Aviso',
+          text: '',
+        ),
+        if (body.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: SelectableText(
+              body,
+              // Un texto largo centrado se lee mal.
+              textAlign: body.length > 180 ? TextAlign.start : TextAlign.center,
+              style: TextStyle(
+                color: PassengerPalette.text(context),
+                fontSize: 15.5,
+                height: 1.45,
               ),
             ),
-          Row(
-            children: [
-              _CategoryTag(category: category),
-              const SizedBox(width: 10),
-              Text(
-                avisoDate(aviso['publish_at']),
-                style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
-              ),
-            ],
           ),
-          const SizedBox(height: 10),
-          Text(
-            aviso['title']?.toString() ?? 'Aviso',
-            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
+        for (final b in avisoButtons(aviso['buttons']))
+          DriverSheetButton(
+            label: b['label']!,
+            onPressed: () => openAvisoLink(context, b['url']!),
           ),
-          const SizedBox(height: 12),
-          SelectableText(
-            aviso['body']?.toString() ?? '',
-            style: const TextStyle(fontSize: 15, height: 1.45),
-          ),
-          if (buttons.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            for (final b in buttons)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: FilledButton.icon(
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                  onPressed: () => openAvisoLink(context, b['url']?.toString() ?? ''),
-                  icon: const Icon(Icons.open_in_new_rounded, size: 18),
-                  label: Text(b['label']?.toString() ?? 'Abrir'),
-                ),
-              ),
-          ],
-          if (expiry.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: scheme.surfaceContainerHighest,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  Icon(Icons.schedule_rounded,
-                      size: 18, color: scheme.onSurfaceVariant),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      expiry,
-                      style: TextStyle(
-                        color: scheme.onSurfaceVariant,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ],
-      ),
+        if (expiry.isNotEmpty) DriverText(expiry),
+      ],
     );
   }
 }

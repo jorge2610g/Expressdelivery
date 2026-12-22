@@ -128,6 +128,7 @@ void main() {
             onRatings: onRatings,
             onSupport: onSupport,
             onPrivacy: onPrivacy,
+            onBenefits: () {},
           ),
         ),
       );
