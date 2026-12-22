@@ -3,12 +3,36 @@
   "title": "Express · Conductor",
   "attachments": {},
   "boards": {
-    "Prototipo.dc.html": {"x": 0, "y": 0, "w": 920, "h": 900, "title": "Conductor · pantalla por pantalla", "is_interactive": true}
+    "Prototipo.dc.html": {
+      "x": 0,
+      "y": 0,
+      "w": 920,
+      "h": 900,
+      "title": "Conductor · pantalla por pantalla",
+      "is_interactive": true
+    },
+    "Inicio-modelos.dc.html": {
+      "x": 1000,
+      "y": 0,
+      "w": 920,
+      "h": 900,
+      "title": "Inicio · modelos A, B y C",
+      "is_interactive": true
+    }
   },
-  "createdOnFiles": {"at": "2026-12-22T06:00:00Z", "v": 1},
+  "createdOnFiles": {
+    "at": "2026-12-22T06:00:00Z",
+    "v": 1
+  },
   "designSystems": [],
-  "launch": {"file": "Prototipo.dc.html", "view": "focused"},
+  "launch": {
+    "file": "Inicio-modelos.dc.html",
+    "view": "focused"
+  },
   "notes": {},
-  "order": ["Prototipo.dc.html"],
+  "order": [
+    "Prototipo.dc.html",
+    "Inicio-modelos.dc.html"
+  ],
   "pages": []
 }
