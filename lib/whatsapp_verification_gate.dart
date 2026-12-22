@@ -1,3 +1,4 @@
+import 'design/passenger_palette.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -492,7 +493,14 @@ class _WhatsAppVerificationPageState extends State<WhatsAppVerificationPage>
 /// Etiqueta del perfil: «WhatsApp verificado» o «WhatsApp sin verificar».
 /// Si falta verificar, al tocarla se abre la verificación.
 class WhatsAppStatusChip extends StatefulWidget {
-  const WhatsAppStatusChip({super.key, this.statusLoader});
+  const WhatsAppStatusChip({
+    super.key,
+    this.statusLoader,
+    this.passenger = false,
+  });
+
+  /// Colores de la paleta única del pasajero (verde de la paleta al verificar).
+  final bool passenger;
 
   final Future<WhatsAppVerificationStatus> Function()? statusLoader;
 
@@ -547,7 +555,9 @@ class _WhatsAppStatusChipState extends State<WhatsAppStatusChip> {
     final ok = status.verified;
     // Verificación apagada (nada se exige): no mostrar «sin verificar».
     if (!ok && !status.required) return const SizedBox.shrink();
-    final color = ok ? const Color(0xFF1B8A4B) : const Color(0xFFB26A00);
+    final color = widget.passenger
+        ? (ok ? PassengerPalette.green : PassengerPalette.amber)
+        : (ok ? const Color(0xFF1B8A4B) : const Color(0xFFB26A00));
     return Center(
       child: Padding(
         padding: const EdgeInsets.only(top: 8),
@@ -562,10 +572,20 @@ class _WhatsAppStatusChipState extends State<WhatsAppStatusChip> {
             ok
                 ? 'WhatsApp verificado'
                 : 'WhatsApp sin verificar · toca para verificar',
-            style: TextStyle(color: color, fontWeight: FontWeight.w800),
+            style: TextStyle(
+              color: color,
+              fontWeight: widget.passenger ? FontWeight.w700 : FontWeight.w800,
+              fontSize: widget.passenger ? 13 : null,
+            ),
           ),
-          side: BorderSide(color: color.withValues(alpha: .45)),
-          backgroundColor: color.withValues(alpha: .08),
+          side: BorderSide(
+            color: widget.passenger && ok
+                ? PassengerPalette.greenBorder
+                : color.withValues(alpha: .45),
+          ),
+          backgroundColor: widget.passenger && ok
+              ? PassengerPalette.greenLight
+              : color.withValues(alpha: .08),
           onPressed: ok ? null : _verify,
         ),
       ),
