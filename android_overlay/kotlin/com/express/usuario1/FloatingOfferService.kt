@@ -25,7 +25,9 @@ import android.view.Gravity
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.FrameLayout
 import android.widget.TextView
 import kotlin.math.abs
 
@@ -39,6 +41,7 @@ import kotlin.math.abs
 class FloatingOfferService : Service() {
     private var windowManager: WindowManager? = null
     private var card: View? = null
+    private var cardParams: WindowManager.LayoutParams? = null
     private val handler = Handler(Looper.getMainLooper())
     private var ticker: Runnable? = null
     private var offerId: String? = null
@@ -425,6 +428,7 @@ class FloatingOfferService : Service() {
         }
         windowManager = wm
         card = view
+        cardParams = params
         offerId = id
         // Confirmación real: la ventana quedó añadida, no solo el servicio arrancado.
         drawnOfferId = id
@@ -433,8 +437,8 @@ class FloatingOfferService : Service() {
         // Solo aquí la barra existe de verdad: recién entonces Dart retira el
         // aviso local de respaldo. Antes de este punto la notificación sigue viva.
         FloatingOfferPlugin.completeShow(id, true)
-        // Teléfono bloqueado o con la pantalla apagada: la barra no se vería. Se enciende
-        // la pantalla y se tapa el bloqueo para que esta misma barra quede a la vista.
+        // Teléfono bloqueado o con la pantalla apagada: Android oculta esta ventana. Se
+        // enciende la pantalla y la actividad de bloqueo se lleva esta misma tarjeta.
         if (isLockedOrAsleep()) {
             LockOfferActivity.launch(
                 this, id, visualExpiresAt,
@@ -688,13 +692,50 @@ class FloatingOfferService : Service() {
         handler.post { DriverBubbleService.setOfferProgress(null) }
         ticker?.let { handler.removeCallbacks(it) }
         ticker = null
-        card?.let { runCatching { windowManager?.removeView(it) } }
+        card?.let { view ->
+            runCatching {
+                (view.parent as? ViewGroup)?.removeView(view) ?: windowManager?.removeView(view)
+            }
+        }
         card = null
+        cardParams = null
         // Sin barra no queda nada que mostrar sobre el bloqueo.
         LockOfferActivity.finishFor(this, offerId)
         offerId = null
         drawnOfferId = null
         serverExpiresAtMillis = 0L
+    }
+
+    // Android oculta las ventanas sobre otras apps mientras el teléfono está bloqueado:
+    // la tarjeta se muda, con su reloj y sus botones, dentro de la actividad de bloqueo.
+    private fun moveCardInto(host: FrameLayout): Boolean {
+        val view = card ?: return false
+        if (view.parent === host) return true
+        val params = cardParams ?: return false
+        val moved = runCatching {
+            // Inmediato: la vista debe quedar sin ventana antes de tener otro padre.
+            (view.parent as? ViewGroup)?.removeView(view) ?: windowManager?.removeViewImmediate(view)
+            host.addView(
+                view,
+                FrameLayout.LayoutParams(
+                    params.width,
+                    FrameLayout.LayoutParams.WRAP_CONTENT,
+                    Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL,
+                ).apply { bottomMargin = dp(8) },
+            )
+        }.isSuccess
+        if (!moved) moveCardToWindow()
+        return moved
+    }
+
+    // La actividad de bloqueo dejó de verse con la oferta vigente (desbloqueó y salió):
+    // la tarjeta vuelve a su ventana sobre las demás apps.
+    private fun moveCardToWindow() {
+        val view = card ?: return
+        val params = cardParams ?: return
+        (view.parent as? ViewGroup)?.removeView(view)
+        if (view.parent != null) return
+        runCatching { windowManager?.addView(view, params) }
     }
 
     // Sin ventana dibujada, la oferta pasa al aviso de respaldo si el emisor lo pidió.
@@ -746,6 +787,18 @@ class FloatingOfferService : Service() {
                 )
                 active.dismiss()
             }
+        }
+
+        /** Pone la tarjeta de [offerId] dentro de la pantalla de bloqueo. Hilo principal. */
+        fun attachTo(offerId: String, host: FrameLayout): Boolean {
+            val active = activeInstance ?: return false
+            return active.offerId == offerId && active.moveCardInto(host)
+        }
+
+        /** La pantalla de bloqueo ya no se ve: la tarjeta vuelve a su ventana. */
+        fun detachFrom(offerId: String, host: FrameLayout) {
+            val active = activeInstance ?: return
+            if (active.offerId == offerId && active.card?.parent === host) active.moveCardToWindow()
         }
 
         fun hideActive(): Boolean {

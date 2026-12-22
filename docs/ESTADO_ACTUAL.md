@@ -79,7 +79,7 @@ Tiempo real del local (2026-12-20, migración `market_pedido_en_vivo_local`): la
 
 `express-push-dispatch` está desplegada en la versión 129 (2026-12-22, autorizada por el propietario): con la app cerrada, los pedidos de restaurante y súper llegan en la tarjeta flotante desde la build 206; las anteriores siguen con la notificación normal. Falta verla con un pedido real.
 
-En la 206: tarjeta flotante blanca con restaurante y supermercado (PR #1106) y ofertas que encienden la pantalla bloqueada (`LockOfferActivity`). El código nativo solo compila al generar el APK; falta probarlo en teléfonos (Android 14 o más con y sin el permiso de pantalla completa, y un Xiaomi o Samsung).
+En la 206: tarjeta flotante blanca con restaurante y supermercado (PR #1106) y ofertas que encienden la pantalla bloqueada (`LockOfferActivity`). La 206 (1.6.17) está en Prueba interna desde el 2026-12-22, sin promover a Producción; siguiente build: 207. En la prueba del propietario, la pantalla de bloqueo sale sin tarjeta: corregido en `main`, llega con la 207. El icono navideño de la ficha de Play espera a que la cuenta `play-publisher` tenga permiso sobre la ficha (el ensayo respondió 403 al validar). Falta probar en teléfonos (Android 14 o más con y sin el permiso de pantalla completa, y un Xiaomi o Samsung).
 
 ## Pendientes
 

@@ -44,6 +44,15 @@ void main() {
     expect(overlay, contains('LockOfferActivity.finishFor(this, offerId)'));
   });
 
+  test('the same card moves inside the lock screen and returns to its window', () {
+    // Android oculta las ventanas sobre otras apps con el teléfono bloqueado (visto en
+    // la 206: fondo sin tarjeta). La actividad recibe la vista del servicio.
+    expect(lock, contains('FloatingOfferService.attachTo(id, root)'));
+    expect(lock, contains('FloatingOfferService.detachFrom(it, root)'));
+    expect(overlay, contains('windowManager?.removeViewImmediate(view)'));
+    expect(overlay, contains('host.addView('));
+  });
+
   test('accept, counter and open wait for the driver to unlock', () {
     expect(overlay, contains('LockOfferActivity.deferUntilUnlocked(id) { act(action, stepIndex) }'));
     expect(overlay, contains('LockOfferActivity.deferUntilUnlocked(id) { openNow() }'));

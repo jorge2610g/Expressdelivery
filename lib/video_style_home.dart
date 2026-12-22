@@ -4946,7 +4946,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       final raw = await supabase.rpc('passenger_pending_umbrella_trip_v1');
       if (raw is! Map || raw['trip_id'] == null) return;
       final tripId = raw['trip_id'].toString();
-      if (!_umbrellaAskedTrips.add(tripId) || !mounted) return;
+      // Sin calificar todavía, la pregunta va dentro de «Llegaste a …»: aquí
+      // saldría repetida, con esta ventana debajo de esa pantalla.
+      if (_umbrellaAskedTrips.contains(tripId) ||
+          !await widget.service.ratingAlreadyExists(tripId: tripId)) {
+        return;
+      }
+      if (!mounted || !_umbrellaAskedTrips.add(tripId)) return;
       final had = await showDialog<bool>(
         context: context,
         barrierDismissible: false,
