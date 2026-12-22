@@ -2149,12 +2149,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         }
         if (!paymentChosenByUser &&
             allowedPayments.isNotEmpty) {
-          payment = preferredPayment != null &&
-                  allowedPayments.contains(preferredPayment)
-              ? preferredPayment
-              : (allowedPayments.contains(payment)
-                  ? payment
-                  : allowedPayments.first);
+          payment = passengerPaymentOnReload(
+            preferred: preferredPayment,
+            current: payment,
+            allowed: allowedPayments,
+            walletAllowed: serviceType == 'delivery' ||
+                (!_offerChosenByUser && benefitCoupon.text.trim().isEmpty),
+          );
           paymentInitializedFromProfile = true;
         } else if (allowedPayments.isNotEmpty &&
             !allowedPayments.contains(payment)) {
@@ -6477,8 +6478,12 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('No se pudo solicitar el viaje. Inténtalo nuevamente.'),
+        SnackBar(
+          content: Text(
+            e.toString().contains('Saldo insuficiente')
+                ? 'Tu billetera no tiene saldo suficiente. Elige otro método de pago.'
+                : 'No se pudo solicitar el viaje. Inténtalo nuevamente.',
+          ),
         ),
       );
     } finally {
