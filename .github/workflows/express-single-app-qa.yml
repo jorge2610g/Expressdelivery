@@ -59,8 +59,10 @@ jobs:
           native = Path('lib/push_notifications_native.dart').read_text()
           prepare = Path('.github/scripts/prepare_android_branding.py').read_text()
           web = Path('web/express_push_sw.js').read_text()
-          assert screen.count("'Elige tu viaje'") == 2
-          assert "'¿A dónde vas?',\n                textAlign: TextAlign.center" in screen
+          start = Path('lib/passenger_home_view.dart').read_text()
+          pickup = Path('lib/location_picker.dart').read_text()
+          assert start.count("'¿A dónde vas?'") == 1
+          assert "'Confirma el punto de partida',\n                                  textAlign: TextAlign.center" in pickup
           assert "largeIcon: const DrawableResourceAndroidBitmap(" in native
           assert "ic_express_notification_large" in prepare
           assert "ic_stat_express" in prepare
