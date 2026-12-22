@@ -47,11 +47,11 @@ void menuYQr() {
   });
 
   test('Mi QR de pago solo aparece para conductores de Bolivia', () {
-    final src = File('lib/express_account_pages.dart').readAsStringSync();
-    final i = src.indexOf("title: 'Mi QR de pago'");
-    expect(i, greaterThan(0));
-    final before = src.substring(i - 500, i);
-    expect(before, contains("'BO'"));
-    expect(before, contains('country_code'));
+    final src = File('lib/driver_profile_part.dart').readAsStringSync();
+    expect(src, contains("final bolivia = country == 'BO';"));
+    expect(
+        src,
+        matches(RegExp(
+            r"if \(bolivia\)\s+row\(Icons\.qr_code_2_rounded, 'Mi QR de pago'")));
   });
 }

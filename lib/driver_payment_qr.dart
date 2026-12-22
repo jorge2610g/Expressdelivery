@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'driver_notice_sheet.dart';
+import 'driver_page_kit.dart';
 import 'design/express_skeleton.dart';
 import 'services/express_service.dart';
 
@@ -172,40 +174,42 @@ class DriverPaymentQrView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasQr = imageBytes != null;
-    return ListView(
-      padding: const EdgeInsets.all(20),
+    return DriverPage(
+      title: 'Mi QR de pago',
+      tabBar: false,
       children: [
-        const Text(
+        const DriverText(
           'Muestra este QR al pasajero en el paso de cobro. Solo lo ve el '
           'pasajero de tu viaje y únicamente en ese paso.',
         ),
-        const SizedBox(height: 16),
-        Container(
-          height: 260,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: Colors.black12),
+        if (hasQr)
+          Container(
+            height: 280,
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              // Siempre blanco: un QR sobre oscuro no se lee.
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: Image.memory(imageBytes!, fit: BoxFit.contain),
+          )
+        else
+          const DriverBadgeMessage(
+            icon: Icons.qr_code_2_rounded,
+            title: 'Aún no cargaste tu QR de pago.',
+            text: 'Súbelo para que el pasajero pueda pagarte con él.',
           ),
-          child: hasQr
-              ? ClipRRect(
-                  borderRadius: BorderRadius.circular(16),
-                  child: Image.memory(imageBytes!, fit: BoxFit.contain),
-                )
-              : const Text('Aún no cargaste tu QR de pago.'),
-        ),
-        const SizedBox(height: 16),
-        FilledButton(
+        DriverSheetButton(
+          label: hasQr ? 'Reemplazar QR' : 'Subir QR',
           onPressed: busy ? null : onPick,
-          child: Text(hasQr ? 'Reemplazar QR' : 'Subir QR'),
         ),
-        if (hasQr) ...[
-          const SizedBox(height: 8),
-          TextButton(
+        if (hasQr)
+          DriverSheetButton(
+            label: 'Quitar QR',
+            outlined: true,
+            danger: true,
             onPressed: busy ? null : onRemove,
-            child: const Text('Quitar QR'),
           ),
-        ],
       ],
     );
   }
@@ -319,17 +323,18 @@ class _DriverPaymentQrPageState extends State<DriverPaymentQrPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(title: const Text('Mi QR de pago')),
-      body: _loading
-          ? const ExpressSkeleton(ExpressSkeletonKind.qr)
-          : DriverPaymentQrView(
-              imageBytes: _bytes,
-              busy: _busy,
-              onPick: _pick,
-              onRemove: _remove,
-            ),
-    );
+    return _loading
+        ? const DriverPage(
+            title: 'Mi QR de pago',
+            tabBar: false,
+            body: ExpressSkeleton(ExpressSkeletonKind.qr),
+          )
+        : DriverPaymentQrView(
+            imageBytes: _bytes,
+            busy: _busy,
+            onPick: _pick,
+            onRemove: _remove,
+          );
   }
 }
 

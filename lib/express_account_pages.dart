@@ -34,6 +34,7 @@ import 'driver_withdrawal_card.dart';
 import 'driver_portrait.dart';
 import 'driver_notice_sheet.dart';
 import 'driver_page_kit.dart';
+import 'driver_edit_profile_sheet.dart';
 import 'money_format.dart';
 import 'trip_receipt.dart';
 import 'map_provider.dart';
@@ -45,6 +46,7 @@ import 'social_links.dart';
 import 'express_delivery_v2_page.dart' show MarketOrderDetailPage, marketOrderStatusLabel;
 
 part 'driver_money_part.dart';
+part 'driver_profile_part.dart';
 part 'driver_wallet_part.dart';
 part 'passenger_history_part.dart';
 part 'passenger_profile_part.dart';
@@ -1768,8 +1770,100 @@ class _ExpressPaymentMethodsPageState
     }
   }
 
+  late Future<
+      ({
+        List<Map<String, dynamic>> methods,
+        Map<String, dynamic>? user,
+        Map<String, dynamic>? driverProfile,
+        Map<String, dynamic>? wallet,
+      })> _driverData = _load();
+
+  /// Métodos de cobro del conductor, con interruptores.
+  Widget _buildDriver(BuildContext context) => FutureBuilder(
+        future: _driverData,
+        builder: (context, snapshot) {
+          const title = 'Métodos de cobro';
+          if (snapshot.connectionState != ConnectionState.done) {
+            return const DriverPage(
+              title: title,
+              tabBar: false,
+              body: ExpressSkeleton(ExpressSkeletonKind.list),
+            );
+          }
+          if (snapshot.hasError) {
+            return DriverPage(title: title, tabBar: false, children: [
+              DriverBanner(
+                tone: DriverTone.bad,
+                icon: Icons.cloud_off_rounded,
+                title: ExpressRuntimeChannel.userSafeError(
+                  snapshot.error,
+                  fallback: 'No pudimos cargar los métodos de cobro.',
+                ),
+                action: 'Reintentar',
+                onAction: () => setState(() {
+                  _driverData = _load();
+                }),
+              ),
+            ]);
+          }
+          final data = snapshot.data!;
+          final keys = [
+            for (final row in data.methods)
+              if ((row['provider_key']?.toString() ?? '').isNotEmpty)
+                row['provider_key'].toString(),
+          ];
+          final stored =
+              _acceptedFromProfile(data.driverProfile).intersection(keys.toSet());
+          final accepted = driverSelected ??
+              (stored.isNotEmpty ? stored : keys.take(1).toSet());
+          return DriverPage(title: title, tabBar: false, children: [
+            const DriverText(
+              'Puedes aceptar uno o varios. Solo recibirás solicitudes '
+              'compatibles con tu selección.',
+            ),
+            if (keys.isEmpty)
+              const DriverBadgeMessage(
+                icon: Icons.payments_rounded,
+                title: 'Sin métodos disponibles',
+                text: 'No hay métodos de cobro disponibles por ahora.',
+              )
+            else
+              DriverSheetCard(children: [
+                for (final row in data.methods)
+                  if ((row['provider_key']?.toString() ?? '').isNotEmpty)
+                    _driverMethod(row, accepted),
+              ]),
+          ]);
+        },
+      );
+
+  Widget _driverMethod(Map<String, dynamic> row, Set<String> accepted) {
+    final key = row['provider_key'].toString();
+    final (icon, text) = switch (key) {
+      'cash' => (Icons.payments_rounded, 'El pasajero te paga al terminar.'),
+      'driver_qr' => (
+          Icons.qr_code_2_rounded,
+          'El pasajero paga directamente a tu QR.'
+        ),
+      'wallet' => (
+          Icons.account_balance_wallet_rounded,
+          'El pago se acredita en tu billetera.'
+        ),
+      _ => (Icons.credit_card_rounded, 'Método disponible para tus viajes.'),
+    };
+    return DriverRow(
+      icon: icon,
+      title: row['display_name']?.toString() ?? _hubPaymentLabel(key),
+      subtitle: text,
+      switchOn: accepted.contains(key),
+      onTap: saving ? null : () => _toggleDriver(key, accepted),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => _hubSkinned(widget.driver, _buildPage);
+  Widget build(BuildContext context) => widget.driver
+      ? _buildDriver(context)
+      : _hubSkinned(widget.driver, _buildPage);
 
   Widget _buildPage(BuildContext context) {
     final pax = !widget.driver;
@@ -2230,32 +2324,18 @@ class _ProfileChangeRequestsCard extends StatelessWidget {
             })
             .toList();
         if (rows.isEmpty) return const SizedBox.shrink();
-        return Container(
-          margin: const EdgeInsets.only(top: 14),
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: Theme.of(context).colorScheme.surfaceContainerHighest,
-            borderRadius: BorderRadius.circular(14),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text('Cambios de perfil',
-                  style: TextStyle(fontWeight: FontWeight.w900)),
-              const SizedBox(height: 6),
-              for (final row in rows)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text(
-                    row['status'] == 'pending'
-                        ? '${_label(row['kind']?.toString())}: en revisión'
-                        : '${_label(row['kind']?.toString())}: rechazado'
-                            '${(row['reject_reason'] ?? '').toString().isEmpty ? '' : ' · ${row['reject_reason']}'}',
-                    style: const TextStyle(fontSize: 13),
-                  ),
-                ),
-            ],
-          ),
+        final pending = rows.any((row) => row['status'] == 'pending');
+        return DriverBanner(
+          tone: pending ? DriverTone.wait : DriverTone.bad,
+          icon: pending ? Icons.schedule_rounded : Icons.error_outline_rounded,
+          title: 'Cambios de perfil',
+          text: [
+            for (final row in rows)
+              row['status'] == 'pending'
+                  ? '${_label(row['kind']?.toString())}: en revisión'
+                  : '${_label(row['kind']?.toString())}: rechazado'
+                      '${(row['reject_reason'] ?? '').toString().isEmpty ? '' : ' · ${row['reject_reason']}'}',
+          ].join('\n'),
         );
       },
     );
@@ -2315,6 +2395,7 @@ class ExpressProfileHubPage extends StatefulWidget {
 class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
   int refresh = 0;
   late Future<_ProfileBundle> _profileFuture;
+  Future<_DriverProfileExtras>? _driverExtras;
   late final Future<PackageInfo> _packageInfoFuture;
   late final DriverRegistrationStatusWatcher _driverStatusWatcher;
   @override
@@ -2356,6 +2437,8 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
   }
 
   Future<_ProfileBundle> _load() async {
+    _driverExtras =
+        widget.driver ? _DriverProfileExtras.load(widget.service) : null;
     final userFuture = widget.service.myUser();
     final tripsFuture = widget.service.myTrips();
     final settingsFuture = widget.service.appSettings(forceRefresh: true);
@@ -2417,71 +2500,58 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
     final dial0 = await expressProfileInitialDial(
         Supabase.instance.client, user);
     if (!mounted) return;
-    final result = await showExpressEditProfileDialog(
+    final messenger = ScaffoldMessenger.of(context);
+    var applied = true;
+    final saved = await showDriverSheet<ExpressProfileEdit>(
       context,
-      initialName: user?['full_name']?.toString() ?? '',
-      initialPhone: expressProfileLocalPhone(
-          user?['phone']?.toString(), dial0),
-      initialDial: dial0,
+      builder: (_) => [
+        DriverEditProfileForm(
+          initialName: user?['full_name']?.toString() ?? '',
+          initialPhone:
+              expressProfileLocalPhone(user?['phone']?.toString(), dial0),
+          initialDial: dial0,
+          onSubmit: (edit) async {
+            final name = edit.name.trim();
+            final phone = expressNormalizeWithDial(edit.dial, edit.phone.trim());
+            if (name.isEmpty || !RegExp(r'^\+?[0-9]{7,15}$').hasMatch(phone)) {
+              return profileInvalidText;
+            }
+            try {
+              final result = await saveProfileWithPhoneVerification(
+                context,
+                widget.service,
+                fullName: name,
+                phone: phone,
+                currentName: user?['full_name']?.toString(),
+                currentPhone: user?['phone']?.toString(),
+              );
+              if (result == null) {
+                return 'Falta confirmar el número por WhatsApp. No se cambió nada.';
+              }
+              applied = result;
+              return null;
+            } on PhoneAlreadyRegisteredException {
+              return PhoneAlreadyRegisteredException.message;
+            } catch (_) {
+              return profileSaveFailedText;
+            }
+          },
+        ),
+      ],
     );
-    if (result == null || !mounted) return;
-    final dial = result.dial;
-    final nextName = result.name.trim();
-    final nextPhone = result.phone.trim();
-    final normalized = expressNormalizeWithDial(dial, nextPhone);
-    final valid = RegExp(r'^\+?[0-9]{7,15}$').hasMatch(normalized);
-    if(nextName.isEmpty || !valid){
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content:Text('Escribe un nombre y un teléfono válidos.')));
-      return;
-    }
-    try {
-      final applied = await saveProfileWithPhoneVerification(
-        context,
-        widget.service,
-        fullName:nextName,
-        phone:normalized,
-        currentName:user?['full_name']?.toString(),
-        currentPhone:user?['phone']?.toString(),
-      );
-      if (applied == null) return;
-      _refreshProfile();
-      if (!applied && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-          content:Text('Solicitud enviada. Se aplicará cuando la administración la apruebe.')));
-      }
-    } on PhoneAlreadyRegisteredException {
-      if(mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content:Text(PhoneAlreadyRegisteredException.message)));
-    } catch (_) {
-      if(mounted) ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content:Text('No se pudo guardar tu perfil.')));
-    }
+    if (saved == null || !mounted) return;
+    _refreshProfile();
+    messenger.showSnackBar(SnackBar(
+      content: Text(applied ? 'Perfil actualizado.' : profilePendingReviewText),
+    ));
   }
 
   Future<void> _changePhoto() async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Cambiar foto de perfil'),
-        content: const Text(
-          'Elige una foto de tu galería. La administración la revisará y, si la aprueba, será tu nueva foto. Mientras tanto se mantiene la actual.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Elegir foto'),
-          ),
-        ],
-      ),
-    );
+    final confirm = await showDriverSheet<bool>(context, builder: _driverPhotoIntro);
     if (confirm != true || !mounted) return;
     final file = await ImagePicker().pickImage(
-      source: ImageSource.gallery,
+      source: ImageSource.camera,
+      preferredCameraDevice: CameraDevice.front,
       maxWidth: 1200,
       imageQuality: 85,
     );
@@ -2519,12 +2589,17 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
 
   Widget _buildPage(BuildContext context) {
     return SafeArea(
+      top: !widget.driver,
+      bottom: !widget.driver,
       child: FutureBuilder<_ProfileBundle>(
         key: ValueKey(refresh),
         future: _profileFuture,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
-            return const ExpressSkeleton(ExpressSkeletonKind.profile);
+            const skeleton = ExpressSkeleton(ExpressSkeletonKind.profile);
+            return widget.driver
+                ? const DriverPage(title: 'Perfil', body: skeleton)
+                : skeleton;
           }
           final data = snapshot.data ??
               const _ProfileBundle(
@@ -2612,349 +2687,23 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
             );
           }
 
-          return ListView(
-            padding:
-                EdgeInsets.fromLTRB(18, 14, 18, passengerBarInset(context)),
-            children: [
-              Row(
-                children: [
-                  const Expanded(
-                    child: Text(
-                      'Perfil',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900),
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Ayuda',
-                    onPressed: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => ExpressHelpPage(
-                          service: widget.service,
-                          driver: widget.driver,
-                        ),
-                      ),
-                    ),
-                    icon: const Icon(Icons.help_outline_rounded),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              Center(
-                child: widget.driver
-                    ? GestureDetector(
-                        onTap: _changePhoto,
-                        child: Stack(
-                          alignment: Alignment.bottomRight,
-                          children: [
-                            _ProfileHubPortrait(
-                              driverPhotoPath: data.driverProfile?['profile_photo_path']?.toString(),
-                              fallbackUrl: user?['avatar_url']?.toString(),
-                            ),
-                            const CircleAvatar(
-                              radius: 14,
-                              child: Icon(Icons.photo_camera_outlined, size: 16),
-                            ),
-                          ],
-                        ),
-                      )
-                    : _ProfileHubPortrait(
-                        driverPhotoPath: data.driverProfile?['profile_photo_path']?.toString(),
-                        fallbackUrl: user?['avatar_url']?.toString(),
-                      ),
-              ),
-              if (widget.driver)
-                _ProfileChangeRequestsCard(
-                  key: ValueKey('profile-requests-$refresh'),
-                  service: widget.service,
-                ),
-              const SizedBox(height: 10),
-              Text(
-                displayName,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w900),
-              ),
-              if (email.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 2),
-                  child: Text(
-                    email,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(color: _hubMutedText(context)),
-                  ),
-                ),
-              const WhatsAppStatusChip(),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(child: _ProfileStat(value: completed.toString(), label: 'Viajes')),
-                  Expanded(child: _ProfileStat(value: rating, label: 'Calificación')),
-                  Expanded(child: _ProfileStat(value: memberYear, label: 'Miembro desde')),
-                ],
-              ),
-              const SizedBox(height: 24),
-              const Text('Cuenta', style: TextStyle(fontWeight: FontWeight.w900)),
-              const SizedBox(height: 8),
-              _ProfileMenu(
-                items: [
-                  _ProfileAction(
-                    icon: Icons.person_outline_rounded,
-                    title: 'Editar perfil',
-                    onTap: () => _edit(user),
-                  ),
-                  _ProfileAction(
-                    icon: Icons.credit_card_outlined,
-                    title: 'Métodos de pago',
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            ExpressPaymentMethodsPage(
-                              service: widget.service,
-                              driver: widget.driver,
-                            ),
-                      ),
-                    ),
-                  ),
-                  _ProfileAction(
-                    icon: Icons.account_balance_wallet_outlined,
-                    title: 'Mi billetera',
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => ExpressWalletPage(
-                          service: widget.service,
-                          driver: widget.driver,
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (widget.driver)
-                    _ProfileAction(
-                      icon: Icons.fact_check_outlined,
-                      title: 'Mis servicios autorizados',
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const DriverWorkPermissionsPage(),
-                        ),
-                      ).then((_) {
-                        _refreshProfile();
-                      }),
-                    ),
-                  if (widget.driver)
-                    _ProfileAction(
-                      icon: Icons.workspace_premium_outlined,
-                      title: data.driverProfile?['country_code']?.toString().toUpperCase() == 'BO'
-                          ? 'Plan'
-                          : 'Suscripción',
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const DriverSubscriptionPage(),
-                        ),
-                      ),
-                    ),
-                  if (widget.driver)
-                    _ProfileAction(
-                      icon: Icons.military_tech_outlined,
-                      title: 'Mi nivel',
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => DriverLevelPage(
-                            service: widget.service,
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (widget.driver && data.championshipAvailable)
-                    _ProfileAction(
-                      icon: Icons.emoji_events_outlined,
-                      title: 'Campeonato Express',
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => const DriverChampionshipPage(),
-                        ),
-                      ),
-                    ),
-                  if (!widget.driver)
-                    _ProfileAction(
-                      icon: Icons.location_on_outlined,
-                      title: 'Lugares guardados',
-                      onTap: widget.onSavedAddresses,
-                    ),
-                  if (!widget.driver && widget.onMyMarketOrders != null)
-                    _ProfileAction(
-                      icon: Icons.shopping_bag_outlined,
-                      title: 'Mis pedidos de comida y súper',
-                      onTap: widget.onMyMarketOrders!,
-                    ),
-                  _ProfileAction(
-                    icon: Icons.history_rounded,
-                    title: 'Historial de viajes',
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (historyContext) => ExpressHistoryPage(
-                          service: widget.service,
-                          driver: widget.driver,
-                          onStartTripFromHistory:
-                              widget.onStartTripFromHistory == null
-                                  ? null
-                                  : (route, reverse) {
-                                      widget.onStartTripFromHistory!(route, reverse);
-                                      // Cierra el historial; el detalle se cierra solo.
-                                      if (historyContext.mounted) {
-                                        Navigator.pop(historyContext);
-                                      }
-                                    },
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              const Text('Soporte y seguridad', style: TextStyle(fontWeight: FontWeight.w900)),
-              const SizedBox(height: 8),
-              _ProfileMenu(
-                items: [
-                  _ProfileAction(
-                    icon: Icons.help_outline_rounded,
-                    title: 'Ayuda',
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => ExpressHelpPage(
-                          service: widget.service,
-                          driver: widget.driver,
-                        ),
-                      ),
-                    ),
-                  ),
-                  _ProfileAction(
-                    icon: Icons.shield_outlined,
-                    title: 'Contactos de confianza',
-                    onTap: widget.onSafety,
-                  ),
-                  _ProfileAction(
-                    icon: Icons.privacy_tip_outlined,
-                    title: 'Privacidad y datos',
-                    onTap: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => ExpressPrivacyDataPage(
-                          service: widget.service,
-                        ),
-                      ),
-                    ),
-                  ),
-                  // El cobro con QR de pago solo existe en Bolivia.
-                  if (widget.driver &&
-                      data.driverProfile?['country_code']
-                              ?.toString()
-                              .toUpperCase() ==
-                          'BO')
-                    _ProfileAction(
-                      icon: Icons.qr_code_2_rounded,
-                      title: 'Mi QR de pago',
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => DriverPaymentQrPage(
-                            service: widget.service,
-                          ),
-                        ),
-                      ),
-                    ),
-                  if (widget.driver)
-                    _ProfileAction(
-                      icon: Icons.directions_car_outlined,
-                      title: 'Vehículo y documentos',
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => DriverVehicleDocumentsPage(
-                            service: widget.service,
-                          ),
-                        ),
-                      ).then((_) {
-                        _refreshProfile();
-                      }),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              _ProfileMenu(
-                items: [
-                  if (!kIsWeb || ExpressRuntimeChannel.webDriverModeAllowed)
-                    _ProfileAction(
-                      icon: Icons.swap_horiz_rounded,
-                      title: widget.driver
-                          ? 'Cambiar de modo'
-                          : data.driverProfile == null
-                              ? 'Conducir con Express'
-                              : driverApproval == 'approved'
-                                  ? 'Cambiar de modo'
-                                  : manualKycRejected
-                                      ? 'Corregir documentos'
-                                      : driverApproval == 'rejected'
-                                          ? 'Revisar registro de conductor'
-                                          : driverOnboardingCompleted
-                                              ? 'Solicitud de conductor en revisión'
-                                              : 'Continuar registro de conductor',
-                      // La opción permanece disponible en Android; la web es
-                      // exclusiva de pasajeros y el registro usa su enlace directo.
-                      onTap: !widget.driver &&
-                              data.driverProfile != null &&
-                              driverApproval != 'approved' &&
-                              (driverOnboardingCompleted || driverRejected)
-                          ? () => Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => DriverVehicleDocumentsPage(
-                                    service: widget.service,
-                                  ),
-                                ),
-                              ).then((_) {
-                                _refreshProfile();
-                              })
-                          : widget.onSwitchMode,
-                    ),
-                  _ProfileAction(
-                    icon: Icons.logout_rounded,
-                    title: 'Cerrar sesión',
-                    danger: true,
-                    onTap: widget.onExit,
-                  ),
-                ],
-              ),
-              const SizedBox(height: 18),
-              FutureBuilder<PackageInfo>(
-                future: _packageInfoFuture,
-                builder: (context, snapshot) {
-                  final info = snapshot.data;
-                  // "Preview" solo en cuentas de prueba; en producción solo la versión.
-                  final suffix = ExpressRuntimeChannel.previewMode ? ' · Preview' : '';
-                  final label = info == null
-                      ? 'Versión…$suffix'
-                      : 'Versión ${info.version} (${info.buildNumber})$suffix';
-                  return Center(
-                    child: Text(
-                      label,
-                      style: TextStyle(
-                        color: _hubMutedText(context),
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ],
+          return _DriverProfileBody(
+            service: widget.service,
+            data: data,
+            extras: _driverExtras!,
+            packageInfo: _packageInfoFuture,
+            name: displayName,
+            email: email,
+            trips: completed,
+            rating: rating,
+            memberYear: memberYear,
+            refresh: refresh,
+            onRefresh: _refreshProfile,
+            onPhoto: _changePhoto,
+            onEdit: () => _edit(user),
+            onSafety: widget.onSafety,
+            onSwitchMode: widget.onSwitchMode,
+            onExit: widget.onExit,
           );
         },
       ),
@@ -2962,13 +2711,14 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
   }
 }
 
-
 class ExpressPrivacyDataPage extends StatefulWidget {
   final ExpressService service;
+  final bool driver;
 
   const ExpressPrivacyDataPage({
     super.key,
     required this.service,
+    this.driver = false,
   });
 
   @override
@@ -2996,6 +2746,14 @@ class _ExpressPrivacyDataPageState extends State<ExpressPrivacyDataPage> {
 
   Future<void> _deleteAccount() async {
     if (deleting) return;
+    if (widget.driver) {
+      final confirmed = await showDriverSheet<bool>(
+        context,
+        builder: (_) => const [DriverDeleteAccountForm()],
+      );
+      if (confirmed == true && mounted) await _deleteConfirmed();
+      return;
+    }
 
     final continueDelete = await showDialog<bool>(
       context: context,
@@ -3081,7 +2839,10 @@ class _ExpressPrivacyDataPageState extends State<ExpressPrivacyDataPage> {
       }
       return;
     }
+    await _deleteConfirmed();
+  }
 
+  Future<void> _deleteConfirmed() async {
     setState(() => deleting = true);
     try {
       await widget.service.deleteMyAccount();
@@ -3119,6 +2880,14 @@ class _ExpressPrivacyDataPageState extends State<ExpressPrivacyDataPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.driver) {
+      return _DriverPrivacyView(
+        deleting: deleting,
+        onPolicy: () => _open(_privacyUri),
+        onDeletePage: () => _open(_deleteUri),
+        onDelete: _deleteAccount,
+      );
+    }
     return Scaffold(
       backgroundColor: _hubBackground(context),
       appBar: AppBar(
@@ -3382,8 +3151,28 @@ class ExpressHelpPage extends StatelessWidget {
     ];
   }
 
+  static const _terms =
+      'El uso de Express implica respetar las reglas de seguridad, pagos, cancelaciones y conducta de la plataforma. Para verificar tu identidad se te puede pedir tu carnet boliviano y una selfie, y comparar tu rostro con el carnet. Cuando llueve puede sumarse un adicional por lluvia que ves antes de confirmar. La versión legal publicada por Express es la que prevalece.';
+  static const _privacy =
+      'Express utiliza datos de cuenta, ubicación y servicio únicamente para operar viajes, seguridad, soporte y funciones de la plataforma según sus políticas aplicables. Si se activa la verificación de identidad, tratamos la foto de tu carnet y tu selfie (dato biométrico) solo para ese fin. Datos del tiempo: MET Norway (CC BY 4.0).';
+
   @override
   Widget build(BuildContext context) {
+    if (driver) {
+      return _DriverHelpView(
+        questions: _questions,
+        onSupport: () => Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => ExpressCenterPage(service: service),
+          ),
+        ),
+        legal: const [
+          (Icons.description_outlined, 'Términos y condiciones', _terms),
+          (Icons.privacy_tip_outlined, 'Privacidad', _privacy),
+        ],
+      );
+    }
     return Scaffold(
       backgroundColor: _hubBackground(context),
       appBar: AppBar(
@@ -3484,7 +3273,7 @@ class ExpressHelpPage extends StatelessWidget {
             onTap: () => _showLegal(
               context,
               'Términos y condiciones',
-              'El uso de Express implica respetar las reglas de seguridad, pagos, cancelaciones y conducta de la plataforma. Para verificar tu identidad se te puede pedir tu carnet boliviano y una selfie, y comparar tu rostro con el carnet. Cuando llueve puede sumarse un adicional por lluvia que ves antes de confirmar. La versión legal publicada por Express es la que prevalece.',
+              _terms,
             ),
           ),
           ListTile(
@@ -3494,7 +3283,7 @@ class ExpressHelpPage extends StatelessWidget {
             onTap: () => _showLegal(
               context,
               'Privacidad',
-              'Express utiliza datos de cuenta, ubicación y servicio únicamente para operar viajes, seguridad, soporte y funciones de la plataforma según sus políticas aplicables. Si se activa la verificación de identidad, tratamos la foto de tu carnet y tu selfie (dato biométrico) solo para ese fin. Datos del tiempo: MET Norway (CC BY 4.0).',
+              _privacy,
             ),
           ),
         ],

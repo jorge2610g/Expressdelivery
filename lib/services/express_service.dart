@@ -95,6 +95,15 @@ class ExpressService {
   }
 
   /// Nivel del conductor (Inicio, Pro, Élite) con sus métricas de los últimos días y lo que le falta para subir.
+  /// Documentos del conductor vencidos o que vencen en 30 días.
+  Future<List<Map<String, dynamic>>> driverExpirationNotices() async {
+    final rows = await supabase.rpc('my_driver_expiration_notices');
+    return [
+      for (final row in rows as List? ?? const [])
+        if (row is Map) Map<String, dynamic>.from(row),
+    ];
+  }
+
   Future<Map<String, dynamic>> myDriverLevel() async {
     final row = await supabase.rpc(
       'my_driver_level_v1',

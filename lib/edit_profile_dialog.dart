@@ -220,7 +220,7 @@ class _ExpressEditProfileDialogState extends State<ExpressEditProfileDialog> {
     InputDecoration bare() => const InputDecoration.collapsed(hintText: null);
 
     Widget flag(String code, {double w = 24, double h = 17}) =>
-        _ExpressFlag(code, width: w, height: h);
+        ExpressCountryFlag(code, width: w, height: h);
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 24),
@@ -482,11 +482,12 @@ class _ExpressEditProfileDialogState extends State<ExpressEditProfileDialog> {
   }
 }
 
-class _ExpressFlag extends StatelessWidget {
+class ExpressCountryFlag extends StatelessWidget {
   final String code;
   final double width;
   final double height;
-  const _ExpressFlag(this.code, {required this.width, required this.height});
+  const ExpressCountryFlag(this.code,
+      {super.key, required this.width, required this.height});
 
   @override
   Widget build(BuildContext context) {

@@ -2908,7 +2908,7 @@ class _DriverShellState extends State<_DriverShell> {
         onSafety: () => Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => _SafetyPage(service: widget.service),
+            builder: (_) => DriverTrustedContactsPage(service: widget.service),
           ),
         ),
         onRequestCountChanged: (_) {},
@@ -2947,7 +2947,7 @@ class _DriverShellState extends State<_DriverShell> {
         onSafety: () => Navigator.push(
           context,
           MaterialPageRoute(
-            builder: (_) => _SafetyPage(service: widget.service),
+            builder: (_) => DriverTrustedContactsPage(service: widget.service),
           ),
         ),
       ),
