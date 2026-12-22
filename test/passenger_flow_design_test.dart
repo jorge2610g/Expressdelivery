@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:expressdelivery/passenger_home_view.dart';
+import 'package:expressdelivery/services/express_service.dart';
 import 'package:expressdelivery/video_style_home.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +9,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// Recorrido del pasajero según docs/maquetas/flujo-pasajero.
+class _SaldoDePrueba extends ExpressService {
+  @override
+  Future<Map<String, dynamic>> passengerMixedWalletStatus(num fare,
+          {String? zoneId}) async =>
+      {'enabled': true, 'apply': fare < 4000 ? fare : 4000};
+}
+
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
@@ -62,6 +70,48 @@ void main() {
     await t.tap(find.text('Envíos'));
     expect(search, 1);
     expect(opened, ['delivery']);
+    await close(t);
+  });
+
+  testWidgets('cupones: solo con precio fijo', (t) async {
+    await show(t, PassengerFlowPreview.routeCard(offerOnly: true));
+    expect(find.byKey(const ValueKey('route-card-coupon')), findsNothing);
+    await show(t, PassengerFlowPreview.routeCard());
+    expect(find.text('Cupones solo con precio fijo'), findsOneWidget);
+    await show(t, PassengerFlowPreview.routeCard(priceChoice: 'fixed'));
+    expect(find.text('Disfruta los cupones disponibles'), findsOneWidget);
+    await close(t);
+  });
+
+  testWidgets('botones del mapa: 52 px, también angosto y con letra grande',
+      (t) async {
+    for (final (width, scale) in [(390.0, 1.0), (320.0, 1.0), (320.0, 1.6)]) {
+      await show(t, PassengerFlowPreview.routeCard(),
+          width: width, scale: scale);
+      expect(find.text('9 min · 3.4 km'), findsOneWidget);
+      for (final key in ['route-stats-pill', 'passenger-demand-meter']) {
+        expect(t.getSize(find.byKey(ValueKey(key))).height, 52);
+      }
+      final error = t.takeException();
+      expect(error, isNull, reason: error is FlutterError ? error.toStringDeep() : null);
+    }
+    await close(t);
+  });
+
+  testWidgets('billetera: usa lo que falta y se apaga si queda en 0',
+      (t) async {
+    final changes = <bool>[];
+    Widget toggle(num fare) => PassengerFlowPreview.mixedWallet(
+        service: _SaldoDePrueba(),
+        fare: fare,
+        value: true,
+        onChanged: changes.add);
+    await show(t, toggle(1500));
+    expect(find.textContaining('1.500'), findsWidgets);
+    await show(t, toggle(0));
+    await t.pump();
+    expect(find.textContaining('Usar mi billetera'), findsNothing);
+    expect(changes, [false]);
     await close(t);
   });
 

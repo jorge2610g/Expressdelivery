@@ -254,17 +254,20 @@ class _RouteCardState extends State<_RouteCard>
     final forcedFixed = p.fixedPrice && choice?.selected != 'fixed';
     final both = choice != null && !forcedFixed;
     final couponApplied = !parcel &&
+        p.couponsAllowed &&
         !busy &&
         p.benefitCouponDiscount > 0 &&
         p.benefitCouponCode.isNotEmpty;
-    // Sin precio fijo aparte, un cupón convierte la oferta en precio fijo.
-    final offerOnly =
-        choice == null && !p.fixedPrice && !busy && !couponApplied;
+    // El precio ofertado nunca lleva cupón: solo descuenta en «Precio fijo».
+    final offerOnly = choice == null && !p.fixedPrice && !busy;
     final offerSelected = both ? choice.selected == 'offer' : offerOnly;
     final modeUnknown = choice == null && !p.fixedPrice && busy;
     final fixedBase = both ? (choice.fixedAmount ?? p.fare) : p.fare;
     final fixedTotal =
         couponApplied ? fixedBase - p.benefitCouponDiscount : fixedBase;
+
+    // Lo que falta por pagar: el cupón solo baja el precio fijo.
+    final toPay = offerSelected ? p.fare : (fixedTotal < 0 ? 0 : fixedTotal);
 
     final current =
         parcel ? _currentParcel(p.parcelKind ?? 'moto') : p.selectedService;
@@ -342,15 +345,18 @@ class _RouteCardState extends State<_RouteCard>
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
           child: Row(
             children: [
-              if (p.routeDistanceKm != null && arrival != null)
-                Flexible(
-                  child: _RouteStatsPill(
-                    text: '${p.routeDistanceKm!.toStringAsFixed(1)} km · '
-                        '${p.routeDurationMinutes} min · '
-                        'Llegada ${_clock(arrival)}',
-                  ),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: p.routeDistanceKm == null || arrival == null
+                      ? null
+                      : _RouteStatsPill(
+                          title: '${p.routeDurationMinutes} min · '
+                              '${p.routeDistanceKm!.toStringAsFixed(1)} km',
+                          detail: 'Llegada ${_clock(arrival)}',
+                        ),
                 ),
-              const Spacer(),
+              ),
               if (p.demandQuote?['dynamic_pricing_enabled'] == true) ...[
                 const SizedBox(width: 8),
                 _DemandMeter(
@@ -394,7 +400,7 @@ class _RouteCardState extends State<_RouteCard>
                     Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        if (!parcel)
+                        if (!parcel && p.couponsAllowed)
                           Padding(
                             padding: const EdgeInsets.only(top: 2),
                             child: _couponBar(
@@ -430,7 +436,7 @@ class _RouteCardState extends State<_RouteCard>
                       key: const ValueKey('wallet-payment-summary-v2'),
                       service: p.service!,
                       zoneId: p.zoneId,
-                      fare: p.fare,
+                      fare: toPay,
                       currency: p.currencyCode,
                     ),
                   if (p.service != null &&
@@ -441,7 +447,7 @@ class _RouteCardState extends State<_RouteCard>
                       key: const ValueKey('mixed-wallet-toggle'),
                       service: p.service!,
                       zoneId: p.zoneId,
-                      fare: p.fare,
+                      fare: toPay,
                       currency: p.currencyCode,
                       value: p.useWalletMixed,
                       onChanged: p.onUseWalletMixed!,
@@ -844,7 +850,9 @@ class _RouteCardState extends State<_RouteCard>
     final color =
         green ? PassengerPalette.green : PassengerPalette.accent(context);
     final text = !applied
-        ? 'Disfruta los cupones disponibles'
+        ? (onOffer
+            ? 'Cupones solo con precio fijo'
+            : 'Disfruta los cupones disponibles')
         : onOffer
             ? 'Tu cupón se aplica al precio fijo'
             : 'Cupón aplicado · '
@@ -986,40 +994,65 @@ IconData _paymentIcon(String value) {
   }
 }
 
+/// Botón flotante de la ruta: tiempo, distancia y hora de llegada.
 class _RouteStatsPill extends StatelessWidget {
-  final String text;
+  final String title;
+  final String detail;
 
-  const _RouteStatsPill({required this.text});
+  const _RouteStatsPill({required this.title, required this.detail});
 
   @override
-  Widget build(BuildContext context) => Container(
-        constraints: const BoxConstraints(minHeight: 33),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
-        decoration: BoxDecoration(
-          color: PassengerPalette.soft(context),
-          borderRadius: BorderRadius.circular(99),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.route_rounded,
-                size: 15, color: PassengerPalette.muted(context)),
-            const SizedBox(width: 6),
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  text,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
-                    color: PassengerPalette.text(context),
+  Widget build(BuildContext context) => Material(
+        key: const ValueKey('route-stats-pill'),
+        color: PassengerPalette.surface(context),
+        elevation: 4,
+        shadowColor: const Color(0x55000000),
+        borderRadius: BorderRadius.circular(26),
+        child: SizedBox(
+          height: 52,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(14, 4, 18, 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.route_rounded,
+                    size: 24, color: PassengerPalette.accent(context)),
+                const SizedBox(width: 10),
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 16,
+                            height: 1.2,
+                            fontWeight: FontWeight.w900,
+                            color: PassengerPalette.text(context),
+                          ),
+                        ),
+                        Text(
+                          detail,
+                          maxLines: 1,
+                          style: TextStyle(
+                            fontSize: 13,
+                            height: 1.2,
+                            fontWeight: FontWeight.w700,
+                            color: PassengerPalette.muted(context),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       );
 }
@@ -1197,7 +1230,15 @@ class _PriceRow extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 6),
-                    trailing,
+                    if (tight)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                            maxWidth: MediaQuery.sizeOf(context).width * .42),
+                        child: FittedBox(
+                            fit: BoxFit.scaleDown, child: trailing),
+                      )
+                    else
+                      trailing,
                   ],
                 ),
               ),
@@ -1235,17 +1276,17 @@ class _DemandMeter extends StatelessWidget {
           customBorder: const StadiumBorder(),
           onTap: () => _showDemandExplanation(context, quote),
           child: SizedBox(
-            height: 33,
+            height: 52,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
+              padding: const EdgeInsets.symmetric(horizontal: 13),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 16, color: PassengerPalette.text(context)),
+                  Icon(icon, size: 26, color: PassengerPalette.text(context)),
                   const SizedBox(width: 6),
                   SizedBox(
-                    width: 48,
-                    height: 20,
+                    width: 66,
+                    height: 30,
                     child: TweenAnimationBuilder<double>(
                       tween: Tween<double>(end: info.position.clamp(0.0, 1.0)),
                       duration: const Duration(milliseconds: 700),
@@ -1254,23 +1295,23 @@ class _DemandMeter extends StatelessWidget {
                         alignment: Alignment.centerLeft,
                         children: [
                           Container(
-                            height: 6,
+                            height: 8,
                             decoration: BoxDecoration(
                               color: PassengerPalette.border(context),
                               borderRadius: BorderRadius.circular(9),
                             ),
                           ),
                           Container(
-                            height: 6,
-                            width: 28 * value + 10,
+                            height: 8,
+                            width: 36 * value + 15,
                             decoration: BoxDecoration(
                               color: info.color,
                               borderRadius: BorderRadius.circular(9),
                             ),
                           ),
                           Positioned(
-                            left: 28 * value,
-                            child: _DemandBadge(color: info.color, size: 20),
+                            left: 36 * value,
+                            child: _DemandBadge(color: info.color, size: 30),
                           ),
                         ],
                       ),
@@ -1278,7 +1319,7 @@ class _DemandMeter extends StatelessWidget {
                   ),
                   const SizedBox(width: 6),
                   Icon(Icons.emoji_people_rounded,
-                      size: 16, color: PassengerPalette.text(context)),
+                      size: 26, color: PassengerPalette.text(context)),
                 ],
               ),
             ),

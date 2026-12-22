@@ -6,13 +6,13 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 
 | N.º | Fecha | Qué cambia | Maqueta | App | Servidor |
 |---|---|---|---|---|---|
-| 1 | 2026-12-22 | Botones flotantes del mapa (tiempo de llegada y demanda) más grandes | ✅ | ⬜ | No aplica |
-| 2 | 2026-12-22 | Los cupones son solo para precio fijo; el precio ofertado nunca lleva cupón | ✅ | ⬜ | ⬜ |
-| 3 | 2026-12-22 | Activar precio fijo en Iquique, solo en Pruebas | ✅ | No aplica | ⬜ |
-| 4 | 2026-12-22 | Puntos fijos de recogida en las calles (esquinas y mitad de cuadra) | ✅ (paso 5) | ⬜ | ⬜ |
-| 5 | 2026-12-22 | Precio fijo en Trinidad (Producción) junto con el ofertado; cupones solo en el fijo | ✅ (4 y 4d) | ⬜ | ⬜ |
-| 6 | 2026-12-22 | El cupón de primer viaje se pone solo, en el precio fijo | ✅ (4d) | ⬜ | ⬜ |
-| 7 | 2026-12-22 | La billetera respeta el cupón: si no queda nada por pagar, no se ofrece | ✅ (4d y 4e) | ⬜ | Revisado |
+| 1 | 2026-12-22 | Botones flotantes del mapa (tiempo de llegada y demanda) más grandes | ✅ | ✅ | No aplica |
+| 2 | 2026-12-22 | Los cupones son solo para precio fijo; el precio ofertado nunca lleva cupón | ✅ | ✅ | Migración `20261222220000`, se aplica al publicar la web |
+| 3 | 2026-12-22 | Activar precio fijo en Iquique, solo en Pruebas | ✅ | No aplica | Misma migración |
+| 4 | 2026-12-22 | Puntos fijos de recogida en las calles (esquinas y mitad de cuadra) | ✅ (paso 5) | ✅ | ⬜ comprobación del origen |
+| 5 | 2026-12-22 | Precio fijo en Trinidad (Producción) junto con el ofertado; cupones solo en el fijo | ✅ (4 y 4d) | ✅ | Misma migración |
+| 6 | 2026-12-22 | El cupón de primer viaje se pone solo, en el precio fijo | ✅ (4d) | ✅ | Misma migración |
+| 7 | 2026-12-22 | La billetera respeta el cupón: si no queda nada por pagar, no se ofrece | ✅ (4d y 4e) | ✅ | Probado: no hizo falta cambiarlo |
 | 8 | 2026-12-22 | Fondo de «Tu próximo viaje es gratis» que se cambia desde el panel; ahora, navideño | ✅ (paso 1) | ⬜ | ⬜ y panel |
 | 9 | 2026-12-22 | Selfie en el primer viaje: queda como foto de perfil, sin carnet; cada día se compara con ella | ✅ | ⬜ | ⬜ |
 | 10 | 2026-12-22 | Rediseño de «Cupones y beneficios» | ✅ (falta que lo apruebe) | ⬜ | ⬜ |
@@ -71,7 +71,7 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 
 - Al abrir «Tu ruta y pedir», si la persona tiene el cupón de primer viaje, queda elegido «Precio fijo» con el cupón ya puesto (captura `04l-primer-viaje`). Puede quitarlo o pasar a «Tú eliges tu precio», y entonces va sin cupón.
 - **Hoy:** la app ya lo busca con `auto_first_trip_coupon_v1` (`_tryAutoFirstTripCoupon`), pero también lo pone en el ofertado (`_couponInOfferAllowed` está siempre en `true`). Eso se quita.
-- ❓ El propietario dijo «se pone automático en ofertado», pero en el mismo mensaje pidió que el ofertado no lleve cupones. Se anotó en el **precio fijo**; falta que lo confirme.
+- El propietario dijo «se pone automático en ofertado», pero en el mismo mensaje pidió que el ofertado no lleve cupones. Se anotó en el **precio fijo**; aceptado con el «dale» del 2026-12-22.
 
 ## 7. La billetera respeta el cupón
 

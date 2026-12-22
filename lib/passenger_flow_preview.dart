@@ -38,6 +38,7 @@ class PassengerFlowPreview {
       },
     ],
     String priceChoice = 'offer',
+    bool offerOnly = false,
     String couponCode = '',
     double couponDiscount = 0,
     String payment = 'cash',
@@ -72,7 +73,8 @@ class PassengerFlowPreview {
           minimumFare: 2000,
           fareReady: true,
           serviceFares: const {'motorcycle': 2500, 'economy': 3400},
-          priceChoice: serviceType == 'delivery'
+          couponsAllowed: !offerOnly,
+          priceChoice: serviceType == 'delivery' || offerOnly
               ? null
               : RidePriceChoice(
                   selected: priceChoice,
@@ -80,6 +82,10 @@ class PassengerFlowPreview {
                   offerAmount: 2500,
                   onSelect: onPrice ?? (_) {},
                 ),
+          demandQuote: const {
+            'dynamic_pricing_enabled': true,
+            'demand_level': 'normal',
+          },
           scheduledFor: null,
           routeDistanceKm: 3.4,
           routeDurationMinutes: 9,
@@ -220,6 +226,20 @@ class PassengerFlowPreview {
         ],
       );
 
+  static Widget mixedWallet({
+    required ExpressService service,
+    required num fare,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) =>
+      _MixedWalletToggle(
+        service: service,
+        fare: fare,
+        currency: 'CLP',
+        value: value,
+        onChanged: onChanged,
+      );
+
   static Widget coupons({String applied = ''}) => _CouponSheet(
         appliedCode: applied,
         appliedInfo: null,
@@ -241,6 +261,5 @@ class PassengerFlowPreview {
           },
         ],
         currency: 'CLP',
-        offerAllowed: true,
       );
 }
