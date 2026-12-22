@@ -194,7 +194,12 @@ class PassengerPhotoService implements PassengerPhotoActions {
       return PassengerPhotoResult.fromJson(response.data);
     } catch (error, stack) {
       debugPrint('Express passenger photo check failed: $error\n$stack');
-      return unavailable;
+      // Sin respuesta, la selfie del día no corta el viaje. Si antes no se pudo
+      // confirmar que era la misma persona, el servidor igual lo rechaza.
+      return PassengerPhotoResult(
+        PassengerPhotoDecision.unavailable,
+        allowed: kind == PassengerPhotoKind.daily,
+      );
     }
   }
 
