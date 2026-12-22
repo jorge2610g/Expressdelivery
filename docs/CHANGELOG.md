@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR pendiente) **Maqueta: Restaurante y Súper muestran la dirección de entrega bajo el título**, y al tocarla se abre «¿Dónde quieres recibir?» rediseñada. Falta el visto bueno para pasarlo a la app.
 - (PR pendiente) **Maqueta del pasajero: la billetera se ve como un cupón y solo vale con precio fijo.** Falta el visto bueno del propietario para pasarlo a la app y al servidor.
 - (PR pendiente) **«Fija tu destino»: los textos ya se leen al entrar.** «Arrastra el mapa…» y «¿A dónde vas?» usaban el gris de fondo (`#F1F3F6`) como color de letra; ahora usan `#4B5563`.
 - (PR pendiente) **Pasajero: la barra inferior se oculta al deslizar** para ver más abajo y vuelve al deslizar hacia arriba, en la app y en la maqueta. Sin interruptor.

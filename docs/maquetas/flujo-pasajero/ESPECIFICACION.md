@@ -606,7 +606,13 @@ En la app: `_DeliveryCategoryPageV2` y `_MerchantListSection` (`lib/express_deli
 
 De arriba hacia abajo:
 
-1. Flecha «Volver» al Inicio y título «Restaurante» o «Súper». A la derecha, el botón de carrito con su contador, siempre a la vista (igual que hoy en la app). Con productos en el carrito aparece además la barra flotante «Ver carrito · N · total» encima del menú inferior, que es nueva (capturas `16b-restaurante-carrito`, `16c-super-carrito`).
+1. Flecha «Volver» al Inicio y título «Restaurante» o «Súper» (19 px, peso 900). **CAMBIA (propietario, 2026-12-22): debajo del título se ve la dirección de entrega** (12,5 px, peso 600, `#4B5563`, una línea, con flecha hacia abajo):
+   - si el cliente no eligió nada, su ubicación actual: ícono `my_location` azul y la calle con número, sin la palabra «Calle» (captura `16-restaurante`);
+   - si eligió una, su nombre y la calle: ícono `location_on` y «Casa · Bolívar 471» (captura `16e-restaurante-casa`).
+   - Tocar el título o la dirección abre **«¿Dónde quieres recibir?»** (captura `16d-direccion`): hoja blanca con «Ubicación actual», las direcciones guardadas (ícono de casa, trabajo o punto, nombre y dirección), «Agregar nueva dirección» y, al final, la ciudad con «Cambiar» (es el «Cambiar país» de hoy, `_AddressZoneSheet`). Al tocar una dirección queda elegida y la hoja se cierra; ya no hace falta el botón «Usar esta ubicación».
+   - Es la misma hoja y la misma dirección del «Último paso»: lo que se elige arriba llega al pago.
+   - En la app, los nombres y direcciones largos se cortan con «…» y deben avisar si la dirección queda fuera de la zona de entrega.
+   A la derecha, el botón de carrito con su contador, siempre a la vista (igual que hoy en la app). Con productos en el carrito aparece además la barra flotante «Ver carrito · N · total» encima del menú inferior, que es nueva (capturas `16b-restaurante-carrito`, `16c-super-carrito`).
 2. Buscador «Buscar en …», con resultados de locales y productos.
 3. Banners y categorías con foto del servicio, configurados en el panel. Sin foto, la inicial. Si no hay nada configurado, el buscador, los banners y las categorías no se muestran, igual que hoy.
 4. Filtros: Ordenar (Recomendados, Mejor calificados, Más rápido, Menor costo de envío), Descuentos, Express Plus y Tiempo (Cualquier tiempo, 20, 30, 45 y 60 min).
