@@ -48,6 +48,7 @@ import 'package:latlong2/latlong.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'android_exit_report.dart';
 import 'app_error_reporter.dart';
 import 'merchant_courier_cash.dart';
 import 'cancellation_debt_messages.dart';
@@ -1697,6 +1698,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         () => _expressConnectivityProbe(widget.service);
     ExpressConnectivityMonitor.instance.addListener(_onConnectivityChanged);
     super.initState();
+    unawaited(reportAndroidExits());
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ExpressCallPresence.start(widget.service);
@@ -6208,6 +6210,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       return;
     }
 
+    // Envíos: sin esto el teclado se reabre al volver, justo cuando su campo
+    // desaparece y el mapa cambia de tamaño.
+    FocusManager.instance.primaryFocus?.unfocus();
     final confirmedPickup = await Navigator.push<PickedLocation>(
       context,
       MaterialPageRoute(
@@ -10029,16 +10034,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     // Consume native intent independently of expensive Supabase initialization.
     // The offer itself is not opened until cachedData is ready and a fresh
     // authorized, unexpired row has been fetched from the backend.
-    final exit = await _floatingOffers.bridge.takeLastExit();
-    if (exit != null) {
-      unawaited(AppErrorReporter.event(
-        'ANDROID_LAST_EXIT',
-        source: 'android_process',
-        screen: 'driver_home',
-        message: exit['reason']?.toString() ?? 'unknown',
-        context: exit,
-      ));
-    }
+    unawaited(reportAndroidExits());
     // ✕ / deslizar que la tarjeta guardó mientras el motor no vivía.
     final dismissals = await _floatingOffers.bridge.consumeDismissed();
     if (!mounted) return;
