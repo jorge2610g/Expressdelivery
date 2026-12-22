@@ -225,7 +225,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 </div>
 </sc-if>
 <sc-if value="{{{{showOfferRow}}}}" hint-placeholder-val="{{{{true}}}}"><div role="button" tabindex="0" aria-label="Tú eliges tu precio" onClick="{{{{pickOffer}}}}" style="{{{{rowOffer}}}}"><span style="{{{{tileOffer}}}}"><sc-if value="{{{{svcIs_0}}}}" hint-placeholder-val="{{{{true}}}}"><span style="display:block;width:44px;line-height:0">{VEH[0]}</span></sc-if><sc-if value="{{{{svcIs_1}}}}" hint-placeholder-val="{{{{false}}}}"><span style="display:block;width:44px;line-height:0">{VEH[1]}</span></sc-if><sc-if value="{{{{svcIs_2}}}}" hint-placeholder-val="{{{{false}}}}"><span style="display:block;width:44px;line-height:0"><sc-if value="{{{{isRideMode}}}}" hint-placeholder-val="{{{{true}}}}">{VEH[2]}</sc-if><sc-if value="{{{{isParcel}}}}" hint-placeholder-val="{{{{false}}}}"><span class="mi" style="font-size:30px;line-height:1;color:{BLUE};display:block;text-align:center">local_shipping</span></sc-if></span></sc-if></span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="display:flex;align-items:center;gap:6px;font-size:15.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{{{svcName}}}}<span style="display:flex;align-items:center;font-size:11px;font-weight:700;color:#4B5563"><sc-if value="{{{{isRideMode}}}}" hint-placeholder-val="{{{{true}}}}"><span class="mi" style="font-size:12px">person</span>1</sc-if><sc-if value="{{{{isParcel}}}}" hint-placeholder-val="{{{{false}}}}"><span class="mi" style="font-size:12px;margin-right:3px">inventory_2</span>Paquete</sc-if></span></span><span style="font-size:12.5px;font-weight:500;color:#4B5563;line-height:1.4">Tú eliges tu precio</span></span><sc-if value="{{{{offerOn}}}}" hint-placeholder-val="{{{{true}}}}"><span style="display:flex;align-items:center;gap:5px;flex:none"><button type="button" onClick="{{{{fareDown}}}}" aria-label="Bajar 100" style="{{{{minusStyle}}}}"><span class="mi" style="font-size:18px">remove</span></button><span style="font-size:18px;font-weight:900;color:{BLUE};white-space:nowrap;text-align:center">{{{{fareText}}}}</span><button type="button" onClick="{{{{fareUp}}}}" aria-label="Subir 100" style="width:28px;height:28px;border-radius:14px;border:none;background:#E6EEFC;color:{BLUE};display:flex;align-items:center;justify-content:center;cursor:pointer;padding:0"><span class="mi" style="font-size:18px">add</span></button></span></sc-if><sc-if value="{{{{offerOff}}}}" hint-placeholder-val="{{{{false}}}}"><span style="font-size:15px;font-weight:800;color:#111827;white-space:nowrap">{{{{fareText}}}}</span></sc-if></div></sc-if>
-<sc-if value="{{{{showFixedRow}}}}" hint-placeholder-val="{{{{true}}}}"><div role="button" tabindex="0" aria-label="Precio fijo" onClick="{{{{pickFixed}}}}" style="{{{{rowFixed}}}}"><span style="{{{{tileFixed}}}}"><sc-if value="{{{{svcIs_0}}}}" hint-placeholder-val="{{{{true}}}}"><span style="display:block;width:44px;line-height:0">{VEH[0]}</span></sc-if><sc-if value="{{{{svcIs_1}}}}" hint-placeholder-val="{{{{false}}}}"><span style="display:block;width:44px;line-height:0">{VEH[1]}</span></sc-if><sc-if value="{{{{svcIs_2}}}}" hint-placeholder-val="{{{{false}}}}"><span style="display:block;width:44px;line-height:0"><sc-if value="{{{{isRideMode}}}}" hint-placeholder-val="{{{{true}}}}">{VEH[2]}</sc-if><sc-if value="{{{{isParcel}}}}" hint-placeholder-val="{{{{false}}}}"><span class="mi" style="font-size:30px;line-height:1;color:{BLUE};display:block;text-align:center">local_shipping</span></sc-if></span></sc-if></span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="display:flex;align-items:center;gap:6px;font-size:15.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{{{svcName}}}}<span style="display:flex;align-items:center;font-size:11px;font-weight:700;color:#4B5563"><sc-if value="{{{{isRideMode}}}}" hint-placeholder-val="{{{{true}}}}"><span class="mi" style="font-size:12px">person</span>1</sc-if><sc-if value="{{{{isParcel}}}}" hint-placeholder-val="{{{{false}}}}"><span class="mi" style="font-size:12px;margin-right:3px">inventory_2</span>Paquete</sc-if></span></span><span style="font-size:12.5px;font-weight:500;color:#4B5563;line-height:1.4">Precio fijo</span></span><sc-if value="{{{{noCoupon}}}}" hint-placeholder-val="{{{{true}}}}"><span style="{{{{fixedPriceStyle}}}}">{{{{fixedText}}}}</span></sc-if><sc-if value="{{{{hasCoupon}}}}" hint-placeholder-val="{{{{false}}}}"><span style="display:flex;flex-direction:column;align-items:flex-end;flex:none"><span style="{{{{fixedPriceStyle}}}}">{{{{couponPrice}}}}</span><span style="display:flex;align-items:center;gap:5px"><span style="background:#ECFDF3;color:#16A34A;border-radius:6px;padding:1px 5px;font-size:11px;font-weight:800">{{{{couponDisc}}}}</span><span style="font-size:11px;font-weight:700;color:#4B5563;text-decoration:line-through">{{{{couponBase}}}}</span></span></span></sc-if></div></sc-if>
+<sc-if value="{{{{showFixedRow}}}}" hint-placeholder-val="{{{{true}}}}"><div role="button" tabindex="0" aria-label="Precio fijo" onClick="{{{{pickFixed}}}}" style="{{{{rowFixed}}}}"><span style="{{{{tileFixed}}}}"><sc-if value="{{{{svcIs_0}}}}" hint-placeholder-val="{{{{true}}}}"><span style="display:block;width:44px;line-height:0">{VEH[0]}</span></sc-if><sc-if value="{{{{svcIs_1}}}}" hint-placeholder-val="{{{{false}}}}"><span style="display:block;width:44px;line-height:0">{VEH[1]}</span></sc-if><sc-if value="{{{{svcIs_2}}}}" hint-placeholder-val="{{{{false}}}}"><span style="display:block;width:44px;line-height:0"><sc-if value="{{{{isRideMode}}}}" hint-placeholder-val="{{{{true}}}}">{VEH[2]}</sc-if><sc-if value="{{{{isParcel}}}}" hint-placeholder-val="{{{{false}}}}"><span class="mi" style="font-size:30px;line-height:1;color:{BLUE};display:block;text-align:center">local_shipping</span></sc-if></span></sc-if></span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:1px"><span style="display:flex;align-items:center;gap:6px;font-size:15.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{{{svcName}}}}<span style="display:flex;align-items:center;font-size:11px;font-weight:700;color:#4B5563"><sc-if value="{{{{isRideMode}}}}" hint-placeholder-val="{{{{true}}}}"><span class="mi" style="font-size:12px">person</span>1</sc-if><sc-if value="{{{{isParcel}}}}" hint-placeholder-val="{{{{false}}}}"><span class="mi" style="font-size:12px;margin-right:3px">inventory_2</span>Paquete</sc-if></span></span><span style="font-size:12.5px;font-weight:500;color:#4B5563;line-height:1.4">Precio fijo</span></span><sc-if value="{{{{noCoupon}}}}" hint-placeholder-val="{{{{true}}}}"><span style="{{{{fixedPriceStyle}}}}">{{{{fixedText}}}}</span></sc-if><sc-if value="{{{{hasCoupon}}}}" hint-placeholder-val="{{{{false}}}}"><span style="display:flex;flex-direction:column;align-items:flex-end;flex:none"><span style="display:flex;align-items:baseline;gap:5px"><span style="font-size:12px;font-weight:700;color:#4B5563">Pagarás</span><span style="{{{{fixedPriceStyle}}}}">{{{{couponPrice}}}}</span></span><span style="display:flex;align-items:center;gap:5px"><span style="background:#ECFDF3;color:#16A34A;border-radius:6px;padding:1px 5px;font-size:11px;font-weight:800">{{{{couponDisc}}}}</span><span style="font-size:11px;font-weight:700;color:#4B5563;text-decoration:line-through">{{{{couponBase}}}}</span></span></span></sc-if></div></sc-if>
 <sc-if value="{{{{routeOpen}}}}" hint-placeholder-val="{{{{true}}}}">
 <div style="display:flex;flex-direction:column">
 <div style="height:8px"></div>
@@ -237,7 +237,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 <button type="button" onClick="{{{{openWhen}}}}" aria-label="Cuándo" style="display:flex;align-items:center;gap:4px;border:none;background:transparent;padding:8px 10px;border-radius:99px;cursor:pointer;font-family:inherit;color:#111827"><span class="mi" style="font-size:18px;color:#4B5563">schedule</span><span style="font-size:13px;font-weight:800">{{{{routeWhenLabel}}}}</span></button>
 </div>
 </div>
-<sc-if value="{{{{mixShow}}}}" hint-placeholder-val="{{{{true}}}}"><button type="button" role="switch" aria-checked="{{{{mixOn}}}}" aria-label="Usar mi billetera" onClick="{{{{mixTap}}}}" style="display:flex;align-items:center;gap:12px;border:none;border-radius:14px;background:#E6EEFC;padding:9px 12px;margin:2px 2px 10px;cursor:pointer;font-family:inherit;color:#111827;text-align:left"><span class="mi" style="font-size:22px;color:{BLUE}">account_balance_wallet</span><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:800">{{{{mixTitle}}}}</span><span style="font-size:12px;line-height:1.3;color:#4B5563">{{{{mixSub}}}}</span></span><span style="{{{{mixTrack}}}}"><span style="{{{{mixKnob}}}}"></span></span></button></sc-if>
+<sc-if value="{{{{mixShow}}}}" hint-placeholder-val="{{{{true}}}}"><button type="button" role="switch" aria-checked="{{{{mixOn}}}}" aria-label="Usar mi billetera" onClick="{{{{mixTap}}}}" style="display:flex;align-items:center;gap:12px;border:none;border-radius:14px;background:#E6EEFC;padding:9px 12px;margin:2px 2px 10px;cursor:pointer;font-family:inherit;color:#111827;text-align:left"><span class="mi" style="font-size:22px;color:{BLUE}">account_balance_wallet</span><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:800">{{{{mixTitle}}}}</span><sc-if value="{{{{mixOffer}}}}" hint-placeholder-val="{{{{false}}}}"><span style="font-size:12px;line-height:1.3;color:#4B5563">Solo con precio fijo</span></sc-if></span><span style="{{{{mixTrack}}}}"><span style="{{{{mixKnob}}}}"></span></span></button></sc-if>
 </sc-if>
 <button type="button" onClick="{{{{request}}}}" style="height:52px;margin:0 2px;border:none;border-radius:26px;background:{BLUE};color:#FFFFFF;font-family:inherit;font-size:16px;font-weight:900;cursor:pointer">{{{{requestLabel}}}}</button>
 </div>
@@ -502,7 +502,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 {arranque.HTML}
 
 <sc-if value="{{{{showTabs}}}}" hint-placeholder-val="{{{{true}}}}">
-<nav aria-label="Barra inferior" style="position:absolute;left:12px;right:12px;bottom:16px;height:72px;box-sizing:border-box;background:#FFFFFF;border-radius:36px;box-shadow:0 6px 18px rgba(0,0,0,0.15);padding:6px;display:flex;gap:4px;z-index:4">{tab('home','Inicio')}{tab('wallet','Billetera')}{tab('history','Historial')}{tab('profile','Perfil')}</nav>
+<nav aria-label="Barra inferior" style="transform:{{{{navMove}}}};transition:transform .24s cubic-bezier(.22,.61,.36,1);position:absolute;left:12px;right:12px;bottom:16px;height:72px;box-sizing:border-box;background:#FFFFFF;border-radius:36px;box-shadow:0 6px 18px rgba(0,0,0,0.15);padding:6px;display:flex;gap:4px;z-index:4">{tab('home','Inicio')}{tab('wallet','Billetera')}{tab('history','Historial')}{tab('profile','Perfil')}</nav>
 </sc-if>
 
 <div class="slide" style="{{{{planStyle}}}}">
@@ -556,14 +556,20 @@ class Component extends DCLogic {{
     this.state = {{ ...this.fresh(), ln: 2, lnN: 2 }};
   }}
   // al abrir la maqueta se ve la animación de inicio, como en la app
-  componentDidMount() {{ this.lnT = setTimeout(() => this.setState({{ ln: 0 }}), 2500); this.nbI = setInterval(() => this.nbTick(), 1000); }}
+  componentDidMount() {{ this.lnT = setTimeout(() => this.setState({{ ln: 0 }}), 2500); this.nbI = setInterval(() => this.nbTick(), 1000);
+    // La barra inferior se oculta al deslizar para ver más abajo y vuelve al deslizar hacia arriba.
+    this.navSc = (e) => {{ const t = e.target, nav = document.querySelector('nav[aria-label="Barra inferior"]'); if (!nav || !t.scrollHeight || !nav.parentElement.contains(t)) return;
+      const y = Math.max(0, Math.min(t.scrollTop, t.scrollHeight - t.clientHeight)), d = y - (t.navY || 0); if (!d || (y > 0 && Math.abs(d) < 6)) return; t.navY = y;
+      const hid = d > 0; if (hid !== !!this.navHid) {{ this.navHid = hid; this.setState({{ navT: Date.now() }}); }} }};
+    document.addEventListener('scroll', this.navSc, true); }}
 {cerca.CLASS}
-  componentWillUnmount() {{ clearTimeout(this.lnT); clearInterval(this.nbI); }}
+  componentWillUnmount() {{ document.removeEventListener('scroll', this.navSc, true); clearTimeout(this.lnT); clearInterval(this.nbI); }}
   fresh() {{
     return {{ screen: 'home', plan: false, sched: false, origin: 'Calle Arturo Pérez Canto 2062', dest: '', focus: 'dest', query: '', when: 'Ahora', service: 'ride' }};
   }}
   renderVals() {{
     const st = this.state;
+    if (this.navScr !== st.screen) {{ this.navScr = st.screen; this.navHid = false; }}
     const set = (p) => this.setState(p);
     const PLACES = [
       {{ name: 'Calle Arturo Pérez Canto 2062', addr: 'Tu ubicación actual · Iquique' }},
@@ -606,7 +612,7 @@ class Component extends DCLogic {{
     const delivery = st.service === 'delivery';
     const PKG0 = {{ pkgO: 0, pkgE: false, pkgFN: '', pkgFP: '', pkgTN: '', pkgTP: '', pkgD: '', pkgN: 0 }};
     const cat = st.cat || 'express';
-    const payZ = [['cash', 'driver_qr', 'wallet'], ['cash']][st.pgSim || 0] || ['cash', 'driver_qr', 'wallet'], payPref = payZ.includes(st.payPref) ? st.payPref : payZ[0], pay = payZ.includes(st.pay) ? st.pay : payPref;
+    const payZ = [['cash', 'driver_qr', 'wallet'], ['cash']][st.pgSim || 0] || ['cash', 'driver_qr', 'wallet'], payPref = payZ.includes(st.payPref) ? st.payPref : payZ[0]; let pay = payZ.includes(st.pay) ? st.pay : payPref;
     const OFFERS = [
       {{ id: 1, name: 'Juan Pérez', rating: '4.90', trips: 312, vehicle: 'Honda CB 125 · ABCD12', vline: 'Roja Honda CB 125 · ABCD12', etaN: 3, fare: 2500, umb: true, eta: 'Llega en 3 min', km: 'a 0.8 km', secs: 24 }},
       {{ id: 2, name: 'Carlos Rojas', rating: '4.70', trips: 88, vehicle: 'Yamaha YBR · XYZW34', vline: 'Negra Yamaha YBR · XYZW34', etaN: 2, fare: 3000, umb: false, eta: 'Llega en 2 min', km: 'a 0.5 km', secs: 7 }},
@@ -642,8 +648,10 @@ class Component extends DCLogic {{
     const offerOnly = !!st.offerOnly && !delivery;
     const fixedMode = st.mode === 'fixed' && !offerOnly;
     const CD = !st.coupon ? 0 : st.coupon === 'free' ? Math.min(3000, FIXED) : st.coupon === 'first' ? Math.round(FIXED * 0.3) : 1000;
-    const payTotal = fixedMode ? FIXED - CD : fare;
-    const mixAmt = delivery || st.pay === 'wallet' ? 0 : Math.min(st.walBal == null ? 1200 : st.walBal, payTotal);
+    if (!fixedMode && pay === 'wallet') pay = 'cash';
+    // Billetera y cupones: solo con precio fijo. En ofertado no se descuenta nada.
+    const mixAmt = delivery || offerOnly || pay === 'wallet' ? 0 : Math.min(st.walBal == null ? 1200 : st.walBal, FIXED - CD);
+    const mixDisc = st.mixW ? mixAmt : 0, DISC = CD + mixDisc;
     const minFare = SV.min;
     if (delivery) OFFERS.forEach((o, n) => {{ o.fare = fixedMode ? FIXED : fare + n * 500; if (SI) {{ o.vline = (SI === 1 ? ['Blanco Toyota Yaris', 'Gris Kia Rio'] : ['Blanca Kia Frontier', 'Azul Hyundai Porter'])[n] + o.vline.slice(o.vline.indexOf(' · ')); o.vehicle = o.vline.split(' ').slice(1).join(' '); }} }});
     const money = (n) => '$ ' + n.toLocaleString('es-CL');
@@ -688,7 +696,7 @@ class Component extends DCLogic {{
       stars: [1, 2, 3, 4, 5].map((n) => ({{ label: n + ' estrellas', fill: n <= (st.rating || 0) ? '#F59E0B' : 'none', pick: () => set({{ rating: n }}) }})),
       tips: ['Sin propina', '$500', '$1.000', '$2.000'].map((t) => ({{ label: t, pick: () => set({{ tip: t }}), style: 'min-height: 48px; border-radius: 12px; font-size: 13px; font-weight: 700; cursor: pointer; border: 2px solid ' + ((st.tip || 'Sin propina') === t ? '{BLUE}' : '#E5E7EB') + '; background: ' + ((st.tip || 'Sin propina') === t ? '#E6EEFC' : '#FFFFFF') }})),
       finish: () => (!(st.rating > 0) || (st.plus !== false && !st.umb)) ? null : set({{ screen: 'home', dest: '', rating: 0, tip: 'Sin propina', umb: null }}),
-      showTabs: onTabs,
+      showTabs: onTabs, navMove: this.navHid ? 'translateY(120%)' : 'none',
       whenLabel: st.when,
       demandVehicle: SV.icon, demandOpen: !!st.demandOpen,
       openDemand: () => set({{ demandOpen: true }}), closeDemand: () => set({{ demandOpen: false }}),
@@ -725,15 +733,14 @@ class Component extends DCLogic {{
       pinAction: () => st.pinMoved ? v.confirmPin() : set({{ plan: true, query: '' }}),
       routeTitle: delivery ? 'Tu envío' : 'Tu viaje',
       optionName: delivery ? 'Envío en moto' : 'Mototaxi',
-      requestLabel: delivery ? 'Ingresar detalles' : fixedMode ? (st.coupon ? 'Confirmar · pagas ' + money(FIXED - CD) : 'Confirmar · precio fijo ' + money(FIXED)) : 'Confirmar · ofreces ' + money(fare),
-      mixShow: mixAmt > 0, mixOn: !!st.mixW, mixTitle: 'Usar mi billetera · ' + money(mixAmt),
-      mixSub: st.mixW ? 'Pagas ' + money(mixAmt) + ' con tu billetera y ' + money(payTotal - mixAmt) + ' al conductor.' : 'Paga una parte con tu saldo y el resto al conductor.',
-      mixTap: () => set({{ mixW: !st.mixW }}),
-      mixTrack: 'width: 46px; height: 28px; border-radius: 14px; flex: none; position: relative; transition: background .15s; background: ' + (st.mixW ? '{BLUE}' : '#D1D5DB') + ';',
-      mixKnob: 'position: absolute; top: 3px; left: ' + (st.mixW ? 21 : 3) + 'px; width: 22px; height: 22px; border-radius: 11px; background: #FFFFFF; transition: left .15s;',
+      requestLabel: delivery ? 'Ingresar detalles' : fixedMode ? (DISC > 0 ? 'Confirmar · pagas ' + money(FIXED - DISC) : 'Confirmar · precio fijo ' + money(FIXED)) : 'Confirmar · ofreces ' + money(fare),
+      mixShow: mixAmt > 0, mixOn: fixedMode && !!st.mixW, mixOffer: !fixedMode, mixTitle: 'Usar mi billetera · ' + money(mixAmt),
+      mixTap: () => set(fixedMode ? {{ mixW: !st.mixW }} : {{ mode: 'fixed', mixW: true }}),
+      mixTrack: 'width: 46px; height: 28px; border-radius: 14px; flex: none; position: relative; transition: background .15s; background: ' + (fixedMode && st.mixW ? '{BLUE}' : '#D1D5DB') + ';',
+      mixKnob: 'position: absolute; top: 3px; left: ' + (fixedMode && st.mixW ? 21 : 3) + 'px; width: 22px; height: 22px; border-radius: 11px; background: #FFFFFF; transition: left .15s;',
       offerOn: !fixedMode, offerOff: fixedMode, couponAppliedFixed: !!st.coupon && fixedMode,
       showOfferRow: st.routeOpen !== false || !fixedMode, showFixedRow: !offerOnly && (st.routeOpen !== false || fixedMode), showCouponBar: !delivery && !offerOnly,
-      pickOffer: () => {{ if (fixedMode) set({{ mode: 'offer' }}); }}, pickFixed: () => set({{ mode: 'fixed' }}),
+      pickOffer: () => {{ if (fixedMode) set({{ mode: 'offer', pay: pay === 'wallet' ? 'cash' : pay }}); }}, pickFixed: () => set({{ mode: 'fixed' }}),
       rowOffer: rowSt(!fixedMode), rowFixed: rowSt(fixedMode), tileOffer: tileSt(!fixedMode), tileFixed: tileSt(fixedMode),
       fixedText: money(FIXED), fixedPriceStyle: priceSt(fixedMode),
       pickExpress: () => set({{ cat: 'express', fare: 2500 }}), pickPlus: () => set({{ cat: 'plus', fare: 3000 }}),
@@ -754,13 +761,13 @@ class Component extends DCLogic {{
       closeModal: () => set({{ modal: null, whenTimes: false }}),
       openPay: () => set({{ modal: 'pay' }}), openWhen: () => set({{ modal: 'when', whenTimes: false }}), openCoupons: () => set({{ modal: 'coupon' }}),
       payLabel: PAY[pay].label, payIcon: 'payments', payIconStyle: 'font-size: 22px; color: #16A34A',
-      payOptions: payZ.map((k) => ({{ label: PAY[k].label, sub: PAY[k].sub, icon: PAY[k].icon, iconStyle: 'font-size: 24px; color: ' + PAY[k].color, checkStyle: 'font-size: 22px; color: {BLUE}; visibility: ' + (pay === k ? 'visible' : 'hidden'), pick: () => set({{ pay: k, modal: null }}), style: 'display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 8px 12px; border-radius: 16px; cursor: pointer; font-family: inherit; color: #111827; background: #FFFFFF; border: ' + (pay === k ? '2px solid {BLUE}' : '1px solid #E5E7EB') }})),
+      payOptions: payZ.map((k) => ({{ label: PAY[k].label, sub: k === 'wallet' && !fixedMode ? 'Solo con precio fijo' : PAY[k].sub, icon: PAY[k].icon, iconStyle: 'font-size: 24px; color: ' + PAY[k].color, checkStyle: 'font-size: 22px; color: {BLUE}; visibility: ' + (pay === k ? 'visible' : 'hidden'), pick: () => set(k === 'wallet' && !fixedMode ? {{ pay: k, mode: 'fixed', modal: null }} : {{ pay: k, modal: null }}), style: 'display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 8px 12px; border-radius: 16px; cursor: pointer; font-family: inherit; color: #111827; background: #FFFFFF; border: ' + (pay === k ? '2px solid {BLUE}' : '1px solid #E5E7EB') }})),
       whenOptions: [{{ label: 'Ahora', icon: 'flash_on', pick: () => set({{ when: 'Ahora', modal: null, whenTimes: false }}) }}, {{ label: 'Programar viaje', icon: 'event', pick: () => set({{ whenTimes: true }}) }}],
       whenTimes: !!st.whenTimes,
       slotOptions: ['Hoy 18:30', 'Hoy 19:00', 'Hoy 19:30', 'Mañana 8:00'].map((t) => ({{ label: t, pick: () => set({{ when: t, modal: null, whenTimes: false }}) }})),
       couponBarText: st.coupon ? (fixedMode ? 'Cupón aplicado · −' + money(CD) : 'Tu cupón se aplica al precio fijo') : (fixedMode ? 'Disfruta los cupones disponibles' : 'Cupones solo con precio fijo'),
       couponBarStyle: 'height: 35px; margin: 0 2px; border: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer; ' + (st.coupon && fixedMode ? 'background: #ECFDF3; color: #16A34A; margin-top: 6px; height: 37px;' : 'background: #E6EEFC; color: {BLUE}; margin-top: 6px; height: 37px;'),
-      hasCoupon: !!st.coupon, noCoupon: !st.coupon, couponBase: money(FIXED), couponDisc: '−' + money(CD), couponPrice: money(FIXED - CD),
+      hasCoupon: DISC > 0, noCoupon: DISC === 0, couponBase: money(FIXED), couponDisc: '−' + money(DISC), couponPrice: money(FIXED - DISC),
       couponSection: st.coupon ? 'Puesto en este viaje' : 'Tus cupones',
       couponList: st.coupon ? [{{ title: st.coupon === 'free' ? 'VIAJE GRATIS · −' + money(CD) : st.coupon === 'first' ? 'MIPRIMERVIAJE · 30 %' : 'BIENVENIDA · −' + money(1000), sub: st.coupon === 'first' ? 'Se puso solo por ser tu primer viaje' : st.coupon === 'free' ? 'Solo efectivo' : 'Vence el 31 de diciembre', action: 'Quitar', pick: () => set({{ coupon: false, modal: null }}) }}] : [{{ title: 'BIENVENIDA · −' + money(1000), sub: 'Vence el 31 de diciembre', action: 'Poner', pick: () => set({{ coupon: true, modal: null, mode: 'fixed' }}) }}, {{ title: 'VIAJE GRATIS · hasta ' + money(3000), sub: 'Solo efectivo', action: 'Efectivo', pick: () => set({{ coupon: 'free', pay: 'cash', modal: null, mode: 'fixed', mixW: false }}) }}],
       fareDown: () => set({{ fare: Math.max(minFare, fare - 100) }}), minusStyle: 'width: 28px; height: 28px; border-radius: 14px; border: none; display: flex; align-items: center; justify-content: center; padding: 0; ' + (fare <= minFare ? 'background: #F1F3F6; color: #D1D5DB; cursor: default;' : 'background: #E6EEFC; color: {BLUE}; cursor: pointer;'), fareUp: () => set({{ fare: fare + 100 }}),

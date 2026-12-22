@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 import 'design/passenger_palette.dart';
 
@@ -119,6 +120,86 @@ String passengerServiceBarModule(String key) => switch (key) {
       'delivery' => 'delivery',
       _ => 'market',
     };
+
+/// Si la barra inferior se ve: se oculta al deslizar para ver más abajo y vuelve
+/// al deslizar hacia arriba.
+class PassengerBarScroll extends ValueNotifier<bool> {
+  PassengerBarScroll() : super(true);
+
+  bool onScroll(UserScrollNotification notification) {
+    if (axisDirectionToAxis(notification.metrics.axisDirection) !=
+        Axis.vertical) {
+      return false;
+    }
+    if (notification.direction == ScrollDirection.forward) {
+      value = true;
+    } else if (notification.direction == ScrollDirection.reverse &&
+        notification.metrics.maxScrollExtent >
+            notification.metrics.minScrollExtent) {
+      value = false;
+    }
+    return false;
+  }
+}
+
+/// Mueve la barra fuera de la pantalla según [scroll]. Al cambiar [page] vuelve
+/// a verse. Con lector de pantalla la barra no se oculta.
+class PassengerBarAutoHide extends StatefulWidget {
+  final PassengerBarScroll scroll;
+  final Object page;
+  final Widget child;
+  const PassengerBarAutoHide({
+    super.key,
+    required this.scroll,
+    required this.page,
+    required this.child,
+  });
+
+  @override
+  State<PassengerBarAutoHide> createState() => _PassengerBarAutoHideState();
+}
+
+class _PassengerBarAutoHideState extends State<PassengerBarAutoHide> {
+  void _changed() => setState(() {});
+
+  void _show() {
+    widget.scroll.removeListener(_changed);
+    widget.scroll.value = true;
+    widget.scroll.addListener(_changed);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _show();
+  }
+
+  @override
+  void didUpdateWidget(PassengerBarAutoHide oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.page != widget.page) _show();
+  }
+
+  @override
+  void dispose() {
+    widget.scroll.removeListener(_changed);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final visible = widget.scroll.value || media.accessibleNavigation;
+    return AnimatedSlide(
+      offset: visible ? Offset.zero : const Offset(0, 1.2),
+      duration: media.disableAnimations
+          ? Duration.zero
+          : const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+      child: widget.child,
+    );
+  }
+}
 
 /// Barra inferior flotante del pasajero: Inicio, Billetera, Historial y Perfil.
 /// Flota sobre el contenido; las pantallas dejan [passengerBarClearance] libres.

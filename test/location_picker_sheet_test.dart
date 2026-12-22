@@ -20,6 +20,12 @@ void main() {
     expect(picker, contains("'¿A dónde vas?'"));
   });
 
+  test('los textos suaves se leen: gris de letra, no el gris de fondo', () {
+    expect(picker,
+        contains('const Color(0xFFAAB0BA) : PassengerPalette.inkSoft;'));
+    expect(full, isNot(contains('PassengerPalette.gray')));
+  });
+
   test('se quitó el diseño anterior', () {
     expect(picker, isNot(contains('Elige el destino')));
     expect(picker, isNot(contains('Confirmar el destino')));

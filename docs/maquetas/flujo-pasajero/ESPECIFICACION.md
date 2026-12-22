@@ -154,6 +154,7 @@ En la app hoy: `PassengerMapHome` y `_PassengerInitialPanel` (`lib/video_style_h
   - cada pestaña ocupa lo mismo; ícono de 22 px y texto de 11 px;
   - la activa va en azul de marca, peso 900, sobre una píldora `#E6EEFC` de 60 px de alto y radio 30; las demás en `#4B5563`, peso 700.
   - Solo aparece en Inicio, Billetera, Historial, Perfil y Market. El contenido de esas pantallas deja 104 px libres abajo para que nada quede tapado al final.
+  - **Se oculta al deslizar** (propietario, 2026-12-22, según su video): al deslizar para ver más abajo, la barra baja y sale de la pantalla (0,24 s); al deslizar hacia arriba vuelve (captura `13b-barra-oculta`). Al cambiar de pestaña o de pantalla siempre se ve. Si el contenido no se desliza, no se oculta. No se oculta con lector de pantalla. En la app: `PassengerBarAutoHide` (`lib/passenger_service_bar.dart`).
   - Ver la decisión pendiente D2 sobre la convivencia con la barra de servicios.
 
 #### 4.1.1 Hoja «¿Cuándo lo necesitas?» (captura `01b-cuando`)
@@ -272,9 +273,12 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
    - **Fila de pago y cuándo**:
      - a la izquierda, el ícono `payments` verde `#16A34A`, el método («Efectivo») en 15 px peso 800 y una flecha ›; abre la hoja de pago (4.4.4);
      - a la derecha, el reloj y «Ahora» o «21/12/2026 · 19:30»; abre la hoja de cuándo (4.4.5).
-   - **«Usar mi billetera · $ N»** (`_MixedWalletToggle`), solo con efectivo o QR del conductor: caja `#E6EEFC` de radio 14, ícono `account_balance_wallet` azul, título de 14 px peso 800, detalle de 12 px e interruptor azul (capturas `04-ruta-abierta` y `04k-billetera-prendida`).
+   - **«Usar mi billetera · $ N»** (`_MixedWalletToggle`), solo con efectivo o QR del conductor: caja `#E6EEFC` de radio 14, ícono `account_balance_wallet` azul, título de 14 px peso 800 e interruptor azul (capturas `04-ruta-abierta`, `04k-billetera-prendida` y `04n-billetera-y-cupon`).
      - N es lo menor entre el saldo y **lo que falta por pagar después del cupón**.
-     - Apagada: «Paga una parte con tu saldo y el resto al conductor.» Prendida: «Pagas $ N con tu billetera y $ N al conductor.»
+     - **CAMBIA (propietario, 2026-12-22): la billetera se ve como un cupón y solo vale con precio fijo.** Al prenderla no sale ningún texto debajo; el descuento se ve en la fila «Precio fijo»: «Pagarás **$ 1.300**», y debajo la etiqueta verde «−$ 1.200» y el precio de antes tachado «$ 2.500». El botón dice «Confirmar · pagas $ 1.300». Con cupón y billetera juntos, la etiqueta suma los dos descuentos.
+     - Con la oferta elegida, la caja dice «Solo con precio fijo» y el interruptor está apagado; al tocarla se elige «Precio fijo» y se prende. **El precio ofertado nunca lleva billetera ni cupón**: el conductor acepta un monto y no puede haber dudas sobre quién paga qué.
+     - En la hoja de pago, «Billetera Express» también dice «Solo con precio fijo» cuando está elegida la oferta, y al tocarla se pasa a precio fijo. Si después se elige la oferta, el pago vuelve a Efectivo.
+     - Si el servicio solo tiene precio ofertado, la caja de billetera no se muestra.
      - Sin saldo o con total $ 0, no se muestra (captura `04m-viaje-gratis`).
    - **Cupón de primer viaje:** se pone solo y deja elegido «Precio fijo» (captura `04l-primer-viaje`).
 6. **Con la tarjeta cerrada**: solo se ve la fila elegida (oferta o precio fijo) y el botón. No se ven el carrusel, los cupones ni la fila de pago.
