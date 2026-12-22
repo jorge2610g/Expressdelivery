@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// Contrato del cuadro "Esperando confirmación del pasajero": centrado y con
+/// Contrato del cuadro "Esperando confirmación del pasajero": abajo y con
 /// capa transparente que absorbe toques. El comportamiento en pantalla se
 /// valida en emulador/teléfono.
 void main() {
@@ -30,10 +30,11 @@ void main() {
     expect(build, isNot(contains('IgnorePointer(')));
   });
 
-  test('waiting card is centered, not pinned to the bottom', () {
+  test('waiting card sits at the bottom so the route stays visible', () {
+    // Maqueta aprobada (pantalla 2e): la ruta se ve completa sobre la tarjeta.
     final build = waitingOverlayBuild();
 
-    expect(build, contains('visibleAreaCenterAlignmentY('));
-    expect(build, isNot(contains('Alignment.bottomCenter')));
+    expect(build, contains('Alignment.bottomCenter'));
+    expect(build, contains('onHeight?.call(size.height)'));
   });
 }

@@ -106,11 +106,11 @@ void giftCouponClaimContract() {
     final rules = File('lib/driver_floating_offer_data.dart').readAsStringSync();
     expect(rules, contains('final couponFree = ride[\'pricing_mode\'] == \'fixed\''));
     expect(src, contains('final couponFree = counterRules.couponFree;'));
-    expect(src, contains("'EXPRESS TE PAGA'"));
-    expect(src, contains("'VIAJE GRATIS'"));
+    expect(src, contains("'Express te paga'"));
+    expect(src, contains('freeTrip: couponFree,'));
     expect(src, contains('free-coupon-offer-line'));
     expect(src, contains('Viaje gratis con cupón: el pasajero no te paga.'));
-    expect(src, contains('fixedMode: fixedCoupon || couponFree || sequentialFixed || marketplaceOrder,'));
+    expect(src, contains('fixed: fixedCoupon || couponFree || sequentialFixed || marketplaceOrder,'));
   });
 
   test('la ventana de cupones muestra el puesto, los demás y deja quitar o cambiar', () {
@@ -190,7 +190,7 @@ void walletBalanceCheckContract() {
   test('conductor: solicitud programada con etiqueta, hora y contador a la salida', () {
     final home = File('lib/video_style_home.dart').readAsStringSync();
     expect(home, contains('_driverScheduledAt(ride)'));
-    expect(home, contains("'PROGRAMADO · \${_driverScheduleLabel("));
+    expect(home, contains("'Programado · \$scheduleLabel'"));
     expect(home, contains('driver-scheduled-offer-line'));
     expect(home, contains('driver-scheduled-trip-line'));
     expect(home, contains('scheduleLabel'));

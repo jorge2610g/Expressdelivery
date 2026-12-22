@@ -12,9 +12,11 @@ void main() {
         contains('startExpressAlertSound(durationSeconds: popupSeconds);'));
   });
 
-  test('la ventana de envíos dura 15 s; el pedido uno a uno, el turno del servidor', () {
+  test('el envío ofertado dura 30 s; el pedido, 15 s o el turno del servidor', () {
     expect(src, contains('const int _driverOfferPopupSeconds = 15;'));
-    expect(src, contains('Duration(seconds: _driverOfferPopupSeconds)'));
+    expect(src, contains("""seconds: delivery['marketplace_order_id'] == null
+                    ? _driverBiddingPopupSeconds
+                    : _driverOfferPopupSeconds"""));
     expect(src, contains('driverDeliveryPopupRemaining = isAutomatic ? deliverySeconds : 0;'));
     expect(src, contains('var expiresAt = turnDeadline ??'));
     expect(src, contains('windowDeadline: driverRequestPopupExpiresAt'));

@@ -18,7 +18,13 @@ void main() {
     expect(home, contains("ride['dispatch_style'] == 'sequential'"));
     expect(home, contains('acceptFixedDispatch('));
     expect(home, contains('declineFixedDispatch('));
-    expect(home, contains('!fixedCoupon && !couponFree && !sequentialFixed'));
+    // Precio fijo por turnos: la tarjeta va sin − ni +.
+    expect(
+        home,
+        contains(
+            'fixed: fixedCoupon || couponFree || sequentialFixed || marketplaceOrder'));
+    final card = File('lib/driver_request_card.dart').readAsStringSync();
+    expect(card, contains("w.fixed ? 'Rechazar' : 'Ignorar oferta'"));
     expect(home, contains('fixed_attempt_expires_at'));
   });
 

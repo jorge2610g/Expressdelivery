@@ -34,8 +34,8 @@ void main() {
     final home = File('lib/video_style_home.dart').readAsStringSync();
     expect(home, contains('final marketplaceOrder = counterRules.marketplaceDelivery;'));
     expect(home, contains(
-        'showCounter: !fixedCoupon && !couponFree && !sequentialFixed && !marketplaceOrder'));
-    expect(home, contains("'TARIFA DEL PEDIDO'"));
+        'fixed: fixedCoupon || couponFree || sequentialFixed || marketplaceOrder'));
+    expect(home, contains("'Tarifa del pedido'"));
     expect(home, contains('pasa al siguiente repartidor.'));
     expect(home, contains("delivery['fixed_attempt_expires_at']"));
     expect(home, contains('.declineDeliveryFixedDispatch('));
