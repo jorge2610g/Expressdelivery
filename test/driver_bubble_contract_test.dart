@@ -29,7 +29,7 @@ void main() {
   test('bubble supports drag, edge snap, tap-to-open and dismiss target', () {
     expect(bubble, contains('MotionEvent.ACTION_MOVE'));
     expect(bubble, contains('snapToEdge('));
-    expect(bubble, contains('openApp()'));
+    expect(bubble, contains('ExpressTask.open(this)'));
     expect(bubble, contains('showDismissTarget()'));
     expect(bubble, contains('isOverDismissTarget('));
     expect(bubble, contains('emitBubble("dismissed")'));

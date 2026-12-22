@@ -104,7 +104,7 @@ void main() {
 
   test('opening Express hides native banner and reuses offer popup', () {
     expect(native, contains('FloatingOfferPlugin.emitAction(this, id, "open")'));
-    expect(native, contains('dismiss()\n            openApp()'));
+    expect(native, contains('dismiss()\n            ExpressTask.open(this)'));
     expect(policy, contains('if (context.appInForeground) return false;'));
   });
 
