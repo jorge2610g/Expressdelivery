@@ -113,6 +113,7 @@ import 'marketplace_settlement_cards.dart';
 import 'driver_heat_layer.dart';
 import 'driver_home_pieces.dart';
 import 'driver_notice_sheet.dart';
+import 'driver_page_kit.dart' show DriverSheetTitle;
 
 // Official Flutter panels reused by the public, backend-free presentation.
 part 'express_moto_demo_widgets.dart';
@@ -15778,12 +15779,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     clipBehavior: Clip.none,
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
-                        maxHeight: MediaQuery.sizeOf(context).height *
-                            (hasActiveDriverService
-                                ? .64
-                                : hasPendingDriverRating
-                                    ? .62
-                                    : .78),
+                        maxHeight: driverCardMaxHeight(context),
                       ),
                       child: Builder(
                         builder: (context) {
@@ -16076,17 +16072,13 @@ class _DriverRequestPopup extends StatelessWidget {
           rainExtra > 0 && rainExtra < fare ? fare - rainExtra : fare,
           currency),
       fixed: fixedCoupon || couponFree || sequentialFixed || marketplaceOrder,
-      category: category,
-      scheduledTag:
-          scheduleLabel == null ? null : 'Programado · $scheduleLabel',
-      freeTrip: couponFree,
+      category: parcel || marketplaceOrder ? null : category,
       notes: [
         if (scheduleLabel != null)
           DriverRequestNote(
             key: const ValueKey('driver-scheduled-offer-line'),
             icon: Icons.event_rounded,
-            text: 'Sale a las $scheduleLabel. Viaje programado: '
-                'el contador llega a la hora del viaje.',
+            text: 'Viaje programado: sale a las $scheduleLabel.',
           ),
         if (rainExtra > 0)
           DriverRequestNote(
@@ -16114,17 +16106,17 @@ class _DriverRequestPopup extends StatelessWidget {
             key: const ValueKey('free-coupon-offer-line'),
             icon: Icons.card_giftcard_rounded,
             tone: DriverRequestNoteTone.money,
-            text: 'Viaje gratis con cupón: el pasajero no te paga. '
-                'Express te acredita ${_rideMoney(fare, currency)} en tu billetera.',
+            text: 'Viaje gratis con cupón: no cobres. '
+                '${_rideMoney(fare, currency)} van a tu billetera.',
           ),
         if (fixedCoupon)
           DriverRequestNote(
             key: const ValueKey('fixed-coupon-offer-line'),
             icon: Icons.confirmation_number_rounded,
             tone: DriverRequestNoteTone.money,
-            text: 'Tarifa total ${_rideMoney(fare + couponDiscount, currency)} · '
-                'cupón ${_rideMoney(couponDiscount, currency)} '
-                'lo acredita Express a tu billetera.',
+            text: 'Cobras ${_rideMoney(fare, currency)} y '
+                '${_rideMoney(couponDiscount, currency)} del cupón van a tu '
+                'billetera. Total ${_rideMoney(fare + couponDiscount, currency)}.',
           ),
       ],
       fromLabel: marketplaceOrder ? 'Recoger en el local' : 'Recogida',
@@ -16151,11 +16143,6 @@ class _DriverRequestPopup extends StatelessWidget {
           : payment == null
               ? '—'
               : _paymentLabel(payment),
-      fixedNote: marketplaceOrder
-          ? sequentialFixed
-              ? 'Precio fijo: no se negocia. Si no respondes a tiempo, pasa al siguiente repartidor.'
-              : 'Precio fijo del pedido: no se negocia.'
-          : null,
       fare: fare,
       steps: counterRules.steps,
       money: (amount) => _rideMoney(amount, currency),
@@ -20663,8 +20650,8 @@ class _SosPausedNotice extends StatelessWidget {
         icon: Icons.warning_amber_rounded,
         tone: DriverRequestNoteTone.danger,
         text: parcel
-            ? 'Alerta SOS activa. El envío está pausado mientras el administrador revisa la alerta. Llamar y chat siguen disponibles.'
-            : 'Alerta SOS activa. El viaje está pausado mientras el administrador revisa la alerta. Llamar y chat siguen disponibles.',
+            ? 'Alerta SOS activa. El envío está pausado mientras el administrador la revisa.'
+            : 'Alerta SOS activa. El viaje está pausado mientras el administrador la revisa.',
       );
 }
 
@@ -20800,14 +20787,18 @@ class _DriverActiveTripCard extends StatelessWidget {
                 rainExtra > 0 && due > rainExtra ? due - rainExtra : due,
                 currency));
     final scheduledAt = _driverScheduledAt(ride);
-    final walletNote = isParcel || isOrder || promotionCredit > 0
+    final moneyNote = isOrder
         ? null
-        : _driverWalletNote(
-            ride,
-            passengerDue != null && passengerDue > 0
-                ? passengerDue + walletPaid
-                : fare ?? 0,
-            walletPaid: walletPaid);
+        : driverMoneyNote(
+              due: passengerDue,
+              wallet: walletPaid,
+              coupon: promotionCredit,
+              method: ride['payment_method']?.toString(),
+              money: (amount) => _rideMoney(amount, currency),
+            ) ??
+            (isParcel || promotionCredit > 0
+                ? null
+                : _driverWalletNote(ride, fare ?? 0, walletPaid: walletPaid));
 
     return DriverServiceCard(
       avatar: TripTappablePhoto(
@@ -20852,8 +20843,8 @@ class _DriverActiveTripCard extends StatelessWidget {
           DriverRequestNote(
             key: const ValueKey('driver-scheduled-trip-line'),
             icon: Icons.event_rounded,
-            text: 'Viaje programado · ${_driverScheduleLabel(scheduledAt)}. '
-                'Llega al punto de recogida unos minutos antes de esa hora.',
+            text: 'Programado para las ${_driverScheduleLabel(scheduledAt)}. '
+                'Llega unos minutos antes.',
           ),
         if (rainExtra > 0)
           DriverRequestNote(
@@ -20861,12 +20852,12 @@ class _DriverActiveTripCard extends StatelessWidget {
             icon: Icons.water_drop_rounded,
             text: 'Adicional por lluvia + ${_rideMoney(rainExtra, currency)}',
           ),
-        if (walletNote != null)
+        if (moneyNote != null)
           DriverRequestNote(
             key: const ValueKey('driver-wallet-full-line'),
             icon: Icons.account_balance_wallet_rounded,
             tone: DriverRequestNoteTone.money,
-            text: walletNote,
+            text: moneyNote,
           ),
         ...orderNotes,
       ],
@@ -20910,23 +20901,21 @@ class _DriverActiveTripCard extends StatelessWidget {
             onTap: onEmergency!,
           ),
       ],
-      help: status != 'driver_waiting'
-          ? null
-          : isParcel
-              ? 'Cuando recibas el paquete del remitente, confirma la recogida.'
-              : 'Pide al pasajero el PIN de 4 dígitos antes de iniciar el viaje.',
-      from: pickup,
-      to: destination,
+      // El botón del envío ya dice «Confirmar recogida»: solo el PIN se explica.
+      help: status == 'driver_waiting' && !isParcel
+          ? 'Pide el PIN de 4 dígitos para iniciar.'
+          : isParcel && status == 'in_progress' && recipientPhone.isNotEmpty
+              ? 'Teléfono del destinatario: $recipientPhone'
+              : null,
       details: [
-        if (isParcel && status == 'in_progress' && recipientPhone.isNotEmpty)
-          _DriverServiceInfo('Teléfono del destinatario: $recipientPhone'),
-        ...extraDetails,
-        if ((promotionCredit > 0 || walletPaid > 0) && passengerDue != null)
-          _DriverServiceInfo(
-            'Tarifa ${_rideMoney(passengerDue + promotionCredit + walletPaid, currency)} · cobras ${_rideMoney(passengerDue, currency)}'
-            '${promotionCredit > 0 ? ' · ${_rideMoney(promotionCredit, currency)} de cupón acreditados en tu billetera' : ''}'
-            '${walletPaid > 0 ? ' · ${_rideMoney(walletPaid, currency)} ya pagados con su billetera Express (se acreditan en la tuya al terminar)' : ''}',
+        // Hacia A falta saber adónde va después; hacia B ya está a la vista.
+        if (goesToPickup)
+          DriverServicePoint(
+            toPickup: false,
+            label: isOrder || isParcel ? 'Después, entrega en' : 'Después, destino',
+            address: destination,
           ),
+        ...extraDetails,
       ],
       primaryLabel: primaryLabel,
       onPrimary: primaryBusy ? null : onPrimary,
@@ -20936,21 +20925,6 @@ class _DriverActiveTripCard extends StatelessWidget {
       exitKey: DriverTourKeys.exit,
     );
   }
-}
-
-class _DriverServiceInfo extends StatelessWidget {
-  final String text;
-  const _DriverServiceInfo(this.text);
-
-  @override
-  Widget build(BuildContext context) => Text(
-        text,
-        style: TextStyle(
-          color: PassengerPalette.muted(context),
-          fontSize: 13,
-          height: 1.4,
-        ),
-      );
 }
 
 class _DriverPickupWaitNotice extends StatefulWidget {
@@ -23282,14 +23256,14 @@ String? _driverWalletNote(Map<String, dynamic> ride, num fare, {num? walletPaid}
       ? walletPaid.toDouble()
       : (asDouble(ride['wallet_apply_amount']) ?? 0);
   if (method == 'wallet') {
-    return 'Pago con billetera Express: NO cobras al pasajero. '
-        'Express te acredita ${_rideMoney(fare, currency)} en tu billetera.';
+    return 'No cobres: pagó con su billetera Express. '
+        '${_rideMoney(fare, currency)} van a tu billetera.';
   }
   if (wallet > 0 && (method == 'cash' || method == 'driver_qr')) {
     final rest = (fare.toDouble() - wallet).clamp(0, double.infinity);
-    return 'Pago mixto: el pasajero paga ${_rideMoney(wallet, currency)} con su billetera '
-        '(se acreditan en la tuya). Tú cobras ${_rideMoney(rest, currency)} '
-        '${method == 'driver_qr' ? 'por QR' : 'en efectivo'}.';
+    return 'Cobra ${_rideMoney(rest, currency)} '
+        '${method == 'driver_qr' ? 'por QR' : 'en efectivo'}. '
+        '${_rideMoney(wallet, currency)} de su billetera van a la tuya.';
   }
   return null;
 }
@@ -23301,10 +23275,6 @@ String? _driverWalletNote(Map<String, dynamic> ride, num fare, {num? walletPaid}
 // ---------------------------------------------------------------------------
 bool _isRestaurantDelivery(Map<String, dynamic>? d) =>
     d != null && d['marketplace_order_id'] != null;
-
-String _restaurantKm(double? km) =>
-    km == null ? '—' : km.toStringAsFixed(1).replaceAll('.', ',') + ' km';
-
 
 /// Fila de detalle de un pedido, con el estilo de las filas del taxi.
 class _OrderDetailLine extends StatelessWidget {
@@ -23508,7 +23478,6 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
             : 'Cliente';
     final phone = _info['merchant_phone']?.toString();
     final ready = _info['order_status']?.toString() == 'ready';
-    final km = asDouble(d['route_distance_km']);
     final payout = asDouble(_info['driver_payout']) ?? 0;
     final tip = asDouble(_info['driver_tip']) ?? 0;
     final earn = asDouble(d['proposed_fare']) ?? (payout + tip);
@@ -23605,51 +23574,56 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
 
     final noCharge = !cash ||
         (step == 2 && _release['release_mode'] == 'paid_driver');
+    // Solo lo de este paso. Lo que gana está en el precio y lo que cobra o paga,
+    // en el aviso.
+    final rows = <(String, String, bool)>[
+      ('Pedido', restaurantOrderLabel(d), false),
+      if (atLocal && !waitingRelease)
+        ('Estado del local', ready ? 'Pedido listo' : 'Preparando', false),
+      if (step == 1 && cash && payMerchant != null)
+        ('Al recoger pagas', _rideMoney(payMerchant, currency), false),
+      if (!atLocal && cash) ...[
+        ('Cobras al cliente', _rideMoney(total, currency), false),
+        ('Pagaste al local', '− ${_rideMoney(payMerchant, currency)}', false),
+        if (expressDue > 0)
+          ('Para Express', '− ${_rideMoney(expressDue, currency)}', false),
+        ('Te quedas', _rideMoney(earn, currency), true),
+      ],
+    ];
+    Widget product(Map i) =>
+        _OrderDetailLine('${i['quantity'] ?? 1}× ${i['name'] ?? ''}', '');
+    const shown = 4;
     final extra = <Widget>[
       DriverServiceBox(
-            children: [
-              _OrderDetailLine('Pedido', restaurantOrderLabel(d)),
-              const SizedBox(height: 6),
-              if (atLocal) ...[
-                _OrderDetailLine(
-                    'Estado del local', ready ? 'Pedido listo' : 'Preparando'),
-                const SizedBox(height: 6),
-              ],
-              for (final i in items) ...[
-                _OrderDetailLine('${i['quantity'] ?? 1}× ${i['name'] ?? ''}', ''),
-                const SizedBox(height: 6),
-              ],
-              if (items.isEmpty) ...[
-                const _OrderDetailLine('Pedido del local', ''),
-                const SizedBox(height: 6),
-              ],
-              if (_info['products_amount'] != null) ...[
-                _OrderDetailLine('Productos',
-                    _rideMoney(_info['products_amount'], currency)),
-                const SizedBox(height: 6),
-              ],
-              if (step >= 3 && km != null) ...[
-                _OrderDetailLine('Distancia', _restaurantKm(km)),
-                const SizedBox(height: 6),
-              ],
-              if (step >= 3) ...[
-                _OrderDetailLine('Total pedido', _rideMoney(total, currency)),
-                const SizedBox(height: 6),
-                if (cash) ...[
-                  _OrderDetailLine('Entregas al local',
-                      '− ${_rideMoney(payMerchant, currency)}'),
-                  const SizedBox(height: 6),
-                  if (expressDue > 0) ...[
-                    _OrderDetailLine(
-                        'A Express', '− ${_rideMoney(expressDue, currency)}'),
-                    const SizedBox(height: 6),
+        children: [
+          for (final (i, row) in rows.indexed) ...[
+            if (i > 0) const SizedBox(height: 6),
+            _OrderDetailLine(row.$1, row.$2, strong: row.$3),
+          ],
+          for (final i in items.take(shown)) ...[
+            const SizedBox(height: 6),
+            product(i),
+          ],
+          // Un pedido largo no estira la tarjeta: la lista se abre aparte.
+          if (items.length > shown)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton(
+                style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                onPressed: () => showDriverSheet<void>(
+                  context,
+                  builder: (_) => [
+                    DriverSheetTitle(restaurantOrderLabel(d)),
+                    for (final i in items) ...[
+                      const SizedBox(height: 10),
+                      product(i),
+                    ],
                   ],
-                ],
-              ],
-              _OrderDetailLine('Te quedas (tu pago + propina)',
-                  _rideMoney(earn, currency),
-                  strong: true),
-            ],
+                ),
+                child: Text('Ver los ${items.length} productos'),
+              ),
+            ),
+        ],
       ),
     ];
 

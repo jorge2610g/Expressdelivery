@@ -16,7 +16,15 @@ import 'map_vehicle_marker.dart';
 const Color _okGreen = Color(0xFF0F7A37);
 
 /// La tarjeta ocupa como máximo esta parte de la pantalla.
-const double driverRequestCardMaxShare = .62;
+/// Alto máximo de una tarjeta del conductor. La tarjeta mide lo que ocupa su
+/// información; este tope solo actúa con letra muy grande o pantallas muy bajas,
+/// para que siempre quede a la vista un trozo de mapa y sus botones.
+double driverCardMaxHeight(BuildContext context) {
+  final height = MediaQuery.sizeOf(context).height;
+  return math.max(
+      height * .64, height - MediaQuery.viewPaddingOf(context).top - 200);
+}
+
 const double driverRequestCardMargin = 12;
 
 /// Encuadre de la ruta en el espacio libre entre el título y la tarjeta, medida
@@ -258,9 +266,9 @@ class DriverRequestView extends StatefulWidget {
 
   /// Precio fijo: precio en verde y solo aceptar o rechazar.
   final bool fixed;
-  final String category;
-  final String? scheduledTag;
-  final bool freeTrip;
+
+  /// Tipo de viaje. Null cuando el título ya lo dice (envío o pedido).
+  final String? category;
   final List<Widget> notes;
   final String fromLabel;
   final String from;
@@ -270,8 +278,6 @@ class DriverRequestView extends StatefulWidget {
   final String tripDistance;
   final String payment;
 
-  /// Texto bajo los datos en precio fijo (null = el de viajes).
-  final String? fixedNote;
   final double fare;
   final List<double> steps;
   final String Function(num amount) money;
@@ -294,9 +300,7 @@ class DriverRequestView extends StatefulWidget {
     required this.priceLabel,
     required this.price,
     required this.fixed,
-    required this.category,
-    this.scheduledTag,
-    this.freeTrip = false,
+    this.category,
     this.notes = const [],
     this.fromLabel = 'Recogida',
     required this.from,
@@ -305,7 +309,6 @@ class DriverRequestView extends StatefulWidget {
     required this.pickupDistance,
     required this.tripDistance,
     required this.payment,
-    this.fixedNote,
     required this.fare,
     required this.steps,
     required this.money,
@@ -327,8 +330,7 @@ class _DriverRequestViewState extends State<DriverRequestView> {
   Widget build(BuildContext context) {
     final w = widget;
     final card = _Card(
-      maxHeight:
-          MediaQuery.sizeOf(context).height * driverRequestCardMaxShare,
+      maxHeight: driverCardMaxHeight(context),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -520,17 +522,11 @@ class _DriverRequestViewState extends State<DriverRequestView> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 6,
-          runSpacing: 6,
-          children: [
-            _Tag(w.category),
-            if (w.scheduledTag != null) _Tag(w.scheduledTag!, strong: true),
-            if (w.freeTrip) const _Tag('Viaje gratis', strong: true),
-          ],
-        ),
-        for (final note in w.notes) ...[const SizedBox(height: 12), note],
-        const SizedBox(height: 12),
+        if (w.category != null) ...[
+          Align(alignment: Alignment.centerLeft, child: _Tag(w.category!)),
+          const SizedBox(height: 12),
+        ],
+        for (final note in w.notes) ...[note, const SizedBox(height: 12)],
         DriverRouteBlock(
           fromLabel: w.fromLabel,
           from: w.from,
@@ -548,20 +544,6 @@ class _DriverRequestViewState extends State<DriverRequestView> {
               const SizedBox(width: 8),
               _Tile('Pago', w.payment),
             ],
-          ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          w.fixed
-              ? w.fixedNote ??
-                  'Precio fijo: no se negocia. Si no respondes a tiempo, pasa al siguiente conductor.'
-              : _step == null
-                  ? 'Acepta el precio del pasajero o pide más con un monto.'
-                  : 'Le enviaremos tu contraoferta al pasajero. Puede aceptarla o no.',
-          style: TextStyle(
-            color: PassengerPalette.muted(context),
-            fontSize: 12.5,
-            height: 1.35,
           ),
         ),
       ],
@@ -693,7 +675,7 @@ class DriverOfferWaitingCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final seconds = remainingSeconds.clamp(0, 30);
     return _Card(
-      maxHeight: MediaQuery.sizeOf(context).height * driverRequestCardMaxShare,
+      maxHeight: driverCardMaxHeight(context),
       padding: const EdgeInsets.fromLTRB(20, 22, 20, 22),
       child: SingleChildScrollView(
         child: Column(
@@ -744,7 +726,7 @@ class DriverOfferWaitingCard extends StatelessWidget {
             ],
             const SizedBox(height: 12),
             Text(
-              'Tu oferta ya fue enviada. Mientras esperas no recibirás ni podrás aceptar otra solicitud.',
+              'Mientras esperas no te llegará otra solicitud.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: PassengerPalette.muted(context),
@@ -1181,27 +1163,22 @@ class _Tile extends StatelessWidget {
 
 class _Tag extends StatelessWidget {
   final String label;
-  final bool strong;
   final double size;
-  const _Tag(this.label, {this.strong = false, this.size = 12.5});
+  const _Tag(this.label, {this.size = 12.5});
 
   @override
   Widget build(BuildContext context) => Container(
         padding: EdgeInsets.symmetric(horizontal: 11, vertical: size > 13 ? 7 : 4),
         decoration: BoxDecoration(
-          color: strong
-              ? PassengerPalette.blueDark
-              : PassengerPalette.accentSoft(context),
+          color: PassengerPalette.accentSoft(context),
           borderRadius: BorderRadius.circular(16),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: strong
-                ? Colors.white
-                : PassengerPalette.isDark(context)
-                    ? const Color(0xFFC6DAFC)
-                    : PassengerPalette.blueDark,
+            color: PassengerPalette.isDark(context)
+                ? const Color(0xFFC6DAFC)
+                : PassengerPalette.blueDark,
             fontSize: size,
             fontWeight: FontWeight.w800,
           ),
@@ -1209,7 +1186,8 @@ class _Tag extends StatelessWidget {
       );
 }
 
-/// El medio de la tarjeta: si no cabe se desliza y se desvanece abajo.
+/// El medio de la tarjeta. Normalmente mide lo que ocupa; solo si no cabe ni
+/// con el tope de [driverCardMaxHeight] se desliza y se desvanece abajo.
 class DriverFadeScroll extends StatefulWidget {
   final Widget child;
   const DriverFadeScroll({super.key, required this.child});
