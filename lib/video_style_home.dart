@@ -13820,7 +13820,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
     return restaurantSteps.contains('$id:customer') ? 4 : 3;
   }
 
-  void _restaurantMarkStep(Map<String, dynamic> d, String step) {
+  Future<void> _restaurantMarkStep(Map<String, dynamic> d, String step) async {
+    // Con la regla encendida en el panel, solo cerca del local o del cliente.
+    final block = await widget.service
+        .deliveryArrivalBlock(d['id'].toString(), pickup: step == 'local');
+    if (!mounted) return;
+    if (block != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(block)));
+      return;
+    }
     setState(() => restaurantSteps.add('${d['id']}:$step'));
   }
 
@@ -23516,7 +23524,7 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
       2 => () => _run(() async {
             // Pregunta antes de retirar para no hacerlo por error.
             final sure = await confirmRestaurantOrderStep(context,
-                orderLabel: restaurantOrderLabel(d), pickup: true);
+                orderLabel: restaurantOrderLabel(d));
             if (!sure || !context.mounted) return;
             final pickedUp = await widget.onPickedUp();
             // La confirmación se registra solo si el retiro funcionó (el
@@ -23527,11 +23535,8 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
           }),
       3 => widget.onArrivedCustomer,
       _ => () => _run(() async {
-            // Pregunta antes de entregar y después pide el código del cliente.
+            // Pide el código del cliente: con el código correcto se entrega solo.
             final label = restaurantOrderLabel(d);
-            final sure = await confirmRestaurantOrderStep(context,
-                orderLabel: label, pickup: false);
-            if (!sure || !context.mounted) return;
             final delivered = await showMarketDeliveryCodeDialog(
               context,
               orderLabel: label,

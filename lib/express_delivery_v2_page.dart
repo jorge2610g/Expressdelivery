@@ -5546,8 +5546,10 @@ class _DeliveryOrderTrackingPageState
     if (marketOrderStatusIsDone(order['status']?.toString())) {
       unawaited(clearTrackedMarketOrder(onlyIfOrderId: widget.orderId));
     }
-    return result;
+    return _lastLoaded = result;
   }
+
+  Map<String, dynamic>? _lastLoaded;
 
   bool _qrRedirected = false;
 
@@ -6005,18 +6007,21 @@ class _DeliveryOrderTrackingPageState
         body: FutureBuilder<Map<String, dynamic>>(
           future: future,
           builder: (context, snapshot) {
-            if (!snapshot.hasData &&
-                snapshot.connectionState == ConnectionState.waiting) {
+            // Si una recarga falla, se queda lo último que se vio.
+            final loaded = snapshot.data ?? _lastLoaded;
+            if (loaded == null) {
+              if (snapshot.hasError &&
+                  snapshot.connectionState != ConnectionState.waiting) {
+                return _DeliveryError(
+                  error: snapshot.error.toString(),
+                  onRetry: _reload,
+                  skeleton: ExpressSkeletonKind.detail,
+                );
+              }
               return const ExpressSkeleton(ExpressSkeletonKind.detail);
             }
-            if (snapshot.hasError) {
-              return _DeliveryError(
-                error: snapshot.error.toString(),
-                onRetry: _reload,
-              );
-            }
 
-            final data = snapshot.data ?? const <String, dynamic>{};
+            final data = loaded;
             final order = data['order'] is Map
                 ? Map<String, dynamic>.from(data['order'] as Map)
                 : <String, dynamic>{};
@@ -9685,23 +9690,53 @@ class _DeliveryEmpty extends StatelessWidget {
   }
 }
 
-class _DeliveryError extends StatelessWidget {
+/// Error al cargar. Si falló la conexión se ve el esqueleto y se reintenta solo;
+/// el mensaje queda para los demás casos.
+class _DeliveryError extends StatefulWidget {
   final String error;
   final VoidCallback? onRetry;
+  final ExpressSkeletonKind skeleton;
 
-  const _DeliveryError({required this.error, this.onRetry});
+  const _DeliveryError({
+    required this.error,
+    this.onRetry,
+    this.skeleton = ExpressSkeletonKind.cards,
+  });
+
+  @override
+  State<_DeliveryError> createState() => _DeliveryErrorState();
+}
+
+class _DeliveryErrorState extends State<_DeliveryError> {
+  Timer? _retry;
+
+  bool get _reconnecting =>
+      widget.onRetry != null && isConnectionError(widget.error);
+
+  @override
+  void initState() {
+    super.initState();
+    if (_reconnecting) {
+      _retry = Timer.periodic(
+          const Duration(seconds: 3), (_) => widget.onRetry?.call());
+    }
+  }
+
+  @override
+  void dispose() {
+    _retry?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (_reconnecting) return ExpressSkeleton(widget.skeleton);
     return _DeliveryEmpty(
       icon: Icons.error_outline_rounded,
       title: 'No pudimos cargar Express Delivery',
-      text: ExpressRuntimeChannel.userSafeError(
-        error,
-        fallback: 'No pudimos cargar esta información.',
-      ),
-      actionLabel: onRetry == null ? null : 'Reintentar',
-      onAction: onRetry,
+      text: friendlyAppError(widget.error),
+      actionLabel: widget.onRetry == null ? null : 'Reintentar',
+      onAction: widget.onRetry,
     );
   }
 }

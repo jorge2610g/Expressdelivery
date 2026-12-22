@@ -30,6 +30,10 @@ final _networkError = RegExp(
   caseSensitive: false,
 );
 
+/// Falló la conexión, no la operación: conviene reintentar solo.
+bool isConnectionError(Object? error) =>
+    error != null && _networkError.hasMatch(error.toString());
+
 String _coreMessage(Object error) {
   var raw = error.toString().trim();
   // PostgrestException(message: ..., code: ..., details: ..., hint: ...)

@@ -522,3 +522,69 @@ test('Send: keeps retrying after re-login while the ZIM login is slow', async ()
   await assert.rejects(() => window.expressWebVoiceSend(callID, 'peer', 'Luis', 30),
       /voice_zim_not_connected/);
 });
+
+test('Cancel while ringing: one tap, no kit page left and the invitation cancelled', async () => {
+  const nodes = [];
+  const makeNode = (tag) => ({
+    tagName: tag, id: '', className: '', innerHTML: '', textContent: '',
+    attributes: {}, removed: false, listeners: {}, slots: {},
+    setAttribute(key, val) { this.attributes[key] = val; },
+    getAttribute(key) { return this.attributes[key]; },
+    addEventListener(type, fn) { this.listeners[type] = fn; },
+    querySelector(sel) { return (this.slots[sel] ||= {textContent: ''}); },
+    remove() { this.removed = true; },
+    click() {}, contains() { return false; },
+  });
+  const document = {
+    head: {appendChild(el) { nodes.push(el); }},
+    body: {appendChild(el) { nodes.push(el); }},
+    createElement: makeNode,
+    getElementById(id) { return nodes.find((el) => el.id === id && !el.removed); },
+    querySelectorAll() { return []; },
+  };
+  let config; let cancelled = 0; let destroyed = 0; let early = false;
+  const events = [];
+  const window = {
+    ZIM: {},
+    expressWebVoiceEvent: (name, _, id) => events.push(name + ':' + id),
+    ZegoUIKitPrebuilt: {
+      InvitationTypeVoiceCall: 1,
+      generateKitTokenForProduction: () => 'kit',
+      create: () => ({
+        addPlugins() {},
+        setCallInvitationConfig(value) { config = {...config, ...value}; },
+        async sendCallInvitation() {
+          if (early) press('cancel');
+          config.onWaitingPageWhenSending(1, [], () => {
+            cancelled++; config.onCallInvitationEnded('Canceled', '');
+          });
+          return {errorInvitees: []};
+        },
+        destroy() { destroyed++; },
+      }),
+    },
+  };
+  const script = fs.readFileSync('web/express_voice_call.js', 'utf8');
+  vm.runInNewContext(script, {window, document, Date, setInterval: () => 1,
+      clearInterval() {}, setTimeout: () => 2, clearTimeout() {}},
+      {filename: 'web/express_voice_call.js'});
+  const live = () => nodes.filter((el) => el.id === 'express-call-screen' && !el.removed);
+  const press = (act) => live().at(-1).listeners.click(
+      {target: {getAttribute: (k) => (k === 'data-act' ? act : ''), parentNode: null}});
+  await window.expressWebVoiceInit(1, 'tok', 'me', 'Ana');
+
+  await window.expressWebVoiceSend('call-1', 'peer', 'Luis', 30, '', '');
+  assert.equal(config.enableCustomCallInvitationWaitingPage, true);
+  assert.equal(live().length, 1);
+  press('cancel');
+  assert.equal(live().length, 0);
+  assert.equal(cancelled, 1);
+  assert.equal(destroyed, 0); // stays signed in for the next call
+  assert.equal(events[0], 'cancelled:call-1');
+
+  // Tapped before the invitation left: cancelled as soon as it does.
+  early = true;
+  await window.expressWebVoiceSend('call-2', 'peer', 'Luis', 30, '', '');
+  assert.equal(cancelled, 2);
+  assert.equal(live().length, 0);
+});

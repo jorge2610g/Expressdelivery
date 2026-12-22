@@ -65,7 +65,7 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 | En el punto A | Esperando al pasajero → **Iniciar viaje** | Esperando al remitente → **Confirmar recogida** | En el local → **Pedido recogido · pagué X** (apagado hasta que el local libere) |
 | Confirmar | PIN de abordaje, 4 dígitos | «Paquete recogido» | «Sí, retirar» |
 | Ir a entregar | Viaje en curso → **Completar viaje** | Paquete en camino → **Confirmar entrega** | Llevando el pedido → **Llegué con el cliente** |
-| Terminar | Confirmar cobro (efectivo, QR, billetera o cupón) | Confirmar entrega y cobro | En el destino → **Entregar pedido · cobré X** → «Sí, entregar» → código de 6 dígitos |
+| Terminar | Confirmar cobro (efectivo, QR, billetera o cupón) | Confirmar entrega y cobro | En el destino → **Entregar pedido · cobré X** → código de 6 dígitos → se entrega solo |
 | Después | Califica al pasajero | Califica al cliente del envío | «Pedido entregado» y vuelve a Inicio |
 
 - **Se conserva de hoy:** textos, pasos y reglas; Waze, Chat, Llamar y Cancelar o SOS; el tirador para ver más; lluvia, viaje programado, siguiente viaje, «Ya voy» y los 5 minutos de cortesía; los montos y sus notas.

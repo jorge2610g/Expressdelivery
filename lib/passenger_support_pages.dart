@@ -13,6 +13,7 @@ import 'money_format.dart';
 import 'phone_country_location.dart';
 import 'services/express_service.dart';
 import 'view_request.dart';
+import 'live_rows.dart';
 
 // Pantallas del pasajero para avisos, ayuda y soporte, calificaciones,
 // contactos de confianza y privacidad (ESPECIFICACION.md, sección 4.19).
@@ -1400,7 +1401,8 @@ class _PassengerSupportChatPageState extends State<PassengerSupportChatPage> {
                   .from('support_messages')
                   .stream(primaryKey: ['id'])
                   .eq('user_id', account)
-                  .order('created_at', ascending: true),
+                  .order('created_at', ascending: true)
+                  .map(uniqueLiveRows),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting &&
                     !snapshot.hasData) {

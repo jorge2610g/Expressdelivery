@@ -11,6 +11,7 @@ import 'friendly_app_error.dart';
 import 'map_provider.dart';
 import 'restaurant_ui.dart';
 import 'services/express_service.dart';
+import 'live_rows.dart';
 
 /// ¿Está encendido el mapa en vivo para este local? (interruptor por alcance)
 Future<bool> fetchCourierLiveEnabled(String merchantId) async {
@@ -410,7 +411,8 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
           .from('service_messages')
           .stream(primaryKey: ['id'])
           .eq('trip_id', tripId)
-          .order('created_at', ascending: true);
+          .order('created_at', ascending: true)
+          .map(uniqueLiveRows);
     }
     final stream = _msgStream!;
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

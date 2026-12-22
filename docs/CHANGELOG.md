@@ -1,4 +1,9 @@
 # Registro de cambios de Express
+- (PR #1101) **Los mensajes del chat ya no se ven repetidos.** Se guardaban una vez, pero se dibujaban dos.
+- (PR #1101) **Las llamadas web se cuelgan con un solo toque** antes de que contesten, y el otro teléfono deja de sonar.
+- (PR #1101) **«Entregar pedido» pide el código directo** y, con el código correcto, la entrega termina sola.
+- (PR #1101) **Recoger y entregar solo cerca del punto** (200 m), en restaurante, súper y envíos. Interruptor `service_arrival_radius_enabled`, apagado en todas partes. Migración `20261223140000`, aplicada.
+- (PR #1101) **Sin conexión, Restaurante y Súper muestran el esqueleto y reintentan solos**, sin el mensaje técnico.
 - (PR #1101) **Cerrar sesión corta los avisos push** en ese teléfono o navegador, para pasajero, conductor y local, hasta volver a entrar. Lo controla el servidor, así que sirve en las versiones instaladas.
 - (PR #1101) **Un pedido de restaurante o súper se califica una sola vez**: el botón desaparece al calificar y ya no sale repetido abajo.
 - (PR #1101) **Las tarjetas del conductor crecen con su información, sin scroll interno.** Viaje, envío, restaurante y supermercado, en la solicitud y en cada paso. Cada dato sale una sola vez, hay un solo aviso de dinero y el mapa se vuelve a encuadrar al cambiar el alto.

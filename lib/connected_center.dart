@@ -12,6 +12,7 @@ import 'driver_page_kit.dart';
 import 'driver_service_sheets.dart';
 import 'services/express_service.dart';
 import 'money_format.dart';
+import 'live_rows.dart';
 
 class ExpressCenterPage extends StatefulWidget {
   final ExpressService service;
@@ -163,7 +164,8 @@ class _ChatsTabState extends State<_ChatsTab> {
                   .from('support_messages')
                   .stream(primaryKey: ['id'])
                   .eq('user_id', account)
-                  .order('created_at', ascending: true);
+                  .order('created_at', ascending: true)
+                  .map(uniqueLiveRows);
             },
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting &&
@@ -323,7 +325,8 @@ class _ServiceChatPageState extends State<ServiceChatPage> {
                     .from('service_messages')
                     .stream(primaryKey: ['id'])
                     .eq(filterColumn, filterValue)
-                    .order('created_at', ascending: true);
+                    .order('created_at', ascending: true)
+                    .map(uniqueLiveRows);
               },
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {

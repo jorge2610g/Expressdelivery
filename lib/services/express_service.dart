@@ -11,6 +11,7 @@ import '../core/supabase_client.dart';
 import '../core/local_cache.dart';
 import '../map_provider.dart';
 import '../whatsapp_ride_intent.dart';
+import '../live_rows.dart';
 
 Future<String> _requireReadableRouteAddress({
   required String label,
@@ -677,6 +678,27 @@ class ExpressService {
     }
   }
 
+  /// Motivo por el que el repartidor todavía no puede marcar «Llegué» (está
+  /// lejos), o `null` si puede. Falla en abierto: al recoger y al entregar el
+  /// servidor lo vuelve a comprobar.
+  Future<String?> deliveryArrivalBlock(String deliveryId,
+      {required bool pickup}) async {
+    try {
+      final row = await supabase.rpc(
+        'driver_delivery_arrival_v1',
+        params: {
+          'p_delivery_id': deliveryId,
+          'p_step': pickup ? 'pickup' : 'dropoff',
+        },
+      );
+      return row is Map && row['ok'] == false
+          ? row['message']?.toString()
+          : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// El local libera el pedido. [mode]: `paid_driver` (ya pagó el envío) o
   /// `cash` (el cliente paga en efectivo / liberar un pedido en efectivo).
   Future<Map<String, dynamic>> marketplaceMerchantReleaseOrder({
@@ -975,7 +997,7 @@ class ExpressService {
         .eq('ride_request_id', rideRequestId)
         .eq('channel', runtimeChannel)
         .map(
-          (rows) => rows
+          (rows) => uniqueLiveRows(rows)
               .map((row) => Map<String, dynamic>.from(row))
               .toList(),
         );

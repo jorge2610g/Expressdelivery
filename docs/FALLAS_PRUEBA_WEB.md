@@ -37,3 +37,13 @@ Se anotan mientras prueba y se corrigen todas juntas cuando lo pida. Cada arregl
 
 6. **Tras cerrar sesión seguían llegando avisos** (2026-12-22, pasajero y conductor). *Corregido (PR #1101).* La app instalada no daba de baja el teléfono. El servidor ya no envía a un aparato cuya sesión se cerró (`push_close_signed_out_devices_v1`); vale para las versiones instaladas.
    - Límite: los aparatos registrados antes de este cambio quedan cubiertos cuando se abra la app una vez.
+
+7. **Para colgar una llamada había que tocar dos veces** (2026-12-22, video 65903; viaje, envío, restaurante y súper). *Corregido (PR #1101), web.* Al cancelar antes de que contesten, debajo quedaba la pantalla de espera de Zego y el otro teléfono seguía sonando. Ahora se usa la función de cancelar de Zego y solo hay una pantalla.
+
+8. **Se podía marcar «Llegué», recoger y entregar desde lejos** (2026-12-22, foto 65909). *Corregido (PR #1101) con interruptor* `service_arrival_radius_enabled`, por entorno, país y zona, apagado en todas partes. Encendido, exige estar a menos de 200 m (`app_settings.service_arrival_radius_m`). Vale para restaurante, súper y envíos; no para viajes de pasajeros. Lo exige el servidor, también en las versiones instaladas.
+
+9. **«Entregar pedido» preguntaba antes de pedir el código** (2026-12-22, video 65916). *Corregido (PR #1101).* Pide el código directo y, con el sexto dígito correcto, se entrega solo. Si no coincide, se borra para escribirlo otra vez.
+
+10. **Error técnico en «Seguimiento del pedido» al perder la conexión** (2026-12-22, foto 65917). *Corregido (PR #1101).* Se ve el esqueleto y se reintenta solo cada 3 segundos; si ya había datos, se quedan. Igual en inicio, local y lista de pedidos de Restaurante y Súper.
+
+11. **Un mensaje del chat se veía dos veces** (2026-12-22, foto 65919). *Corregido (PR #1101).* Se guardaba una sola vez: al enviar, el chat vuelve a cargar la lista y a la vez llega el mismo mensaje en vivo, y se dibujaban los dos. Corregido en el chat del servicio, el del local y los dos de soporte, y en la lista de ofertas.
