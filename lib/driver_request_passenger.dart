@@ -85,6 +85,11 @@ class DriverRequestPassenger {
     return '★ $stars · $ratingCount $noun';
   }
 
+  /// Versión corta para la tarjeta de la solicitud: «★ 4.9 (37)».
+  String get shortRatingLabel => hasRating
+      ? '★ ${rating!.toStringAsFixed(1)} ($ratingCount)'
+      : 'Sin calificaciones aún';
+
   /// Versión corta para la tarjeta flotante: «Anita ★ 3.3 (3)».
   String get floatingSummary {
     if (!hasRating) return verified ? '$displayName · ✔ verificado' : displayName;

@@ -28,7 +28,7 @@ void main() {
 
   test('waiting card has symmetric horizontal margins', () {
     final card = section('class _DriverOfferWaitingOverlay', 4000);
-    expect(card, contains('EdgeInsets.symmetric(horizontal: 16)'));
+    expect(card, contains('EdgeInsets.all(driverRequestCardMargin)'));
     expect(card, isNot(contains('EdgeInsets.only(left: 16, right: 72)')));
   });
 }

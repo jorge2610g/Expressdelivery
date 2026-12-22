@@ -2628,8 +2628,12 @@ class ExpressService {
         .map((d) => d['id'].toString())
         .toList();
     if (orderIds.isNotEmpty) {
-      final info = await restaurantOrderInfo(orderIds);
+      final (info, categories) = await (
+        restaurantOrderInfo(orderIds),
+        deliveryMerchantCategories(orderIds),
+      ).wait;
       for (final d in list) {
+        d['merchant_category'] = categories[d['id'].toString()];
         final r = info[d['id'].toString()];
         if (r != null) {
           d['merchant_name'] = r['merchant_name'];
@@ -2664,6 +2668,21 @@ class ExpressService {
       'p_delivery_id': deliveryId,
       'p_channel': runtimeChannel,
     });
+  }
+
+  /// Rubro del local de cada entrega: `restaurants` o `markets`. Vacío si falla.
+  Future<Map<String, String>> deliveryMerchantCategories(
+      List<String> deliveryIds) async {
+    try {
+      final data = await supabase.rpc('driver_delivery_merchant_categories_v1',
+          params: {'p_delivery_ids': deliveryIds});
+      if (data is! Map) return const {};
+      return {
+        for (final e in data.entries) e.key.toString(): e.value.toString(),
+      };
+    } catch (_) {
+      return const {};
+    }
   }
 
   /// Local, productos y montos de pedidos de restaurante, por id de entrega.

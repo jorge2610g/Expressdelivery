@@ -1,4 +1,6 @@
 # Registro de cambios de Express
+- (PR #NNN) **Solicitudes nuevas del conductor**, según la maqueta aprobada: tarjeta con cuenta atrás, pasajero, precio, avisos y ruta; la espera muestra «Tu oferta: …». El mapa muestra siempre la ruta completa sobre la tarjeta, con cualquier alto y letra. «Solicitudes activas» lista solo lo ofertado (viajes y envíos) y al cerrar una se vuelve a la lista. El envío ofertado dura 30 s, igual que el viaje. Sin interruptor.
+- (PR #NNN) **«Solicitud de supermercado» separada de la de restaurante** para el conductor. Migración `20261223090000`, aplicada.
 - (PR #1092) **Inicio nuevo del conductor**, según la maqueta aprobada: mapa completo, ganancia y estado en pastillas, una sola barra abajo según el estado, barra inferior flotante que se oculta al deslizar, menú en cuadros con la foto del conductor y avisos en una misma hoja con su botón para resolverlo. Durante un servicio todo sigue como antes. Sin interruptor.
 - (PR #1092) **Mapa de calor que sí se ve**: colores según los viajes de los últimos 30 minutos y lo habitual a esa hora, sin números ni puntos de pasajeros y sin tocar precios. Migración `20261223080000`, aplicada.
 - (PR #1092) **Al enviar la solicitud de conductor se entra al modo conductor** con «Aprobación pendiente», en vez de quedar en pasajero.

@@ -9,7 +9,7 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 | # | Pantalla | Código hoy | Estado |
 |---|---|---|---|
 | 1 | Inicio (mapa, en línea, ganancia de hoy, menú) | `lib/video_style_home.dart` (`DriverMapHome`, `_DriverBottomPanel`), `lib/connected_experience.dart` (`_DriverShell`) | **En la app** desde el 2026-12-22, con el menú (1f), los avisos (11) y la barra flotante |
-| 2 | Solicitudes: la lista, cada solicitud que llega, la oferta y la espera | `_showDriverRequests`, `_DriverRequestPopup`, `_DriverOfferWaitingOverlay` (`lib/video_style_home.dart`) | Rediseñada en la maqueta principal; aprobada; falta pasarla a la app |
+| 2 | Solicitudes: la lista, cada solicitud que llega, la oferta y la espera | `_showDriverRequests`, `_DriverRequestPopup`, `_DriverOfferWaitingOverlay` (`lib/video_style_home.dart`) | **En la app** desde el 2026-12-22 (`lib/driver_request_card.dart`) |
 | 3 | Servicio en curso: viaje, envío, restaurante y supermercado, con navegación | `_DriverActiveTripCard`, `_DriverOrderTripCard` (`lib/video_style_home.dart`), `lib/driver_navigation.dart` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
 | 4 | Fuera de la app: burbuja, oferta sobre otra app, pantalla de bloqueo y aviso | `android_overlay/kotlin/com/express/usuario1/`, `lib/driver_floating_offers.dart` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
 | 5 | Historial | `lib/express_account_pages.dart` (`_DriverHistoryPage`) | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
@@ -32,7 +32,7 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 
 ## Pantalla 2: Solicitudes
 
-- **Lista «Solicitudes activas»: todo lo ofertado, sea viaje o envío** (regla del propietario, corregida el 2026-12-22), porque el conductor puede volver a verlo y volver a ofertar. Nada de precio fijo entra en la lista ni suma en el número de «Solicitudes»: ni viajes, ni envíos, ni restaurante, ni supermercado; llegan únicamente como aviso. **Al pasar a la app:** `_showDriverRequests` y `_listableDeliveries` deben filtrar por precio ofertado, no por servicio. Se abre al tocar «Buscando viajes» o «Solicitudes» en Inicio; tocar una abre su detalle y al cerrarlo se vuelve a la lista.
+- **Lista «Solicitudes activas»: todo lo ofertado, sea viaje o envío** (regla del propietario, corregida el 2026-12-22), porque el conductor puede volver a verlo y volver a ofertar. Nada de precio fijo entra en la lista ni suma en el número de «Solicitudes»: ni viajes, ni envíos, ni restaurante, ni supermercado; llegan únicamente como aviso. En la app lo decide `_isBiddingRequest`. Se abre al tocar «Buscando viajes» o «Solicitudes» en Inicio; tocar una abre su detalle y al cerrarlo se vuelve a la lista.
 - **Llega una solicitud:** el mapa deja el calor y muestra la ruta: punteada hasta la recogida y llena de A a B. Se ocultan los botones del Inicio.
 - **Tarjeta:** cuenta atrás, foto y verificado del pasajero (solo si la tiene), calificación, precio, servicio, avisos, recogida y destino, «A recoger / Viaje / Pago» y botones.
 - **Ofertado (30 s):** «Pedir más por este viaje» suma 250, 500 o 750 pesos (en Bolivia, Bs 1, 2 o 3); el botón pasa de «Aceptar» a «Contraofertar». Sin cupón ni billetera.
@@ -46,7 +46,7 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
   - Se vuelve a ajustar cuando cambia el alto (letra del teléfono, avisos, pasar a la espera), cuando llega la ruta por calles y al girar el mapa. Si el conductor mueve el mapa con la mano, se respeta su vista y se reencuadra después de la misma pausa que usa hoy `_mapUserPause`.
   - La tarjeta ocupa como máximo el 62 % de la pantalla. Si no alcanza, la cabecera (contador, pasajero, precio) y los botones quedan fijos y solo el medio se desliza.
   - Con letra grande crecen los textos y el precio baja a su propia línea; nada se corta.
-  - **Por qué falla hoy:** `_presentDriverRequestPopup` y `_openDeliveryRequestPopup` encuadran una sola vez, con un margen inferior fijo de 340 y solo con tres puntos (no con la ruta por calles).
+  - En la app: `driverRouteFit` y `_fitDriverRequestRoute`. Al cerrar la solicitud el mapa vuelve a la ubicación y al acercamiento que tenía el conductor.
   - La misma regla vale para las próximas pantallas con mapa y tarjeta (viaje en curso y navegación, que hoy usan 330 fijo).
   - En la maqueta se prueba con «Letra del teléfono: Muy grande».
 - **Espera:** 30 s con «Tu oferta: …» (el monto es nuevo; el resto del texto es el de hoy) y todo lo demás bloqueado.
