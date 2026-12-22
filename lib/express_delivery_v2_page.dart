@@ -33,6 +33,7 @@ import 'market_qr_payment_page.dart';
 import 'marketplace_checkout_page.dart';
 import 'marketplace_chat_attachments.dart';
 import 'delivery_customer_coupons_page.dart';
+import 'delivery_route_mini_map.dart';
 import 'passenger_ads.dart';
 import 'content_sized_collections.dart';
 import 'design/passenger_palette.dart';
@@ -6906,8 +6907,8 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
                   if (store != null)
                     Marker(
                       point: store,
-                      width: 42,
-                      height: 42,
+                      width: 32,
+                      height: 32,
                       child: _DeliveryMapBubble(
                         icon: Icons.storefront_rounded,
                         color: _dBlue,
@@ -6916,8 +6917,8 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
                   if (customer != null)
                     Marker(
                       point: customer,
-                      width: 42,
-                      height: 42,
+                      width: 32,
+                      height: 32,
                       child: const _DeliveryMapBubble(
                         icon: Icons.home_rounded,
                         color: PassengerPalette.green,
@@ -6926,8 +6927,8 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
                   if (driverPoint != null)
                     Marker(
                       point: driverPoint,
-                      width: 46,
-                      height: 46,
+                      width: 36,
+                      height: 36,
                       child: const _DeliveryMapBubble(
                         icon: Icons.two_wheeler_rounded,
                         color: PassengerPalette.orange,
@@ -6983,7 +6984,7 @@ class _DeliveryMapBubble extends StatelessWidget {
         border: Border.all(color: Colors.white, width: 2),
         boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 7)],
       ),
-      child: Icon(icon, color: Colors.white, size: 22),
+      child: Icon(icon, color: Colors.white, size: 17),
     );
   }
 }
@@ -9062,95 +9063,10 @@ class _CheckoutMiniMap extends StatelessWidget {
       );
     }
 
-    final store = LatLng(storeLatitude!, storeLongitude!);
-    final user = LatLng(userLatitude!, userLongitude!);
-    final center = LatLng(
-      (store.latitude + user.latitude) / 2,
-      (store.longitude + user.longitude) / 2,
-    );
-    final km = _distanceKm(
-      store.latitude,
-      store.longitude,
-      user.latitude,
-      user.longitude,
-    );
-    final zoom = km > 20
-        ? 9.5
-        : km > 10
-        ? 10.5
-        : km > 5
-        ? 11.5
-        : km > 2
-        ? 12.5
-        : 13.5;
-
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(14),
-      child: SizedBox(
-        height: 126,
-        child: FlutterMap(
-          options: MapOptions(
-            initialCenter: center,
-            initialZoom: zoom,
-            interactionOptions: const InteractionOptions(
-              flags: InteractiveFlag.none,
-            ),
-          ),
-          children: [
-            const ExpressBaseTileLayer(),
-            const ExpressMapAttribution(),
-            PolylineLayer(
-              polylines: [
-                Polyline(points: [store, user], color: _dBlue, strokeWidth: 3),
-              ],
-            ),
-            MarkerLayer(
-              markers: [
-                Marker(
-                  point: store,
-                  width: 38,
-                  height: 38,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: _dSurface(context),
-                      shape: BoxShape.circle,
-                      border: Border.all(color: _dBlue, width: 2),
-                      boxShadow: const [
-                        BoxShadow(color: Color(0x26000000), blurRadius: 5),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.storefront_rounded,
-                      color: _dBlue,
-                      size: 20,
-                    ),
-                  ),
-                ),
-                Marker(
-                  point: user,
-                  width: 38,
-                  height: 38,
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: _dBlue,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: Colors.white, width: 2),
-                      boxShadow: const [
-                        BoxShadow(color: Color(0x26000000), blurRadius: 5),
-                      ],
-                    ),
-                    child: const Icon(
-                      Icons.person_pin_circle_rounded,
-                      color: Colors.white,
-                      size: 20,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+    return DeliveryRouteMiniMap(
+      store: LatLng(storeLatitude!, storeLongitude!),
+      home: LatLng(userLatitude!, userLongitude!),
+      loadRoute: _dRoadRoute,
     );
   }
 }

@@ -173,3 +173,8 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 - El anuncio sin foto usa la del local. Sin local es un aviso de Express, sin la palabra «Anuncio» y sin botón.
 - Las 13 fotos de categoría van en `assets/market/` (Unsplash); la que se suba en el panel tiene prioridad. Las fotos de locales, platos y anuncios de la maqueta son de relleno: se cargaron solo en Prueba (Iquique) con locales DEMO (`20261223040000`); en Producción van las reales.
 - La dirección de arriba es la misma del pago. Sin elegir nada, manda la ubicación actual si está dentro de la zona; si no, la dirección guardada.
+
+## 17. Mapa de «Entrega» en el pago
+
+- **Pedido del propietario (2026-12-22):** la ruta se veía lejos, sin centrar y en línea recta, y los íconos grandes tapaban el mapa.
+- **Hecho:** ruta por calles, completa y centrada, e íconos de 26 px (antes 38). En el seguimiento del pedido, los íconos bajan de 42 a 32 y el del repartidor de 46 a 36.

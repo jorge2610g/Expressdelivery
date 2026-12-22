@@ -2089,7 +2089,11 @@ class _CachedRoute {
 }
 
 class ExpressMapAttribution extends StatelessWidget {
-  const ExpressMapAttribution({super.key});
+  /// Una línea de texto chica, para mapas pequeños donde el logo y el botón
+  /// taparían el mapa.
+  final bool compact;
+
+  const ExpressMapAttribution({super.key, this.compact = false});
 
   static final Uri _mapboxUri =
       Uri.parse('https://www.mapbox.com/about/maps');
@@ -2101,6 +2105,21 @@ class ExpressMapAttribution extends StatelessWidget {
   static Future<void> _open(Uri uri) async {
     await launchUrl(uri, mode: LaunchMode.externalApplication);
   }
+
+  Widget _compact(bool useMapbox) => Align(
+        alignment: Alignment.bottomRight,
+        child: GestureDetector(
+          onTap: () => _open(useMapbox ? _mapboxUri : _osmUri),
+          child: Container(
+            color: const Color(0xB3FFFFFF),
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+            child: Text(
+              useMapbox ? '© Mapbox © OpenStreetMap' : '© OpenStreetMap',
+              style: const TextStyle(fontSize: 8, color: Color(0xFF4B5563)),
+            ),
+          ),
+        ),
+      );
 
   Widget _osmOnly() => RichAttributionWidget(
         attributions: [
@@ -2149,8 +2168,11 @@ class ExpressMapAttribution extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<bool>(
       valueListenable: ExpressMapProvider.attributionUsesMapbox,
-      builder: (context, useMapbox, _) =>
-          useMapbox ? _mapbox() : _osmOnly(),
+      builder: (context, useMapbox, _) => compact
+          ? _compact(useMapbox)
+          : useMapbox
+          ? _mapbox()
+          : _osmOnly(),
     );
   }
 }

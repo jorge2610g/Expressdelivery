@@ -685,7 +685,7 @@ Seguimiento: Pedido ▶ Preparando ▶ Repartidor ▶ En camino ▶ Entregado �
 3. **Producto** (`18a-producto`; `_DeliveryProductPage`): hoja al 92 %. Foto, promoción, precio y precio anterior, grupos de opciones («Elige 1», «Opcional»; «Incluido» o «+ $»), nota, «Otras personas lo combinaron con», cantidad y «Agregar · total». Si falta una opción: «Completa la opción: …». Al agregar: «Producto agregado al carrito.».
 4. **Carrito** (`19-carrito`; `_DeliveryCartPage`): local, productos con opciones y nota, + y −, productos sugeridos del mismo local, «Volver al local y agregar más», subtotal e «Ir a pagar · total». Vacío: «Tu carrito está vacío». El carrito es de un solo local: al agregar de otro, se reemplaza (así funciona hoy).
 5. **Último paso** (`20-ultimo-paso`, `20a-factura`, `20b-resumen`, `20j-direccion`; `_DeliveryCheckoutV2Page`), en este orden:
-   - Entrega: mapa pequeño, dirección y «Cambiar» (direcciones guardadas o «Agregar nueva dirección», que abre el mapa).
+   - Entrega: mapa pequeño de 150 px con la ruta real por calles, siempre completa y centrada, e íconos de 26 px (local azul, casa verde) que no la tapan; sin ruta, una línea de puntos (`lib/delivery_route_mini_map.dart`). Debajo, dirección y «Cambiar» (direcciones guardadas o «Agregar nueva dirección», que abre el mapa).
    - Cómo entregar: En puerta, Llamarme, Conserjería, Dejar afuera; e indicaciones al repartidor.
    - Nota para el local, propina, entrega prioritaria y cupón.
    - Método de pago. Chile: Efectivo, Transferencia y Mercado Pago (si el local lo tiene). Bolivia: Efectivo y QR.
