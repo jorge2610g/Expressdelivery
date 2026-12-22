@@ -12,10 +12,10 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 | 2 | Solicitudes: la lista, cada solicitud que llega, la oferta y la espera | `_showDriverRequests`, `_DriverRequestPopup`, `_DriverOfferWaitingOverlay` (`lib/video_style_home.dart`) | Rediseñada en la maqueta principal; falta el visto bueno |
 | 3 | Servicio en curso: viaje, envío, restaurante y supermercado, con navegación | `_DriverActiveTripCard`, `_DriverOrderTripCard` (`lib/video_style_home.dart`), `lib/driver_navigation.dart` | Diseñada en la maqueta principal; falta el visto bueno |
 | 4 | Fuera de la app: burbuja, oferta sobre otra app, pantalla de bloqueo y aviso | `android_overlay/kotlin/com/express/usuario1/`, `lib/driver_floating_offers.dart` | Diseñada en la maqueta principal; falta el visto bueno |
-| 5 | Historial | `lib/express_account_pages.dart` (`_DriverHistoryPage`) | Pendiente |
-| 6 | Ganancias | `_DriverEarnings` | Pendiente |
-| 7 | Billetera, recargas y retiros | `ExpressWalletPage`, `lib/driver_withdrawal_card.dart` | Pendiente |
-| 8 | Perfil, vehículo y documentos | `ExpressProfileHubPage`, `lib/driver_setup.dart` | Pendiente |
+| 5 | Historial | `lib/express_account_pages.dart` (`_DriverHistoryPage`) | Diseñada en la maqueta principal; falta el visto bueno |
+| 6 | Ganancias | `_DriverEarnings` | Diseñada en la maqueta principal; falta el visto bueno |
+| 7 | Billetera, recargas y retiros | `ExpressWalletPage`, `lib/driver_withdrawal_card.dart` | Diseñada en la maqueta principal; falta el visto bueno |
+| 8 | Perfil, vehículo y documentos | `ExpressProfileHubPage`, `lib/driver_setup.dart` | Diseñada en la maqueta principal; falta el visto bueno |
 | 9 | Menú: retos, referidos, tutoriales, permisos y ventana flotante | `lib/benefits_page.dart`, `lib/driver_tutorials_page.dart`, `lib/driver_permissions_page.dart`, `lib/driver_floating_offers.dart` | Pendiente |
 
 ## Pantalla 1: Inicio, modelo A
@@ -83,6 +83,34 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 - **«Ventana flotante»:** la ventana de ajustes de hoy pasa a pantalla, con los mismos permisos.
 - En la web y en iPhone no existe burbuja ni tarjeta flotante. Todo esto exige una versión nueva de Android; no llega por la web.
 
+## Pantallas 5 a 8: Historial, Ganancias, Billetera y Perfil
+
+La barra inferior ya navega entre las cinco pantallas y se oculta al bajar, como en el pasajero. «Ver detalle diario y semanal» del Inicio abre Ganancias en «Semana».
+
+**5. Historial**
+- Mismo patrón aprobado para el pasajero: un solo botón de filtro (servicio, estado y período), agrupado por fecha, 10 a la vez. En la app los siguientes cargan solos al bajar; «Ver 10 más» es para probarlo en la maqueta.
+- **NUEVO:** entran restaurante y supermercado. Hoy `_DriverHistoryPage` los descarta (`marketplace_order_id != null`). Hoy carga hasta 250 de una vez.
+- El detalle conserva todo lo de hoy; el dinero va antes que el código y los datos del recorrido. También: cupón, cancelado con motivo, vacío, error y cargando.
+
+**6. Ganancias**
+- Se conserva: Hoy, Semana, Mes y Todo; total, cantidad, promedio, viajes, envíos y detalle.
+- **NUEVO:** barras por hora, día, semana o mes (al tocar una se ve su monto), restaurante y súper, y «Comisión Express / Te queda».
+- **Por qué:** hoy «Ganancia registrada» es el total cobrado (`final_fare` / `proposed_fare`, igual que `driver_daily_income`), sin restar la comisión; y el Inicio promete un detalle diario y semanal que no existe.
+- **Necesita servidor:** totales por período y servicio con la comisión real de cada uno. El 5 % de la maqueta es un ejemplo, no una regla.
+
+**7. Billetera**
+- «Recargar» y «Retirar» quedan juntos en la tarjeta del saldo. Si los retiros están apagados (`driver_withdrawals_enabled`), no se ven «Retirar», los montos retirables ni la lista de retiros.
+- «Retirable / No retirable» pasa a «Puedes retirar / Solo para usar en la app». Se conservan avisos, reglas y pasos de recarga y retiro. En Bolivia el banco se elige de una lista.
+- **Por decidir:** la recarga acepta de 1 a 5000 también en pesos chilenos, o sea, máximo $ 5.000.
+
+**8. Perfil**
+- Las mismas opciones, agrupadas en Trabajo, Dinero, Cuenta y Soporte y seguridad. No se quita ninguna. «Métodos de pago» pasa a «Métodos de cobro», y las filas muestran su estado.
+- «Mi QR de pago» solo existe en Bolivia (allí «Suscripción» se llama «Plan»); el campeonato, solo si está activo. Los criterios y textos del nivel llegan del servidor.
+- El vehículo se aprueba solo; se revisan carné, foto de perfil y licencia si está activa.
+- Sin dibujar, se conservan: código de país, pantalla del código de WhatsApp, cuenta regresiva con horas y minutos de la suscripción, «Regalo de bienvenida», sin suscripción, documentos vencidos y servicio no disponible en la ciudad.
+
+Los montos cuadran entre pantallas: hoy $ 18.400 en Inicio, Historial y Ganancias.
+
 ## Pantalla 1: lo que tiene hoy la app (`capturas/hoy/`)
 
 - **Arriba:** menú, cápsula «Ganancia de hoy» (abre el resumen) y estado: «Fuera de línea», «En línea», «En servicio» o «Pendiente». Debajo, «Tutoriales» y, en moto, «Modo Express» o «Modo Plus».
@@ -116,7 +144,7 @@ https://claude.ai/artifact/GLw4nstMTvdeNeRK713n3t (privada del propietario)
 
 ## Archivos
 
-- `generador/inicio.py`: la pantalla 1 (modelo A). `generador/solicitudes.py`: la pantalla 2. `generador/servicio.py`: la 3. `generador/fuera.py`: la 4. `generador/flujos.py`: el cuadro de los cuatro servicios (`proyecto/Flujos.dc.html`). `generador/modelos.py`: los prediseños del Inicio; `generador/calor.py` pinta el mapa de calor de ejemplo. `generador/proto.py`: el marco. Usa piezas de `../flujo-pasajero/generador/`.
+- `generador/inicio.py`: la pantalla 1 (modelo A). `generador/solicitudes.py`: la pantalla 2. `generador/servicio.py`: la 3. `generador/fuera.py`: la 4. `generador/paginas.py`: de la 5 a la 8. `generador/flujos.py`: el cuadro de los cuatro servicios (`proyecto/Flujos.dc.html`). `generador/modelos.py`: los prediseños del Inicio; `generador/calor.py` pinta el mapa de calor de ejemplo. `generador/proto.py`: el marco. Usa piezas de `../flujo-pasajero/generador/`.
 - `proyecto/Prototipo.dc.html`: se genera con `python3 -I docs/maquetas/flujo-conductor/generador/proto.py`; no se edita a mano.
 - `capturas/`: una imagen por estado.
 - Los datos (ganancias, viajes, calles) son de ejemplo.
