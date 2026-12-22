@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'design/express_skeleton.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -81,8 +82,7 @@ class MarketplaceChatAttachment extends StatelessWidget {
       future: marketplaceChatSignedUrl(bucket, objectPath),
       builder: (context,snapshot) {
         if (snapshot.connectionState != ConnectionState.done) {
-          return const SizedBox(height:40,child:Center(
-            child:CircularProgressIndicator(strokeWidth:2)));
+          return ExpressSkeleton.box(width:180,height:120);
         }
         if (!snapshot.hasData) return const Text('No se pudo abrir la imagen.');
         final url=snapshot.data!;

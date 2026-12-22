@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'design/express_skeleton.dart';
 import 'offline_status.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -647,7 +648,7 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
     if (loading) {
       return Scaffold(
         appBar: AppBar(title: Text(_purchaseTitle)),
-        body: const Center(child: CircularProgressIndicator()),
+        body: const ExpressSkeleton(ExpressSkeletonKind.cards),
       );
     }
 

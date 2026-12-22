@@ -713,7 +713,8 @@ class _PassengerHistoryViewState extends State<_PassengerHistoryView> {
 
   Widget _body(BuildContext context, DateTime now, bool filtered) {
     if (_loadingFirst) {
-      return const Center(child: CircularProgressIndicator());
+      return const ExpressSkeleton(ExpressSkeletonKind.list,
+          padding: EdgeInsets.fromLTRB(16, 14, 16, passengerBarClearance));
     }
     if (_firstError != null) {
       return _HistoryFullError(onRetry: _start);
@@ -1234,71 +1235,15 @@ class _HistoryLoadingMore extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget bar(double w) => Container(
-          height: 11,
-          width: w,
-          decoration: BoxDecoration(
-            color: _hubBorder(context),
-            borderRadius: BorderRadius.circular(6),
-          ),
-        );
-    Widget skeleton() => Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 44,
-                decoration: BoxDecoration(
-                  color: _hubSoftSurface(context),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    bar(110),
-                    const SizedBox(height: 8),
-                    bar(150),
-                    const SizedBox(height: 8),
-                    bar(66),
-                  ],
-                ),
-              ),
-              bar(52),
-            ],
-          ),
-        );
     return Column(
       children: [
-        Container(
-          margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(
-            color: _hubSurface(context),
-            border: Border.all(color: _hubBorder(context)),
-            borderRadius: BorderRadius.circular(20),
-          ),
-          child: Column(
-            children: [
-              skeleton(),
-              Divider(height: 1, color: _hubBorder(context)),
-              skeleton(),
-            ],
-          ),
-        ),
+        const ExpressSkeleton.inline(ExpressSkeletonKind.list, count: 2),
+        const SizedBox(height: 12),
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 8),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-              const SizedBox(width: 10),
               Flexible(
                 child: Text(
                   'Cargando más…',

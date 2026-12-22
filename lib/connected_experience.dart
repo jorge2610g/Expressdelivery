@@ -1,3 +1,5 @@
+import 'design/express_skeleton.dart';
+import 'design/passenger_palette.dart';
 import 'startup_profile.dart';
 import 'mode_chooser.dart';
 import 'driver_registration_web_portal.dart';
@@ -898,7 +900,13 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
     if (loading) {
       return Theme(
         data: theme,
-        child: const Scaffold(body: Center(child: CircularProgressIndicator())),
+        child: Scaffold(
+          body: SafeArea(
+            child: ExpressSkeleton(mode == 'driver'
+                ? ExpressSkeletonKind.map
+                : ExpressSkeletonKind.home),
+          ),
+        ),
       );
     }
 
@@ -2071,17 +2079,20 @@ class _PassengerLocationRequired extends StatelessWidget {
   }
 }
 
-/// Fondo neutro (color del mapa) mientras se resuelve si va la barra de
-/// servicios; evita el destello del inicio clásico.
+/// Esqueleto del inicio mientras se resuelven la zona y sus servicios; evita el
+/// destello del inicio clásico.
 class _PassengerNeutralLoading extends StatelessWidget {
   const _PassengerNeutralLoading();
 
   @override
   Widget build(BuildContext context) {
-    final dark = _experienceDark(context);
     return ColoredBox(
-      color: dark ? const Color(0xFF1F2430) : const Color(0xFFE8EAED),
-      child: const SizedBox.expand(),
+      color: PassengerPalette.surface(context),
+      child: const SizedBox.expand(
+        child: SafeArea(
+          child: ExpressSkeleton(ExpressSkeletonKind.home),
+        ),
+      ),
     );
   }
 }
@@ -3414,12 +3425,8 @@ class _DriverRequestsInboxState extends State<_DriverRequestsInbox>
                 const SizedBox(height: 16),
                 if (snapshot.connectionState == ConnectionState.waiting &&
                     snapshot.data == null)
-                  const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(30),
-                      child: CircularProgressIndicator(),
-                    ),
-                  )
+                  const ExpressSkeleton.inline(ExpressSkeletonKind.cards,
+                      count: 2)
                 else if (snapshot.hasError)
                   _ErrorView(
                     error: snapshot.error,
@@ -4112,7 +4119,7 @@ class _DriverHomeState extends State<_DriverHome> {
         key: ValueKey('${widget.revision}-$refresh'),
         future: load(),
         builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) return const Center(child: CircularProgressIndicator());
+          if (snapshot.connectionState == ConnectionState.waiting) return const ExpressSkeleton(ExpressSkeletonKind.detail);
           if (snapshot.hasError) return _ErrorView(error: snapshot.error, onRetry: () => setState(() => refresh++));
           final data = snapshot.data!;
           final profile = data.profile;
@@ -4379,7 +4386,7 @@ class _DriverServicesState extends State<_DriverServices> {
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const ExpressSkeleton(ExpressSkeletonKind.cards);
           }
           if (snapshot.hasError) {
             return _ErrorView(error: snapshot.error, onRetry: _reloadServices);
@@ -4687,7 +4694,7 @@ class _DriverEarningsState extends State<_DriverEarnings> {
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const ExpressSkeleton(ExpressSkeletonKind.wallet);
           }
           if (snapshot.hasError) {
             return _ErrorView(
@@ -5049,7 +5056,7 @@ class _SafetyPageState extends State<_SafetyPage> {
           padding: const EdgeInsets.all(18),
           children: [
             Row(children: [const Expanded(child: Text('Contactos de confianza', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900))), IconButton(onPressed: addContact, icon: const Icon(Icons.person_add_alt_1_rounded))]),
-            if (snapshot.connectionState == ConnectionState.waiting) const Center(child: CircularProgressIndicator()),
+            if (snapshot.connectionState == ConnectionState.waiting) const ExpressSkeleton.inline(ExpressSkeletonKind.list, count: 2),
             if (rows.isEmpty && snapshot.connectionState != ConnectionState.waiting) const Text('Todavía no tienes contactos guardados.'),
             ...rows.map((row) => ListTile(leading: const Icon(Icons.contact_phone_outlined), title: Text(row['name'].toString()), subtitle: Text(row['phone'].toString()))),
           ],

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'design/express_skeleton.dart';
 import 'benefits_service.dart';
 import 'design/passenger_palette.dart';
 import 'friendly_app_error.dart';
@@ -352,7 +353,7 @@ class _PassengerBenefitsPageState extends State<PassengerBenefitsPage> {
           ),
         ),
         body: _loading
-            ? const Center(child: CircularProgressIndicator())
+            ? const ExpressSkeleton(ExpressSkeletonKind.cards)
             : _failed
                 ? _error()
                 : RefreshIndicator(onRefresh: _load, child: _content()),

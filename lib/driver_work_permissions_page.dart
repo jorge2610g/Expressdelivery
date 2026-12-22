@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'design/express_skeleton.dart';
 import 'core/runtime_channel.dart';
 import 'core/driver_work_scope.dart';
 import 'core/supabase_client.dart';
@@ -163,7 +164,7 @@ class _DriverWorkPermissionsPageState
             padding: const EdgeInsets.all(16),
             children: [
               if (loading)
-                const Center(child: CircularProgressIndicator())
+                const ExpressSkeleton.inline(ExpressSkeletonKind.list, count: 4)
               else if (error != null)
                 ListTile(
                   title: Text(error!),

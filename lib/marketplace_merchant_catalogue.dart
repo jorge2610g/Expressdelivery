@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'design/express_skeleton.dart';
 import 'friendly_app_error.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
@@ -155,7 +156,7 @@ class _MarketplaceMerchantCataloguePageState
      body:FutureBuilder<Map<String,dynamic>>(future:future,
        builder:(context,snapshot){
          if(snapshot.connectionState!=ConnectionState.done)
-           return const Center(child:CircularProgressIndicator());
+           return const ExpressSkeleton(ExpressSkeletonKind.list);
          if(snapshot.hasError)return Center(child:Text(
            friendlyActionError('No se pudo cargar el restaurante', snapshot.error)));
          final data=snapshot.data??<String,dynamic>{};

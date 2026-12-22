@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'design/express_skeleton.dart';
 import 'benefits_service.dart';
 import 'benefit_audience_label.dart';
 import 'challenge_join_message.dart';
@@ -555,7 +556,7 @@ class _BenefitsPageState extends State<BenefitsPage> {
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState != ConnectionState.done) {
-            return const Center(child: CircularProgressIndicator());
+            return const ExpressSkeleton(ExpressSkeletonKind.cards);
           }
           if (snapshot.hasError) {
             return Center(child: Padding(

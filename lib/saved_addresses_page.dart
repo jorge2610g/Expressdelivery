@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'design/express_skeleton.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'design/passenger_palette.dart';
@@ -499,7 +500,7 @@ class SavedAddressesPageState extends State<SavedAddressesPage> {
         future: _future,
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const ExpressSkeleton(ExpressSkeletonKind.list);
           }
           if (snapshot.hasError) {
             // Un error de carga ya no se ve como una lista vacía.

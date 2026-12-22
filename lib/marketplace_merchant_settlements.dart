@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'design/express_skeleton.dart';
 import 'friendly_app_error.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
@@ -140,7 +141,7 @@ class _MarketplaceMerchantSettlementsPageState
       body:FutureBuilder<List<Map<String,dynamic>>>(future:future,
         builder:(context,snapshot){
           if(snapshot.connectionState!=ConnectionState.done){
-            return const Center(child:CircularProgressIndicator());}
+            return const ExpressSkeleton(ExpressSkeletonKind.cards);}
           if(snapshot.hasError){return Center(child:Text(
             friendlyActionError('No se pudieron cargar los cortes', snapshot.error)));}
           final cuts=snapshot.data??<Map<String,dynamic>>[];

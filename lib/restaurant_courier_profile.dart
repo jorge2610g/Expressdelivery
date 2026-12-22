@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'design/express_skeleton.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'design/express_tokens.dart';
@@ -129,7 +130,7 @@ class _RestaurantCourierProfilePageState
   Widget build(BuildContext context) {
     final p = _p;
     if (p == null) {
-      if (_error == null) return const Center(child: CircularProgressIndicator());
+      if (_error == null) return const ExpressSkeleton(ExpressSkeletonKind.form);
       return Center(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           Text(_error!, textAlign: TextAlign.center),

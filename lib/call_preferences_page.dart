@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'design/express_skeleton.dart';
 import 'call_overlay_sync.dart';
 import 'services/express_service.dart';
 
@@ -78,7 +79,7 @@ class _CallPreferencesPageState extends State<CallPreferencesPage>
     return Scaffold(
       appBar: AppBar(title: const Text('Llamadas')),
       body: loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const ExpressSkeleton(ExpressSkeletonKind.list)
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [

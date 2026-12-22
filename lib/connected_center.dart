@@ -1,3 +1,4 @@
+import 'design/express_skeleton.dart';
 import 'view_request.dart';
 import 'package:flutter/material.dart';
 
@@ -176,7 +177,7 @@ class _ChatsTabState extends State<_ChatsTab> {
             builder: (context, snapshot) {
               if (snapshot.connectionState == ConnectionState.waiting &&
                   !snapshot.hasData) {
-                return const Center(child: CircularProgressIndicator());
+                return const ExpressSkeleton(ExpressSkeletonKind.list);
               }
               if (snapshot.hasError) {
                 return Center(
@@ -372,7 +373,7 @@ class _ServiceChatPageState extends State<ServiceChatPage> {
               },
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const ExpressSkeleton(ExpressSkeletonKind.chat);
                 }
                 final rows = snapshot.data ?? [];
                 if (rows.isEmpty) return const Center(child: Text('Todavía no hay mensajes.'));
@@ -544,7 +545,7 @@ class _RatingsTab extends StatelessWidget {
       open: () => _load().asStream(),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
-          return const Center(child: CircularProgressIndicator());
+          return const ExpressSkeleton(ExpressSkeletonKind.list);
         }
         if (snapshot.hasError) {
           return Center(

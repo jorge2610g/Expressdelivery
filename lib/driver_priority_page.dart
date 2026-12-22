@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'design/express_skeleton.dart';
 import 'core/runtime_channel.dart';
 
 import 'services/express_service.dart';
@@ -150,7 +151,7 @@ class _DriverPriorityPageState extends State<DriverPriorityPage> {
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const ExpressSkeleton(ExpressSkeletonKind.detail);
           }
 
           if (snapshot.hasError) {

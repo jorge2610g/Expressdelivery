@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'design/express_skeleton.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'location_picker.dart';
@@ -346,7 +347,7 @@ class _WhatsAppRidePreviewPageState extends State<WhatsAppRidePreviewPage> {
       future: _access,
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Center(child: CircularProgressIndicator());
+          return const ExpressSkeleton(ExpressSkeletonKind.detail);
         }
         return Align(
           alignment: Alignment.topCenter,

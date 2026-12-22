@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'design/express_skeleton.dart';
 import 'friendly_app_error.dart';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -638,7 +639,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
             children: [
               Positioned.fill(
                 child: loading
-                    ? const _DeliveryHomeSkeleton()
+                    ? const ExpressSkeleton(ExpressSkeletonKind.shops)
                     : _bodyForTab(home),
               ),
               if (isCover && cart.isNotEmpty)
@@ -1813,7 +1814,7 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
-          return const _DeliveryListSkeleton();
+          return const ExpressSkeleton(ExpressSkeletonKind.cards);
         }
         if (snapshot.hasError) {
           return _DeliveryError(
@@ -2468,7 +2469,7 @@ class _DeliveryCategoryPageV2State extends State<_DeliveryCategoryPageV2> {
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
-            return const _DeliveryListSkeleton();
+            return const ExpressSkeleton(ExpressSkeletonKind.shops);
           }
           if (snapshot.hasError) {
             return _DeliveryError(
@@ -2872,7 +2873,7 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
-          return const Scaffold(body: _DeliveryHomeSkeleton());
+          return const Scaffold(body: ExpressSkeleton(ExpressSkeletonKind.shop));
         }
         if (snapshot.hasError) {
           // Un detalle guardado que falló no se reutiliza: Reintentar lo pide de nuevo.
@@ -3542,7 +3543,7 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData) {
-          return const Scaffold(body: _DeliveryHomeSkeleton());
+          return const Scaffold(body: ExpressSkeleton(ExpressSkeletonKind.shop));
         }
         if (snapshot.hasError) {
           return Scaffold(
@@ -6155,7 +6156,7 @@ class _DeliveryOrderTrackingPageState
           builder: (context, snapshot) {
             if (!snapshot.hasData &&
                 snapshot.connectionState == ConnectionState.waiting) {
-              return const _DeliveryListSkeleton();
+              return const ExpressSkeleton(ExpressSkeletonKind.detail);
             }
             if (snapshot.hasError) {
               return _DeliveryError(
@@ -6179,7 +6180,7 @@ class _DeliveryOrderTrackingPageState
             // Pedido QR sin pagar: aún no es un seguimiento, va a la pantalla de pago.
             if (marketOrderNeedsQrPayment(order)) {
               _redirectToQrPayment();
-              return const Center(child: CircularProgressIndicator());
+              return const ExpressSkeleton(ExpressSkeletonKind.qr);
             }
             final items = _dRows(data['items']);
             final status = order['status']?.toString() ?? 'pending';
@@ -6588,16 +6589,7 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
         ? raw.substring(raw.indexOf(',') + 1)
         : raw;
     if (payload.isEmpty) {
-      return Container(
-        width: 210,
-        height: 210,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: _dSurfaceAlt(context),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: const CircularProgressIndicator(),
-      );
+      return ExpressSkeleton.box(width: 210, height: 210);
     }
     try {
       return Container(
@@ -7206,7 +7198,7 @@ class _DeliveryNotificationsPageState
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting &&
               !snapshot.hasData) {
-            return const _DeliveryListSkeleton();
+            return const ExpressSkeleton(ExpressSkeletonKind.list);
           }
           if (snapshot.hasError) {
             return _DeliveryError(error: snapshot.error.toString());
@@ -9807,75 +9799,6 @@ class _FilterChipButton extends StatelessWidget {
       avatar: Icon(icon, size: 16),
       label: Text(label),
       onPressed: onTap,
-    );
-  }
-}
-
-class _DeliveryHomeSkeleton extends StatelessWidget {
-  const _DeliveryHomeSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: const [
-        _Skeleton(height: 70),
-        SizedBox(height: 12),
-        _Skeleton(height: 38, width: 260),
-        SizedBox(height: 8),
-        _Skeleton(height: 50),
-        SizedBox(height: 14),
-        _Skeleton(height: 150),
-        SizedBox(height: 16),
-        Row(
-          children: [
-            Expanded(child: _Skeleton(height: 90)),
-            SizedBox(width: 8),
-            Expanded(child: _Skeleton(height: 90)),
-          ],
-        ),
-        SizedBox(height: 16),
-        _Skeleton(height: 220),
-      ],
-    );
-  }
-}
-
-class _DeliveryListSkeleton extends StatelessWidget {
-  const _DeliveryListSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: const [
-        _Skeleton(height: 110),
-        SizedBox(height: 10),
-        _Skeleton(height: 110),
-        SizedBox(height: 10),
-        _Skeleton(height: 110),
-      ],
-    );
-  }
-}
-
-class _Skeleton extends StatelessWidget {
-  final double height;
-  final double? width;
-
-  const _Skeleton({required this.height, this.width});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: height,
-      width: width,
-      decoration: BoxDecoration(
-        color: _dDark(context)
-            ? const Color(0xFF1D2733)
-            : PassengerPalette.gray,
-        borderRadius: BorderRadius.circular(18),
-      ),
     );
   }
 }

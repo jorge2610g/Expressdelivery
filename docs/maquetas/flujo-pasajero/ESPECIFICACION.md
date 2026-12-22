@@ -945,6 +945,17 @@ Los botones «Simular» no pasan a la app.
 
 **Hecho (2026-12-22):** `lib/passenger_benefits_page.dart`, datos de `passenger_benefits_v1` (migración `20261222233000`, que ya manda el nombre del cupón).
 
+### 4.29 Esqueletos de carga (capturas `34` a `34f`)
+
+**Pedido del propietario (2026-12-22):** donde se carga información no se muestra un círculo que gira, sino formas grises con la forma del contenido que va a llegar. En la app: `ExpressSkeleton` (`lib/design/express_skeleton.dart`); en la maqueta: `generador/esqueletos.py`.
+
+- **Aspecto:** formas `#E5E7EB` con un brillo `#EDEFF3` que pasa cada 1,3 s; tarjetas blancas con borde `#E5E7EB` y radio 18. Con «reducir movimiento» quedan quietas. El lector de pantalla dice «Cargando».
+- **Formas:** inicio, portada (Restaurante y Súper), menú del local, lista (historial, avisos, lugares, contactos), tarjetas (calificaciones, cupones, pedidos), billetera, perfil, conversación, formulario, detalle, código QR y mapa.
+- **Los títulos y la barra inferior se ven desde el primer momento;** el esqueleto ocupa solo el lugar del contenido.
+- **Se quedan con círculo:** los botones ocupados («Enviando…»), los contadores de tiempo, «Buscando conductor», «Esperando el pago» y las fotos o videos a pantalla completa.
+- «Cargando más…» del Historial muestra dos filas de esqueleto, sin círculo.
+- Una pantalla nueva que carga datos debe usar `ExpressSkeleton`; la prueba `express_skeleton_test.dart` falla si vuelve el círculo centrado.
+
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
 - **D1 – Letra.** La maqueta usa Inter en el inicio y el mapa, y Roboto en el resto; la app usa la letra del sistema. ¿Se agrega Inter o todo queda con la del sistema?

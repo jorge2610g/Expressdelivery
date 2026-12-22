@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
+import 'design/express_skeleton.dart';
 import 'whatsapp_verification_gate.dart';
 
 import 'cancellation_fee_confirmation.dart';
@@ -490,7 +491,7 @@ class _ActiveRequestsPageState extends State<ActiveRequestsPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Solicitudes activas')),
       body: !_loaded
-          ? const Center(child: CircularProgressIndicator())
+          ? const ExpressSkeleton(ExpressSkeletonKind.cards)
           : _trips.isEmpty
               ? const Center(child: Text('No tienes viajes activos.'))
               : ListView(
@@ -1023,7 +1024,7 @@ class _ExtraMotoTripsPageState extends State<ExtraMotoTripsPage> {
     return Scaffold(
       appBar: AppBar(title: const Text('Taxista extra')),
       body: !_loaded
-          ? const Center(child: CircularProgressIndicator())
+          ? const ExpressSkeleton(ExpressSkeletonKind.form)
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'design/express_skeleton.dart';
 import 'driver_setup.dart';
 import 'phone_country_location.dart';
 import 'whatsapp_verification_gate.dart';
@@ -295,7 +296,7 @@ class _ExpressDriverRegistrationWebPortalState
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 680),
           child: _loading
-              ? const Center(child: CircularProgressIndicator())
+              ? const ExpressSkeleton(ExpressSkeletonKind.form)
               : ListView(
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 36),
                   children: [

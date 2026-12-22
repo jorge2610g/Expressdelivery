@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'design/express_skeleton.dart';
 import 'friendly_app_error.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:image_picker/image_picker.dart';
@@ -2620,7 +2621,7 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
   @override
   Widget build(BuildContext context) {
     if (loading) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body: ExpressSkeleton(ExpressSkeletonKind.form));
     }
 
     if (_focusedEdit) {
@@ -2959,7 +2960,7 @@ class _DriverVehicleDocumentsPageState
         builder: (context, snapshot) {
           if (!snapshot.hasData &&
               snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const ExpressSkeleton(ExpressSkeletonKind.list);
           }
           if (snapshot.hasError) {
             return Center(

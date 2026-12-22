@@ -1,3 +1,4 @@
+import 'design/express_skeleton.dart';
 import 'design/passenger_palette.dart';
 import 'dart:async';
 import 'friendly_app_error.dart';
@@ -437,7 +438,7 @@ class _MarketplaceCheckoutPageState extends State<MarketplaceCheckoutPage> {
         ),
       ),
       body: loading && quote == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const ExpressSkeleton(ExpressSkeletonKind.form)
           : error != null && quote == null
               ? Center(
                   child: FilledButton.icon(
@@ -1190,7 +1191,7 @@ class _MarketplaceOrderPageState extends State<MarketplaceOrderPage> {
         if (!snapshot.hasData &&
             snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
+            body: ExpressSkeleton(ExpressSkeletonKind.detail),
           );
         }
 
@@ -1403,7 +1404,7 @@ class _MarketplaceOrdersPageState extends State<MarketplaceOrdersPage> {
         builder: (context, snapshot) {
           if (!snapshot.hasData &&
               snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const ExpressSkeleton(ExpressSkeletonKind.cards);
           }
 
           final rows = snapshot.data ?? const <Map<String, dynamic>>[];
@@ -1583,7 +1584,7 @@ class _ExpressPlusPageState extends State<ExpressPlusPage> {
         builder: (context, snapshot) {
           if (!snapshot.hasData &&
               snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return const ExpressSkeleton(ExpressSkeletonKind.cards);
           }
           if (snapshot.hasError) {
             return Center(child: Padding(

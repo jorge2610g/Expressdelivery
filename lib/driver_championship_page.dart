@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'design/express_skeleton.dart';
 import 'friendly_app_error.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
@@ -335,7 +336,7 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
           onPressed:_refresh)]),
     body:FutureBuilder<Map<String,dynamic>>(future:_future,builder:(context,snapshot){
       if(snapshot.connectionState!=ConnectionState.done)
-        return const Center(child:CircularProgressIndicator());
+        return const ExpressSkeleton(ExpressSkeletonKind.detail);
       if(snapshot.hasError)
         return Center(child:Padding(padding:const EdgeInsets.all(20),
           child:Column(mainAxisSize:MainAxisSize.min,children:[

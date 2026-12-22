@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show PostgresChangeEvent, PostgresChangeFilter, PostgresChangeFilterType, RealtimeChannel;
 
+import 'design/express_skeleton.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart' show supabase;
 import 'design/express_tokens.dart';
@@ -620,9 +621,7 @@ class _MarketplaceMerchantPanelPageState
         builder: (context, snapshot) {
           if (!snapshot.hasData &&
               snapshot.connectionState == ConnectionState.waiting) {
-            return const Center(
-              child: CircularProgressIndicator(color: RUi.blue),
-            );
+            return const ExpressSkeleton(ExpressSkeletonKind.list);
           }
           if (snapshot.hasError) {
             return ListView(
@@ -1547,7 +1546,7 @@ class _MarketplaceMerchantOrderPageState
 
         if (!snapshot.hasData &&
             snapshot.connectionState == ConnectionState.waiting) {
-          return framed(const Center(child: CircularProgressIndicator()));
+          return framed(const ExpressSkeleton(ExpressSkeletonKind.detail));
         }
         if (snapshot.hasError) {
           return framed(

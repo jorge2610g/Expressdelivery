@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart';
 
+import 'design/express_skeleton.dart';
 import 'call_overlay_sync.dart';
 import 'driver_floating_offers.dart';
 import 'driver_background_location.dart';
@@ -186,7 +187,7 @@ class _DriverPermissionsPageState extends State<DriverPermissionsPage>
     return Scaffold(
       appBar: AppBar(title: const Text('Permisos y servicios')),
       body: rows == null
-          ? const Center(child: CircularProgressIndicator())
+          ? const ExpressSkeleton(ExpressSkeletonKind.list)
           : ListView(
               padding: const EdgeInsets.all(16),
               children: [
