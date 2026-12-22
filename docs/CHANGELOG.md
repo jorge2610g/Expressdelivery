@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR #1105) **«Buscando viajes» en movimiento.** En el Inicio del conductor, el círculo es un radar que gira, los puntos aparecen uno a uno y una rayita recorre el borde de abajo. Si el teléfono pide reducir el movimiento, queda quieta.
 - (PR #1104) **«Tu repartidor ya está afuera».** En restaurante y súper, el cliente recibe un aviso cuando el repartidor toca «Llegué con el cliente». Migración `20261223180000`, aplicada.
 - (PR #1103) **Un aviso push por cada cambio.** Cada pedido de restaurante o súper manda 5 en vez de hasta 11, el saludo automático del conductor no manda push y quien cancela no recibe su propio aviso. Migraciones `20261223160000`, `20261223170000` y `20261223120000` (sin avisos tras cerrar sesión), aplicadas.
 - (PR #1102) **Las tarjetas del pasajero crecen con su información** en el viaje, el envío, la búsqueda, el precio y el pedido de restaurante o súper; solo se deslizan si no caben en la pantalla. Al subirlas o bajarlas, el mapa vuelve a encuadrar al conductor, el destino y la ruta en lo que queda libre.
