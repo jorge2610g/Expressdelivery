@@ -1,8 +1,6 @@
 import 'dart:io';
 
 import 'package:expressdelivery/driver_request_passenger.dart';
-import 'package:expressdelivery/document_review_service.dart';
-import 'package:expressdelivery/passenger_identity.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -50,33 +48,6 @@ void main() {
     expect(edge, contains('EdgeRuntime?.waitUntil'));
   });
 
-  test('estado de identidad desde la base', () {
-    final off = PassengerIdentityState.fromJson({'enabled': false});
-    expect(off.enabled, isFalse);
-    expect(off.needsIdentity, isFalse);
-    final first = PassengerIdentityState.fromJson({
-      'enabled': true,
-      'needs_identity': true,
-      'needs_selfie': false,
-      'verified': false,
-    });
-    expect(first.needsIdentity, isTrue);
-    final later = PassengerIdentityState.fromJson({
-      'enabled': true,
-      'needs_identity': false,
-      'needs_selfie': true,
-      'verified': true,
-    });
-    expect(later.needsSelfie, isTrue);
-    expect(later.verified, isTrue);
-  });
-
-  test('los textos de aceptación son los del conductor más la explicación', () {
-    expect(documentReviewConsentText, 'Leemos tu documento para verificar tu identidad.');
-    expect(passengerIdentityExplainText, contains('cifrados'));
-    expect(passengerIdentityTermsText, contains('términos y condiciones'));
-  });
-
   test('la oferta marca al pasajero verificado y oculta la foto si no lo está', () {
     final verified = DriverRequestPassenger.fromRide({
       'passenger_first_name': 'Ana',
@@ -93,4 +64,35 @@ void main() {
     expect(plain.verified, isFalse);
     expect(plain.profilePhotoPath, isNull);
   });
+
+  // Recorrido con carnet de las versiones instaladas: sigue en el servidor.
+  test(
+    'el candado del servidor y los 3 intentos están en la migración nueva',
+    () {
+      final sql = File(
+        'supabase/migrations/20261207230000_passenger_identity_blocking.sql',
+      ).readAsStringSync();
+      expect(sql, contains("v_max constant integer := 3"));
+      expect(sql, contains("interval '24 hours'"));
+      expect(sql, contains("hint = 'passenger_identity_required'"));
+      expect(sql, contains('create trigger a2_passenger_identity_guard'));
+      expect(sql, contains('coalesce(new.merchant_courier, false)'));
+      final noReview = File(
+        'supabase/migrations/20261207240000_passenger_identity_no_manual_review.sql',
+      ).readAsStringSync();
+      expect(noReview, contains("new.status := 'retry'"));
+      expect(
+        noReview,
+        contains('create trigger a0_passenger_identity_no_manual_review'),
+      );
+      expect(
+        sql,
+        contains('passenger_identity_enabled_for_v1(new.passenger_id)'),
+      );
+      expect(
+        RegExp(r'add column.*enabled', caseSensitive: false).hasMatch(sql),
+        isFalse,
+      );
+    },
+  );
 }

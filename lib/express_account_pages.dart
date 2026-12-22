@@ -12,6 +12,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'phone_country_location.dart';
 import 'edit_profile_dialog.dart';
+import 'passenger_photo.dart';
 import 'passenger_support_pages.dart';
 import 'edit_profile_flow.dart';
 import 'profile_phone_save.dart';
@@ -3047,6 +3048,9 @@ class _ProfileBundle {
   final Map<String, dynamic> manualKyc;
   final bool championshipAvailable;
 
+  /// Solo pasajero: si puede cambiar su foto y si hay una en revisión.
+  final PassengerPhotoState? photo;
+
   const _ProfileBundle({
     required this.user,
     required this.driverProfile,
@@ -3054,6 +3058,7 @@ class _ProfileBundle {
     this.settings = const <String, dynamic>{},
     this.manualKyc = const <String, dynamic>{},
     this.championshipAvailable = false,
+    this.photo,
   });
 }
 
@@ -3229,6 +3234,12 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
     final championshipFuture = widget.driver
         ? hasActiveDriverChampionship()
         : Future<bool>.value(false);
+    final photoFuture = widget.driver
+        ? Future<PassengerPhotoState?>.value()
+        : PassengerPhotoService(Supabase.instance.client)
+            .fetchState()
+            .then<PassengerPhotoState?>((state) => state)
+            .catchError((Object _) => null);
     Map<String, dynamic>? driverProfile;
     try {
       // El perfil de conductor es una capacidad opcional de la misma cuenta.
@@ -3253,7 +3264,20 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
       settings: await settingsFuture,
       manualKyc:manualKyc,
       championshipAvailable: await championshipFuture,
+      photo: await photoFuture,
     );
+  }
+
+  /// Foto del pasajero: cámara, comprobación y, si no se parece a la anterior,
+  /// revisión.
+  Future<void> _changePassengerPhoto() async {
+    final done =
+        await showPassengerPhotoFlow(context, PassengerPhotoKind.profile);
+    if (done != true || !mounted) return;
+    try {
+      await widget.service.myUser(forceRefresh: true);
+    } catch (_) {}
+    _refreshProfile();
   }
 
   Future<void> _edit(Map<String, dynamic>? user) async {
@@ -3411,6 +3435,10 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
               service: widget.service,
               displayName: displayName,
               email: email,
+              photoPath: user?['profile_photo_path']?.toString(),
+              onChangePhoto: data.photo?.enabled == true
+                  ? _changePassengerPhoto
+                  : null,
               avatarPath: data.driverProfile?['profile_photo_path']?.toString(),
               avatarUrl: user?['avatar_url']?.toString(),
               completedTrips: completed,

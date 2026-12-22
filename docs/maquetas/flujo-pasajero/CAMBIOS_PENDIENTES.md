@@ -6,7 +6,7 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 
 | N.º | Fecha | Qué cambia | Maqueta | App | Servidor |
 |---|---|---|---|---|---|
-| 1 | 2026-12-22 | Botones flotantes del mapa (tiempo de llegada y demanda) más grandes | ✅ | ✅ | No aplica |
+| 1 | 2026-12-22 | Llegada y demanda sobre el mapa: sin fondo y en una sola línea | ✅ | ✅ | No aplica |
 | 2 | 2026-12-22 | Los cupones son solo para precio fijo; el precio ofertado nunca lleva cupón | ✅ | ✅ | ✅ `20261222220000` |
 | 3 | 2026-12-22 | Activar precio fijo en Iquique, solo en Pruebas | ✅ | No aplica | ✅ misma migración |
 | 4 | 2026-12-22 | Puntos fijos de recogida en las calles (esquinas y mitad de cuadra) | ✅ (paso 5) | ✅ | ⬜ comprobación del origen |
@@ -14,13 +14,13 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 | 6 | 2026-12-22 | El cupón de primer viaje se pone solo, en el precio fijo | ✅ (4d) | ✅ | ✅ misma migración |
 | 7 | 2026-12-22 | La billetera respeta el cupón: si no queda nada por pagar, no se ofrece | ✅ (4d y 4e) | ✅ | Probado: no hizo falta cambiarlo |
 | 8 | 2026-12-22 | Fondo de «Tu próximo viaje es gratis» que se cambia desde el panel; ahora, navideño | ✅ (paso 1) | ✅ | ✅ `20261222230000` y panel |
-| 9 | 2026-12-22 | Selfie en el primer viaje: queda como foto de perfil, sin carnet; cada día se compara con ella | ✅ | ⬜ | ⬜ |
+| 9 | 2026-12-22 | Selfie en el primer viaje: queda como foto de perfil, sin carnet; cada día se compara con ella | ✅ (27g a 27s) | ✅ | ✅ `20261223000000` y `20261223010000` |
 | 10 | 2026-12-22 | Rediseño de «Cupones y beneficios» | ✅ | ✅ | ✅ `20261222233000` |
 
-## 1. Botones flotantes del mapa más grandes
+## 1. Llegada y demanda sobre el mapa
 
 - **Hoy:** en `lib/passenger_route_card.dart`, `_RouteStatsPill` y `_DemandMeter` se ven muy pequeños.
-- **Queda:** los dos de 52 px de alto. El de la ruta va en dos líneas: «9 min · 3.4 km» (16 px) y «Llegada 6:07 pm» (13 px). Medidas en `ESPECIFICACION.md` 4.4. Capturas `04-ruta-abierta` y `04b-ruta-cerrada`.
+- **Queda:** **sin fondo**, directo sobre el mapa, y todo en **una sola línea**: «9 min · 3.4 km · Llegada 6:07 pm» (13 px) y el medidor de demanda. Primero se publicaron con fondo blanco de 52 px y en dos líneas, y el propietario los vio enormes. Medidas en `ESPECIFICACION.md` 4.4. Capturas `04-ruta-abierta` y `04b-ruta-cerrada`.
 - Revisar en 320 px de ancho y con letra grande.
 
 ## 2. Cupones solo con precio fijo
@@ -105,7 +105,7 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 - **Queda:**
   1. **Sin foto de perfil** (`27o-primer-viaje-selfie`): al confirmar el punto de recogida se pide la selfie, solo con la cámara. Se comprueba que hay una cara y que es una persona real. Si pasa, se guarda como foto de perfil y como referencia, y se busca conductor sin más pasos.
   2. **Con foto, una vez al día** (`27p-selfie-del-dia`): la selfie se compara con la foto de perfil. La foto no cambia y la selfie se borra, como hoy.
-  3. **No es la misma persona** (`27q-selfie-no-coincide`): el viaje no se pide. «Tomar otra foto» o «Cerrar».
+  3. **No es la misma persona** (`27q-selfie-no-coincide`): «Tomar otra foto» o «Cerrar». Al tercer intento sigue (ver «Decidido», abajo).
   4. **Cambiar la foto:** desde el Perfil (`ESPECIFICACION.md` 4.21, punto 10). La foto nueva pasa a ser la referencia.
 - **Si Luxand no responde (propuesta):** no se corta el viaje. En el primero se ofrece «Pedir mi viaje sin foto» y se vuelve a pedir en el siguiente (`27r-primer-viaje-sin-servicio`); la selfie del día se deja pasar, como hoy. Nunca se guarda una foto sin comprobar.
 - **Servidor (migración nueva):**
@@ -116,7 +116,14 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
   - Cerrar el atajo de `passenger_set_profile_photo` (4.21, punto 10).
 - **Costo:** primera foto, 1 llamada a Luxand; selfie del día, 2. En los últimos 30 días hubo 180 «pasajero por día» con viaje, entre los dos entornos: unas 360 llamadas al mes si se activara para todos. El tope es 900, compartido con conductores.
 - **Probar antes de activar:** dibujos, foto de una pantalla, foto impresa y otra persona. Todavía no hay ningún rechazo registrado que demuestre que funciona.
-- ❓ **Decisión:** al cambiar la foto desde el Perfil, ¿se compara con la anterior? Antes se decidió no comparar. Ahora la foto es la llave de la selfie del día: sin comparar, quien tenga el teléfono de otra persona puede poner su propia cara y pasar todas las siguientes. Recomendación: comparar, y si no coincide, pasar a revisión.
+- **Decidido (propietario, 2026-12-22):** las fotos del pasajero **nunca quedan pendientes ni las revisa una persona**; eso es solo para los conductores. Al cambiar la foto desde el Perfil se compara con la anterior; si no coincide (`27s-foto-no-coincide`), se le dice y toma otra. Al **tercer intento** no se bloquea a nadie: si es una persona real, esa foto pasa a ser la de perfil («Esta es ahora tu foto de perfil.») y la referencia de las siguientes; si es un dibujo o no se ve una cara, nunca se guarda, pero el viaje se puede pedir igual («Sigue con tu viaje. Te pedimos la foto la próxima vez.»). Vale para el Perfil, el primer viaje y la selfie del día. Cada caso queda anotado en `passenger_identity_checks.decision` (`replaced` y `passed`).
+- **Cómo quedó hecho:**
+  - App: `lib/passenger_photo.dart` (recorrido completo y retrato del Perfil). Se quitó el recorrido con carnet de la app; en el servidor sigue para las versiones instaladas.
+  - Servidor: función `passenger-photo-check` y migraciones `20261223000000_foto_pasajero_primer_viaje` y `20261223010000_foto_pasajero_sin_revision` (quita la revisión y el límite diario, y agrega la regla de los 3 intentos). Cada intento gasta 2 llamadas del tope mensual de Luxand, que se comparte con los conductores.
+  - Para saber si hay una cara se usa la comparación de Luxand (con la referencia o, la primera vez, con la misma foto) en vez del detector propio. Por eso la primera foto cuesta 2 llamadas y no 1.
+  - «Pedir mi viaje sin foto» vale 30 minutos y nunca después de un rechazo.
+  - El botón de cámara del Perfil solo sale donde la verificación está encendida (hoy, Producción de Iquique).
+- ⬜ **Falta probar con un teléfono:** persona real, dibujo, foto de una pantalla, foto impresa y otra persona.
 
 ## 10. Rediseño de «Cupones y beneficios»
 

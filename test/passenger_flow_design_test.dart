@@ -83,14 +83,14 @@ void main() {
     await close(t);
   });
 
-  testWidgets('botones del mapa: 52 px, también angosto y con letra grande',
+  testWidgets('llegada y demanda: una línea, también angosto y con letra grande',
       (t) async {
     for (final (width, scale) in [(390.0, 1.0), (320.0, 1.0), (320.0, 1.6)]) {
       await show(t, PassengerFlowPreview.routeCard(),
           width: width, scale: scale);
-      expect(find.text('9 min · 3.4 km'), findsOneWidget);
+      expect(find.textContaining('9 min · 3.4 km · Llegada '), findsOneWidget);
       for (final key in ['route-stats-pill', 'passenger-demand-meter']) {
-        expect(t.getSize(find.byKey(ValueKey(key))).height, 52);
+        expect(t.getSize(find.byKey(ValueKey(key))).height, 32);
       }
       final error = t.takeException();
       expect(error, isNull, reason: error is FlutterError ? error.toStringDeep() : null);

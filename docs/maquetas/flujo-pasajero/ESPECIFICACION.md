@@ -221,12 +221,12 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
   - origen (12 px, gris) y destino (15 px, peso 700), cada uno en una línea con «…»;
   - lupa a la derecha;
   - al tocar, abre 3 con el foco en el origen.
-- Sobre la tarjeta, dos botones flotantes de **52 px de alto** y radio 26, blancos con sombra, uno a cada lado (agrandados por el propietario el 2026-12-22):
-  1. Ruta: ícono `route` azul de 24 px y dos líneas: «9 min · 3.4 km» (16 px, peso 900) y «Llegada 6:07 pm» (13 px, peso 700, `#4B5563`); datos reales. **La hora de llegada solo va aquí**, en ningún otro lugar.
-  2. **Medidor de demanda**, blanco con sombra:
-     - a la izquierda, a 26 px, el ícono del vehículo del servicio elegido (`two_wheeler`, `directions_car` o `local_taxi`);
-     - en el centro, una barra de 66 × 8 px con relleno y un botón redondo de 30 px con «$⚡», del color del nivel;
-     - a la derecha, el ícono `emoji_people` de 26 px.
+- Sobre la tarjeta, la llegada a la izquierda y la demanda a la derecha, **sin fondo**, directo sobre el mapa, de 32 px de alto (propietario, 2026-12-22). Letra e íconos llevan un contorno claro (`text-shadow` blanco; del color de la superficie en modo oscuro) para leerse sobre las calles:
+  1. Ruta: ícono `route` azul de 18 px y **una sola línea**, «9 min · 3.4 km · Llegada 6:07 pm» (13 px, peso 800); datos reales. Nunca en dos líneas: si no entra, se achica. **La hora de llegada solo va aquí**, en ningún otro lugar.
+  2. **Medidor de demanda**, sin fondo:
+     - a la izquierda, a 19 px, el ícono del vehículo del servicio elegido (`two_wheeler`, `directions_car` o `local_taxi`);
+     - en el centro, una barra gris `#4B5563` de 50 × 6 px, borde blanco, con relleno y un botón redondo de 22 px con «$⚡», del color del nivel;
+     - a la derecha, el ícono `emoji_people` de 19 px.
      - Al tocar, abre la hoja de demanda (4.4.6).
      - Solo se muestra con `dynamic_pricing_enabled`, igual que hoy.
 
@@ -758,7 +758,7 @@ Fuente en la maqueta: `generador/perfil.py`. En la app: `lib/edit_profile_dialog
 7. **Sin código**: el primer teléfono de la cuenta y las zonas con la verificación apagada se guardan directo.
 8. **Errores del código** (`27d-codigo-incorrecto`): incorrecto y vencido están en la maqueta; demasiados intentos, espera, límite diario y fallo de envío usan los textos de `whatsAppVerificationErrorText`.
 9. **Chip del Perfil** (`27e-sin-verificar`): «WhatsApp verificado» o «WhatsApp sin verificar · toca para verificar», que abre «Verifica tu WhatsApp».
-10. **CAMBIA – Foto del pasajero con verificación de persona real** (propietario, 2026-12-21). El retrato lleva el botón de cámara, como el del conductor (`13-perfil`). Solo se toma con la cámara, sin galería. **No se compara con ninguna otra foto ni con el carnet**: solo se comprueba que sea una persona real. Si lo es, se carga sola como foto de perfil, sin revisión del administrador; si no, se rechaza y la foto anterior no cambia. Recorrido:
+10. **CAMBIA – Foto del pasajero con verificación de persona real** (propietario, 2026-12-21). El retrato lleva el botón de cámara, como el del conductor (`13-perfil`). Solo se toma con la cámara, sin galería. Se comprueba que sea una persona real y, **desde el 2026-12-22, se compara con la foto anterior** (nunca con el carnet). Si pasa, se carga sola; si no es una persona real, se rechaza; si es otra cara, «Tu foto no coincide» (`27s-foto-no-coincide`) y toma otra. Al **tercer intento** no se bloquea a nadie: si es una persona real, esa foto pasa a ser la de perfil («Esta es ahora tu foto de perfil.») y la referencia de las siguientes; si es un dibujo o no se ve una cara, nunca se guarda, pero el viaje se puede pedir igual («Sigue con tu viaje. Te pedimos la foto la próxima vez.»). Nada queda pendiente de revisión. Mientras tanto la foto anterior no cambia. Recorrido:
     1. **Preparación** (`27g-foto-preparar`), **cámara con óvalo** (`27h-foto-camara`) y **revisión** (`27k-foto-revisar`): es la cámara guiada que ya existe, `showDriverGuidedCapture` con `DriverCaptureKind.face` y `allowGallery: false` (`lib/driver_guided_capture.dart`), con título «Foto de perfil». Solo cambian los colores a la paleta única.
     2. **Comprobando** (`27l-foto-comprobando`, nueva): «Comprobando tu foto…». Aquí sí se espera el resultado (la verificación de identidad de hoy no espera).
     3. **Aceptada** (`27i-foto-puesta`): vuelve al Perfil con la foto y «Foto actualizada.»
@@ -768,12 +768,12 @@ Fuente en la maqueta: `generador/perfil.py`. En la app: `lib/edit_profile_dialog
     6. **La misma foto en el primer viaje y en la selfie del día** (propietario, 2026-12-22; capturas `27o` a `27r`): detalle en `CAMBIOS_PENDIENTES.md`, punto 9.
 
     Cómo implementarlo en el servidor:
-    - **Dos comprobaciones, en este orden**: (a) que haya una cara, con el detector propio y gratuito (`face_detector.mjs`); (b) que sea una persona real, con Luxand `/photo/liveness/v2`, como en `passenger-identity-run`, pero sin `/photo/similarity`. La (b) sola no basta: hasta el 2026-12-21 aprobó todas las fotos comprobadas, incluidas 7 en las que la comparación no encontró cara en alguna de las dos fotos.
+    - **Dos comprobaciones, en este orden**: (a) que haya una cara, con el detector propio y gratuito (`face_detector.mjs`); (b) que sea una persona real, con Luxand `/photo/liveness/v2`, como en `passenger-identity-run`, pero sin `/photo/similarity`. **Hecho distinto:** las dos cosas las dice Luxand (la comparación avisa si no hay una cara). La (b) sola no basta: hasta el 2026-12-21 aprobó todas las fotos comprobadas, incluidas 7 en las que la comparación no encontró cara en alguna de las dos fotos.
     - **Probar antes de encender**: dibujos, muñecos, foto de una pantalla, foto impresa y varias personas reales, y ajustar el mínimo (hoy 0.60). No hay ningún caso rechazado en los datos, así que **no está demostrado que rechace dibujos**.
     - **Cerrar el atajo**: hoy la app puede subir a `passenger-profile` y llamar a `passenger_set_profile_photo` directamente, sin comprobar nada. La foto debe subirse a un lugar temporal y solo el servidor, tras aprobarla, copiarla y guardar `users.profile_photo_path`. Hace falta una migración nueva para quitar ese permiso a la app; revisar también la «Foto de perfil de hoy» (`lib/passenger_verification_page.dart`), que usa la misma función.
-    - **Costo**: una llamada a Luxand por foto con cara. Hay un tope mensual de 900 llamadas compartido con conductores y pasajeros, y 6 selfies diarias por pasajero; usar un límite diario igual y contar estas llamadas en el tope.
+    - **Costo**: una llamada a Luxand por foto con cara. Hay un tope mensual de 900 llamadas compartido con conductores y pasajeros, sin límite diario por pasajero (propietario, 2026-12-22); estas llamadas cuentan en el tope.
     - **Falta en la app**: el Perfil hoy lee `avatar_url`; debe mostrar `profile_photo_path` con enlace firmado y dejar `avatar_url` como reserva. El conductor hoy solo ve la foto si `passenger_verified` es verdadero (`lib/driver_request_passenger.dart`), y el viaje en curso lee `avatar_url`; revisar si la verá siempre (`driver_can_view_passenger_profile_photo`).
-    - **Límite conocido y aceptado por el propietario**: al no comparar, alguien podría poner la cara de otra persona real que se preste a la foto. El riesgo es bajo.
+    - **Límite conocido**: la primera foto no se compara con nada; quien se la toma primero queda como dueño de la cara.
     - Las caras de la maqueta son dibujos de ejemplo; el botón «Simular» no pasa a la app.
 
 ### 4.22 Conducir con Express (capturas `28` y `28a`)
@@ -933,6 +933,8 @@ Fuente en la maqueta: `generador/beneficios.py`. En la app reemplaza a `lib/bene
 
 Los botones «Simular» no pasan a la app.
 
+**Hecho (2026-12-22):** `lib/passenger_benefits_page.dart`, datos de `passenger_benefits_v1` (migración `20261222233000`, que ya manda el nombre del cupón).
+
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
 - **D1 – Letra.** La maqueta usa Inter en el inicio y el mapa, y Roboto en el resto; la app usa la letra del sistema. ¿Se agrega Inter o todo queda con la del sistema?
@@ -952,7 +954,7 @@ Los botones «Simular» no pasan a la app.
 
 - **D15 – Avisos, soporte y calificaciones.** (a) Resuelto: Avisos es solo para lo que envía Express; las notificaciones de viajes y pedidos no se guardan ahí. (b) ¿El pasajero ve su nota en el Perfil (sugerido)? (c) ¿El chat abierto desde un viaje le dice a soporte de qué viaje se trata (sugerido)? Hoy no lo dice. (d) ¿Se avisa cuando soporte responde, con un contador? (e) ¿Poder eliminar o cambiar un contacto de confianza? Hoy solo se agregan.
 - **D16 – Lugares guardados.** ¿Se agregan «Cambiar nombre» y «Cambiar ubicación» (sugerido)?
-- **D17 – Editar perfil.** Resuelto (propietario, 2026-12-21): errores dentro de la ventana, «Perfil actualizado», guardar el nombre aunque se cierre la verificación, y foto del pasajero solo con la cámara y con verificación de persona real, sin comparar (4.21).
+- **D17 – Editar perfil.** Resuelto (propietario, 2026-12-21): errores dentro de la ventana, «Perfil actualizado», guardar el nombre aunque se cierre la verificación, y foto del pasajero solo con la cámara y con verificación de persona real. Desde el 2026-12-22 se compara con la anterior (4.21).
 - **D18 – Métodos de pago.** Resuelto (propietario, 2026-12-21): saldo en Billetera Express, botón «Reintentar» y sin la etiqueta «Preferido / Seleccionar» (4.15).
 - **D19 – Cuenta.** (a) ¿Preguntar antes de cerrar sesión (sugerido)? (b) Iquique: ¿activar un servicio para conductores o cerrar el registro ahí hasta que lo haya (hoy se quedan trabados en el paso 1)?
 - **D20 – Navidad y arranque.** (a) Animación de arranque: resuelto, «Logo que se dibuja». (b) Ícono: resuelto, C. (c) ¿Desde y hasta qué fecha se ven los dibujos navideños?

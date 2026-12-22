@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'passenger_identity.dart';
+import 'passenger_photo.dart';
 import 'passenger_verification.dart';
 import 'whatsapp_verification_gate.dart';
 
@@ -186,10 +186,10 @@ Future<bool> ensurePassengerVerified(BuildContext context) async {
   if (!await ensureWhatsAppForAction(context)) return false;
   if (!context.mounted) return false;
 
-  // Verificación de identidad con carnet y selfie (interruptor del panel). Si está encendida reemplaza a la
-  // anterior y nunca bloquea el viaje; apagada, sigue todo como siempre.
-  final identity = await ensurePassengerIdentity(context);
-  if (identity != null) return context.mounted && identity;
+  // Selfie del primer viaje y selfie del día (interruptor del panel). Encendida, reemplaza a la anterior;
+  // apagada, sigue todo como siempre.
+  final photo = await ensurePassengerPhoto(context);
+  if (photo != null) return context.mounted && photo;
   if (!context.mounted) return false;
 
   final service = PassengerVerificationService(client);
