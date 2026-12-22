@@ -209,7 +209,7 @@ En la app hoy: el buscador de `location_picker.dart` y `_HomeDestinationSearch`.
   - si se vino desde un viaje en curso, vuelve a ese viaje;
   - si se vino desde 5 y se cambia el origen, vuelve a 5; si se cambia el destino, va a 4, porque cambia el precio.
 
-### 4.4 Tu ruta y pedir (capturas `04-…` a `04j-…`)
+### 4.4 Tu ruta y pedir (capturas `04-…` a `04m-…`)
 
 En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottomPanel`. Precio y oferta: alrededor de las líneas 20094 a 20510. Cupón: `_couponBanner` y `_CouponSheet`. Pago: `_choosePayment`. Demanda: `_DemandMeter`, `_DemandBar` y `_DemandLevelInfo`.
 
@@ -272,6 +272,11 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
    - **Fila de pago y cuándo**:
      - a la izquierda, el ícono `payments` verde `#16A34A`, el método («Efectivo») en 15 px peso 800 y una flecha ›; abre la hoja de pago (4.4.4);
      - a la derecha, el reloj y «Ahora» o «21/12/2026 · 19:30»; abre la hoja de cuándo (4.4.5).
+   - **«Usar mi billetera · $ N»** (`_MixedWalletToggle`), solo con efectivo o QR del conductor: caja `#E6EEFC` de radio 14, ícono `account_balance_wallet` azul, título de 14 px peso 800, detalle de 12 px e interruptor azul (capturas `04-ruta-abierta` y `04k-billetera-prendida`).
+     - N es lo menor entre el saldo y **lo que falta por pagar después del cupón**.
+     - Apagada: «Paga una parte con tu saldo y el resto al conductor.» Prendida: «Pagas $ N con tu billetera y $ N al conductor.»
+     - Sin saldo o con total $ 0, no se muestra (captura `04m-viaje-gratis`).
+   - **Cupón de primer viaje:** se pone solo y deja elegido «Precio fijo» (captura `04l-primer-viaje`).
 6. **Con la tarjeta cerrada**: solo se ve la fila elegida (oferta o precio fijo) y el botón. No se ven el carrusel, los cupones ni la fila de pago.
 7. **Botón principal**: azul, 52 px de alto, radio 26, 16 px, peso 900.
    - Oferta: **«Confirmar · ofreces $ 2.500»**.
@@ -359,7 +364,7 @@ En la app hoy: `PickupConfirmationPage` (`lib/location_picker.dart`).
 - **Las calles salen de Mapbox**, el único proveedor de mapas de la app. No usar OpenStreetMap, Overpass, Nominatim ni OSRM: están apagados por orden del propietario y no se encienden para esto. `StreetCorners.around` consulta Overpass, así que esa parte se reemplaza; el cálculo de cruces sirve de base.
 - Los puntos son los cruces y la mitad de cada tramo entre cruces. Antes de programar hay que confirmar en los términos de Mapbox si se pueden guardar en nuestra base de datos o si se calculan en el momento con su mapa.
 - Quedan fuera los pasajes peatonales y las autopistas. En cuadras muy cortas, de menos de unos 60 m, no hace falta el punto del medio.
-- Si no hay puntos cerca (zona sin calles registradas), queda pendiente qué hacer (D11).
+- Si no hay calles cerca, la persona pone el punto a mano (propietario, 2026-12-22).
 - El servidor debe comprobar que el origen del viaje sea un punto válido, no solo la app.
 
 ### 4.6 Buscando conductor (captura `06-buscando`)
@@ -923,7 +928,7 @@ Sin el cambio del conductor libre, consultar más seguido no sirve: la posición
 - **D8 – Perfil.** Qué se queda, qué se quita y qué cambia del inventario de 4.13 (los colores ya pasaron a la paleta única).
 - **D9 – Historial único.** ¿Hace falta algún filtro por estado (solo cancelados)?
 - **D10 – Billetera.** Qué se queda, qué se quita y qué cambia del inventario de 4.15.
-- **D11 – Puntos de recogida.** Si no hay puntos registrados cerca, ¿se deja el punto libre o no se permite pedir? ¿El panel podrá agregar, mover o quitar puntos (terminal, hospital, mall)? ¿El destino también usa puntos fijos? Al ser un cambio grande, ¿lleva interruptor por zona?
+- **D11 – Puntos de recogida.** Resuelto (2026-12-22): si no hay calles cerca, el punto se pone a mano. Pendiente: ¿El panel podrá agregar, mover o quitar puntos (terminal, hospital, mall)? ¿El destino también usa puntos fijos? Al ser un cambio grande, ¿lleva interruptor por zona?
 - **D12 – Precio y punto de partida.** El precio se ve antes de elegir el punto exacto, que puede moverse hasta 200 m. ¿Se mantiene el precio mostrado (sugerido) o se recalcula?
 - **D13 – Envíos.** (a) En la app hay que elegir el vehículo; la maqueta entra con Moto ya elegida. (b) ¿Llenar solo el remitente con el nombre y teléfono de la cuenta? (c) ¿Pedir un código al destinatario para confirmar la entrega? Hoy los envíos no tienen PIN. (d) ¿Qué métodos de pago admite un envío y puede pagar el destinatario?
 - **D14 – Pedidos.** (a) Hoy el cliente no puede cancelar un pedido desde el seguimiento: ¿se permite hasta que el local lo acepte (sugerido)? (b) Al agregar de otro local el carrito se vacía sin avisar: ¿se pregunta antes (sugerido)? (c) Un cupón que no sirve no muestra ningún aviso: ¿se agrega (sugerido)? (d) La compra mínima solo se muestra: ¿debe impedir pagar?
