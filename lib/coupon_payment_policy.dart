@@ -24,3 +24,21 @@ List<Map<String, dynamic>> markCouponsForPayment(
 }
 
 const String couponCashOnlyNote = 'Este cupón es solo para efectivo';
+
+/// Pago al recargar los servicios (al entrar o al confirmar la recogida): el
+/// preferido del perfil, salvo que sea la billetera y el pasajero ya eligió su
+/// precio o un cupón, que no la admiten. Sin esto volvía sola a billetera y a
+/// precio fijo, y el servidor rechazaba el viaje por saldo.
+String passengerPaymentOnReload({
+  required String? preferred,
+  required String current,
+  required List<String> allowed,
+  required bool walletAllowed,
+}) {
+  if (preferred != null &&
+      allowed.contains(preferred) &&
+      (walletAllowed || preferred != 'wallet')) {
+    return preferred;
+  }
+  return allowed.contains(current) ? current : allowed.first;
+}
