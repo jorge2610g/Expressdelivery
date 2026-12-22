@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:expressdelivery/driver_document_cards.dart';
+import 'package:expressdelivery/driver_documents_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -47,7 +48,7 @@ void main() {
   testWidgets('la lista muestra una tarjeta con el nombre de cada documento de la zona',
       (tester) async {
     final opened = <String>[];
-    await tester.pumpWidget(_wrap(DriverZoneDocumentCards(
+    await tester.pumpWidget(_wrap(DriverZoneDocumentRows(
       requirements: [
         _req('a', 'Licencia de conducir', 'Licencia vigente.'),
         _req('b', 'SOA (seguro obligatorio)', 'Seguro vigente del vehículo.'),
@@ -62,11 +63,8 @@ void main() {
     expect(find.text('Licencia de conducir'), findsOneWidget);
     expect(find.text('SOA (seguro obligatorio)'), findsOneWidget);
     expect(find.text('Certificado de antecedentes'), findsOneWidget);
-    expect(find.text('Falta enviar'), findsOneWidget);
     expect(find.text('En revisión'), findsOneWidget);
-    expect(find.text('Rechazado'), findsOneWidget);
     expect(find.text('Subir'), findsOneWidget);
-    expect(find.text('Ver'), findsOneWidget);
     expect(find.text('Subir de nuevo'), findsOneWidget);
     expect(find.textContaining('adicionales'), findsNothing);
     await tester.tap(find.text('Subir'));
@@ -75,7 +73,7 @@ void main() {
 
   testWidgets('una zona que solo pide licencia no muestra SOA ni antecedentes',
       (tester) async {
-    await tester.pumpWidget(_wrap(DriverZoneDocumentCards(
+    await tester.pumpWidget(_wrap(DriverZoneDocumentRows(
       requirements: [_req('a', 'Licencia de conducir', 'Licencia vigente.')],
       documentsByRequirement: {
         'a': {'status': 'verified'},
@@ -184,14 +182,12 @@ void main() {
     });
   });
 
-  test('acción y estado de cada tarjeta', () {
-    expect(driverDocActionLabel(driverRequirementState(null)), 'Subir');
-    expect(
-        driverDocActionLabel(driverRequirementState({'status': 'pending'})),
-        'Ver');
-    expect(
-        driverDocActionLabel(driverRequirementState({'status': 'rejected'})),
-        'Subir de nuevo');
+  test('estado de cada documento', () {
+    expect(driverDocStateLabel(driverRequirementState(null)), 'Falta enviar');
+    expect(driverDocStateLabel(driverRequirementState({'status': 'pending'})),
+        'En revisión');
+    expect(driverDocStateLabel(driverRequirementState({'status': 'rejected'})),
+        'Rechazado');
     expect(driverDocStateLabel(driverRequirementState({'status': 'verified'})),
         'Aprobado');
   });

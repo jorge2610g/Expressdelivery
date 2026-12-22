@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import 'core/runtime_channel.dart';
+import 'design/express_skeleton.dart';
 import 'design/passenger_palette.dart';
 import 'driver_notice_sheet.dart';
 import 'money_format.dart';
@@ -63,6 +65,9 @@ class DriverPage extends StatelessWidget {
 
   /// Deja sitio para la barra inferior flotante.
   final bool tabBar;
+
+  /// Botón fijo abajo (guardar).
+  final Widget? bottom;
   const DriverPage({
     super.key,
     required this.title,
@@ -72,6 +77,7 @@ class DriverPage extends StatelessWidget {
     this.children = const [],
     this.body,
     this.tabBar = true,
+    this.bottom,
   });
 
   @override
@@ -93,6 +99,7 @@ class DriverPage extends StatelessWidget {
       itemBuilder: (_, i) => children[i],
     );
     return Scaffold(
+      bottomNavigationBar: bottom,
       backgroundColor: PassengerPalette.isDark(context)
           ? const Color(0xFF0B0B0B)
           : PassengerPalette.gray,
@@ -722,10 +729,13 @@ class DriverTiles extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(tiles[i].$1,
-                          style: TextStyle(
-                              color: PassengerPalette.muted(context),
-                              fontSize: 13)),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(tiles[i].$1,
+                            style: TextStyle(
+                                color: PassengerPalette.muted(context),
+                                fontSize: 13)),
+                      ),
                       const SizedBox(height: 2),
                       FittedBox(
                         fit: BoxFit.scaleDown,
@@ -882,4 +892,213 @@ class DriverSheetTitle extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// Página que carga sus datos: esqueleto, error con «Reintentar» o contenido.
+class DriverFuturePage<T> extends StatelessWidget {
+  final String title;
+  final Future<T> future;
+  final VoidCallback onReload;
+  final ExpressSkeletonKind skeleton;
+  final String errorTitle;
+  final List<DriverPageAction> actions;
+  final List<Widget> Function(BuildContext context, T data) builder;
+  const DriverFuturePage({
+    super.key,
+    required this.title,
+    required this.future,
+    required this.onReload,
+    required this.errorTitle,
+    required this.builder,
+    this.skeleton = ExpressSkeletonKind.detail,
+    this.actions = const [],
+  });
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<T>(
+        future: future,
+        builder: (context, snapshot) {
+          final waiting = snapshot.connectionState != ConnectionState.done;
+          final data = snapshot.data;
+          return DriverPage(
+            title: title,
+            tabBar: false,
+            actions: [
+              ...actions,
+              DriverPageAction(Icons.refresh_rounded, 'Actualizar', onReload),
+            ],
+            onRefresh: () async => onReload(),
+            body: waiting && data == null ? ExpressSkeleton(skeleton) : null,
+            children: snapshot.hasError && !waiting
+                ? [
+                    DriverBanner(
+                      tone: DriverTone.bad,
+                      icon: Icons.cloud_off_rounded,
+                      title: errorTitle,
+                      text: ExpressRuntimeChannel.userSafeError(
+                        snapshot.error,
+                        fallback: 'Revisa tu conexión e inténtalo de nuevo.',
+                      ),
+                      action: 'Reintentar',
+                      onAction: onReload,
+                    ),
+                  ]
+                : data == null
+                    ? const []
+                    : builder(context, data),
+          );
+        },
+      );
+}
+
+/// Avances con su barra: nivel, prioridad, campeonato y retos.
+class DriverProgressCard extends StatelessWidget {
+  final List<DriverProgress> rows;
+  const DriverProgressCard(this.rows, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 2),
+        decoration: BoxDecoration(
+          color: PassengerPalette.surface(context),
+          borderRadius: BorderRadius.circular(22),
+        ),
+        child: Column(
+          children: [
+            for (final row in rows)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 14),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          row.icon,
+                          size: 19,
+                          color: driverToneColors(context, row.tone).$2,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            row.label,
+                            style: TextStyle(
+                              color: PassengerPalette.text(context),
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 160),
+                          child: Text(
+                            row.value,
+                            textAlign: TextAlign.right,
+                            style: TextStyle(
+                              color: PassengerPalette.text(context),
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 7),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: row.progress.clamp(0.0, 1.0),
+                        minHeight: 8,
+                        color: row.tone == DriverTone.ok
+                            ? PassengerPalette.green
+                            : PassengerPalette.blue,
+                        backgroundColor: PassengerPalette.accentSoft(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      );
+}
+
+class DriverProgress {
+  final IconData icon;
+  final String label;
+  final String value;
+  final double progress;
+  final DriverTone tone;
+  const DriverProgress({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.progress,
+    this.tone = DriverTone.blue,
+  });
+}
+
+/// Campos, botones y fichas con el aspecto del conductor dentro de formularios
+/// que todavía usan los controles de Material.
+class DriverFormTheme extends StatelessWidget {
+  final Widget child;
+  const DriverFormTheme({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final base = Theme.of(context);
+    final text = PassengerPalette.text(context);
+    final accent = PassengerPalette.accent(context);
+    final line = PassengerPalette.isDark(context)
+        ? PassengerPalette.border(context)
+        : PassengerPalette.fieldLine;
+    OutlineInputBorder border(Color color, [double width = 1]) =>
+        OutlineInputBorder(
+          borderRadius: BorderRadius.circular(18),
+          borderSide: BorderSide(color: color, width: width),
+        );
+    return Theme(
+      data: base.copyWith(
+        inputDecorationTheme: InputDecorationTheme(
+          filled: true,
+          fillColor: PassengerPalette.surface(context),
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+          labelStyle: TextStyle(color: PassengerPalette.muted(context)),
+          prefixIconColor: PassengerPalette.muted(context),
+          border: border(line),
+          enabledBorder: border(line),
+          focusedBorder: border(accent, 2),
+        ),
+        chipTheme: base.chipTheme.copyWith(
+          backgroundColor: PassengerPalette.surface(context),
+          selectedColor: PassengerPalette.accentSoft(context),
+          labelStyle: base.textTheme.labelLarge
+              ?.copyWith(color: text, fontWeight: FontWeight.w800),
+          secondaryLabelStyle: base.textTheme.labelLarge
+              ?.copyWith(color: accent, fontWeight: FontWeight.w800),
+          checkmarkColor: accent,
+          side: BorderSide(color: line),
+          shape: const StadiumBorder(),
+        ),
+        outlinedButtonTheme: OutlinedButtonThemeData(
+          style: OutlinedButton.styleFrom(
+            minimumSize: const Size(0, 48),
+            foregroundColor: text,
+            side: BorderSide(color: line),
+            shape: const StadiumBorder(),
+          ),
+        ),
+        filledButtonTheme: FilledButtonThemeData(
+          style: FilledButton.styleFrom(
+            minimumSize: const Size(0, 48),
+            backgroundColor: PassengerPalette.blue,
+            foregroundColor: Colors.white,
+            shape: const StadiumBorder(),
+          ),
+        ),
+      ),
+      child: child,
+    );
+  }
 }

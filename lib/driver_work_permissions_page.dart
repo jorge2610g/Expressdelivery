@@ -4,6 +4,8 @@ import 'design/express_skeleton.dart';
 import 'core/runtime_channel.dart';
 import 'core/driver_work_scope.dart';
 import 'core/supabase_client.dart';
+import 'driver_notice_sheet.dart';
+import 'driver_page_kit.dart';
 
 /// Estado visible de un servicio en «Mis servicios autorizados».
 enum DriverServiceState {
@@ -43,13 +45,10 @@ String driverServiceDate(Object? raw) {
   return '${date.day} ${_months[date.month - 1]} ${date.year}';
 }
 
-const _blue = Color(0xFF0B57D0);
-const _ink = Color(0xFF1B1F24);
-const _muted = Color(0xFF5F6368);
-const _line = Color(0xFFE3E6EA);
-
 class DriverWorkPermissionsPage extends StatefulWidget {
-  const DriverWorkPermissionsPage({super.key});
+  /// Solo para pruebas: reemplaza la consulta al servidor.
+  final Future<List<Object?>> Function()? loader;
+  const DriverWorkPermissionsPage({super.key, this.loader});
 
   @override
   State<DriverWorkPermissionsPage> createState() =>
@@ -58,431 +57,156 @@ class DriverWorkPermissionsPage extends StatefulWidget {
 
 class _DriverWorkPermissionsPageState
     extends State<DriverWorkPermissionsPage> {
-  bool loading = true;
-  String? error;
-  String? submitting;
-  List<Map<String, dynamic>> permissions = const [];
+  late Future<List<Map<String, dynamic>>> _permissions = _load();
+  String? _submitting;
+
   static const labels = <String, String>{
     'ride': 'Taxi y pasajeros',
     'parcel': 'Paquetería y documentos',
     'market': 'Pedidos de restaurantes',
   };
   static const icons = <String, IconData>{
-    'ride': Icons.local_taxi_outlined,
-    'parcel': Icons.inventory_2_outlined,
-    'market': Icons.restaurant_outlined,
+    'ride': Icons.local_taxi_rounded,
+    'parcel': Icons.inventory_2_rounded,
+    'market': Icons.storefront_rounded,
   };
 
-  @override
-  void initState() {
-    super.initState();
-    _load();
+  Future<List<Map<String, dynamic>>> _load() async {
+    final loader = widget.loader;
+    final raw = loader != null
+        ? await loader()
+        : await supabase.rpc(
+            'my_driver_work_permissions',
+            params: {'p_channel': ExpressRuntimeChannel.name},
+          );
+    return driverVisibleServices(raw as List);
   }
 
-  Future<void> _load() async {
-    if (!mounted) return;
-    setState(() { loading = true; error = null; });
-    try {
-      final raw = await supabase.rpc(
-        'my_driver_work_permissions',
-        params: {'p_channel': ExpressRuntimeChannel.name},
-      );
-      if (!mounted) return;
-      setState(() => permissions = driverVisibleServices(raw as List));
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => error = ExpressRuntimeChannel.userSafeError(
-        e, fallback: 'No pudimos consultar tus servicios autorizados.',
-      ));
-    } finally {
-      if (mounted) setState(() => loading = false);
-    }
-  }
+  void _reload() => setState(() {
+        _permissions = _load();
+      });
 
   Future<void> _request(Map<String, dynamic> row) async {
-    if (submitting != null) return;
+    if (_submitting != null) return;
     final key = row['service_key']?.toString() ?? '';
-    final confirmed = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (_) => _RequestSheet(
-        service: labels[key] ?? key,
-        city: row['city']?.toString() ?? '',
-      ),
+    final service = labels[key] ?? key;
+    final city = row['city']?.toString() ?? '';
+    final confirmed = await showDriverSheet<bool>(
+      context,
+      builder: (context) => [
+        DriverSheetTitle('Solicitar $service'),
+        if (city.isNotEmpty) ...[
+          DriverValues([('Ciudad', city, DriverValue.normal)]),
+          const SizedBox(height: 14),
+        ],
+        DriverSheetButton(
+          label: 'Enviar solicitud',
+          onPressed: () => Navigator.pop(context, true),
+        ),
+        const SizedBox(height: 10),
+        DriverSheetButton(
+          label: 'Cancelar',
+          outlined: true,
+          onPressed: () => Navigator.pop(context, false),
+        ),
+      ],
     );
     if (confirmed != true || !mounted) return;
-    setState(() => submitting = key);
+    setState(() => _submitting = key);
     try {
       await supabase.rpc('request_driver_work_permission', params: {
         'p_service_key': key,
         'p_channel': ExpressRuntimeChannel.name,
       });
-      await _load();
       if (!mounted) return;
-      await showModalBottomSheet<void>(
-        context: context,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        builder: (_) => _DoneSheet(
-          service: labels[key] ?? key,
-          date: driverServiceDate(DateTime.now().toIso8601String()),
-        ),
+      _reload();
+      final date = driverServiceDate(DateTime.now().toIso8601String());
+      await showDriverSheet<void>(
+        context,
+        builder: (context) => [
+          DriverBadgeMessage(
+            icon: Icons.schedule_rounded,
+            tone: DriverTone.wait,
+            title: 'Solicitud enviada',
+            text: '$service · $date. Está en revisión.',
+          ),
+          const SizedBox(height: 8),
+          DriverSheetButton(
+            label: 'Listo',
+            onPressed: () => Navigator.pop(context),
+          ),
+        ],
       );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(ExpressRuntimeChannel.userSafeError(
-          e, fallback: 'No se pudo solicitar este servicio.',
+          e,
+          fallback: 'No se pudo solicitar este servicio.',
         )),
       ));
     } finally {
-      if (mounted) setState(() => submitting = null);
+      if (mounted) setState(() => _submitting = null);
     }
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-        backgroundColor: const Color(0xFFF6F7F9),
-        appBar: AppBar(
-          backgroundColor: Colors.white,
-          foregroundColor: _ink,
-          elevation: 0,
-          title: const Text(
-            'Mis servicios autorizados',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.w500),
-          ),
-        ),
-        body: RefreshIndicator(
-          onRefresh: _load,
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              if (loading)
-                const ExpressSkeleton.inline(ExpressSkeletonKind.list, count: 4)
-              else if (error != null)
-                ListTile(
-                  title: Text(error!),
-                  trailing: TextButton(
-                    onPressed: _load,
-                    child: const Text('Reintentar'),
-                  ),
-                )
-              else
-                for (final row in permissions)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: _ServiceCard(
-                      row: row,
-                      label: labels[row['service_key']] ??
-                          row['service_key'].toString(),
-                      icon: icons[row['service_key']] ??
-                          Icons.work_outline,
-                      busy: submitting == row['service_key'],
-                      locked: submitting != null,
-                      onRequest: () => _request(row),
-                    ),
-                  ),
-            ],
-          ),
-        ),
+  Widget build(BuildContext context) =>
+      DriverFuturePage<List<Map<String, dynamic>>>(
+        title: 'Mis servicios autorizados',
+        future: _permissions,
+        onReload: _reload,
+        skeleton: ExpressSkeletonKind.list,
+        errorTitle: 'No pudimos consultar tus servicios autorizados',
+        builder: (context, rows) => [
+          if (rows.isEmpty)
+            const DriverBadgeMessage(
+              icon: Icons.fact_check_rounded,
+              title: 'Sin servicios por ahora',
+              text: 'Aquí verás los servicios activos en tu ciudad.',
+            )
+          else ...[
+            DriverSheetCard(children: [for (final row in rows) _row(row)]),
+            const DriverText(
+                'Solo recibes solicitudes de los servicios aprobados.'),
+          ],
+        ],
       );
-}
 
-class _ServiceCard extends StatelessWidget {
-  final Map<String, dynamic> row;
-  final String label;
-  final IconData icon;
-  final bool busy;
-  final bool locked;
-  final VoidCallback onRequest;
-
-  const _ServiceCard({
-    required this.row,
-    required this.label,
-    required this.icon,
-    required this.busy,
-    required this.locked,
-    required this.onRequest,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final state = driverServiceStateOf(row);
-    final (pillText, pillBg, pillFg) = switch (state) {
-      DriverServiceState.approved =>
-        ('Aprobado', const Color(0xFFE6F4EA), const Color(0xFF146C2E)),
-      DriverServiceState.pending =>
-        ('En revisión', const Color(0xFFFFF4D6), const Color(0xFF7A4F00)),
-      DriverServiceState.rejected =>
-        ('Rechazado', const Color(0xFFFDE8E6), const Color(0xFFB3261E)),
-      DriverServiceState.notRequested =>
-        ('Sin solicitar', const Color(0xFFEEF0F3), const Color(0xFF3C4043)),
-    };
+  Widget _row(Map<String, dynamic> row) {
+    final key = row['service_key']?.toString() ?? '';
+    final city = row['city']?.toString() ?? '';
     final reason = (row['reject_reason'] ?? '').toString().trim();
     final requested = driverServiceDate(row['requested_at']);
-    final pill = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-      decoration: BoxDecoration(
-        color: pillBg,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        pillText,
-        style: TextStyle(
-          color: pillFg, fontSize: 13, fontWeight: FontWeight.w500,
+    final (chip, tone, text, open) = switch (driverServiceStateOf(row)) {
+      DriverServiceState.approved => ('Aprobado', DriverTone.ok, city, false),
+      DriverServiceState.pending => (
+          'En revisión',
+          DriverTone.wait,
+          requested.isEmpty ? city : 'Solicitada el $requested',
+          false
         ),
-      ),
-    );
-    return Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: _line),
+      DriverServiceState.rejected => (
+          'Volver a solicitar',
+          DriverTone.bad,
+          reason.isEmpty ? 'Rechazado' : 'Motivo: $reason',
+          true
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE8F0FE),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Icon(icon, color: _blue),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w500,
-                      color: _ink,
-                    ),
-                  ),
-                ),
-                pill,
-              ],
-            ),
-            if (state == DriverServiceState.pending && requested.isNotEmpty) ...[
-              const SizedBox(height: 12),
-              Text('Solicitada el $requested',
-                  style: const TextStyle(fontSize: 14, color: _muted)),
-            ],
-            if (state == DriverServiceState.rejected) ...[
-              if (reason.isNotEmpty) ...[
-                const SizedBox(height: 12),
-                Text('Motivo: $reason',
-                    style: const TextStyle(
-                        fontSize: 14, color: Color(0xFF3C4043))),
-              ],
-              const SizedBox(height: 12),
-              _ActionButton(
-                label: 'Volver a solicitar',
-                busy: busy,
-                enabled: !locked,
-                onPressed: onRequest,
-              ),
-            ],
-            if (state == DriverServiceState.notRequested) ...[
-              const SizedBox(height: 12),
-              _ActionButton(
-                label: 'Solicitar',
-                busy: busy,
-                enabled: !locked,
-                onPressed: onRequest,
-              ),
-            ],
-          ],
+      DriverServiceState.notRequested => (
+          'Solicitar',
+          DriverTone.blue,
+          'Todavía no lo pediste',
+          true
         ),
+    };
+    return DriverRow(
+      icon: icons[key] ?? Icons.work_rounded,
+      title: labels[key] ?? key,
+      subtitle: text.isEmpty ? null : text,
+      chip: _submitting == key ? 'Enviando…' : chip,
+      chipTone: tone,
+      chevron: open,
+      onTap: open && _submitting == null ? () => _request(row) : null,
     );
   }
-}
-
-class _ActionButton extends StatelessWidget {
-  final String label;
-  final bool busy;
-  final bool enabled;
-  final VoidCallback onPressed;
-
-  const _ActionButton({
-    required this.label,
-    required this.busy,
-    required this.enabled,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        width: double.infinity,
-        height: 48,
-        child: FilledButton(
-          style: FilledButton.styleFrom(
-            backgroundColor: _blue,
-            shape: const StadiumBorder(),
-          ),
-          onPressed: enabled ? onPressed : null,
-          child: busy
-              ? const SizedBox.square(
-                  dimension: 20,
-                  child: CircularProgressIndicator(
-                      strokeWidth: 2, color: Colors.white),
-                )
-              : Text(label,
-                  style: const TextStyle(
-                      fontSize: 15, fontWeight: FontWeight.w500)),
-        ),
-      );
-}
-
-class _RequestSheet extends StatelessWidget {
-  final String service;
-  final String city;
-  const _RequestSheet({required this.service, required this.city});
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFC9CED6),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              Text('Solicitar $service',
-                  style: const TextStyle(
-                      fontSize: 20, fontWeight: FontWeight.w500)),
-              if (city.isNotEmpty) ...[
-                const SizedBox(height: 16),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF6F7F9),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Ciudad',
-                          style: TextStyle(fontSize: 15, color: _muted)),
-                      Text(city,
-                          style: const TextStyle(
-                              fontSize: 15, fontWeight: FontWeight.w500)),
-                    ],
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              SizedBox(
-                height: 48,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _blue,
-                    shape: const StadiumBorder(),
-                  ),
-                  onPressed: () => Navigator.pop(context, true),
-                  child: const Text('Enviar solicitud',
-                      style: TextStyle(fontSize: 16)),
-                ),
-              ),
-              SizedBox(
-                height: 48,
-                child: TextButton(
-                  onPressed: () => Navigator.pop(context, false),
-                  child: const Text('Cancelar',
-                      style: TextStyle(fontSize: 16, color: _blue)),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
-}
-
-class _DoneSheet extends StatelessWidget {
-  final String service;
-  final String date;
-  const _DoneSheet({required this.service, required this.date});
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Center(
-                child: Container(
-                  width: 56,
-                  height: 56,
-                  decoration: const BoxDecoration(
-                    color: Color(0xFFFFF4D6),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(Icons.schedule,
-                      color: Color(0xFF7A4F00), size: 28),
-                ),
-              ),
-              const SizedBox(height: 12),
-              const Text('Solicitud enviada',
-                  textAlign: TextAlign.center,
-                  style:
-                      TextStyle(fontSize: 20, fontWeight: FontWeight.w500)),
-              const SizedBox(height: 12),
-              Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 6),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF4D6),
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: const Text('En revisión',
-                      style: TextStyle(
-                          color: Color(0xFF7A4F00),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500)),
-                ),
-              ),
-              const SizedBox(height: 12),
-              Text(date.isEmpty ? service : '$service · $date',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 15, color: _muted)),
-              const SizedBox(height: 12),
-              SizedBox(
-                height: 48,
-                child: FilledButton(
-                  style: FilledButton.styleFrom(
-                    backgroundColor: _blue,
-                    shape: const StadiumBorder(),
-                  ),
-                  onPressed: () => Navigator.pop(context),
-                  child:
-                      const Text('Listo', style: TextStyle(fontSize: 16)),
-                ),
-              ),
-            ],
-          ),
-        ),
-      );
 }
