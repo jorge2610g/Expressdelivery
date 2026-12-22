@@ -1,6 +1,6 @@
 # Registro de cambios de Express
-- (PR #NNC) **Versión Android 1.6.19+208 solicitada para Prueba interna**, por orden «genera APK» del propietario. No se promueve a Producción ni se avisa a usuarios.
-- (PR #NNC) **«Aceptando tarifa…» con la letra de Express.** Ese aviso y los demás de su tipo salían con una letra de máquina de escribir.
+- (PR #1117) **Versión Android 1.6.19+208 solicitada para Prueba interna**, por orden «genera APK» del propietario. No se promueve a Producción ni se avisa a usuarios.
+- (PR #1117) **«Aceptando tarifa…» con la letra de Express.** Ese aviso y los demás de su tipo salían con una letra de máquina de escribir.
 - (PR #1116) **Aceptar en la pantalla de bloqueo abre Express.** En la 207, tras desbloquear, la app no se abría: la tarjeta y la burbuja traían al frente la primera ventana del paquete, que era la propia pantalla de bloqueo, y se cerraba. Ahora solo traen la principal (`ExpressTask.kt`), y la de bloqueo se retira con su tarea. Además, al volver a abrir se registra por qué cerró Android la app la última vez (`ExitReport.kt`, evento `ANDROID_LAST_EXIT`). Android lo recibe en la próxima versión.
 - (PR #1115) **Documentación:** la 1.6.18+207 está compilada y en Prueba interna; siguiente build, 208.
 - (PR #1114) **Versión Android 1.6.18+207 solicitada para Prueba interna**, por orden «genera APK» del propietario. No se promueve a Producción ni se avisa a usuarios.
