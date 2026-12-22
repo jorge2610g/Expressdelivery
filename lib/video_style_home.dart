@@ -11,6 +11,7 @@ import 'offline_status.dart';
 import 'passenger_ads.dart';
 import 'design/passenger_palette.dart';
 import 'passenger_category_art.dart';
+import 'passenger_free_trip_banner.dart';
 import 'passenger_home_view.dart';
 import 'passenger_nearby.dart';
 import 'passenger_schedule_sheet.dart';
@@ -17914,6 +17915,7 @@ class _LoyaltyHomeBar extends StatefulWidget {
 
 class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
   Map<String, dynamic>? item;
+  FreeTripBackground _background = FreeTripBackground.blue;
 
   @override
   void initState() {
@@ -17931,7 +17933,15 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
         break;
       }
     }
-    setState(() => item = found);
+    // El fondo solo hace falta con el viaje gratis ganado.
+    final background = found?['coupon_available'] == true
+        ? await FreeTripBackground.load()
+        : FreeTripBackground.blue;
+    if (!mounted) return;
+    setState(() {
+      item = found;
+      _background = background;
+    });
   }
 
   @override
@@ -17942,7 +17952,10 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
     final done = (row['progress'] as num?)?.toInt() ?? 0;
     final remaining = (row['remaining'] as num?)?.toInt() ?? threshold;
     if (row['coupon_available'] == true) {
-      return PassengerFreeTripBanner(onTap: widget.onFreeTrip);
+      return PassengerFreeTripBanner(
+        onTap: widget.onFreeTrip,
+        background: _background,
+      );
     }
     final value = threshold <= 0 ? 0.0 : (done / threshold).clamp(0.0, 1.0);
     final accent = PassengerPalette.accent(context);

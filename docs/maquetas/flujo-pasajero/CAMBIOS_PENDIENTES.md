@@ -13,7 +13,7 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 | 5 | 2026-12-22 | Precio fijo en Trinidad (Producción) junto con el ofertado; cupones solo en el fijo | ✅ (4 y 4d) | ✅ | Misma migración |
 | 6 | 2026-12-22 | El cupón de primer viaje se pone solo, en el precio fijo | ✅ (4d) | ✅ | Misma migración |
 | 7 | 2026-12-22 | La billetera respeta el cupón: si no queda nada por pagar, no se ofrece | ✅ (4d y 4e) | ✅ | Probado: no hizo falta cambiarlo |
-| 8 | 2026-12-22 | Fondo de «Tu próximo viaje es gratis» que se cambia desde el panel; ahora, navideño | ✅ (paso 1) | ⬜ | ⬜ y panel |
+| 8 | 2026-12-22 | Fondo de «Tu próximo viaje es gratis» que se cambia desde el panel; ahora, navideño | ✅ (paso 1) | ✅ | ✅ `20261222230000` y panel |
 | 9 | 2026-12-22 | Selfie en el primer viaje: queda como foto de perfil, sin carnet; cada día se compara con ella | ✅ | ⬜ | ⬜ |
 | 10 | 2026-12-22 | Rediseño de «Cupones y beneficios» | ✅ (falta que lo apruebe) | ⬜ | ⬜ |
 
