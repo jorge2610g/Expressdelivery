@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR #1066) **Maqueta del pasajero: selfie en el primer viaje y rediseño de «Cupones y beneficios»**, con los pendientes 9 y 10 anotados. Solo diseño y documentación. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: «Tu próximo viaje es gratis» con fondo navideño**, y pendiente 8 anotado: el fondo se elegirá desde el panel. Solo diseño y documentación. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: billetera con cupón y cupón de primer viaje.** «Usar mi billetera» descuenta sobre lo que falta por pagar y no sale si el viaje queda en $ 0; el cupón de primer viaje se pone solo en el precio fijo. Pendientes 5, 6 y 7 anotados. Solo diseño y documentación. Sin interruptor.
 - (PR pendiente) **Pendiente anotado: puntos fijos de recogida en las calles**, con la causa de que hoy no salgan en la app. Solo documentación. Sin interruptor.

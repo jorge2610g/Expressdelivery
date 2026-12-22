@@ -14,6 +14,8 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 | 6 | 2026-12-22 | El cupón de primer viaje se pone solo, en el precio fijo | ✅ (4d) | ⬜ | ⬜ |
 | 7 | 2026-12-22 | La billetera respeta el cupón: si no queda nada por pagar, no se ofrece | ✅ (4d y 4e) | ⬜ | Revisado |
 | 8 | 2026-12-22 | Fondo de «Tu próximo viaje es gratis» que se cambia desde el panel; ahora, navideño | ✅ (paso 1) | ⬜ | ⬜ y panel |
+| 9 | 2026-12-22 | Selfie en el primer viaje: queda como foto de perfil, sin carnet; cada día se compara con ella | ✅ | ⬜ | ⬜ |
+| 10 | 2026-12-22 | Rediseño de «Cupones y beneficios» | ✅ (falta que lo apruebe) | ⬜ | ⬜ |
 
 ## 1. Botones flotantes del mapa más grandes
 
@@ -93,3 +95,31 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 - El texto y el botón no cambian.
 - **Navidad:** luces, nieve, pinos y la persona con gorro que ya está en la app (`assets/categorias/cat_rperson_navidad.webp`). El dibujo está en `generador/arranque.py` (`FONDO_NAV`).
 - Los teléfonos con la app instalada lo verán después del próximo APK; desde ahí, los cambios de fondo ya no necesitan publicar la app.
+
+## 9. Selfie en el primer viaje y selfie del día
+
+**Pedido del propietario:** usar el reconocimiento facial que ya existe (Luxand) para saber si es una persona real. En el primer viaje no se pide el carnet: basta una selfie, que queda como foto de perfil. Las siguientes selfies se comparan con esa foto y no la reemplazan. Para cambiarla, la persona va a su Perfil.
+
+- **Hoy:** la primera vez se pide carnet (frente y reverso) y selfie, y cada día una selfie que se compara con la primera (`lib/passenger_identity.dart`, función `passenger-identity-run`, tabla `passenger_identity`).
+- **Dónde está activa hoy:** solo en Producción de Iquique. En Trinidad y en Pruebas está apagada; el propietario decide cuándo encenderla.
+- **Queda:**
+  1. **Sin foto de perfil** (`27o-primer-viaje-selfie`): al confirmar el punto de recogida se pide la selfie, solo con la cámara. Se comprueba que hay una cara y que es una persona real. Si pasa, se guarda como foto de perfil y como referencia, y se busca conductor sin más pasos.
+  2. **Con foto, una vez al día** (`27p-selfie-del-dia`): la selfie se compara con la foto de perfil. La foto no cambia y la selfie se borra, como hoy.
+  3. **No es la misma persona** (`27q-selfie-no-coincide`): el viaje no se pide. «Tomar otra foto» o «Cerrar».
+  4. **Cambiar la foto:** desde el Perfil (`ESPECIFICACION.md` 4.21, punto 10). La foto nueva pasa a ser la referencia.
+- **Si Luxand no responde (propuesta):** no se corta el viaje. En el primero se ofrece «Pedir mi viaje sin foto» y se vuelve a pedir en el siguiente (`27r-primer-viaje-sin-servicio`); la selfie del día se deja pasar, como hoy. Nunca se guarda una foto sin comprobar.
+- **Servidor (migración nueva):**
+  - Tipo de comprobación nuevo, «primera foto»: cara y persona real, sin carnet ni comparación. Al aprobar, guarda `reference_path` y la foto de perfil.
+  - `guard_ride_passenger_identity` y `passenger_identity_state_v1` hoy exigen el carnet aprobado: deben aceptar la primera foto.
+  - **Corregir:** en `passenger_identity_apply_v1`, si Luxand no encuentra una cara (`no_face_detected`, sin puntaje), la selfie del día no se rechaza y la persona sigue aprobada. Debe pedir otra foto.
+  - Quien ya se verificó con carnet conserva su referencia. Las versiones instaladas de la app siguen usando el recorrido con carnet hasta actualizarse.
+  - Cerrar el atajo de `passenger_set_profile_photo` (4.21, punto 10).
+- **Costo:** primera foto, 1 llamada a Luxand; selfie del día, 2. En los últimos 30 días hubo 180 «pasajero por día» con viaje, entre los dos entornos: unas 360 llamadas al mes si se activara para todos. El tope es 900, compartido con conductores.
+- **Probar antes de activar:** dibujos, foto de una pantalla, foto impresa y otra persona. Todavía no hay ningún rechazo registrado que demuestre que funciona.
+- ❓ **Decisión:** al cambiar la foto desde el Perfil, ¿se compara con la anterior? Antes se decidió no comparar. Ahora la foto es la llave de la selfie del día: sin comparar, quien tenga el teléfono de otra persona puede poner su propia cara y pasar todas las siguientes. Recomendación: comparar, y si no coincide, pasar a revisión.
+
+## 10. Rediseño de «Cupones y beneficios»
+
+- **Hoy** (`lib/benefits_page.dart`): cuatro pestañas («Vista general», «Cupones», «Reglas», «Fidelidad») que repiten lo mismo, con textos largos. Los cupones de comida están en otra pantalla (`lib/delivery_customer_coupons_page.dart`).
+- **Queda:** una sola pantalla. Detalle en `ESPECIFICACION.md` 4.28; capturas `33` a `33d`. En Perfil vuelve la fila «Cupones y beneficios», que faltaba en la maqueta.
+- La pantalla del conductor (retos y referidos) usa el mismo archivo y no cambia.
