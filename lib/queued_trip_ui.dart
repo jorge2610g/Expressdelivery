@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'driver_request_card.dart';
 import 'services/express_service.dart';
 
 const _qInk = Color(0xFF101828);
@@ -13,7 +14,10 @@ String _qMoney(Object? amount, Object? currency) {
   final prefix = code == 'BOB' ? 'Bs' : (code == 'CLP' ? r'$' : code);
   if (value == null) return '$prefix -';
   final decimals = value == value.roundToDouble() ? 0 : 2;
-  return '$prefix ${value.toStringAsFixed(decimals)}';
+  final text = value.toStringAsFixed(decimals);
+  if (code != 'CLP') return '$prefix $text';
+  // Miles con punto, como el resto de la tarjeta.
+  return '$prefix ${text.replaceAllMapped(RegExp(r'\B(?=(\d{3})+$)'), (_) => '.')}';
 }
 
 Widget _qChip(IconData icon, String text, Color color) => Container(
@@ -38,7 +42,7 @@ Widget _qChip(IconData icon, String text, Color color) => Container(
       ]),
     );
 
-/// Aviso del siguiente viaje ya reservado, sobre la tarjeta del viaje en curso.
+/// Aviso del siguiente viaje ya reservado, dentro de la tarjeta del viaje.
 /// La oferta en sí se muestra en la ventana completa de solicitudes. Si no hay
 /// reserva, no ocupa lugar.
 class DriverQueuedTripPanel extends StatefulWidget {
@@ -92,45 +96,12 @@ class _DriverQueuedTripPanelState extends State<DriverQueuedTripPanel> {
     if (queued == null) return const SizedBox.shrink();
     final name = (queued['passenger_first_name']?.toString() ?? '').trim();
     final fare = _qMoney(queued['proposed_fare'], queued['currency']);
-    return Container(
+    return DriverRequestNote(
       key: const ValueKey('queued-next'),
-      margin: const EdgeInsets.only(bottom: 10),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFFFAEB),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFFEDF89)),
-      ),
-      child: Row(children: [
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            color: const Color(0xFFFEF0C7),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: const Icon(Icons.hourglass_top_rounded,
-              color: Color(0xFFB54708), size: 22),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                name.isEmpty ? 'Siguiente viaje' : 'Siguiente viaje · $name',
-                style: const TextStyle(
-                    fontSize: 14, fontWeight: FontWeight.w900, color: _qInk),
-              ),
-              Text('$fare · empieza al terminar este viaje',
-                  style: const TextStyle(
-                      fontSize: 11.5,
-                      color: _qMuted,
-                      fontWeight: FontWeight.w600)),
-            ],
-          ),
-        ),
-      ]),
+      icon: Icons.hourglass_top_rounded,
+      tone: DriverRequestNoteTone.wait,
+      text: 'Siguiente viaje${name.isEmpty ? '' : ' · $name'}. '
+          '$fare · empieza al terminar este viaje',
     );
   }
 }

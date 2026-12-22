@@ -26,14 +26,21 @@ CameraFit? driverRouteFit({
   required Size viewport,
   required EdgeInsets safeArea,
   required double cardHeight,
-  required bool titleVisible,
+  bool titleVisible = false,
+
+  /// Lo que tapa la cabecera; null = el título de la solicitud.
+  double? topInset,
+  double rightInset = 38,
+
+  /// Hueco entre la ruta y la tarjeta (más si encima hay botones).
+  double gap = 22,
 }) {
   if (points.length < 2 || viewport.isEmpty) return null;
   // El marcador crece hacia arriba desde su punto.
   final top = safeArea.top +
-      (titleVisible ? 64 : 16) +
+      (topInset ?? (titleVisible ? 64 : 16)) +
       CompactMapMarkers.pinHeight;
-  final bottom = safeArea.bottom + driverRequestCardMargin + cardHeight + 22;
+  final bottom = safeArea.bottom + driverRequestCardMargin + cardHeight + gap;
   // Pantalla muy baja: se reparte lo que haya en vez de un encuadre imposible.
   final spare = viewport.height - top - bottom;
   final squeeze = spare < 48 ? (48 - spare) / 2 : 0.0;
@@ -43,7 +50,7 @@ CameraFit? driverRouteFit({
     padding: EdgeInsets.fromLTRB(
       38,
       math.max(0, top - squeeze),
-      38,
+      rightInset,
       math.max(0, bottom - squeeze),
     ),
   );
@@ -175,7 +182,7 @@ class _DriverRequestRingState extends State<DriverRequestRing> {
   }
 }
 
-enum DriverRequestNoteTone { info, money, wait }
+enum DriverRequestNoteTone { info, money, wait, danger }
 
 class DriverRequestNote extends StatelessWidget {
   final IconData icon;
@@ -203,6 +210,10 @@ class DriverRequestNote extends StatelessWidget {
       DriverRequestNoteTone.wait => (
           dark ? const Color(0xFF3B2A0A) : const Color(0xFFFEF3C7),
           dark ? const Color(0xFFFCD9A0) : const Color(0xFF92400E),
+        ),
+      DriverRequestNoteTone.danger => (
+          dark ? const Color(0xFF3B1512) : const Color(0xFFFEF2F2),
+          dark ? const Color(0xFFFDA29B) : const Color(0xFFB42318),
         ),
     };
     return Container(
@@ -324,7 +335,7 @@ class _DriverRequestViewState extends State<DriverRequestView> {
         children: [
           _header(context),
           const SizedBox(height: 12),
-          Flexible(child: _FadeScroll(child: _details(context))),
+          Flexible(child: DriverFadeScroll(child: _details(context))),
           const SizedBox(height: 12),
           _actions(context),
         ],
@@ -520,7 +531,7 @@ class _DriverRequestViewState extends State<DriverRequestView> {
         ),
         for (final note in w.notes) ...[const SizedBox(height: 12), note],
         const SizedBox(height: 12),
-        _RouteBlock(
+        DriverRouteBlock(
           fromLabel: w.fromLabel,
           from: w.from,
           toLabel: w.toLabel,
@@ -964,7 +975,7 @@ class _ListRow extends StatelessWidget {
                 ],
               ),
               const SizedBox(height: 10),
-              _RouteBlock(from: row.from, to: row.to),
+              DriverRouteBlock(from: row.from, to: row.to),
               if (row.chips.isNotEmpty) ...[
                 const SizedBox(height: 10),
                 Wrap(
@@ -1038,16 +1049,21 @@ class _Card extends StatelessWidget {
 }
 
 /// Recogida y destino con sus puntos unidos por una línea.
-class _RouteBlock extends StatelessWidget {
+class DriverRouteBlock extends StatelessWidget {
   final String? fromLabel;
   final String from;
   final String? toLabel;
   final String to;
-  const _RouteBlock({
+
+  /// Los dos puntos en negrita (detalle del servicio).
+  final bool bold;
+  const DriverRouteBlock({
+    super.key,
     this.fromLabel,
     required this.from,
     this.toLabel,
     required this.to,
+    this.bold = false,
   });
 
   @override
@@ -1061,8 +1077,8 @@ class _RouteBlock extends StatelessWidget {
               Text(label, style: TextStyle(color: muted, fontSize: 12)),
             Text(
               value,
-              maxLines: list ? 1 : null,
-              overflow: list ? TextOverflow.ellipsis : null,
+              maxLines: list && !bold ? 1 : null,
+              overflow: list && !bold ? TextOverflow.ellipsis : null,
               style: TextStyle(
                 color: faint ? muted : PassengerPalette.text(context),
                 fontSize: list ? 14.5 : 15,
@@ -1117,7 +1133,7 @@ class _RouteBlock extends StatelessWidget {
               children: [
                 stop(fromLabel, from, faint: false),
                 SizedBox(height: list ? 6 : 8),
-                stop(toLabel, to, faint: list),
+                stop(toLabel, to, faint: list && !bold),
               ],
             ),
           ),
@@ -1194,15 +1210,15 @@ class _Tag extends StatelessWidget {
 }
 
 /// El medio de la tarjeta: si no cabe se desliza y se desvanece abajo.
-class _FadeScroll extends StatefulWidget {
+class DriverFadeScroll extends StatefulWidget {
   final Widget child;
-  const _FadeScroll({required this.child});
+  const DriverFadeScroll({super.key, required this.child});
 
   @override
-  State<_FadeScroll> createState() => _FadeScrollState();
+  State<DriverFadeScroll> createState() => _DriverFadeScrollState();
 }
 
-class _FadeScrollState extends State<_FadeScroll> {
+class _DriverFadeScrollState extends State<DriverFadeScroll> {
   bool _more = false;
 
   bool _update(ScrollMetrics metrics) {

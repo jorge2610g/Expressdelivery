@@ -260,6 +260,9 @@ Future<T?> showDriverSheet<T>(
   BuildContext context, {
   required List<Widget> Function(BuildContext context) builder,
   bool dismissible = true,
+
+  /// Fondo blanco (ventanas del servicio en curso) en vez de gris.
+  bool plain = false,
 }) {
   return showModalBottomSheet<T>(
     context: context,
@@ -267,9 +270,11 @@ Future<T?> showDriverSheet<T>(
     useSafeArea: true,
     isDismissible: dismissible,
     enableDrag: dismissible,
-    backgroundColor: PassengerPalette.isDark(context)
-        ? const Color(0xFF0B0B0B)
-        : PassengerPalette.gray,
+    backgroundColor: plain
+        ? PassengerPalette.surface(context)
+        : PassengerPalette.isDark(context)
+            ? const Color(0xFF0B0B0B)
+            : PassengerPalette.gray,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
     ),
@@ -277,7 +282,8 @@ Future<T?> showDriverSheet<T>(
     builder: (sheetContext) => SafeArea(
       top: false,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 18),
+        padding: EdgeInsets.fromLTRB(
+            16, 10, 16, 18 + MediaQuery.viewInsetsOf(sheetContext).bottom),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -388,8 +394,12 @@ class DriverSheetButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool outlined;
   final IconData? icon;
+
+  /// Rojo: cancelar o SOS.
+  final bool danger;
   const DriverSheetButton({
     super.key,
+    this.danger = false,
     required this.label,
     required this.onPressed,
     this.outlined = false,
@@ -405,7 +415,8 @@ class DriverSheetButton extends StatelessWidget {
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         if (icon != null) ...[Icon(icon, size: 23), const SizedBox(width: 9)],
-        Flexible(child: Text(label, textAlign: TextAlign.center)),
+        Flexible(
+            child: Text(label, textAlign: TextAlign.center, style: text)),
       ],
     );
     return outlined
@@ -413,7 +424,6 @@ class DriverSheetButton extends StatelessWidget {
             style: OutlinedButton.styleFrom(
               minimumSize: size,
               shape: shape,
-              textStyle: text,
               backgroundColor: PassengerPalette.surface(context),
               foregroundColor: PassengerPalette.text(context),
               side: BorderSide(
@@ -429,8 +439,8 @@ class DriverSheetButton extends StatelessWidget {
             style: FilledButton.styleFrom(
               minimumSize: size,
               shape: shape,
-              textStyle: text,
-              backgroundColor: PassengerPalette.blue,
+              backgroundColor:
+                  danger ? PassengerPalette.red : PassengerPalette.blue,
               foregroundColor: Colors.white,
             ),
             onPressed: onPressed,

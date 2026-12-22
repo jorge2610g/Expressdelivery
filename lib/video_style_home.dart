@@ -29,6 +29,8 @@ import 'driver_floating_offers.dart';
 import 'driver_floating_offer_focus.dart';
 import 'driver_floating_offer_data.dart';
 import 'driver_request_card.dart';
+import 'driver_service_card.dart';
+import 'driver_service_sheets.dart';
 import 'driver_request_passenger.dart';
 import 'dart:async';
 import 'dart:typed_data';
@@ -685,9 +687,22 @@ Future<void> shareExpressTrip(
 Future<void> raiseExpressTripEmergency(
   BuildContext context,
   ExpressService service,
-  String tripId,
-) async {
-  final confirmed = await showDialog<bool>(
+  String tripId, {
+  /// Lo pide el conductor: misma hoja que el resto de su servicio.
+  bool asDriver = false,
+  bool parcel = false,
+}) async {
+  final confirmed = asDriver
+      ? await showDriverConfirm(
+          context,
+          icon: Icons.sos_rounded,
+          title: 'Activar alerta SOS',
+          message: 'Se registrará una alerta de emergencia asociada a este '
+              '${parcel ? 'envío' : 'viaje'}.',
+          okLabel: 'Activar SOS',
+          danger: true,
+        )
+      : await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
       title: const Text('Activar alerta SOS'),
@@ -949,11 +964,38 @@ Future<bool> showExpressRatingDialog(
   ExpressService service,
   Map<String, dynamic> pending, {
   required String counterpartLabel,
+
+  /// Califica el conductor: misma hoja que el resto de su servicio.
+  bool asDriver = false,
 }) async {
   final kind = pending['kind']?.toString() ?? 'trip';
   final toUserId = pending['to_user_id']?.toString();
   if (toUserId == null || toUserId.isEmpty) return false;
   final label = kind == 'delivery' ? 'repartidor' : counterpartLabel;
+
+  if (asDriver) {
+    return showDriverRatingSheet(
+      context,
+      title: 'Califica al $label',
+      submit: (score, comment) async {
+        if (_expressOfflineBlocked(context)) {
+          return 'Sin conexión. Inténtalo de nuevo cuando vuelva internet.';
+        }
+        try {
+          await service.submitRating(
+            tripId: kind == 'trip' ? pending['id']?.toString() : null,
+            deliveryId: kind == 'delivery' ? pending['id']?.toString() : null,
+            toUserId: toUserId,
+            score: score,
+            comment: comment,
+          );
+          return null;
+        } catch (e) {
+          return friendlyActionError('No se pudo guardar la calificación', e);
+        }
+      },
+    );
+  }
 
   final saved = await showDialog<bool>(
     context: context,
@@ -10214,8 +10256,120 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final prev = _driverPanelHeight;
     _driverPanelHeight = height;
     if (prev == null || (height - prev).abs() < 2) return;
+    // Con un servicio en curso el mapa se encuadra con la tarjeta.
+    if (cachedData?.activeTrip != null || cachedData?.activeDelivery != null) {
+      return;
+    }
     shiftMapForPanelChange(mapController, height - prev);
   }
+
+  /// Alto real de la tarjeta del servicio en curso, sin su margen.
+  double _serviceCardHeight = 0;
+
+  void _onServiceCardResized(double height) {
+    if (cachedData?.activeTrip == null && cachedData?.activeDelivery == null) {
+      return;
+    }
+    final card = height -
+        driverRequestCardMargin -
+        MediaQuery.viewPaddingOf(context).bottom;
+    if ((card - _serviceCardHeight).abs() < 2) return;
+    _serviceCardHeight = card;
+    final movedAt = driverMapUserMovedAt;
+    if (movedAt != null &&
+        DateTime.now().difference(movedAt) < DriverHeadingCamera.resumeAfter) {
+      return;
+    }
+    if (driverNav.active) {
+      driverNavLastFitAt = null;
+      _onDriverNavChanged();
+    } else {
+      _fitServiceRoute(duration: const Duration(milliseconds: 350));
+    }
+  }
+
+  bool get _serviceOnMap =>
+      !driverNav.active &&
+      !_requestOnMap &&
+      (cachedData?.activeTrip != null || cachedData?.activeDelivery != null);
+
+  /// El conductor, el punto al que va y lo que sigue entran siempre en lo que
+  /// deja libre la tarjeta, sin quedar bajo los botones. False si aún no se
+  /// puede encuadrar.
+  bool _fitServiceRoute({
+    Duration duration = const Duration(milliseconds: 900),
+  }) {
+    final stops = _serviceStops(cachedData);
+    final me = driverPosition.value ?? current;
+    if (!mounted ||
+        !_serviceOnMap ||
+        stops == null ||
+        me == null ||
+        _serviceCardHeight <= 0) return false;
+    final fit = driverRouteFit(
+      points: [
+        me,
+        if (stops.target != null) stops.target!,
+        if (stops.next != null) stops.next!,
+        if (!stops.waiting) ..._routeAhead(driverActiveRoadRoute, me),
+        if (stops.next != null && serviceNextLegKey == stops.id)
+          ...serviceNextLeg,
+      ],
+      viewport: MediaQuery.sizeOf(context),
+      safeArea: MediaQuery.paddingOf(context),
+      cardHeight: _serviceCardHeight,
+      topInset: 64,
+      rightInset: 78,
+      gap: stops.waiting ? 22 : 76,
+    );
+    if (fit == null) return false;
+    _animateToFit(fit, duration: duration, rotation: _navMapRotation());
+    return true;
+  }
+
+  /// A y B del servicio en curso y hacia cuál va el conductor.
+  _DriverServiceStops? _serviceStops(_DriverStateData? data) {
+    LatLng? at(Map<String, dynamic> row, String lat, String lng) {
+      final a = asDouble(row[lat]);
+      final b = asDouble(row[lng]);
+      return a == null || b == null ? null : LatLng(a, b);
+    }
+
+    final trip = data?.activeTrip;
+    if (trip != null) {
+      final status = trip['status']?.toString() ?? 'driver_assigned';
+      final ride = trip['ride_requests'] is Map
+          ? Map<String, dynamic>.from(trip['ride_requests'] as Map)
+          : <String, dynamic>{};
+      final toPickup = _tripGoesToPickup(status);
+      if (!toPickup && status != 'in_progress' && status != 'emergency') {
+        return null;
+      }
+      return _DriverServiceStops(
+        id: trip['id'].toString(),
+        status: status,
+        pickup: at(ride, 'pickup_latitude', 'pickup_longitude'),
+        destination: at(ride, 'destination_latitude', 'destination_longitude'),
+        toPickup: toPickup,
+        waiting: status == 'driver_waiting',
+      );
+    }
+    final delivery = data?.activeDelivery;
+    if (delivery == null) return null;
+    final shop = _isRestaurantDelivery(delivery);
+    final step = shop ? _restaurantStepOf(delivery) : 0;
+    final status = delivery['status']?.toString() ?? 'accepted';
+    return _DriverServiceStops(
+      id: 'delivery-${delivery['id']}',
+      status: status,
+      pickup: at(delivery, 'pickup_latitude', 'pickup_longitude'),
+      destination: at(delivery, 'dropoff_latitude', 'dropoff_longitude'),
+      toPickup: status == 'accepted',
+      waiting: step == 2 || step == 4,
+      shop: shop,
+    );
+  }
+
   final locationService = const ExpressLocationService();
   StreamSubscription? positionSubscription;
   StreamSubscription<String>? driverForegroundPushSubscription;
@@ -10470,12 +10624,21 @@ class _DriverMapHomeState extends State<DriverMapHome>
       try {
         final points = await _expressRoadRoute(from, target);
         if (!mounted) return;
+        final first = driverActiveRoadRoute.isEmpty;
         driverActiveRoadRouteKey = key;
         setState(() => driverActiveRoadRoute = points);
+        if (first) _refitServiceIfFollowing();
       } finally {
         driverActiveRoadRouteLoading = false;
       }
     }());
+  }
+
+  void _refitServiceIfFollowing() {
+    if (DriverHeadingCamera.shouldFollow(
+        userMovedAt: driverMapUserMovedAt, now: DateTime.now())) {
+      _fitServiceRoute();
+    }
   }
 
   LatLng? _driverTripTarget(Map<String, dynamic>? trip) {
@@ -10497,9 +10660,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
     return LatLng(lat, lng);
   }
 
-  /// Viaje de taxi o pedido/envío activo: la cámara sigue al vehículo con zoom
-  /// de manejo (ya no encuadra conductor + destino; el destino se ve por la
-  /// ruta dibujada). Con «rumbo arriba» el mapa gira con la marcha.
+  /// Servicio en curso sin navegar: el mapa muestra siempre la ruta completa y
+  /// se acerca a medida que se avanza.
   void _followActiveDriverTrip(LatLng point) {
     if (driverNav.active || _requestOnMap) return;
     if (cachedData?.activeTrip == null && cachedData?.activeDelivery == null) {
@@ -10513,7 +10675,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final elapsed = driverLastCameraAt == null
         ? const Duration(days: 1)
         : now.difference(driverLastCameraAt!);
-    if (elapsed < const Duration(seconds: 1)) return;
+    if (elapsed < const Duration(seconds: 3)) return;
+    final previous = driverLastCameraPoint;
+    if (previous != null &&
+        const Distance().as(LengthUnit.Meter, previous, point) < 12) {
+      return;
+    }
     driverLastCameraPoint = point;
     driverLastCameraAt = now;
     _followDriverCamera(point, zoom: DriverHeadingCamera.drivingZoom);
@@ -10523,8 +10690,15 @@ class _DriverMapHomeState extends State<DriverMapHome>
   /// el camino más corto y deja el vehículo abajo (~68 % de la altura visible)
   /// corriendo el centro hacia adelante. «Norte arriba» (o sin rumbo todavía):
   /// centra en el área visible como siempre y, si venía girado, vuelve al norte.
-  void _followDriverCamera(LatLng point, {required double zoom}) {
+  ///
+  /// Con un servicio en curso encuadra la ruta completa, salvo [closeUp].
+  void _followDriverCamera(
+    LatLng point, {
+    required double zoom,
+    bool closeUp = false,
+  }) {
     if (!mounted || driverNav.active) return;
+    if (!closeUp && _fitServiceRoute()) return;
     final MapCamera cam;
     try {
       cam = mapController.camera;
@@ -10561,7 +10735,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final vehicleY = DriverHeadingCamera.vehicleScreenY(
       viewportHeight: size.height,
       topInset: MediaQuery.paddingOf(context).top + 72,
-      bottomOccludedHeight: active ? 330 : .36 * size.height,
+      bottomOccludedHeight: active
+          ? _serviceBottomInset
+          : .36 * size.height,
     );
     // Arriba de la pantalla = -rotación (el rumbo que queda hacia arriba).
     final center = DriverHeadingCamera.forwardCenter(
@@ -10579,6 +10755,13 @@ class _DriverMapHomeState extends State<DriverMapHome>
       curve: Curves.easeOut,
     );
   }
+
+  /// Lo que tapa la tarjeta del servicio, con su margen y los botones.
+  double get _serviceBottomInset =>
+      MediaQuery.paddingOf(context).bottom +
+      driverRequestCardMargin +
+      (_serviceCardHeight > 0 ? _serviceCardHeight : 300) +
+      22;
 
   /// Rotación del mapa para Navegar: mismo criterio que el seguimiento normal.
   double _navMapRotation() {
@@ -10852,12 +11035,16 @@ class _DriverMapHomeState extends State<DriverMapHome>
   void _animateToFit(
     CameraFit fit, {
     Duration duration = const Duration(milliseconds: 900),
+    double? rotation,
   }) {
     try {
-      final target = fit.fit(mapController.camera);
+      final camera = mapController.camera;
+      final target = fit.fit(
+          rotation == null ? camera : camera.withRotation(rotation));
       _animateMap(
         toCenter: target.center,
         toZoom: target.zoom,
+        toRotation: rotation,
         duration: duration,
       );
     } catch (_) {
@@ -10928,20 +11115,19 @@ class _DriverMapHomeState extends State<DriverMapHome>
             ..._routeAhead(route.points, me),
             ..._routeAhead(driverNav.altRoute, me),
           ];
-          final raw = LatLngBounds.fromPoints(pts);
-          final c = raw.center;
-          // Margen mínimo ~90 m: una ruta muy corta no se pega al borde.
-          final halfLat = math.max((raw.north - raw.south) / 2, 0.0008);
-          final halfLng = math.max((raw.east - raw.west) / 2, 0.0008);
+          // La ruta completa queda entre la franja de giro y la tarjeta.
+          final fit = driverRouteFit(
+            points: pts,
+            viewport: MediaQuery.sizeOf(context),
+            safeArea: MediaQuery.paddingOf(context),
+            cardHeight: _serviceCardHeight > 0 ? _serviceCardHeight : 250,
+            topInset: 116,
+            rightInset: 78,
+            gap: 76,
+          );
+          if (fit == null) return;
           _animateToFit(
-            CameraFit.bounds(
-              bounds: LatLngBounds(
-                LatLng(c.latitude - halfLat, c.longitude - halfLng),
-                LatLng(c.latitude + halfLat, c.longitude + halfLng),
-              ),
-              padding: const EdgeInsets.fromLTRB(40, 190, 40, 330),
-              maxZoom: 17,
-            ),
+            fit,
             // Al entrar a la vista ampliada, zoom lento; los ajustes mientras
             // se avanza son más cortos.
             duration: driverNavLastOverview
@@ -10955,11 +11141,16 @@ class _DriverMapHomeState extends State<DriverMapHome>
             movedAt != null && DateTime.now().difference(movedAt) < _mapUserPause;
         if (driverNavLastOverview || !userPaused) {
           final size = MediaQuery.sizeOf(context);
-          final offset = visibleAreaCenterOffset(
-            viewportHeight: size.height,
-            topInset: MediaQuery.paddingOf(context).top + 150,
-            bottomOccludedHeight: .30 * size.height,
-          );
+          // Con el rumbo arriba, la flecha queda justo sobre la tarjeta para
+          // ver más camino; con el norte arriba, en el centro de lo visible.
+          final bottom = _serviceBottomInset;
+          final offset = _driverHeadingUpPref
+              ? Offset(0, math.max(0, size.height / 2 - bottom - 90))
+              : visibleAreaCenterOffset(
+                  viewportHeight: size.height,
+                  topInset: MediaQuery.paddingOf(context).top + 116,
+                  bottomOccludedHeight: bottom,
+                );
           // Cambio de modo (ampliar -> seguir o recién iniciada): zoom lento.
           // Seguimiento normal con GPS: deslizamiento corto y suave.
           _animateMap(
@@ -11063,8 +11254,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final cashLabel = cash == null
         ? null
         : cash.isCollect
-            ? 'MONTO A COBRAR AL CLIENTE'
-            : 'NO COBRAR AL CLIENTE';
+            ? 'Monto a cobrar al cliente'
+            : 'No cobrar al cliente';
     final cashBig = cash == null
         ? (freeByCoupon
             ? (couponCredit > 0 ? 'Viaje gratis' : 'Ya está pagado')
@@ -11083,15 +11274,14 @@ class _DriverMapHomeState extends State<DriverMapHome>
             : 'El local ya te pagó el delivery ($fareLabel) antes de recoger el pedido. '
                 'No recibas dinero del cliente.';
 
-    return await showDialog<bool>(
-          context: context,
-          barrierDismissible: false,
-          builder: (dialogContext) => ExpressJourneyDialog(
-            icon: freeByCoupon ? Icons.task_alt_rounded
+    return showDriverConfirm(
+      context,
+      dismissible: false,
+      icon: freeByCoupon ? Icons.task_alt_rounded
                 : isCash ? Icons.payments_rounded
                 : isDriverQr ? Icons.qr_code_rounded
                 : Icons.task_alt_rounded,
-            title: cash != null
+      title: cash != null
                 ? (cash.isCollect ? 'Confirmar entrega y cobro' : 'Confirmar entrega')
                 : isParcel
                 ? (isCash ? 'Confirmar entrega y cobro'
@@ -11100,67 +11290,19 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     : isCash ? 'Confirmar cobro del viaje'
                     : isDriverQr ? 'Confirmar pago por QR'
                     : '¿Finalizar este viaje?'),
-            subtitle: isParcel
+      message: isParcel
                 ? 'Verifica que entregaste el paquete al destinatario '
                     'antes de completar el servicio.'
                 : 'Asegúrate de que el pasajero llegó a su destino '
                     'antes de marcar el viaje como completado.',
-            content: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0B57D0).withValues(alpha: .08),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: const Color(0xFF0B57D0).withValues(alpha: .14),
-                ),
-              ),
-              child: Column(
-                children: [
-                  Text(
-                    cashLabel ??
-                    (freeByCoupon || fullWallet ? 'NO COBRAR AL PASAJERO' :
-                    isCash ? 'MONTO A COBRAR EN EFECTIVO'
-                        : isDriverQr ? 'MONTO RECIBIDO POR QR'
-                        : isParcel ? 'IMPORTE DEL ENVÍO' : 'IMPORTE DEL VIAJE'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: .5,
-                      fontSize: 11,
-                    ),
-                  ),
-                  const SizedBox(height: 5),
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(
-                      cashBig,
-                      style: TextStyle(
-                        fontSize: 32,
-                        fontWeight: FontWeight.w900,
-                        color: Theme.of(dialogContext).colorScheme.onSurface,
-                      ),
-                    ),
-                  ),
-                  if (rainExtra > 0 && fare > rainExtra) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      'Viaje ' + _rideMoney(fare - rainExtra, currency),
-                      style: const TextStyle(
-                          fontSize: 13, fontWeight: FontWeight.w800),
-                    ),
-                    const SizedBox(height: 6),
-                    RainSurchargeLine(
-                      key: const ValueKey('rain-surcharge-finish-line'),
-                      compact: true,
-                      text: 'Adicional por lluvia + ' +
-                          _rideMoney(rainExtra, currency),
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  Text(
-                    cashDetail ?? (freeByCoupon
+      body: DriverAmountBox(
+        label: cashLabel ??
+                    (freeByCoupon || fullWallet ? 'No cobrar al pasajero' :
+                    isCash ? 'Monto a cobrar en efectivo'
+                        : isDriverQr ? 'Monto recibido por QR'
+                        : isParcel ? 'Importe del envío' : 'Importe del viaje'),
+        value: cashBig,
+        detail: cashDetail ?? (freeByCoupon
                         ? (couponCredit > 0
                             ? 'El cupón cubre todo el viaje. Express te acredita '
                                 '${_rideMoney(couponCredit, currency)} en tu billetera. '
@@ -11181,47 +11323,30 @@ class _DriverMapHomeState extends State<DriverMapHome>
                         : isDriverQr
                             ? 'Comprueba la transferencia en tu cuenta.'
                             : 'Medio de pago: ${_paymentLabel(payment)}.'),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      height: 1.35,
-                      color: Theme.of(dialogContext).colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
+        extra: [
+          if (rainExtra > 0 && fare > rainExtra) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Viaje ' + _rideMoney(fare - rainExtra, currency),
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
             ),
-            actions: [
-              FilledButton.icon(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                icon: const Icon(Icons.check_circle_rounded),
-                label: Text(cash != null
+            const SizedBox(height: 6),
+            RainSurchargeLine(
+              key: const ValueKey('rain-surcharge-finish-line'),
+              compact: true,
+              text: 'Adicional por lluvia + ' + _rideMoney(rainExtra, currency),
+            ),
+          ],
+        ],
+      ),
+      okLabel: cash != null
                      ? (cash.isCollect ? 'Entregado y cobrado' : 'Entregado')
                      : isParcel
                      ? (isCash ? 'Entregado y cobrado' : 'Marcar entregado')
                      : (freeByCoupon ? 'Finalizar viaje'
-                         : isCash ? 'Ya cobré · Finalizar' : 'Finalizar viaje')),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size.fromHeight(50),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-              ),
-              OutlinedButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size.fromHeight(48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                ),
-                child: Text(isParcel ? 'Volver a la entrega' : 'Volver al viaje'),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+                         : isCash ? 'Ya cobré · Finalizar' : 'Finalizar viaje'),
+      noLabel: isParcel ? 'Volver a la entrega' : 'Volver al viaje',
+    );
   }
 
   bool get _driverFocusLocked => shouldLockDriverNavigation(
@@ -12545,6 +12670,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
       pending,
       counterpartLabel: pending['service_mode'] == 'parcel'
           ? 'cliente del envío' : 'pasajero',
+      asDriver: true,
     );
     if (saved && mounted) {
       final current = cachedData;
@@ -13544,20 +13670,14 @@ class _DriverMapHomeState extends State<DriverMapHome>
                     '${_rideMoney(pickupCash.total, pickupCurrency)} (pedido + delivery).'
                 : 'Cobra al local el delivery: ${_rideMoney(pickupCash.fee, pickupCurrency)}, antes de recoger el pedido. '
                     'Confirma cuando tengas el pago y el paquete. Al entregar NO cobres al cliente: ya está pagado.';
-        final confirmed = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Confirmar recogida'),
-            content: Text(pickupText),
-            actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx, false),
-                child: const Text('Volver')),
-              FilledButton(onPressed: () => Navigator.pop(ctx, true),
-                child: const Text('Paquete recogido')),
-            ],
-          ),
+        final confirmed = await showDriverConfirm(
+          context,
+          icon: Icons.inventory_2_rounded,
+          title: 'Confirmar recogida',
+          message: pickupText,
+          okLabel: 'Paquete recogido',
         );
-        if (confirmed != true || !mounted) return;
+        if (!confirmed || !mounted) return;
       } else {
         pin = await _askBoardingPin();
         if (pin == null || !mounted) return;
@@ -13667,16 +13787,19 @@ class _DriverMapHomeState extends State<DriverMapHome>
   // Pasos de pantalla del pedido de restaurante que no cambian el estado del
   // servidor: «Llegué al local» y «Llegué con el cliente».
   final Set<String> restaurantSteps = <String>{};
-  String? restaurantLegKey;
-  List<LatLng> restaurantLegRoute = const [];
+  String? serviceNextLegKey;
+  // Tramo de A a B, en gris hasta recoger.
+  List<LatLng> serviceNextLeg = const [];
 
-  void _refreshRestaurantLeg(String id, LatLng from, LatLng to) {
-    if (restaurantLegKey == id) return;
-    restaurantLegKey = id;
+  void _refreshServiceNextLeg(String id, LatLng from, LatLng to) {
+    if (serviceNextLegKey == id) return;
+    serviceNextLegKey = id;
+    serviceNextLeg = const [];
     unawaited(() async {
       final points = await _expressRoadRoute(from, to);
-      if (!mounted || restaurantLegKey != id) return;
-      setState(() => restaurantLegRoute = points);
+      if (!mounted || serviceNextLegKey != id) return;
+      setState(() => serviceNextLeg = points);
+      _refitServiceIfFollowing();
     }());
   }
 
@@ -13745,7 +13868,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
   }
 
   Future<void> _cancelDriverTrip(Map<String, dynamic> trip) async {
-    final reason = await askExpressCancellationReason(context, 'viaje');
+    final reason = await showDriverCancelReason(
+        context, _expressIsParcelTrip(trip) ? 'envío' : 'viaje');
     if (reason == null || !mounted) return;
     final tripId = trip['id'].toString();
     final confirmedFee = await confirmTripCancellationFee(
@@ -13772,7 +13896,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
   }
 
   Future<void> _cancelDriverDelivery(Map<String, dynamic> delivery) async {
-    final reason = await askExpressCancellationReason(context, 'delivery');
+    final reason = await showDriverCancelReason(
+        context, _isRestaurantDelivery(delivery) ? 'pedido' : 'envío');
     if (reason == null || !mounted) return;
     try {
       await widget.service.cancelDelivery(
@@ -15050,168 +15175,61 @@ class _DriverMapHomeState extends State<DriverMapHome>
           }
         }
 
-        LatLng? activeTripTarget;
-        bool activeTripBeforePickup = false;
-        String? activeTripStatus;
-        if (driverPopupRide == null && data?.activeTrip != null) {
-          final trip = data!.activeTrip!;
-          activeTripStatus = trip['status']?.toString() ?? 'driver_assigned';
-          final ride = trip['ride_requests'] is Map
-              ? Map<String, dynamic>.from(trip['ride_requests'] as Map)
-              : <String, dynamic>{};
-          final pickupLat = asDouble(ride['pickup_latitude']);
-          final pickupLng = asDouble(ride['pickup_longitude']);
-          final destinationLat = asDouble(ride['destination_latitude']);
-          final destinationLng = asDouble(ride['destination_longitude']);
-
-          activeTripBeforePickup = activeTripStatus == 'driver_assigned' ||
-              activeTripStatus == 'driver_arriving';
-          final inTrip =
-              activeTripStatus == 'in_progress' || activeTripStatus == 'emergency';
-
-          if (activeTripBeforePickup &&
-              pickupLat != null &&
-              pickupLng != null) {
-            activeTripTarget = LatLng(pickupLat, pickupLng);
-          } else if (inTrip &&
-              destinationLat != null &&
-              destinationLng != null) {
-            activeTripTarget = LatLng(destinationLat, destinationLng);
-          }
-
-          if (activeTripTarget != null) {
+        final serviceStops = driverPopupJob == null ? _serviceStops(data) : null;
+        final serviceTarget = serviceStops?.target;
+        final serviceNext = driverNav.active ? null : serviceStops?.next;
+        if (serviceStops != null) {
+          for (final (point, pickup) in [
+            if (serviceNext != null) (serviceNext, false),
+            if (serviceTarget != null) (serviceTarget, serviceStops.toPickup),
+          ]) {
+            final shop = pickup && serviceStops.shop;
             markers.add(
               mapPointMarker(
-                point: activeTripTarget,
+                point: point,
                 width: 50,
                 height: 50,
-                color: activeTripBeforePickup
-                    ? expressBlue
-                    : const Color(0xFF12B76A),
-                label: activeTripBeforePickup ? 'A' : 'B',
+                color: pickup ? expressBlue : PassengerPalette.blueDark,
+                label: shop ? null : (pickup ? 'A' : 'B'),
+                icon: shop ? Icons.storefront_rounded : null,
                 stick: true,
                 classic: _MapPin(
-                  icon: activeTripBeforePickup
+                  icon: pickup
                       ? Icons.trip_origin_rounded
                       : Icons.location_on_rounded,
                   dark: true,
                 ),
               ),
             );
-
-            if (current != null) {
-              // Raya azul del viaje (de mi ubicación al punto A o B), también sin Navegar.
-              _refreshDriverActiveRoadRoute(
-                trip['id'].toString(),
-                activeTripStatus,
-                current!,
-                activeTripTarget,
-              );
-              final stageKey =
-                  trip['id'].toString() + ':' + activeTripStatus.toString();
-              if (driverMapTripStageKey != stageKey) {
-                driverMapTripStageKey = stageKey;
-                final origin = current!;
-                // Cambio de etapa: la cámara vuelve a seguir al vehículo (ya no
-                // encuadra los dos puntos; el destino se ve por la ruta dibujada).
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (!mounted) return;
-                  driverMapUserMovedAt = null;
-                  driverLastCameraAt = DateTime.now();
-                  _followDriverCamera(origin,
-                      zoom: DriverHeadingCamera.drivingZoom);
-                });
-              }
-            }
-          } else {
-            driverMapTripStageKey = null;
-            driverActiveRoadRouteKey = null;
-            driverActiveRoadRoute = const [];
           }
-        } else if (driverPopupRide == null && data?.activeDelivery != null) {
-          // Pedido de restaurante / envío aceptado: mismo mapa que un viaje
-          // (punto A = local o retiro, punto B = cliente) y ruta azul.
-          final delivery = data!.activeDelivery!;
-          activeTripStatus = delivery['status']?.toString() ?? 'accepted';
-          activeTripBeforePickup = activeTripStatus == 'accepted';
-          final lat = asDouble(delivery[
-              activeTripBeforePickup ? 'pickup_latitude' : 'dropoff_latitude']);
-          final lng = asDouble(delivery[
-              activeTripBeforePickup ? 'pickup_longitude' : 'dropoff_longitude']);
-          if (lat != null && lng != null) {
-            activeTripTarget = LatLng(lat, lng);
-            final restaurant = _isRestaurantDelivery(delivery);
-            markers.add(
-              mapPointMarker(
-                point: activeTripTarget,
-                width: 50,
-                height: 50,
-                color: activeTripBeforePickup
-                    ? expressBlue
-                    : const Color(0xFF12B76A),
-                label: (activeTripBeforePickup && restaurant)
-                    ? null
-                    : (activeTripBeforePickup ? 'A' : 'B'),
-                icon: (activeTripBeforePickup && restaurant)
-                    ? Icons.storefront_rounded
-                    : null,
-                stick: true,
-                classic: _MapPin(
-                  icon: activeTripBeforePickup
-                      ? Icons.trip_origin_rounded
-                      : Icons.location_on_rounded,
-                  dark: true,
-                ),
-              ),
-            );
-            // Pedido de restaurante antes de entregar: el cliente se ve en gris
-            // y su tramo desde el local queda dibujado (como en la maqueta).
-            final dropLat = asDouble(delivery['dropoff_latitude']);
-            final dropLng = asDouble(delivery['dropoff_longitude']);
-            if (restaurant &&
-                activeTripBeforePickup &&
-                dropLat != null &&
-                dropLng != null) {
-              final drop = LatLng(dropLat, dropLng);
-              markers.add(
-                mapPointMarker(
-                  point: drop,
-                  width: 46,
-                  height: 46,
-                  color: const Color(0xFF3A476A),
-                  icon: Icons.location_on_rounded,
-                  classic: const _MapPin(
-                      icon: Icons.location_on_rounded, dark: true),
-                ),
-              );
-              _refreshRestaurantLeg(delivery['id'].toString(), activeTripTarget, drop);
+          if (serviceTarget != null && serviceStops.next != null) {
+            _refreshServiceNextLeg(
+                serviceStops.id, serviceTarget, serviceStops.next!);
+          }
+          final me = current;
+          if (me != null && serviceTarget != null) {
+            if (driverMapTripStageKey != serviceStops.stageKey) {
+              driverMapTripStageKey = serviceStops.stageKey;
+              driverActiveRoadRouteKey = null;
+              driverActiveRoadRoute = const [];
+              // Cambio de etapa: el mapa vuelve a mostrar la ruta completa.
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted) return;
+                driverMapUserMovedAt = null;
+                driverLastCameraAt = DateTime.now();
+                _followDriverCamera(me, zoom: DriverHeadingCamera.drivingZoom);
+              });
             }
-            if (current != null) {
-              _refreshDriverActiveRoadRoute(
-                'delivery-' + delivery['id'].toString(),
-                activeTripStatus,
-                current!,
-                activeTripTarget,
-              );
-              final stageKey = 'delivery-' +
-                  delivery['id'].toString() +
-                  ':' +
-                  activeTripStatus.toString();
-              if (driverMapTripStageKey != stageKey) {
-                driverMapTripStageKey = stageKey;
-                final origin = current!;
-                // Cambio de etapa: la cámara vuelve a seguir al vehículo (ya no
-                // encuadra los dos puntos; el destino se ve por la ruta dibujada).
-                WidgetsBinding.instance.addPostFrameCallback((_) {
-                  if (!mounted) return;
-                  driverMapUserMovedAt = null;
-                  driverLastCameraAt = DateTime.now();
-                  _followDriverCamera(origin,
-                      zoom: DriverHeadingCamera.drivingZoom);
-                });
-              }
+            // Raya azul hasta el punto A o B, también sin Navegar.
+            if (!serviceStops.waiting) {
+              _refreshDriverActiveRoadRoute(serviceStops.id,
+                  serviceStops.status, me, serviceTarget);
             }
           }
+        } else if (data?.activeTrip == null && data?.activeDelivery == null) {
+          driverMapTripStageKey = null;
+          driverActiveRoadRouteKey = null;
+          driverActiveRoadRoute = const [];
         }
 
         final hasActiveDriverService =
@@ -15336,31 +15354,33 @@ class _DriverMapHomeState extends State<DriverMapHome>
                               ),
                         ],
                       ),
-                    if (driverPopupJob == null &&
-                        _isRestaurantDelivery(data?.activeDelivery) &&
-                        data?.activeDelivery?['status'] == 'accepted' &&
-                        !driverNav.active &&
-                        restaurantLegRoute.length >= 2)
+                    // Lo que sigue en gris; el tramo actual, lleno. Ya en el
+                    // punto, una línea punteada hasta él.
+                    if (serviceTarget != null && !driverNav.active)
                       PolylineLayer(
                         polylines: [
-                          Polyline(
-                            points: restaurantLegRoute,
-                            strokeWidth: 4,
-                            color: const Color(0xFF6F7FA8),
-                          ),
-                        ],
-                      ),
-                    if (driverPopupJob == null &&
-                        activeTripTarget != null &&
-                        !driverNav.active &&
-                        driverActiveRoadRoute.length >= 2)
-                      PolylineLayer(
-                        polylines: [
-                          Polyline(
-                            points: driverActiveRoadRoute,
-                            strokeWidth: 5,
-                            color: expressBlue,
-                          ),
+                          if (serviceNext != null && serviceNextLeg.length > 1)
+                            Polyline(
+                              points: serviceNextLeg,
+                              strokeWidth: 5,
+                              color: const Color(0xFF8E98AA),
+                            ),
+                          if (serviceStops!.waiting && current != null)
+                            Polyline(
+                              points: [current!, serviceTarget],
+                              strokeWidth: 5,
+                              color: PassengerPalette.blueDark,
+                              pattern: const StrokePattern.dotted(
+                                  spacingFactor: 1.8),
+                            )
+                          else if (driverActiveRoadRoute.length > 1)
+                            Polyline(
+                              points: driverActiveRoadRoute,
+                              strokeWidth: 5,
+                              color: expressBlue,
+                              borderStrokeWidth: 2,
+                              borderColor: Colors.white,
+                            ),
                         ],
                       ),
                     ListenableBuilder(
@@ -15722,6 +15742,19 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                           _onDriverNavChanged();
                                           return;
                                         }
+                                        final me =
+                                            driverPosition.value ?? current;
+                                        if (_serviceOnMap && me != null) {
+                                          // De cerca un momento; después el
+                                          // mapa vuelve a la ruta completa.
+                                          driverMapUserMovedAt = DateTime.now();
+                                          _followDriverCamera(me,
+                                              zoom: DriverHeadingCamera
+                                                  .drivingZoom,
+                                              closeUp: true);
+                                          _scheduleDriverFollowResume();
+                                          return;
+                                        }
                                         await _locate(recenter: true);
                                       },
                                     ),
@@ -15792,7 +15825,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
                               onReleaseReservation: _releaseDriverReservation,
                             );
                           }
-                          return _DriverBottomPanel(
+                          return _MeasureSize(
+                            enabled: true,
+                            onChange: (size) =>
+                                _onServiceCardResized(size.height),
+                            child: _DriverBottomPanel(
                             contactSwitches: contactSwitches,
                             controller: null,
                             data: data,
@@ -15811,6 +15848,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                             onRestaurantDelivered: _restaurantDelivered,
                             onCancelTrip: _cancelDriverTrip,
                             onCancelDelivery: _cancelDriverDelivery,
+                          ),
                           );
                         },
                       ),
@@ -16196,19 +16234,23 @@ class _DriverBottomPanel extends StatelessWidget {
     final activeIsRestaurantOrder =
         data.activeDelivery?['marketplace_order_id'] != null;
 
-    return _PanelShell(
-      controller: controller,
-      darkSurface: _riderHomeDark(context),
-      // When the outer driver tabs are hidden, preserve Android's gesture
-      // navigation safe area for the Arrived/Finish/Cancel trip actions.
-      bottomPadding: 8 + MediaQuery.viewPaddingOf(context).bottom,
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        driverRequestCardMargin,
+        0,
+        driverRequestCardMargin,
+        driverRequestCardMargin + MediaQuery.viewPaddingOf(context).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (data.activeTrip != null &&
-            !_expressIsParcelTrip(data.activeTrip!) &&
-            data.activeTrip!['status']?.toString() == 'in_progress')
-          DriverQueuedTripPanel(service: data.service),
         if (data.activeTrip != null)
-          _DriverActiveTripCard(
+          Flexible(child: _DriverActiveTripCard(
+            queued: !_expressIsParcelTrip(data.activeTrip!) &&
+                    data.activeTrip!['status']?.toString() == 'in_progress'
+                ? DriverQueuedTripPanel(service: data.service)
+                : null,
             trip: data.activeTrip!,
             passenger: data.counterpart,
             onMap: () => onTripTracking(data.activeTrip!),
@@ -16243,6 +16285,8 @@ class _DriverBottomPanel extends StatelessWidget {
               context,
               data.service,
               data.activeTrip!['id'].toString(),
+              asDriver: true,
+              parcel: _expressIsParcelTrip(data.activeTrip!),
             ),
             primaryLabel: _driverTripNextLabel(
               data.activeTrip!['status']?.toString(),
@@ -16259,14 +16303,14 @@ class _DriverBottomPanel extends StatelessWidget {
                     .contains(data.activeTrip!['status']?.toString())
                 ? () => onCancelTrip(data.activeTrip!)
                 : null,
-          )
+          ))
         else if (data.activeDelivery != null &&
             activeIsRestaurantOrder &&
             restaurantStepOf != null &&
             onRestaurantStep != null &&
             onRestaurantPickedUp != null &&
             onRestaurantDelivered != null)
-          _DriverOrderTripCard(
+          Flexible(child: _DriverOrderTripCard(
             key: ValueKey('restaurant-sheet-${data.activeDelivery!['id']}-'
                 '${restaurantStepOf!(data.activeDelivery!)}'),
             service: data.service,
@@ -16296,20 +16340,26 @@ class _DriverBottomPanel extends StatelessWidget {
             onCancel: data.activeDelivery!['status'] == 'accepted'
                 ? () => onCancelDelivery(data.activeDelivery!)
                 : null,
-          )
+          ))
         else if (data.activeDelivery != null) ...[
-          ExpressActiveCard(
-            icon: Icons.local_shipping_rounded,
-            title: data.counterpart?['full_name']?.toString().trim().isNotEmpty == true
+          Flexible(child: _DriverActiveTripCard(
+            trip: const <String, dynamic>{'status': 'in_progress'},
+            passenger: data.counterpart,
+            navigating: navigating,
+            navSummary: navSummary,
+            onExitNavigation: onExitNavigation,
+            orderIcon: Icons.inventory_2_rounded,
+            toPickup: data.activeDelivery!['status'] == 'accepted',
+            pickupText: '${data.activeDelivery!['pickup_address'] ?? '—'}',
+            destinationText:
+                '${data.activeDelivery!['dropoff_address'] ?? '—'}',
+            subtitleText: data.counterpart?['full_name']?.toString().trim().isNotEmpty == true
                 ? data.counterpart!['full_name'].toString()
                 : 'Cliente',
-            subtitle: _deliveryStatus(
+            titleText: _deliveryStatus(
               data.activeDelivery!['status']?.toString(),
               restaurantOrder: activeIsRestaurantOrder,
             ),
-            detail: activeIsRestaurantOrder
-                ? 'Cliente del restaurante'
-                : 'Cliente del delivery',
             onMap: () => onDeliveryTracking(data.activeDelivery!),
             onChat: () => Navigator.push(
               context,
@@ -16338,13 +16388,10 @@ class _DriverBottomPanel extends StatelessWidget {
                     null
                 ? () => onAdvanceDelivery(data.activeDelivery!)
                 : null,
-            dangerLabel: data.activeDelivery!['status'] == 'accepted'
-                ? 'Cancelar'
-                : null,
-            onDanger: data.activeDelivery!['status'] == 'accepted'
+            onCancel: data.activeDelivery!['status'] == 'accepted'
                 ? () => onCancelDelivery(data.activeDelivery!)
                 : null,
-          ),
+          )),
           if (activeIsRestaurantOrder)
             DriverSettlementCard(
               key: ValueKey(
@@ -16355,6 +16402,7 @@ class _DriverBottomPanel extends StatelessWidget {
             ),
         ]
       ],
+      ),
     );
   }
 }
@@ -16701,7 +16749,6 @@ class _PanelShell extends StatelessWidget {
   final ScrollController? controller;
   final List<Widget> children;
   final bool darkSurface;
-  final double? bottomPadding;
 
   /// Fondo gris claro (buscando conductor).
   final bool soft;
@@ -16713,7 +16760,6 @@ class _PanelShell extends StatelessWidget {
     required this.controller,
     required this.children,
     this.darkSurface = false,
-    this.bottomPadding,
     this.soft = false,
     this.handle = false,
   });
@@ -16762,7 +16808,7 @@ class _PanelShell extends StatelessWidget {
             16,
             6,
             16,
-            bottomPadding ?? 18 + MediaQuery.viewPaddingOf(context).bottom,
+            18 + MediaQuery.viewPaddingOf(context).bottom,
           );
 
           if (controller == null) {
@@ -20569,37 +20615,56 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
 
 /// Aviso de alerta SOS: el servicio queda pausado hasta que el administrador
 /// la resuelva. Llamar, chat y compartir siguen disponibles.
+/// Hacia el punto A: asignado, en camino o esperando.
+bool _tripGoesToPickup(String status) =>
+    status == 'driver_assigned' ||
+    status == 'driver_arriving' ||
+    status == 'driver_waiting';
+
+/// A y B del servicio en curso, y hacia cuál va el conductor.
+class _DriverServiceStops {
+  final String id;
+  final String status;
+  final LatLng? pickup;
+  final LatLng? destination;
+  final bool toPickup;
+
+  /// Ya está en el punto (esperando o entregando): sin ruta que seguir.
+  final bool waiting;
+  final bool shop;
+
+  const _DriverServiceStops({
+    required this.id,
+    required this.status,
+    required this.pickup,
+    required this.destination,
+    required this.toPickup,
+    required this.waiting,
+    this.shop = false,
+  });
+
+  LatLng? get target => toPickup ? pickup : destination;
+  LatLng? get next => toPickup ? destination : null;
+  String get stageKey => '$id:$status${waiting ? ':en-el-punto' : ''}';
+}
+
 class _SosPausedNotice extends StatelessWidget {
   final bool parcel;
 
   const _SosPausedNotice({required this.parcel});
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: const Color(0xFFFEF3F2),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFFECDCA)),
-      ),
-      child: Text(
-        parcel
+  Widget build(BuildContext context) => DriverRequestNote(
+        icon: Icons.warning_amber_rounded,
+        tone: DriverRequestNoteTone.danger,
+        text: parcel
             ? 'Alerta SOS activa. El envío está pausado mientras el administrador revisa la alerta. Llamar y chat siguen disponibles.'
             : 'Alerta SOS activa. El viaje está pausado mientras el administrador revisa la alerta. Llamar y chat siguen disponibles.',
-        style: const TextStyle(
-          color: Color(0xFFB42318),
-          fontSize: 12,
-          fontWeight: FontWeight.w800,
-          height: 1.3,
-        ),
-      ),
-    );
-  }
+      );
 }
 
-class _DriverActiveTripCard extends StatefulWidget {
+/// Pasa los datos del viaje, el envío o el pedido a la tarjeta del servicio.
+class _DriverActiveTripCard extends StatelessWidget {
   final Map<String, dynamic> trip;
   final Map<String, dynamic>? passenger;
   final VoidCallback onMap;
@@ -20614,6 +20679,9 @@ class _DriverActiveTripCard extends StatefulWidget {
   final VoidCallback? onPrimary;
   final VoidCallback? onCancel;
 
+  /// Siguiente viaje reservado.
+  final Widget? queued;
+
   /// Pedido de restaurante: la misma tarjeta del taxi con otros datos.
   final String? titleText;
   final String? subtitleText;
@@ -20621,6 +20689,11 @@ class _DriverActiveTripCard extends StatefulWidget {
   final String? photoUrl;
   final String? pickupText;
   final String? destinationText;
+
+  /// Local o paquete: icono en vez de la inicial.
+  final IconData? orderIcon;
+  final bool? toPickup;
+  final List<Widget> orderNotes;
   final List<Widget> extraDetails;
   final bool primaryBusy;
 
@@ -20638,63 +20711,35 @@ class _DriverActiveTripCard extends StatefulWidget {
     this.primaryLabel,
     this.onPrimary,
     this.onCancel,
+    this.queued,
     this.titleText,
     this.subtitleText,
     this.priceText,
     this.photoUrl,
     this.pickupText,
     this.destinationText,
+    this.orderIcon,
+    this.toPickup,
+    this.orderNotes = const [],
     this.extraDetails = const [],
     this.primaryBusy = false,
   });
 
   @override
-  State<_DriverActiveTripCard> createState() => _DriverActiveTripCardState();
-}
-
-class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
-    with SingleTickerProviderStateMixin {
-  // 0 = cerrada (compacta), 1 = abierta. Sigue al dedo al arrastrar.
-  late final AnimationController _open = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 260),
-  );
-  final GlobalKey _detailsKey = GlobalKey();
-
-  double get _detailsHeight {
-    final h = (_detailsKey.currentContext?.size?.height) ?? 0;
-    return h > 40 ? h : 200;
-  }
-
-  void _settle({double velocity = 0}) {
-    final target = velocity.abs() > 300
-        ? (velocity < 0 ? 1.0 : 0.0)
-        : (_open.value > .5 ? 1.0 : 0.0);
-    _open.animateTo(target, curve: Curves.easeOutCubic);
-  }
-
-  @override
-  void dispose() {
-    _open.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    final trip = widget.trip;
-    final passenger = widget.passenger;
     final ride = trip['ride_requests'] is Map
         ? Map<String, dynamic>.from(trip['ride_requests'] as Map)
         : <String, dynamic>{};
-    final passengerName = passenger?['full_name']?.toString().trim();
+    final passengerName = passenger?['full_name']?.toString().trim() ?? '';
     final status = trip['status']?.toString() ?? 'driver_assigned';
     final isParcel = _expressIsParcelTrip(trip);
     final sender = ride['parcel_sender_name']?.toString().trim() ?? '';
     final recipient = ride['parcel_recipient_name']?.toString().trim() ?? '';
     final recipientPhone =
         ride['parcel_recipient_phone']?.toString().trim() ?? '';
-    final isOrder = widget.titleText != null;
-    final pickup = widget.pickupText ??
+    final isOrder = titleText != null;
+    final goesToPickup = toPickup ?? _tripGoesToPickup(status);
+    final pickup = pickupText ??
         _expressDriverRouteLabel(
           ride,
           addressKey: 'pickup_address',
@@ -20702,7 +20747,7 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
           longitudeKey: 'pickup_longitude',
           fallback: 'Resolviendo ubicación…',
         );
-    final destination = widget.destinationText ??
+    final destination = destinationText ??
         _expressDriverRouteLabel(
           ride,
           addressKey: 'destination_address',
@@ -20717,513 +20762,190 @@ class _DriverActiveTripCardState extends State<_DriverActiveTripCard>
     final currency =
         ride['currency']?.toString() ?? trip['currency']?.toString() ?? 'BOB';
     final rainExtra = asDouble(ride['rain_surcharge']) ?? 0;
-    final dark = _riderHomeDark(context);
-    final primaryLabel = widget.primaryLabel;
-    final onCancel = widget.onCancel;
-    final onEmergency = widget.onEmergency;
 
-    final title = widget.titleText ??
+    final title = titleText ??
         switch (status) {
-      'driver_assigned' || 'driver_arriving' =>
-        isParcel ? 'Voy a recoger el paquete' : 'En camino al pasajero',
-      'driver_waiting' =>
-        isParcel ? 'Esperando al remitente' : 'Esperando al pasajero',
-      'in_progress' => isParcel ? 'Paquete en camino' : 'Viaje en curso',
-      _ => isParcel ? _parcelTripStatus(status) : _tripStatus(status),
-    };
-    final subtitle = widget.subtitleText ?? (isParcel
-        ? (status == 'in_progress'
-            ? 'Destinatario: ${recipient.isEmpty ? 'Por confirmar' : recipient}'
-            : 'Remitente: ${sender.isEmpty ? 'Cliente' : sender}')
-        : (passengerName == null || passengerName.isEmpty
-            ? 'Pasajero del viaje'
-            : passengerName));
-    final passengerPhotoUrl = isOrder
-        ? (widget.photoUrl?.trim() ?? '')
+          'driver_assigned' || 'driver_arriving' =>
+            isParcel ? 'Voy a recoger el paquete' : 'En camino al pasajero',
+          'driver_waiting' =>
+            isParcel ? 'Esperando al remitente' : 'Esperando al pasajero',
+          'in_progress' => isParcel ? 'Paquete en camino' : 'Viaje en curso',
+          _ => isParcel ? _parcelTripStatus(status) : _tripStatus(status),
+        };
+    final subtitle = subtitleText ??
+        (isParcel
+            ? (status == 'in_progress'
+                ? 'Destinatario: ${recipient.isEmpty ? 'Por confirmar' : recipient}'
+                : 'Remitente: ${sender.isEmpty ? 'Cliente' : sender}')
+            : (passengerName.isEmpty ? 'Pasajero del viaje' : passengerName));
+    final photo = isOrder
+        ? (photoUrl?.trim() ?? '')
         : isParcel
             ? ''
             : (passenger?['avatar_url']?.toString().trim() ?? '');
-    final initial = isOrder
-        ? (subtitle.trim().isEmpty
+    final name = isOrder ? subtitle.trim() : passengerName;
+    final initial = isParcel || orderIcon != null || name.isEmpty
+        ? null
+        : name.characters.first.toUpperCase();
+    final due = passengerDue ?? fare;
+    final price = priceText ??
+        (due == null
             ? null
-            : subtitle.trim().characters.first.toUpperCase())
-        : (!isParcel && passengerName != null && passengerName.isNotEmpty)
-            ? passengerName.characters.first.toUpperCase()
-            : null;
+            : _rideMoney(
+                rainExtra > 0 && due > rainExtra ? due - rainExtra : due,
+                currency));
+    final scheduledAt = _driverScheduledAt(ride);
+    final walletNote = isParcel || isOrder || promotionCredit > 0
+        ? null
+        : _driverWalletNote(
+            ride,
+            passengerDue != null && passengerDue > 0
+                ? passengerDue + walletPaid
+                : fare ?? 0,
+            walletPaid: walletPaid);
 
-    // La cuarta casilla de la fila: Cancelar antes de abordar, SOS en viaje.
-    Widget? fourth;
-    if (onCancel != null) {
-      fourth = _TripQuickAction(
-        icon: Icons.close_rounded,
-        label: 'Cancelar',
-        danger: true,
-        onTap: onCancel,
-      );
-    } else if (onEmergency != null && status != 'emergency') {
-      fourth = _TripQuickAction(
-        icon: Icons.warning_amber_rounded,
-        label: 'SOS',
-        danger: true,
-        onTap: onEmergency,
-      );
-    }
-
-    return GestureDetector(
-      behavior: HitTestBehavior.translucent,
-      onVerticalDragUpdate: (d) {
-        _open.value =
-            (_open.value - d.delta.dy / _detailsHeight).clamp(0.0, 1.0);
-      },
-      onVerticalDragEnd: (d) => _settle(velocity: d.primaryVelocity ?? 0),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: dark ? const Color(0xFF141414) : Colors.white,
-          borderRadius: BorderRadius.circular(24),
-          border: Border.all(color: _riderBorder(context)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x1A000000),
-              blurRadius: 22,
-              offset: Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _TripSheetGrip(
-              open: _open,
-              onTap: () => _settle(velocity: _open.value > .5 ? 400 : -400),
-            ),
-            Row(
-              children: [
-                TripTappablePhoto(
-                  onTap: passengerPhotoUrl.isEmpty
-                      ? null
-                      : () => showTripPhotoViewer(
-                            context,
-                            title: isOrder ? 'Pedido' : 'Pasajero',
-                            icon: Icons.person_rounded,
-                            caption: isOrder
-                                ? subtitle
-                                : (passengerName == null ||
-                                        passengerName.isEmpty)
-                                    ? 'Pasajero del viaje'
-                                    : passengerName,
-                            networkUrl: passengerPhotoUrl,
-                          ),
-                  child: Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: expressBlue.withValues(alpha: .12),
-                    shape: BoxShape.circle,
-                  ),
-                  alignment: Alignment.center,
-                  clipBehavior: Clip.antiAlias,
-                  child: passengerPhotoUrl.isNotEmpty
-                      ? Image.network(
-                          passengerPhotoUrl,
-                          width: 48,
-                          height: 48,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, __, ___) => Text(
-                            initial ?? '',
-                            style: const TextStyle(
-                              color: expressBlue,
-                              fontSize: 20,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        )
-                      : initial != null
-                      ? Text(
-                          initial,
-                          style: const TextStyle(
-                            color: expressBlue,
-                            fontSize: 20,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        )
-                      : Icon(
-                          isParcel
-                              ? Icons.inventory_2_outlined
-                              : Icons.person_rounded,
-                          color: expressBlue,
-                        ),
+    return DriverServiceCard(
+      avatar: TripTappablePhoto(
+        onTap: photo.isEmpty
+            ? null
+            : () => showTripPhotoViewer(
+                  context,
+                  title: isOrder ? 'Pedido' : 'Pasajero',
+                  icon: Icons.person_rounded,
+                  caption: isOrder
+                      ? subtitle
+                      : passengerName.isEmpty
+                          ? 'Pasajero del viaje'
+                          : passengerName,
+                  networkUrl: photo,
                 ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: status == 'emergency'
-                              ? const Color(0xFFD92D20)
-                              : _riderText(context),
-                          fontSize: 16,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: _riderMuted(context),
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                if (fare != null || widget.priceText != null) ...[
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 7,
-                    ),
-                    decoration: BoxDecoration(
-                      color: expressBlue.withValues(alpha: .10),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      widget.priceText ??
-                          _rideMoney(
-                          rainExtra > 0 && (passengerDue ?? fare)! > rainExtra
-                              ? (passengerDue ?? fare)! - rainExtra
-                              : (passengerDue ?? fare),
-                          currency),
-                      style: const TextStyle(
-                        color: expressBlue,
-                        fontSize: 15,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            if (rainExtra > 0) ...[
-              const SizedBox(height: 8),
-              RainSurchargeLine(
-                key: const ValueKey('rain-surcharge-driver-trip-line'),
-                compact: true,
-                text: 'Adicional por lluvia + ' + _rideMoney(rainExtra, currency),
-              ),
-            ],
-            if (_driverScheduledAt(ride) != null) ...[
-              const SizedBox(height: 8),
-              _driverScheduleBanner(
-                'Viaje programado · ${_driverScheduleLabel(_driverScheduledAt(ride)!)}',
-                'Llega al punto de recogida unos minutos antes de esa hora.',
-                key: const ValueKey('driver-scheduled-trip-line'),
-              ),
-            ],
-            if (status == 'emergency') ...[
-              const SizedBox(height: 10),
-              _SosPausedNotice(parcel: isParcel),
-            ],
-            const SizedBox(height: 10),
-            if (!widget.navigating)
-            Row(
-              children: [
-                Expanded(
-                  child: _TripQuickAction(
-                    icon: Icons.navigation_rounded,
-                    label: 'Waze',
-                    onTap: widget.onMap,
-                  ),
-                ),
-                const SizedBox(width: 7),
-                Expanded(
-                  child: _TripQuickAction(
-                    icon: Icons.chat_bubble_outline_rounded,
-                    label: 'Chat',
-                    onTap: widget.onChat,
-                  ),
-                ),
-                const SizedBox(width: 7),
-                if (widget.contactVisible)
-                  Expanded(
-                    child: _TripQuickAction(
-                      icon: Icons.phone_outlined,
-                      label: 'Llamar',
-                      onTap: widget.onCall,
-                    ),
-                  ),
-                if (fourth != null) ...[
-                  const SizedBox(width: 7),
-                  Expanded(child: fourth),
-                ],
-              ],
-            ),
-            if (widget.navigating) ...[
-              if (widget.navSummary != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 2),
-                  child: Text(
-                    widget.navSummary!,
-                    style: TextStyle(color: _riderMuted(context), fontSize: 13),
-                  ),
-                ),
-              Row(
-                children: [
-                  Expanded(
-                    child: SizedBox(
-                      height: 46,
-                      child: OutlinedButton(
-                        key: DriverTourKeys.exit,
-                        onPressed: widget.onExitNavigation,
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFFD62839),
-                          side: const BorderSide(color: Color(0xFFD62839), width: 2),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
-                        child: const Text(
-                          'Salir',
-                          style: TextStyle(fontWeight: FontWeight.w800),
-                        ),
-                      ),
-                    ),
-                  ),
-                  if (primaryLabel != null) ...[
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: SizedBox(
-                        height: 46,
-                        child: FilledButton(
-                          onPressed:
-                              widget.primaryBusy ? null : widget.onPrimary,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: expressBlue,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
-                          child: Text(
-                            primaryLabel,
-                            style: const TextStyle(fontWeight: FontWeight.w800),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ],
-            if (status == 'driver_waiting') ...[
-              const SizedBox(height: 10),
-              if (!isParcel)
-                _DriverPickupWaitNotice(
-                  waitingSince: trip['driver_waiting_since']?.toString(),
-                  passengerOnWayAt: trip['passenger_on_way_at']?.toString(),
-                ),
-              const SizedBox(height: 8),
-              Text(
-                isParcel
-                    ? 'Cuando recibas el paquete del remitente, confirma la recogida.'
-                    : 'Pide al pasajero el PIN de 4 dígitos antes de iniciar el viaje.',
-                style: TextStyle(color: _riderMuted(context), fontSize: 11),
-              ),
-            ],
-            if (primaryLabel != null && !widget.navigating) ...[
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: FilledButton(
-                  onPressed: widget.primaryBusy ? null : widget.onPrimary,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: expressBlue,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                  ),
-                  child: Text(
-                    primaryLabel,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-            // Detalle: sube y baja con la tarjeta.
-            AnimatedBuilder(
-              animation: _open,
-              builder: (context, child) => ClipRect(
-                child: Align(
-                  alignment: Alignment.topCenter,
-                  heightFactor: _open.value,
-                  child: Opacity(opacity: _open.value, child: child),
-                ),
-              ),
-              child: Column(
-                key: _detailsKey,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const SizedBox(height: 12),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(12),
-                    decoration: BoxDecoration(
-                      color: _riderSoftSurface(context),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: _riderBorder(context)),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        _DriverRouteLine(
-                          icon: Icons.trip_origin_rounded,
-                          text: pickup,
-                        ),
-                        const SizedBox(height: 8),
-                        _DriverRouteLine(
-                          icon: Icons.location_on_rounded,
-                          text: destination,
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (isParcel && status == 'in_progress' && recipientPhone.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 9),
-                      child: Text(
-                        'Teléfono del destinatario: $recipientPhone',
-                        style: TextStyle(
-                          color: _riderMuted(context),
-                          fontSize: 12,
-                        ),
-                      ),
-                    ),
-                  if (!isParcel &&
-                      !isOrder &&
-                      promotionCredit <= 0 &&
-                      _driverWalletNote(
-                              ride,
-                              passengerDue != null && passengerDue > 0
-                                  ? passengerDue + walletPaid
-                                  : fare ?? 0,
-                              walletPaid: walletPaid) !=
-                          null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 9),
-                      child: _driverWalletBanner(
-                        _driverWalletNote(
-                            ride,
-                            passengerDue != null && passengerDue > 0
-                                ? passengerDue + walletPaid
-                                : fare ?? 0,
-                            walletPaid: walletPaid)!,
-                        key: const ValueKey('driver-wallet-full-line'),
-                      ),
-                    ),
-                  ...widget.extraDetails,
-                  if ((promotionCredit > 0 || walletPaid > 0) && passengerDue != null)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 9),
-                      child: Text(
-                        'Tarifa ${_rideMoney(passengerDue + promotionCredit + walletPaid, currency)} · cobras ${_rideMoney(passengerDue, currency)}'
-                        '${promotionCredit > 0 ? ' · ${_rideMoney(promotionCredit, currency)} de cupón acreditados en tu billetera' : ''}'
-                        '${walletPaid > 0 ? ' · ${_rideMoney(walletPaid, currency)} ya pagados con su billetera Express (se acreditan en la tuya al terminar)' : ''}',
-                        style: TextStyle(
-                          color: _riderMuted(context),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
+        child: DriverServiceAvatar(
+          photoUrl: photo,
+          initial: initial,
+          icon: orderIcon ??
+              (isParcel ? Icons.inventory_2_rounded : Icons.person_rounded),
         ),
       ),
+      title: title,
+      titleDanger: status == 'emergency',
+      subtitle: subtitle,
+      price: price,
+      navigationNotes: [
+        if (status == 'emergency') _SosPausedNotice(parcel: isParcel),
+      ],
+      notes: [
+        if (status == 'emergency') ...[
+          _SosPausedNotice(parcel: isParcel),
+        ],
+        if (status == 'driver_waiting' && !isParcel)
+          _DriverPickupWaitNotice(
+            waitingSince: trip['driver_waiting_since']?.toString(),
+            passengerOnWayAt: trip['passenger_on_way_at']?.toString(),
+          ),
+        if (queued != null) queued!,
+        if (scheduledAt != null)
+          DriverRequestNote(
+            key: const ValueKey('driver-scheduled-trip-line'),
+            icon: Icons.event_rounded,
+            text: 'Viaje programado · ${_driverScheduleLabel(scheduledAt)}. '
+                'Llega al punto de recogida unos minutos antes de esa hora.',
+          ),
+        if (rainExtra > 0)
+          DriverRequestNote(
+            key: const ValueKey('rain-surcharge-driver-trip-line'),
+            icon: Icons.water_drop_rounded,
+            text: 'Adicional por lluvia + ${_rideMoney(rainExtra, currency)}',
+          ),
+        if (walletNote != null)
+          DriverRequestNote(
+            key: const ValueKey('driver-wallet-full-line'),
+            icon: Icons.account_balance_wallet_rounded,
+            tone: DriverRequestNoteTone.money,
+            text: walletNote,
+          ),
+        ...orderNotes,
+      ],
+      toPickup: goesToPickup,
+      pointLabel: goesToPickup
+          ? (isOrder && orderIcon != Icons.inventory_2_rounded
+              ? 'Recoger en el local'
+              : 'Recogida')
+          : (isOrder || isParcel ? 'Entrega' : 'Destino'),
+      pointAddress: goesToPickup ? pickup : destination,
+      actions: [
+        DriverServiceAction(
+          icon: Icons.navigation_rounded,
+          label: 'Waze',
+          onTap: onMap,
+        ),
+        DriverServiceAction(
+          icon: Icons.chat_bubble_outline_rounded,
+          label: 'Chat',
+          onTap: onChat,
+        ),
+        if (contactVisible)
+          DriverServiceAction(
+            icon: Icons.phone_rounded,
+            label: 'Llamar',
+            onTap: onCall,
+          ),
+        // La cuarta casilla: Cancelar antes de abordar, SOS en viaje.
+        if (onCancel != null)
+          DriverServiceAction(
+            icon: Icons.close_rounded,
+            label: 'Cancelar',
+            danger: true,
+            onTap: onCancel!,
+          )
+        else if (onEmergency != null && status != 'emergency')
+          DriverServiceAction(
+            icon: Icons.warning_amber_rounded,
+            label: 'SOS',
+            danger: true,
+            onTap: onEmergency!,
+          ),
+      ],
+      help: status != 'driver_waiting'
+          ? null
+          : isParcel
+              ? 'Cuando recibas el paquete del remitente, confirma la recogida.'
+              : 'Pide al pasajero el PIN de 4 dígitos antes de iniciar el viaje.',
+      from: pickup,
+      to: destination,
+      details: [
+        if (isParcel && status == 'in_progress' && recipientPhone.isNotEmpty)
+          _DriverServiceInfo('Teléfono del destinatario: $recipientPhone'),
+        ...extraDetails,
+        if ((promotionCredit > 0 || walletPaid > 0) && passengerDue != null)
+          _DriverServiceInfo(
+            'Tarifa ${_rideMoney(passengerDue + promotionCredit + walletPaid, currency)} · cobras ${_rideMoney(passengerDue, currency)}'
+            '${promotionCredit > 0 ? ' · ${_rideMoney(promotionCredit, currency)} de cupón acreditados en tu billetera' : ''}'
+            '${walletPaid > 0 ? ' · ${_rideMoney(walletPaid, currency)} ya pagados con su billetera Express (se acreditan en la tuya al terminar)' : ''}',
+          ),
+      ],
+      primaryLabel: primaryLabel,
+      onPrimary: primaryBusy ? null : onPrimary,
+      navigating: navigating,
+      navSummary: navSummary,
+      onExitNavigation: onExitNavigation,
+      exitKey: DriverTourKeys.exit,
     );
   }
 }
 
-/// Barra superior de las tarjetas de viaje: asa, texto guía y toque para
-/// abrir o cerrar. El arrastre lo maneja la tarjeta entera.
-class _TripSheetGrip extends StatelessWidget {
-  final Animation<double> open;
-  final VoidCallback onTap;
-
-  const _TripSheetGrip({required this.open, required this.onTap});
+class _DriverServiceInfo extends StatelessWidget {
+  final String text;
+  const _DriverServiceInfo(this.text);
 
   @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: SizedBox(
-        width: double.infinity,
-        height: 34,
-        child: Center(
-          child: AnimatedBuilder(
-            animation: open,
-            builder: (_, __) {
-              final isOpen = open.value > .5;
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Container(
-                    width: 38,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: _riderBorder(context),
-                      borderRadius: BorderRadius.circular(9),
-                    ),
-                  ),
-                  const SizedBox(height: 3),
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        isOpen
-                            ? Icons.keyboard_arrow_down_rounded
-                            : Icons.keyboard_arrow_up_rounded,
-                        size: 15,
-                        color: _riderMuted(context),
-                      ),
-                      const SizedBox(width: 3),
-                      Text(
-                        isOpen
-                            ? 'Desliza hacia abajo para ocultar'
-                            : 'Desliza hacia arriba para ver más',
-                        style: TextStyle(
-                          color: _riderMuted(context),
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              );
-            },
-          ),
+  Widget build(BuildContext context) => Text(
+        text,
+        style: TextStyle(
+          color: PassengerPalette.muted(context),
+          fontSize: 13,
+          height: 1.4,
         ),
-      ),
-    );
-  }
+      );
 }
 
 class _DriverPickupWaitNotice extends StatefulWidget {
@@ -21288,109 +21010,23 @@ class _DriverPickupWaitNoticeState
     final passengerOnWay =
         widget.passengerOnWayAt != null && widget.passengerOnWayAt!.isNotEmpty;
     final expired = remainingSeconds == 0;
-    final dark = _riderHomeDark(context);
 
-    final background = dark
-        ? passengerOnWay
-            ? const Color(0xFF0B2B21)
-            : expired
-                ? const Color(0xFF351817)
-                : const Color(0xFF332713)
-        : passengerOnWay
-            ? const Color(0xFFEAFBF3)
-            : expired
-                ? const Color(0xFFFFF1F0)
-                : const Color(0xFFFFF8E8);
-    final border = dark
-        ? passengerOnWay
-            ? const Color(0xFF176B52)
-            : expired
-                ? const Color(0xFF8C3A35)
-                : const Color(0xFF805F22)
-        : passengerOnWay
-            ? const Color(0xFFABEFC6)
-            : expired
-                ? const Color(0xFFFDA29B)
-                : const Color(0xFFFEDC89);
-    final accent = dark
-        ? passengerOnWay
-            ? const Color(0xFF6CE9A6)
-            : expired
-                ? const Color(0xFFFF8A82)
-                : const Color(0xFFFEC84B)
-        : passengerOnWay
-            ? const Color(0xFF067647)
-            : expired
-                ? const Color(0xFFB42318)
-                : const Color(0xFFB54708);
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: border),
-      ),
-      child: Row(
-        children: [
-          Icon(
-            passengerOnWay
-                ? Icons.directions_walk_rounded
-                : Icons.timer_outlined,
-            color: accent,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              passengerOnWay
-                  ? 'El pasajero avisó “Ya voy”. Tiempo de abordaje: ${clock ?? 'calculando…'}'
-                  : expired
-                      ? 'Se cumplió el tiempo de cortesía de 5 minutos.'
-                      : clock == null
-                          ? 'Calculando el tiempo de abordaje…'
-                          : 'Al pasajero le quedan $clock para abordar.',
-              style: TextStyle(
-                color: _riderText(context),
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _DriverRouteLine extends StatelessWidget {
-  final IconData icon;
-  final String text;
-
-  const _DriverRouteLine({
-    required this.icon,
-    required this.text,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, color: expressBlue, size: 18),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: _riderText(context),
-              fontWeight: FontWeight.w700,
-              fontSize: 12,
-            ),
-          ),
-        ),
-      ],
+    return DriverRequestNote(
+      icon: passengerOnWay
+          ? Icons.directions_walk_rounded
+          : Icons.timer_rounded,
+      tone: passengerOnWay
+          ? DriverRequestNoteTone.money
+          : expired
+              ? DriverRequestNoteTone.danger
+              : DriverRequestNoteTone.wait,
+      text: passengerOnWay
+          ? 'El pasajero avisó «Ya voy». Tiempo de abordaje: ${clock ?? 'calculando…'}'
+          : expired
+              ? 'Se cumplió el tiempo de cortesía de 5 minutos.'
+              : clock == null
+                  ? 'Calculando el tiempo de abordaje…'
+                  : 'Al pasajero le quedan $clock para abordar.',
     );
   }
 }
@@ -22192,62 +21828,6 @@ class _TripWazeTile extends StatelessWidget {
                   color: wazeColor,
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _TripQuickAction extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool danger;
-  final Color? accent;
-
-  const _TripQuickAction({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.danger = false,
-    this.accent,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final color = danger
-        ? const Color(0xFFD92D20)
-        : (accent ?? _riderText(context));
-    return Material(
-      color: danger
-          ? const Color(0xFFD92D20).withValues(alpha: .08)
-          : accent != null
-              ? accent!.withValues(alpha: .12)
-              : _riderBorder(context).withValues(alpha: .35),
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: SizedBox(
-          height: 46,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 19, color: color),
-              const SizedBox(height: 2),
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: color,
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w800,
-                  ),
                 ),
               ),
             ],
@@ -23709,33 +23289,6 @@ String? _driverWalletNote(Map<String, dynamic> ride, num fare, {num? walletPaid}
   return null;
 }
 
-Widget _driverWalletBanner(String text, {Key? key}) {
-  return Container(
-    key: key,
-    width: double.infinity,
-    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-    decoration: BoxDecoration(
-      color: const Color(0xFF7A2CF3).withValues(alpha: .12),
-      borderRadius: BorderRadius.circular(12),
-    ),
-    child: Row(children: [
-      const Icon(Icons.account_balance_wallet_rounded,
-          size: 18, color: Color(0xFF7A2CF3)),
-      const SizedBox(width: 8),
-      Expanded(
-        child: Text(
-          text,
-          style: const TextStyle(
-            color: Color(0xFF5B1DB8),
-            fontWeight: FontWeight.w900,
-            fontSize: 13,
-          ),
-        ),
-      ),
-    ]),
-  );
-}
-
 // ---------------------------------------------------------------------------
 // Pedido de restaurante en la app del conductor: usa la MISMA tarjeta del taxi
 // (_DriverActiveTripCard) y la misma oferta (_DriverRequestPopup); solo cambian
@@ -23906,6 +23459,7 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
             .toString(),
         courierId: (widget.delivery['courier_id'] ?? widget.service.userId)
             .toString(),
+        asDriver: true,
       );
 
   Future<void> _run(Future<void> Function() action) async {
@@ -24023,11 +23577,6 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
           }),
     };
 
-    final noteStyle = TextStyle(
-      color: _riderMuted(context),
-      fontSize: 11,
-      fontWeight: FontWeight.w700,
-    );
     final cashNote = switch (step) {
       2 when waitingRelease =>
         'Esperando que el local libere el pedido. Se habilita solo cuando lo libere.',
@@ -24044,21 +23593,15 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
         'Cobra al cliente ${_rideMoney(total, currency)} en efectivo.',
       4 when cash =>
         'Confirma que cobraste ${_rideMoney(total, currency)} antes de entregar.',
+      3 || 4 when merchantPays =>
+        'No cobres al cliente. El local te paga ${_rideMoney(_settlement['merchant_pays_driver'], currency)} por el envío.',
       _ => null,
     };
 
+    final noCharge = !cash ||
+        (step == 2 && _release['release_mode'] == 'paid_driver');
     final extra = <Widget>[
-      Padding(
-        padding: const EdgeInsets.only(top: 9),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: _riderSoftSurface(context),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: _riderBorder(context)),
-          ),
-          child: Column(
+      DriverServiceBox(
             children: [
               _OrderDetailLine('Pedido', restaurantOrderLabel(d)),
               const SizedBox(height: 6),
@@ -24102,14 +23645,7 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
                   _rideMoney(earn, currency),
                   strong: true),
             ],
-          ),
-        ),
       ),
-      if (cashNote != null)
-        Padding(
-          padding: const EdgeInsets.only(top: 9),
-          child: Text(cashNote, style: noteStyle),
-        ),
     ];
 
     return _DriverActiveTripCard(
@@ -24134,6 +23670,26 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
       photoUrl: atLocal ? null : widget.customer?['avatar_url']?.toString(),
       pickupText: '${d['pickup_address'] ?? name}',
       destinationText: '${d['dropoff_address'] ?? ''}',
+      orderIcon: atLocal
+          ? (d['merchant_category'] == 'markets'
+              ? Icons.shopping_basket_rounded
+              : Icons.storefront_rounded)
+          : null,
+      toPickup: atLocal,
+      orderNotes: [
+        if (cashNote != null)
+          DriverRequestNote(
+            icon: step == 2 && waitingRelease
+                ? Icons.hourglass_top_rounded
+                : Icons.payments_rounded,
+            tone: step == 2 && waitingRelease
+                ? DriverRequestNoteTone.wait
+                : noCharge
+                    ? DriverRequestNoteTone.money
+                    : DriverRequestNoteTone.info,
+            text: cashNote,
+          ),
+      ],
       extraDetails: extra,
     );
   }

@@ -45,7 +45,8 @@ void main() {
     });
     await t.pumpWidget(_wrap(DriverQueuedTripPanel(service: svc)));
     await t.pump();
-    expect(find.text('Siguiente viaje · Ana'), findsOneWidget);
+    expect(find.text(
+            'Siguiente viaje · Ana. Bs 12 · empieza al terminar este viaje'), findsOneWidget);
     await t.pumpWidget(const SizedBox());
   });
 
