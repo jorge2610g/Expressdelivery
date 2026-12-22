@@ -7,15 +7,15 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 | N.º | Fecha | Qué cambia | Maqueta | App | Servidor |
 |---|---|---|---|---|---|
 | 1 | 2026-12-22 | Botones flotantes del mapa (tiempo de llegada y demanda) más grandes | ✅ | ✅ | No aplica |
-| 2 | 2026-12-22 | Los cupones son solo para precio fijo; el precio ofertado nunca lleva cupón | ✅ | ✅ | Migración `20261222220000`, se aplica al publicar la web |
-| 3 | 2026-12-22 | Activar precio fijo en Iquique, solo en Pruebas | ✅ | No aplica | Misma migración |
+| 2 | 2026-12-22 | Los cupones son solo para precio fijo; el precio ofertado nunca lleva cupón | ✅ | ✅ | ✅ `20261222220000` |
+| 3 | 2026-12-22 | Activar precio fijo en Iquique, solo en Pruebas | ✅ | No aplica | ✅ misma migración |
 | 4 | 2026-12-22 | Puntos fijos de recogida en las calles (esquinas y mitad de cuadra) | ✅ (paso 5) | ✅ | ⬜ comprobación del origen |
-| 5 | 2026-12-22 | Precio fijo en Trinidad (Producción) junto con el ofertado; cupones solo en el fijo | ✅ (4 y 4d) | ✅ | Misma migración |
-| 6 | 2026-12-22 | El cupón de primer viaje se pone solo, en el precio fijo | ✅ (4d) | ✅ | Misma migración |
+| 5 | 2026-12-22 | Precio fijo en Trinidad (Producción) junto con el ofertado; cupones solo en el fijo | ✅ (4 y 4d) | ✅ | ✅ misma migración |
+| 6 | 2026-12-22 | El cupón de primer viaje se pone solo, en el precio fijo | ✅ (4d) | ✅ | ✅ misma migración |
 | 7 | 2026-12-22 | La billetera respeta el cupón: si no queda nada por pagar, no se ofrece | ✅ (4d y 4e) | ✅ | Probado: no hizo falta cambiarlo |
 | 8 | 2026-12-22 | Fondo de «Tu próximo viaje es gratis» que se cambia desde el panel; ahora, navideño | ✅ (paso 1) | ✅ | ✅ `20261222230000` y panel |
 | 9 | 2026-12-22 | Selfie en el primer viaje: queda como foto de perfil, sin carnet; cada día se compara con ella | ✅ | ⬜ | ⬜ |
-| 10 | 2026-12-22 | Rediseño de «Cupones y beneficios» | ✅ (falta que lo apruebe) | ⬜ | ⬜ |
+| 10 | 2026-12-22 | Rediseño de «Cupones y beneficios» | ✅ | ✅ | ✅ `20261222233000` |
 
 ## 1. Botones flotantes del mapa más grandes
 

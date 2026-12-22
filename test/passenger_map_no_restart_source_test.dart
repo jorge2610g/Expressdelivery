@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('la barra de fidelidad del inicio solo sale si hay Viajes', () {
     final src = File('lib/video_style_home.dart').readAsStringSync();
-    final i = src.indexOf('_LoyaltyHomeBar(onFreeTrip:');
+    final i = src.indexOf('_LoyaltyHomeBar(\n');
     expect(i, greaterThan(0));
     expect(src.substring(i - 120, i),
         contains("widget.homeServices.contains('ride')"));
