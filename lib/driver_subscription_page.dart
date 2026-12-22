@@ -355,38 +355,33 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
       String walletDescription = 'No se pudo consultar la billetera.';
       String walletAfter = '—';
 
-      if (!ExpressRuntimeChannel.previewMode) {
-        try {
-          final raw = await supabase.rpc('ensure_country_wallet_v2',
-            params: {'p_channel': 'production'})
-              .timeout(const Duration(seconds: 15));
-          if (raw is Map) {
-            final wallet = Map<String, dynamic>.from(raw);
-            final walletCurrency =
-                (wallet['currency']?.toString() ?? '').toUpperCase();
-            final walletAmount = (wallet['balance'] as num?)?.toDouble() ??
-                double.tryParse(wallet['balance']?.toString() ?? '') ?? 0;
-            final planAmount = (plan['amount'] as num?)?.toDouble() ??
-                double.tryParse(plan['amount']?.toString() ?? '') ?? 0;
-            final walletBalance = _money(walletAmount, walletCurrency);
-            walletAfter = _money(walletAmount - planAmount, walletCurrency);
-            canWallet = walletCurrency == currency &&
-                planAmount > 0 && walletAmount >= planAmount;
-            walletDescription = walletCurrency != currency
-                ? 'La moneda de tu billetera no coincide con la del plan.'
-                : canWallet
-                    ? 'Saldo disponible: $walletBalance'
-                    : 'Saldo $walletBalance · Insuficiente. '
-                      'Puedes recargar desde Billetera.';
-          }
-        } catch (_) {
-          walletDescription =
-              'La billetera no está disponible. '
-              'Puedes pagar con el medio de pago de tu zona.';
+      try {
+        final raw = await supabase.rpc('ensure_country_wallet_v2',
+          params: {'p_channel': ExpressRuntimeChannel.name})
+            .timeout(const Duration(seconds: 15));
+        if (raw is Map) {
+          final wallet = Map<String, dynamic>.from(raw);
+          final walletCurrency =
+              (wallet['currency']?.toString() ?? '').toUpperCase();
+          final walletAmount = (wallet['balance'] as num?)?.toDouble() ??
+              double.tryParse(wallet['balance']?.toString() ?? '') ?? 0;
+          final planAmount = (plan['amount'] as num?)?.toDouble() ??
+              double.tryParse(plan['amount']?.toString() ?? '') ?? 0;
+          final walletBalance = _money(walletAmount, walletCurrency);
+          walletAfter = _money(walletAmount - planAmount, walletCurrency);
+          canWallet = walletCurrency == currency &&
+              planAmount > 0 && walletAmount >= planAmount;
+          walletDescription = walletCurrency != currency
+              ? 'La moneda de tu billetera no coincide con la del plan.'
+              : canWallet
+                  ? 'Saldo disponible: $walletBalance'
+                  : 'Saldo $walletBalance · Insuficiente. '
+                    'Puedes recargar desde Billetera.';
         }
-      } else {
+      } catch (_) {
         walletDescription =
-            'Este método de pago no está disponible en tu cuenta. Elige otra opción.';
+            'La billetera no está disponible. '
+            'Puedes pagar con el medio de pago de tu zona.';
       }
 
       if (!mounted) return;
@@ -486,7 +481,7 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
       ));
       return;
     }
-    if (confirmingWallet || ExpressRuntimeChannel.previewMode) return;
+    if (confirmingWallet) return;
     if (_walletOutcomeUncertain.contains(planId)) {
       ScaffoldMessenger.maybeOf(context)?.showSnackBar(const SnackBar(
         content: Text(
