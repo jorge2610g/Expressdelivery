@@ -179,7 +179,7 @@ void main() {
     for (final f in [
       'lib/connected_experience.dart',
       'lib/express_account_pages.dart',
-      'lib/video_style_home.dart',
+      'lib/driver_home_pieces.dart',
     ]) {
       final src = File(f).readAsStringSync();
       expect(src, isNot(contains('Cambiar a modo')), reason: f);

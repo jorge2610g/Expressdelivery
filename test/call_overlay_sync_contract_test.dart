@@ -111,11 +111,11 @@ void main() {
   test('driver menu always shows the floating offers entry so the bubble can be activated', () {
     // Sin permiso, la entrada sigue visible: su diálogo deshabilita el interruptor y
     // ofrece abrir los ajustes de Android. Ocultarla impedía activar la burbuja.
-    final anchor = home.indexOf('leading: const Icon(Icons.layers_outlined)');
-    expect(anchor, greaterThan(120));
-    final beforeEntry = home.substring(anchor - 120, anchor);
-    expect(beforeEntry, isNot(contains('if (overlayAllowed)')));
-    expect(beforeEntry, contains('ListTile('));
+    // Que se vea y abra se comprueba en driver_home_design_test.dart.
+    final menu = File('lib/driver_home_pieces.dart').readAsStringSync();
+    expect(menu, contains("title: 'Ventana flotante'"));
+    expect(menu, isNot(contains('overlayAllowed')));
+    expect(home, contains('onFloatingWindow: () => unawaited(_showFloatingOfferSettings())'));
     expect(home, contains('Primero autoriza el permiso de Android'));
   });
 

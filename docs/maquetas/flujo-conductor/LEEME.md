@@ -8,17 +8,17 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 
 | # | Pantalla | Código hoy | Estado |
 |---|---|---|---|
-| 1 | Inicio (mapa, en línea, ganancia de hoy, menú) | `lib/video_style_home.dart` (`DriverMapHome`, `_DriverBottomPanel`), `lib/connected_experience.dart` (`_DriverShell`) | Rediseñada con el modelo A en la maqueta principal; falta el visto bueno final para pasarla a la app |
-| 2 | Solicitudes: la lista, cada solicitud que llega, la oferta y la espera | `_showDriverRequests`, `_DriverRequestPopup`, `_DriverOfferWaitingOverlay` (`lib/video_style_home.dart`) | Rediseñada en la maqueta principal; falta el visto bueno |
-| 3 | Servicio en curso: viaje, envío, restaurante y supermercado, con navegación | `_DriverActiveTripCard`, `_DriverOrderTripCard` (`lib/video_style_home.dart`), `lib/driver_navigation.dart` | Diseñada en la maqueta principal; falta el visto bueno |
-| 4 | Fuera de la app: burbuja, oferta sobre otra app, pantalla de bloqueo y aviso | `android_overlay/kotlin/com/express/usuario1/`, `lib/driver_floating_offers.dart` | Diseñada en la maqueta principal; falta el visto bueno |
-| 5 | Historial | `lib/express_account_pages.dart` (`_DriverHistoryPage`) | Diseñada en la maqueta principal; falta el visto bueno |
-| 6 | Ganancias | `_DriverEarnings` | Diseñada en la maqueta principal; falta el visto bueno |
-| 7 | Billetera, recargas y retiros | `ExpressWalletPage`, `lib/driver_withdrawal_card.dart` | Diseñada en la maqueta principal; falta el visto bueno |
-| 8 | Perfil: cuenta, dinero, soporte | `ExpressProfileHubPage` | Diseñada en la maqueta principal; falta el visto bueno |
-| 9 | Trabajo: vehículo y documentos, servicios, nivel, campeonato y suscripción (se abren desde Perfil) | `lib/driver_setup.dart`, `lib/driver_work_permissions_page.dart`, `lib/driver_level_page.dart`, `lib/driver_championship_page.dart`, `lib/driver_subscription_page.dart` | Diseñada en la maqueta principal; falta el visto bueno |
-| 10 | Menú: retos, referidos, tutoriales, Centro Express, permisos y ventana flotante | `lib/benefits_page.dart`, `lib/driver_tutorials_page.dart`, `lib/connected_center.dart`, `lib/avisos_page.dart`, `lib/driver_permissions_page.dart` | Diseñada en la maqueta principal; falta el visto bueno |
-| 11 | Avisos al conectarse: documentos, suscripción, deuda, videos, Moto Plus, WhatsApp, GPS, zona, revisión y suspensión | `_toggleOnline`, `_chooseMotoMode`, `_checkIntegrityStatus`, `_showSubscriptionExpiredDialog` (`lib/video_style_home.dart`), `lib/driver_blocker_actions.dart`, `lib/whatsapp_verification_gate.dart` | Diseñada en la maqueta principal; falta el visto bueno |
+| 1 | Inicio (mapa, en línea, ganancia de hoy, menú) | `lib/video_style_home.dart` (`DriverMapHome`, `_DriverBottomPanel`), `lib/connected_experience.dart` (`_DriverShell`) | **En la app** desde el 2026-12-22, con el menú (1f), los avisos (11) y la barra flotante |
+| 2 | Solicitudes: la lista, cada solicitud que llega, la oferta y la espera | `_showDriverRequests`, `_DriverRequestPopup`, `_DriverOfferWaitingOverlay` (`lib/video_style_home.dart`) | Rediseñada en la maqueta principal; aprobada; falta pasarla a la app |
+| 3 | Servicio en curso: viaje, envío, restaurante y supermercado, con navegación | `_DriverActiveTripCard`, `_DriverOrderTripCard` (`lib/video_style_home.dart`), `lib/driver_navigation.dart` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
+| 4 | Fuera de la app: burbuja, oferta sobre otra app, pantalla de bloqueo y aviso | `android_overlay/kotlin/com/express/usuario1/`, `lib/driver_floating_offers.dart` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
+| 5 | Historial | `lib/express_account_pages.dart` (`_DriverHistoryPage`) | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
+| 6 | Ganancias | `_DriverEarnings` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
+| 7 | Billetera, recargas y retiros | `ExpressWalletPage`, `lib/driver_withdrawal_card.dart` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
+| 8 | Perfil: cuenta, dinero, soporte | `ExpressProfileHubPage` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
+| 9 | Trabajo: vehículo y documentos, servicios, nivel, campeonato y suscripción (se abren desde Perfil) | `lib/driver_setup.dart`, `lib/driver_work_permissions_page.dart`, `lib/driver_level_page.dart`, `lib/driver_championship_page.dart`, `lib/driver_subscription_page.dart` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
+| 10 | Menú: retos, referidos, tutoriales, Centro Express, permisos y ventana flotante | `lib/benefits_page.dart`, `lib/driver_tutorials_page.dart`, `lib/connected_center.dart`, `lib/avisos_page.dart`, `lib/driver_permissions_page.dart` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
+| 11 | Avisos al conectarse: documentos, suscripción, deuda, videos, Moto Plus, WhatsApp, GPS, zona, revisión y suspensión | `_toggleOnline`, `_chooseMotoMode`, `_checkIntegrityStatus`, `_showSubscriptionExpiredDialog` (`lib/video_style_home.dart`), `lib/driver_blocker_actions.dart`, `lib/whatsapp_verification_gate.dart` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
 
 ## Pantalla 1: Inicio, modelo A
 
@@ -131,6 +131,11 @@ La barra inferior ya navega entre las cinco pantallas y se oculta al bajar, como
 - El premio, la meta y los textos de cada reto o programa de referidos vienen del panel; los de la maqueta son ejemplos.
 - «Ventana flotante» abre la pantalla 4j.
 
+**Decisiones del propietario al pasar el Inicio a la app (2026-12-22):**
+- En la cabecera del menú va la foto del conductor en lugar del auto; sin foto, sus iniciales.
+- Al enviar su solicitud entra directo al modo conductor con la franja «Aprobación pendiente», aunque todavía no pueda conectarse. Antes quedaba en pasajero y no sabía cómo pasar.
+- La verificación de WhatsApp (11h) sigue en la pantalla completa que comparte con el pasajero.
+
 **11. Avisos al conectarse** (encontrados en la última revisión del código, 2026-12-22)
 - Todos usan la misma hoja inferior, con su motivo y un botón que lleva a resolverlo. Los textos son los de hoy.
 - **Cambia respecto a hoy:** GPS, zona y documentos en revisión salen como mensaje breve abajo; aquí son una hoja que no desaparece sola. «Ver mi zona» es un acceso nuevo. Con videos obligatorios pendientes la app abre Tutoriales directamente; aquí primero lo explica.
@@ -159,7 +164,7 @@ Pedido: aprovechar todo el mapa y que se vea dónde hay más solicitudes para qu
 
 **Qué pasa hoy con el mapa de calor** (`my_driver_heatmap_context`): exige 3 solicitudes en 5 minutos en la misma cuadrícula de unos 440 m y, además, que tengan recargo por demanda (`demand_multiplier > 1.05`). De las 711 solicitudes de los últimos 30 días (Trinidad e Iquique, Producción y Prueba), ninguna tenía recargo, así que nunca se mostró nada. El naranja (x3) y el rojo (x4) tampoco pueden salir: el recargo máximo configurado es x1.5. Se actualiza cada 90 s.
 
-**Propuesta, sin aplicar todavía:**
+**Aplicado el 2026-12-22** (`my_driver_heat_glow_v1` y `lib/driver_heat_layer.dart`): lo reciente cuenta 30 minutos y se apaga con el tiempo; lo habitual a esa hora sale de los últimos 28 días. Los colores laten 4 veces al llegar datos nuevos y se quedan quietos, para no gastar batería. Detalle:
 
 - El color sale de los viajes y solicitudes recientes de cada zona y se va apagando con el tiempo. No depende del recargo ni toca los precios.
 - Como hay pocas solicitudes a la vez (en Trinidad Producción, solo 14 de 486 en 30 días coincidieron con otro pasajero cerca dentro de 30 minutos), con poco movimiento se ve un brillo suave según lo habitual a esa hora. Falta definir con el propietario cuánto tiempo cuenta como reciente.

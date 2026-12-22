@@ -543,7 +543,8 @@ class _ExpressHistoryPageState extends State<_DriverHistoryPage> {
           return RefreshIndicator(
             onRefresh: () async => _reload(),
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(18, 14, 18, 28),
+              padding: EdgeInsets.fromLTRB(
+                  18, 14, 18, passengerBarInset(context)),
               children: [
                 if (filter != 'scheduled') ...[
                   Row(
@@ -2023,7 +2024,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                 18,
                 18,
                 18,
-                pax ? passengerBarClearance : 30,
+                passengerBarInset(context),
               ),
               children: [
                 Container(
@@ -3474,12 +3475,11 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
                               : driverApproval == 'rejected'
                                   ? 'Revisar registro de conductor'
                                   : driverOnboardingCompleted
-                                      ? 'Solicitud de conductor en revisión'
+                                      ? 'Cambiar de modo'
                                       : 'Continuar registro de conductor')
                   : null,
               onMode: data.driverProfile != null &&
-                      driverApproval != 'approved' &&
-                      (driverOnboardingCompleted || driverRejected)
+                      driverRejected
                   ? () => Navigator.push(
                         context,
                         MaterialPageRoute(
@@ -3506,7 +3506,8 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
           }
 
           return ListView(
-            padding: const EdgeInsets.fromLTRB(18, 14, 18, 30),
+            padding:
+                EdgeInsets.fromLTRB(18, 14, 18, passengerBarInset(context)),
             children: [
               Row(
                 children: [

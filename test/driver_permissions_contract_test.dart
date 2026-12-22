@@ -100,10 +100,11 @@ void main() {
 
   test('the driver menu always offers the permissions page', () {
     expect(home, contains("import 'driver_permissions_page.dart';"));
-    expect(home, contains("title: const Text('Permisos y servicios')"));
+    // Que se vea y abra se comprueba en driver_home_design_test.dart.
+    final menu = File('lib/driver_home_pieces.dart').readAsStringSync();
+    expect(menu, contains("title: 'Permisos y servicios'"));
+    expect(menu, isNot(contains('overlayAllowed')));
     expect(home, contains('DriverPermissionsPage('));
-    final anchor = home.indexOf("title: const Text('Permisos y servicios')");
-    expect(home.substring(anchor - 300, anchor), isNot(contains('if (overlayAllowed)')));
   });
 
   test('driver online checks the real location permission before server activation', () {

@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'package:expressdelivery/avisos_page.dart';
+import 'package:expressdelivery/driver_home_pieces.dart';
 import 'package:expressdelivery/push_registration.dart';
 import 'package:expressdelivery/services/express_service.dart';
 import 'package:expressdelivery/view_request.dart';
@@ -23,7 +23,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           home: Scaffold(
-            body: AvisosMenuTile(service: service, onTap: () {}),
+            body: DriverCenterMenuRow(service: service, onTap: () {}),
           ),
         ),
       );

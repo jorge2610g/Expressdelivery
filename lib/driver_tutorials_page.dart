@@ -8,6 +8,9 @@ import 'package:video_player/video_player.dart';
 import 'design/express_skeleton.dart';
 import 'friendly_app_error.dart';
 import 'services/express_service.dart';
+import 'design/passenger_palette.dart';
+import 'driver_home_pieces.dart';
+import 'driver_notice_sheet.dart';
 
 /// Categorías de los tutoriales (las mismas que valida el servidor).
 const Map<String, String> tutorialCategories = <String, String>{
@@ -171,7 +174,19 @@ Future<bool> driverTutorialGateAllows(
   }
   if (gate['blocked'] != true) return true;
   if (!context.mounted) return false;
-  openDriverTutorials(context, service, mustWatch: true);
+  final pending = gate['pending'];
+  final missing = pending is List ? pending.length : 0;
+  final open = await showDriverNotice(
+    context,
+    icon: Icons.school_rounded,
+    title: 'Te faltan videos obligatorios',
+    message: 'Para conectarte debes ver completos los videos obligatorios.'
+        '${missing == 0 ? '' : missing == 1 ? ' Te falta 1.' : ' Te faltan $missing.'}',
+    primaryLabel: 'Ver tutoriales',
+  );
+  if (open && context.mounted) {
+    openDriverTutorials(context, service, mustWatch: true);
+  }
   return false;
 }
 
@@ -200,72 +215,50 @@ class _DriverTutorialsFabState extends State<DriverTutorialsFab> {
         return ValueListenableBuilder<int>(
           valueListenable: DriverTutorialsBadge.newCount,
           builder: (context, fresh, _) {
-            return Badge(
-              isLabelVisible: fresh > 0,
-              label: Text('$fresh'),
-              child: FloatingActionButton.extended(
-                key: const ValueKey('driver-tutorials-fab'),
-                heroTag: 'driver-tutorials-fab',
-                onPressed: () => openDriverTutorials(context, widget.service),
-                icon: const Icon(Icons.school_rounded),
-                label: const Text('Tutoriales'),
+            return DriverFloatPill(
+              key: const ValueKey('driver-tutorials-fab'),
+              padding: const EdgeInsets.fromLTRB(12, 0, 8, 0),
+              onTap: () => openDriverTutorials(context, widget.service),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.school_rounded,
+                      size: 22, color: PassengerPalette.accent(context)),
+                  const SizedBox(width: 7),
+                  Text(
+                    'Tutoriales',
+                    style: TextStyle(
+                      color: PassengerPalette.text(context),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  if (fresh > 0) ...[
+                    const SizedBox(width: 7),
+                    Container(
+                      constraints:
+                          const BoxConstraints(minWidth: 24, minHeight: 24),
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      decoration: BoxDecoration(
+                        color: PassengerPalette.red,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Text(
+                        '$fresh',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                  ] else
+                    const SizedBox(width: 6),
+                ],
               ),
             );
           },
-        );
-      },
-    );
-  }
-}
-
-/// Opción «Tutoriales» del menú del conductor.
-class DriverTutorialsMenuTile extends StatefulWidget {
-  final ExpressService service;
-  final VoidCallback onTap;
-  const DriverTutorialsMenuTile(
-      {super.key, required this.service, required this.onTap});
-
-  @override
-  State<DriverTutorialsMenuTile> createState() =>
-      _DriverTutorialsMenuTileState();
-}
-
-class _DriverTutorialsMenuTileState extends State<DriverTutorialsMenuTile> {
-  @override
-  void initState() {
-    super.initState();
-    unawaited(DriverTutorialsBadge.refresh(widget.service));
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<int>(
-      valueListenable: DriverTutorialsBadge.total,
-      builder: (context, total, _) {
-        if (total == 0) return const SizedBox.shrink();
-        return ListTile(
-          key: const ValueKey('driver-tutorials-menu'),
-          leading: const Icon(Icons.school_outlined),
-          title: const Text('Tutoriales'),
-          subtitle: const Text('Videos para aprender a usar Express'),
-          trailing: ValueListenableBuilder<int>(
-            valueListenable: DriverTutorialsBadge.newCount,
-            builder: (context, fresh, _) => fresh > 0
-                ? CircleAvatar(
-                    radius: 12,
-                    backgroundColor: const Color(0xFFD92D20),
-                    child: Text(
-                      fresh > 99 ? '99+' : '$fresh',
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                  )
-                : const SizedBox.shrink(),
-          ),
-          onTap: widget.onTap,
         );
       },
     );

@@ -3,6 +3,8 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'core/supabase_client.dart';
 
+import 'design/passenger_palette.dart';
+
 /// Enlaces de redes sociales de Express (TikTok, Facebook, Instagram).
 ///
 /// Los enlaces se editan desde Adminexpress. Se cargan una sola vez por sesión
@@ -10,10 +12,13 @@ import 'core/supabase_client.dart';
 /// enlace está vacío, no se muestra ese botón; si no hay ninguno, no se muestra
 /// nada y el menú sigue igual.
 class ExpressSocialLinksRow extends StatelessWidget {
-  const ExpressSocialLinksRow({super.key, required this.audience});
+  const ExpressSocialLinksRow({super.key, required this.audience, this.label});
 
   /// 'passenger' o 'driver'.
   final String audience;
+
+  /// Texto antes de los iconos; solo se ve si hay alguna red.
+  final String? label;
 
   @override
   Widget build(BuildContext context) {
@@ -29,7 +34,20 @@ class ExpressSocialLinksRow extends StatelessWidget {
         if (buttons.isEmpty) return const SizedBox.shrink();
         return Row(
           mainAxisSize: MainAxisSize.min,
-          children: buttons,
+          children: [
+            if (label != null) ...[
+              Text(
+                label!,
+                style: TextStyle(
+                  color: PassengerPalette.muted(context),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(width: 8),
+            ],
+            ...buttons,
+          ],
         );
       },
     );

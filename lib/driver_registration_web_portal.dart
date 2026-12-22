@@ -232,6 +232,14 @@ class _ExpressDriverRegistrationWebPortalState
         ),
       ),
     );
+    if (result != null) {
+      // Al abrir la aplicación entra directo al modo conductor.
+      try {
+        await ExpressService().setActiveMode('driver');
+      } catch (_) {
+        // Se puede cambiar de modo después; la solicitud ya quedó enviada.
+      }
+    }
     await _refresh();
     if (!mounted ||
         result == null ||

@@ -42,11 +42,8 @@ void menuYQr() {
     ]) {
       expect(profile, contains("title: '$opcion'"), reason: opcion);
     }
-    final driver = home.substring(
-      home.indexOf('void _showDriverMenu()'),
-      home.indexOf('Cambiar de modo', home.indexOf('void _showDriverMenu()')),
-    );
-    expect(driver, contains('AvisosMenuTile'));
+    final driver = File('lib/driver_home_pieces.dart').readAsStringSync();
+    expect(driver, contains('DriverCenterMenuRow('));
   });
 
   test('Mi QR de pago solo aparece para conductores de Bolivia', () {

@@ -227,6 +227,9 @@ class PassengerAdSlot extends StatefulWidget {
   // Tarjeta baja para hojas de altura fija (selector de viaje).
   final bool compact;
 
+  /// Muestra una X para ocultar el anuncio (Inicio del conductor).
+  final VoidCallback? onClose;
+
   const PassengerAdSlot({
     super.key,
     required this.service,
@@ -234,6 +237,7 @@ class PassengerAdSlot extends StatefulWidget {
     required this.placement,
     this.audience = 'passenger',
     this.compact = false,
+    this.onClose,
   });
 
   @override
@@ -383,7 +387,8 @@ class _PassengerAdSlotState extends State<PassengerAdSlot>
   Widget build(BuildContext context) {
     if (_ads.isEmpty) return const SizedBox.shrink();
     final ad = _ads[_index];
-    return Column(
+    final onClose = widget.onClose;
+    final banner = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
         GestureDetector(
@@ -487,6 +492,28 @@ class _PassengerAdSlotState extends State<PassengerAdSlot>
             ],
           ),
       ],
+    );
+    if (onClose == null) return banner;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Stack(
+        children: [
+          banner,
+          Positioned(
+            top: 0,
+            right: 0,
+            child: IconButton(
+              tooltip: 'Cerrar anuncio',
+              onPressed: onClose,
+              icon: const CircleAvatar(
+                radius: 14,
+                backgroundColor: Color(0x99111827),
+                child: Icon(Icons.close_rounded, size: 18, color: Colors.white),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

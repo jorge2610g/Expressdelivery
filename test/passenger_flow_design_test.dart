@@ -304,7 +304,7 @@ void main() {
     final start = home.indexOf('class _DriverBottomPanel');
     final body = home.substring(start, start + 4500);
     expect(body,
-        contains('? 8 + MediaQuery.viewPaddingOf(context).bottom'));
+        contains('bottomPadding: 8 + MediaQuery.viewPaddingOf(context).bottom'));
     expect(home, contains('bottomPadding ?? 18 + MediaQuery'));
   });
 
