@@ -1,6 +1,5 @@
 package com.express.usuario1
 
-import android.app.ActivityManager
 import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.app.Service
@@ -59,6 +58,7 @@ class FloatingOfferService : Service() {
     override fun onCreate() {
         super.onCreate()
         activeInstance = this
+        ExitReport.install(this)
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -266,7 +266,7 @@ class FloatingOfferService : Service() {
             )
             // The native overlay must disappear as soon as Express opens.
             dismiss()
-            openApp()
+            ExpressTask.open(this)
         }
         fun openNow() {
             if (LockOfferActivity.deferUntilUnlocked(id) { openNow() }) {
@@ -276,7 +276,7 @@ class FloatingOfferService : Service() {
             FloatingOfferPlugin.emitAction(this, id, "open")
             // The native overlay must disappear as soon as Express opens.
             dismiss()
-            openApp()
+            ExpressTask.open(this)
         }
         val openOffer = View.OnClickListener { openNow() }
         header.setOnClickListener(openOffer)
@@ -479,38 +479,6 @@ class FloatingOfferService : Service() {
         val power = getSystemService(Context.POWER_SERVICE) as? PowerManager
         val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         return power?.isInteractive == false || keyguard?.isKeyguardLocked == true
-    }
-
-    private fun openApp(): Boolean {
-        // ZEGO requires singleInstance for full-screen incoming voice calls.
-        // Do not start a second Flutter Activity/task from a Service while
-        // the original map is already alive: that can leave a black Surface.
-        // Move our own existing task to the foreground first.
-        val activityManager = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
-        val restored = runCatching {
-            val ownTask = activityManager.appTasks.firstOrNull { task ->
-                val base = task.taskInfo.baseIntent
-                base?.component?.packageName == packageName ||
-                    base?.getPackage() == packageName
-            }
-            if (ownTask != null) {
-                ownTask.moveToFront()
-                true
-            } else {
-                false
-            }
-        }.getOrDefault(false)
-        if (restored) return true
-
-        // Cold start: the OS has no existing task to recover. Do not combine
-        // NEW_TASK with REORDER_TO_FRONT / CLEAR_TOP against singleInstance.
-        val launch = packageManager.getLaunchIntentForPackage(packageName)
-            ?: return false
-        launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-        return runCatching {
-            startActivity(launch)
-            true
-        }.getOrDefault(false)
     }
 
     // Remember dismissals until the REAL offer expiry so the same offer

@@ -63,6 +63,7 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
             }
         }
         active = this
+        ExitReport.install(binding.applicationContext)
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
@@ -349,6 +350,7 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
                 }
                 result.success(null)
             }
+            "takeLastExit" -> result.success(ExitReport.take(ctx))
             "activeOfferId" -> result.success(FloatingOfferService.drawnOfferId)
             "hideIfOfferId" -> {
                 val offerId = call.argument<String>("offerId")
