@@ -1,5 +1,5 @@
 # Registro de cambios de Express
-- (PR #NNC) **Icono de Play Store:** el proceso muestra el motivo cuando Google rechaza el cambio. El primer ensayo respondió 403 y no publicó nada.
+- (PR #1112) **Icono de Play Store:** el proceso muestra el motivo cuando Google rechaza el cambio. El primer ensayo respondió 403 y no publicó nada.
 - (PR #1110) **Permisos de Android sin choque.** La segunda solicitud de la 206 falló al compilar: la descarga del QR (#1023) y el plugin de cámara declaran el permiso de guardar archivos con límites distintos (Android 10 y Android 9). Manda el de Express, así que el QR se sigue guardando igual. Se vuelve a solicitar la 1.6.17+206.
 - (PR #1109) **Icono de la ficha de Play Store.** Proceso manual `play-store-icon.yml` que cambia solo el icono público (navideño o normal), con ensayo previo y copia del icono anterior. Orden del propietario del 2026-12-22 para poner el navideño. El icono instalado en el teléfono no cambia.
 - (PR #1108) **Control de la compilación Android al día.** La primera solicitud de la 206 se detuvo antes de compilar: el control buscaba la versión del Perfil en `express_account_pages.dart` y desde el rediseño está en los perfiles de pasajero y conductor. Ahora la exige en los dos y una prueba lo revisa en cada PR. Se vuelve a solicitar la 1.6.17+206.
