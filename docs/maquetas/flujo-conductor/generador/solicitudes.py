@@ -48,7 +48,7 @@ TOAST = IF('toast', f'<div role="status" style="{SIM}position:absolute;left:24px
 
 WAIT = big(WAIT)
 HTML = POP + WAIT + LIST + TOAST
-STEPS = [('list', '2. Solicitudes activas (solo ofertados)'), ('empty', '2b. No hay solicitudes'), ('offer', '2c. Llega un viaje ofertado'), ('counter', '2d. El conductor pide más'), ('wait', '2e. Esperando al pasajero'), ('fixed', '2f. Llega un viaje a precio fijo'), ('coupon', '2g. Precio fijo con cupón'), ('gratis', '2h. Viaje gratis con cupón'), ('wallet', '2i. Pagado con billetera'), ('sched', '2j. Viaje programado'), ('wet', '2k. Con adicional por lluvia'), ('queued', '2l. Viaje en espera'), ('parcel', '2m. Llega un envío'), ('market', '2n. Llega un pedido de restaurante'), ('super', '2o. Llega un pedido de supermercado')]
+STEPS = [('list', '2. Solicitudes activas (solo ofertados)'), ('empty', '2b. No hay solicitudes'), ('offer', '2c. Llega un viaje ofertado'), ('counter', '2d. El conductor pide más'), ('wait', '2e. Esperando al pasajero'), ('fixed', '2f. Llega un viaje a precio fijo'), ('coupon', '2g. Precio fijo con cupón'), ('gratis', '2h. Viaje gratis con cupón'), ('wallet', '2i. Pagado con billetera'), ('sched', '2j. Viaje programado'), ('wet', '2k. Con adicional por lluvia'), ('queued', '2l. Viaje en espera'), ('parcel', '2m. Llega un envío ofertado'), ('parcelfix', '2n. Llega un envío a precio fijo'), ('market', '2o. Llega un pedido de restaurante'), ('super', '2p. Llega un pedido de supermercado')]
 
 JS = r"""
     // ---- Solicitudes ---- metros en el mapa; go: del conductor a la recogida, trip: de A a B
@@ -66,9 +66,10 @@ JS = r"""
       sched: { ...P, r: 'c', name: 'Luis M.', ini: 'LM', sub: '★ 4.7 (12)', kind: 'Económico', fare: 2800, at: '18:30', tag: 'Programado · 18:30', note: ['event', 'Sale a las 18:30. Viaje programado: el contador llega a la hora del viaje.', 0] },
       wet: { ...P, extra: 200, note: ['water_drop', 'Adicional por lluvia + $ 200', 0] },
       queued: { ...P, title: 'Viaje en espera', r: 'c', name: 'Rosa T.', ok: false, sub: 'Sin calificaciones aún', note: ['hourglass_top', 'Empieza cuando dejes a tu pasajero actual. Si rechazas, sigues con tu viaje.', 2] },
-      parcel: { ...F, r: 'b', title: 'Solicitud de envío', name: 'Envíos', ok: false, sub: 'Llevar un paquete', kind: 'Envíos', drop: true, fare: 1200, priceL: 'Tarifa del envío' },
+      parcel: { ...P, r: 'b', title: 'Solicitud de envío', name: 'Envíos', ok: false, sub: 'Llevar un paquete', kind: 'Envíos', drop: true, fare: 1200, priceL: 'Tarifa del envío' },
       market: { ...F, r: 'd', title: 'Solicitud de restaurante', name: 'La Caleta', ok: false, sub: 'Recoger un pedido', kind: 'Restaurante', fare: 1800, priceL: 'Tarifa del pedido', shop: true } };
     J.super = { ...J.market, r: 'b', title: 'Solicitud de supermercado', name: 'Súper Norte', kind: 'Supermercado', fare: 1600 };
+    J.parcelfix = { ...J.parcel, free: false, fixed: true };
     J.offer2 = { ...P, r: 'c', name: 'Rosa T.', ok: false, sub: 'Sin calificaciones aún', kind: 'Confort', fare: 3200 };
     J.sched.r = 'd';
     const job = J[st.job], r = job && R[job.r], tot = job ? job.fare + (job.extra || 0) : 0, up = [250, 500, 750], ask = st.ask == null ? tot : tot + up[st.ask];
@@ -101,12 +102,12 @@ JS = r"""
       v.center = 'position:absolute;width:0;height:0;transition:left .35s ease,top .35s ease,transform .35s ease;left:' + ((L + Rg) / 2 - z * (lo(0) + hi(0)) / 2).toFixed(1) + 'px;top:' + ((T + Bo) / 2 - z * (lo(1) + hi(1)) / 2).toFixed(1) + 'px;transform:scale(' + z.toFixed(4) + ')';
       Object.assign(v, { w9: n1(9), w5: n1(5), w4: n1(4), wd: n1(1) + ' ' + n1(8), unturn: v.unturn + ' scale(' + n1(1) + ')', meTurn: v.meTurn + ' scale(' + n1(1) + ')', fit: { z, top: T, bottom: Bo, cardTop, ys: pts.map((p) => (T + Bo) / 2 + z * (p[1] - (lo(1) + hi(1)) / 2)) } });
     }
-    // solo viajes ofertados: se pueden volver a ver y volver a ofertar. Precio fijo, envíos, restaurante y súper llegan solo como aviso
-    v.reqs = !st.req ? [] : ['offer', 'offer2', 'sched'].map((k) => { const q = J[k], w = R[q.r]; return { icon: k === 'offer' ? 'two_wheeler' : 'local_taxi', kind: q.kind + (q.at ? ' · ' + q.at : ''), near: 'A ' + w.pick + ' de ti', price: M(q.fare), from: w.from, to: w.to, chips: [{ i: 'route', t: w.km }, { i: 'schedule', t: w.min }, { i: 'payments', t: q.pay }], open: () => set({ job: k, list: false, manual: true, ask: null, sec: null, wait: false }) }; });
+    // todo lo ofertado (viajes y envíos): se puede volver a ver y volver a ofertar. Lo de precio fijo llega solo como aviso
+    v.reqs = !st.req ? [] : ['offer', 'parcel', 'offer2', 'sched'].map((k) => { const q = J[k], w = R[q.r]; return { icon: { offer: 'two_wheeler', parcel: 'local_shipping' }[k] || 'local_taxi', kind: q.kind + (q.at ? ' · ' + q.at : ''), near: 'A ' + w.pick + ' de ti', price: M(q.fare), from: w.from, to: w.to, chips: [{ i: 'route', t: w.km }, { i: 'schedule', t: w.min }, { i: 'payments', t: q.pay }], open: () => set({ job: k, list: false, manual: true, ask: null, sec: null, wait: false }) }; });
     for (const [k, b] of [['n', false], ['g', true]]) { v['big_' + k] = () => set({ big: b }); v['bigSt_' + k] = 'min-height:36px;border:none;border-radius:10px;padding:0 12px;font-size:13px;font-weight:700;cursor:pointer;background:' + (!!st.big === b ? '#0B57D0' : 'transparent') + ';color:' + (!!st.big === b ? '#FFFFFF' : '#111827'); }
     v.count = String(v.reqs.length); v.isHome = !job;
-    Object.assign(jumps, { list: { on: true, req: 3, list: true }, empty: { on: true, list: true }, counter: { on: true, req: 3, job: 'counter', ask: 1 }, wait: { on: true, req: 3, job: 'offer', wait: true, ask: 1 } });
-    for (const k of Object.keys(J)) if (k !== 'offer2' && !jumps[k]) jumps[k] = { on: true, req: 3, job: k };
+    Object.assign(jumps, { list: { on: true, req: 4, list: true }, empty: { on: true, list: true }, counter: { on: true, req: 4, job: 'counter', ask: 1 }, wait: { on: true, req: 4, job: 'offer', wait: true, ask: 1 } });
+    for (const k of Object.keys(J)) if (k !== 'offer2' && !jumps[k]) jumps[k] = { on: true, req: 4, job: k };
     const cur = st.list ? (st.req ? 'list' : 'empty') : st.wait ? 'wait' : job ? (st.job === 'offer2' ? 'offer' : st.ask != null && st.job === 'offer' ? 'counter' : st.job) : homeCur;
     const sec1 = st.sec1 || (cur === homeCur ? 'home' : 'reqs');
     for (const k of ['home', 'reqs']) { const o = sec1 === k; v['is_' + k] = o; v['sec_' + k] = () => set({ ...base, sec1: k, ...(k === 'reqs' ? jumps.list : {}) }); v['secSt_' + k] = 'flex:1;min-height:44px;border:none;border-radius:12px;font-size:14px;font-weight:800;cursor:pointer;background:' + (o ? '#0B57D0' : 'transparent') + ';color:' + (o ? '#FFFFFF' : '#111827'); }

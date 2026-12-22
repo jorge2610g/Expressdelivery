@@ -53,7 +53,7 @@ LEFT = '''<div style="display:flex;flex-direction:column;gap:8px"><h1 style="mar
 JS = '''class Component extends DCLogic {
   constructor(props) { super(props); this.state = { job: null, ask: null, wait: false, list: false, manual: false, toast: false, sec: null, sec1: null, on: false, pend: false, req: 0, quiet: false, sum: false, menu: false, rate: false, plus: 0, rain: false, hid: false }; }
   // cuenta atrás real; en la maqueta vuelve a empezar en vez de cerrar la ventana, para poder mirarla
-  componentDidMount() { this.tick = setInterval(() => { const s = this.state; if (!s.job) { if (s.toast && ++this.t2 > 4) { this.t2 = 0; this.setState({ toast: false }); } return; } const f = s.wait ? 30 : ['fixed', 'coupon', 'gratis', 'wallet', 'parcel', 'market', 'super'].includes(s.job) ? 15 : 30, n = s.sec == null ? f : s.sec; this.setState({ sec: n <= 1 ? f : n - 1 }); }, 1000); this.t2 = 0; }
+  componentDidMount() { this.tick = setInterval(() => { const s = this.state; if (!s.job) { if (s.toast && ++this.t2 > 4) { this.t2 = 0; this.setState({ toast: false }); } return; } const f = s.wait ? 30 : ['fixed', 'coupon', 'gratis', 'wallet', 'parcelfix', 'market', 'super'].includes(s.job) ? 15 : 30, n = s.sec == null ? f : s.sec; this.setState({ sec: n <= 1 ? f : n - 1 }); }, 1000); this.t2 = 0; }
   // mide la tarjeta cada vez que cambia (letra, aviso, botones) para que el mapa se acomode al espacio libre
   fitCard() { const c = document.querySelector('[data-card]'), m = document.querySelector('[data-mid]'), h = c ? c.offsetHeight : 0, more = !!m && m.scrollHeight - m.clientHeight > 3; if (Math.abs(h - (this.state.cardH || 0)) > 1 || more !== !!this.state.more) this.setState({ cardH: h, more }); }
   componentDidUpdate() { this.fitCard(); }
@@ -64,7 +64,7 @@ JS = '''class Component extends DCLogic {
     for (const k of Object.keys(jumps)) {
       const on = cur === k;
       v['jump_' + k] = () => set({ ...base, ...jumps[k] });
-      v['stepStyle_' + k] = 'min-height:34px;border:none;border-radius:10px;text-align:left;padding:0 12px;font-size:14px;cursor:pointer;font-weight:' + (on ? '800' : '500') + ';color:' + (on ? '#0B57D0' : '#111827') + ';background:' + (on ? '#E6EEFC' : 'transparent');
+      v['stepStyle_' + k] = 'min-height:31px;border:none;border-radius:10px;text-align:left;padding:0 12px;font-size:14px;cursor:pointer;font-weight:' + (on ? '800' : '500') + ';color:' + (on ? '#0B57D0' : '#111827') + ';background:' + (on ? '#E6EEFC' : 'transparent');
     }
     return v;
   }

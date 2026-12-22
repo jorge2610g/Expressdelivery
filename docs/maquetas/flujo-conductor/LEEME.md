@@ -30,13 +30,14 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 
 ## Pantalla 2: Solicitudes
 
-- **Lista «Solicitudes activas»: solo viajes ofertados** (regla del propietario, 2026-12-22), porque el conductor puede volver a verlos y volver a ofertar. Envío, restaurante, supermercado y los viajes a precio fijo llegan únicamente como aviso y nunca quedan en la lista ni suman en el número de «Solicitudes». **Cambio para la app:** hoy `_showDriverRequests` y `_listableDeliveries` también listan envíos y pedidos que no van por turno. Se abre al tocar «Buscando viajes» o «Solicitudes» en Inicio; tocar una abre su detalle y al cerrarlo se vuelve a la lista.
+- **Lista «Solicitudes activas»: todo lo ofertado, sea viaje o envío** (regla del propietario, corregida el 2026-12-22), porque el conductor puede volver a verlo y volver a ofertar. Nada de precio fijo entra en la lista ni suma en el número de «Solicitudes»: ni viajes, ni envíos, ni restaurante, ni supermercado; llegan únicamente como aviso. **Al pasar a la app:** `_showDriverRequests` y `_listableDeliveries` deben filtrar por precio ofertado, no por servicio. Se abre al tocar «Buscando viajes» o «Solicitudes» en Inicio; tocar una abre su detalle y al cerrarlo se vuelve a la lista.
 - **Llega una solicitud:** el mapa deja el calor y muestra la ruta: punteada hasta la recogida y llena de A a B. Se ocultan los botones del Inicio.
 - **Tarjeta:** cuenta atrás, foto y verificado del pasajero (solo si la tiene), calificación, precio, servicio, avisos, recogida y destino, «A recoger / Viaje / Pago» y botones.
 - **Ofertado (30 s):** «Pedir más por este viaje» suma 250, 500 o 750 pesos (en Bolivia, Bs 1, 2 o 3); el botón pasa de «Aceptar» a «Contraofertar». Sin cupón ni billetera.
 - **Precio fijo (15 s, turno del servidor):** solo aceptar o rechazar. Precio en verde y contador en rojo. Variantes: cupón, viaje gratis y billetera. El pago mixto de hoy usa el mismo aviso, con su texto.
 - **Programado:** etiqueta con la hora; si falta más de una hora, el contador dice «Abierta».
-- **Envío, restaurante y supermercado:** siempre precio fijo, 15 s, solo aceptar o rechazar. Hoy la app deja pedir más en un envío ofertado; con esta regla ya no.
+- **Envío:** puede ser ofertado (30 s, permite pedir más y queda en la lista) o a precio fijo (15 s, solo aceptar o rechazar).
+- **Restaurante y supermercado:** siempre precio fijo, 15 s, solo aceptar o rechazar.
 - **Lluvia y viaje en espera:** los mismos textos y reglas de hoy.
 - **La ruta nunca queda debajo de la tarjeta** (pedido del propietario, 2026-12-22). El conductor, A, B y toda la ruta entran siempre en el espacio libre entre el título y la tarjeta:
   - Se mide el alto real de la tarjeta ya dibujada y el mapa ajusta acercamiento y centro a ese espacio, con margen para los marcadores.
