@@ -6,6 +6,7 @@ import 'driver_refresh.dart';
 import 'document_review_service.dart';
 import 'whatsapp_verification_gate.dart';
 import 'express_offline_banner.dart';
+import 'express_delivery_v2_page.dart' show marketOrderTrackingPage;
 import 'extra_moto_trips.dart';
 import 'friendly_app_error.dart';
 import 'offline_status.dart';
@@ -14,6 +15,7 @@ import 'design/passenger_palette.dart';
 import 'passenger_category_art.dart';
 import 'passenger_free_trip_banner.dart';
 import 'passenger_home_view.dart';
+import 'passenger_in_progress.dart';
 import 'passenger_nearby.dart';
 import 'passenger_schedule_sheet.dart';
 import 'trip_photo_viewer.dart';
@@ -1158,6 +1160,19 @@ EdgeInsets expressRouteFitPadding({
   return EdgeInsets.fromLTRB(side, top, side, bottom);
 }
 
+/// Une el botón «atrás» del teléfono (lo recibe la pantalla con pestañas) con
+/// la flecha del viaje.
+class PassengerBackHandler {
+  _PassengerMapHomeState? _state;
+
+  /// Vuelve al inicio sin cancelar. False si no había un servicio abierto.
+  bool goHome() => _state?._handleSystemBack() ?? false;
+
+  void _detach(_PassengerMapHomeState state) {
+    if (identical(_state, state)) _state = null;
+  }
+}
+
 class PassengerMapHome extends StatefulWidget {
   final ExpressService service;
   final Map<String, dynamic>? initialState;
@@ -1194,7 +1209,11 @@ class PassengerMapHome extends StatefulWidget {
   final VoidCallback onSavedPlaces;
   final VoidCallback onSafety;
   final ValueChanged<bool>? onFlowStateChanged;
-  final ValueChanged<bool>? onTripNavigationLockChanged;
+  /// Con un viaje en marcha y sin «Varios mototaxis» no se puede pedir otro.
+  final ValueChanged<bool>? onServiceBusyChanged;
+
+  /// Deja que el botón «atrás» del teléfono haga lo mismo que la flecha.
+  final PassengerBackHandler? backHandler;
 
   /// Campana de avisos del inicio.
   final Widget? bell;
@@ -1235,7 +1254,8 @@ class PassengerMapHome extends StatefulWidget {
     required this.onSavedPlaces,
     required this.onSafety,
     this.onFlowStateChanged,
-    this.onTripNavigationLockChanged,
+    this.onServiceBusyChanged,
+    this.backHandler,
     this.bell,
     this.homeServices = const ['ride'],
     this.onOpenMarketService,
@@ -1446,7 +1466,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     setState(() => queuedDriver = next);
   }
   bool? lastReportedPassengerFlowActive;
-  bool? lastReportedTripNavigationLock;
+  bool? lastReportedServiceBusy;
   bool passengerFlowMinimized = false;
   // Con «Varios mototaxis a la vez» encendido para esta cuenta, el pasajero puede
   // salir del viaje en curso (sin candado) para pedir otro mototaxi.
@@ -1554,6 +1574,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
   @override
   void initState() {
+    widget.backHandler?._state = this;
     ExpressMapProvider.vectorMapEnabled.addListener(_onMapStyleChanged);
     ExpressMapProvider.vectorMapFailed.addListener(_onMapStyleChanged);
     ExpressConnectivityMonitor.instance.probe =
@@ -2991,6 +3012,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     loadRevision++; // descarta cargas en vuelo del viaje anterior
     homeRefreshInFlight = false;
     homeRefreshQueued = false;
+    // Las ofertas en vivo son las de la solicitud que se abre, no las de antes.
+    passengerLiveOfferRide = null;
+    passengerLiveOffers = <Map<String, dynamic>>[];
     _refreshHome();
     try {
       await homeFuture.timeout(const Duration(seconds: 4));
@@ -2998,7 +3022,107 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       // Si tarda o falla, se abre igual con lo que haya.
     }
     if (!mounted) return;
+    unawaited(_refreshPassengerLiveOfferState());
     _restorePassengerFlow();
+  }
+
+  late final PassengerInProgressController _inProgress =
+      PassengerInProgressController(
+    load: () async => (await widget.service.activeServices())
+        .where((row) => !locallyCancelledRideIds.contains(row['id']) &&
+            !locallyCancelledDeliveryIds.contains(row['id']))
+        .toList(),
+    scheduledLeadMinutes: () => expressScheduledPublishLeadMinutes,
+  )..addListener(_onInProgressChanged);
+  bool _hadInProgress = false;
+
+  void _onInProgressChanged() {
+    if (!mounted || _hadInProgress == _inProgress.isNotEmpty) return;
+    setState(() => _hadInProgress = _inProgress.isNotEmpty);
+  }
+
+  /// Abre el servicio en el estado en que va. Al volver, el inicio sigue
+  /// mostrando todos.
+  Future<void> _openInProgress(InProgressItem item) async {
+    if (item.kind == 'order') {
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute<void>(
+          builder: (_) => marketOrderTrackingPage(
+            service: widget.service,
+            orderId: item.id,
+            categoryKey: item.service,
+          ),
+        ),
+      );
+      return;
+    }
+    ExpressService.setFocusedRideRequest(item.kind == 'ride' ? item.id : null);
+    await _openFocusedTrip();
+    // Al volver se agrega otra vez con su estado del momento.
+    if (mounted) _inProgress.remove(item.id);
+  }
+
+  /// Lo que se deja en marcha aparece en el inicio sin esperar al servidor.
+  void _seedInProgress() {
+    final trip = cachedData?.activeTrip;
+    final raw = trip == null ? cachedData?.openRide : trip['ride_requests'];
+    if (raw is! Map) return;
+    final id = raw['id'] ?? trip?['ride_request_id'];
+    if (id == null) return;
+    final driver = cachedData?.driverProfile;
+    final toPickup = const {'driver_assigned', 'driver_arriving'}
+        .contains(trip?['status']);
+    _inProgress.seed({
+      'kind': 'ride',
+      'id': id,
+      'service': raw['service_mode'] == 'parcel' ? 'delivery' : 'ride',
+      'category': raw['category'],
+      'status': trip?['status'] ?? 'searching',
+      'label': raw['destination_address'],
+      'scheduled_for': raw['scheduled_for'],
+      'offers': trip == null ? passengerLiveOffers.length : 0,
+      'driver_latitude': driver?['latitude'],
+      'driver_longitude': driver?['longitude'],
+      'location_updated_at': driver?['location_updated_at'],
+      'target_latitude':
+          raw[toPickup ? 'pickup_latitude' : 'destination_latitude'],
+      'target_longitude':
+          raw[toPickup ? 'pickup_longitude' : 'destination_longitude'],
+    });
+  }
+
+  /// Sin «Varios mototaxis» solo se lleva un viaje o envío a la vez.
+  bool _blockedByOpenService() {
+    final data = cachedData;
+    final open = data?.openRide;
+    final busy = data?.activeTrip != null ||
+        data?.activeDelivery != null ||
+        (open != null && !_isScheduledLater(open));
+    if (extraTripsAllowLeave || !busy) return false;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(const SnackBar(
+        content: Text(
+            'Ya tienes un servicio en curso. Termínalo antes de pedir otro.'),
+      ));
+    return true;
+  }
+
+  /// Botón «atrás» del teléfono. Devuelve false si no había nada que dejar.
+  bool _handleSystemBack() {
+    if (passengerFlowMinimized) {
+      if (!_composingExtraTrip || destination == null) return false;
+      _backFromPassengerSetup();
+      return true;
+    }
+    if (cachedData?.openRide == null &&
+        cachedData?.activeTrip == null &&
+        cachedData?.activeDelivery == null) {
+      return false;
+    }
+    _backFromPassengerFlow();
+    return true;
   }
 
   void _refreshHome() {
@@ -3460,7 +3584,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     });
   }
 
-  bool _passengerTripNavigationLocked(Map<String, dynamic>? trip) {
+  bool _passengerServiceBusy(Map<String, dynamic>? trip) {
     if (trip == null) return false;
     if (extraTripsAllowLeave) return false;
     return const <String>{
@@ -3472,11 +3596,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }.contains(trip['status']?.toString());
   }
 
-  void _reportPassengerTripNavigationLock(bool locked) {
-    if (lastReportedTripNavigationLock == locked) return;
-    lastReportedTripNavigationLock = locked;
+  void _reportPassengerServiceBusy(bool busy) {
+    if (lastReportedServiceBusy == busy) return;
+    lastReportedServiceBusy = busy;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onTripNavigationLockChanged?.call(locked);
+      if (mounted) widget.onServiceBusyChanged?.call(busy);
     });
   }
 
@@ -3519,10 +3643,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   }
 
   void _backFromPassengerFlow() {
-    if (_passengerTripNavigationLocked(cachedData?.activeTrip)) {
-      _reportPassengerTripNavigationLock(true);
-      return;
-    }
     final hasBackendFlow = creating ||
         cachedData?.openRide != null ||
         cachedData?.activeTrip != null ||
@@ -3533,6 +3653,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       _backFromPassengerSetup();
       return;
     }
+    _seedInProgress();
     setState(() => passengerFlowMinimized = true);
     _reportPassengerFlowState(false);
     if (_composingExtraTrip) {
@@ -3984,12 +4105,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       widget.onOpenMarketService?.call(key);
       return;
     }
+    if (_blockedByOpenService()) return;
     if (serviceType != key) _setServiceType(key);
     if (serviceType != key) return;
     unawaited(_pickDestination());
   }
 
   Future<void> _chooseHomeSchedule() async {
+    if (_blockedByOpenService()) return;
     if (runtimeSettings['scheduled_rides_enabled'] == false) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content:
@@ -4038,7 +4161,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     ];
   }
 
-  Widget _buildHome(_PassengerStateData? data, Widget? activeCard) {
+  Widget _buildHome(_PassengerStateData? data, {required bool serviceActive}) {
     final zoneId = activeZone?['id']?.toString();
     final motos = rideServices.any((s) =>
         s['coming_soon'] != true && s['vehicle_type'] == 'motorcycle');
@@ -4049,6 +4172,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         Padding(padding: const EdgeInsets.only(top: 12), child: child);
     return PassengerHomeView(
       bell: widget.bell,
+      inProgress: PassengerInProgressSection(
+        controller: _inProgress,
+        onOpen: (item) => unawaited(_openInProgress(item)),
+      ),
       whenLabel: passengerScheduleShortLabel(scheduledFor),
       onWhen: () => unawaited(_chooseHomeSchedule()),
       onSearch: () => _openService(_homeRideType),
@@ -4066,8 +4193,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         onAskLocation: () => unawaited(_locate(resetPickupToGps: true)),
       ),
       notices: [
-        if (activeCard != null) gap(activeCard),
-        if (pending != null && activeCard == null) ...[
+        // Con algo en curso no se pide calificar.
+        if (pending != null && !serviceActive && !_inProgress.isNotEmpty) ...[
           gap(_PendingRatingCard(
             pending: pending,
             onTap: () => _ratePending(pending),
@@ -4352,6 +4479,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     final lat = asDouble(row['latitude']);
     final lng = asDouble(row['longitude']);
     if (lat == null || lng == null || _openingRoute) return;
+    if (_blockedByOpenService()) return;
     if (serviceType != _homeRideType) {
       _setServiceType(_homeRideType, force: true);
     }
@@ -6839,6 +6967,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     ExpressMapProvider.vectorMapEnabled.removeListener(_onMapStyleChanged);
     ExpressMapProvider.vectorMapFailed.removeListener(_onMapStyleChanged);
     _nearby.dispose();
+    widget.backHandler?._detach(this);
+    _inProgress.dispose();
     ExpressConnectivityMonitor.instance.removeListener(_onConnectivityChanged);
     benefitCoupon.dispose();
     if (renewalDecisionOpen && renewalDecisionRideId != null) {
@@ -7287,10 +7417,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
             data?.activeTrip != null || data?.activeDelivery != null;
         final activePassengerStatus =
             data?.activeTrip?['status']?.toString() ?? '';
-        final passengerTripNavigationLocked =
-            _passengerTripNavigationLocked(data?.activeTrip);
-        final effectivePassengerFlowMinimized =
-            passengerTripNavigationLocked ? false : passengerFlowMinimized;
+        final effectivePassengerFlowMinimized = passengerFlowMinimized;
         final rawPassengerFlowActive = destination != null ||
             submittingRide ||
             data?.openRide != null ||
@@ -7303,14 +7430,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
             (effectivePassengerFlowMinimized &&
                 _composingExtraTrip &&
                 destination != null));
-        _reportPassengerTripNavigationLock(passengerTripNavigationLocked);
-        if (passengerTripNavigationLocked && passengerFlowMinimized) {
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            if (mounted && passengerFlowMinimized) {
-              setState(() => passengerFlowMinimized = false);
-            }
-          });
-        }
+        _reportPassengerServiceBusy(_passengerServiceBusy(data?.activeTrip));
 
         final activePassengerPanelFraction = data?.activeDelivery != null
             ? .56
@@ -7326,12 +7446,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
             data?.activeTrip == null &&
             data?.activeDelivery == null &&
             !creating;
-        final minimizedFlowTitle = hasActivePassengerService
-            ? 'Viaje activo'
-            : data?.openRide != null
-                ? 'Solicitud activa'
-                : 'Preparando viaje';
-
         ExpressDiagnosticsHub.updatePassengerUi(
           openRideId: data?.openRide?['id']?.toString(),
           uiOfferCount: effectivePassengerOffers.length,
@@ -8033,73 +8147,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 ),
               if (showHome)
                 Positioned.fill(
-                  child: _buildHome(
-                    data,
-                    effectivePassengerFlowMinimized && rawPassengerFlowActive
-                        ? ActiveRequestsCard(
-                            service: widget.service,
-                            inline: true,
-                            onOpenMain: () => unawaited(_openFocusedTrip()),
-                            onChanged: _refreshHome,
-                            fallback: Material(
-                      elevation: 8,
-                      color: _riderSurface(context),
-                      borderRadius: BorderRadius.circular(22),
-                      child: InkWell(
-                        onTap: _restorePassengerFlow,
-                        borderRadius: BorderRadius.circular(22),
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-                          child: Row(
-                            children: [
-                              Container(
-                                width: 42,
-                                height: 42,
-                                decoration: BoxDecoration(
-                                  color: expressBlue.withValues(alpha: .12),
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                                child: const Icon(
-                                  Icons.route_rounded,
-                                  color: expressBlue,
-                                ),
-                              ),
-                              const SizedBox(width: 11),
-                              Expanded(
-                                child: Column(
-                                  mainAxisSize: MainAxisSize.min,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      minimizedFlowTitle,
-                                      style: TextStyle(
-                                        color: _riderText(context),
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
-                                    Text(
-                                      'Toca para volver al seguimiento',
-                                      style: TextStyle(
-                                        color: _riderMuted(context),
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              const Icon(
-                                Icons.arrow_upward_rounded,
-                                color: expressBlue,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                          )
-                        : null,
-                  ),
+                  child: _buildHome(data, serviceActive: rawPassengerFlowActive),
                 ),
               if (hasPassengerOffers && !passengerFlowMinimized)
                 Positioned.fill(
@@ -8128,6 +8176,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                         onDecline: _declineOffer,
                         onExpire: _expirePassengerOffer,
                         onCancel: () => _cancelOpenRide(offerRide!),
+                        onBack: _backFromPassengerFlow,
                       ),
                     ),
                   ),
@@ -8146,12 +8195,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                   child: Row(
                     children: [
                       _CircleButton(
-                        icon: passengerTripNavigationLocked
-                            ? Icons.lock_rounded
-                            : Icons.arrow_back_rounded,
-                        onPressed: passengerTripNavigationLocked
-                            ? () {}
-                            : passengerSetupFlow || composingExtra
+                        icon: Icons.arrow_back_rounded,
+                        onPressed: passengerSetupFlow || composingExtra
                                 ? _backFromPassengerSetup
                                 : _backFromPassengerFlow,
                       ),
@@ -20077,6 +20122,9 @@ class _OffersCard extends StatefulWidget {
   final ValueChanged<Map<String, dynamic>> onDecline;
   final ValueChanged<Map<String, dynamic>> onExpire;
   final VoidCallback onCancel;
+
+  /// Ir al inicio sin cancelar la solicitud.
+  final VoidCallback? onBack;
   // Interruptor del panel: app_settings.passenger_offer_card_v2_enabled.
   final bool redesign;
 
@@ -20098,6 +20146,7 @@ class _OffersCard extends StatefulWidget {
     required this.onDecline,
     required this.onExpire,
     required this.onCancel,
+    this.onBack,
   });
 
   @override
@@ -20309,6 +20358,7 @@ class _OffersCardState extends State<_OffersCard> {
           _OffersHeaderV2(
             count: visibleOffers.length,
             onCancel: widget.onCancel,
+            onBack: widget.onBack,
           ),
           const SizedBox(height: 12),
           Expanded(
@@ -20883,14 +20933,19 @@ class _OffersScroller extends StatelessWidget {
 class _OffersHeaderV2 extends StatelessWidget {
   final int count;
   final VoidCallback onCancel;
+  final VoidCallback? onBack;
 
-  const _OffersHeaderV2({required this.count, required this.onCancel});
+  const _OffersHeaderV2({
+    required this.count,
+    required this.onCancel,
+    this.onBack,
+  });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+      padding: EdgeInsets.fromLTRB(onBack == null ? 16 : 6, 12, 10, 12),
       decoration: BoxDecoration(
         color: PassengerPalette.surface(context),
         borderRadius: BorderRadius.circular(22),
@@ -20901,12 +20956,22 @@ class _OffersHeaderV2 extends StatelessWidget {
       ),
       child: Row(
         children: [
+          if (onBack != null)
+            IconButton(
+              key: const ValueKey('offers-back'),
+              tooltip: 'Ir al inicio; tu servicio sigue',
+              onPressed: onBack,
+              icon: Icon(Icons.arrow_back_rounded,
+                  color: PassengerPalette.text(context)),
+            ),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   count == 1 ? 'Tienes 1 oferta' : 'Tienes $count ofertas',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: PassengerPalette.text(context),
                     fontSize: 20,

@@ -159,9 +159,9 @@ En la app hoy: `PassengerMapHome` y `_PassengerInitialPanel` (`lib/video_style_h
 
 #### 4.1.0 «En curso» en el inicio (capturas `01i-en-curso-uno`, `01j-en-curso-mezcla`, `01k-en-curso-varios`, `01l-en-curso-todos`)
 
-Pedido del propietario (2026-12-22): al volver al inicio con algo en marcha, verlo ahí, sin ir a Historial. **En revisión: solo está en la maqueta.** Fuente: `generador/en_curso.py`.
+Pedido del propietario (2026-12-22): al volver al inicio con algo en marcha, verlo ahí, sin ir a Historial. **Aprobado y pasado a la app el 2026-12-22.** Fuente: `generador/en_curso.py`; en la app, `lib/passenger_in_progress.dart`.
 
-En la app hoy: `ActiveRequestsCard` y `ActiveRequestsPage` (`lib/extra_moto_trips.dart`): una barra «N solicitudes activas», solo para mototaxis y solo si se salió del viaje. Los pedidos de Restaurante y Súper no aparecen. **Esta sección la reemplaza; no se agrega al lado.**
+Reemplaza a `ActiveRequestsCard` y `ActiveRequestsPage`, que ya no existen: eran una barra «N solicitudes activas», solo para mototaxis.
 
 - **Lugar:** entre «Express» y el buscador. Si no hay nada en curso, la sección no existe y no deja espacio.
 - **Título** (15 px, peso 800) con punto verde: «1 viaje en curso», «5 viajes y 2 pedidos en curso», «1 viaje, 1 envío y 1 pedido en curso». Restaurante y Súper cuentan como «pedidos». A la derecha, «Ver todos», solo si hay 2 o más.
@@ -175,7 +175,8 @@ En la app hoy: `ActiveRequestsCard` y `ActiveRequestsPage` (`lib/extra_moto_trip
 - Buscando, Ofertas, En camino, Llegó y En viaje llevan una flecha arriba a la izquierda para ir al inicio sin cancelar.
 - Lo completado o cancelado sale solo. Los programados siguen en Historial hasta que se les busca conductor.
 - Con algo en curso no se muestra «Califica al conductor» (igual que hoy).
-- **Para la app:** `extraTrips()` solo trae mototaxis; hace falta una lista única con viajes, envíos y pedidos activos del mismo entorno, que se actualice sola.
+- **Datos:** `passenger_active_services_v1` (migración `20261223070000`), solo los de la cuenta y su entorno. Se consulta al mostrar el inicio, cada 10 s con algo activo y cada 60 s sin nada; sin señal queda lo último. Los minutos son en línea recta a 22 km/h y solo con una posición del conductor de menos de 5 minutos.
+- **Sin candado:** ya no se bloquea la pantalla durante el viaje; la flecha y el botón «atrás» del teléfono llevan al inicio sin cancelar. Donde «Varios mototaxis» está apagado, pedir otro viaje o envío con uno activo avisa «Ya tienes un servicio en curso. Termínalo antes de pedir otro.», y tampoco se puede cambiar a modo conductor durante el viaje. Restaurante y Súper sí se pueden pedir.
 
 #### 4.1.1 Hoja «¿Cuándo lo necesitas?» (captura `01b-cuando`)
 

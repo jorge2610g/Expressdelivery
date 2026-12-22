@@ -5178,6 +5178,18 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
   }
 }
 
+/// Seguimiento de un pedido, para abrirlo desde «En curso» en el inicio.
+Widget marketOrderTrackingPage({
+  required ExpressService service,
+  required String orderId,
+  String? categoryKey,
+}) =>
+    _DeliveryOrderTrackingPage(
+      service: service,
+      orderId: orderId,
+      categoryKey: categoryKey,
+    );
+
 class _DeliveryOrderTrackingPage extends StatefulWidget {
   final ExpressService service;
   final String orderId;

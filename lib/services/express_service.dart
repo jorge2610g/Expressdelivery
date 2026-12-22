@@ -946,9 +946,13 @@ class ExpressService {
   }
 
   Future<Map<String, dynamic>> passengerLiveOfferState() async {
+    final focus = focusedRideRequestId;
     final row = await supabase.rpc(
       'passenger_live_offer_state_v2',
-      params: {'p_channel': runtimeChannel},
+      params: {
+        'p_channel': runtimeChannel,
+        if (focus != null) 'p_focus_ride_request_id': focus,
+      },
     );
     return Map<String, dynamic>.from(row as Map);
   }
@@ -3342,6 +3346,19 @@ class ExpressService {
   Future<List<Map<String, dynamic>>> extraTrips() async {
     final value = await supabase.rpc('passenger_extra_trips_v1');
     if (value is! List) return const [];
+    return value
+        .whereType<Map>()
+        .map((row) => Map<String, dynamic>.from(row))
+        .toList();
+  }
+
+  /// Viajes, envíos y pedidos activos del pasajero («En curso» del inicio).
+  Future<List<Map<String, dynamic>>> activeServices() async {
+    final value = await supabase.rpc(
+      'passenger_active_services_v1',
+      params: {'p_channel': runtimeChannel},
+    );
+    if (value is! List) throw StateError('No se pudo consultar lo que está en curso.');
     return value
         .whereType<Map>()
         .map((row) => Map<String, dynamic>.from(row))

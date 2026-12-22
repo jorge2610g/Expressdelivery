@@ -45,8 +45,11 @@ class PassengerHomeView extends StatelessWidget {
   final Widget Function(String key) artBuilder;
   final NearbyCard? nearby;
 
-  /// Avisos que ya tenía el inicio (viaje activo, calificación pendiente,
-  /// lluvia, anuncios del panel). Cada uno se oculta solo si no aplica.
+  /// «En curso»: viajes, envíos y pedidos activos. Va sobre el buscador.
+  final Widget? inProgress;
+
+  /// Avisos que ya tenía el inicio (calificación pendiente, lluvia,
+  /// anuncios del panel). Cada uno se oculta solo si no aplica.
   final List<Widget> notices;
   final List<Widget> footer;
 
@@ -61,6 +64,7 @@ class PassengerHomeView extends StatelessWidget {
     required this.onService,
     required this.artBuilder,
     this.nearby,
+    this.inProgress,
     this.notices = const [],
     this.footer = const [],
   });
@@ -307,6 +311,7 @@ class PassengerHomeView extends StatelessWidget {
                   ),
                 ),
               ),
+              if (inProgress != null) inProgress!,
               _search(context),
               Padding(
                 padding: const EdgeInsets.fromLTRB(18, 4, 18, 0),

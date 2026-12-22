@@ -182,4 +182,5 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 ## 18. «En curso» en el inicio
 
 - **Pedido del propietario (2026-12-22):** con viajes, envíos o pedidos en marcha, verlos en el inicio en un carrusel, sin tener que ir a Historial.
-- **Maqueta hecha, en revisión.** Falta su aprobación para pasarlo a la app. Diseño en `ESPECIFICACION.md` 4.1.0.
+- **Aprobado («Así está bien») y pasado a la app el 2026-12-22.** Diseño y datos en `ESPECIFICACION.md` 4.1.0.
+- **Falta:** probarlo en teléfono con viajes, envíos y pedidos reales a la vez.
