@@ -40,7 +40,9 @@ AVATAR = BT('phOpen', 'position:relative;align-self:center;width:86px;height:86p
   + f'</span><span style="position:absolute;right:-2px;bottom:-2px;width:28px;height:28px;border-radius:14px;background:{B};border:2px solid #FFFFFF;box-sizing:content-box;display:flex;align-items:center;justify-content:center"><span class="mi" style="font-size:16px;color:#FFFFFF">photo_camera</span></span>', 'aria-label="Cambiar foto de perfil"')
 # Cara dibujada: lo que se debe rechazar.
 DRAW = '<svg viewBox="0 0 86 86" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Un dibujo" style="display:block"><rect width="86" height="86" fill="#FFFFFF"/><g fill="none" stroke="#111827" stroke-width="2" stroke-linecap="round"><circle cx="43" cy="40" r="19"/><path d="M34 46q9 9 18 0M43 59v27M43 70l-16 9M43 70l16 9"/></g><circle cx="36" cy="36" r="2.4" fill="#111827"/><circle cx="50" cy="36" r="2.4" fill="#111827"/></svg>'
-WHO = IF('phReal', FACE) + IF('phDraw', DRAW)
+# Otra persona real: en la selfie del día no coincide con la foto de perfil.
+OTHER = FACE.replace('#3B2A20', '#B45309').replace('#A9C2F0', '#D1D5DB').replace('#0B3E91', '#16A34A').replace('Foto de Juan Soto', 'Otra persona')
+WHO = IF('phReal', FACE) + IF('phDraw', DRAW) + IF('phOther', OTHER)
 PSIM = '<div style="position:absolute;left:0;right:0;top:12px;display:flex;justify-content:center;z-index:2">' + BT('phSim', SIM, '{{phSimLabel}}') + '</div>'
 def head(color, title='Foto de perfil'):
     return f'<div style="display:flex;align-items:center;flex:none;height:52px;margin-top:42px;padding:0 4px">' + BT('phBack', 'width:48px;height:48px;border:none;background:transparent;display:flex;align-items:center;justify-content:center', I('arrow_back',24,color), 'aria-label="Volver"') + f'<span style="flex:1;text-align:center;font-size:20px;font-weight:700;color:{color}">{title}</span><span style="width:48px"></span></div>'
@@ -51,7 +53,10 @@ OUTL = f'border:1px solid #D1D5DB;background:#FFFFFF;color:{B};height:52px;borde
 FILL = f'border:none;background:{B};color:#FFFFFF;height:52px;border-radius:26px;font-size:17px;font-weight:700;'
 def result(icon, color, title, text, yes):
     return f'<div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:24px"><span class="mi" style="font-size:56px;color:{color};text-align:center">{icon}</span><span role="alert" style="margin-top:16px;font-size:24px;line-height:1.2;font-weight:900;text-align:center">{title}</span><span style="margin:10px 0 24px;font-size:16px;line-height:1.45;text-align:center;color:#4B5563">{text}</span>{yes}' + BT('phClose', WTX + 'margin-top:8px;font-size:15px;', 'Cerrar') + '</div>'
-PHOTO = (IF('phPrep', f'''<div style="{FULL}background:#FFFFFF;color:#111827">{head('#111827','')}<div style="flex:1;overflow-y:auto;padding:8px 24px 16px;display:flex;flex-direction:column;align-items:center">
+ASK = IF('phAsk', f'''<div style="{FULL}background:#FFFFFF;color:#111827">{head('#111827','')}<div style="flex:1;display:flex;flex-direction:column;justify-content:center;padding:0 24px"><span style="align-self:center;width:112px;height:112px;border-radius:56px;background:#E6EEFC;display:flex;align-items:center;justify-content:center"><span class="mi" style="font-size:56px;color:{B}">{{{{vfIcon}}}}</span></span>
+<span style="margin-top:22px;font-size:24px;line-height:1.2;font-weight:900;text-align:center">{{{{vfTitle}}}}</span><span style="margin-top:10px;font-size:16.5px;line-height:1.45;color:#4B5563;text-align:center">{{{{vfText}}}}</span></div>
+<div style="padding:0 24px 24px;display:flex;flex-direction:column;gap:6px">{IF('vfTerms', '<span style="margin-bottom:8px;font-size:13px;line-height:1.4;color:#6B7280;text-align:center">Al continuar aceptas los términos y condiciones y el uso de tu foto para esta verificación.</span>')}{BT('vfGo', FILL, 'Tomar selfie')}{BT('phClose', WTX + 'font-size:15px;', 'Ahora no')}</div></div>''')
+PHOTO = (ASK + IF('phPrep', f'''<div style="{FULL}background:#FFFFFF;color:#111827">{head('#111827','')}<div style="flex:1;overflow-y:auto;padding:8px 24px 16px;display:flex;flex-direction:column;align-items:center">
 <svg viewBox="0 0 150 170" width="150" height="170" aria-hidden="true" style="flex:none"><rect x="30" y="4" width="90" height="162" rx="16" fill="#F1F3F6" stroke="{B}" stroke-width="3"/><ellipse cx="75" cy="82" rx="31" ry="41" fill="#FFFFFF" stroke="#16A34A" stroke-width="4"/><circle cx="75" cy="72" r="12" fill="#A9C2F0"/><path d="M54 108c2-14 11-19 21-19s19 5 21 19c-6 9-13 14-21 14s-15-5-21-14z" fill="#A9C2F0"/><circle cx="75" cy="148" r="7" fill="{B}"/></svg>
 <span style="margin-top:14px;font-size:24px;font-weight:800;text-align:center">Prepárate para la cámara</span><span style="margin:8px 0 24px;font-size:16.5px;color:#4B5563;text-align:center">Vas a tomarte una foto de frente.</span><div style="width:100%">{tip('wb_sunny','Busca un lugar con buena luz')}{tip('face_retouching_off','Quítate gafas y gorra')}{tip('sentiment_satisfied_alt','No cubras tu cara')}</div></div>
 <div style="padding:0 24px 24px;display:flex">{BT('phCam', 'flex:1;' + FILL, 'Continuar')}</div></div>''')
@@ -65,11 +70,11 @@ PHOTO = (IF('phPrep', f'''<div style="{FULL}background:#FFFFFF;color:#111827">{h
 <div style="margin-top:12px;flex:1;min-height:0;box-sizing:border-box;border:1px solid #D1D5DB;border-radius:18px;background:#F1F3F6;display:flex;align-items:center;justify-content:center"><div style="width:270px;height:350px;border-radius:50%;overflow:hidden">{WHO}</div></div>
 <div style="margin-top:14px;display:flex;gap:10px">{BT('phCam', 'flex:10;' + OUTL, 'Repetir')}{BT('phUse', 'flex:14;' + FILL, 'Usar esta foto')}</div></div></div>''')
  + IF('phCheck', f'''<div style="{FULL}background:#FFFFFF;color:#111827;align-items:center;justify-content:center;padding:24px"><div style="position:relative;width:152px;height:152px;display:flex;align-items:center;justify-content:center"><svg viewBox="0 0 152 152" width="152" height="152" aria-hidden="true" style="position:absolute;inset:0"><circle cx="76" cy="76" r="72" fill="none" stroke="#E6EEFC" stroke-width="6"/><circle cx="76" cy="76" r="72" fill="none" stroke="{B}" stroke-width="6" stroke-linecap="round" stroke-dasharray="110 343"><animateTransform attributeName="transform" type="rotate" from="0 76 76" to="360 76 76" dur="1s" repeatCount="indefinite"/></circle></svg><div style="width:128px;height:128px;border-radius:64px;overflow:hidden">{WHO}</div></div>
-<span role="status" style="margin-top:24px;font-size:24px;font-weight:900;text-align:center">Comprobando tu foto…</span><span style="margin-top:10px;font-size:16px;line-height:1.45;text-align:center;color:#4B5563">Revisamos que sea una persona real. Tarda unos segundos.</span></div>''')
- + IF('phNo', f'''<div style="{FULL}background:#FFFFFF;color:#111827">{result('no_accounts','#D92D20','No aceptamos esta foto','{{phWhy}} Tu foto de perfil no cambió.', BT('phCam', FILL, 'Tomar otra foto'))}</div>''')
- + IF('phFail', f'''<div style="{FULL}background:#FFFFFF;color:#111827">{result('cloud_off','#F79009','No pudimos comprobar tu foto','Intenta de nuevo en unos minutos. Tu foto de perfil no cambió.', BT('phUse', FILL, 'Reintentar'))}</div>'''))
+<span role="status" style="margin-top:24px;font-size:24px;font-weight:900;text-align:center">Comprobando tu foto…</span><span style="margin-top:10px;font-size:16px;line-height:1.45;text-align:center;color:#4B5563">{{{{phChkTx}}}}</span></div>''')
+ + IF('phNo', f'''<div style="{FULL}background:#FFFFFF;color:#111827">{result('no_accounts','#D92D20','{{phNoTitle}}','{{phWhy}}{{phKeep}}', BT('phCam', FILL, 'Tomar otra foto'))}</div>''')
+ + IF('phFail', f'''<div style="{FULL}background:#FFFFFF;color:#111827">{result('cloud_off','#F79009','No pudimos comprobar tu foto','{{phFailTx}}', BT('phUse', FILL, 'Reintentar') + IF('vfFirst', BT('vfSkip', OUTL + 'margin-top:10px;', 'Pedir mi viaje sin foto')))}</div>'''))
 HTML = VERIFY + '\n' + EDIT + '\n' + PHOTO
-STEPS = [('pedit','Editar perfil'),('pverify','Verificar el número nuevo'),('pphoto','Poner la foto de perfil'),('pphotono','Foto rechazada: no es una persona real'),('pnover','Perfil con WhatsApp sin verificar')]
+STEPS = [('pedit','Editar perfil'),('pverify','Verificar el número nuevo'),('pphoto','Poner la foto de perfil'),('pphotono','Foto rechazada: no es una persona real'),('pnover','Perfil con WhatsApp sin verificar'),('vfirst','Primer viaje sin foto: la selfie queda de foto de perfil'),('vdaily','Selfie del día: se compara con la foto de perfil'),('vdailyno','Selfie del día: no es la misma persona')]
 
 JS = r'''
     // ---- Editar perfil y verificación por WhatsApp (datos de ejemplo) ----
@@ -77,7 +82,9 @@ JS = r'''
     const pr = st.pr || { name: 'Juan Soto', dial: '+56', phone: '912345678', ok: true };
     const peD = st.peD || pr.dial, peN = st.peN === undefined ? pr.name : st.peN, peP = st.peP === undefined ? pr.phone : st.peP, peS = st.peSim || 0;
     const peShut = { peO: false, peCs: false, peN: undefined, peP: undefined, peD: '', peEr: '' };
-    const ph = st.screen === 'photo' ? st.phS || 'prep' : '', phW = st.phSim || 0, phEnd = () => { clearTimeout(this.pht); set({ screen: 'profile' }); };
+    const ph = st.screen === 'photo' ? st.phS || 'prep' : '', phW = st.phSim || 0, vf = st.screen === 'photo' ? st.vf || '' : '', phEnd = () => { clearTimeout(this.pht); set(vf ? { screen: 'pickup', vf: '' } : { screen: 'profile' }); };
+    // Verificación antes de pedir: al terminar sigue buscando conductor.
+    const vfRide = (more) => { this.setState({ vf: '', ...more }); v.confirmPickup(); };
     const wvS = st.wvSim || 0, wv = st.wv || { to: '+56987654321', change: true, dial: '+56', phone: '987654321' };
     const wvTick = (n) => { clearTimeout(this.wvt); this.setState({ wvCd: n }); if (n > 0) this.wvt = setTimeout(() => wvTick(n - 1), 1000); };
     const wvDone = (code) => {
@@ -88,14 +95,22 @@ JS = r'''
     Object.assign(v, {
       prName: pr.name, wpOk: pr.ok, wpNo: !pr.ok, wpGo: () => set({ screen: 'verify', wvSn: false, wvEr: '', wvC: '', wvCd: 0, wv: { to: pr.dial + pr.phone, change: false } }),
       peOpen: () => set({ ...peShut, peO: true, oToast: '' }), peIs: st.screen === 'profile' && !!st.peO, peN, peP, peErr: st.peEr || '', peTN: (e) => set({ peN: e.target.value, peEr: '' }), peTP: (e) => set({ peP: e.target.value, peEr: '' }),
-      phHas: !!pr.photo, phNone: !pr.photo, phOpen: () => set({ ...peShut, screen: 'photo', phS: 'prep', oToast: '' }), phClose: phEnd,
+      phHas: !!pr.photo, phNone: !pr.photo, phOpen: () => set({ ...peShut, vf: '', screen: 'photo', phS: 'prep', oToast: '' }), phClose: phEnd,
       phPrep: ph === 'prep', phShoot: ph === 'cam', phRev: ph === 'rev', phCheck: ph === 'check', phNo: ph === 'no', phFail: ph === 'fail',
-      phReal: phW === 0 || phW === 3, phDraw: phW === 1, phBack: () => ph === 'rev' ? set({ phS: 'cam' }) : phEnd(), phCam: () => set({ phS: 'cam' }), phSnap: () => set({ phS: 'rev' }),
-      phSim: () => set({ phSim: (phW + 1) % 4 }), phSimLabel: ['Simular: persona real ›', 'Simular: un dibujo ›', 'Simular: sin cara ›', 'Simular: falla el servicio ›'][phW],
+      phReal: phW === 0 || phW === 3, phDraw: phW === 1 && vf !== 'daily', phOther: phW === 1 && vf === 'daily', phBack: () => ph === 'rev' ? set({ phS: 'cam' }) : vf && (ph === 'prep' || ph === 'cam') ? set({ phS: 'ask' }) : phEnd(),
+      phAsk: ph === 'ask', vfFirst: vf === 'first', vfTerms: vf === 'first', vfGo: () => set({ phS: 'prep' }), vfSkip: () => vfRide({}),
+      vfIcon: vf === 'daily' ? 'face' : 'add_a_photo', vfTitle: vf === 'daily' ? 'Selfie de hoy' : 'Tómate una selfie para tu primer viaje',
+      vfText: vf === 'daily' ? 'Para tu seguridad, toma una selfie rápida antes de pedir tu viaje. Tu foto de perfil no cambia.' : 'Comprobamos que eres una persona real y queda como tu foto de perfil. No necesitas tu carnet.',
+      phChkTx: vf === 'daily' ? 'Revisamos que seas tú. Tarda unos segundos.' : 'Revisamos que sea una persona real. Tarda unos segundos.', phKeep: vf === 'first' ? '' : ' Tu foto de perfil no cambió.',
+      phNoTitle: vf === 'daily' ? 'No pudimos confirmar que eres tú' : 'No aceptamos esta foto', phFailTx: vf === 'first' ? 'Reintenta, o pide tu viaje y te la pedimos la próxima vez.' : 'Intenta de nuevo en unos minutos. Tu foto de perfil no cambió.', phCam: () => set({ phS: 'cam' }), phSnap: () => set({ phS: 'rev' }),
+      phSim: () => set({ phSim: (phW + 1) % 4 }), phSimLabel: [vf === 'daily' ? 'Simular: la misma persona ›' : 'Simular: persona real ›', vf === 'daily' ? 'Simular: otra persona ›' : 'Simular: un dibujo ›', 'Simular: sin cara ›', 'Simular: falla el servicio ›'][phW],
       phMsg: phW === 2 ? 'Coloca tu cara dentro del óvalo' : 'Perfecto, toma la foto', phRing: phW === 2 ? '#FFFFFF' : '#16A34A', phSnapIc: phW === 2 ? '#111827' : '#FFFFFF',
       phSnapSt: 'width: 72px; height: 72px; box-sizing: border-box; border-radius: 36px; cursor: pointer; display: flex; align-items: center; justify-content: center; border: 5px solid rgba(255,255,255,.35); background: ' + (phW === 2 ? '#FFFFFF' : '#16A34A'),
-      phWhy: phW === 2 ? 'No vemos tu cara en la foto.' : 'Tiene que ser una foto tuya, tomada en el momento. No sirven dibujos ni fotos de otra foto.',
+      phWhy: phW === 2 ? 'No vemos tu cara en la foto.' : vf === 'daily' ? 'La cara no coincide con tu foto de perfil.' : 'Tiene que ser una foto tuya, tomada en el momento. No sirven dibujos ni fotos de otra foto.',
       phUse: () => { clearTimeout(this.pht); set({ phS: 'check' }); this.pht = setTimeout(() => { if (this.state.screen !== 'photo' || this.state.phS !== 'check') return;
+        // Selfie del día: si el servicio falla no se corta el viaje, como hoy.
+        if (vf === 'daily' && (phW === 0 || phW === 3)) return vfRide({});
+        if (vf === 'first' && phW === 0) return vfRide({ pr: { ...pr, photo: true }, ...oToast('Foto de perfil guardada.') });
         if (phW === 0) return this.setState({ screen: 'profile', pr: { ...pr, photo: true }, ...oToast('Foto actualizada.') });
         this.setState({ phS: phW === 3 ? 'fail' : 'no' }); }, 2200); },
       peCo: PEC.find((c) => c.dial === peD), peTog: () => set({ peCs: !st.peCs }), peCs: !!st.peCs, peArrow: st.peCs ? 'keyboard_arrow_up' : 'keyboard_arrow_down',
@@ -115,7 +130,10 @@ JS = r'''
     });
     jumps.profile = { ...jumps.profile, ...peShut, oToast: '', pr: undefined };
     Object.assign(jumps, { pedit: { ...spZ, ...peShut, screen: 'profile', peO: true, peSim: 0, pr: undefined }, pverify: { ...spZ, ...peShut, screen: 'verify', wv: undefined, wvSn: false, wvEr: '', wvC: '', wvSim: 0, pr: undefined }, pphoto: { ...spZ, ...peShut, screen: 'photo', phS: 'prep', phSim: 0, pr: undefined }, pphotono: { ...spZ, ...peShut, screen: 'photo', phS: 'no', phSim: 1, pr: undefined }, pnover: { ...spZ, ...peShut, screen: 'profile', pr: { ...pr, ok: false } } });
+    Object.assign(jumps.pphoto, { vf: '' }); Object.assign(jumps.pphotono, { vf: '' });
+    const vfJ = { ...jumps.pickup, ...spZ, ...peShut, screen: 'photo', phS: 'ask', phSim: 0, when: 'Ahora' };
+    Object.assign(jumps, { vfirst: { ...vfJ, vf: 'first', pr: undefined }, vdaily: { ...vfJ, vf: 'daily', pr: { ...pr, photo: true } }, vdailyno: { ...vfJ, vf: 'daily', phS: 'no', phSim: 1, pr: { ...pr, photo: true } } });
     if (st.screen === 'profile') current = st.peO ? 'pedit' : pr.ok ? 'profile' : 'pnover';
-    if (ph) current = ph === 'no' ? 'pphotono' : 'pphoto';
+    if (ph) current = vf === 'first' ? 'vfirst' : vf === 'daily' ? (ph === 'no' ? 'vdailyno' : 'vdaily') : ph === 'no' ? 'pphotono' : 'pphoto';
     if (st.screen === 'verify') current = 'pverify';
 '''
