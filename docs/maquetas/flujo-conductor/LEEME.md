@@ -9,8 +9,8 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 | # | Pantalla | Código hoy | Estado |
 |---|---|---|---|
 | 1 | Inicio (mapa, en línea, ganancia de hoy, menú) | `lib/video_style_home.dart` (`DriverMapHome`, `_DriverBottomPanel`), `lib/connected_experience.dart` (`_DriverShell`) | Rediseñada con el modelo A en la maqueta principal; falta el visto bueno final para pasarla a la app |
-| 2 | Llega una solicitud y oferta | `_DriverRequestPopup`, `_DriverOfferWaitingOverlay`, `lib/driver_offer_amount_dialog.dart` | Pendiente |
-| 3 | Lista de solicitudes | `lib/connected_experience.dart` (`_DriverRequestsInbox`) | Pendiente |
+| 2 | Solicitudes: la lista, cada solicitud que llega, la oferta y la espera | `_showDriverRequests`, `_DriverRequestPopup`, `_DriverOfferWaitingOverlay` (`lib/video_style_home.dart`) | Rediseñada en la maqueta principal; falta el visto bueno |
+| 3 | (va junto con la 2) | | |
 | 4 | Viaje en curso y navegación | `_DriverActiveTripCard`, `lib/driver_navigation.dart` | Pendiente |
 | 5 | Pedido de restaurante y envío | `_DriverOrderTripCard` | Pendiente |
 | 6 | Historial | `lib/express_account_pages.dart` (`_DriverHistoryPage`) | Pendiente |
@@ -27,6 +27,20 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 - **Barra inferior flotante**, como la del pasajero. «Tutoriales» está también en el menú.
 - Colores: la paleta única del pasajero.
 - Falta dibujar: el viaje programado aceptado y los anuncios del panel de administración, que en la app se conservan.
+
+## Pantalla 2: Solicitudes
+
+- **Lista:** se abre al tocar «Buscando viajes» o «Solicitudes» en Inicio. Junta viajes, envíos y pedidos de restaurante con servicio, distancia hasta la recogida, precio, recogida, destino, kilómetros, minutos y pago. Tocar una abre su detalle; al cerrarlo se vuelve a la lista. Como hoy, los viajes de precio fijo por turno no se listan: solo llegan como aviso.
+- **Llega una solicitud:** el mapa deja el calor y muestra la ruta: punteada hasta la recogida y llena de A a B. Se ocultan los botones del Inicio.
+- **Tarjeta:** cuenta atrás, foto y verificado del pasajero (solo si la tiene), calificación, precio, servicio, avisos, recogida y destino, «A recoger / Viaje / Pago» y botones.
+- **Ofertado (30 s):** «Pedir más por este viaje» suma 250, 500 o 750 pesos (en Bolivia, Bs 1, 2 o 3); el botón pasa de «Aceptar» a «Contraofertar». Sin cupón ni billetera.
+- **Precio fijo (15 s, turno del servidor):** solo aceptar o rechazar. Precio en verde y contador en rojo. Variantes: cupón, viaje gratis y billetera. El pago mixto de hoy usa el mismo aviso, con su texto.
+- **Programado:** etiqueta con la hora; si falta más de una hora, el contador dice «Abierta».
+- **Lluvia, viaje en espera, envío y pedido de restaurante:** los mismos textos y reglas de hoy.
+- **Espera:** 30 s con «Tu oferta: …» (el monto es nuevo; el resto del texto es el de hoy) y todo lo demás bloqueado.
+- Abierta desde la lista, el contador muestra lo que le queda a la solicitud, no los segundos del aviso.
+- Solo en la maqueta: el contador vuelve a empezar para poder mirar la pantalla; en la app, al llegar a 0 se cierra. El mensaje punteado «Viaje asignado…» no va en la app.
+- El botón «Ofertar otro monto» de `_DriverRequestsInbox` (`lib/connected_experience.dart`) no se dibujó porque esa pantalla no la abre nadie hoy.
 
 ## Pantalla 1: lo que tiene hoy la app (`capturas/hoy/`)
 
@@ -61,7 +75,7 @@ https://claude.ai/artifact/GLw4nstMTvdeNeRK713n3t (privada del propietario)
 
 ## Archivos
 
-- `generador/inicio.py`: la pantalla 1 (modelo A). `generador/modelos.py`: los prediseños del Inicio; `generador/calor.py` pinta el mapa de calor de ejemplo. `generador/proto.py`: el marco. Usa piezas de `../flujo-pasajero/generador/`.
+- `generador/inicio.py`: la pantalla 1 (modelo A). `generador/solicitudes.py`: la pantalla 2. `generador/modelos.py`: los prediseños del Inicio; `generador/calor.py` pinta el mapa de calor de ejemplo. `generador/proto.py`: el marco. Usa piezas de `../flujo-pasajero/generador/`.
 - `proyecto/Prototipo.dc.html`: se genera con `python3 -I docs/maquetas/flujo-conductor/generador/proto.py`; no se edita a mano.
 - `capturas/`: una imagen por estado.
 - Los datos (ganancias, viajes, calles) son de ejemplo.

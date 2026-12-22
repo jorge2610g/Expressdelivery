@@ -2,9 +2,11 @@
 import os, sys
 here = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [here, os.path.join(here, '..', '..', 'flujo-pasajero', 'generador')]
-import inicio
+import inicio, solicitudes
 B = '#0B57D0'
-steps = ''.join(f'<button type="button" onClick="{{{{jump_{k}}}}}" style="{{{{stepStyle_{k}}}}}">{l}</button>' for k, l in inicio.STEPS)
+def lista(steps): return ''.join(f'<button type="button" onClick="{{{{jump_{k}}}}}" style="{{{{stepStyle_{k}}}}}">{l}</button>' for k, l in steps)
+steps = f'<sc-if value="{{{{is_home}}}}" hint-placeholder-val="{{{{true}}}}">{lista(inicio.STEPS)}</sc-if><sc-if value="{{{{is_reqs}}}}" hint-placeholder-val="{{{{false}}}}">{lista(solicitudes.STEPS)}</sc-if>'
+SECS = '<div style="display:flex;gap:4px;padding:4px;border-radius:16px;background:#E5E7EB"><button type="button" onClick="{{sec_home}}" style="{{secSt_home}}">1. Inicio</button><button type="button" onClick="{{sec_reqs}}" style="{{secSt_reqs}}">2. Solicitudes</button></div>'
 def page(title, css, left, phone, js, ink):
     return '''<!doctype html>
 <html lang="es">
@@ -43,14 +45,18 @@ def save(name, html):
     print('ok', name, len(html))
 
 LEFT = '''<div style="display:flex;flex-direction:column;gap:8px"><h1 style="margin:0;font-size:28px;line-height:1.15;font-weight:800">Conductor, pantalla por pantalla</h1>
-<p style="margin:0;font-size:14px;line-height:1.5;color:#4B5563">Pantalla 1: Inicio, con el modelo A. Toca el teléfono o salta a cada estado desde la lista.</p></div>
+<p style="margin:0;font-size:14px;line-height:1.5;color:#4B5563">Elige una pantalla, toca el teléfono o salta a cada estado desde la lista.</p></div>
+''' + SECS + '''
 <div style="background:#FFFFFF;border:1px solid #E5E7EB;border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:6px">''' + steps + '''</div>
 '''
 JS = '''class Component extends DCLogic {
-  constructor(props) { super(props); this.state = { on: false, pend: false, req: 0, quiet: false, sum: false, menu: false, rate: false, plus: 0, rain: false, hid: false }; }
+  constructor(props) { super(props); this.state = { job: null, ask: null, wait: false, list: false, manual: false, toast: false, sec: null, sec1: null, on: false, pend: false, req: 0, quiet: false, sum: false, menu: false, rate: false, plus: 0, rain: false, hid: false }; }
+  // cuenta atrás real; en la maqueta vuelve a empezar en vez de cerrar la ventana, para poder mirarla
+  componentDidMount() { this.tick = setInterval(() => { const s = this.state; if (!s.job) { if (s.toast && ++this.t2 > 4) { this.t2 = 0; this.setState({ toast: false }); } return; } const f = s.wait ? 30 : ['fixed', 'coupon', 'gratis', 'wallet', 'market'].includes(s.job) ? 15 : 30, n = s.sec == null ? f : s.sec; this.setState({ sec: n <= 1 ? f : n - 1 }); }, 1000); this.t2 = 0; }
+  componentWillUnmount() { clearInterval(this.tick); }
   renderVals() {
     const st = this.state, set = (p) => this.setState(p), v = {};
-''' + inicio.JS + '''
+''' + inicio.JS + solicitudes.JS + '''
     for (const k of Object.keys(jumps)) {
       const on = cur === k;
       v['jump_' + k] = () => set({ ...base, ...jumps[k] });
@@ -60,4 +66,4 @@ JS = '''class Component extends DCLogic {
   }
 }'''
 if __name__ == '__main__':
-    save('Prototipo.dc.html', page('Prototipo del conductor', inicio.CSS, LEFT, inicio.HTML, JS, '#111827'))
+    save('Prototipo.dc.html', page('Prototipo del conductor', inicio.CSS, LEFT, inicio.HTML + solicitudes.HTML, JS, '#111827'))
