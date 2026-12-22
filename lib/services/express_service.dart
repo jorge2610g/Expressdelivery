@@ -3780,12 +3780,13 @@ class ExpressService {
 
   /// Inicio propio de un servicio (`restaurants`, `markets`): banners,
   /// categorías con foto, secciones, locales y productos de ese servicio.
-  Future<Map<String, dynamic>> marketplaceServiceHomeV1({
+  /// Portada de Restaurante o Súper: anuncios, categorías, locales y productos.
+  Future<Map<String, dynamic>> marketplaceServiceCoverV1({
     required String categoryKey,
     String? zoneId,
   }) async {
     final row = await supabase.rpc(
-      'marketplace_service_home_v1',
+      'marketplace_service_cover_v1',
       params: {
         'p_category_key': categoryKey,
         'p_channel': runtimeChannel,

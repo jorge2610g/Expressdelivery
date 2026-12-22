@@ -212,6 +212,99 @@ class _RouteCardState extends State<_RouteCard>
       CurvedAnimation(parent: _open, curve: Curves.easeOutCubic);
   static const double _dragRange = 160;
 
+  // Saldo de la billetera para este viaje. El servidor decide el monto final;
+  // aquí solo se muestra cuánto alcanza a pagar.
+  double _walletFree = 0;
+  bool _walletKnown = false;
+  bool _walletMixed = false;
+  int _walletEpoch = 0;
+
+  bool _parcel(_RideServiceChooserPanel p) => p.serviceType == 'delivery';
+  bool _mixablePayment(_RideServiceChooserPanel p) =>
+      p.payment == 'cash' || p.payment == 'driver_qr';
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadWallet());
+  }
+
+  @override
+  void didUpdateWidget(covariant _RouteCard old) {
+    super.didUpdateWidget(old);
+    final a = old.panel, b = widget.panel;
+    if (a.payment != b.payment ||
+        a.zoneId != b.zoneId ||
+        a.service != b.service ||
+        a.serviceType != b.serviceType ||
+        (!a.fareReady && b.fareReady) ||
+        a.priceChoice?.fixedAmount != b.priceChoice?.fixedAmount) {
+      unawaited(_loadWallet());
+    } else {
+      _dropEmptyWallet();
+    }
+  }
+
+  Future<void> _loadWallet() async {
+    final epoch = ++_walletEpoch;
+    final p = widget.panel;
+    var free = 0.0;
+    var known = false;
+    var mixed = false;
+    final service = p.service;
+    if (service != null && !_parcel(p)) {
+      final fare = p.priceChoice?.fixedAmount ?? p.fare;
+      try {
+        if (p.payment == 'wallet') {
+          final status = await service
+              .passengerWalletBalance(fare, zoneId: p.zoneId)
+              .timeout(const Duration(seconds: 4));
+          known = status['enabled'] == true;
+          mixed = status['mixed'] == true;
+          free = asDouble(status['available']) ?? 0;
+        } else if (_mixablePayment(p) && p.onUseWalletMixed != null) {
+          final status =
+              await service.passengerMixedWalletStatus(fare, zoneId: p.zoneId);
+          known = mixed = status['enabled'] == true;
+          free = asDouble(status['available']) ?? 0;
+        }
+      } catch (_) {
+        known = false;
+      }
+    }
+    if (!mounted || epoch != _walletEpoch) return;
+    setState(() {
+      _walletKnown = known;
+      _walletMixed = mixed;
+      _walletFree = known && free > 0 ? free : 0;
+    });
+    _dropEmptyWallet();
+  }
+
+  /// Precio fijo con el cupón descontado: lo que puede pagar la billetera.
+  double _fixedAfterCoupon(_RideServiceChooserPanel p) {
+    final base = (p.priceChoice?.fixedAmount ?? p.fare).toDouble();
+    final coupon = p.couponsAllowed && p.benefitCouponCode.isNotEmpty
+        ? p.benefitCouponDiscount.toDouble()
+        : 0.0;
+    return (base - coupon).clamp(0, double.infinity).toDouble();
+  }
+
+  double _walletPart(_RideServiceChooserPanel p) =>
+      _walletFree.clamp(0, _fixedAfterCoupon(p)).toDouble();
+
+  /// Sin saldo, o con el viaje ya en 0 por el cupón, el interruptor se apaga.
+  void _dropEmptyWallet() {
+    final p = widget.panel;
+    if (!p.useWalletMixed || p.quoting || !p.fareReady) return;
+    if (_walletKnown && _walletPart(p) > 0) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && widget.panel.useWalletMixed) {
+        widget.panel.onUseWalletMixed?.call(false);
+      }
+    });
+  }
+
   @override
   void dispose() {
     _curve.dispose();
@@ -266,8 +359,25 @@ class _RouteCardState extends State<_RouteCard>
     final fixedTotal =
         couponApplied ? fixedBase - p.benefitCouponDiscount : fixedBase;
 
-    // Lo que falta por pagar: el cupón solo baja el precio fijo.
-    final toPay = offerSelected ? p.fare : (fixedTotal < 0 ? 0 : fixedTotal);
+    // La billetera descuenta igual que un cupón, y solo del precio fijo.
+    final walletPart = parcel || busy ? 0.0 : _walletPart(p);
+    final mixable = !parcel &&
+        !offerOnly &&
+        !busy &&
+        _mixablePayment(p) &&
+        p.onUseWalletMixed != null &&
+        walletPart > 0;
+    final fullWallet = !parcel && !busy && p.payment == 'wallet' && _walletKnown;
+    final walletShort =
+        fullWallet && !_walletMixed && _walletFree < _fixedAfterCoupon(p);
+    final walletDiscount = offerSelected || walletShort
+        ? 0.0
+        : (mixable && p.useWalletMixed) || fullWallet
+            ? walletPart
+            : 0.0;
+    final discount =
+        (couponApplied ? p.benefitCouponDiscount : 0) + walletDiscount;
+    final toPay = (fixedBase - discount).clamp(0, double.infinity);
 
     final current =
         parcel ? _currentParcel(p.parcelKind ?? 'moto') : p.selectedService;
@@ -310,9 +420,10 @@ class _RouteCardState extends State<_RouteCard>
         p,
         busy: busy,
         selected: !offerSelected,
-        total: fixedTotal,
+        total: toPay,
         base: fixedBase,
-        coupon: couponApplied,
+        discount: discount,
+        wallet: walletDiscount > 0,
       ),
     );
 
@@ -431,26 +542,30 @@ class _RouteCardState extends State<_RouteCard>
                       ],
                     ),
                   ),
-                  if (p.service != null && p.payment == 'wallet' && !parcel)
-                    _WalletPaymentSummary(
-                      key: const ValueKey('wallet-payment-summary-v2'),
-                      service: p.service!,
-                      zoneId: p.zoneId,
-                      fare: toPay,
-                      currency: p.currencyCode,
+                  if (walletShort)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 0, 4, 10),
+                      child: Text(
+                        'Saldo insuficiente · tienes '
+                        '${_rideMoney(_walletFree, p.currencyCode)}',
+                        key: const ValueKey('route-card-wallet-short'),
+                        style: const TextStyle(
+                          color: PassengerPalette.red,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
                     ),
-                  if (p.service != null &&
-                      p.onUseWalletMixed != null &&
-                      !parcel &&
-                      (p.payment == 'cash' || p.payment == 'driver_qr'))
-                    _MixedWalletToggle(
-                      key: const ValueKey('mixed-wallet-toggle'),
-                      service: p.service!,
-                      zoneId: p.zoneId,
-                      fare: toPay,
-                      currency: p.currencyCode,
-                      value: p.useWalletMixed,
-                      onChanged: p.onUseWalletMixed!,
+                  if (mixable)
+                    _walletSwitch(
+                      context,
+                      p,
+                      amount: walletPart,
+                      onOffer: offerSelected,
+                      onChanged: (value) {
+                        if (offerSelected) chooseMode('fixed');
+                        p.onUseWalletMixed!(offerSelected || value);
+                      },
                     ),
                   const SizedBox(height: 2),
                   ConstrainedBox(
@@ -470,8 +585,8 @@ class _RouteCardState extends State<_RouteCard>
                               _buttonText(p,
                                   parcel: parcel,
                                   offer: offerSelected || modeUnknown,
-                                  coupon: couponApplied,
-                                  fixedTotal: fixedTotal),
+                                  coupon: discount > 0,
+                                  fixedTotal: toPay),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                             ),
@@ -772,7 +887,8 @@ class _RouteCardState extends State<_RouteCard>
     required bool selected,
     required num total,
     required num base,
-    required bool coupon,
+    required num discount,
+    required bool wallet,
   }) {
     if (p.quoting) return const _RideShimmer(width: 64, height: 18);
     if (busy) {
@@ -795,12 +911,31 @@ class _RouteCardState extends State<_RouteCard>
             : PassengerPalette.text(context),
       ),
     );
-    if (!coupon) return price;
+    if (discount <= 0) return price;
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
-        price,
+        if (!wallet)
+          price
+        else
+          Row(
+            key: const ValueKey('route-card-wallet-price'),
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(
+                'Pagarás ',
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: PassengerPalette.muted(context),
+                ),
+              ),
+              price,
+            ],
+          ),
         Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -811,7 +946,7 @@ class _RouteCardState extends State<_RouteCard>
                 borderRadius: BorderRadius.circular(99),
               ),
               child: Text(
-                '−${_rideMoney(p.benefitCouponDiscount, p.currencyCode)}',
+                '−${_rideMoney(discount, p.currencyCode)}',
                 style: const TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w800,
@@ -834,6 +969,48 @@ class _RouteCardState extends State<_RouteCard>
       ],
     );
   }
+
+  /// «Usar mi billetera»: con la oferta elegida, tocarla pasa a precio fijo.
+  Widget _walletSwitch(
+    BuildContext context,
+    _RideServiceChooserPanel p, {
+    required double amount,
+    required bool onOffer,
+    required ValueChanged<bool> onChanged,
+  }) =>
+      Padding(
+        padding: const EdgeInsets.only(top: 4, bottom: 10),
+        child: Material(
+          color: PassengerPalette.accentSoft(context),
+          borderRadius: BorderRadius.circular(14),
+          clipBehavior: Clip.antiAlias,
+          child: SwitchListTile.adaptive(
+            key: const ValueKey('mixed-wallet-toggle'),
+            dense: true,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+            activeTrackColor: PassengerPalette.blue,
+            secondary: Icon(Icons.account_balance_wallet_rounded,
+                color: PassengerPalette.accent(context)),
+            title: Text(
+              'Usar mi billetera · ${_rideMoney(amount, p.currencyCode)}',
+              style: TextStyle(
+                color: PassengerPalette.text(context),
+                fontWeight: FontWeight.w800,
+                fontSize: 14,
+              ),
+            ),
+            subtitle: onOffer
+                ? Text(
+                    'Solo con precio fijo',
+                    style: TextStyle(
+                        color: PassengerPalette.muted(context), fontSize: 12),
+                  )
+                : null,
+            value: !onOffer && p.useWalletMixed,
+            onChanged: onChanged,
+          ),
+        ),
+      );
 
   Color _greenSoft(BuildContext context) => PassengerPalette.isDark(context)
       ? PassengerPalette.green.withValues(alpha: .18)

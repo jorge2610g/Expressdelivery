@@ -82,10 +82,10 @@ void mixedWalletContract() {
     final svc = File('lib/services/express_service.dart').readAsStringSync();
     expect(svc, contains("'wallet_apply_requested': true"));
     expect(svc, contains('passenger_mixed_wallet_status_v1'));
-    expect(src, contains('_MixedWalletToggle'));
     expect(src, contains("trip['wallet_paid_amount']"));
     expect(src, contains('Cobra solo'));
-    expect(src, contains('Usar mi billetera'));
+    expect(File('lib/passenger_route_card.dart').readAsStringSync(),
+        contains('Usar mi billetera'));
   });
 }
 
@@ -135,7 +135,7 @@ void walletBalanceCheckContract() {
     final sql = File('supabase/migrations/20261211020000_wallet_balance_check.sql')
         .readAsStringSync();
     expect(service, contains("'passenger_wallet_balance_v1'"));
-    expect(home, contains("passengerWalletBalance(fare, zoneId: zoneId)"));
+    expect(home, contains("passengerWalletBalance(walletFare, zoneId: zoneId)"));
     expect(home, contains("wallet-balance-line"));
     expect(home, contains("!walletEnough &&"));
     expect(sql, contains("'wallet_balance_check_enabled'"));
@@ -143,17 +143,15 @@ void walletBalanceCheckContract() {
     expect(sql, contains("'preview', true"));
   });
 
-  test('billetera: debajo del precio dice cuánto se descuenta y cuánto se paga al conductor', () {
-    final home = File('lib/video_style_home.dart').readAsStringSync() +
-        File('lib/passenger_route_card.dart').readAsStringSync();
-    // El pago mixto sigue a la vista en la tarjeta de la ruta.
-    expect(home, contains("ValueKey('mixed-wallet-toggle')"));
-    expect(home, contains('class _WalletPaymentSummary'));
-    expect(home, contains("wallet-payment-summary"));
-    expect(home, contains("wallet-payment-summary-v2"));
-    expect(home, contains("Pagas al conductor"));
-    expect(home, contains('Total del viaje'));
-    expect(home, contains('Se descuenta de tu billetera'));
+  test('billetera: solo con precio fijo, en la app y en el servidor', () {
+    final home = File('lib/video_style_home.dart').readAsStringSync();
+    final sql = File('supabase/migrations/20261223020000_billetera_solo_precio_fijo.sql')
+        .readAsStringSync();
+    expect(home, contains('useWalletMixed &&\n              _fixedChosen &&'));
+    expect(home, contains("'Solo con precio fijo'"));
+    expect(sql, contains("new.pricing_mode is distinct from 'fixed'"));
+    expect(sql, contains('mixed_wallet_guard'));
+    expect(sql, contains('wallet_balance_guard'));
   });
 
   test('conductor: ve la billetera y el cobro antes de aceptar y durante el viaje', () {

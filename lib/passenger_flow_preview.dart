@@ -46,10 +46,16 @@ class PassengerFlowPreview {
     ValueChanged<num>? onFare,
     VoidCallback? onCreate,
     VoidCallback? onDetails,
+    ExpressService? service,
+    bool useWallet = false,
+    ValueChanged<bool>? onUseWallet,
   }) =>
       _RouteCard(
         onDetails: onDetails,
         panel: _RideServiceChooserPanel(
+          service: service,
+          useWalletMixed: useWallet,
+          onUseWalletMixed: onUseWallet,
           serviceType: serviceType,
           parcelAvailable: true,
           parcelKind: 'moto',
@@ -224,20 +230,6 @@ class PassengerFlowPreview {
                 )
               : _ScheduledRideCard(ride: ride, onCancel: () {}),
         ],
-      );
-
-  static Widget mixedWallet({
-    required ExpressService service,
-    required num fare,
-    required bool value,
-    required ValueChanged<bool> onChanged,
-  }) =>
-      _MixedWalletToggle(
-        service: service,
-        fare: fare,
-        currency: 'CLP',
-        value: value,
-        onChanged: onChanged,
       );
 
   static Widget coupons({String applied = ''}) => _CouponSheet(

@@ -42,6 +42,7 @@ import 'trip_contact_options.dart' show openDeliveryContact;
 
 part 'market_store_page.dart';
 part 'market_service_home.dart';
+part 'market_cover.dart';
 
 /// Colores del pedido: todos salen de la paleta única del pasajero
 /// (lib/design/passenger_palette.dart); el modo oscuro se conserva.
@@ -97,7 +98,7 @@ String _dMoney(Object? value, Object? currencyRaw) {
       RegExp(r'\B(?=(\d{3})+(?!\d))'),
       (_) => '.',
     );
-    return 'CLP ' + grouped;
+    return '\$ ' + grouped;
   }
   if (currency == 'BOB') {
     final shown = amount == amount.roundToDouble()
@@ -171,9 +172,30 @@ class DeliveryCartItem {
 /// Agrega una línea al carrito; devuelve false si el cliente no quiso vaciarlo.
 typedef DeliveryAddItem = Future<bool> Function(DeliveryCartItem item);
 
+/// Id de «Ubicación actual» en la hoja de direcciones.
+const String kMarketCurrentPlace = 'current';
+
+/// Dirección en una línea para debajo del título: calle y número, con el
+/// nombre delante si es una dirección guardada («Casa · Bolívar 471»).
+String marketPlaceLine(Map<String, dynamic> place) {
+  final street = (place['address']?.toString() ?? '')
+      .split(',')
+      .first
+      .trim()
+      .replaceFirst(RegExp(r'^calle ', caseSensitive: false), '');
+  final label = place['label']?.toString().trim() ?? '';
+  if (place['current'] == true || label.isEmpty) return street;
+  return street.isEmpty ? label : '$label · $street';
+}
+
 /// Carrito compartido entre las páginas de Delivery: avisa a todas cuando cambia.
 class SharedMarketCart extends ChangeNotifier {
   final List<DeliveryCartItem> items = <DeliveryCartItem>[];
+
+  /// Dirección de entrega elegida: id guardado, [kMarketCurrentPlace] o null
+  /// si el cliente todavía no eligió.
+  String? addressId;
+  String? zoneId;
   void changed() => notifyListeners();
 }
 
@@ -234,9 +256,18 @@ class ExpressDeliveryV2Page extends StatefulWidget {
 
 class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
   late int tab = widget.initialTab;
-  String? zoneId;
-  String? addressId;
+  late String? zoneId = widget.sharedCart?.zoneId;
+
+  /// Null = automática: la ubicación actual si está en la zona, y si no, la
+  /// dirección guardada.
+  late String? addressId = widget.sharedCart?.addressId;
   int revision = 0;
+  Future<Map<String, dynamic>>? _homeFuture;
+
+  /// «Ubicación actual» con su calle, y la zona donde cae.
+  Map<String, dynamic>? _here;
+  String? _hereZone;
+  bool _locating = false;
   late final List<DeliveryCartItem> cart = widget.sharedCart?.items ?? [];
 
   void _onSharedCart() {
@@ -256,6 +287,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
     widget.sharedCart?.addListener(_onSharedCart);
     final embeddedCategory = widget.initialCategoryKey;
     if (embeddedCategory != null) marketOrderCategoryHint = embeddedCategory;
+    unawaited(_locate());
     // Local abierto/cerrado en vivo (listas, menú, producto, carrito y pago).
     MarketMerchantLive.start(supabase);
     final restoreId = widget.restoreOrderId;
@@ -275,20 +307,92 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
     }
   }
 
-  Future<Map<String, dynamic>> _home() {
-    return widget.service.marketplaceHomeV2(
-      zoneId: zoneId,
-      latitude: widget.latitude,
-      longitude: widget.longitude,
-      addressId: addressId,
-    );
+  @override
+  void didUpdateWidget(covariant ExpressDeliveryV2Page old) {
+    super.didUpdateWidget(old);
+    if (old.latitude != widget.latitude || old.longitude != widget.longitude) {
+      _homeFuture = null;
+      unawaited(_locate());
+    }
+  }
+
+  Future<Map<String, dynamic>> _home() => _homeFuture ??= widget.service
+      .marketplaceHomeV2(
+        zoneId: zoneId,
+        latitude: widget.latitude,
+        longitude: widget.longitude,
+        addressId: addressId == kMarketCurrentPlace ? null : addressId,
+      );
+
+  /// Calle y zona de la ubicación actual, para mostrarla y entregar ahí.
+  Future<void> _locate() async {
+    final lat = widget.latitude, lng = widget.longitude;
+    if (lat == null || lng == null) return;
+    _locating = true;
+    final label = ExpressMapProvider.reverseGeocodeLocationLabelCached(
+      point: LatLng(lat, lng),
+    ).timeout(const Duration(seconds: 8)).catchError((Object _) => null);
+    String? zone;
+    try {
+      final place = await widget.service
+          .zoneContext(latitude: lat, longitude: lng, persistZone: false)
+          .timeout(const Duration(seconds: 8));
+      if (place['inside_coverage'] == true && place['zone'] is Map) {
+        zone = (place['zone'] as Map)['id']?.toString();
+      }
+    } catch (_) {}
+    final street = (await label)?.trim() ?? '';
+    if (!mounted || lat != widget.latitude || lng != widget.longitude) return;
+    setState(() {
+      _locating = false;
+      _hereZone = zone;
+      _here = {
+        'label': 'Ubicación actual',
+        'address': street.isEmpty ? 'Mi ubicación actual' : street,
+        'latitude': lat,
+        'longitude': lng,
+        'current': true,
+      };
+    });
+  }
+
+  bool _hereInZone(Map<String, dynamic> home) {
+    final zone = home['zone'];
+    return _here != null &&
+        _hereZone != null &&
+        zone is Map &&
+        zone['id']?.toString() == _hereZone;
+  }
+
+  /// La dirección de arriba es la misma que llega al pago.
+  Map<String, dynamic> _withPlace(Map<String, dynamic> home) {
+    if (home.isEmpty) return home;
+    final here = _hereInZone(home) ? _here : null;
+    return {
+      ...home,
+      'current_place': here,
+      if (here != null &&
+          (addressId == null || addressId == kMarketCurrentPlace))
+        'selected_address': here,
+    };
+  }
+
+  void _setAddress(String? id) {
+    setState(() {
+      addressId = id;
+      _homeFuture = null;
+    });
+    widget.sharedCart?.addressId = id;
   }
 
   int get cartCount => cart.fold<int>(0, (sum, item) => sum + item.quantity);
 
   String? get cartMerchantId => cart.isEmpty ? null : cart.first.merchantId;
 
-  void _reload() => setState(() => revision++);
+  void _reload() => setState(() {
+    revision++;
+    _homeFuture = null;
+  });
 
   Future<bool> _addCartItem(DeliveryCartItem item) async {
     if (cart.isNotEmpty && cart.first.merchantId != item.merchantId) {
@@ -342,13 +446,17 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
     final result = await showModalBottomSheet<Map<String, String?>>(
       context: context,
       isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      backgroundColor: _dSurface(context),
       builder: (sheetContext) => _AddressZoneSheet(
         service: widget.service,
         zones: zones,
         addresses: addresses,
+        currentPlace: _here,
+        currentPlaceZoneId: _hereZone,
         currentZoneId: zoneId ?? home['zone']?['id']?.toString(),
-        currentAddressId:
-            addressId ?? home['selected_address']?['id']?.toString(),
+        currentAddressId: _placeId(home),
         initialLatitude: widget.latitude,
         initialLongitude: widget.longitude,
       ),
@@ -357,15 +465,29 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
     if (result == null || !mounted) return;
     final nextZone = result['zone_id'];
     final nextAddress = result['address_id'];
+    final previousZone = zoneId ?? home['zone']?['id']?.toString();
     setState(() {
-      if (zoneId != null && nextZone != zoneId && cart.isNotEmpty) {
+      if (previousZone != null && nextZone != previousZone && cart.isNotEmpty) {
         cart.clear();
         widget.sharedCart?.changed();
       }
       zoneId = nextZone;
       addressId = nextAddress;
-      revision++;
+      _homeFuture = null;
+      if (nextZone != previousZone) revision++;
     });
+    widget.sharedCart
+      ?..zoneId = nextZone
+      ..addressId = nextAddress;
+  }
+
+  /// Dirección marcada en la hoja.
+  String? _placeId(Map<String, dynamic> home) {
+    final place = home['selected_address'];
+    if (place is! Map) return null;
+    return place['current'] == true
+        ? kMarketCurrentPlace
+        : place['id']?.toString();
   }
 
   void _openNotifications(Map<String, dynamic> home) {
@@ -397,9 +519,13 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
             widget.sharedCart?.changed();
           },
           onClear: _clearCart,
+          onAddress: _setAddress,
         ),
       ),
-    ).then((_) => setState(() {}));
+    ).then((_) {
+      // Tras un pedido cambian los cupones y lo más pedido.
+      if (mounted) setState(() => _homeFuture = null);
+    });
   }
 
   void _openMerchant(Map<String, dynamic> merchant, Map<String, dynamic> home) {
@@ -442,7 +568,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
       key: ValueKey('delivery-v2-' + revision.toString()),
       future: _home(),
       builder: (context, snapshot) {
-        final home = snapshot.data ?? const <String, dynamic>{};
+        final home = _withPlace(snapshot.data ?? const <String, dynamic>{});
         final loading =
             snapshot.connectionState == ConnectionState.waiting &&
             !snapshot.hasData;
@@ -747,7 +873,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
     final isMarket = widget.initialCategoryKey == 'markets';
     final unread = _dNumber(home['unread_notifications']).round();
     return AppBar(
-      backgroundColor: _dCanvas(context),
+      backgroundColor: _dSurface(context),
       surfaceTintColor: Colors.transparent,
       foregroundColor: _dText(context),
       elevation: 0,
@@ -761,37 +887,18 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
               onPressed: widget.onOpenServices,
               icon: Icon(Icons.arrow_back_rounded, color: _dText(context)),
             ),
-      // Tocar el título cambia la dirección o la zona de entrega (antes estaba
-      // en «Entregar en»); no hay otro lugar para cambiar de zona antes de pagar.
-      title: InkWell(
-        borderRadius: BorderRadius.circular(10),
-        onTap: () => _pickAddressAndZone(home),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  isMarket ? 'Súper' : 'Restaurante',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: _dText(context),
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-              ),
-              Icon(
-                Icons.keyboard_arrow_down_rounded,
-                size: 20,
-                semanticLabel: 'Cambiar dirección de entrega',
-                color: _dMutedText(context),
-              ),
-            ],
-          ),
-        ),
+      toolbarHeight: math.max(
+        60,
+        20 + MediaQuery.textScalerOf(context).scale(40),
+      ),
+      // Tocar el título cambia la dirección o la zona de entrega.
+      title: _CoverTitle(
+        title: isMarket ? 'Súper' : 'Restaurante',
+        place: home['selected_address'] is Map
+            ? Map<String, dynamic>.from(home['selected_address'] as Map)
+            : null,
+        locating: home.isEmpty || (_locating && addressId == null),
+        onTap: home.isEmpty ? null : () => _pickAddressAndZone(home),
       ),
       actions: [
         if (widget.trailingAction != null) ...[
@@ -835,6 +942,8 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
       context,
       MaterialPageRoute(
         builder: (_) => _DeliveryRestaurantsPage(
+          onAdd: _addCartItem,
+          quantityOf: _quantityOf,
           service: widget.service,
           home: home,
           zoneId: zoneId ?? home['zone']?['id']?.toString(),
@@ -866,6 +975,10 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
         embedded: true,
         onMerchant: (merchant) => _openMerchant(merchant, home),
         onProduct: (product) => _openProduct(product, home),
+        onAdd: _addCartItem,
+        quantityOf: _quantityOf,
+        coupons: _dRows(home['available_coupons']),
+        onCoupons: _openCoupons,
       );
     }
     switch (tab) {
@@ -906,6 +1019,10 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
                 zoneId: zoneId ?? home['zone']?['id']?.toString(),
                 onMerchant: (merchant) => _openMerchant(merchant, home),
                 onProduct: (product) => _openProduct(product, home),
+                onAdd: _addCartItem,
+                quantityOf: _quantityOf,
+                coupons: _dRows(home['available_coupons']),
+                onCoupons: _openCoupons,
               ),
             ),
           ),
@@ -914,6 +1031,17 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
         );
     }
   }
+
+  int _quantityOf(String productId) => cart
+      .where((item) => item.productId == productId)
+      .fold(0, (sum, item) => sum + item.quantity);
+
+  void _openCoupons() => Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => DeliveryCustomerCouponsPage(service: widget.service),
+    ),
+  );
 
   void _openProduct(Map<String, dynamic> product, Map<String, dynamic> home) {
     Navigator.push(
@@ -928,6 +1056,89 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
         ),
       ),
     ).then((_) => setState(() {}));
+  }
+}
+
+/// «Restaurante» con la dirección de entrega debajo.
+class _CoverTitle extends StatelessWidget {
+  final String title;
+  final Map<String, dynamic>? place;
+  final bool locating;
+  final VoidCallback? onTap;
+  const _CoverTitle({
+    required this.title,
+    required this.place,
+    required this.locating,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final line = place == null ? '' : marketPlaceLine(place!);
+    final text = locating
+        ? 'Buscando tu ubicación…'
+        : line.isEmpty
+        ? 'Elige dónde recibir'
+        : line;
+    return Semantics(
+      button: true,
+      hint: 'Cambiar dirección de entrega',
+      child: InkWell(
+        key: const ValueKey('market-cover-address'),
+        borderRadius: BorderRadius.circular(10),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: _dText(context),
+                  fontSize: 19,
+                  height: 1.15,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+              Row(
+                children: [
+                  Icon(
+                    place?['current'] == true || locating
+                        ? Icons.my_location_rounded
+                        : Icons.location_on_rounded,
+                    size: 14,
+                    color: _dBrand(context),
+                  ),
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      text,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: _dMutedText(context),
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    size: 18,
+                    color: _dMutedText(context),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }
 
@@ -1436,7 +1647,12 @@ class _DeliveryRestaurantsPage extends StatelessWidget {
   final ValueChanged<Map<String, dynamic>> onMerchant;
   final ValueChanged<Map<String, dynamic>> onProduct;
 
+  final DeliveryAddItem onAdd;
+  final int Function(String productId) quantityOf;
+
   const _DeliveryRestaurantsPage({
+    required this.onAdd,
+    required this.quantityOf,
     required this.service,
     required this.home,
     required this.zoneId,
@@ -1500,6 +1716,8 @@ class _DeliveryRestaurantsPage extends StatelessWidget {
                           zoneId: zoneId,
                           onMerchant: onMerchant,
                           onProduct: onProduct,
+                          onAdd: onAdd,
+                          quantityOf: quantityOf,
                         ),
                       ),
                     ),
@@ -2375,357 +2593,6 @@ class _DeliveryProfileTab extends StatelessWidget {
     tax.dispose();
     email.dispose();
     address.dispose();
-  }
-}
-
-class _DeliveryCategoryPageV2 extends StatefulWidget {
-  final ExpressService service;
-  final Map<String, dynamic> category;
-  final String? zoneId;
-  final ValueChanged<Map<String, dynamic>> onMerchant;
-  final ValueChanged<Map<String, dynamic>> onProduct;
-
-  /// Dentro de la barra de servicios: sin barra superior propia.
-  final bool embedded;
-
-  const _DeliveryCategoryPageV2({
-    super.key,
-    this.embedded = false,
-    required this.service,
-    required this.category,
-    required this.zoneId,
-    required this.onMerchant,
-    required this.onProduct,
-  });
-
-  @override
-  State<_DeliveryCategoryPageV2> createState() =>
-      _DeliveryCategoryPageV2State();
-}
-
-class _DeliveryCategoryPageV2State extends State<_DeliveryCategoryPageV2> {
-  @override
-  void initState() {
-    super.initState();
-    marketOrderCategoryHint = widget.category['category_key']?.toString();
-    _loadServiceHome();
-  }
-
-  /// Inicio propio del servicio (banners, categorías con foto y secciones).
-  /// Si falla o no hay nada configurado, la pantalla queda como la lista de
-  /// locales de siempre.
-  Map<String, dynamic> serviceHome = const <String, dynamic>{};
-  String? serviceTag;
-
-  Future<void> _loadServiceHome() async {
-    final categoryKey = widget.category['category_key']?.toString().trim();
-    if (categoryKey == null || categoryKey.isEmpty) return;
-    try {
-      final data = await widget.service.marketplaceServiceHomeV1(
-        categoryKey: categoryKey,
-        zoneId: widget.zoneId,
-      );
-      if (!mounted) return;
-      setState(() => serviceHome = data);
-    } catch (_) {
-      // Sin inicio propio: se ve la lista de locales como antes.
-    }
-  }
-
-  String sort = 'recommended';
-  bool deals = false;
-  bool plus = false;
-  int? maxEta;
-  String? selectedTag;
-  int revision = 0;
-
-  Future<Map<String, dynamic>> _load() {
-    return widget.service.marketplaceCategoryFeedV2(
-      categoryKey: widget.category['category_key'].toString(),
-      zoneId: widget.zoneId,
-      sort: sort,
-      onlyDeals: deals,
-      onlyPlus: plus,
-      maxEta: maxEta,
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      _DTheme(child: Builder(builder: _buildThemed));
-
-  Widget _buildThemed(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _dCanvas(context),
-      appBar: widget.embedded
-          ? null
-          : AppBar(
-              title: Text(
-                widget.category['name']?.toString() ?? 'Categoría',
-                style: TextStyle(fontWeight: FontWeight.w900),
-              ),
-            ),
-      body: FutureBuilder<Map<String, dynamic>>(
-        key: ValueKey(revision),
-        future: _load(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting &&
-              !snapshot.hasData) {
-            return const ExpressSkeleton(ExpressSkeletonKind.shops);
-          }
-          if (snapshot.hasError) {
-            return _DeliveryError(
-              error: snapshot.error.toString(),
-              onRetry: () => setState(() => revision++),
-            );
-          }
-          final data = snapshot.data ?? const <String, dynamic>{};
-          final baseMerchants = _dRows(data['merchants']);
-          final baseProducts = _dRows(data['products']);
-          final tags = data['tags'] is List
-              ? (data['tags'] as List).map((e) => e.toString()).toList()
-              : <String>[];
-          final products = selectedTag == null
-              ? baseProducts
-              : baseProducts.where((product) {
-                  final productTags = product['tags'] is List
-                      ? (product['tags'] as List)
-                            .map((e) => e.toString().toLowerCase())
-                            .toSet()
-                      : <String>{};
-                  return productTags.contains(selectedTag!.toLowerCase());
-                }).toList();
-          final taggedMerchantIds = selectedTag == null
-              ? <String>{}
-              : products
-                    .map((product) => product['merchant_id']?.toString())
-                    .whereType<String>()
-                    .toSet();
-          final merchants = marketFilterMerchantsByTag(
-            selectedTag == null
-                ? baseMerchants
-                : baseMerchants
-                      .where(
-                        (merchant) => taggedMerchantIds.contains(
-                          merchant['id']?.toString(),
-                        ),
-                      )
-                      .toList(),
-            serviceTag,
-          );
-          final homeBanners = _dRows(serviceHome['banners']);
-          final homeCategories = _dRows(serviceHome['categories']);
-          final homeSections = _dRows(serviceHome['sections']);
-          final homeMerchants = _dRows(serviceHome['merchants']);
-          final homeProducts = _dRows(serviceHome['featured_products']);
-          final preferenceTags = serviceHome['preference_tags'] is List
-              ? (serviceHome['preference_tags'] as List)
-                    .map((e) => e.toString().toLowerCase())
-                    .toSet()
-              : <String>{};
-
-          return ListView(
-            padding: EdgeInsets.fromLTRB(
-              16,
-              12,
-              16,
-              widget.embedded ? passengerBarClearance + 70 : 28,
-            ),
-            children: [
-              MarketServiceHomeHeader(
-                showSearch:
-                    serviceHome['enabled'] == true &&
-                    (homeBanners.isNotEmpty ||
-                        homeCategories.isNotEmpty ||
-                        homeSections.isNotEmpty),
-                searchHint: marketServiceSearchHint(
-                  widget.category['category_key']?.toString(),
-                  widget.category['name']?.toString(),
-                ),
-                banners: homeBanners,
-                categories: homeCategories,
-                selectedTag: serviceTag,
-                onTag: (tag) => setState(() => serviceTag = tag),
-                searchMerchants: homeMerchants.isNotEmpty
-                    ? homeMerchants
-                    : baseMerchants,
-                searchProducts: homeProducts.isNotEmpty
-                    ? homeProducts
-                    : baseProducts,
-                onMerchant: widget.onMerchant,
-                onProduct: widget.onProduct,
-              ),
-              ..._dHomeSectionWidgets(
-                sections: homeSections,
-                merchants: homeMerchants,
-                products: homeProducts,
-                preferenceTags: preferenceTags,
-                onMerchant: widget.onMerchant,
-                onProduct: widget.onProduct,
-              ),
-              const SizedBox(height: 14),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _FilterChipButton(
-                      label: sort == 'recommended'
-                          ? 'Ordenar'
-                          : sort == 'rating'
-                          ? 'Mejor calificados'
-                          : sort == 'eta'
-                          ? 'Más rápido'
-                          : 'Menor envío',
-                      icon: Icons.swap_vert_rounded,
-                      onTap: _pickSort,
-                    ),
-                    const SizedBox(width: 8),
-                    FilterChip(
-                      label: Text('Descuentos'),
-                      selected: deals,
-                      onSelected: (v) => setState(() {
-                        deals = v;
-                        revision++;
-                      }),
-                    ),
-                    const SizedBox(width: 8),
-                    FilterChip(
-                      label: Text('Express Plus'),
-                      selected: plus,
-                      onSelected: (v) => setState(() {
-                        plus = v;
-                        revision++;
-                      }),
-                    ),
-                    const SizedBox(width: 8),
-                    _FilterChipButton(
-                      label: maxEta == null
-                          ? 'Tiempo'
-                          : '≤ ' + maxEta.toString() + ' min',
-                      icon: Icons.schedule_rounded,
-                      onTap: _pickEta,
-                    ),
-                  ],
-                ),
-              ),
-              if (tags.isNotEmpty) ...[
-                const SizedBox(height: 14),
-                SizedBox(
-                  height: 38,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: tags.length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 7),
-                    itemBuilder: (context, index) => ChoiceChip(
-                      label: Text(tags[index]),
-                      selected: selectedTag == tags[index],
-                      onSelected: (value) => setState(
-                        () => selectedTag = value ? tags[index] : null,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-              if (products.isNotEmpty) ...[
-                const SizedBox(height: 18),
-                const _SectionTitle(
-                  title: 'Platos y productos irresistibles',
-                  subtitle: 'Explora productos de distintos locales.',
-                ),
-                const SizedBox(height: 10),
-                ContentSizedHorizontalList(
-                  itemCount: products.length,
-                  separatorBuilder: (_, __) => const SizedBox(width: 12),
-                  itemBuilder: (context, index) => SizedBox(
-                    width: 180,
-                    child: _ProductCard(
-                      product: products[index],
-                      onTap: () => widget.onProduct(products[index]),
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 20),
-              if (merchants.isEmpty) ...[
-                const _SectionTitle(title: 'Locales'),
-                const SizedBox(height: 10),
-                const _DeliveryEmpty(
-                  icon: Icons.store_mall_directory_outlined,
-                  title: 'Sin locales por ahora',
-                  text: 'Prueba otro filtro o categoría.',
-                ),
-              ] else
-                _MerchantListSection(
-                  title: 'Locales',
-                  merchants: merchants,
-                  onMerchant: widget.onMerchant,
-                ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Future<void> _pickSort() async {
-    final value = await showModalBottomSheet<String>(
-      context: context,
-      showDragHandle: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
-      ),
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _sortTile('recommended', 'Recomendados'),
-            _sortTile('rating', 'Mejor calificados'),
-            _sortTile('eta', 'Más rápido'),
-            _sortTile('delivery_fee', 'Menor costo de envío'),
-          ],
-        ),
-      ),
-    );
-    if (value != null) {
-      setState(() {
-        sort = value;
-        revision++;
-      });
-    }
-  }
-
-  Widget _sortTile(String value, String label) => ListTile(
-    title: Text(label),
-    trailing: sort == value ? Icon(Icons.check_rounded) : null,
-    onTap: () => Navigator.pop(context, value),
-  );
-
-  Future<void> _pickEta() async {
-    final value = await showModalBottomSheet<int?>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: Text('Cualquier tiempo'),
-              onTap: () => Navigator.pop(context, -1),
-            ),
-            for (final minutes in const [20, 30, 45, 60])
-              ListTile(
-                title: Text('Hasta ' + minutes.toString() + ' min'),
-                onTap: () => Navigator.pop(context, minutes),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (value != null) {
-      setState(() {
-        maxEta = value < 0 ? null : value;
-        revision++;
-      });
-    }
   }
 }
 
@@ -3901,7 +3768,10 @@ class _DeliveryCartPage extends StatefulWidget {
   final VoidCallback onChanged;
   final VoidCallback onClear;
 
+  final ValueChanged<String?>? onAddress;
+
   const _DeliveryCartPage({
+    this.onAddress,
     required this.service,
     required this.items,
     required this.home,
@@ -4366,6 +4236,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
           service: widget.service,
           items: widget.items,
           home: widget.home,
+          onAddress: widget.onAddress,
           onOrderPlaced: () {
             widget.onClear();
             if (mounted) setState(() {});
@@ -4381,8 +4252,10 @@ class _DeliveryCheckoutV2Page extends StatefulWidget {
   final List<DeliveryCartItem> items;
   final Map<String, dynamic> home;
   final VoidCallback onOrderPlaced;
+  final ValueChanged<String?>? onAddress;
 
   const _DeliveryCheckoutV2Page({
+    this.onAddress,
     required this.service,
     required this.items,
     required this.home,
@@ -4537,88 +4410,41 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
     }
     if (!mounted) return;
 
-    final choice = await showModalBottomSheet<String>(
+    final here = widget.home['current_place'] is Map
+        ? Map<String, dynamic>.from(widget.home['current_place'] as Map)
+        : null;
+    final result = await showModalBottomSheet<Map<String, String?>>(
       context: context,
+      isScrollControlled: true,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (sheetContext) => ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.fromLTRB(12, 0, 12, 18),
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-            child: Text(
-              'Selecciona la dirección de entrega',
-              style: TextStyle(
-                color: _dText(sheetContext),
-                fontSize: 17,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-          ),
-          ...rows.map(
-            (row) => ListTile(
-              leading: Icon(
-                row['is_default'] == true
-                    ? Icons.home_rounded
-                    : Icons.location_on_outlined,
-                color: _dBlue,
-              ),
-              title: Text(row['label']?.toString() ?? 'Dirección'),
-              subtitle: Text(row['address']?.toString() ?? ''),
-              trailing: row['id']?.toString() == address['id']?.toString()
-                  ? const Icon(Icons.check_circle_rounded, color: _dBlue)
-                  : null,
-              onTap: () => Navigator.pop(sheetContext, row['id']?.toString()),
-            ),
-          ),
-          const Divider(),
-          ListTile(
-            leading: const Icon(Icons.add_location_alt_rounded, color: _dBlue),
-            title: const Text(
-              'Agregar nueva dirección',
-              style: TextStyle(fontWeight: FontWeight.w900),
-            ),
-            onTap: () => Navigator.pop(sheetContext, '__new__'),
-          ),
-        ],
+      backgroundColor: _dSurface(context),
+      builder: (sheetContext) => _AddressZoneSheet(
+        service: widget.service,
+        // El pedido ya es de esta ciudad: aquí no se cambia de zona.
+        zones: const [],
+        addresses: rows,
+        currentPlace: here,
+        currentPlaceZoneId: zoneId,
+        currentZoneId: zoneId,
+        currentAddressId: address['current'] == true
+            ? kMarketCurrentPlace
+            : address['id']?.toString(),
+        initialLatitude: _dNumber(here?['latitude']) == 0
+            ? null
+            : _dNumber(here?['latitude']),
+        initialLongitude: _dNumber(here?['longitude']) == 0
+            ? null
+            : _dNumber(here?['longitude']),
       ),
     );
-
+    final choice = result?['address_id'];
     if (choice == null || !mounted) return;
-
-    if (choice == '__new__') {
-      final picked = await Navigator.push<PickedLocation>(
-        context,
-        MaterialPageRoute(
-          builder: (_) => LocationPickerPage(
-            title: 'Dirección de entrega',
-            initialLabel: 'Mi ubicación actual',
-          ),
-        ),
-      );
-      if (picked == null || !mounted) return;
-
-      try {
-        final added = await widget.service.marketplaceAddSavedAddressV2(
-          label: 'Dirección',
-          address: picked.label,
-          latitude: picked.latitude,
-          longitude: picked.longitude,
-          zoneId: zoneId,
-          makeDefault: rows.isEmpty,
-        );
-        if (!mounted) return;
-        setState(() {
-          selectedCheckoutAddress = Map<String, dynamic>.from(added);
-        });
-        await _requote();
-      } catch (e) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(SnackBar(content: Text(friendlyAppError(e))));
-      }
+    if (choice == kMarketCurrentPlace) {
+      if (here == null) return;
+      setState(() => selectedCheckoutAddress = here);
+      widget.onAddress?.call(choice);
+      await _requote();
       return;
     }
 
@@ -4633,6 +4459,7 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
         setState(() {
           selectedCheckoutAddress = Map<String, dynamic>.from(selected);
         });
+        widget.onAddress?.call(choice);
         await _requote();
       }
     } catch (e) {
@@ -7291,10 +7118,15 @@ class _DeliveryNotificationsPageState
   }
 }
 
+/// «¿Dónde quieres recibir?»: ubicación actual, direcciones guardadas, agregar
+/// una nueva y la ciudad. Tocar una dirección la elige y cierra la hoja. La
+/// misma hoja sirve en la portada y en el pago (sin cambio de ciudad).
 class _AddressZoneSheet extends StatefulWidget {
   final ExpressService service;
   final List<Map<String, dynamic>> zones;
   final List<Map<String, dynamic>> addresses;
+  final Map<String, dynamic>? currentPlace;
+  final String? currentPlaceZoneId;
   final String? currentZoneId;
   final String? currentAddressId;
   final double? initialLatitude;
@@ -7306,6 +7138,8 @@ class _AddressZoneSheet extends StatefulWidget {
     required this.addresses,
     required this.currentZoneId,
     required this.currentAddressId,
+    this.currentPlace,
+    this.currentPlaceZoneId,
     this.initialLatitude,
     this.initialLongitude,
   });
@@ -7327,6 +7161,52 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
     addresses = [...widget.addresses];
   }
 
+  void _done(String? addressId, [String? zone]) => Navigator.pop(context, {
+    'zone_id': zone ?? selectedZoneId,
+    'address_id': addressId,
+  });
+
+  bool _outside(String? zone) =>
+      zone != null &&
+      zone.isNotEmpty &&
+      selectedZoneId != null &&
+      zone != selectedZoneId;
+
+  static IconData _icon(String label) {
+    final name = label.toLowerCase();
+    if (name.contains('casa')) return Icons.home_rounded;
+    if (name.contains('trabajo') || name.contains('oficina')) {
+      return Icons.work_rounded;
+    }
+    return Icons.location_on_rounded;
+  }
+
+  Widget _row({
+    required Key key,
+    required IconData icon,
+    required String title,
+    String? subtitle,
+    Widget? trailing,
+    FontWeight weight = FontWeight.w700,
+    VoidCallback? onTap,
+  }) => ListTile(
+    key: key,
+    enabled: onTap != null,
+    minTileHeight: 56,
+    contentPadding: const EdgeInsets.symmetric(horizontal: 10),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+    leading: Icon(
+      icon,
+      color: onTap == null ? _dMutedText(context) : _dBrand(context),
+    ),
+    title: Text(title, style: TextStyle(fontSize: 15, fontWeight: weight)),
+    subtitle: subtitle == null || subtitle.isEmpty
+        ? null
+        : Text(subtitle, maxLines: 2, overflow: TextOverflow.ellipsis),
+    trailing: trailing,
+    onTap: onTap,
+  );
+
   @override
   Widget build(BuildContext context) {
     final currentZone = widget.zones.firstWhere(
@@ -7336,93 +7216,100 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
     final countryCode = currentZone['country_code']?.toString();
     final visibleAddresses = addresses.where((a) {
       final code = a['country_code']?.toString();
-      return code == null || code.isEmpty || code == countryCode;
+      return countryCode == null ||
+          code == null ||
+          code.isEmpty ||
+          code == countryCode;
     }).toList();
+    final here = widget.currentPlace;
+    final hereOutside =
+        widget.currentPlaceZoneId == null ||
+        _outside(widget.currentPlaceZoneId);
+    final check = Icon(Icons.check_circle_rounded, color: _dBrand(context));
 
-    return SafeArea(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          16,
-          14,
-          16,
-          16 + MediaQuery.of(context).viewInsets.bottom,
-        ),
-        child: SizedBox(
-          height: MediaQuery.of(context).size.height * .72,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '¿Dónde quieres recibir?',
-                style: TextStyle(
-                  color: _dText(context),
-                  fontSize: 20,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 12),
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: CircleAvatar(
-                  backgroundColor: _dSoftBlue(context),
-                  child: Icon(Icons.public_rounded, color: _dBlue),
-                ),
-                title: Text(
-                  currentZone['country']?.toString() ?? 'Seleccionar país',
-                ),
-                subtitle: Text(
-                  currentZone['city']?.toString() ?? 'Seleccionar zona',
-                ),
-                trailing: Text(
-                  'Cambiar país',
-                  style: TextStyle(color: _dBlue, fontWeight: FontWeight.w800),
-                ),
-                onTap: _pickZone,
-              ),
-              const Divider(),
-              Expanded(
-                child: ListView(
-                  children: [
-                    ...visibleAddresses.map(
-                      (row) => RadioListTile<String>(
-                        value: row['id'].toString(),
-                        groupValue: selectedAddressId,
-                        onChanged: (value) =>
-                            setState(() => selectedAddressId = value),
-                        title: Text(row['label']?.toString() ?? 'Dirección'),
-                        subtitle: Text(row['address']?.toString() ?? ''),
-                      ),
-                    ),
-                    ListTile(
-                      leading: Icon(
-                        Icons.add_location_alt_outlined,
-                        color: _dBlue,
-                      ),
-                      title: Text(
-                        'Nueva dirección',
-                        style: TextStyle(fontWeight: FontWeight.w900),
-                      ),
-                      onTap: _addAddress,
-                    ),
-                  ],
-                ),
-              ),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: selectedZoneId == null
-                      ? null
-                      : () => Navigator.pop(context, {
-                          'zone_id': selectedZoneId,
-                          'address_id': selectedAddressId,
-                        }),
-                  child: Text('Usar esta ubicación'),
-                ),
-              ),
-            ],
+    return ListView(
+      shrinkWrap: true,
+      padding: EdgeInsets.fromLTRB(
+        12,
+        0,
+        12,
+        16 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+          child: Text(
+            '¿Dónde quieres recibir?',
+            style: TextStyle(
+              color: _dText(context),
+              fontSize: 17,
+              fontWeight: FontWeight.w900,
+            ),
           ),
         ),
-      ),
+        if (here != null)
+          _row(
+            key: const ValueKey('market-place-current'),
+            icon: Icons.my_location_rounded,
+            title: 'Ubicación actual',
+            subtitle: hereOutside
+                ? 'Fuera de esta zona de entrega'
+                : here['address']?.toString(),
+            trailing: selectedAddressId == kMarketCurrentPlace ? check : null,
+            onTap: hereOutside ? null : () => _done(kMarketCurrentPlace),
+          ),
+        for (final row in visibleAddresses)
+          () {
+            final zone = row['zone_id']?.toString();
+            final outside = _outside(zone);
+            // En el pago el pedido ya es de una ciudad; en la portada elegir
+            // una dirección de otra ciudad cambia de zona.
+            final blocked = outside && widget.zones.isEmpty;
+            final label = row['label']?.toString() ?? 'Dirección';
+            return _row(
+              key: ValueKey('market-place-${row['id']}'),
+              icon: _icon(label),
+              title: label,
+              subtitle: outside
+                  ? '${row['address'] ?? ''}\nFuera de esta zona de entrega'
+                  : row['address']?.toString(),
+              trailing: selectedAddressId == row['id']?.toString()
+                  ? check
+                  : null,
+              onTap: blocked
+                  ? null
+                  : () => _done(row['id']?.toString(), outside ? zone : null),
+            );
+          }(),
+        const Divider(),
+        _row(
+          key: const ValueKey('market-place-new'),
+          icon: Icons.add_location_alt_rounded,
+          title: 'Agregar nueva dirección',
+          weight: FontWeight.w900,
+          onTap: _addAddress,
+        ),
+        if (widget.zones.isNotEmpty) ...[
+          const Divider(),
+          _row(
+            key: const ValueKey('market-place-zone'),
+            icon: Icons.public_rounded,
+            title: [currentZone['city'], currentZone['country']]
+                .where((v) => v != null && v.toString().isNotEmpty)
+                .join(', '),
+            subtitle: 'Ciudad de entrega',
+            trailing: Text(
+              'Cambiar',
+              style: TextStyle(
+                color: _dBrand(context),
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            onTap: _pickZone,
+          ),
+        ],
+      ],
     );
   }
 
@@ -7452,18 +7339,8 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
         ),
       ),
     );
-    if (value != null) {
-      setState(() {
-        selectedZoneId = value;
-        selectedAddressId = null;
-      });
-      try {
-        final rows = await widget.service.marketplaceSavedAddressesV2(
-          zoneId: value,
-        );
-        if (mounted) setState(() => addresses = rows);
-      } catch (_) {}
-    }
+    // Otra ciudad: se abre su portada; la dirección se elige allí.
+    if (value != null && value != selectedZoneId && mounted) _done(null, value);
   }
 
   Future<void> _addAddress() async {
@@ -7554,13 +7431,7 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
           instructions: instructions.text.trim(),
           makeDefault: makeDefault,
         );
-        if (mounted) {
-          setState(() {
-            addresses.add(row);
-            selectedAddressId = row['id']?.toString();
-            selectedZoneId = row['zone_id']?.toString() ?? selectedZoneId;
-          });
-        }
+        if (mounted) _done(row['id']?.toString(), row['zone_id']?.toString());
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(
@@ -8003,7 +7874,11 @@ class _DeliverySearchBar extends StatefulWidget {
   final ValueChanged<Map<String, dynamic>> onMerchant;
   final ValueChanged<Map<String, dynamic>> onProduct;
 
+  /// Gris y sin borde (portadas de Restaurante y Súper).
+  final bool flat;
+
   const _DeliverySearchBar({
+    this.flat = false,
     required this.hint,
     required this.merchants,
     required this.products,
@@ -8061,14 +7936,18 @@ class _DeliverySearchBarState extends State<_DeliverySearchBar> {
             hintText: widget.hint,
             prefixIcon: Icon(Icons.search_rounded, color: _dMutedText(context)),
             filled: true,
-            fillColor: _dSurface(context),
+            fillColor: widget.flat
+                ? PassengerPalette.soft(context)
+                : _dSurface(context),
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 16,
               vertical: 14,
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: _dBorderColor(context)),
+              borderSide: widget.flat
+                  ? BorderSide.none
+                  : BorderSide(color: _dBorderColor(context)),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
@@ -8076,7 +7955,9 @@ class _DeliverySearchBarState extends State<_DeliverySearchBar> {
             ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(16),
-              borderSide: BorderSide(color: _dBorderColor(context)),
+              borderSide: widget.flat
+                  ? BorderSide.none
+                  : BorderSide(color: _dBorderColor(context)),
             ),
           ),
         ),

@@ -18,10 +18,10 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 | 10 | 2026-12-22 | Rediseño de «Cupones y beneficios» | ✅ | ✅ | ✅ `20261222233000` |
 | 11 | 2026-12-22 | La barra inferior se oculta al deslizar hacia abajo y vuelve al subir | ✅ | ✅ | No aplica |
 | 12 | 2026-12-22 | «Fija tu destino»: textos blancos al entrar | Ya estaba bien | ✅ | No aplica |
-| 13 | 2026-12-22 | La billetera se ve como un cupón y solo vale con precio fijo | ✅ (4 y 4d) | Espera el visto bueno de la maqueta | Pendiente |
+| 13 | 2026-12-22 | La billetera se ve como un cupón y solo vale con precio fijo | ✅ (4 y 4d) | ✅ | ✅ `20261223020000` |
 | 14 | 2026-12-22 | Esqueletos de carga en vez del círculo que gira | ✅ (4.29) | ✅ | No aplica |
-| 15 | 2026-12-22 | Restaurante y Súper: la dirección de entrega bajo el título | ✅ (16) | Espera el visto bueno de la maqueta | No aplica |
-| 16 | 2026-12-22 | Portadas nuevas de Restaurante y Súper | ✅ (16 y 16a) | Espera el visto bueno de la maqueta | Pendiente: más pedidos, más vendidos y anuncios por local |
+| 15 | 2026-12-22 | Restaurante y Súper: la dirección de entrega bajo el título | ✅ (16) | ✅ | No aplica |
+| 16 | 2026-12-22 | Portadas nuevas de Restaurante y Súper | ✅ (16 y 16a) | ✅ | ✅ `20261223030000` y panel |
 
 ## 1. Llegada y demanda sobre el mapa
 
@@ -165,3 +165,11 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 
 - **Pedido del propietario:** la portada de hoy se ve sencilla y sus partes no cuadran. Quiere categorías arriba, anuncios de los locales, los mejores restaurantes, promociones y descuentos, los más vendidos y la lista de locales hacia abajo. Súper con la misma secuencia, adaptada.
 - **Diseño:** `ESPECIFICACION.md` 4.16.
+
+**Hecho (2026-12-22, aprobado por el propietario):** app en `lib/market_cover.dart`, servidor en `marketplace_service_cover_v1` y panel (editor de banners: «Local del anuncio», «Desde» y «Hasta»). Detalles para quien siga:
+
+- «Los más pedidos» y «Los más vendidos» cuentan pedidos **entregados** del mismo entorno en 7 días. Si hay menos de 3 productos distintos se miran 90 días y el texto pasa a «Lo que más se pide en tu ciudad».
+- «Los mejores restaurantes» aparece desde 2 locales.
+- El anuncio sin foto usa la del local. Sin local es un aviso de Express, sin la palabra «Anuncio» y sin botón.
+- Las 13 fotos de categoría van en `assets/market/` (Unsplash); la que se suba en el panel tiene prioridad. Las fotos de locales, platos y anuncios de la maqueta son de relleno: se cargaron solo en Prueba (Iquique) con locales DEMO (`20261223040000`); en Producción van las reales.
+- La dirección de arriba es la misma del pago. Sin elegir nada, manda la ubicación actual si está dentro de la zona; si no, la dirección guardada.

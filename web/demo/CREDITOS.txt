@@ -2,3 +2,4 @@ Fotos de demostración de Pizza Tattu: Unsplash (licencia Unsplash, uso comercia
 Reemplazar por fotos reales del local cuando estén disponibles.
 Fotos de demostración de Supermercado Express DEMO (super-*.jpg): Unsplash (licencia Unsplash, uso comercial libre sin atribución), sin marcas visibles.
 Reemplazar por fotos reales de los productos cuando estén disponibles.
+Fotos de los locales y platos de la maqueta (maqueta/*.webp), solo para Prueba: Unsplash (licencia Unsplash, uso comercial libre sin atribución).
