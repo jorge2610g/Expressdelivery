@@ -16,6 +16,7 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 | 8 | 2026-12-22 | Fondo de «Tu próximo viaje es gratis» que se cambia desde el panel; ahora, navideño | ✅ (paso 1) | ✅ | ✅ `20261222230000` y panel |
 | 9 | 2026-12-22 | Selfie en el primer viaje: queda como foto de perfil, sin carnet; cada día se compara con ella | ✅ (27g a 27s) | ✅ | ✅ `20261223000000` y `20261223010000` |
 | 10 | 2026-12-22 | Rediseño de «Cupones y beneficios» | ✅ | ✅ | ✅ `20261222233000` |
+| 11 | 2026-12-22 | La barra inferior se oculta al deslizar hacia abajo y vuelve al subir | ✅ | ✅ | No aplica |
 
 ## 1. Llegada y demanda sobre el mapa
 
@@ -130,3 +131,8 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 - **Hoy** (`lib/benefits_page.dart`): cuatro pestañas («Vista general», «Cupones», «Reglas», «Fidelidad») que repiten lo mismo, con textos largos. Los cupones de comida están en otra pantalla (`lib/delivery_customer_coupons_page.dart`).
 - **Queda:** una sola pantalla. Detalle en `ESPECIFICACION.md` 4.28; capturas `33` a `33d`. En Perfil vuelve la fila «Cupones y beneficios», que faltaba en la maqueta.
 - La pantalla del conductor (retos y referidos) usa el mismo archivo y no cambia.
+
+## 11. La barra inferior se oculta al deslizar
+
+- **Pedido del propietario** (con un video de ejemplo): al deslizar para ver más abajo, la barra de Inicio, Billetera, Historial y Perfil se oculta; al volver hacia arriba, aparece de nuevo.
+- Vale en Inicio, Billetera, Historial, Perfil, Restaurante y Súper. Detalle en `ESPECIFICACION.md` 4.1.

@@ -502,7 +502,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 {arranque.HTML}
 
 <sc-if value="{{{{showTabs}}}}" hint-placeholder-val="{{{{true}}}}">
-<nav aria-label="Barra inferior" style="position:absolute;left:12px;right:12px;bottom:16px;height:72px;box-sizing:border-box;background:#FFFFFF;border-radius:36px;box-shadow:0 6px 18px rgba(0,0,0,0.15);padding:6px;display:flex;gap:4px;z-index:4">{tab('home','Inicio')}{tab('wallet','Billetera')}{tab('history','Historial')}{tab('profile','Perfil')}</nav>
+<nav aria-label="Barra inferior" style="transform:{{{{navMove}}}};transition:transform .24s cubic-bezier(.22,.61,.36,1);position:absolute;left:12px;right:12px;bottom:16px;height:72px;box-sizing:border-box;background:#FFFFFF;border-radius:36px;box-shadow:0 6px 18px rgba(0,0,0,0.15);padding:6px;display:flex;gap:4px;z-index:4">{tab('home','Inicio')}{tab('wallet','Billetera')}{tab('history','Historial')}{tab('profile','Perfil')}</nav>
 </sc-if>
 
 <div class="slide" style="{{{{planStyle}}}}">
@@ -556,14 +556,20 @@ class Component extends DCLogic {{
     this.state = {{ ...this.fresh(), ln: 2, lnN: 2 }};
   }}
   // al abrir la maqueta se ve la animación de inicio, como en la app
-  componentDidMount() {{ this.lnT = setTimeout(() => this.setState({{ ln: 0 }}), 2500); this.nbI = setInterval(() => this.nbTick(), 1000); }}
+  componentDidMount() {{ this.lnT = setTimeout(() => this.setState({{ ln: 0 }}), 2500); this.nbI = setInterval(() => this.nbTick(), 1000);
+    // La barra inferior se oculta al deslizar para ver más abajo y vuelve al deslizar hacia arriba.
+    this.navSc = (e) => {{ const t = e.target, nav = document.querySelector('nav[aria-label="Barra inferior"]'); if (!nav || !t.scrollHeight || !nav.parentElement.contains(t)) return;
+      const y = Math.max(0, Math.min(t.scrollTop, t.scrollHeight - t.clientHeight)), d = y - (t.navY || 0); if (!d || (y > 0 && Math.abs(d) < 6)) return; t.navY = y;
+      const hid = d > 0; if (hid !== !!this.navHid) {{ this.navHid = hid; this.setState({{ navT: Date.now() }}); }} }};
+    document.addEventListener('scroll', this.navSc, true); }}
 {cerca.CLASS}
-  componentWillUnmount() {{ clearTimeout(this.lnT); clearInterval(this.nbI); }}
+  componentWillUnmount() {{ document.removeEventListener('scroll', this.navSc, true); clearTimeout(this.lnT); clearInterval(this.nbI); }}
   fresh() {{
     return {{ screen: 'home', plan: false, sched: false, origin: 'Calle Arturo Pérez Canto 2062', dest: '', focus: 'dest', query: '', when: 'Ahora', service: 'ride' }};
   }}
   renderVals() {{
     const st = this.state;
+    if (this.navScr !== st.screen) {{ this.navScr = st.screen; this.navHid = false; }}
     const set = (p) => this.setState(p);
     const PLACES = [
       {{ name: 'Calle Arturo Pérez Canto 2062', addr: 'Tu ubicación actual · Iquique' }},
@@ -688,7 +694,7 @@ class Component extends DCLogic {{
       stars: [1, 2, 3, 4, 5].map((n) => ({{ label: n + ' estrellas', fill: n <= (st.rating || 0) ? '#F59E0B' : 'none', pick: () => set({{ rating: n }}) }})),
       tips: ['Sin propina', '$500', '$1.000', '$2.000'].map((t) => ({{ label: t, pick: () => set({{ tip: t }}), style: 'min-height: 48px; border-radius: 12px; font-size: 13px; font-weight: 700; cursor: pointer; border: 2px solid ' + ((st.tip || 'Sin propina') === t ? '{BLUE}' : '#E5E7EB') + '; background: ' + ((st.tip || 'Sin propina') === t ? '#E6EEFC' : '#FFFFFF') }})),
       finish: () => (!(st.rating > 0) || (st.plus !== false && !st.umb)) ? null : set({{ screen: 'home', dest: '', rating: 0, tip: 'Sin propina', umb: null }}),
-      showTabs: onTabs,
+      showTabs: onTabs, navMove: this.navHid ? 'translateY(120%)' : 'none',
       whenLabel: st.when,
       demandVehicle: SV.icon, demandOpen: !!st.demandOpen,
       openDemand: () => set({{ demandOpen: true }}), closeDemand: () => set({{ demandOpen: false }}),

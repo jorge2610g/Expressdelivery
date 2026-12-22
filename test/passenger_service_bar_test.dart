@@ -138,6 +138,76 @@ void main() {
       await t.tap(find.text('Historial'));
       expect(selected, [2]);
     });
+
+    testWidgets('se oculta al bajar, vuelve al subir y al cambiar de página',
+        (t) async {
+      final scroll = PassengerBarScroll();
+      addTearDown(scroll.dispose);
+      Future<void> pump(int page, {int rows = 40, bool reader = false}) =>
+          t.pumpWidget(MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(context)
+                  .copyWith(accessibleNavigation: reader),
+              child: child!,
+            ),
+            home: Scaffold(
+              extendBody: true,
+              body: NotificationListener<UserScrollNotification>(
+                onNotification: scroll.onScroll,
+                child: ListView(
+                  key: ValueKey('page-$page-$rows'),
+                  children: [
+                    SizedBox(
+                      height: 80,
+                      child: ListView(
+                        key: const ValueKey('carrusel'),
+                        scrollDirection: Axis.horizontal,
+                        children: [
+                          for (var i = 0; i < 30; i++)
+                            const SizedBox(width: 80),
+                        ],
+                      ),
+                    ),
+                    for (var i = 0; i < rows; i++)
+                      SizedBox(height: 60, child: Text('fila $i')),
+                  ],
+                ),
+              ),
+              bottomNavigationBar: PassengerBarAutoHide(
+                scroll: scroll,
+                page: page,
+                child: PassengerTabBar(selected: 0, onSelect: (_) {}),
+              ),
+            ),
+          ));
+      final bar = find.byKey(const ValueKey('passenger-tab-bar'));
+      double top() => t.getTopLeft(bar).dy;
+      Future<void> drag(double dy) async {
+        await t.dragFrom(const Offset(400, 300), Offset(0, dy));
+        await t.pumpAndSettle();
+      }
+
+      await pump(0);
+      final shown = top();
+      await t.drag(find.byKey(const ValueKey('carrusel')), const Offset(-200, 0));
+      await t.pumpAndSettle();
+      expect(top(), shown, reason: 'un carrusel no la oculta');
+      await drag(-250);
+      expect(top(), greaterThanOrEqualTo(600));
+      await drag(60);
+      expect(top(), shown);
+      await drag(-250);
+      expect(top(), greaterThanOrEqualTo(600));
+      await pump(1);
+      await t.pumpAndSettle();
+      expect(top(), shown);
+      await pump(1, rows: 2);
+      await drag(-250);
+      expect(top(), shown, reason: 'sin nada más abajo no se oculta');
+      await pump(2, reader: true);
+      await drag(-250);
+      expect(top(), shown, reason: 'con lector de pantalla no se oculta');
+    });
   });
 
   group('migración inicio_barra_servicios', () {

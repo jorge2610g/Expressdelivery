@@ -154,6 +154,7 @@ En la app hoy: `PassengerMapHome` y `_PassengerInitialPanel` (`lib/video_style_h
   - cada pestaña ocupa lo mismo; ícono de 22 px y texto de 11 px;
   - la activa va en azul de marca, peso 900, sobre una píldora `#E6EEFC` de 60 px de alto y radio 30; las demás en `#4B5563`, peso 700.
   - Solo aparece en Inicio, Billetera, Historial, Perfil y Market. El contenido de esas pantallas deja 104 px libres abajo para que nada quede tapado al final.
+  - **Se oculta al deslizar** (propietario, 2026-12-22, según su video): al deslizar para ver más abajo, la barra baja y sale de la pantalla (0,24 s); al deslizar hacia arriba vuelve. Al cambiar de pestaña o de pantalla siempre se ve. Si el contenido no se desliza, no se oculta. No se oculta con lector de pantalla. En la app: `PassengerBarAutoHide` (`lib/passenger_service_bar.dart`).
   - Ver la decisión pendiente D2 sobre la convivencia con la barra de servicios.
 
 #### 4.1.1 Hoja «¿Cuándo lo necesitas?» (captura `01b-cuando`)

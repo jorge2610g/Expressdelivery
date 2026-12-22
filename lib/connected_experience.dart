@@ -1032,6 +1032,7 @@ class _CustomerShellState extends State<_CustomerShell> {
 
   @override
   void dispose() {
+    _barScroll.dispose();
     _marketCart.dispose();
     super.dispose();
   }
@@ -1896,16 +1897,30 @@ class _CustomerShellState extends State<_CustomerShell> {
       child: Scaffold(
         // La barra flota: el contenido pasa por detrás.
         extendBody: true,
-        body: IndexedStack(index: index, children: pages),
+        body: NotificationListener<UserScrollNotification>(
+          onNotification: _barScroll.onScroll,
+          child: IndexedStack(index: index, children: pages),
+        ),
         bottomNavigationBar: barVisible
-            ? PassengerTabBar(
-                selected: _tabPages.indexOf(index),
-                onSelect: _selectTab,
+            ? PassengerBarAutoHide(
+                scroll: _barScroll,
+                page: (
+                  index,
+                  selectedHomeModule,
+                  marketCategoryKey,
+                  passengerHomeEpoch,
+                ),
+                child: PassengerTabBar(
+                  selected: _tabPages.indexOf(index),
+                  onSelect: _selectTab,
+                ),
               )
             : null,
       ),
     );
   }
+
+  final _barScroll = PassengerBarScroll();
 
   /// Páginas de cada pestaña: Inicio, Billetera, Historial y Perfil.
   static const List<int> _tabPages = [0, 2, 1, 3];
