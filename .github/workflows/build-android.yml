@@ -228,7 +228,13 @@ jobs:
           checks = {
               "lib/express_account_pages.dart": [
                   "final email = Supabase.instance.client.auth.currentUser?.email ?? '';",
-                  "final suffix = ExpressRuntimeChannel.previewMode ? ' · Preview' : '';",
+              ],
+              "lib/passenger_profile_part.dart": [
+                  "ExpressRuntimeChannel.previewMode ? ' · Preview' : ''",
+                  "Versión ${info.version} (${info.buildNumber})$suffix",
+              ],
+              "lib/driver_profile_part.dart": [
+                  "ExpressRuntimeChannel.previewMode ? ' · Preview' : ''",
                   "Versión ${info.version} (${info.buildNumber})$suffix",
               ],
               "lib/map_provider.dart": [
