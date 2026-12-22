@@ -16674,12 +16674,7 @@ class _DriverIdlePanel extends StatelessWidget {
     } else if (booked != null) {
       main = null;
     } else if (count == 0) {
-      main = DriverHomeCard(
-        icon: Icons.radar_rounded,
-        title: 'Buscando viajes',
-        subtitle: 'Ver solicitudes activas',
-        onTap: onRequests,
-      );
+      main = DriverSearchingCard(onTap: onRequests);
     } else {
       main = DriverHomeCard(
         icon: Icons.inbox_rounded,

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -103,7 +104,7 @@ class DriverFloatPill extends StatelessWidget {
       );
 }
 
-/// Tarjeta de una línea sobre la barra: «Buscando viajes», «Solicitudes»,
+/// Tarjeta de una línea sobre la barra: «Solicitudes»,
 /// «Califica al pasajero» o «Aprobación pendiente».
 class DriverHomeCard extends StatelessWidget {
   final IconData icon;
@@ -214,6 +215,265 @@ class DriverHomeCard extends StatelessWidget {
           ),
         ),
       );
+}
+
+/// «Buscando viajes» en movimiento: un radar que gira y suelta ondas, los puntos
+/// aparecen uno a uno y una rayita recorre el borde de abajo. Si el teléfono
+/// pide reducir el movimiento, queda quieta.
+class DriverSearchingCard extends StatefulWidget {
+  final VoidCallback? onTap;
+  const DriverSearchingCard({super.key, this.onTap});
+
+  @override
+  State<DriverSearchingCard> createState() => _DriverSearchingCardState();
+}
+
+class _DriverSearchingCardState extends State<DriverSearchingCard>
+    with SingleTickerProviderStateMixin {
+  // Un solo reloj para todo: en 18 s caben exactas las vueltas de cada parte
+  // (radar 2 s, puntos y rayita 1,8 s), así que nunca se nota un salto.
+  static const _seconds = 18.0;
+  late final AnimationController _clock = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 18),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _clock.stop();
+    } else if (!_clock.isAnimating) {
+      _clock.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _clock.dispose();
+    super.dispose();
+  }
+
+  double _phase(double seconds) => (_clock.value * _seconds / seconds) % 1;
+
+  @override
+  Widget build(BuildContext context) {
+    final still = MediaQuery.disableAnimationsOf(context);
+    final accent = PassengerPalette.accent(context);
+    final soft = PassengerPalette.accentSoft(context);
+    final titleStyle = TextStyle(
+      color: PassengerPalette.text(context),
+      fontSize: 16,
+      fontWeight: FontWeight.w900,
+    );
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(30),
+        boxShadow: driverFloatShadow,
+      ),
+      child: Material(
+        color: PassengerPalette.surface(context),
+        borderRadius: BorderRadius.circular(30),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: widget.onTap,
+          child: Stack(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 9, 14, 11),
+                child: Row(
+                  children: [
+                    RepaintBoundary(
+                      child: AnimatedBuilder(
+                        animation: _clock,
+                        builder: (_, __) => CustomPaint(
+                          size: const Size.square(42),
+                          painter: _RadarPainter(
+                            still ? 0 : _phase(2),
+                            accent,
+                            soft,
+                            wave: !still,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Semantics(
+                            label: 'Buscando viajes',
+                            excludeSemantics: true,
+                            child: AnimatedBuilder(
+                              animation: _clock,
+                              builder: (_, __) {
+                                // Los tres ocupan siempre su lugar: el texto
+                                // no se mueve. Se apagan juntos al final.
+                                final t = still ? .5 : _phase(1.8);
+                                final dots = still
+                                    ? 3
+                                    : t < .15 || t > .95
+                                    ? 0
+                                    : t < .35
+                                    ? 1
+                                    : t < .55
+                                    ? 2
+                                    : 3;
+                                return Text.rich(
+                                  TextSpan(
+                                    text: 'Buscando viajes',
+                                    children: [
+                                      TextSpan(text: '.' * dots),
+                                      TextSpan(
+                                        text: '.' * (3 - dots),
+                                        style: const TextStyle(
+                                          color: Colors.transparent,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  style: titleStyle,
+                                );
+                              },
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'Ver solicitudes activas',
+                            style: TextStyle(
+                              color: PassengerPalette.muted(context),
+                              fontSize: 13,
+                              height: 1.3,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (widget.onTap != null) ...[
+                      const SizedBox(width: 6),
+                      Icon(
+                        Icons.chevron_right_rounded,
+                        size: 24,
+                        color: PassengerPalette.muted(context),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              Positioned(
+                left: 28,
+                right: 28,
+                bottom: 0,
+                height: 3,
+                child: RepaintBoundary(
+                  child: AnimatedBuilder(
+                    animation: _clock,
+                    builder: (_, __) => CustomPaint(
+                      painter: _SearchLinePainter(
+                        still ? null : _phase(1.8),
+                        accent,
+                        soft,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RadarPainter extends CustomPainter {
+  final double t;
+  final Color accent;
+  final Color soft;
+  final bool wave;
+  const _RadarPainter(this.t, this.accent, this.soft, {required this.wave});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = size.center(Offset.zero);
+    final radius = size.width / 2;
+    if (wave && t < .8) {
+      final w = Curves.easeOut.transform(t / .8);
+      canvas.drawCircle(
+        center,
+        radius * (1 + .4 * w),
+        Paint()..color = accent.withValues(alpha: .22 * (1 - w)),
+      );
+    }
+    canvas.drawCircle(center, radius, Paint()..color = soft);
+    canvas.drawCircle(
+      center,
+      12,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5
+        ..color = accent.withValues(alpha: .3),
+    );
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(t * 2 * math.pi - math.pi / 2);
+    final disc = Rect.fromCircle(center: Offset.zero, radius: radius);
+    canvas.drawCircle(
+      Offset.zero,
+      radius,
+      Paint()
+        ..shader = SweepGradient(
+          colors: [
+            accent.withValues(alpha: 0),
+            accent.withValues(alpha: 0),
+            accent.withValues(alpha: .6),
+          ],
+          stops: const [0, .58, 1],
+        ).createShader(disc),
+    );
+    canvas.restore();
+    canvas.drawCircle(center, 4, Paint()..color = accent);
+  }
+
+  @override
+  bool shouldRepaint(_RadarPainter old) =>
+      old.t != t || old.accent != accent || old.soft != soft;
+}
+
+class _SearchLinePainter extends CustomPainter {
+  /// `null`: solo el fondo, sin la rayita.
+  final double? t;
+  final Color accent;
+  final Color soft;
+  const _SearchLinePainter(this.t, this.accent, this.soft);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final track = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(2),
+    );
+    canvas.drawRRect(track, Paint()..color = soft);
+    final phase = t;
+    if (phase == null) return;
+    canvas.clipRRect(track);
+    final width = size.width * .38;
+    final left =
+        -width + (size.width + width) * Curves.easeInOut.transform(phase);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(left, 0, width, size.height),
+        const Radius.circular(2),
+      ),
+      Paint()..color = accent,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_SearchLinePainter old) =>
+      old.t != t || old.accent != accent || old.soft != soft;
 }
 
 /// «Ponerme en línea».
