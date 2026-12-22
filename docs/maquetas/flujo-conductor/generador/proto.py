@@ -68,9 +68,9 @@ JS = '''class Component extends DCLogic {
     const st = this.state, set = (p) => this.setState(p), v = {};
 ''' + inicio.JS + solicitudes.JS + servicio.JS + fuera.JS + paginas.JS + '''
     const cur = pgCur || outCur || svCur || (st.dn && st.toast ? st.dn + '_done' : null) || (st.list ? (st.req ? 'list' : 'empty') : st.wait ? 'wait' : job ? (st.job === 'offer2' ? 'offer' : st.ask != null && st.job === 'offer' ? 'counter' : st.job) : homeCur);
-    const secNow = pgSec || (outCur ? 'out' : svCur || (st.dn && st.toast) ? 'trip' : cur === homeCur ? 'home' : 'reqs'), sec1 = secNow === 'home' && st.sec1 ? st.sec1 : secNow, first = { home: {}, reqs: jumps.list, trip: jumps.ride_go, out: jumps.o_bub, hist: jumps.hi, earn: jumps.ea, wal: jumps.wa, prof: jumps.pr, work: jumps.pr_veh, menup: jumps.me_ret };
+    const secNow = pgSec || (outCur ? 'out' : svCur || (st.dn && st.toast) ? 'trip' : cur === homeCur ? 'home' : 'reqs'), sec1 = secNow === 'home' && st.sec1 ? st.sec1 : secNow, first = { home: {}, reqs: jumps.list, trip: jumps.ride_go, out: jumps.o_bub, hist: jumps.hi, earn: jumps.ea, wal: jumps.wa, prof: jumps.pr, work: jumps.pr_veh, menup: jumps.me_ret, warn: jumps.w_docs };
     v.hasBig = sec1 !== 'home'; if (st.dn && st.toast) for (const k of ['ride', 'parcel', 'food', 'market']) v['is_' + k] = k === st.dn;
-    for (const k of ['home', 'reqs', 'trip', 'out', 'hist', 'earn', 'wal', 'prof', 'work', 'menup']) { const o = sec1 === k; v['is_' + k] = o; v['sec_' + k] = () => set({ ...base, ...first[k] }); v['secSt_' + k] = 'min-height:38px;border:none;border-radius:12px;padding:0 1px;font-size:11.5px;font-weight:800;cursor:pointer;background:' + (o ? '#0B57D0' : 'transparent') + ';color:' + (o ? '#FFFFFF' : '#111827'); }
+    for (const k of ['home', 'reqs', 'trip', 'out', 'hist', 'earn', 'wal', 'prof', 'work', 'menup', 'warn']) { const o = sec1 === k; v['is_' + k] = o; v['sec_' + k] = () => set({ ...base, ...first[k] }); v['secSt_' + k] = 'min-height:38px;border:none;border-radius:12px;padding:0 1px;font-size:11.5px;font-weight:800;cursor:pointer;background:' + (o ? '#0B57D0' : 'transparent') + ';color:' + (o ? '#FFFFFF' : '#111827'); }
 
     for (const k of Object.keys(jumps)) {
       const on = cur === k;

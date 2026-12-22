@@ -18,6 +18,7 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 | 8 | Perfil: cuenta, dinero, soporte | `ExpressProfileHubPage` | Diseñada en la maqueta principal; falta el visto bueno |
 | 9 | Trabajo: vehículo y documentos, servicios, nivel, campeonato y suscripción (se abren desde Perfil) | `lib/driver_setup.dart`, `lib/driver_work_permissions_page.dart`, `lib/driver_level_page.dart`, `lib/driver_championship_page.dart`, `lib/driver_subscription_page.dart` | Diseñada en la maqueta principal; falta el visto bueno |
 | 10 | Menú: retos, referidos, tutoriales, Centro Express, permisos y ventana flotante | `lib/benefits_page.dart`, `lib/driver_tutorials_page.dart`, `lib/connected_center.dart`, `lib/avisos_page.dart`, `lib/driver_permissions_page.dart` | Diseñada en la maqueta principal; falta el visto bueno |
+| 11 | Avisos al conectarse: documentos, suscripción, deuda, videos, Moto Plus, WhatsApp, GPS, zona, revisión y suspensión | `_toggleOnline`, `_chooseMotoMode`, `_checkIntegrityStatus`, `_showSubscriptionExpiredDialog` (`lib/video_style_home.dart`), `lib/driver_blocker_actions.dart`, `lib/whatsapp_verification_gate.dart` | Diseñada en la maqueta principal; falta el visto bueno |
 
 ## Pantalla 1: Inicio, modelo A
 
@@ -27,6 +28,7 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 - **Barra inferior flotante**, como la del pasajero. «Tutoriales» está también en el menú.
 - Colores: la paleta única del pasajero.
 - **Viaje programado aceptado** (con «Liberar viaje», que solo aparece cuando se permite) y **anuncio del panel**: dibujados en 1k y 1l. El contenido del anuncio lo pone el panel.
+- **Menú (1f), rediseñado a pedido del propietario (2026-12-22):** Retos, Referidos, Tutoriales y Ganancias en cuatro cuadros; Centro Express, Permisos y servicios y Ventana flotante en una lista; «Cambiar de modo» como botón y las redes abajo. Son las mismas opciones de hoy. Se conserva que no se abre durante un servicio («Finaliza o cancela el servicio activo antes de abrir el menú.») y que «Tutoriales» solo aparece si hay videos para la zona.
 
 ## Pantalla 2: Solicitudes
 
@@ -69,6 +71,7 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 - **Cancelar:** viaje y envío, hasta recoger; pedidos, solo antes de llegar al local. **SOS:** solo con el viaje o el envío en marcha.
 - **Llamar:** gratis por internet, normal o WhatsApp. En envíos pregunta antes a quién. En pedidos no hay WhatsApp. En viajes, hoy WhatsApp aparece solo mientras va a recoger; esa condición se mantiene al pasar a la app.
 - **Navegar:** franja con el próximo giro, flecha del conductor, voz, ruta completa, brújula y mi ubicación. Se cierra al marcar la llegada. Conserva también «Recalculando ruta…» y «Llegaste», que no están dibujados.
+- **Guía de navegación (3d):** 5 pasos, solo la primera vez que toca «Navegar». En la app, además, un aro marca el botón del que habla.
 - **Cambia el diseño:** la dirección del punto al que va está siempre visible (hoy hay que desplegar); el tramo siguiente se ve en gris; todas las confirmaciones usan la misma hoja inferior.
 - **La ruta nunca queda debajo de la tarjeta:** misma regla de la pantalla 2, dejando libres también los botones del mapa. Reemplaza el margen fijo de 330.
 - Detalles sin dibujar que se conservan: teléfono del destinatario, envío de un local que solo se entrega («NO COBRAR AL CLIENTE»), pago en parte con billetera, cancelar con cobro y ampliar la foto.
@@ -127,6 +130,13 @@ La barra inferior ya navega entre las cinco pantallas y se oculta al bajar, como
 - **Retos:** en «Disponibles» se toca un reto y sube una ventana con descripción, meta, período, fechas, premio y «Inscribirme». Luego pasa a «Mis retos» con su barra, que empieza en 0: la app cuenta los viajes desde la inscripción (`enrolled_at`), dentro del período. Al llegar a la meta pasa a «Historial». Si ya está en un reto exclusivo, la ventana explica por qué no puede entrar a otro. Son las funciones de hoy; lo nuevo es la ventana.
 - El premio, la meta y los textos de cada reto o programa de referidos vienen del panel; los de la maqueta son ejemplos.
 - «Ventana flotante» abre la pantalla 4j.
+
+**11. Avisos al conectarse** (encontrados en la última revisión del código, 2026-12-22)
+- Todos usan la misma hoja inferior, con su motivo y un botón que lleva a resolverlo. Los textos son los de hoy.
+- **Cambia respecto a hoy:** GPS, zona y documentos en revisión salen como mensaje breve abajo; aquí son una hoja que no desaparece sola. «Ver mi zona» es un acceso nuevo. Con videos obligatorios pendientes la app abre Tutoriales directamente; aquí primero lo explica.
+- «Terminó el horario de Moto Plus» se ve 20 segundos y no lo desconecta.
+- Orden de hoy: documentos, suscripción, videos, Moto Express o Plus, GPS, WhatsApp y las demás reglas del servidor.
+- El aviso «Tu foto de perfil fue rechazada» no se dibuja: con la verificación automática no hace falta (8j).
 
 Los montos cuadran entre pantallas: hoy $ 18.400 en Inicio, Historial y Ganancias.
 
