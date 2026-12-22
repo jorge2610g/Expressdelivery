@@ -12,7 +12,7 @@ Punto de partida: `docs/START_HERE.md`. Estado publicado, trabajo en curso y pen
 
 ## Maquetas (2026-12-21)
 
-- La maqueta del flujo del pasajero vive en `docs/maquetas/flujo-pasajero/` (ver su `LEEME.md`); para pasarla a la app se sigue `ESPECIFICACION.md` al 100 %, sin inventar. Cada cambio que se haga en la maqueta se guarda también en el repositorio. Antes de recrear una pantalla, hacer el inventario completo de lo que tiene en el código.
+- La maqueta del flujo del pasajero vive en `docs/maquetas/flujo-pasajero/` (ver su `LEEME.md`); para pasarla a la app se sigue `ESPECIFICACION.md` al 100 %, sin inventar. La del conductor va aparte, en `docs/maquetas/flujo-conductor/`. Cada cambio que se haga en la maqueta se guarda también en el repositorio. Antes de recrear una pantalla, hacer el inventario completo de lo que tiene en el código.
 
 ## WhatsApp verificado (2026-12-06, actualizado 2026-12-18)
 
