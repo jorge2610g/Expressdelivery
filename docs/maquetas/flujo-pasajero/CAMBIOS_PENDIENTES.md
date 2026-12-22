@@ -17,6 +17,9 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 | 9 | 2026-12-22 | Selfie en el primer viaje: queda como foto de perfil, sin carnet; cada día se compara con ella | ✅ (27g a 27s) | ✅ | ✅ `20261223000000` y `20261223010000` |
 | 10 | 2026-12-22 | Rediseño de «Cupones y beneficios» | ✅ | ✅ | ✅ `20261222233000` |
 | 11 | 2026-12-22 | La barra inferior se oculta al deslizar hacia abajo y vuelve al subir | ✅ | ✅ | No aplica |
+| 12 | 2026-12-22 | «Fija tu destino»: textos blancos al entrar | Ya estaba bien | ✅ | No aplica |
+| 13 | 2026-12-22 | La billetera se ve como un cupón y solo vale con precio fijo | ✅ (4 y 4d) | Espera el visto bueno de la maqueta | Pendiente |
+| 14 | 2026-12-22 | Esqueletos de carga en vez del círculo que gira | Pendiente | Pendiente | No aplica |
 
 ## 1. Llegada y demanda sobre el mapa
 
@@ -136,3 +139,17 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 
 - **Pedido del propietario** (con un video de ejemplo): al deslizar para ver más abajo, la barra de Inicio, Billetera, Historial y Perfil se oculta; al volver hacia arriba, aparece de nuevo.
 - Vale en Inicio, Billetera, Historial, Perfil, Restaurante y Súper. Detalle en `ESPECIFICACION.md` 4.1.
+
+## 12. «Fija tu destino»: textos blancos al entrar
+
+- «Arrastra el mapa para mover el marcador» y «¿A dónde vas?» usaban el gris de fondo como color de letra. Ahora usan el gris de letra `#4B5563`.
+
+## 13. La billetera se ve como un cupón y solo vale con precio fijo
+
+- **Pedido del propietario:** quitar el texto «Pagas $ N con tu billetera y $ N al conductor» y mostrarlo como un cupón: precio tachado al lado y «Pagarás $ N».
+- **Regla:** el precio ofertado nunca lleva descuento, ni de billetera ni de cupón. Motivo: si el pasajero tiene 6 y ofrece 10, el conductor acepta 10 y no queda claro quién paga el resto.
+- **Al pasarlo a la app:** hoy la app sí deja usar la billetera con precio ofertado (`_MixedWalletToggle`, `mixed_wallet_guard`). Hay que cambiar la app **y** el servidor. Detalle en `ESPECIFICACION.md` 4.4.
+
+## 14. Esqueletos de carga
+
+- **Pedido del propietario:** donde la app carga información, mostrar esqueletos (formas grises con brillo) en vez del círculo que gira, en todas las secciones del pasajero, en la app y en la maqueta.

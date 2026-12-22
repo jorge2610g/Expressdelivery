@@ -19,8 +19,6 @@ import 'location_permission_disclosure.dart';
 const Color _expressBlue = Color(0xFF0B57D0);
 const Color _expressDarkSurface = Color(0xFF141414);
 const Color _expressDarkBorder = Color(0xFF343434);
-const Color _expressMutedDark = Color(0xFFAAB0BA);
-const Color _expressMutedLight = PassengerPalette.gray;
 
 
 // Tope de espera para la dirección del pin: el botón nunca queda bloqueado más tiempo.
@@ -792,7 +790,7 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
     final surface = darkMap ? const Color(0xFF141414) : Colors.white;
     final textColor = darkMap ? Colors.white : PassengerPalette.ink;
     final mutedColor =
-        darkMap ? const Color(0xFFAAB0BA) : PassengerPalette.gray;
+        darkMap ? const Color(0xFFAAB0BA) : PassengerPalette.inkSoft;
     final borderColor =
         darkMap ? const Color(0xFF3B3B3B) : PassengerPalette.line;
     final destinationMode = _destinationMode;
