@@ -560,28 +560,25 @@ class _MarketplaceCheckoutPageState extends State<MarketplaceCheckoutPage> {
                       ],
                     ),
                     const SizedBox(height: 16),
+                    if (q['priority_enabled'] == true)
                     SwitchListTile.adaptive(
                       contentPadding: EdgeInsets.zero,
                       value: priority,
-                      onChanged: q['priority_enabled'] == true
-                          ? (value) {
-                              setState(() => priority = value);
-                              unawaited(_refreshQuote());
-                            }
-                          : null,
+                      onChanged: (value) {
+                        setState(() => priority = value);
+                        unawaited(_refreshQuote());
+                      },
                       title: const Text(
                         'Envío Plus · prioridad',
                         style: TextStyle(fontWeight: FontWeight.w900),
                       ),
                       subtitle: Text(
-                        q['priority_enabled'] == true
-                            ? marketNumber(
+                        marketNumber(
                                       q['plus_priority_deliveries_remaining'],
                                     ) >
                                     0
                                 ? 'Express Plus incluye prioridad sin recargo. Al confirmar se consumirá 1 de tus envíos prioritarios incluidos.'
                                 : 'Tu pedido entra con prioridad en el despacho para intentar llegar antes.'
-                            : 'No disponible en esta zona.',
                       ),
                       secondary: const Icon(
                         Icons.bolt_rounded,

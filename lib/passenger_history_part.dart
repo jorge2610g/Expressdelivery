@@ -154,9 +154,14 @@ DateTime _hDate(Object? raw) =>
 class _PassengerHistoryData {
   final ExpressService service;
   final Set<String> services;
-  _PassengerHistoryData(this.service, this.services);
+
+  /// Lo que está en curso se ve hasta terminar, aunque su servicio ya no esté
+  /// activo en la zona.
+  final Set<String> pendingServices;
+  _PassengerHistoryData(this.service, this.services, this.pendingServices);
 
   bool _wants(String svc) => services.contains(svc);
+  bool _wantsPending(String svc) => pendingServices.contains(svc);
 
   // ---- Viajes completados o cancelados (y envíos hechos por la vía de viajes).
   Future<PassengerHistoryPage> _trips(DateTime? before) async {
@@ -374,20 +379,20 @@ class _PassengerHistoryData {
     final now = DateTime.now();
     final rows = <PassengerHistoryRow>[];
     final results = await Future.wait<Object?>([
-      if (_wants('ride') || _wants('delivery'))
+      if (_wantsPending('ride') || _wantsPending('delivery'))
         service.myTrips(from: now.subtract(const Duration(days: 3)), limit: 40)
       else
         Future<Object?>.value(null),
-      if (_wants('ride') || _wants('delivery'))
+      if (_wantsPending('ride') || _wantsPending('delivery'))
         service.myRideRequests(limit: 100)
       else
         Future<Object?>.value(null),
-      if (_wants('delivery'))
+      if (_wantsPending('delivery'))
         service.myDeliveries(
             from: now.subtract(const Duration(days: 14)), limit: 40)
       else
         Future<Object?>.value(null),
-      if (_wants('restaurants') || _wants('markets'))
+      if (_wantsPending('restaurants') || _wantsPending('markets'))
         _loadOrders()
       else
         Future<Object?>.value(null),
@@ -403,7 +408,7 @@ class _PassengerHistoryData {
       final route =
           rr is Map ? Map<String, dynamic>.from(rr) : <String, dynamic>{};
       final svc = route['service_mode'] == 'parcel' ? 'delivery' : 'ride';
-      if (!_wants(svc)) continue;
+      if (!_wantsPending(svc)) continue;
       final scheduled = route['scheduled_for'];
       rows.add(PassengerHistoryRow(
         service: svc,
@@ -426,7 +431,7 @@ class _PassengerHistoryData {
       if (st == 'cancelled' || st == 'completed' || st == 'expired') continue;
       if (linked.contains(ride['id']?.toString())) continue;
       final svc = ride['service_mode'] == 'parcel' ? 'delivery' : 'ride';
-      if (!_wants(svc)) continue;
+      if (!_wantsPending(svc)) continue;
       rows.add(PassengerHistoryRow(
         service: svc,
         pending: true,
@@ -454,7 +459,7 @@ class _PassengerHistoryData {
     final orders = results[3] as List<Map<String, dynamic>>?;
     for (final o in orders ?? const <Map<String, dynamic>>[]) {
       if (_orderFinal.contains(o['status']?.toString())) continue;
-      if (!_wants(orderService(o))) continue;
+      if (!_wantsPending(orderService(o))) continue;
       rows.add(PassengerHistoryRow(
         service: orderService(o),
         pending: true,
@@ -484,7 +489,7 @@ class _PassengerHistoryData {
 class _PassengerHistoryView extends StatefulWidget {
   final ExpressService service;
   final String initialFilter;
-  final Set<String>? activeServices;
+  final Set<String> activeServices;
   final void Function(Map<String, dynamic> route, bool reverse)?
       onStartTripFromHistory;
 
@@ -515,12 +520,20 @@ class _PassengerHistoryViewState extends State<_PassengerHistoryView> {
 
   static const _allKeys = ['ride', 'delivery', 'restaurants', 'markets'];
 
-  Set<String> get _active => widget.activeServices ?? _allKeys.toSet();
+  Set<String> get _active => widget.activeServices;
 
   @override
   void initState() {
     super.initState();
     _scroll.addListener(_onScroll);
+    _start();
+  }
+
+  @override
+  void didUpdateWidget(_PassengerHistoryView old) {
+    super.didUpdateWidget(old);
+    if (setEquals(old.activeServices, widget.activeServices)) return;
+    if (!_active.contains(_svc)) _svc = 'all';
     _start();
   }
 
@@ -544,7 +557,11 @@ class _PassengerHistoryViewState extends State<_PassengerHistoryView> {
       _past.clear();
     });
     final wanted = _svc == 'all' ? _active : {_svc}.intersection(_active);
-    _data = _PassengerHistoryData(widget.service, wanted);
+    _data = _PassengerHistoryData(
+      widget.service,
+      wanted,
+      _svc == 'all' ? _allKeys.toSet() : wanted,
+    );
     final merger = PassengerHistoryMerger(_data.sourcesFor());
     _merger = merger;
     try {
@@ -684,7 +701,8 @@ class _PassengerHistoryViewState extends State<_PassengerHistoryView> {
           ),
         ),
         actions: [
-          IconButton(
+          if (_active.length > 1)
+            IconButton(
             tooltip: 'Elegir servicio',
             onPressed: _chooseService,
             style: IconButton.styleFrom(

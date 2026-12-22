@@ -538,15 +538,10 @@ class _WithdrawalSheetState extends State<_WithdrawalSheet> {
               segments: const [
                 ButtonSegment(value: 'bank', label: Text('Cuenta')),
                 ButtonSegment(value: 'qr', label: Text('QR')),
-                // Se deja visible pero apagado: el servidor también lo rechaza.
-                ButtonSegment(value: 'cash', label: Text('Efectivo'), enabled: false),
               ],
               selected: {_method},
               onSelectionChanged: (v) => setState(() => _method = v.first),
             ),
-            const SizedBox(height: 4),
-            const Text('Efectivo: no disponible por ahora.',
-                style: TextStyle(fontSize: 11, color: Color(0xFF5D6B86))),
             const SizedBox(height: 12),
             if (_method == 'qr') _qrForm() else _bankForm(),
             const SizedBox(height: 12),

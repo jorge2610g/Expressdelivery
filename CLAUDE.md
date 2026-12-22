@@ -9,6 +9,8 @@ Punto de partida: `docs/START_HERE.md`. Estado publicado, trabajo en curso y pen
 3. **Unir y publicar sin volver a preguntar (2026-12-03).** Cuando el propietario pide un cambio: terminarlo, abrir PR, esperar CI verde, unir y publicar, comprobar `version.json` e informar. Solo cambios pedidos en esa conversación y solo web (Expressdelivery y Adminexpress). Nunca saltar una prueba. Sin «genera APK» literal no se genera APK; sin orden explícita no se promueve a Producción/Play, no se marca actualización crítica ni se envían avisos. Los cambios de base de datos son migraciones nuevas.
 4. **Preview y Producción aislados por cuenta.** Una sola web y una sola app (`com.express.usuario1`); el entorno lo decide la cuenta, no la URL ni el build.
 5. **Hablar siempre en español (2026-12-18).** Toda respuesta, mensaje, informe o pregunta al propietario va en español, nunca en inglés. Vale también para los agentes (`programador`, `explorador`) y para textos de PR y commits.
+6. **Lo que no está activo no se muestra (2026-12-22).** Un servicio o función sin activar en la ciudad y el entorno de la cuenta no aparece en ninguna pantalla del pasajero ni del conductor: ni en filtros, historial, permisos, cupones o textos, y nunca como «No disponible», «Muy pronto» o «Próximamente». Aparece solo cuando se activa. Excepciones: lo que está en curso se ve hasta terminar y el dinero ya ganado o cobrado no se oculta.
+7. **Verificación del conductor automática (2026-12-22).** Didit lee los documentos y Luxand compara la cara con el carnet; si todo coincide se aprueba solo. Al administrador solo llega lo sospechoso.
 
 ## Maquetas (2026-12-21)
 

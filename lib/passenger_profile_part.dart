@@ -26,6 +26,7 @@ class _PassengerProfileBody extends StatelessWidget {
   final VoidCallback onSavedAddresses;
   final VoidCallback onSafety;
   final VoidCallback onExit;
+  final Set<String> activeServices;
   final VoidCallback? onAvisos;
   final VoidCallback? onRatings;
   final VoidCallback? onSupport;
@@ -51,6 +52,7 @@ class _PassengerProfileBody extends StatelessWidget {
     required this.onSavedAddresses,
     required this.onSafety,
     required this.onExit,
+    required this.activeServices,
     required this.onAvisos,
     required this.onRatings,
     required this.onSupport,
@@ -203,6 +205,7 @@ class _PassengerProfileBody extends StatelessWidget {
                     builder: (historyContext) => ExpressHistoryPage(
                       service: service,
                       driver: false,
+                      activeServices: activeServices,
                       onStartTripFromHistory: onStartTripFromHistory == null
                           ? null
                           : (route, reverse) {

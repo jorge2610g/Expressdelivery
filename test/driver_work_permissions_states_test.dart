@@ -15,18 +15,15 @@ void main() {
         DriverServiceState.notRequested);
   });
 
-  test('un servicio no habilitado sin solicitud previa es No disponible', () {
-    expect(driverServiceStateOf({'status': 'not_requested', 'enabled': false}),
-        DriverServiceState.unavailable);
-    expect(driverServiceStateOf({'status': 'rejected', 'enabled': false}),
-        DriverServiceState.unavailable);
-  });
-
-  test('permisos ya aprobados o pendientes no se ocultan', () {
-    expect(driverServiceStateOf({'status': 'approved', 'enabled': false}),
-        DriverServiceState.approved);
-    expect(driverServiceStateOf({'status': 'pending', 'enabled': false}),
-        DriverServiceState.pending);
+  test('solo se listan los servicios activos en la ciudad', () {
+    final rows = driverVisibleServices([
+      {'service_key': 'ride', 'status': 'approved', 'enabled': true},
+      {'service_key': 'parcel', 'status': 'approved', 'enabled': false},
+      {'service_key': 'market', 'status': 'not_requested', 'enabled': false},
+      {'service_key': 'otro', 'enabled': true},
+    ]);
+    expect(rows.map((r) => r['service_key']), ['ride']);
+    expect(driverVisibleServices([{'service_key': 'parcel'}]), hasLength(1));
   });
 
   test('respuesta antigua sin campo enabled se trata como habilitada', () {
@@ -44,6 +41,6 @@ void main() {
     expect(page, isNot(contains('Avísame')));
     expect(page, isNot(contains('Vehículo')));
     expect(page, contains('Volver a solicitar'));
-    expect(page, contains('No disponible en'));
+    expect(page, isNot(contains('No disponible')));
   });
 }

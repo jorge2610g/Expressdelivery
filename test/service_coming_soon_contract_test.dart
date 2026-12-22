@@ -2,25 +2,33 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+/// Regla del propietario (2026-12-22): lo que no está activo en la ciudad no se
+/// nombra en ninguna pantalla hasta que se active.
 void main() {
-  test('la app lee la lista coming_soon de la zona y no la deja pedir', () {
-    final home = File('lib/video_style_home.dart').readAsStringSync();
-    expect(home, contains("context['coming_soon']"));
-    expect(home, contains("'coming_soon': true"));
-    // Un servicio «Muy pronto» no cuenta como disponible al pedir el viaje.
-    expect(home, contains("service['coming_soon'] != true"));
-    // En el carrusel avisa y no se puede elegir.
+  test('la app nunca anuncia un servicio que no está activo', () {
+    for (final path in [
+      'lib/video_style_home.dart',
+      'lib/passenger_route_card.dart',
+      'lib/connected_experience.dart',
+      'lib/driver_work_permissions_page.dart',
+      'lib/driver_championship_page.dart',
+      'lib/driver_withdrawal_card.dart',
+      'lib/express_account_pages.dart',
+    ]) {
+      final code = File(path)
+          .readAsLinesSync()
+          .where((l) => !l.trimLeft().startsWith('//'))
+          .join('\n');
+      for (final hint in ['Muy pronto', 'muy pronto', 'róximamente']) {
+        expect(code, isNot(contains(hint)), reason: '$path: $hint');
+      }
+    }
     final card = File('lib/passenger_route_card.dart').readAsStringSync();
-    expect(card, contains('llega muy pronto'));
-    // Ya no depende de los interruptores sueltos auto/motocar.
-    expect(home, isNot(contains("p.settings['auto_coming_soon_enabled']")));
-    expect(home, isNot(contains("p.settings['motocar_coming_soon_enabled']")));
+    expect(card, contains("service['coming_soon'] != true"));
   });
 
-  test('las tarjetas de inicio marcadas salen apagadas con Muy pronto', () {
-    final landing = File('lib/connected_experience.dart').readAsStringSync();
-    expect(landing, contains("module['coming_soon'] == true"));
-    expect(landing, contains("'Muy pronto'"));
-    expect(landing, contains('AbsorbPointer'));
+  test('un servicio en pausa no cuenta como disponible al pedir', () {
+    final home = File('lib/video_style_home.dart').readAsStringSync();
+    expect(home, contains("service['coming_soon'] != true"));
   });
 }

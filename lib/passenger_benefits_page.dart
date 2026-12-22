@@ -274,7 +274,10 @@ class _PassengerBenefitsPageState extends State<PassengerBenefitsPage> {
         if (_coupons.any((c) => c.code.toUpperCase() == code)) {
           error = 'Este cupón ya está en tu cuenta.';
         } else {
-          final food = await widget.source.saveFood(code);
+          // Sin restaurantes activos en la zona no se nombra ni guarda comida.
+          final food = widget.onUseFood == null
+              ? const <String, dynamic>{}
+              : await widget.source.saveFood(code);
           if (food['ok'] == true) {
             done = 'Cupón de comida guardado en tu cuenta.';
           } else {

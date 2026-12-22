@@ -45,7 +45,7 @@ JS = r'''
       { id: 'food', big: money(2000), small: 'de descuento', name: 'Regalo para comer', where: 'Restaurantes', what: money(2000) + ' en tu pedido', end: 'Vence mañana', soon: true, until: '23 de diciembre de 2026', code: 'SABOR2000', food: true }];
     const BFG = { id: 'gift', big: 'GRATIS', small: 'hasta ' + money(3000), name: 'Viaje de regalo', where: 'Viajes con precio fijo', what: 'Viaje gratis, hasta ' + money(3000), end: 'Vence en 16 días', until: '7 de enero de 2027', code: 'EXP-7K2M-9QXA', go: 'free' };
     const bfGo = (c) => { if (c.food) { set({ bfId: '' }); return v.go_restaurants(); } set({ screen: 'map', bfId: '', plan: false, sched: false, service: 'ride', back: null, dest: '', query: '', pinMoved: false, mx: 0, my: 0, offerOnly: false, mode: 'fixed', coupon: c.go, ...oToast('Cupón listo. Elige tu destino.') }); };
-    const bfL = (bfS === 2 ? [] : BF0).concat(st.bfNew ? [BFG] : []).map((c) => ({ ...c, open: () => set({ bfId: c.id }), use: () => bfGo(c), cta: c.food ? 'Ver restaurantes' : 'Usar en un viaje',
+    const bfL = (bfS === 2 ? [] : BF0.filter((c) => !c.food || mkR)).concat(st.bfNew ? [BFG] : []).map((c) => ({ ...c, open: () => set({ bfId: c.id }), use: () => bfGo(c), cta: c.food ? 'Ver restaurantes' : 'Usar en un viaje',
       bigSt: 'line-height: 1.1; font-weight: 900; font-size: ' + (c.big.length > 5 ? 19 : 27) + 'px', endSt: 'font-size: 12.5px; font-weight: 700; color: ' + (c.soon ? '#B26A00' : '#4B5563') }));
     Object.assign(v, {
       bfIs: bfOn, bfOpen: () => spGo('benefits'), bfSim: () => set({ bfSim: (bfS + 1) % 4, bfNew: false, bfEr: '' }), bfSimL: ['Simular: normal ›', 'Simular: gratis listo ›', 'Simular: vacío ›', 'Simular: error ›'][bfS],

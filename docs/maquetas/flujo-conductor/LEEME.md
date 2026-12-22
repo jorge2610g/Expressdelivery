@@ -88,6 +88,12 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 
 La barra inferior ya navega entre las cinco pantallas y se oculta al bajar, como en el pasajero. «Ver detalle diario y semanal» del Inicio abre Ganancias en «Semana».
 
+**Regla general (propietario, 2026-12-22): lo que no está activo en la ciudad no se nombra.** Con solo viajes activos no hay «Servicio» en el filtro, ni «Por servicio» en Ganancias, ni otros servicios en «Mis servicios autorizados»; nunca se escribe «No disponible» o «Próximamente». Se ve en 5k, 5l, 6f y 9i. Los demás pasos muestran una ciudad con todo activo. **Ya está en la app** (con el diseño de hoy).
+
+**Verificación automática (propietario, 2026-12-22):** Didit lee carnet y licencia (auténtico, vigente, datos propios) y Luxand compara la cara con la del carnet. Si todo coincide se aprueba solo; si no se lee, se pide otra foto; al administrador solo llega lo sospechoso (algo que no coincide, documento repetido o tres fotos que no coinciden).
+- **Hoy en la app:** así funciona al registrarse (`driver-auto-approval-run`; parecido mínimo 0,85). Pero `update_my_driver_profile_photo_for_review` deja al conductor pendiente y fuera de línea al cambiar la foto.
+- **Falta para pasarlo a la app:** que cambiar foto, carnet o licencia use esa verificación sin sacarlo de línea mientras lo vigente siga siendo válido; y comparar el nombre nuevo con el del carnet. Máximo de hoy: 3 verificaciones de cara por conductor al día.
+
 **5. Historial**
 - Mismo patrón aprobado para el pasajero: un solo botón de filtro (servicio, estado y período), agrupado por fecha, 10 a la vez. En la app los siguientes cargan solos al bajar; «Ver 10 más» es para probarlo en la maqueta.
 - **NUEVO:** entran restaurante y supermercado. Hoy `_DriverHistoryPage` los descarta (`marketplace_order_id != null`). Hoy carga hasta 250 de una vez.
@@ -107,14 +113,18 @@ La barra inferior ya navega entre las cinco pantallas y se oculta al bajar, como
 **8. Perfil**
 - Las mismas opciones, agrupadas en Trabajo, Dinero, Cuenta y Soporte y seguridad. No se quita ninguna. «Métodos de pago» pasa a «Métodos de cobro», y las filas muestran su estado.
 - «Mi QR de pago» solo existe en Bolivia (allí «Suscripción» se llama «Plan»); el campeonato, solo si está activo. Los criterios y textos del nivel llegan del servidor.
-- El vehículo se aprueba solo; se revisan carné, foto de perfil y licencia si está activa.
+- El vehículo se aprueba solo; carné, foto de perfil y licencia (si está activa) se verifican automáticamente.
 - Cambiar el número abre el código de WhatsApp. El límite de pedidos y los errores del código usan los textos de hoy.
 
+- **Editar perfil:** un solo campo de teléfono con el país pegado (bandera, +56 o +591). Viene puesto según el número guardado o el país de la cuenta, y se puede cambiar. La app ya lo hace así (`lib/edit_profile_dialog.dart`).
+- **Cambiar foto:** solo con la cámara, sin galería; se compara con el carnet y, si coincide, cambia al momento. Si no, conserva la actual y puede reintentar (3 intentos).
+
 **9. Trabajo**
-- Mismas pantallas y reglas de hoy: documento por vencer, vencido, en revisión y rechazado; servicio rechazado o no disponible en la ciudad; aceptar las reglas del campeonato; regalo de bienvenida, sin suscripción y confirmación al pagar con la billetera.
+- Mismas pantallas y reglas de hoy: documento por vencer, vencido, verificándose, en revisión manual y rechazado; servicio rechazado; aceptar las reglas del campeonato; regalo de bienvenida, sin suscripción y confirmación al pagar con la billetera.
 
 **10. Menú**
 - «Beneficios Express» no se dibuja como pantalla general: Retos y Referidos se abren directo desde el menú, como hoy.
+- **Retos:** en «Disponibles» se toca un reto y sube una ventana con descripción, meta, período, fechas, premio y «Inscribirme». Luego pasa a «Mis retos» con su barra, que empieza en 0: la app cuenta los viajes desde la inscripción (`enrolled_at`), dentro del período. Al llegar a la meta pasa a «Historial». Si ya está en un reto exclusivo, la ventana explica por qué no puede entrar a otro. Son las funciones de hoy; lo nuevo es la ventana.
 - El premio, la meta y los textos de cada reto o programa de referidos vienen del panel; los de la maqueta son ejemplos.
 - «Ventana flotante» abre la pantalla 4j.
 

@@ -372,12 +372,12 @@ class _DriverChampionshipPageState extends State<DriverChampionshipPage> {
             const SizedBox(height:100),
             Icon(Icons.emoji_events_outlined,color:gold,size:64),
             const SizedBox(height:17),
-            Text('Próximamente: Campeonato Express',
+            Text('No hay un campeonato activo',
               textAlign:TextAlign.center,style:TextStyle(
                 color:ink,fontSize:19,fontWeight:FontWeight.w900)),
             const SizedBox(height:10),
             Text(d['message']?.toString()??
-              'Aún no hay un campeonato activo en tu ciudad.',
+              'Vuelve a tu perfil para seguir trabajando.',
               textAlign:TextAlign.center,
               style:TextStyle(color:muted,fontSize:14))
           ]));

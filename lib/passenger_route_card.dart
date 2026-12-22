@@ -637,16 +637,13 @@ class _RouteCardState extends State<_RouteCard>
       return key.isNotEmpty &&
           key != 'parcel' &&
           key != 'delivery' &&
+          service['coming_soon'] != true &&
           (key == p.category || service['passenger_visible'] != false);
     }).toList();
     if (!listed.any((s) => s['service_key']?.toString() == p.category)) {
       listed.insert(0, p.selectedService);
     }
-    // Los «Muy pronto» van al final.
-    return [
-      ...listed.where((s) => s['coming_soon'] != true),
-      ...listed.where((s) => s['coming_soon'] == true),
-    ];
+    return listed;
   }
 
   Widget _handle(BuildContext context) => GestureDetector(
@@ -739,7 +736,6 @@ class _RouteCardState extends State<_RouteCard>
   ) {
     final key = service['service_key']?.toString() ?? '';
     final on = parcel ? key == (p.parcelKind ?? 'moto') : key == p.category;
-    final soon = service['coming_soon'] == true;
     final name = passengerServiceName(service);
     final color = on
         ? PassengerPalette.accent(context)
@@ -763,14 +759,7 @@ class _RouteCardState extends State<_RouteCard>
           borderRadius: BorderRadius.circular(14),
           onTap: on || service['enabled'] == false
               ? null
-              : soon
-                  ? () => ScaffoldMessenger.of(context)
-                    ..hideCurrentSnackBar()
-                    ..showSnackBar(SnackBar(
-                      content: Text('$name llega muy pronto.'),
-                      duration: const Duration(seconds: 2),
-                    ))
-                  : parcel
+              : parcel
                       ? () => p.onParcelKind(key)
                       : () {
                           final choice = p.priceChoice;
@@ -806,16 +795,6 @@ class _RouteCardState extends State<_RouteCard>
                       color: color,
                     ),
                   ),
-                  if (soon)
-                    Text(
-                      'Muy pronto',
-                      style: TextStyle(
-                        fontSize: 9.5,
-                        height: 1.1,
-                        fontWeight: FontWeight.w700,
-                        color: color,
-                      ),
-                    ),
                 ],
               ),
             ),

@@ -3352,6 +3352,24 @@ class ExpressService {
         .toList();
   }
 
+  /// Servicios activos en la ciudad del conductor (`ride`, `parcel`, `market`);
+  /// null si no se pudo consultar.
+  Future<Set<String>?> driverActiveServices() async {
+    try {
+      final value = await supabase.rpc(
+        'my_driver_work_permissions',
+        params: {'p_channel': runtimeChannel},
+      );
+      if (value is! List) return null;
+      return {
+        for (final row in value.whereType<Map>())
+          if (row['enabled'] != false) row['service_key'].toString(),
+      };
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Viajes, envíos y pedidos activos del pasajero («En curso» del inicio).
   Future<List<Map<String, dynamic>>> activeServices() async {
     final value = await supabase.rpc(

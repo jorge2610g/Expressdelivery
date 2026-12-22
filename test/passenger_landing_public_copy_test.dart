@@ -10,8 +10,9 @@ void main() {
     expect(source, contains('onQuickDestination: showNotice'));
     expect(source, contains('Puedes seguir usando la app. La cobertura se revisa'));
     expect(source, contains("'module_key': 'ride'"));
-    expect(source, contains("'module_key': 'delivery'"));
-    expect(source, contains("'module_key': 'market'"));
+    // Sin cobertura no se anuncian servicios que no están activos.
+    expect(source, isNot(contains("'module_key': 'delivery'")));
+    expect(source, isNot(contains("'module_key': 'market'")));
     expect(source, contains('Aún no hay cobertura en esta zona'));
     expect(source, isNot(contains('return _PassengerUnavailableArea(')));
   });
