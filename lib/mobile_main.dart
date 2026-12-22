@@ -219,6 +219,8 @@ class _ExpressMobileAppState extends State<ExpressMobileApp> with WidgetsBinding
     if (supabase.auth.currentSession != null) {
       // El token de este dispositivo deja de tener barra antes de cerrar la sesión.
       await clearDriverPushOverlayStateWith();
+      // Y deja de recibir avisos hasta que se entre con una cuenta.
+      await stopPushBeforeSignOut();
       await supabase.auth.signOut();
     }
   }

@@ -224,7 +224,7 @@ class _ExpressWebAppState extends State<ExpressWebApp> {
     if (widget.startupError != null) return;
     final session = supabase.auth.currentSession;
     if (session != null) {
-      await disablePushNotifications(session.accessToken);
+      await stopPushBeforeSignOut();
       await supabase.auth.signOut();
     }
     ExpressRuntimeChannel.resetForSignedOutUser();
@@ -312,6 +312,7 @@ class _ExpressWebAppState extends State<ExpressWebApp> {
       builder: (context, child) {
         return WhatsAppVerificationGate(
           onSignOut: () async {
+            await stopPushBeforeSignOut();
             await supabase.auth.signOut();
           },
           child: Stack(

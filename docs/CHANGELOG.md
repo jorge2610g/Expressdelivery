@@ -1,4 +1,6 @@
 # Registro de cambios de Express
+- (PR #NNC) **Cerrar sesión corta los avisos push** en ese teléfono o navegador, para pasajero, conductor y local, hasta volver a entrar. Lo controla el servidor, así que sirve en las versiones instaladas.
+- (PR #NNC) **Un pedido de restaurante o súper se califica una sola vez**: el botón desaparece al calificar y ya no sale repetido abajo.
 - (PR #NNC) **Las tarjetas del conductor crecen con su información, sin scroll interno.** Viaje, envío, restaurante y supermercado, en la solicitud y en cada paso. Cada dato sale una sola vez, hay un solo aviso de dinero y el mapa se vuelve a encuadrar al cambiar el alto.
 - (PR #1100) **El plan del conductor se puede pagar con billetera también en Prueba.** El cobro sale siempre de la billetera del entorno de la cuenta; antes el servidor usaba solo la de Producción y la app ocultaba el pago en Prueba. Producción no cambia. Migración `20261223110000`, aplicada.
 - (PR #1099) **Pedir un viaje con tu precio vuelve a funcionar cuando el pago preferido es la billetera.** Al confirmar la recogida, la app volvía sola a Billetera y a precio fijo, y el servidor lo rechazaba por saldo. Pasaba también con cupón. Si de verdad falta saldo, ahora lo dice. Sin cambios de servidor.

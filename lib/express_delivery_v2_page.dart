@@ -2012,8 +2012,17 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
     }
   }
 
-  Future<void> _review(Map<String, dynamic> order) =>
-      showMarketOrderReviewDialog(context, widget.service, order);
+  Future<void> _review(Map<String, dynamic> order) async {
+    await _showOrderReviewDialog(
+      context,
+      widget.service,
+      order,
+      _dRows(order['items']),
+      _snack,
+    );
+    // Vuelve a leer los pedidos: el que ya se calificó pierde el botón.
+    if (mounted) setState(() => revision++);
+  }
 
   void _snack(Object value) {
     if (!mounted) return;
@@ -2189,7 +2198,7 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
                             label: Text('Código de entrega'),
                           ),
                         ],
-                        if (status == 'delivered') ...[
+                        if (marketOrderCanBeRated(order)) ...[
                           const SizedBox(height: 10),
                           OutlinedButton.icon(
                             onPressed: () => _review(order),
@@ -6230,26 +6239,32 @@ class _DeliveryOrderTrackingPageState
             if (done) {
               final sheetChildren = <Widget>[
                 _trackingActiveCard(order, merchant, driver, status),
-                // «Calificar pedido» vive en el pedido entregado.
-                if (status == 'delivered') ...[
+                // «Calificar pedido» vive en el pedido entregado, hasta calificarlo.
+                if (marketOrderCanBeRated(order, reviewed: data['reviewed'])) ...[
                   const SizedBox(height: 10),
                   FilledButton.icon(
-                    onPressed: () => _showOrderReviewDialog(
-                      context,
-                      widget.service,
-                      order,
-                      items,
-                      (value) {
-                        if (!mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              value is String ? value : friendlyAppError(value),
+                    onPressed: () async {
+                      await _showOrderReviewDialog(
+                        context,
+                        widget.service,
+                        order,
+                        items,
+                        (value) {
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                value is String
+                                    ? value
+                                    : friendlyAppError(value),
+                              ),
                             ),
-                          ),
-                        );
-                      },
-                    ),
+                          );
+                        },
+                      );
+                      // Al calificar, el botón desaparece.
+                      _reload();
+                    },
                     style: FilledButton.styleFrom(
                       backgroundColor: PassengerPalette.blue,
                       minimumSize: const Size.fromHeight(52),
@@ -9779,37 +9794,16 @@ String _deliveryPaymentStatusLabel(String status) => switch (status) {
   _ => status.replaceAll('_', ' '),
 };
 
-/// Diálogo «Califica tu pedido» (comercio o producto). Lo usan «Mis pedidos» y
-/// el detalle de un pedido abierto desde el Historial.
-Future<void> showMarketOrderReviewDialog(
-  BuildContext context,
-  ExpressService service,
-  Map<String, dynamic> order,
-) async {
-  void snack(Object value) {
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(value is String ? value : friendlyAppError(value)),
-      ),
-    );
-  }
-
-  return _showOrderReviewDialog(
-    context,
-    service,
-    order,
-    _dRows(order['items']),
-    snack,
-  );
-}
+/// Un pedido entregado se califica una sola vez.
+bool marketOrderCanBeRated(Map<String, dynamic> order, {Object? reviewed}) =>
+    order['status']?.toString() == 'delivered' &&
+    (reviewed ?? order['reviewed']) != true;
 
 /// Etiqueta del estado de un pedido de comida o súper (para el Historial).
 String marketOrderStatusLabel(String status) => _orderStatusLabel(status);
 
 /// Detalle de un pedido de comida o súper abierto desde el Historial: el mismo
-/// seguimiento de siempre (con «Código de entrega») y, si ya se entregó, el
-/// botón «Calificar pedido» que antes estaba en «Mis pedidos».
+/// seguimiento de siempre, con «Código de entrega» y «Calificar pedido».
 class MarketOrderDetailPage extends StatelessWidget {
   final ExpressService service;
   final Map<String, dynamic> order;
@@ -9821,35 +9815,8 @@ class MarketOrderDetailPage extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final delivered = order['status']?.toString() == 'delivered';
-    return Material(
-      child: Column(
-        children: [
-          Expanded(
-            child: _DeliveryOrderTrackingPage(
-              service: service,
-              orderId: order['id'].toString(),
-            ),
-          ),
-          if (delivered)
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: OutlinedButton.icon(
-                  onPressed: () =>
-                      showMarketOrderReviewDialog(context, service, order),
-                  icon: const Icon(Icons.star_outline_rounded),
-                  label: const Text('Calificar pedido'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _DeliveryOrderTrackingPage(
+        service: service,
+        orderId: order['id'].toString(),
+      );
 }

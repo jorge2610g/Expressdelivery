@@ -32,3 +32,8 @@ Se anotan mientras prueba y se corrigen todas juntas cuando lo pida. Cada arregl
    - «Pedido confirmado» y «se está preparando» de una cuenta de Prueba quedan marcados como Producción: `notification_runtime_channel` no mira `marketplace_order_id`.
    - Promociones programadas en el panel: 10 al día por persona en Producción.
    - Propuesto, sin confirmar: un aviso por cambio importante.
+
+5. **El pedido se podía calificar varias veces** (2026-12-22, foto 65902). *Corregido (PR #NNC).* El botón desaparece al calificar y el servidor no acepta una segunda vez. Se quitó el botón repetido fijo de abajo. Una calificación por pedido: del comercio o de un producto.
+
+6. **Tras cerrar sesión seguían llegando avisos** (2026-12-22, pasajero y conductor). *Corregido (PR #NNC).* La app instalada no daba de baja el teléfono. El servidor ya no envía a un aparato cuya sesión se cerró (`push_close_signed_out_devices_v1`); vale para las versiones instaladas.
+   - Límite: los aparatos registrados antes de este cambio quedan cubiertos cuando se abra la app una vez.

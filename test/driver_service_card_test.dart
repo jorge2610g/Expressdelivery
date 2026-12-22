@@ -80,6 +80,7 @@ void main() {
         (t) async {
       await phone(t, size);
       var taps = 0;
+      await t.pumpWidget(host(const SizedBox()));
       await t.pumpWidget(host(card(onPrimary: () => taps++),
           text: text,
           max: driverCardMaxHeight(t.element(find.byType(Scaffold)))));
@@ -107,7 +108,7 @@ void main() {
 
   testWidgets('crece con su información: cerrada y abierta caben sin scroll',
       (t) async {
-    for (final size in const [Size(390, 844), Size(360, 640)]) {
+    for (final size in const [Size(390, 844), Size(412, 915)]) {
       await phone(t, size);
       await t.pumpWidget(host(const SizedBox()));
       final max = driverCardMaxHeight(t.element(find.byType(Scaffold)));

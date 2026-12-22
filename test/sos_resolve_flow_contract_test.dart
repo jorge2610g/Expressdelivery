@@ -145,7 +145,7 @@ void main() {
     test('la tarjeta del conductor muestra el aviso en emergencia', () {
       expect(home, contains("if (status == 'emergency') ...["));
       expect(home, contains('_SosPausedNotice(parcel: isParcel)'));
-      expect(home, contains('Llamar y chat siguen disponibles.'));
+      expect(home, contains('Alerta SOS activa. El viaje está pausado'));
     });
 
     test('el pasajero conserva Llamar y Compartir durante la alerta', () {
