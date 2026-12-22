@@ -1,4 +1,6 @@
-# Estado actual de Express — 2026-12-20
+# Estado actual de Express — 2026-12-22
+
+> **2026-12-22: la app del pasajero usa el diseño de la maqueta** (`docs/maquetas/flujo-pasajero/`). En la web desde la unión de este PR; Android sigue en la 205 hasta el próximo APK. Las pantallas del conductor no cambian. Probado con pruebas automáticas y capturas, **no en un teléfono real**. Pendiente del pasajero: foto con verificación facial, puntos fijos de recogida por cuadra e ícono navideño.
 
 > **2026-12-21: la verificación con Socure se quitó de la app** (página y entrada «Verificar identidad» del perfil). La parte del servidor (Edge Functions y migración aplicada) sigue igual.
 

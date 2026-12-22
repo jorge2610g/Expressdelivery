@@ -209,6 +209,13 @@ void main() {
       ]) {
         await show(t, piece, width: 320, scale: 1.3, dark: dark);
         expect(t.takeException(), isNull);
+        final handle = find.text('Desliza hacia arriba para ver más');
+        if (handle.evaluate().isNotEmpty) {
+          await t.tap(handle);
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 400));
+          expect(t.takeException(), isNull);
+        }
         await t.pumpWidget(const SizedBox());
       }
       await close(t);

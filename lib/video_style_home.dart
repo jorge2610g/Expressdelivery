@@ -20674,12 +20674,14 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                             Icon(Icons.beach_access_rounded,
                                 size: 14, color: PassengerPalette.blue),
                             SizedBox(width: 4),
-                            Text(
+                            Flexible(
+                                child: Text(
                               'Moto Plus · con sombrilla',
                               style: TextStyle(
                                 color: PassengerPalette.blue,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
+                              ),
                               ),
                             ),
                           ],
@@ -21101,7 +21103,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                       child: FilledButton(
                         onPressed: onAccept,
                         style: FilledButton.styleFrom(
-                          backgroundColor: PassengerPalette.accent(context),
+                          backgroundColor: PassengerPalette.blue,
                           foregroundColor: Colors.white,
                           minimumSize: const Size(0, 50),
                           shape: RoundedRectangleBorder(
@@ -22986,14 +22988,14 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                               Icon(Icons.beach_access_rounded,
                                   size: 14, color: PassengerPalette.accent(context)),
                               SizedBox(width: 4),
-                              Text(
+                              Flexible(child: Text(
                                 'Moto Plus · con sombrilla',
                                 style: TextStyle(
                                   color: PassengerPalette.accent(context),
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
                                 ),
-                              ),
+                              )),
                             ],
                           ),
                         ),

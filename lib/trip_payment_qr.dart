@@ -219,6 +219,7 @@ class _TripPaymentQrScreenState extends State<TripPaymentQrScreen> {
               label: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
               style: FilledButton.styleFrom(
                 backgroundColor: _qrBlue,
+                foregroundColor: Colors.white,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16),
                 ),
@@ -271,7 +272,7 @@ class _TripPaymentQrScreenState extends State<TripPaymentQrScreen> {
                     onPressed: () => Navigator.of(context).pop(),
                     constraints:
                         const BoxConstraints(minWidth: 48, minHeight: 48),
-                    icon: const Icon(Icons.close_rounded, size: 28),
+                    icon: const Icon(Icons.close_rounded, size: 28, color: _qrInk),
                   ),
                   const SizedBox(width: 4),
                   const Text(
