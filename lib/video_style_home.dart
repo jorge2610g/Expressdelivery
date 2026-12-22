@@ -5740,6 +5740,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
     // Lo escribió el cliente: ya no cuenta como cupón automático.
     benefitCouponAuto = false;
+    // Un cupón solo para efectivo cambia el pago a efectivo al ponerlo.
+    if (!couponAppliesToPayment(payment) &&
+        offered.any((c) =>
+            c['cash_only'] == true &&
+            c['code']?.toString().toUpperCase() == result.toUpperCase())) {
+      setState(() => payment = 'cash');
+    }
     // Un cupón de regalo se carga primero en la cuenta; después se valida como cualquier cupón.
     try {
       final gift = await BenefitsService().claimGiftCoupon(result);
@@ -5902,6 +5909,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       MaterialPageRoute(
         builder: (_) => PickupConfirmationPage(
           initial: originalPickup,
+          parcel: serviceType == 'delivery',
           beforeConfirm: ensurePassengerVerified,
         ),
       ),
@@ -8013,6 +8021,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                       redesign: true,
                       child: _OffersCard(
                         redesign: true,
+                        zoneId: activeZone?['id']?.toString(),
                         key: ValueKey(
                           'passenger-map-offers-' +
                               offerRide['id'].toString() +
@@ -18272,7 +18281,7 @@ class _ParcelDetailsSecondPanel extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: dark ? const Color(0xFF121212) : Colors.white,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: const [BoxShadow(
           color: Color(0x26000000), blurRadius: 28,
           offset: Offset(0, -6))],
@@ -18326,22 +18335,18 @@ class _ParcelDetailsSecondPanel extends StatelessWidget {
                 border: Border(top: BorderSide(
                   color: PassengerPalette.border(context)))),
               child: SizedBox(
-                height: 54,
-                child: FilledButton.icon(
+                height: 52,
+                child: FilledButton(
+                  key: const ValueKey('parcel-details-continue'),
                   onPressed: creating || quoting || photosUploading ||
                           !fareReady ? null : onCreate,
-                  icon: creating
-                    ? const SizedBox.square(dimension: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.inventory_2_outlined),
-                  label: const Text('Solicitar envío'),
-                  style: FilledButton.styleFrom(
-                    backgroundColor: PassengerPalette.blue,
-                    foregroundColor: Colors.white,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(18)),
-                    textStyle: const TextStyle(fontSize: 16,
-                      fontWeight: FontWeight.w900))),
+                  style: _passengerMainButton(),
+                  child: creating
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2))
+                      : const Text('Continuar'),
+                ),
               ),
             ),
           ],
@@ -18668,7 +18673,6 @@ class _CouponSheetState extends State<_CouponSheet> {
     required String actionLabel,
     required VoidCallback onTap,
   }) {
-    final dark = _riderHomeDark(context);
     final green = PassengerPalette.green;
     final accent = applied ? green : PassengerPalette.blue;
     final label = info == null
@@ -18683,9 +18687,7 @@ class _CouponSheetState extends State<_CouponSheet> {
             ? (expiry.isEmpty ? couponCashOnlyNote : '$couponCashOnlyNote · $expiry')
             : expiry);
     return Material(
-      color: applied
-          ? green.withValues(alpha: .10)
-          : (dark ? const Color(0xFF1E1E1E) : PassengerPalette.gray),
+      color: PassengerPalette.surface(context),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         key: ValueKey('coupon-sheet-card-$code'),
@@ -18700,20 +18702,12 @@ class _CouponSheetState extends State<_CouponSheet> {
           ),
           child: Row(
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: .15),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(
-                  origin == 'REGALO'
-                      ? Icons.card_giftcard_rounded
-                      : Icons.local_offer_rounded,
-                  size: 18,
-                  color: accent,
-                ),
+              Icon(
+                origin == 'REGALO'
+                    ? Icons.card_giftcard_rounded
+                    : Icons.local_offer_rounded,
+                size: 22,
+                color: accent,
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -18766,12 +18760,24 @@ class _CouponSheetState extends State<_CouponSheet> {
                 ),
               ),
               const SizedBox(width: 8),
-              Text(
-                actionLabel,
-                style: TextStyle(
-                  color: applied ? PassengerPalette.red : PassengerPalette.blue,
-                  fontSize: 13.5,
-                  fontWeight: FontWeight.w800,
+              Container(
+                constraints: const BoxConstraints(minHeight: 38),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(19),
+                  border: Border.all(
+                    color: PassengerPalette.accent(context),
+                    width: 1.5,
+                  ),
+                ),
+                child: Text(
+                  actionLabel,
+                  style: TextStyle(
+                    color: PassengerPalette.accent(context),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                  ),
                 ),
               ),
             ],
@@ -18911,16 +18917,8 @@ class _CouponSheetState extends State<_CouponSheet> {
                         actionLabel: c['cash_only'] == true
                             ? 'Efectivo'
                             : (hasApplied ? 'Cambiar' : 'Poner'),
-                        onTap: () {
-                          if (c['cash_only'] == true) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                    content: Text(
-                                        '$couponCashOnlyNote. Cambia el método de pago a efectivo.')));
-                            return;
-                          }
-                          Navigator.pop(context, c['code']?.toString() ?? '');
-                        },
+                        onTap: () => Navigator.pop(
+                            context, c['code']?.toString() ?? ''),
                       ),
                     ),
                 ],
@@ -19939,9 +19937,13 @@ class _OffersCard extends StatefulWidget {
   // Interruptor del panel: app_settings.passenger_offer_card_v2_enabled.
   final bool redesign;
 
+  /// Zona del viaje, para el horario de la sombrilla.
+  final String? zoneId;
+
   const _OffersCard({
     super.key,
     this.redesign = false,
+    this.zoneId,
     required this.ride,
     required this.offers,
     required this.viewedCount,
@@ -19967,9 +19969,24 @@ class _OffersCardState extends State<_OffersCard> {
   final List<_PresentedPassengerOffer> queuedOffers = [];
   final Set<String> seenOfferKeys = <String>{};
 
+  /// Dentro del horario de Moto Plus (6:00 a 18:00 de la zona). El horario lo
+  /// decide el servidor; si no responde, la franja no se muestra.
+  bool umbrellaHours = false;
+
+  Future<void> _loadUmbrellaHours() async {
+    final zoneId = widget.zoneId;
+    if (zoneId == null || zoneId.isEmpty) return;
+    try {
+      final open = await supabase.rpc('moto_comfort_window_open_for_v1',
+          params: {'p_zone_id': zoneId}).timeout(const Duration(seconds: 4));
+      if (mounted) setState(() => umbrellaHours = open == true);
+    } catch (_) {}
+  }
+
   @override
   void initState() {
     super.initState();
+    unawaited(_loadUmbrellaHours());
     _syncOfferQueue();
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
@@ -20163,6 +20180,7 @@ class _OffersCardState extends State<_OffersCard> {
                       remainingSeconds: _remainingSeconds(item),
                       passengerFare: asDouble(widget.ride['proposed_fare']),
                       serviceKey: widget.ride['category']?.toString(),
+                      umbrellaHours: umbrellaHours,
                       onAccept: () => widget.onOffer(item.offer),
                       onReject: () => widget.onDecline(item.offer),
                     ),
@@ -20251,6 +20269,7 @@ class _OffersCardState extends State<_OffersCard> {
               remainingSeconds: _remainingSeconds(item),
               passengerFare: asDouble(widget.ride['proposed_fare']),
               serviceKey: widget.ride['category']?.toString(),
+                      umbrellaHours: umbrellaHours,
               onAccept: () => widget.onOffer(item.offer),
               onReject: () => widget.onDecline(item.offer),
             ),
@@ -20427,6 +20446,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
   final int remainingSeconds;
   final double? passengerFare;
   final String? serviceKey;
+  final bool umbrellaHours;
   final VoidCallback onAccept;
   final VoidCallback onReject;
 
@@ -20436,6 +20456,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
     required this.remainingSeconds,
     required this.passengerFare,
     this.serviceKey,
+    this.umbrellaHours = false,
     required this.onAccept,
     required this.onReject,
   });
@@ -20542,7 +20563,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
               ),
             ],
           ),
-          if (offer['moto_umbrella'] is bool)
+          if (umbrellaHours && offer['moto_umbrella'] is bool)
             Padding(
               padding: const EdgeInsets.only(top: 6),
               child: Container(
@@ -20775,7 +20796,9 @@ class _OffersHeaderV2 extends StatelessWidget {
             onPressed: onCancel,
             style: TextButton.styleFrom(
               foregroundColor: PassengerPalette.red,
-              backgroundColor: PassengerPalette.red.withValues(alpha: .10),
+              backgroundColor: PassengerPalette.isDark(context)
+                  ? PassengerPalette.red.withValues(alpha: .16)
+                  : PassengerPalette.redLight,
               shape: const StadiumBorder(),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
@@ -20796,6 +20819,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
   final int remainingSeconds;
   final double? passengerFare;
   final String? serviceKey;
+  final bool umbrellaHours;
   final VoidCallback onAccept;
   final VoidCallback onReject;
 
@@ -20805,6 +20829,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
     required this.remainingSeconds,
     required this.passengerFare,
     this.serviceKey,
+    this.umbrellaHours = false,
     required this.onAccept,
     required this.onReject,
   });

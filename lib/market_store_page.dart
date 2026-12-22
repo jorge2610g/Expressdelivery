@@ -251,9 +251,14 @@ class _MarketStoreViewState extends State<MarketStoreView> {
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             sliver: SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+              // Alto = foto cuadrada + nombre de dos líneas (crece con la
+              // letra del sistema).
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                 crossAxisCount: 4,
-                childAspectRatio: .82,
+                mainAxisExtent:
+                    (MediaQuery.sizeOf(context).width - 24 - 18) / 4 +
+                    6 +
+                    MediaQuery.textScalerOf(context).scale(28),
                 mainAxisSpacing: 6,
                 crossAxisSpacing: 6,
               ),
@@ -291,12 +296,19 @@ class _MarketStoreViewState extends State<MarketStoreView> {
         Stack(
           clipBehavior: Clip.none,
           children: [
-            _MerchantCoverHero(merchant: m, height: 170, logoFallback: false),
+            _MerchantCoverHero(
+              merchant: m,
+              height: 170,
+              logoFallback: false,
+              icon: Icons.shopping_cart_rounded,
+              iconSize: 64,
+            ),
             Positioned(
               left: 16,
               bottom: -40,
               child: _MerchantLogoBox(
                 url: m['image_url']?.toString(),
+                name: m['name']?.toString(),
                 size: 80,
               ),
             ),
@@ -457,7 +469,7 @@ class _MarketStoreViewState extends State<MarketStoreView> {
             width: double.infinity,
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [_dBrand(context), const Color(0xFF1769E0)],
+                colors: [_dBrand(context), PassengerPalette.blue],
               ),
             ),
             child: Stack(
@@ -681,7 +693,7 @@ class _OpenStatusPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = open ? const Color(0xFF14804A) : const Color(0xFFB42318);
+    final color = open ? PassengerPalette.green : PassengerPalette.red;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
       decoration: BoxDecoration(
@@ -842,7 +854,7 @@ class _MarketProductCard extends StatelessWidget {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFD92D20),
+                              color: PassengerPalette.red,
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
@@ -899,7 +911,7 @@ class _MarketProductCard extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: info.onOffer
-                                  ? const Color(0xFFD92D20)
+                                  ? PassengerPalette.red
                                   : _dText(context),
                               fontSize: 15,
                               fontWeight: FontWeight.w900,

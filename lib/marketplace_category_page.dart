@@ -1,3 +1,4 @@
+import 'design/passenger_palette.dart';
 import 'package:flutter/material.dart';
 
 class MarketplaceCategoryPage extends StatefulWidget {
@@ -20,10 +21,10 @@ class MarketplaceCategoryPage extends StatefulWidget {
 }
 
 class _MarketplaceCategoryPageState extends State<MarketplaceCategoryPage> {
-  static const blue = Color(0xFF1769E0);
-  static const ink = Color(0xFF101828);
-  static const muted = Color(0xFF667085);
-  static const surface = Color(0xFFF6F8FC);
+  static const blue = PassengerPalette.blue;
+  static const ink = PassengerPalette.ink;
+  static const muted = PassengerPalette.inkSoft;
+  static const surface = PassengerPalette.gray;
 
   late String selectedKey;
   final searchController = TextEditingController();
@@ -88,7 +89,7 @@ class _MarketplaceCategoryPageState extends State<MarketplaceCategoryPage> {
     final url = merchant['image_url']?.toString().trim() ?? '';
     if (url.isEmpty) {
       return Container(
-        color: const Color(0xFFEAF2FF),
+        color: PassengerPalette.blueLight,
         alignment: Alignment.center,
         child: const Icon(
           Icons.storefront_rounded,
@@ -102,7 +103,7 @@ class _MarketplaceCategoryPageState extends State<MarketplaceCategoryPage> {
       url,
       fit: BoxFit.cover,
       errorBuilder: (_, __, ___) => Container(
-        color: const Color(0xFFEAF2FF),
+        color: PassengerPalette.blueLight,
         alignment: Alignment.center,
         child: const Icon(
           Icons.storefront_rounded,
@@ -160,7 +161,7 @@ class _MarketplaceCategoryPageState extends State<MarketplaceCategoryPage> {
                       border: Border.all(
                         color: selected
                             ? blue
-                            : const Color(0xFFE4E7EC),
+                            : PassengerPalette.line,
                       ),
                     ),
                     child: Column(
@@ -405,15 +406,15 @@ class _InfoPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const blue = Color(0xFF1769E0);
-    const ink = Color(0xFF101828);
-    const muted = Color(0xFF667085);
+    const blue = PassengerPalette.blue;
+    const ink = PassengerPalette.ink;
+    const muted = PassengerPalette.inkSoft;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
       decoration: BoxDecoration(
         color: highlight
-            ? const Color(0xFFEAF2FF)
-            : const Color(0xFFF2F4F7),
+            ? PassengerPalette.blueLight
+            : PassengerPalette.gray,
         borderRadius: BorderRadius.circular(99),
       ),
       child: Row(

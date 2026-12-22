@@ -12,6 +12,8 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'phone_country_location.dart';
 import 'edit_profile_dialog.dart';
+import 'passenger_support_pages.dart';
+import 'edit_profile_flow.dart';
 import 'profile_phone_save.dart';
 import 'whatsapp_verification_gate.dart';
 
@@ -1063,7 +1065,11 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
 
   void _openSupport() => Navigator.push(
         context,
-        MaterialPageRoute(builder: (_) => ExpressCenterPage(service: widget.service)),
+        MaterialPageRoute(
+          builder: (_) => widget.driver
+              ? ExpressCenterPage(service: widget.service)
+              : PassengerSupportPage(service: widget.service),
+        ),
       );
 
   void _startTripFromHistory(bool reverse) {
@@ -3247,6 +3253,11 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
   }
 
   Future<void> _edit(Map<String, dynamic>? user) async {
+    if (!widget.driver) {
+      final saved = await editPassengerProfile(context, widget.service, user);
+      if (saved && mounted) _refreshProfile();
+      return;
+    }
     final dial0 = await expressProfileInitialDial(
         Supabase.instance.client, user);
     if (!mounted) return;

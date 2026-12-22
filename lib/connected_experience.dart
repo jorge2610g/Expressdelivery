@@ -38,6 +38,7 @@ import 'driver_background_location.dart';
 import 'map_provider.dart';
 import 'money_format.dart';
 import 'passenger_service_bar.dart';
+import 'passenger_support_pages.dart';
 import 'passenger_landing_artwork.dart';
 import 'passenger_ads.dart';
 import 'content_sized_collections.dart';
@@ -496,8 +497,10 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
           segments.length > 1 && segments.first == 'avisos' ? segments.last : null;
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
-          builder: (_) =>
-              ExpressCenterPage(service: service, openAvisoId: announcementId),
+          builder: (_) => mode == 'driver'
+              ? ExpressCenterPage(service: service, openAvisoId: announcementId)
+              : PassengerAvisosPage(
+                  service: service, openAvisoId: announcementId),
         ),
       );
       return;
@@ -1005,6 +1008,9 @@ class _CustomerShellState extends State<_CustomerShell> {
   String? restoreMarketOrderId;
   bool quickDestinationOnEntry = false;
   Map<String, dynamic>? repeatTripRoute;
+
+  /// Lugar guardado elegido con «Ir a este lugar».
+  Map<String, dynamic>? savedPlaceRoute;
   double? passengerLandingLatitude;
   double? passengerLandingLongitude;
   String? passengerLandingLabel;
@@ -1112,17 +1118,33 @@ class _CustomerShellState extends State<_CustomerShell> {
     });
   }
 
-  void _openMyMarketOrders() {
-    if (!mounted || passengerTripNavigationLocked) return;
-    Navigator.push(
+  void _openPage(Widget page) => unawaited(Navigator.push<void>(
+        context,
+        MaterialPageRoute<void>(builder: (_) => page),
+      ));
+
+  /// Lugares guardados. «Ir a este lugar» abre «Tu ruta y pedir» con ese
+  /// destino; al volver, el inicio muestra Casa y Trabajo al día.
+  Future<void> _openSavedPlaces() async {
+    await Navigator.push<void>(
       context,
-      MaterialPageRoute(
-        builder: (_) => MyMarketOrdersPage(
+      MaterialPageRoute<void>(
+        builder: (pageContext) => SavedAddressesPage(
           service: widget.service,
-          countryCode: passengerLandingZone?['country_code']?.toString(),
+          onGo: (place) {
+            Navigator.pop(pageContext);
+            if (!mounted || passengerTripNavigationLocked) return;
+            setState(() {
+              savedPlaceRoute = place;
+              passengerHomeEpoch++;
+              selectedHomeModule = null;
+              index = 0;
+            });
+          },
         ),
       ),
     );
+    if (mounted && savedPlaceRoute == null) refreshAll();
   }
 
   /// Si el cliente estaba viendo el seguimiento de un pedido de restaurante,
@@ -1472,6 +1494,7 @@ class _CustomerShellState extends State<_CustomerShell> {
       final marketPage = ExpressDeliveryV2Page(
         key: ValueKey('market-$marketCategoryKey'),
         service: widget.service,
+        bell: PassengerBellButton(service: widget.service),
         restoreOrderId: restoreId,
         initialCategoryKey: marketCategoryKey,
         embeddedInServiceBar: true,
@@ -1510,11 +1533,14 @@ class _CustomerShellState extends State<_CustomerShell> {
   Widget _passengerMapHome(String module) {
     final replayTrip = repeatTripRoute;
     repeatTripRoute = null;
+    final place = savedPlaceRoute;
+    savedPlaceRoute = null;
     return PassengerMapHome(
       // Sin el módulo en la llave: cambiar entre Viajes y Envíos conserva el
       // mapa (el modo se cambia en PassengerMapHome.didUpdateWidget).
       key: ValueKey('passenger-home-$passengerHomeEpoch'),
       service: widget.service,
+      bell: PassengerBellButton(service: widget.service),
       initialState:
           passengerHomeEpoch == 0 ? widget.initialPassengerState : null,
       initialZone: passengerLandingZone,
@@ -1529,15 +1555,13 @@ class _CustomerShellState extends State<_CustomerShell> {
           : replayTrip['pickup_address']?.toString(),
       initialPickupIsManual: replayTrip != null || passengerLandingIsManual,
       initialFromTripReplay: replayTrip != null,
-      initialDestinationLatitude: replayTrip == null
-          ? null
-          : _asDouble(replayTrip['destination_latitude']),
-      initialDestinationLongitude: replayTrip == null
-          ? null
-          : _asDouble(replayTrip['destination_longitude']),
-      initialDestinationLabel: replayTrip == null
-          ? null
-          : replayTrip['destination_address']?.toString(),
+      initialDestinationLatitude: _asDouble(
+          replayTrip?['destination_latitude'] ?? place?['latitude']),
+      initialDestinationLongitude: _asDouble(
+          replayTrip?['destination_longitude'] ?? place?['longitude']),
+      initialDestinationLabel:
+          (replayTrip?['destination_address'] ?? place?['address'])
+              ?.toString(),
       initialServiceType: module == 'delivery' ? 'delivery' : 'ride',
       homeServices: homeServices,
       onOpenMarketService: _openMarketService,
@@ -1597,18 +1621,8 @@ class _CustomerShellState extends State<_CustomerShell> {
           }
         });
       },
-      onSavedPlaces: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => SavedAddressesPage(service: widget.service),
-        ),
-      ),
-      onSafety: () => Navigator.push(
-        context,
-        MaterialPageRoute(
-          builder: (_) => _SafetyPage(service: widget.service),
-        ),
-      ),
+      onSavedPlaces: _openSavedPlaces,
+      onSafety: () => _openPage(PassengerContactsPage(service: widget.service)),
     );
   }
 
@@ -1792,6 +1806,7 @@ class _CustomerShellState extends State<_CustomerShell> {
         service: widget.service,
         driver: false,
         initialFilter: historyInitialFilter,
+        activeServices: homeServices.toSet(),
         onStartTripFromHistory: _startTripFromHistory,
       ),
       ExpressWalletPage(
@@ -1803,20 +1818,17 @@ class _CustomerShellState extends State<_CustomerShell> {
         driver: false,
         onSwitchMode: widget.onSwitchMode,
         onExit: widget.onExit,
-        onSavedAddresses: () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => SavedAddressesPage(service: widget.service),
-          ),
-        ),
-        onSafety: () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (_) => _SafetyPage(service: widget.service),
-          ),
-        ),
+        onSavedAddresses: _openSavedPlaces,
+        onSafety: () =>
+            _openPage(PassengerContactsPage(service: widget.service)),
+        onAvisos: () => _openPage(PassengerAvisosPage(service: widget.service)),
+        onRatings: () =>
+            _openPage(PassengerRatingsPage(service: widget.service)),
+        onSupport: () =>
+            _openPage(PassengerSupportPage(service: widget.service)),
+        onPrivacy: () =>
+            _openPage(PassengerPrivacyPage(service: widget.service)),
         onStartTripFromHistory: _startTripFromHistory,
-        onMyMarketOrders: _openMyMarketOrders,
       ),
     ];
 

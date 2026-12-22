@@ -11,14 +11,13 @@ import 'package:latlong2/latlong.dart';
 import 'design/passenger_palette.dart';
 import 'location_service.dart';
 import 'map_provider.dart';
-import 'map_vehicle_marker.dart' show SquarePointPin, mapMeDotMarker;
+import 'map_vehicle_marker.dart' show mapMeDotMarker;
 import 'passenger_nearby.dart';
 import 'street_corners.dart';
 import 'location_permission_disclosure.dart';
 
 const Color _expressBlue = Color(0xFF0B57D0);
 const Color _expressDarkSurface = Color(0xFF141414);
-const Color _expressDarkSoft = Color(0xFF1E1E1E);
 const Color _expressDarkBorder = Color(0xFF343434);
 const Color _expressMutedDark = Color(0xFFAAB0BA);
 const Color _expressMutedLight = PassengerPalette.gray;
@@ -1269,10 +1268,14 @@ class PickupConfirmationPage extends StatefulWidget {
   /// pasajero se queda en esta pantalla.
   final Future<bool> Function(BuildContext context)? beforeConfirm;
 
+  /// Envío: textos de recogida del paquete.
+  final bool parcel;
+
   const PickupConfirmationPage({
     super.key,
     required this.initial,
     this.beforeConfirm,
+    this.parcel = false,
   });
 
   @override
@@ -1413,7 +1416,7 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
     limitMessageTimer?.cancel();
     setState(() {
       limitMessage =
-          'Tu punto de abordaje no puede estar a más de 200 metros de tu ubicación.';
+          'Puedes mover el punto hasta 200 m de tu ubicación.';
     });
     limitMessageTimer = Timer(const Duration(seconds: 3), () {
       if (mounted) setState(() => limitMessage = null);
@@ -1536,8 +1539,9 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
     final dark = Theme.of(context).brightness == Brightness.dark ||
         MediaQuery.platformBrightnessOf(context) == Brightness.dark;
     final surface = dark ? _expressDarkSurface : Colors.white;
-    final softSurface =
-        dark ? _expressDarkSoft : const Color(0xFFF7F9FC);
+    final meters = const Distance()(limitCenter, point).round();
+    final parcel = widget.parcel;
+    final busy = pickupMapMoving || resolvingPickup;
     final borderColor =
         dark ? _expressDarkBorder : PassengerPalette.line;
     final textColor = dark ? Colors.white : PassengerPalette.ink;
@@ -1577,8 +1581,34 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                     ),
                   ],
                 ),
+                PolylineLayer(
+                  polylines: [
+                    Polyline(
+                      points: [limitCenter, point],
+                      color: _expressBlue,
+                      strokeWidth: 2.5,
+                      pattern: StrokePattern.dashed(segments: const [3, 5]),
+                    ),
+                  ],
+                ),
                 MarkerLayer(
                   markers: [
+                    Marker(
+                      point: limitCenter,
+                      width: 22,
+                      height: 22,
+                      child: Container(
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: _expressBlue,
+                          border: Border.all(
+                            color: _expressBlue.withValues(alpha: .25),
+                            width: 5,
+                            strokeAlign: BorderSide.strokeAlignOutside,
+                          ),
+                        ),
+                      ),
+                    ),
                     for (final c in cornerDots)
                       Marker(
                         point: c,
@@ -1587,20 +1617,10 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                         child: Container(
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: const Color(0xFFD5D8E0),
+                            color: Colors.white,
                             border: Border.all(
-                              color: const Color(0xFF8B91A0),
-                              width: 2,
-                            ),
-                          ),
-                          child: Center(
-                            child: Container(
-                              width: 5,
-                              height: 5,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Color(0xFF111111),
-                              ),
+                              color: _expressBlue,
+                              width: 2.5,
                             ),
                           ),
                         ),
@@ -1619,8 +1639,8 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
               child: SafeArea(
                 bottom: false,
                 child: Material(
-                  color: const Color(0xFF111111),
-                  borderRadius: BorderRadius.circular(14),
+                  color: PassengerPalette.blueDark,
+                  borderRadius: BorderRadius.circular(10),
                   child: Padding(
                     padding: const EdgeInsets.all(12),
                     child: Text(
@@ -1639,38 +1659,31 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
+                  // La punta del marcador queda en el centro exacto.
                   Transform.translate(
-                    offset: const Offset(0, 4),
-                    child: AnimatedContainer(
-                      duration: const Duration(milliseconds: 150),
-                      width: pickupMapMoving ? 12 : 20,
-                      height: pickupMapMoving ? 4 : 7,
-                      decoration: BoxDecoration(
-                        color: Colors.black.withValues(
-                          alpha: pickupMapMoving ? .16 : .30,
-                        ),
-                        borderRadius: BorderRadius.circular(99),
-                      ),
-                    ),
+                    offset: Offset(0, pickupMapMoving ? -34 : -27),
+                    child: const _CenterPin(),
                   ),
-                  Transform.translate(
-                    offset: const Offset(0, -34),
-                    child: AnimatedSlide(
-                      offset: pickupMapMoving
-                          ? const Offset(0, -.14)
-                          : Offset.zero,
-                      duration: const Duration(milliseconds: 170),
-                      curve: Curves.easeOutCubic,
-                      child: AnimatedScale(
-                        scale: pickupMapMoving ? 1.06 : 1,
-                        duration: const Duration(milliseconds: 150),
-                        child: SquarePointPin(
-                          icon: Icons.person_rounded,
-                          dark: dark,
+                  if (!busy)
+                    Transform.translate(
+                      offset: const Offset(0, -76),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: PassengerPalette.blueDark,
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        child: Text(
+                          parcel ? 'Recogida' : 'Inicio de viaje',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                       ),
                     ),
-                  ),
                 ],
               ),
             ),
@@ -1691,209 +1704,150 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
               ),
             ),
           ),
-          // La dirección ya aparece en la tarjeta de abajo: la burbuja solo se
-          // muestra mientras se ajusta el punto.
-          if (pickupMapMoving || resolvingPickup)
-          Align(
-            // Más arriba del pin: antes el texto tapaba la punta del marcador.
-            alignment: const Alignment(0, -.24),
-            child: IgnorePointer(
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 290),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(
-                  color: surface,
-                  borderRadius: BorderRadius.circular(18),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x22000000),
-                      blurRadius: 18,
-                      offset: Offset(0, 7),
-                    ),
-                  ],
-                ),
-                child: Text(
-                  pickupMapMoving || resolvingPickup
-                      ? 'Ajustando punto de encuentro…'
-                      : 'Aborda en ' + pickup.label,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: textColor,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    height: 1.2,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            right: 18,
-            bottom: 290,
-            child: FloatingActionButton.small(
-              heroTag: 'pickup-center',
-              backgroundColor: surface,
-              foregroundColor: _expressBlue,
-              elevation: 7,
-              onPressed:
-                  locatingPickup ? null : _centerPickupOnCurrentLocation,
-              child: locatingPickup
-                  ? const SizedBox.square(
-                      dimension: 18,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.my_location_rounded),
-            ),
-          ),
           Align(
             alignment: Alignment.bottomCenter,
-            child: Container(
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: surface,
-                borderRadius:
-                    const BorderRadius.vertical(top: Radius.circular(30)),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x26000000),
-                    blurRadius: 32,
-                    offset: Offset(0, -8),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(right: 14, bottom: 14),
+                  child: FloatingActionButton.small(
+                    heroTag: 'pickup-center',
+                    tooltip: 'Mi ubicación',
+                    shape: const CircleBorder(),
+                    backgroundColor: surface,
+                    foregroundColor: textColor,
+                    elevation: 4,
+                    onPressed: locatingPickup
+                        ? null
+                        : _centerPickupOnCurrentLocation,
+                    child: locatingPickup
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.my_location_rounded),
                   ),
-                ],
-              ),
-              child: SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(24, 11, 24, 20),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Align(
-                        alignment: Alignment.center,
-                        child: Container(
-                          width: 44,
-                          height: 5,
-                          decoration: BoxDecoration(
-                            color: dark
-                                ? _expressDarkBorder
-                                : const Color(0xFFD7DCE3),
-                            borderRadius: BorderRadius.circular(99),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 17),
-                      Text(
-                        'Selecciona un punto de encuentro',
-                        style: TextStyle(
-                          color: textColor,
-                          fontSize: 22,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      Container(
-                        padding: const EdgeInsets.fromLTRB(14, 11, 10, 11),
-                        decoration: BoxDecoration(
-                          color: softSurface,
-                          borderRadius: BorderRadius.circular(18),
-                          border: Border.all(color: borderColor),
-                        ),
-                        child: Row(
-                          children: [
-                            const Icon(
-                              Icons.my_location_rounded,
-                              color: _expressBlue,
-                              size: 22,
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                pickupMapMoving || resolvingPickup
-                                    ? 'Buscando dirección…'
-                                    : pickup.label,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: textColor,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w900,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            TextButton(
-                              onPressed:
-                                  pickupMapMoving || resolvingPickup
-                                      ? null
-                                      : _changePickup,
-                              style: TextButton.styleFrom(
-                                foregroundColor:
-                                    dark ? Colors.white : _expressBlue,
-                                backgroundColor: dark
-                                    ? const Color(0xFF262626)
-                                    : const Color(0xFFEAF2FF),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 10,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                  side: BorderSide(color: borderColor),
-                                ),
-                              ),
-                              child: const Text(
-                                'Cambiar',
-                                style: TextStyle(fontWeight: FontWeight.w900),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Confirma dónde quieres que el conductor te recoja.',
-                        style: TextStyle(
-                          color: muted,
-                          fontSize: 12,
-                        ),
-                      ),
-                      const SizedBox(height: 18),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 58,
-                        child: FilledButton(
-                          onPressed: pickupMapMoving || resolvingPickup
-                              ? null
-                              : () async {
-                                  final check = widget.beforeConfirm;
-                                  if (check != null && !await check(context)) return;
-                                  if (!context.mounted) return;
-                                  Navigator.pop(context, pickup);
-                                },
-                          style: FilledButton.styleFrom(
-                            backgroundColor: _expressBlue,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                          ),
-                          child: const Text(
-                            'Solicitar',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ),
+                ),
+                Container(
+                  width: double.infinity,
+                  decoration: BoxDecoration(
+                    color: surface,
+                    borderRadius:
+                        const BorderRadius.vertical(top: Radius.circular(20)),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x26000000),
+                        blurRadius: 24,
+                        offset: Offset(0, -6),
                       ),
                     ],
                   ),
+                  child: SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Row(
+                            children: [
+                              const SizedBox(width: 48),
+                              Expanded(
+                                child: Text(
+                                  parcel
+                                      ? 'Confirma el punto de recogida'
+                                      : 'Confirma el punto de partida',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: textColor,
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                key: const ValueKey('pickup-search'),
+                                tooltip: 'Buscar dirección',
+                                onPressed: busy ? null : _changePickup,
+                                icon: Icon(Icons.search_rounded,
+                                    color: textColor),
+                              ),
+                            ],
+                          ),
+                          Text(
+                            parcel
+                                ? 'El repartidor recoge el paquete en la calle'
+                                : 'El conductor te espera en la calle',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: muted, fontSize: 13),
+                          ),
+                          const SizedBox(height: 12),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 14, vertical: 12),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: borderColor),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  busy ? 'Buscando dirección…' : pickup.label,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color: textColor, fontSize: 15),
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  'A $meters m de ti',
+                                  style:
+                                      TextStyle(color: muted, fontSize: 12),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          SizedBox(
+                            width: double.infinity,
+                            height: 56,
+                            child: FilledButton(
+                              key: const ValueKey('pickup-confirm'),
+                              onPressed: busy
+                                  ? null
+                                  : () async {
+                                      final check = widget.beforeConfirm;
+                                      if (check != null &&
+                                          !await check(context)) return;
+                                      if (!context.mounted) return;
+                                      Navigator.pop(context, pickup);
+                                    },
+                              style: FilledButton.styleFrom(
+                                backgroundColor: _expressBlue,
+                                foregroundColor: Colors.white,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                                textStyle: const TextStyle(
+                                  fontSize: 17,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              child: Text(parcel
+                                  ? 'Solicitar envío'
+                                  : 'Confirma el inicio de viaje'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-              ),
+              ],
             ),
           ),
         ],

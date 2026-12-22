@@ -1,3 +1,4 @@
+import 'design/passenger_palette.dart';
 import 'package:flutter/material.dart';
 
 import 'core/runtime_channel.dart';
@@ -22,10 +23,10 @@ class ExpressMarketplacePage extends StatefulWidget {
 }
 
 class _ExpressMarketplacePageState extends State<ExpressMarketplacePage> {
-  static const _blue = Color(0xFF1769E0);
-  static const _ink = Color(0xFF101828);
-  static const _muted = Color(0xFF667085);
-  static const _surface = Color(0xFFF6F8FC);
+  static const _blue = PassengerPalette.blue;
+  static const _ink = PassengerPalette.ink;
+  static const _muted = PassengerPalette.inkSoft;
+  static const _surface = PassengerPalette.gray;
 
   late Future<Map<String, dynamic>> future;
   late Future<List<Map<String, dynamic>>> merchantAccessFuture;
@@ -90,13 +91,13 @@ class _ExpressMarketplacePageState extends State<ExpressMarketplacePage> {
   Color _bannerColor(String? key) {
     switch (key) {
       case 'yellow':
-        return const Color(0xFFFFE66D);
+        return PassengerPalette.blueLight;
       case 'green':
-        return const Color(0xFFDFF6E8);
+        return PassengerPalette.blueLight;
       case 'purple':
-        return const Color(0xFFEDE7FF);
+        return PassengerPalette.blueLight;
       default:
-        return const Color(0xFFDCEBFF);
+        return PassengerPalette.blueLight;
     }
   }
 
@@ -243,13 +244,13 @@ class _ExpressMarketplacePageState extends State<ExpressMarketplacePage> {
                           vertical: 5,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFF4E5),
+                          color: PassengerPalette.gray,
                           borderRadius: BorderRadius.circular(99),
                         ),
                         child: const Text(
                           'PREVIEW',
                           style: TextStyle(
-                            color: Color(0xFFB54708),
+                            color: PassengerPalette.ink,
                             fontSize: 9,
                             fontWeight: FontWeight.w900,
                             letterSpacing: .5,
@@ -416,7 +417,7 @@ class _ExpressMarketplacePageState extends State<ExpressMarketplacePage> {
                         key != null && key == selectedCategory;
                     return Material(
                       color: selected
-                          ? const Color(0xFFEAF2FF)
+                          ? PassengerPalette.blueLight
                           : Colors.white,
                       borderRadius: BorderRadius.circular(20),
                       child: InkWell(
@@ -438,7 +439,7 @@ class _ExpressMarketplacePageState extends State<ExpressMarketplacePage> {
                                 decoration: BoxDecoration(
                                   color: selected
                                       ? Colors.white
-                                      : const Color(0xFFEAF2FF),
+                                      : PassengerPalette.blueLight,
                                   borderRadius: BorderRadius.circular(14),
                                 ),
                                 child: Icon(
@@ -521,7 +522,7 @@ class _ExpressMarketplacePageState extends State<ExpressMarketplacePage> {
                       margin: const EdgeInsets.only(bottom: 10),
                       child: ListTile(
                         leading: const CircleAvatar(
-                          backgroundColor: Color(0xFFEAF2FF),
+                          backgroundColor: PassengerPalette.blueLight,
                           child: Icon(
                             Icons.storefront_rounded,
                             color: _blue,
@@ -684,7 +685,7 @@ class _MarketplaceMerchantPageState extends State<_MarketplaceMerchantPage> {
               child: Text(
                 'Tu carrito',
                 style: TextStyle(
-                  color: Color(0xFF101828),
+                  color: PassengerPalette.ink,
                   fontSize: 22,
                   fontWeight: FontWeight.w900,
                 ),
@@ -722,7 +723,7 @@ class _MarketplaceMerchantPageState extends State<_MarketplaceMerchantPage> {
               trailing: Text(
                 currency + ' ' + total.toStringAsFixed(0),
                 style: const TextStyle(
-                  color: Color(0xFF1769E0),
+                  color: PassengerPalette.blue,
                   fontSize: 18,
                   fontWeight: FontWeight.w900,
                 ),
@@ -732,14 +733,14 @@ class _MarketplaceMerchantPageState extends State<_MarketplaceMerchantPage> {
               width: double.infinity,
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFEAF2FF),
+                color: PassengerPalette.blueLight,
                 borderRadius: BorderRadius.circular(14),
               ),
               child: const Text(
                 'El costo al cliente y la ganancia del repartidor se calculan por separado. Los pedidos usan efectivo o transferencia directa según la zona; Mercado Pago de Express queda reservado para suscripciones y recargas.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: Color(0xFF175CD3),
+                  color: PassengerPalette.blue,
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                   height: 1.35,
@@ -807,7 +808,7 @@ class _MarketplaceMerchantPageState extends State<_MarketplaceMerchantPage> {
         final currency = merchant['currency_code']?.toString() ?? 'CLP';
 
         return Scaffold(
-          backgroundColor: const Color(0xFFF6F8FC),
+          backgroundColor: PassengerPalette.gray,
           appBar: AppBar(
             title: Text(
               merchant['name']?.toString() ?? 'Comercio',
@@ -841,7 +842,7 @@ class _MarketplaceMerchantPageState extends State<_MarketplaceMerchantPage> {
                     Text(
                       merchant['name']?.toString() ?? 'Comercio',
                       style: const TextStyle(
-                        color: Color(0xFF101828),
+                        color: PassengerPalette.ink,
                         fontSize: 24,
                         fontWeight: FontWeight.w900,
                       ),
@@ -850,7 +851,7 @@ class _MarketplaceMerchantPageState extends State<_MarketplaceMerchantPage> {
                     Text(
                       merchant['description']?.toString() ??
                           'Catálogo Express',
-                      style: const TextStyle(color: Color(0xFF667085)),
+                      style: const TextStyle(color: PassengerPalette.inkSoft),
                     ),
                     const SizedBox(height: 10),
                     Text(
@@ -862,7 +863,7 @@ class _MarketplaceMerchantPageState extends State<_MarketplaceMerchantPage> {
                           (merchant['eta_max_minutes'] ?? 40).toString() +
                           ' min',
                       style: const TextStyle(
-                        color: Color(0xFF1769E0),
+                        color: PassengerPalette.blue,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -907,7 +908,7 @@ class _MarketplaceMerchantPageState extends State<_MarketplaceMerchantPage> {
               const Text(
                 'Productos',
                 style: TextStyle(
-                  color: Color(0xFF101828),
+                  color: PassengerPalette.ink,
                   fontSize: 18,
                   fontWeight: FontWeight.w900,
                 ),
@@ -934,12 +935,12 @@ class _MarketplaceMerchantPageState extends State<_MarketplaceMerchantPage> {
                             width: 58,
                             height: 58,
                             decoration: BoxDecoration(
-                              color: const Color(0xFFEAF2FF),
+                              color: PassengerPalette.blueLight,
                               borderRadius: BorderRadius.circular(14),
                             ),
                             child: const Icon(
                               Icons.fastfood_rounded,
-                              color: Color(0xFF1769E0),
+                              color: PassengerPalette.blue,
                             ),
                           ),
                           const SizedBox(width: 12),
@@ -950,7 +951,7 @@ class _MarketplaceMerchantPageState extends State<_MarketplaceMerchantPage> {
                                 Text(
                                   product['name']?.toString() ?? 'Producto',
                                   style: const TextStyle(
-                                    color: Color(0xFF101828),
+                                    color: PassengerPalette.ink,
                                     fontWeight: FontWeight.w900,
                                   ),
                                 ),
@@ -964,7 +965,7 @@ class _MarketplaceMerchantPageState extends State<_MarketplaceMerchantPage> {
                                     maxLines: 2,
                                     overflow: TextOverflow.ellipsis,
                                     style: const TextStyle(
-                                      color: Color(0xFF667085),
+                                      color: PassengerPalette.inkSoft,
                                       fontSize: 11,
                                     ),
                                   ),
@@ -975,7 +976,7 @@ class _MarketplaceMerchantPageState extends State<_MarketplaceMerchantPage> {
                                       _price(product['price'])
                                           .toStringAsFixed(0),
                                   style: const TextStyle(
-                                    color: Color(0xFF1769E0),
+                                    color: PassengerPalette.blue,
                                     fontWeight: FontWeight.w900,
                                   ),
                                 ),
@@ -1034,18 +1035,18 @@ class _MarketBenefitChip extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
       decoration: BoxDecoration(
-        color: const Color(0xFFEAF2FF),
+        color: PassengerPalette.blueLight,
         borderRadius: BorderRadius.circular(99),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 14, color: const Color(0xFF1769E0)),
+          Icon(icon, size: 14, color: PassengerPalette.blue),
           const SizedBox(width: 4),
           Text(
             label,
             style: const TextStyle(
-              color: Color(0xFF1769E0),
+              color: PassengerPalette.blue,
               fontSize: 10.5,
               fontWeight: FontWeight.w900,
             ),
@@ -1079,7 +1080,7 @@ class _MessageState extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 48, color: const Color(0xFF1769E0)),
+            Icon(icon, size: 48, color: PassengerPalette.blue),
             const SizedBox(height: 14),
             Text(
               title,
@@ -1094,7 +1095,7 @@ class _MessageState extends StatelessWidget {
               subtitle,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                color: Color(0xFF667085),
+                color: PassengerPalette.inkSoft,
                 height: 1.4,
               ),
             ),

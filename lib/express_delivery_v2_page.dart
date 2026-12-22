@@ -33,6 +33,7 @@ import 'marketplace_chat_attachments.dart';
 import 'delivery_customer_coupons_page.dart';
 import 'passenger_ads.dart';
 import 'content_sized_collections.dart';
+import 'design/passenger_palette.dart';
 import 'services/express_service.dart';
 import 'tracked_market_order.dart';
 import 'trip_contact_options.dart' show openDeliveryContact;
@@ -40,46 +41,37 @@ import 'trip_contact_options.dart' show openDeliveryContact;
 part 'market_store_page.dart';
 part 'market_service_home.dart';
 
-const _dBlue = Color(0xFF1769E0);
+/// Colores del pedido: todos salen de la paleta única del pasajero
+/// (lib/design/passenger_palette.dart); el modo oscuro se conserva.
+const _dBlue = PassengerPalette.blue;
 
 /// Azul de marca Express para botones llenos, portadas y barras.
-Color _dBrand(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF4A7BFF) : const Color(0xFF01339E);
+Color _dBrand(BuildContext context) => PassengerPalette.accent(context);
 
-Color _dBrandSoft(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF16224A) : const Color(0xFFE8EEFB);
+Color _dBrandSoft(BuildContext context) => PassengerPalette.accentSoft(context);
 
 Color _dAmber(BuildContext context) =>
     _dDark(context) ? const Color(0xFFE0A93F) : const Color(0xFFB7791F);
 
 Color _dAmberSoft(BuildContext context) =>
     _dDark(context) ? const Color(0xFF2F2511) : const Color(0xFFFBF3E2);
-const _dInkLight = Color(0xFF101828);
-const _dMutedLight = Color(0xFF667085);
 
-bool _dDark(BuildContext context) =>
-    Theme.of(context).brightness == Brightness.dark;
+bool _dDark(BuildContext context) => PassengerPalette.isDark(context);
 
 Color _dCanvas(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF0B1020) : const Color(0xFFF5F7FB);
+    _dDark(context) ? PassengerPalette.surface(context) : PassengerPalette.gray;
 
-Color _dSurface(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF131A2D) : Colors.white;
+Color _dSurface(BuildContext context) => PassengerPalette.surface(context);
 
-Color _dSurfaceAlt(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF1A2430) : const Color(0xFFF2F4F7);
+Color _dSurfaceAlt(BuildContext context) => PassengerPalette.soft(context);
 
-Color _dText(BuildContext context) =>
-    _dDark(context) ? const Color(0xFFF5F7FA) : _dInkLight;
+Color _dText(BuildContext context) => PassengerPalette.text(context);
 
-Color _dMutedText(BuildContext context) =>
-    _dDark(context) ? const Color(0xFFA7B0BE) : _dMutedLight;
+Color _dMutedText(BuildContext context) => PassengerPalette.muted(context);
 
-Color _dBorderColor(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF242E4A) : const Color(0xFFE3E7EF);
+Color _dBorderColor(BuildContext context) => PassengerPalette.border(context);
 
-Color _dSoftBlue(BuildContext context) =>
-    _dDark(context) ? const Color(0xFF132B4F) : const Color(0xFFEAF2FF);
+Color _dSoftBlue(BuildContext context) => PassengerPalette.accentSoft(context);
 
 double _dNumber(Object? value) {
   if (value is num) return value.toDouble();
@@ -174,6 +166,9 @@ class DeliveryCartItem {
   };
 }
 
+/// Agrega una línea al carrito; devuelve false si el cliente no quiso vaciarlo.
+typedef DeliveryAddItem = Future<bool> Function(DeliveryCartItem item);
+
 /// Carrito compartido entre las páginas de Delivery: avisa a todas cuando cambia.
 class SharedMarketCart extends ChangeNotifier {
   final List<DeliveryCartItem> items = <DeliveryCartItem>[];
@@ -210,8 +205,13 @@ class ExpressDeliveryV2Page extends StatefulWidget {
   /// servicios. Null = la página usa el suyo.
   final SharedMarketCart? sharedCart;
 
+  /// Campana de Avisos que se muestra en la portada (Restaurante / Súper).
+  /// Null = la campana de siempre de esta pantalla.
+  final Widget? bell;
+
   const ExpressDeliveryV2Page({
     super.key,
+    this.bell,
     this.initialTab = 0,
     this.sharedCart,
     this.restoreOrderId,
@@ -288,7 +288,30 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
 
   void _reload() => setState(() => revision++);
 
-  void _addCartItem(DeliveryCartItem item) {
+  Future<bool> _addCartItem(DeliveryCartItem item) async {
+    if (cart.isNotEmpty && cart.first.merchantId != item.merchantId) {
+      // El carrito es de un solo local: se pregunta antes de vaciarlo.
+      final replace = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          title: const Text('¿Vaciar el carrito?'),
+          content: const Text(
+            'Tu carrito tiene productos de otro local. Si agregas este, se vaciará el carrito.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(dialogContext, true),
+              child: const Text('Vaciar y agregar'),
+            ),
+          ],
+        ),
+      );
+      if (replace != true || !mounted) return false;
+    }
     setState(() {
       if (cart.isNotEmpty && cart.first.merchantId != item.merchantId) {
         cart.clear();
@@ -301,6 +324,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
       }
     });
     widget.sharedCart?.changed();
+    return true;
   }
 
   void _clearCart() {
@@ -452,154 +476,189 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
           );
         }
 
+        // Portada de Restaurante o Súper: barra y carrito de la maqueta.
+        final isCover = widget.initialCategoryKey != null && tab == 0;
         return Scaffold(
           backgroundColor: _dCanvas(context),
-          appBar: AppBar(
-            backgroundColor: _dSurface(context),
-            surfaceTintColor: _dSurface(context),
-            foregroundColor: _dText(context),
-            titleSpacing: widget.onOpenServices == null ? 16 : 4,
-            automaticallyImplyLeading: false,
-            leading: widget.onOpenServices == null
-                ? null
-                : IconButton(
-                    tooltip: 'Volver al inicio',
-                    onPressed: widget.onOpenServices,
-                    icon: Icon(
-                      Icons.arrow_back_rounded,
-                      color: _dText(context),
-                    ),
-                  ),
-            title: InkWell(
-              borderRadius: BorderRadius.circular(12),
-              onTap: loading ? null : () => _pickAddressAndZone(home),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Entregar en',
-                      style: TextStyle(
-                        color: _dMutedText(context),
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
+          appBar: isCover
+              ? _coverAppBar(context, home)
+              : AppBar(
+                  backgroundColor: _dSurface(context),
+                  surfaceTintColor: _dSurface(context),
+                  foregroundColor: _dText(context),
+                  titleSpacing: widget.onOpenServices == null ? 16 : 4,
+                  automaticallyImplyLeading: false,
+                  leading: widget.onOpenServices == null
+                      ? null
+                      : IconButton(
+                          tooltip: 'Volver al inicio',
+                          onPressed: widget.onOpenServices,
+                          icon: Icon(
+                            Icons.arrow_back_rounded,
+                            color: _dText(context),
+                          ),
+                        ),
+                  title: InkWell(
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: loading ? null : () => _pickAddressAndZone(home),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 4,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Entregar en',
+                            style: TextStyle(
+                              color: _dMutedText(context),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.location_on_rounded,
+                                size: 16,
+                                color: _dBrand(context),
+                              ),
+                              const SizedBox(width: 3),
+                              Flexible(
+                                child: Text(
+                                  selectedAddress['label']?.toString() ??
+                                      selectedAddress['address']?.toString() ??
+                                      zone['city']?.toString() ??
+                                      'Seleccionar dirección',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    color: _dText(context),
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w900,
+                                  ),
+                                ),
+                              ),
+                              Icon(
+                                Icons.keyboard_arrow_down_rounded,
+                                size: 18,
+                                color: _dMutedText(context),
+                              ),
+                            ],
+                          ),
+                        ],
                       ),
                     ),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
+                  ),
+                  actions: [
+                    if (widget.trailingAction != null) ...[
+                      widget.trailingAction!,
+                      const SizedBox(width: 4),
+                    ],
+                    Stack(
                       children: [
-                        Icon(
-                          Icons.location_on_rounded,
-                          size: 16,
-                          color: _dBrand(context),
+                        IconButton(
+                          tooltip: 'Notificaciones',
+                          onPressed: () => _openNotifications(home),
+                          icon: Icon(
+                            Icons.notifications_none_rounded,
+                            color: _dText(context),
+                          ),
                         ),
-                        const SizedBox(width: 3),
-                        Flexible(
-                          child: Text(
-                            selectedAddress['label']?.toString() ??
-                                selectedAddress['address']?.toString() ??
-                                zone['city']?.toString() ??
-                                'Seleccionar dirección',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: _dText(context),
-                              fontSize: 15,
-                              fontWeight: FontWeight.w900,
+                        if (_dNumber(home['unread_notifications']) > 0)
+                          Positioned(
+                            right: 8,
+                            top: 8,
+                            child: Container(
+                              width: 8,
+                              height: 8,
+                              decoration: const BoxDecoration(
+                                color: PassengerPalette.red,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    Stack(
+                      children: [
+                        IconButton(
+                          tooltip: 'Carrito',
+                          onPressed: cart.isEmpty
+                              ? null
+                              : () => _openCart(home),
+                          icon: Container(
+                            width: 34,
+                            height: 34,
+                            decoration: BoxDecoration(
+                              color: _dSoftBlue(context),
+                              borderRadius: BorderRadius.circular(11),
+                            ),
+                            child: Icon(
+                              Icons.shopping_bag_rounded,
+                              color: cart.isEmpty
+                                  ? _dMutedText(context)
+                                  : _dBlue,
+                              size: 20,
                             ),
                           ),
                         ),
-                        Icon(
-                          Icons.keyboard_arrow_down_rounded,
-                          size: 18,
-                          color: _dMutedText(context),
-                        ),
+                        if (cartCount > 0)
+                          Positioned(
+                            right: 5,
+                            top: 5,
+                            child: Container(
+                              constraints: const BoxConstraints(minWidth: 18),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 5,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: _dBlue,
+                                borderRadius: BorderRadius.circular(20),
+                              ),
+                              child: Text(
+                                cartCount.toString(),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          ),
                       ],
                     ),
                   ],
                 ),
+          body: Stack(
+            children: [
+              Positioned.fill(
+                child: loading
+                    ? const _DeliveryHomeSkeleton()
+                    : _bodyForTab(home),
               ),
-            ),
-            actions: [
-              if (widget.trailingAction != null) ...[
-                widget.trailingAction!,
-                const SizedBox(width: 4),
-              ],
-              Stack(
-                children: [
-                  IconButton(
-                    tooltip: 'Notificaciones',
-                    onPressed: () => _openNotifications(home),
-                    icon: Icon(
-                      Icons.notifications_none_rounded,
-                      color: _dText(context),
-                    ),
+              if (isCover && cart.isNotEmpty)
+                Positioned(
+                  left: 16,
+                  right: 16,
+                  bottom: widget.embeddedInServiceBar
+                      ? passengerBarClearance - 4
+                      : 16,
+                  child: _CoverCartBar(
+                    count: cartCount,
+                    total: cart.fold<double>(0, (t, i) => t + i.total),
+                    currency:
+                        cart.first.product['currency_code']?.toString() ??
+                        'CLP',
+                    onTap: () => _openCart(home),
                   ),
-                  if (_dNumber(home['unread_notifications']) > 0)
-                    Positioned(
-                      right: 8,
-                      top: 8,
-                      child: Container(
-                        width: 8,
-                        height: 8,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFE53935),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-              Stack(
-                children: [
-                  IconButton(
-                    tooltip: 'Carrito',
-                    onPressed: cart.isEmpty ? null : () => _openCart(home),
-                    icon: Container(
-                      width: 34,
-                      height: 34,
-                      decoration: BoxDecoration(
-                        color: _dSoftBlue(context),
-                        borderRadius: BorderRadius.circular(11),
-                      ),
-                      child: Icon(
-                        Icons.shopping_bag_rounded,
-                        color: cart.isEmpty ? _dMutedText(context) : _dBlue,
-                        size: 20,
-                      ),
-                    ),
-                  ),
-                  if (cartCount > 0)
-                    Positioned(
-                      right: 5,
-                      top: 5,
-                      child: Container(
-                        constraints: const BoxConstraints(minWidth: 18),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 5,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: _dBlue,
-                          borderRadius: BorderRadius.circular(20),
-                        ),
-                        child: Text(
-                          cartCount.toString(),
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
+                ),
             ],
           ),
-          body: loading ? const _DeliveryHomeSkeleton() : _bodyForTab(home),
           bottomNavigationBar: widget.embeddedInServiceBar
               ? null
               : NavigationBarTheme(
@@ -673,6 +732,95 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
                 ),
         );
       },
+    );
+  }
+
+  /// Barra de la portada: volver, título, campana de Avisos y carrito
+  /// (siempre a la vista, con su contador).
+  PreferredSizeWidget _coverAppBar(
+    BuildContext context,
+    Map<String, dynamic> home,
+  ) {
+    final isMarket = widget.initialCategoryKey == 'markets';
+    final unread = _dNumber(home['unread_notifications']).round();
+    return AppBar(
+      backgroundColor: _dCanvas(context),
+      surfaceTintColor: Colors.transparent,
+      foregroundColor: _dText(context),
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      automaticallyImplyLeading: false,
+      titleSpacing: widget.onOpenServices == null ? 16 : 0,
+      leading: widget.onOpenServices == null
+          ? null
+          : IconButton(
+              tooltip: 'Volver al inicio',
+              onPressed: widget.onOpenServices,
+              icon: Icon(Icons.arrow_back_rounded, color: _dText(context)),
+            ),
+      // Tocar el título cambia la dirección o la zona de entrega (antes estaba
+      // en «Entregar en»); no hay otro lugar para cambiar de zona antes de pagar.
+      title: InkWell(
+        borderRadius: BorderRadius.circular(10),
+        onTap: () => _pickAddressAndZone(home),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Text(
+                  isMarket ? 'Súper' : 'Restaurante',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: _dText(context),
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+              Icon(
+                Icons.keyboard_arrow_down_rounded,
+                size: 20,
+                semanticLabel: 'Cambiar dirección de entrega',
+                color: _dMutedText(context),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        if (widget.trailingAction != null) ...[
+          widget.trailingAction!,
+          const SizedBox(width: 4),
+        ],
+        widget.bell ??
+            IconButton(
+              tooltip: 'Notificaciones',
+              onPressed: () => _openNotifications(home),
+              icon: Badge(
+                isLabelVisible: unread > 0,
+                backgroundColor: PassengerPalette.red,
+                label: Text(unread.toString()),
+                child: Icon(
+                  Icons.notifications_rounded,
+                  color: _dText(context),
+                ),
+              ),
+            ),
+        IconButton(
+          tooltip: 'Carrito',
+          onPressed: cart.isEmpty ? null : () => _openCart(home),
+          icon: Badge(
+            isLabelVisible: cartCount > 0,
+            backgroundColor: PassengerPalette.red,
+            label: Text(cartCount.toString()),
+            child: Icon(Icons.shopping_bag_rounded, color: _dText(context)),
+          ),
+        ),
+        const SizedBox(width: 4),
+      ],
     );
   }
 
@@ -900,7 +1048,10 @@ class _DeliveryHomeTab extends StatelessWidget {
                           restaurantCategory['name']?.toString() ??
                           'Restaurantes',
                       subtitle: merchants.length.toString() + ' locales',
-                      colors: const [Color(0xFF01339E), Color(0xFF3558B8)],
+                      colors: const [
+                        PassengerPalette.blue,
+                        PassengerPalette.blueDark,
+                      ],
                       onTap: () => onCategory(restaurantCategory),
                     ),
                   ),
@@ -912,7 +1063,10 @@ class _DeliveryHomeTab extends StatelessWidget {
                       icon: Icons.shopping_basket_rounded,
                       title: marketCategory['name']?.toString() ?? 'Mercados',
                       subtitle: 'Compras del día',
-                      colors: const [Color(0xFF0B6B3A), Color(0xFF27A561)],
+                      colors: const [
+                        PassengerPalette.green,
+                        PassengerPalette.green,
+                      ],
                       onTap: () => onCategory(marketCategory),
                     ),
                   ),
@@ -1762,7 +1916,7 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
                             Text(
                               _dMoney(order['total_amount'], currency),
                               style: TextStyle(
-                                color: _dBlue,
+                                color: _dBrand(context),
                                 fontWeight: FontWeight.w900,
                               ),
                             ),
@@ -1778,7 +1932,7 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
                             color: status == 'delivered'
                                 ? (_dDark(context)
                                       ? const Color(0xFF112A1C)
-                                      : const Color(0xFFE7F4EC))
+                                      : PassengerPalette.greenLight)
                                 : _dBrandSoft(context),
                             borderRadius: BorderRadius.circular(8),
                           ),
@@ -1788,7 +1942,7 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
                               color: status == 'delivered'
                                   ? (_dDark(context)
                                         ? const Color(0xFF4ADE80)
-                                        : const Color(0xFF15803D))
+                                        : PassengerPalette.green)
                                   : _dBrand(context),
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
@@ -1832,6 +1986,111 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
       },
     );
   }
+}
+
+/// Diálogo «Califica tu pedido» (comercio o producto, estrellas y opinión).
+/// Lo usan «Mis pedidos» y el seguimiento del pedido entregado.
+Future<void> _showOrderReviewDialog(
+  BuildContext context,
+  ExpressService service,
+  Map<String, dynamic> order,
+  List<Map<String, dynamic>> orderItems,
+  void Function(Object) snack,
+) async {
+  int rating = 5;
+  String? productId;
+  final items = orderItems.where((item) => item['product_id'] != null).toList();
+  final comment = TextEditingController();
+  final save = await showDialog<bool>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setLocal) => AlertDialog(
+        title: Text('Califica tu pedido'),
+        content: SizedBox(
+          width: 480,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              DropdownButtonFormField<String?>(
+                value: productId,
+                decoration: const InputDecoration(
+                  labelText: '¿Qué quieres calificar?',
+                ),
+                items: [
+                  const DropdownMenuItem<String?>(
+                    value: null,
+                    child: Text('El comercio en general'),
+                  ),
+                  ...items.map(
+                    (item) => DropdownMenuItem<String?>(
+                      value: item['product_id']?.toString(),
+                      child: Text(
+                        item['product_name']?.toString() ?? 'Producto',
+                      ),
+                    ),
+                  ),
+                ],
+                onChanged: (value) => setLocal(() => productId = value),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(
+                  5,
+                  (index) => IconButton(
+                    onPressed: () => setLocal(() => rating = index + 1),
+                    icon: Icon(
+                      index < rating
+                          ? Icons.star_rounded
+                          : Icons.star_border_rounded,
+                      color: PassengerPalette.star,
+                    ),
+                  ),
+                ),
+              ),
+              TextField(
+                controller: comment,
+                maxLines: 3,
+                decoration: InputDecoration(
+                  labelText: productId == null
+                      ? 'Opinión del comercio'
+                      : 'Opinión del producto',
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text('Enviar'),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (save == true) {
+    try {
+      await service.marketplaceSubmitReview(
+        orderId: order['id'].toString(),
+        rating: rating,
+        comment: comment.text.trim(),
+        productId: productId,
+      );
+      snack(
+        productId == null
+            ? 'Gracias por calificar el comercio.'
+            : 'Gracias por calificar el producto.',
+      );
+    } catch (e) {
+      snack(e);
+    }
+  }
+  comment.dispose();
 }
 
 class _DeliveryProfileTab extends StatelessWidget {
@@ -2263,7 +2522,12 @@ class _DeliveryCategoryPageV2State extends State<_DeliveryCategoryPageV2> {
               : <String>{};
 
           return ListView(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+            padding: EdgeInsets.fromLTRB(
+              16,
+              12,
+              16,
+              widget.embedded ? passengerBarClearance + 70 : 28,
+            ),
             children: [
               MarketServiceHomeHeader(
                 showSearch:
@@ -2465,7 +2729,7 @@ class _DeliveryCategoryPageV2State extends State<_DeliveryCategoryPageV2> {
 class _DeliveryMerchantPageV2 extends StatefulWidget {
   final ExpressService service;
   final Map<String, dynamic> merchant;
-  final ValueChanged<DeliveryCartItem> onAdd;
+  final DeliveryAddItem onAdd;
   final VoidCallback onCart;
   final int Function() cartCount;
 
@@ -2569,7 +2833,10 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
 
   /// Suma una unidad con el botón +. Si el producto tiene opciones por elegir
   /// se abre su hoja; si el local está cerrado no se agrega.
-  void _marketAdd(Map<String, dynamic> product, Map<String, dynamic> merchant) {
+  Future<void> _marketAdd(
+    Map<String, dynamic> product,
+    Map<String, dynamic> merchant,
+  ) async {
     if (marketMerchantClosed(merchant, MarketMerchantLive.notifier.value)) {
       ScaffoldMessenger.of(
         context,
@@ -2586,7 +2853,7 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
     final unit = _dNumber(
       product['effective_price'] ?? marketPriceInfo(product).current,
     );
-    widget.onAdd(
+    await widget.onAdd(
       DeliveryCartItem(
         product: {...product, 'merchant_name': merchant['name']},
         modifierIds: const [],
@@ -2596,7 +2863,7 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
         unitPrice: unit,
       ),
     );
-    setState(() {});
+    if (mounted) setState(() {});
   }
 
   Widget _buildThemed(BuildContext context) {
@@ -2646,7 +2913,7 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
                   child: FilledButton.icon(
                     onPressed: widget.onCart,
                     style: FilledButton.styleFrom(
-                      backgroundColor: _dBrand(context),
+                      backgroundColor: _dBlue,
                       foregroundColor: Colors.white,
                       minimumSize: const Size.fromHeight(50),
                       shape: RoundedRectangleBorder(
@@ -2676,10 +2943,12 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
                     merchant: merchant,
                     height: 200,
                     logoFallback: false,
+                    icon: Icons.restaurant_rounded,
+                    iconSize: 64,
                   ),
                   Positioned(
-                    left: 16,
-                    top: MediaQuery.of(context).padding.top + 8,
+                    left: 14,
+                    top: MediaQuery.of(context).padding.top + 20,
                     child: _DRoundButton(
                       icon: Icons.arrow_back_rounded,
                       tooltip: 'Volver',
@@ -2687,8 +2956,8 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
                     ),
                   ),
                   Positioned(
-                    right: 16,
-                    top: MediaQuery.of(context).padding.top + 8,
+                    right: 14,
+                    top: MediaQuery.of(context).padding.top + 20,
                     child: _DRoundButton(
                       icon: Icons.shopping_bag_rounded,
                       tooltip: 'Carrito',
@@ -2742,9 +3011,7 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
                             children: [
                               _MiniPill(
                                 icon: Icons.star_rounded,
-                                label:
-                                    '★ ' +
-                                    (merchant['rating'] ?? '5.0').toString(),
+                                label: (merchant['rating'] ?? '5.0').toString(),
                               ),
                               _MiniPill(
                                 icon: Icons.schedule_rounded,
@@ -2779,6 +3046,7 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
                       top: -64,
                       child: _MerchantLogoBox(
                         url: merchant['image_url']?.toString(),
+                        name: merchant['name']?.toString(),
                         size: 80,
                       ),
                     ),
@@ -2794,42 +3062,45 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
                       bottom: BorderSide(color: _dBorderColor(context)),
                     ),
                   ),
-                  child: Row(
-                    children: [
-                      for (final entry in const [
-                        (0, 'Menú'),
-                        (1, 'Opiniones'),
-                        (2, 'Información'),
-                      ])
-                        InkWell(
-                          onTap: () => setState(() => tab = entry.$1),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 12,
-                            ),
-                            decoration: BoxDecoration(
-                              border: Border(
-                                bottom: BorderSide(
-                                  width: 3,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final entry in const [
+                          (0, 'Menú'),
+                          (1, 'Opiniones'),
+                          (2, 'Información'),
+                        ])
+                          InkWell(
+                            onTap: () => setState(() => tab = entry.$1),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
+                              decoration: BoxDecoration(
+                                border: Border(
+                                  bottom: BorderSide(
+                                    width: 3,
+                                    color: tab == entry.$1
+                                        ? _dBrand(context)
+                                        : Colors.transparent,
+                                  ),
+                                ),
+                              ),
+                              child: Text(
+                                entry.$2,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
                                   color: tab == entry.$1
                                       ? _dBrand(context)
-                                      : Colors.transparent,
+                                      : _dMutedText(context),
                                 ),
                               ),
                             ),
-                            child: Text(
-                              entry.$2,
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: tab == entry.$1
-                                    ? _dBrand(context)
-                                    : _dMutedText(context),
-                              ),
-                            ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -3048,9 +3319,18 @@ class _DTheme extends StatelessWidget {
     return Theme(
       data: base.copyWith(
         scaffoldBackgroundColor: _dCanvas(context),
+        colorScheme: base.colorScheme.copyWith(
+          primary: brand,
+          onPrimary: _dDark(context) ? PassengerPalette.ink : Colors.white,
+          primaryContainer: _dBrandSoft(context),
+          onPrimaryContainer: brand,
+          secondaryContainer: _dBrandSoft(context),
+          onSecondaryContainer: brand,
+        ),
         filledButtonTheme: FilledButtonThemeData(
           style: FilledButton.styleFrom(
-            backgroundColor: brand,
+            // El relleno es el azul de marca también en modo oscuro.
+            backgroundColor: _dBlue,
             foregroundColor: Colors.white,
             disabledBackgroundColor: _dSurfaceAlt(context),
             disabledForegroundColor: _dMutedText(context),
@@ -3087,8 +3367,20 @@ class _DTheme extends StatelessWidget {
         chipTheme: base.chipTheme.copyWith(
           backgroundColor: _dSurface(context),
           selectedColor: _dBrandSoft(context),
-          side: BorderSide(color: _dBorderColor(context)),
-          shape: const StadiumBorder(),
+          side: BorderSide(
+            color: _dDark(context)
+                ? _dBorderColor(context)
+                : PassengerPalette.fieldLine,
+          ),
+          showCheckmark: false,
+          labelStyle: TextStyle(
+            color: _dText(context),
+            fontSize: 13,
+            fontWeight: FontWeight.w700,
+          ),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
@@ -3104,6 +3396,60 @@ class _DTheme extends StatelessWidget {
         dividerTheme: DividerThemeData(color: _dBorderColor(context)),
       ),
       child: child,
+    );
+  }
+}
+
+/// Barra flotante «Ver carrito · N · total» de las portadas.
+class _CoverCartBar extends StatelessWidget {
+  final int count;
+  final double total;
+  final String currency;
+  final VoidCallback onTap;
+
+  const _CoverCartBar({
+    required this.count,
+    required this.total,
+    required this.currency,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: PassengerPalette.blue,
+      elevation: 6,
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: onTap,
+        child: SizedBox(
+          height: 52,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(
+                Icons.shopping_bag_rounded,
+                color: Colors.white,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  'Ver carrito · $count · ${_dMoney(total, currency)}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -3128,14 +3474,15 @@ class _DRoundButton extends StatelessWidget {
       message: tooltip,
       child: Material(
         color: _dSurface(context),
-        borderRadius: BorderRadius.circular(14),
-        elevation: 2,
+        shape: const CircleBorder(),
+        elevation: 3,
+        shadowColor: const Color(0x2911182A),
         child: InkWell(
-          borderRadius: BorderRadius.circular(14),
+          customBorder: const CircleBorder(),
           onTap: onTap,
           child: SizedBox(
-            width: 42,
-            height: 42,
+            width: 52,
+            height: 52,
             // Centrado: con la insignia visible, Badge no centra el ícono solo.
             child: Center(
               child: Badge(
@@ -3158,7 +3505,7 @@ class _DRoundButton extends StatelessWidget {
 class _DeliveryProductPage extends StatefulWidget {
   final ExpressService service;
   final String productId;
-  final ValueChanged<DeliveryCartItem> onAdd;
+  final DeliveryAddItem onAdd;
   final VoidCallback onCart;
   final int Function() cartCount;
 
@@ -3286,7 +3633,7 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
                                 base + extras,
                               ),
                         style: FilledButton.styleFrom(
-                          backgroundColor: _dBrand(context),
+                          backgroundColor: _dBlue,
                           foregroundColor: Colors.white,
                           minimumSize: const Size.fromHeight(50),
                           shape: RoundedRectangleBorder(
@@ -3342,13 +3689,13 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
                         decoration: BoxDecoration(
                           color: _dDark(context)
                               ? const Color(0xFF143326)
-                              : const Color(0xFFE8F7EE),
+                              : PassengerPalette.greenLight,
                           borderRadius: BorderRadius.circular(99),
                         ),
                         child: Text(
                           product['promo_label']?.toString() ?? 'Promoción',
                           style: TextStyle(
-                            color: Color(0xFF14804A),
+                            color: PassengerPalette.green,
                             fontWeight: FontWeight.w900,
                             fontSize: 11,
                           ),
@@ -3396,7 +3743,7 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
                         const Spacer(),
                         Icon(
                           Icons.star_rounded,
-                          color: Color(0xFFFFB020),
+                          color: PassengerPalette.star,
                           size: 18,
                         ),
                         Text(
@@ -3501,7 +3848,7 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
     List<Map<String, dynamic>> groups,
     List<Map<String, dynamic>> selectedOptions,
     double unitPrice,
-  ) {
+  ) async {
     for (final group in groups) {
       final options = _dRows(group['options']);
       final ids = options
@@ -3526,7 +3873,7 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
       }
     }
 
-    widget.onAdd(
+    final added = await widget.onAdd(
       DeliveryCartItem(
         product: product,
         modifierIds: selected.toList(),
@@ -3536,6 +3883,7 @@ class _DeliveryProductPageState extends State<_DeliveryProductPage> {
         unitPrice: unitPrice,
       ),
     );
+    if (!added || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Producto agregado al carrito.')),
     );
@@ -3917,10 +4265,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                           subtitle: 'Puedes agregar algo más del mismo local.',
                         ),
                         const SizedBox(height: 8),
-                        SizedBox(
-                          height: 204,
-                          child: ListView.separated(
-                            scrollDirection: Axis.horizontal,
+                        ContentSizedHorizontalList(
                             itemCount: recommendations.length,
                             separatorBuilder: (_, __) =>
                                 const SizedBox(width: 9),
@@ -3935,7 +4280,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                                       service: widget.service,
                                       productId: recommendations[index]['id']
                                           .toString(),
-                                      onAdd: (item) {
+                                      onAdd: (item) async {
                                         setState(() {
                                           final existing = widget.items
                                               .indexWhere(
@@ -3950,6 +4295,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                                           }
                                           widget.onChanged();
                                         });
+                                        return true;
                                       },
                                       onCart: () => Navigator.pop(context),
                                       cartCount: () => widget.items.fold<int>(
@@ -3962,7 +4308,6 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                               ),
                             ),
                           ),
-                        ),
                       ],
                     );
                   },
@@ -4126,7 +4471,7 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
     await _requote();
   }
 
-  Future<void> _requote() async {
+  Future<void> _requote({bool notifyCoupon = false}) async {
     try {
       final distance = _distanceKm(
         _dNumber(merchant['latitude']) == 0
@@ -4152,6 +4497,18 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
         donation: donation,
       );
       if (mounted) setState(() => quote = value);
+      // Aviso de cupón que no sirve (solo al tocar «Aplicar»).
+      if (notifyCoupon && mounted && coupon.text.trim().isNotEmpty) {
+        final info = value['coupon'];
+        if (info is Map && info['valid'] != true) {
+          final reason = info['reason']?.toString().trim() ?? '';
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(reason.isEmpty ? 'Cupón no válido.' : reason),
+            ),
+          );
+        }
+      }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(
@@ -4343,7 +4700,9 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
                       : Text(
                           closed
                               ? kMarketClosedButton
-                              : (_willPayWithQr ? 'Pagar con QR · ' : 'Confirmar · ') +
+                              : (_willPayWithQr
+                                        ? 'Pagar con QR · '
+                                        : 'Confirmar · ') +
                                     _dMoney(quote?['total_amount'], currency),
                           style: const TextStyle(fontWeight: FontWeight.w900),
                         ),
@@ -4542,7 +4901,11 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
                 ),
                 const SizedBox(width: 7),
                 FilledButton.tonal(
-                  onPressed: _requote,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _dBrandSoft(context),
+                    foregroundColor: _dBrand(context),
+                  ),
+                  onPressed: () => _requote(notifyCoupon: true),
                   child: const Text('Aplicar'),
                 ),
               ],
@@ -5157,8 +5520,8 @@ class _DeliveryOrderTrackingPageState
       children.addAll([
         notice(
           'Todavía no transfieras',
-          const Color(0xFFFEF0C7),
-          const Color(0xFF93370D),
+          PassengerPalette.blueLight,
+          PassengerPalette.blueDark,
         ),
         const SizedBox(height: 8),
         Text(
@@ -5182,8 +5545,8 @@ class _DeliveryOrderTrackingPageState
         if (payStatus == 'rejected') ...[
           notice(
             'Tu comprobante no fue aprobado. Revisa el monto y sube otro comprobante.',
-            const Color(0xFFFEE4E2),
-            const Color(0xFFB42318),
+            PassengerPalette.redLight,
+            PassengerPalette.red,
           ),
           const SizedBox(height: 8),
         ],
@@ -5413,6 +5776,11 @@ class _DeliveryOrderTrackingPageState
       case 'ready':
       case 'searching_driver':
         return 'Buscando un repartidor cerca del local';
+      case 'driver_assigned':
+      case 'picked_up':
+      case 'delivering':
+        // Con repartidor asignado la maqueta no muestra texto.
+        return '';
       case 'cancelled':
         return 'El pedido fue cancelado';
       case 'delivered':
@@ -5537,18 +5905,20 @@ class _DeliveryOrderTrackingPageState
         padding: const EdgeInsets.only(top: 12),
         child: _orderStagesStrip(context, status),
       ),
+      expandable: status != 'delivered' && status != 'cancelled',
       details: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const SizedBox(height: 12),
-          Text(
-            _waitingSubtitle(status, order),
-            style: TextStyle(
-              color: ExpressTripColors.muted(context),
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+          if (_waitingSubtitle(status, order).isNotEmpty)
+            Text(
+              _waitingSubtitle(status, order),
+              style: TextStyle(
+                color: ExpressTripColors.muted(context),
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
           if (showDriver) ...[
             const SizedBox(height: 13),
             Container(
@@ -5677,11 +6047,12 @@ class _DeliveryOrderTrackingPageState
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text(
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
                   stages[i],
                   textAlign: TextAlign.center,
                   maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     color: i <= current
                         ? ExpressTripColors.text(context)
@@ -5691,6 +6062,7 @@ class _DeliveryOrderTrackingPageState
                         ? FontWeight.w900
                         : FontWeight.w600,
                   ),
+                ),
                 ),
               ],
             ),
@@ -5761,9 +6133,14 @@ class _DeliveryOrderTrackingPageState
           backgroundColor: _dSurface(context),
           surfaceTintColor: _dSurface(context),
           foregroundColor: _dText(context),
-          title: const Text(
-            'Seguimiento del pedido',
-            style: TextStyle(fontWeight: FontWeight.w900),
+          titleSpacing: 0,
+          title: const FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              'Seguimiento del pedido',
+              style: TextStyle(fontWeight: FontWeight.w900, fontSize: 18),
+            ),
           ),
           actions: [
             IconButton(
@@ -5899,9 +6276,16 @@ class _DeliveryOrderTrackingPageState
                           Icons.location_on_rounded,
                           color: _dBlue,
                         ),
-                        title: const Text('Dirección de entrega'),
+                        title: const Text(
+                          'Dirección de entrega',
+                          style: TextStyle(fontSize: 13),
+                        ),
                         subtitle: Text(
                           order['dropoff_address']?.toString() ?? '—',
+                          style: TextStyle(
+                            color: _dMutedText(context),
+                            fontSize: 11,
+                          ),
                         ),
                       ),
                     ),
@@ -6003,6 +6387,34 @@ class _DeliveryOrderTrackingPageState
             if (done) {
               final sheetChildren = <Widget>[
                 _trackingActiveCard(order, merchant, driver, status),
+                // «Calificar pedido» vive en el pedido entregado.
+                if (status == 'delivered') ...[
+                  const SizedBox(height: 10),
+                  FilledButton.icon(
+                    onPressed: () => _showOrderReviewDialog(
+                      context,
+                      widget.service,
+                      order,
+                      items,
+                      (value) {
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              value is String ? value : friendlyAppError(value),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                    style: FilledButton.styleFrom(
+                      backgroundColor: PassengerPalette.blue,
+                      minimumSize: const Size.fromHeight(52),
+                    ),
+                    icon: const Icon(Icons.star_rounded),
+                    label: const Text('Calificar pedido'),
+                  ),
+                ],
                 ...paymentActions,
                 ...orderInfo,
               ];
@@ -6090,7 +6502,7 @@ class _DeliveryOrderTrackingPageState
           Text(
             value,
             style: TextStyle(
-              color: strong ? _dBlue : _dText(context),
+              color: strong ? _dBrand(context) : _dText(context),
               fontWeight: strong ? FontWeight.w900 : FontWeight.w700,
             ),
           ),
@@ -6305,7 +6717,7 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
             children: [
               Icon(
                 paid ? Icons.verified_rounded : Icons.qr_code_2_rounded,
-                color: paid ? const Color(0xFF14804A) : _dBlue,
+                color: paid ? PassengerPalette.green : _dBlue,
               ),
               const SizedBox(width: 8),
               Expanded(
@@ -6336,14 +6748,14 @@ class _GlobalQrPaymentCardState extends State<_GlobalQrPaymentCard> {
               Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFFFF4D6),
+                  color: PassengerPalette.gray,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Text(
                   'Prueba real: este QR cobra 1 Bs con Veripagos.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Color(0xFF7A5200),
+                    color: PassengerPalette.ink,
                     fontWeight: FontWeight.w900,
                     fontSize: 13,
                   ),
@@ -6568,7 +6980,7 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
       child: IconButton(
         tooltip: tooltip,
         onPressed: onTap,
-        icon: Icon(icon, color: const Color(0xFF101828)),
+        icon: Icon(icon, color: PassengerPalette.ink),
       ),
     );
   }
@@ -6687,7 +7099,7 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
                       height: 42,
                       child: const _DeliveryMapBubble(
                         icon: Icons.home_rounded,
-                        color: Color(0xFF14804A),
+                        color: PassengerPalette.green,
                       ),
                     ),
                   if (driverPoint != null)
@@ -6697,7 +7109,7 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
                       height: 46,
                       child: const _DeliveryMapBubble(
                         icon: Icons.two_wheeler_rounded,
-                        color: Color(0xFFFF8A00),
+                        color: PassengerPalette.orange,
                       ),
                     ),
                 ],
@@ -7190,7 +7602,7 @@ class _DHeroBanner extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF01339E), Color(0xFF0A56D6)],
+          colors: [PassengerPalette.blue, PassengerPalette.blueDark],
         ),
       ),
       child: Stack(
@@ -7230,7 +7642,7 @@ class _DHeroBanner extends StatelessWidget {
                   onPressed: onTap,
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF01339E),
+                    foregroundColor: PassengerPalette.blue,
                     minimumSize: const Size(0, 40),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -7392,7 +7804,7 @@ class _DPlusBanner extends StatelessWidget {
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Color(0xFF012A82), Color(0xFF01339E), Color(0xFF1D52C9)],
+          colors: [PassengerPalette.blueDark, PassengerPalette.blue],
         ),
       ),
       child: Column(
@@ -7413,13 +7825,13 @@ class _DPlusBanner extends StatelessWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFD166),
+                          color: PassengerPalette.blueLight,
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Text(
                           'Express Plus',
                           style: TextStyle(
-                            color: Color(0xFF4A3300),
+                            color: PassengerPalette.blue,
                             fontSize: 11,
                             fontWeight: FontWeight.w900,
                           ),
@@ -7443,7 +7855,7 @@ class _DPlusBanner extends StatelessWidget {
                   onPressed: onMore,
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF01339E),
+                    foregroundColor: PassengerPalette.blue,
                     minimumSize: const Size(0, 40),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -8004,6 +8416,7 @@ class _MerchantCompactRow extends StatelessWidget {
                   height: 56,
                   child: _MerchantLogoBox(
                     url: merchant['image_url']?.toString(),
+                    name: merchant['name']?.toString(),
                     size: 56,
                     radius: 14,
                   ),
@@ -8125,14 +8538,14 @@ class _MerchantListSectionState extends State<_MerchantListSection> {
           width: 44,
           height: 34,
           decoration: BoxDecoration(
-            color: selected ? _dText(context) : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
+            color: selected ? _dBlue : Colors.transparent,
+            borderRadius: BorderRadius.circular(10),
           ),
           alignment: Alignment.center,
           child: Icon(
             icon,
             size: 19,
-            color: selected ? _dCanvas(context) : _dMutedText(context),
+            color: selected ? Colors.white : _dMutedText(context),
           ),
         ),
       ),
@@ -8161,8 +8574,10 @@ class _MerchantListSectionState extends State<_MerchantListSection> {
             Container(
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
-                color: _dSurfaceAlt(context),
-                borderRadius: BorderRadius.circular(15),
+                color: _dDark(context)
+                    ? _dSurfaceAlt(context)
+                    : PassengerPalette.line,
+                borderRadius: BorderRadius.circular(12),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -8272,7 +8687,7 @@ class _ProductCard extends StatelessWidget {
                   Text(
                     _dMoney(effective, currency),
                     style: TextStyle(
-                      color: _dBlue,
+                      color: _dBrand(context),
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -8349,7 +8764,10 @@ class _MerchantProductRow extends StatelessWidget {
                         ),
                       ),
                     const SizedBox(height: 8),
-                    Row(
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: 6,
+                      runSpacing: 2,
                       children: [
                         Text(
                           _dMoney(effective, currency),
@@ -8360,7 +8778,6 @@ class _MerchantProductRow extends StatelessWidget {
                           ),
                         ),
                         if (effective < regular) ...[
-                          const SizedBox(width: 6),
                           Text(
                             _dMoney(regular, currency),
                             style: TextStyle(
@@ -8369,14 +8786,15 @@ class _MerchantProductRow extends StatelessWidget {
                               decoration: TextDecoration.lineThrough,
                             ),
                           ),
-                          const SizedBox(width: 6),
                           Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 6,
                               vertical: 2,
                             ),
                             decoration: BoxDecoration(
-                              color: _dAmberSoft(context),
+                              color: _dDark(context)
+                                  ? _dSurfaceAlt(context)
+                                  : PassengerPalette.redLight,
                               borderRadius: BorderRadius.circular(7),
                             ),
                             child: Text(
@@ -8386,7 +8804,7 @@ class _MerchantProductRow extends StatelessWidget {
                                       .toString() +
                                   '%',
                               style: TextStyle(
-                                color: _dAmber(context),
+                                color: PassengerPalette.red,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w900,
                               ),
@@ -8471,7 +8889,7 @@ class _PreviewReviewCard extends StatelessWidget {
               for (var i = 0; i < 5; i++)
                 Icon(
                   i < rating ? Icons.star_rounded : Icons.star_border_rounded,
-                  color: const Color(0xFFFFB020),
+                  color: PassengerPalette.star,
                   size: 17,
                 ),
               const Spacer(),
@@ -8535,7 +8953,7 @@ class _ReviewCard extends StatelessWidget {
                 for (var i = 0; i < 5; i++)
                   Icon(
                     i < rating ? Icons.star_rounded : Icons.star_border_rounded,
-                    color: const Color(0xFFFFB020),
+                    color: PassengerPalette.star,
                     size: 17,
                   ),
                 const Spacer(),
@@ -9065,7 +9483,7 @@ class _CheckoutBlock extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(14, 13, 14, 14),
       decoration: BoxDecoration(
         color: _dSurface(context),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: _dBorderColor(context)),
       ),
       child: Column(
@@ -9073,28 +9491,23 @@ class _CheckoutBlock extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: _dBrandSoft(context),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: _dBrand(context), size: 18),
-              ),
-              const SizedBox(width: 10),
-              Text(
-                title,
-                style: TextStyle(
-                  color: _dText(context),
-                  fontWeight: FontWeight.w900,
-                  fontSize: 15,
+              Icon(icon, color: _dBrand(context), size: 18),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  title,
+                  style: TextStyle(
+                    color: _dText(context),
+                    fontWeight: FontWeight.w900,
+                    fontSize: 13,
+                  ),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 12),
-          child,
+          const SizedBox(height: 10),
+          // Los ListTile de dentro pintan sobre este Material.
+          Material(type: MaterialType.transparency, child: child),
         ],
       ),
     );
@@ -9171,11 +9584,15 @@ class _MerchantCoverHero extends StatelessWidget {
   final Map<String, dynamic> merchant;
   final double height;
   final bool logoFallback;
+  final IconData icon;
+  final double iconSize;
 
   const _MerchantCoverHero({
     required this.merchant,
     required this.height,
     this.logoFallback = true,
+    this.icon = Icons.storefront_rounded,
+    this.iconSize = 42,
   });
 
   @override
@@ -9207,15 +9624,9 @@ class _MerchantCoverHero extends StatelessWidget {
     return Container(
       height: height,
       width: double.infinity,
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [_dSoftBlue(context), _dSurfaceAlt(context)],
-        ),
-      ),
+      color: _dSoftBlue(context),
       alignment: Alignment.center,
-      child: Icon(Icons.storefront_rounded, color: _dBlue, size: 42),
+      child: Icon(icon, color: _dBlue, size: iconSize),
     );
   }
 }
@@ -9223,25 +9634,41 @@ class _MerchantCoverHero extends StatelessWidget {
 /// Logo del local en recuadro blanco con esquinas redondeadas (contain).
 class _MerchantLogoBox extends StatelessWidget {
   final String? url;
+
+  /// Nombre del local: sin foto se muestra su inicial sobre azul.
+  final String? name;
   final double size;
   final double radius;
 
-  const _MerchantLogoBox({this.url, this.size = 80, this.radius = 18});
+  const _MerchantLogoBox({
+    this.url,
+    this.name,
+    this.size = 80,
+    this.radius = 18,
+  });
 
   @override
   Widget build(BuildContext context) {
     final value = url?.trim() ?? '';
-    final fallback = Icon(
-      Icons.storefront_rounded,
-      color: _dBlue,
-      size: size * 0.45,
-    );
+    final initial = (name ?? '').trim();
+    final fallback = initial.isEmpty
+        ? Icon(Icons.storefront_rounded, color: Colors.white, size: size * 0.45)
+        : Center(
+            child: Text(
+              initial.substring(0, 1).toUpperCase(),
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: size * 0.45,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+          );
     return Container(
       width: size,
       height: size,
       padding: const EdgeInsets.all(6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: value.isEmpty ? _dBlue : Colors.white,
         borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: _dBorderColor(context)),
         boxShadow: const [
@@ -9319,7 +9746,7 @@ class _TinyTag extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
       decoration: BoxDecoration(
-        color: highlighted ? const Color(0xFF14804A) : _dSurface(context),
+        color: highlighted ? PassengerPalette.green : _dSurface(context),
         borderRadius: BorderRadius.circular(99),
       ),
       child: Text(
@@ -9446,7 +9873,7 @@ class _Skeleton extends StatelessWidget {
       decoration: BoxDecoration(
         color: _dDark(context)
             ? const Color(0xFF1D2733)
-            : const Color(0xFFE9EDF3),
+            : PassengerPalette.gray,
         borderRadius: BorderRadius.circular(18),
       ),
     );
@@ -9634,103 +10061,14 @@ Future<void> showMarketOrderReviewDialog(
     );
   }
 
-    int rating = 5;
-    String? productId;
-    final items = _dRows(
-      order['items'],
-    ).where((item) => item['product_id'] != null).toList();
-    final comment = TextEditingController();
-    final save = await showDialog<bool>(
-      context: context,
-      builder: (context) => StatefulBuilder(
-        builder: (context, setLocal) => AlertDialog(
-          title: Text('Califica tu pedido'),
-          content: SizedBox(
-            width: 480,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                DropdownButtonFormField<String?>(
-                  value: productId,
-                  decoration: const InputDecoration(
-                    labelText: '¿Qué quieres calificar?',
-                  ),
-                  items: [
-                    const DropdownMenuItem<String?>(
-                      value: null,
-                      child: Text('El comercio en general'),
-                    ),
-                    ...items.map(
-                      (item) => DropdownMenuItem<String?>(
-                        value: item['product_id']?.toString(),
-                        child: Text(
-                          item['product_name']?.toString() ?? 'Producto',
-                        ),
-                      ),
-                    ),
-                  ],
-                  onChanged: (value) => setLocal(() => productId = value),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(
-                    5,
-                    (index) => IconButton(
-                      onPressed: () => setLocal(() => rating = index + 1),
-                      icon: Icon(
-                        index < rating
-                            ? Icons.star_rounded
-                            : Icons.star_border_rounded,
-                        color: const Color(0xFFFFB020),
-                      ),
-                    ),
-                  ),
-                ),
-                TextField(
-                  controller: comment,
-                  maxLines: 3,
-                  decoration: InputDecoration(
-                    labelText: productId == null
-                        ? 'Opinión del comercio'
-                        : 'Opinión del producto',
-                  ),
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: Text('Cancelar'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(context, true),
-              child: Text('Enviar'),
-            ),
-          ],
-        ),
-      ),
-    );
-    if (save == true) {
-      try {
-        await service.marketplaceSubmitReview(
-          orderId: order['id'].toString(),
-          rating: rating,
-          comment: comment.text.trim(),
-          productId: productId,
-        );
-        snack(
-          productId == null
-              ? 'Gracias por calificar el comercio.'
-              : 'Gracias por calificar el producto.',
-        );
-      } catch (e) {
-        snack(e);
-      }
-    }
-    comment.dispose();
-  }
+  return _showOrderReviewDialog(
+    context,
+    service,
+    order,
+    _dRows(order['items']),
+    snack,
+  );
+}
 
 /// Etiqueta del estado de un pedido de comida o súper (para el Historial).
 String marketOrderStatusLabel(String status) => _orderStatusLabel(status);
