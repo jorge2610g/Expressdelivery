@@ -87,12 +87,10 @@ Future<void> _finish(WidgetTester tester) async {
 void main() {
   test('estado y respuestas del servidor', () {
     final first = PassengerPhotoState.fromJson(
-        {'enabled': true, 'needs': 'first_photo', 'in_review': false});
+        {'enabled': true, 'needs': 'first_photo'});
     expect(first.needs, PassengerPhotoKind.first);
     expect(PassengerPhotoState.fromJson({'enabled': true, 'needs': 'none'}).needs,
         isNull);
-    expect(PassengerPhotoResult.fromJson({'ok': false, 'error': 'daily_limit'})
-        .decision, PassengerPhotoDecision.limit);
     expect(PassengerPhotoResult.fromJson({'ok': false}).decision,
         PassengerPhotoDecision.unavailable);
     // Nunca se aprueba por una respuesta desconocida.
@@ -176,17 +174,44 @@ void main() {
     expect(find.text('Foto de perfil guardada.'), findsNothing);
   });
 
-  testWidgets('Perfil: abre la cámara directo y avisa si queda en revisión',
+  testWidgets('Perfil: al tercer intento sin coincidir queda la foto nueva',
       (tester) async {
-    final fake =
-        _Fake([const PassengerPhotoResult(PassengerPhotoDecision.review)]);
+    final fake = _Fake([
+      _no('mismatch'),
+      _no('mismatch'),
+      PassengerPhotoResult.fromJson({
+        'ok': true,
+        'decision': 'approved',
+        'reason': 'mismatch',
+        'replaced': true,
+        'allowed': true,
+      }),
+    ]);
     final opened = await _open(tester, PassengerPhotoKind.profile, fake);
     await _finish(tester);
-    expect(fake.prep, [true]);
-    expect(find.text('Tu foto quedó en revisión'), findsOneWidget);
-    await tester.tap(find.text('Entendido'));
-    await tester.pumpAndSettle();
+    for (var i = 0; i < 2; i++) {
+      expect(find.text('Tu foto no coincide'), findsOneWidget);
+      expect(find.textContaining('revisión'), findsNothing);
+      expect(opened.closed, isFalse);
+      await tester.tap(find.text('Tomar otra foto'));
+      await _finish(tester);
+    }
+    expect(fake.prep, [true, false, false]);
     expect(opened.value, isTrue);
+    expect(find.text('Esta es ahora tu foto de perfil.'), findsOneWidget);
+  });
+
+  testWidgets('selfie del día: al tercer intento no se bloquea el viaje',
+      (tester) async {
+    final fake = _Fake([
+      const PassengerPhotoResult(PassengerPhotoDecision.rejected,
+          reason: 'not_live', allowed: true),
+    ]);
+    final opened = await _open(tester, PassengerPhotoKind.daily, fake);
+    await tester.tap(find.text('Tomar selfie'));
+    await _finish(tester);
+    expect(opened.value, isTrue);
+    expect(find.textContaining('Sigue con tu viaje.'), findsOneWidget);
   });
 
   testWidgets('Perfil: salir de la cámara vuelve sin cambiar nada',
@@ -250,5 +275,12 @@ void main() {
     expect(edge, contains('/photo/liveness/v2'));
     expect(edge, contains('/photo/similarity'));
     expect(edge, isNot(contains('console.')));
+    final sinRevision = File(
+            'supabase/migrations/20261223010000_foto_pasajero_sin_revision.sql')
+        .readAsStringSync();
+    expect(sinRevision, isNot(contains("'review'")));
+    expect(sinRevision, isNot(contains('daily_limit')));
+    expect(sinRevision, contains('drop column if exists pending_photo_path'));
+    expect(edge, isNot(contains('review')));
   });
 }

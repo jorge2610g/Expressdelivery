@@ -3439,7 +3439,6 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
               onChangePhoto: data.photo?.enabled == true
                   ? _changePassengerPhoto
                   : null,
-              photoInReview: data.photo?.inReview == true,
               avatarPath: data.driverProfile?['profile_photo_path']?.toString(),
               avatarUrl: user?['avatar_url']?.toString(),
               completedTrips: completed,

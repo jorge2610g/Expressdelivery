@@ -12,7 +12,9 @@ import 'driver_photo_upload.dart';
 import 'passenger_verification.dart';
 
 // Foto del pasajero (docs/maquetas/flujo-pasajero/ESPECIFICACION.md, 4.21, punto
-// 10; capturas 27g a 27s). Sin carnet: en el primer viaje una selfie de una
+// 10; capturas 27g a 27s). Nada queda en revisión:
+// si no pasa, se toma otra. Al tercer intento el servidor deja seguir: si es una
+// persona real, esa foto queda como la de perfil. Sin carnet: en el primer viaje una selfie de una
 // persona real queda como foto de perfil; la selfie del día se compara con ella
 // y no la cambia; la foto solo se cambia desde el Perfil. El interruptor y todas
 // las decisiones son del servidor (función `passenger-photo-check`).
@@ -34,16 +36,12 @@ class PassengerPhotoState {
   const PassengerPhotoState({
     required this.enabled,
     this.needs,
-    this.inReview = false,
   });
 
   final bool enabled;
 
   /// Lo que falta antes de pedir un viaje, o null si no falta nada.
   final PassengerPhotoKind? needs;
-
-  /// La foto nueva no coincidió con la anterior y la revisa Express.
-  final bool inReview;
 
   factory PassengerPhotoState.fromJson(Map<dynamic, dynamic> json) =>
       PassengerPhotoState(
@@ -53,14 +51,13 @@ class PassengerPhotoState {
           'daily_photo' => PassengerPhotoKind.daily,
           _ => null,
         },
-        inReview: json['in_review'] == true,
       );
 }
 
-enum PassengerPhotoDecision { approved, rejected, review, unavailable, limit }
+enum PassengerPhotoDecision { approved, rejected, unavailable }
 
 class PassengerPhotoResult {
-  const PassengerPhotoResult(this.decision, {this.reason, this.allowed = false});
+  const PassengerPhotoResult(this.decision, {this.reason, this.allowed = false, this.replaced = false});
 
   final PassengerPhotoDecision decision;
 
@@ -70,12 +67,12 @@ class PassengerPhotoResult {
   /// El viaje se puede pedir.
   final bool allowed;
 
+  /// Tercer intento sin coincidir: esta foto pasó a ser la de perfil.
+  final bool replaced;
+
   factory PassengerPhotoResult.fromJson(Object? json) {
     if (json is! Map) {
       return const PassengerPhotoResult(PassengerPhotoDecision.unavailable);
-    }
-    if (json['error'] == 'daily_limit') {
-      return const PassengerPhotoResult(PassengerPhotoDecision.limit);
     }
     return PassengerPhotoResult(
       json['ok'] != true
@@ -83,11 +80,11 @@ class PassengerPhotoResult {
           : switch (json['decision']) {
               'approved' => PassengerPhotoDecision.approved,
               'rejected' => PassengerPhotoDecision.rejected,
-              'review' => PassengerPhotoDecision.review,
               _ => PassengerPhotoDecision.unavailable,
             },
       reason: json['reason']?.toString(),
       allowed: json['ok'] == true && json['allowed'] == true,
+      replaced: json['ok'] == true && json['replaced'] == true,
     );
   }
 }
@@ -255,7 +252,7 @@ Future<bool?> showPassengerPhotoFlow(
       ),
     );
 
-enum _Step { ask, checking, rejected, failed, review, limit }
+enum _Step { ask, checking, rejected, failed }
 
 class PassengerPhotoFlowPage extends StatefulWidget {
   const PassengerPhotoFlowPage({
@@ -321,14 +318,18 @@ class _PassengerPhotoFlowPageState extends State<PassengerPhotoFlowPage> {
     _busy = false;
     if (!mounted) return;
     if (result.decision == PassengerPhotoDecision.approved || result.allowed) {
-      if (result.decision == PassengerPhotoDecision.approved && !_daily) {
-        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
-          SnackBar(
-            content: Text(
-              _first ? 'Foto de perfil guardada.' : 'Foto actualizada.',
-            ),
-          ),
-        );
+      final message = switch (result.decision) {
+        _ when result.replaced => 'Esta es ahora tu foto de perfil.',
+        PassengerPhotoDecision.approved when _first =>
+          'Foto de perfil guardada.',
+        PassengerPhotoDecision.approved when _profile => 'Foto actualizada.',
+        PassengerPhotoDecision.rejected =>
+          'Sigue con tu viaje. Te pedimos la foto la próxima vez.',
+        _ => null,
+      };
+      if (message != null) {
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(SnackBar(content: Text(message)));
       }
       _close(true);
       return;
@@ -337,8 +338,6 @@ class _PassengerPhotoFlowPageState extends State<PassengerPhotoFlowPage> {
       _result = result;
       _step = switch (result.decision) {
         PassengerPhotoDecision.rejected => _Step.rejected,
-        PassengerPhotoDecision.review => _Step.review,
-        PassengerPhotoDecision.limit => _Step.limit,
         _ => _Step.failed,
       };
     });
@@ -604,7 +603,9 @@ class _PassengerPhotoFlowPageState extends State<PassengerPhotoFlowPage> {
           color: PassengerPalette.red,
           title: _daily
               ? 'No pudimos confirmar que eres tú'
-              : 'No aceptamos esta foto',
+              : _result?.reason == 'mismatch'
+                  ? 'Tu foto no coincide'
+                  : 'No aceptamos esta foto',
           text: _why,
           actions: [
             _primary('Tomar otra foto', () => _take(showPrep: false)),
@@ -623,21 +624,6 @@ class _PassengerPhotoFlowPageState extends State<PassengerPhotoFlowPage> {
             if (_first) _outlined('Pedir mi viaje sin foto', _skip),
             close,
           ],
-        ),
-      _Step.review => _outcome(
-          icon: Icons.hourglass_top_rounded,
-          color: PassengerPalette.accent(context),
-          title: 'Tu foto quedó en revisión',
-          text:
-              'No se parece a tu foto anterior, así que la revisa una persona de Express. Mientras tanto sigue tu foto de siempre.',
-          actions: [_primary('Entendido', () => _close(true))],
-        ),
-      _Step.limit => _outcome(
-          icon: Icons.hourglass_top_rounded,
-          color: PassengerPalette.orange,
-          title: 'Llegaste al límite de intentos',
-          text: 'Intenta de nuevo en 24 horas.',
-          actions: [_primary('Entendido', () => _close(false))],
         ),
     };
     return PopScope(

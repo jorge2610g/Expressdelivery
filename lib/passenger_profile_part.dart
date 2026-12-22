@@ -14,7 +14,6 @@ class _PassengerProfileBody extends StatelessWidget {
 
   /// Cambiar la foto; null si la comprobación está apagada en su zona.
   final VoidCallback? onChangePhoto;
-  final bool photoInReview;
   final String? avatarPath;
   final String? avatarUrl;
   final int completedTrips;
@@ -42,7 +41,6 @@ class _PassengerProfileBody extends StatelessWidget {
     required this.email,
     required this.photoPath,
     required this.onChangePhoto,
-    required this.photoInReview,
     required this.avatarPath,
     required this.avatarUrl,
     required this.completedTrips,
@@ -109,15 +107,6 @@ class _PassengerProfileBody extends StatelessWidget {
               ),
             ),
           ),
-          if (photoInReview)
-            Padding(
-              padding: const EdgeInsets.only(top: 8),
-              child: Text(
-                'Foto nueva en revisión',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 13, color: muted),
-              ),
-            ),
           const SizedBox(height: 10),
           Text(
             displayName,

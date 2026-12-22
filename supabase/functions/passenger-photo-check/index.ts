@@ -4,7 +4,9 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 // (profile_photo), sin carnet. Comprueba que haya una cara, que sea una persona real y, si ya hay una foto de
 // referencia, que sea la misma persona. La app espera la respuesta. Nunca queda como foto de perfil una foto sin
 // comprobar. Las decisiones y el interruptor los aplica la base (passenger_photo_begin_v1 y _apply_v1).
-// Quién puede llamar: el propio pasajero (solo para sí mismo) o un administrador (action review).
+// Si no pasa, la persona toma otra. Al tercer intento sigue: si es una persona real, esa foto queda como la de perfil
+// (replaced). Nada queda pendiente de revisión.
+// Quién puede llamar: solo el propio pasajero y solo para sí mismo.
 // Secreto: LUXAND_API_TOKEN. Las fotos no se escriben en logs.
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -18,7 +20,6 @@ const LUXAND = 'https://api.luxand.cloud';
 const BUCKET = 'passenger-verification';
 const PROFILE_BUCKET = 'passenger-profile';
 const MAX_BYTES = 4 * 1024 * 1024;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PHOTO_NAME = /^face_selfie-[0-9]+\.(jpg|png)$/;
 
 type Mime = 'image/jpeg' | 'image/png';
@@ -148,28 +149,8 @@ async function runPhoto(admin: any, userId: string, body: any) {
       await dropOldProfile(admin, userId, job.profile_path, profilePath);
     }
   }
-  const trash = [applied.keep === true || path === job.reference_path ? null : path, applied.replaced_pending]
-    .filter((p) => typeof p === 'string');
-  if (trash.length > 0) await admin.storage.from(BUCKET).remove(trash);
-  return { ok: true, decision: applied.decision, reason: applied.reason, allowed: applied.allowed === true };
-}
-
-// Administración: foto nueva del Perfil que no coincidió con la anterior.
-async function review(admin: any, userClient: any, body: any) {
-  const target = typeof body.user_id === 'string' && UUID.test(body.user_id) ? body.user_id.toLowerCase() : null;
-  if (!target || typeof body.approve !== 'boolean') return json({ ok: false, error: 'bad_request' }, 400);
-  const { data: info, error } = await userClient.rpc('admin_passenger_identity_get_v1', { p_user: target });
-  if (error || !info?.exists || !info.pending_photo_path) return json({ ok: false, error: 'not_allowed' }, 403);
-  const { data: before } = await admin.from('users').select('profile_photo_path').eq('id', target).maybeSingle();
-  const copied = body.approve ? await copyToProfile(admin, target, String(info.pending_photo_path)) : null;
-  if (body.approve && !copied) return json({ ok: false, error: 'copy_failed' }, 503);
-  const { data: done, error: reviewError } = await userClient.rpc('admin_passenger_photo_review_v1', {
-    p_user: target, p_approve: body.approve, p_profile_path: copied,
-  });
-  if (reviewError || !done?.ok) return json({ ok: false, error: 'not_allowed' }, 403);
-  if (copied) await dropOldProfile(admin, target, before?.profile_photo_path, copied);
-  else await admin.storage.from(BUCKET).remove([String(done.photo_path)]);
-  return json({ ok: true });
+  if (applied.keep !== true && path !== job.reference_path) await admin.storage.from(BUCKET).remove([path]);
+  return { ok: true, decision: applied.decision, reason: applied.reason, replaced: applied.replaced === true, allowed: applied.allowed === true };
 }
 
 Deno.serve(async (request) => {
@@ -188,7 +169,6 @@ Deno.serve(async (request) => {
   try { body = await request.json(); } catch { body = null; }
   const admin = createClient(url, service);
   try {
-    if (body?.action === 'review') return await review(admin, userClient, body);
     return json(await runPhoto(admin, userId, body));
   } catch {
     return json({ ok: false, error: 'unavailable' }, 500);
