@@ -1942,9 +1942,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       List<Map<String, dynamic>> rows;
       List<Map<String, dynamic>> ridePaymentMethods =
           <Map<String, dynamic>>[];
-      // Servicios de la zona marcados «Muy pronto» desde el panel: se ven
-      // tachados y no se pueden pedir.
-      var soonRows = <Map<String, dynamic>>[];
       Map<String, dynamic>? zone;
       var outsideCoverage = false;
 
@@ -1959,18 +1956,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         zone = rawZone is Map
             ? Map<String, dynamic>.from(rawZone)
             : null;
-        final rawSoon = context['coming_soon'];
-        if (rawSoon is List) {
-          soonRows = [
-            for (final row in rawSoon.whereType<Map>())
-              <String, dynamic>{
-                ...Map<String, dynamic>.from(row),
-                'coming_soon': true,
-                'enabled': false,
-                'passenger_visible': true,
-              },
-          ];
-        }
         final rawServices = context['services'];
         rows = rawServices is List
             ? rawServices
@@ -2092,7 +2077,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
       var categoryChanged = false;
       setState(() {
-        rideServices = [...usableServices, ...soonRows];
+        rideServices = [...usableServices];
         _nearby.setKinds(nearbyVehiclesFor(rideServices));
         parcelAvailable = canSendParcel;
         if (hasCoordinates && !canSendParcel && serviceType == 'delivery') {

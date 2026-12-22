@@ -11,21 +11,25 @@ enum DriverServiceState {
   pending,
   rejected,
   notRequested,
-  unavailable,
 }
 
 /// Una solicitud nunca concede el permiso: la aprobación es solo del panel.
-/// «No disponible» aplica cuando el servicio no está habilitado en la ciudad del
-/// conductor y no hay una solicitud o aprobación previa que mostrar.
 DriverServiceState driverServiceStateOf(Map<String, dynamic> row) {
   final status = row['status']?.toString() ?? 'not_requested';
-  final enabled = row['enabled'] != false;
   if (status == 'approved') return DriverServiceState.approved;
   if (status == 'pending') return DriverServiceState.pending;
-  if (!enabled) return DriverServiceState.unavailable;
   if (status == 'rejected') return DriverServiceState.rejected;
   return DriverServiceState.notRequested;
 }
+
+/// Solo existen los servicios activos en la ciudad del conductor: uno apagado no
+/// se nombra, aunque tenga una solicitud o aprobación anterior.
+List<Map<String, dynamic>> driverVisibleServices(Iterable<Object?> rows) => [
+      for (final row in rows.whereType<Map>())
+        if (row['enabled'] != false &&
+            expressPrimaryDriverServices.contains(row['service_key']?.toString()))
+          Map<String, dynamic>.from(row),
+    ];
 
 const _months = [
   'ene', 'feb', 'mar', 'abr', 'may', 'jun',
@@ -84,13 +88,7 @@ class _DriverWorkPermissionsPageState
         params: {'p_channel': ExpressRuntimeChannel.name},
       );
       if (!mounted) return;
-      setState(() => permissions = (raw as List)
-          .whereType<Map>()
-          .where((row) => expressPrimaryDriverServices.contains(
-                row['service_key']?.toString(),
-              ))
-          .map((row) => Map<String, dynamic>.from(row))
-          .toList());
+      setState(() => permissions = driverVisibleServices(raw as List));
     } catch (e) {
       if (!mounted) return;
       setState(() => error = ExpressRuntimeChannel.userSafeError(
@@ -214,8 +212,6 @@ class _ServiceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final state = driverServiceStateOf(row);
-    final city = row['city']?.toString() ?? '';
-    final muted = state == DriverServiceState.unavailable;
     final (pillText, pillBg, pillFg) = switch (state) {
       DriverServiceState.approved =>
         ('Aprobado', const Color(0xFFE6F4EA), const Color(0xFF146C2E)),
@@ -225,11 +221,6 @@ class _ServiceCard extends StatelessWidget {
         ('Rechazado', const Color(0xFFFDE8E6), const Color(0xFFB3261E)),
       DriverServiceState.notRequested =>
         ('Sin solicitar', const Color(0xFFEEF0F3), const Color(0xFF3C4043)),
-      DriverServiceState.unavailable => (
-          city.isEmpty ? 'No disponible' : 'No disponible en $city',
-          const Color(0xFFEEF0F3),
-          _muted,
-        ),
     };
     final reason = (row['reject_reason'] ?? '').toString().trim();
     final requested = driverServiceDate(row['requested_at']);
@@ -246,9 +237,7 @@ class _ServiceCard extends StatelessWidget {
         ),
       ),
     );
-    return Opacity(
-      opacity: muted ? .92 : 1,
-      child: Container(
+    return Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Colors.white,
@@ -264,12 +253,10 @@ class _ServiceCard extends StatelessWidget {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: muted
-                        ? const Color(0xFFEEF0F3)
-                        : const Color(0xFFE8F0FE),
+                    color: const Color(0xFFE8F0FE),
                     borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(icon, color: muted ? _muted : _blue),
+                  child: Icon(icon, color: _blue),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -278,17 +265,13 @@ class _ServiceCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 16,
                       fontWeight: FontWeight.w500,
-                      color: muted ? const Color(0xFF3C4043) : _ink,
+                      color: _ink,
                     ),
                   ),
                 ),
-                if (!muted) pill,
+                pill,
               ],
             ),
-            if (muted) ...[
-              const SizedBox(height: 12),
-              pill,
-            ],
             if (state == DriverServiceState.pending && requested.isNotEmpty) ...[
               const SizedBox(height: 12),
               Text('Solicitada el $requested',
@@ -320,7 +303,6 @@ class _ServiceCard extends StatelessWidget {
             ],
           ],
         ),
-      ),
     );
   }
 }

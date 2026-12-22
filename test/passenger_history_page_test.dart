@@ -74,7 +74,11 @@ Future<void> _pump(WidgetTester tester, _FakeService service) async {
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(MaterialApp(
-    home: ExpressHistoryPage(service: service, driver: false),
+    home: ExpressHistoryPage(
+      service: service,
+      driver: false,
+      activeServices: const {'ride', 'delivery', 'restaurants', 'markets'},
+    ),
   ));
   await tester.pumpAndSettle();
 }
@@ -140,6 +144,30 @@ void main() {
     expect(find.text('Envíos'), findsNothing);
     expect(find.text('Restaurante'), findsNothing);
     expect(find.text('Súper'), findsOneWidget);
+  });
+
+  testWidgets('con un solo servicio activo no hay filtro; al activarse otro aparece',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final service = _FakeService();
+    Widget page(Set<String> active) => MaterialApp(
+          home: ExpressHistoryPage(
+            service: service,
+            driver: false,
+            activeServices: active,
+          ),
+        );
+    await tester.pumpWidget(page(const {'ride'}));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Elegir servicio'), findsNothing);
+    await tester.pumpWidget(page(const {'ride', 'restaurants'}));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Elegir servicio'));
+    await tester.pumpAndSettle();
+    expect(find.text('Restaurante'), findsOneWidget);
+    expect(find.text('Súper'), findsNothing);
   });
 
   testWidgets('error al entrar: mensaje y Reintentar', (tester) async {

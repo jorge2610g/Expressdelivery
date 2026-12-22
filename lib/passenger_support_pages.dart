@@ -1649,7 +1649,14 @@ String _shortDate(DateTime? date) {
 /// Calificaciones: resumen privado, «Por calificar» y «Ya calificados».
 class PassengerRatingsPage extends StatefulWidget {
   final ExpressService service;
-  const PassengerRatingsPage({super.key, required this.service});
+
+  /// Servicios activos de la zona; los envíos solo salen si `delivery` lo está.
+  final Set<String> activeServices;
+  const PassengerRatingsPage({
+    super.key,
+    required this.service,
+    this.activeServices = const {'ride'},
+  });
 
   @override
   State<PassengerRatingsPage> createState() => _PassengerRatingsPageState();
@@ -1664,7 +1671,9 @@ class _PassengerRatingsPageState extends State<PassengerRatingsPage> {
   Future<_RatingsData> _load() async {
     final service = widget.service;
     final trips = await service.myTrips();
-    final deliveries = await service.myDeliveries();
+    final parcels = widget.activeServices.contains('delivery');
+    final deliveries =
+        parcels ? await service.myDeliveries() : const <Map<String, dynamic>>[];
     final ratings = List<Map<String, dynamic>>.from(
       await supabase
           .from('ratings')
@@ -1681,6 +1690,7 @@ class _PassengerRatingsPageState extends State<PassengerRatingsPage> {
       final route = trip['ride_requests'] is Map
           ? Map<String, dynamic>.from(trip['ride_requests'] as Map)
           : const <String, dynamic>{};
+      if (!parcels && route['service_mode'] == 'parcel') continue;
       final date = DateTime.tryParse(
         (trip['completed_at'] ?? trip['created_at'])?.toString() ?? '',
       )?.toLocal();

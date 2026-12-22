@@ -178,7 +178,7 @@ class _ModeChooserPageState extends State<ModeChooserPage> {
                                       asset: 'assets/modo/modo_pasajero.png',
                                       label: 'Pasajero',
                                       subtitle:
-                                          'Pide viajes, envíos y pedidos a domicilio',
+                                          'Pide y sigue tus viajes',
                                       current:
                                           widget.currentMode == 'passenger',
                                       onTap: _busy ? null : _passenger,

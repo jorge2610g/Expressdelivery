@@ -1441,21 +1441,13 @@ class _CustomerShellState extends State<_CustomerShell> {
     });
   }
 
+  /// Sin cobertura o sin servicios activos solo se ofrece «Viajes»: nunca se
+  /// anuncian servicios que no están activos.
   static const _coverageUnavailableModules = <Map<String, dynamic>>[
     <String, dynamic>{
       'module_key': 'ride',
       'title': 'Taxi',
       'subtitle': 'Pide un viaje',
-    },
-    <String, dynamic>{
-      'module_key': 'delivery',
-      'title': 'Envíos',
-      'subtitle': 'Envía un paquete',
-    },
-    <String, dynamic>{
-      'module_key': 'market',
-      'title': 'Delivery',
-      'subtitle': 'Restaurantes y tiendas',
     },
   ];
 
@@ -1688,11 +1680,19 @@ class _CustomerShellState extends State<_CustomerShell> {
       builder: (context, snapshot) {
         final active = _barModulesOf(snapshot.data);
         if (active != null) {
+          final before = homeServices;
           homeServices = passengerServiceBarState(
             active,
             marketModules: passengerMarketModulesOf(snapshot.data),
             order: passengerServiceBarOrderOf(snapshot.data),
           ).visible;
+          // Historial y Perfil se arman fuera de este builder: se avisa al
+          // cambiar para que solo muestren lo activo.
+          if (!setEquals(before.toSet(), homeServices.toSet())) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) setState(() {});
+            });
+          }
         }
         final selected = selectedHomeModule;
         if (selected != null) return _passengerModulePage(selected);
@@ -1890,12 +1890,15 @@ class _CustomerShellState extends State<_CustomerShell> {
             _openPage(PassengerContactsPage(service: widget.service)),
         onAvisos: () => _openPage(PassengerAvisosPage(service: widget.service)),
         onRatings: () =>
-            _openPage(PassengerRatingsPage(service: widget.service)),
+            _openPage(PassengerRatingsPage(
+                service: widget.service,
+                activeServices: homeServices.toSet())),
         onSupport: () =>
             _openPage(PassengerSupportPage(service: widget.service)),
         onPrivacy: () =>
             _openPage(PassengerPrivacyPage(service: widget.service)),
         onBenefits: _openBenefits,
+        activeServices: homeServices.toSet(),
         onStartTripFromHistory: _startTripFromHistory,
       ),
     ];
@@ -2186,7 +2189,6 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
       'market' => 'Restaurantes y tiendas',
       _ => module['subtitle']?.toString() ?? '',
     };
-    final soon = module['coming_soon'] == true;
     final card = Material(
       borderRadius: BorderRadius.circular(24), clipBehavior: Clip.antiAlias,
       child: InkWell(onTap: () => widget.onSelect(key), child: Ink(
@@ -2195,11 +2197,9 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
         child: Column(mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(name, style: TextStyle(color: Colors.white,
-            fontSize: 22, fontWeight: FontWeight.w900,
-            decoration: soon ? TextDecoration.lineThrough : null,
-            decorationThickness: 2)),
+            fontSize: 22, fontWeight: FontWeight.w900)),
           const SizedBox(height: 4),
-          Text(soon ? 'Muy pronto' : subtitle,
+          Text(subtitle,
             style: const TextStyle(color: Colors.white, fontSize: 12,
               fontWeight: FontWeight.w700)),
           Align(alignment: Alignment.centerRight,
@@ -2208,18 +2208,8 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
         ]),
       )),
     );
-    return SizedBox(width: width, child: soon
-        ? Opacity(opacity: 0.55, child: GestureDetector(
-            onTap: () => _comingSoon(name), child: AbsorbPointer(child: card)))
-        : card);
+    return SizedBox(width: width, child: card);
   }
-
-  void _comingSoon(String name) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(
-      content: Text('$name llega muy pronto.'),
-      duration: const Duration(seconds: 2),
-    ));
 
   Widget _quickAction({
     required IconData icon,
@@ -2228,16 +2218,9 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
     required String module,
     required bool dark,
   }) {
-    final soon = widget.modules.any(
-        (m) => m['module_key'] == module && m['coming_soon'] == true);
-    final body = _quickActionBody(
-      icon: icon, title: title,
-      subtitle: soon ? 'Muy pronto' : subtitle,
+    return _quickActionBody(
+      icon: icon, title: title, subtitle: subtitle,
       module: module, dark: dark);
-    if (!soon) return body;
-    return Opacity(opacity: 0.55, child: GestureDetector(
-      onTap: () => _comingSoon(module == 'ride' ? 'Viajes' : 'Envíos'),
-      child: AbsorbPointer(child: body)));
   }
 
   Widget _quickActionBody({
@@ -2403,37 +2386,6 @@ class _PassengerLandingPageState extends State<_PassengerLandingPage> {
               placement: 'services_home',
               compact: true,
             ),
-            if (modules.any((m) => m['module_key'] == 'market')) ...[
-              const SizedBox(height: 23),
-              Text('Explora cerca de ti', style: TextStyle(
-                color: text, fontSize: 18, fontWeight: FontWeight.w900)),
-              const SizedBox(height: 11),
-              ContentSizedHorizontalList(
-                itemCount: 4,
-                itemBuilder: (context, i) {
-                  const items = <(String, IconData, Color)>[
-                    ('Restaurantes', Icons.restaurant_rounded, Color(0xFFFFE2C8)),
-                    ('Supermercados', Icons.shopping_basket_rounded, Color(0xFFDFF5E7)),
-                    ('Farmacias', Icons.local_pharmacy_rounded, Color(0xFFDDEBFF)),
-                    ('Tiendas', Icons.storefront_rounded, Color(0xFFF0E2FF)),
-                  ];
-                  final item = items[i];
-                  return SizedBox(width: 132, child: Material(
-                    color: item.$3, borderRadius: BorderRadius.circular(19),
-                    child: InkWell(onTap: () => widget.onSelect('market'),
-                      child: Padding(padding: const EdgeInsets.all(12),
-                        child: Column(mainAxisSize: MainAxisSize.min, children: [
-                          Icon(item.$2, size: 48, color: const Color(0xFF274766)),
-                          const SizedBox(height: 10),
-                          Text(item.$1, textAlign: TextAlign.center,
-                            style: const TextStyle(color: Color(0xFF1D3351), fontWeight: FontWeight.w900)),
-                        ]),
-                      ),
-                    ),
-                  ));
-                },
-              ),
-            ],
             const SizedBox(height: 16),
             PassengerAdSlot(
               service: widget.service,
@@ -4655,6 +4607,7 @@ class _DriverEarningsState extends State<_DriverEarnings> {
     final trips = await widget.service.myTrips();
     final deliveries = await widget.service.myDeliveries();
     final wallet = await widget.service.myWallet();
+    final active = await widget.service.driverActiveServices();
 
     final completedTrips = trips
         .where(
@@ -4699,6 +4652,8 @@ class _DriverEarningsState extends State<_DriverEarnings> {
       count: completedTrips.length + completedDeliveries.length,
       trips: completedTrips,
       deliveries: completedDeliveries,
+      deliveryActive: active != null &&
+          (active.contains('parcel') || active.contains('market')),
       defaultCurrency:
           expressCurrencyCode(wallet['currency'], fallback: 'BOB'),
     );
@@ -4856,6 +4811,8 @@ class _DriverEarningsState extends State<_DriverEarnings> {
                         defaultCurrency: data.defaultCurrency,
                       ),
                     ),
+                    // Con entregas pagadas siempre se ve ese dinero.
+                    if (data.deliveryActive || data.deliveries.isNotEmpty) ...[
                     const SizedBox(width: 10),
                     Expanded(
                       child: _EarningMetric(
@@ -4866,6 +4823,7 @@ class _DriverEarningsState extends State<_DriverEarnings> {
                         defaultCurrency: data.defaultCurrency,
                       ),
                     ),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 18),
@@ -5103,9 +5061,13 @@ class _EarningsBundle {
   final int count;
   final List<Map<String, dynamic>> trips;
   final List<Map<String, dynamic>> deliveries;
+
+  /// Envíos o pedidos activos en la ciudad.
+  final bool deliveryActive;
   final String defaultCurrency;
 
   const _EarningsBundle({
+    required this.deliveryActive,
     required this.totals,
     required this.currencyCounts,
     required this.count,

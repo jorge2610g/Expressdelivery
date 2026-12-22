@@ -18,7 +18,7 @@ void main() {
 
   test('driver parcel history renders map, fare and clear service labels', () {
     final source = File('lib/express_account_pages.dart').readAsStringSync();
-    expect(source, contains("widget.driver ? 'Historial de viajes y envíos'"));
+    expect(source, contains("_parcels ? 'Historial de viajes y envíos' : 'Historial de viajes'"));
     expect(source, contains("entry.delivery || route['service_mode'] == 'parcel'"));
     expect(source, contains("isParcel ? 'Mapa del envío' : 'Mapa del viaje'"));
     expect(source, contains("label: isParcel ? 'Código de envío' : 'Código de viaje'"));

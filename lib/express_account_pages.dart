@@ -280,12 +280,13 @@ Map<String, dynamic> tripRouteForReplay(
 /// súper, de 10 en 10); el conductor conserva el de siempre.
 ///
 /// [activeServices] son las claves de servicio activas de la zona (`ride`,
-/// `delivery`, `restaurants`, `markets`); null = los cuatro.
+/// `delivery`, `restaurants`, `markets`). Lo que no está activo no se muestra ni
+/// en el filtro ni en la lista.
 class ExpressHistoryPage extends StatelessWidget {
   final ExpressService service;
   final bool driver;
   final String initialFilter;
-  final Set<String>? activeServices;
+  final Set<String> activeServices;
   final void Function(Map<String, dynamic> route, bool reverse)? onStartTripFromHistory;
 
   const ExpressHistoryPage({
@@ -293,7 +294,7 @@ class ExpressHistoryPage extends StatelessWidget {
     required this.service,
     required this.driver,
     this.initialFilter = 'all',
-    this.activeServices,
+    this.activeServices = const {'ride'},
     this.onStartTripFromHistory,
   });
 
@@ -333,6 +334,9 @@ class _DriverHistoryPage extends StatefulWidget {
 
 class _ExpressHistoryPageState extends State<_DriverHistoryPage> {
   int refresh = 0;
+
+  /// Envíos activos en la ciudad del conductor; sin activar no se nombran.
+  bool _parcels = false;
   late String filter;
   String period = 'today';
   late Future<List<_HistoryEntry>> historyFuture;
@@ -375,6 +379,7 @@ class _ExpressHistoryPageState extends State<_DriverHistoryPage> {
   }
 
   Future<List<_HistoryEntry>> _load() async {
+    var hideParcels = false;
     final scheduledView = filter == 'scheduled';
     final range = scheduledView ? null : _periodRange();
     final trips = await widget.service.myTrips(
@@ -383,6 +388,14 @@ class _ExpressHistoryPageState extends State<_DriverHistoryPage> {
       limit: 250,
     );
     final entries = <_HistoryEntry>[];
+    if (widget.driver) {
+      final active = await widget.service.driverActiveServices();
+      if (mounted && active != null && active.contains('parcel') != _parcels) {
+        setState(() => _parcels = active.contains('parcel'));
+      }
+      // Sin respuesta no se esconde ningún trabajo ya hecho.
+      hideParcels = active != null && !active.contains('parcel');
+    }
 
     for (final trip in trips) {
       final belongs = widget.driver
@@ -395,6 +408,7 @@ class _ExpressHistoryPageState extends State<_DriverHistoryPage> {
       final route = rawRoute is Map
           ? Map<String, dynamic>.from(rawRoute)
           : <String, dynamic>{};
+      if (hideParcels && route['service_mode'] == 'parcel') continue;
       final date = DateTime.tryParse(
             (trip['completed_at'] ?? trip['created_at'])?.toString() ?? '',
           ) ??
@@ -423,6 +437,7 @@ class _ExpressHistoryPageState extends State<_DriverHistoryPage> {
         // A legacy Envíos lookup must never hide the driver's Taxi trips.
         deliveries = <Map<String, dynamic>>[];
       }
+      if (hideParcels) deliveries = <Map<String, dynamic>>[];
       for (final delivery in deliveries) {
         if (delivery['channel']?.toString() != widget.service.runtimeChannel ||
             delivery['courier_id']?.toString() != widget.service.userId ||
@@ -494,7 +509,9 @@ class _ExpressHistoryPageState extends State<_DriverHistoryPage> {
         foregroundColor: _hubText(context),
         surfaceTintColor: _hubSurface(context),
         title: Text(
-          widget.driver ? 'Historial de viajes y envíos' : 'Actividad',
+          widget.driver
+              ? (_parcels ? 'Historial de viajes y envíos' : 'Historial de viajes')
+              : 'Actividad',
           style: const TextStyle(fontWeight: FontWeight.w900),
         ),
         actions: [
@@ -612,10 +629,14 @@ class _ExpressHistoryPageState extends State<_DriverHistoryPage> {
                         : Icons.history_rounded,
                     title: filter == 'scheduled'
                         ? 'No tienes viajes programados.'
-                        : 'Todavía no hay viajes ni envíos aquí',
+                        : (_parcels
+                            ? 'Todavía no hay viajes ni envíos aquí'
+                            : 'Todavía no hay viajes aquí'),
                     text: filter == 'scheduled'
                         ? 'Los viajes que programes aparecerán en esta lista.'
-                        : 'Los viajes y envíos completados o cancelados aparecerán aquí.',
+                        : (_parcels
+                            ? 'Los viajes y envíos completados o cancelados aparecerán aquí.'
+                            : 'Los viajes completados o cancelados aparecerán aquí.'),
                   )
                 else
                   ...rows.map(
@@ -2913,13 +2934,7 @@ class _PaymentOption extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            if (!enabled) ...[
-                              const SizedBox(width: 8),
-                              const _PaymentStatusChip(
-                                label: 'Próximamente',
-                                active: false,
-                              ),
-                            ] else if (selectionLabel != null) ...[
+                            if (enabled && selectionLabel != null) ...[
                               const SizedBox(width: 8),
                               _PaymentStatusChip(
                                 label: selectionLabel!,
@@ -3016,7 +3031,7 @@ class _PaymentMethodSummary extends StatelessWidget {
             const SizedBox(height: 8),
             Text(
               cash && !card && !wallet
-                  ? 'Efectivo activo · tarjeta y billetera próximamente'
+                  ? 'Efectivo'
                   : 'Métodos disponibles configurados por Express',
               style: TextStyle(
                 color: _hubPax(context) ? _hubMutedText(context) : _hubMuted,
@@ -3151,6 +3166,9 @@ class ExpressProfileHubPage extends StatefulWidget {
   /// incluye esos pedidos y abre su seguimiento. Se conserva el parámetro.
   final VoidCallback? onMyMarketOrders;
 
+  /// Pasajero: servicios activos de la zona, para el Historial.
+  final Set<String> activeServices;
+
   /// Pasajero, grupo «Soporte y seguridad»: pantallas nuevas de Avisos,
   /// Calificaciones y Ayuda y soporte. Si vienen nulos se abre lo de hoy
   /// (Avisos y Ayuda); sin Calificaciones la fila no se muestra.
@@ -3174,6 +3192,7 @@ class ExpressProfileHubPage extends StatefulWidget {
     required this.onSafety,
     this.onStartTripFromHistory,
     this.onMyMarketOrders,
+    this.activeServices = const {'ride'},
     this.onAvisos,
     this.onRatings,
     this.onSupport,
@@ -3433,6 +3452,7 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
 
           if (!widget.driver) {
             return _PassengerProfileBody(
+              activeServices: widget.activeServices,
               service: widget.service,
               displayName: displayName,
               email: email,

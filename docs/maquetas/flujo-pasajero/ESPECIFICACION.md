@@ -139,6 +139,7 @@ En la app hoy: `PassengerMapHome` y `_PassengerInitialPanel` (`lib/video_style_h
      - Envíos: abre 2 en modo envío (4.17).
      - Restaurante y Súper: cada uno abre su propia portada (4.16). **No se fusionan** (decisión del propietario, 2026-12-21).
      - **Orden (propietario, 2026-12-21): Viajes · Envíos · Restaurante · Súper.** Hoy el orden normal de la app es Viajes, Restaurante, Envíos, Supermercado (`passengerServiceBarOrder`): al implementar, cambia el orden normal. El orden que se guarde en el panel sigue mandando.
+     - **Regla general (propietario, 2026-12-22): lo que no está activo no se nombra en ninguna pantalla** (filtros, historial, cupones, calificaciones, textos), sin «No disponible» ni «Muy pronto».
      - Solo se muestran los servicios **activos** de la zona (los que no están en «Muy pronto» ni apagados en el panel), en el orden del panel, como ya hace `passenger_service_bar.dart`. Los recuadros mantienen su tamaño (cuadrícula de 4 columnas) y se alinean a la izquierda.
      - **Con un solo servicio activo (por ejemplo, solo Viajes), la sección «Servicios» entera desaparece**: título y recuadros. El inicio pasa del buscador y los lugares guardados directo a «Cerca de ti» (captura `01a-inicio-un-servicio`).
      - Cuando se vuelve a activar otro servicio en el panel, la sección reaparece sola, con los servicios activos.
@@ -554,13 +555,13 @@ Inventario (pasajero), de arriba hacia abajo:
 
 Cada opción: tarjeta blanca de radio 20 con borde `#E5E7EB`, filas de 56 px, ícono `#4B5563` de 24 px, texto de 16 px peso 700, flecha › y una división desde los 55 px.
 
-### 4.14 Historial único (capturas `14` a `14j`)
+### 4.14 Historial único (capturas `14` a `14k`)
 
 **Un solo historial** para viajes, envíos, restaurante y súper (decisión del propietario, 2026-12-21). Reemplaza la pantalla «Actividad» de la app (`ExpressHistoryPage`, `lib/express_account_pages.dart`, ≈ línea 221) para el **pasajero**. El historial del conductor no cambia. Usa la paleta única.
 
 **Barra de arriba:** título «Historial», botón de rayitas (`tune`, «Elegir servicio») y «Actualizar». Ya **no** hay botones Hoy / Semana / Mes ni Todos / Completados / Cancelados / Programados, ni botones de servicio a la vista.
 
-**Elegir servicio:** el botón de rayitas abre una hoja desde abajo, «¿Qué quieres ver?»: Todos los servicios (al entrar) · Viajes · Envíos · Restaurante · Súper. Solo se listan los servicios activos de la zona. Al elegir, la hoja se cierra, el botón queda en azul y arriba de la lista aparece el nombre con una ✕ para volver a «Todos los servicios». Tocar fuera cierra la hoja.
+**Elegir servicio:** el botón de rayitas abre una hoja desde abajo, «¿Qué quieres ver?»: Todos los servicios (al entrar) · Viajes · Envíos · Restaurante · Súper. Solo se listan los servicios activos de la zona **y la lista tampoco muestra registros pasados de un servicio apagado** (vuelven al activarlo); lo que está en curso se ve siempre. Con un solo servicio activo no hay botón de rayitas. Al elegir, la hoja se cierra, el botón queda en azul y arriba de la lista aparece el nombre con una ✕ para volver a «Todos los servicios». Tocar fuera cierra la hoja.
 
 **Lista:**
 
@@ -577,7 +578,7 @@ Cada opción: tarjeta blanca de radio 20 con borde `#E5E7EB`, filas de 56 px, í
 - Si falla al bajar: se conserva lo ya cargado y sale «No pudimos cargar más.» con «Reintentar».
 - En la app hace falta una función nueva en el servidor (migración nueva) que una los servicios, devuelva solo los datos de la fila, solo los del propio usuario y de su entorno, y continúe desde la fecha y el id del último registro recibido (no por número de página, para no repetir ni saltar filas). Hoy la app pide hasta 250 viajes y 250 solicitudes por periodo, y hasta 80 pedidos.
 
-**Vacío:** «Todavía no hay nada aquí» / «Tus viajes, envíos y pedidos aparecerán aquí.». **Error al entrar:** «No pudimos cargar esta sección.» y «Reintentar».
+**Vacío:** «Todavía no hay nada aquí» / «Lo que pidas aparecerá aquí.». **Error al entrar:** «No pudimos cargar esta sección.» y «Reintentar».
 
 **Detalle de un viaje o envío** (al tocar la fila; sin barra inferior): igual en contenido a `ExpressTripDetailPage` (≈ línea 850).
 

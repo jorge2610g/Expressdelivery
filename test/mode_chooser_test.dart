@@ -78,7 +78,7 @@ void main() {
       findsOneWidget,
     );
     expect(
-      find.text('Pide viajes, envíos y pedidos a domicilio'),
+      find.text('Pide y sigue tus viajes'),
       findsOneWidget,
     );
     expect(find.text('Regístrate para conducir con Express'), findsOneWidget);

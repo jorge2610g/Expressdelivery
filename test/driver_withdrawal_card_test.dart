@@ -56,9 +56,9 @@ void main() {
     expect(cleanAccountNumber('1' * 21), isNull);
   });
 
-  test('efectivo queda visible pero apagado y se pide QR con imagen', () {
+  test('efectivo, que no está activo, no se nombra y se pide QR con imagen', () {
     final card = File('lib/driver_withdrawal_card.dart').readAsStringSync();
-    expect(card, contains("value: 'cash', label: Text('Efectivo'), enabled: false"));
+    expect(card, isNot(contains('Efectivo')));
     expect(card, contains('uploadWithdrawalQr'));
     expect(boliviaBanks, contains('Banco Unión'));
   });
