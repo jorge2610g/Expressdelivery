@@ -12,7 +12,11 @@ import 'document_review_service.dart';
 import 'driver_document_preview.dart';
 import 'driver_guided_capture.dart';
 import 'driver_manual_identity_capture.dart';
+import 'design/passenger_palette.dart';
 import 'driver_document_cards.dart';
+import 'driver_documents_view.dart';
+import 'driver_notice_sheet.dart';
+import 'driver_page_kit.dart';
 import 'driver_photo_upload.dart';
 import 'driver_registration_status_watcher.dart';
 import 'core/runtime_channel.dart';
@@ -2299,23 +2303,22 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       );
       if (!mounted) return;
       setState(() => approval = 'pending');
-      await showDialog<void>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
-          icon: const Icon(Icons.hourglass_top_rounded),
-          title: const Text('Cambio enviado a revisión'),
-          content: Text(
-            'Actualizamos tu zona a ' +
-                _zoneName(zoneId!) +
-                '. Tu cuenta quedará en revisión antes de volver a recibir solicitudes.',
+      await showDriverSheet<void>(
+        context,
+        builder: (sheetContext) => [
+          DriverBadgeMessage(
+            icon: Icons.hourglass_top_rounded,
+            tone: DriverTone.wait,
+            title: 'Cambio enviado a revisión',
+            text: 'Actualizamos tu zona a ${_zoneName(zoneId!)}. Tu cuenta '
+                'quedará en revisión antes de volver a recibir solicitudes.',
           ),
-          actions: [
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext),
-              child: const Text('Entendido'),
-            ),
-          ],
-        ),
+          const SizedBox(height: 8),
+          DriverSheetButton(
+            label: 'Entendido',
+            onPressed: () => Navigator.pop(sheetContext),
+          ),
+        ],
       );
       if (mounted) Navigator.pop(context, result);
     } catch (e) {
@@ -2570,32 +2573,11 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
 
     return SafeArea(
       top: false,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surface,
-          border: Border(
-            top: BorderSide(
-              color: Theme.of(context).dividerColor.withValues(alpha: .55),
-            ),
-          ),
-        ),
-        child: FilledButton.icon(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+        child: DriverSheetButton(
+          label: saving ? 'Guardando…' : label,
           onPressed: saving || !enabled ? null : action,
-          icon: saving
-              ? const SizedBox.square(
-                  dimension: 18,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : const Icon(Icons.save_rounded),
-          label: Text(label),
-          style: FilledButton.styleFrom(
-            minimumSize: const Size.fromHeight(52),
-            backgroundColor: const Color(0xFF0B57D0),
-          ),
         ),
       ),
     );
@@ -2625,23 +2607,13 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     }
 
     if (_focusedEdit) {
-      return Scaffold(
-        backgroundColor: Theme.of(context).scaffoldBackgroundColor,
-        appBar: AppBar(
-          title: Text(_focusedTitle()),
-          backgroundColor: Theme.of(context).colorScheme.surface,
-          surfaceTintColor: Theme.of(context).colorScheme.surface,
+      return DriverFormTheme(
+        child: DriverPage(
+          title: _focusedTitle(),
+          tabBar: false,
+          bottom: _focusedFooter(),
+          children: [Builder(builder: (_) => _focusedContent())],
         ),
-        body: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
-          children: [
-            ExpressMotionEntrance(
-              duration: ExpressMotion.emphasis,
-              child: _focusedContent(),
-            ),
-          ],
-        ),
-        bottomNavigationBar: _focusedFooter(),
       );
     }
 
@@ -2920,275 +2892,16 @@ class _DriverVehicleDocumentsPageState
     if (mounted) _reload();
   }
 
-  bool _isIdentityRequirement(Map<String, dynamic> requirement) {
-    final code = _value(requirement['code']).toLowerCase();
-    final label = _value(requirement['label']).toLowerCase();
-    // Persisted driver_documents have document_type, not catalog code/label.
-    final type = _value(requirement['document_type']).toLowerCase();
-    const identityTokens = <String>[
-      'identity',
-      'national_id',
-      'id_card',
-      'carnet',
-      'cedula',
-      'cédula',
-      'documento de identidad',
-    ];
-    return identityTokens.any(
-      (token) => code.contains(token) || label.contains(token) || type.contains(token),
-    );
-  }
-
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          'Vehículo y documentos',
-          style: TextStyle(fontWeight: FontWeight.w900),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Actualizar',
-            onPressed: _reload,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
-      ),
-      body: FutureBuilder<Map<String, dynamic>>(
+  Widget build(BuildContext context) => DriverFuturePage<Map<String, dynamic>>(
+        title: 'Vehículo y documentos',
         future: _future,
-        builder: (context, snapshot) {
-          if (!snapshot.hasData &&
-              snapshot.connectionState == ConnectionState.waiting) {
-            return const ExpressSkeleton(ExpressSkeletonKind.list);
-          }
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(Icons.error_outline_rounded, size: 42),
-                    const SizedBox(height: 10),
-                    const Text(
-                      'No pudimos cargar tus datos de conductor.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    FilledButton.icon(
-                      onPressed: _reload,
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('Reintentar'),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          }
-
-          final data = snapshot.data ?? const <String, dynamic>{};
-          final state = _asMap(data['state']);
-          final profile = _asMap(state['profile']);
-          final vehicle = _asMap(state['vehicle']);
-          final catalog = _asMap(data['catalog']);
-          final requirements = _asList(catalog['document_requirements']);
-          final documents = _asList(state['documents']);
-          final profilePhotoPath = _value(data['profile_photo_path']);
-          final manualKyc = _asMap(data['manual_kyc']);
-          final expiryNotices = _asList(data['expiry_notices']);
-          final reviewParts = _asMap(manualKyc['review_parts']);
-          final manualDocument = documents.where((row) =>
-              _isIdentityRequirement(row) &&
-              _value(row['verification_method']).toLowerCase() == 'manual'
-            ).toList();
-          final manualStatus = manualDocument.isEmpty
-              ? 'not_uploaded'
-              : _value(manualDocument.first['status']).toLowerCase();
-
-          String partStatus(String slot) =>
-              _value(_asMap(reviewParts[slot])['status']).toLowerCase();
-
-          // La foto de perfil y la fotografía facial son la misma foto: un
-          // solo estado.
-          final faceState = manualDocument.isEmpty
-              ? DriverDocState.missing
-              : driverFaceReviewState(
-                  selfieStatus: partStatus('selfie').isEmpty
-                      ? 'pending'
-                      : partStatus('selfie'),
-                  profilePart: reviewParts['profile'],
-                  currentProfilePath: profilePhotoPath,
-                );
-          final frontState = partStatus('front');
-          final backState = partStatus('back');
-          final identityRejected = <String>[
-            if (frontState == 'rejected') 'frente',
-            if (backState == 'rejected') 'reverso',
-            if (faceState == DriverDocState.rejected) 'foto de perfil',
-          ];
-          final identityVerified = manualStatus == 'verified' &&
-              (reviewParts.isEmpty ||
-                  (frontState == 'approved' &&
-                      backState == 'approved' &&
-                      faceState == DriverDocState.approved));
-          final identityState = manualDocument.isEmpty
-              ? DriverDocState.missing
-              : identityRejected.isNotEmpty
-                  ? DriverDocState.rejected
-                  : identityVerified
-                      ? DriverDocState.approved
-                      : DriverDocState.pending;
-          final identityStatus = identityState == DriverDocState.missing
-              ? 'Falta enviar documentos'
-              : identityState == DriverDocState.rejected
-                  ? 'Rechazado: ${identityRejected.join(', ')}'
-                  : identityState == DriverDocState.approved
-                      ? 'Identidad aprobada'
-                      : 'En revisión';
-
-          final vehicleBrand = _value(vehicle['brand']);
-          final vehicleModel = _value(vehicle['model']);
-          final vehiclePlate = _value(vehicle['plate']);
-          final vehicleColor = _value(vehicle['color']);
-          final vehicleYear = _value(vehicle['year']);
-          final hasVehicle = vehicleBrand.isNotEmpty ||
-              vehicleModel.isNotEmpty ||
-              vehiclePlate.isNotEmpty;
-          final vehicleComplete = vehicleBrand.isNotEmpty &&
-              vehicleModel.isNotEmpty &&
-              vehiclePlate.isNotEmpty;
-          final vehicleDescription = hasVehicle
-              ? <String>[
-                  [vehicleBrand, vehicleModel]
-                      .where((e) => e.isNotEmpty)
-                      .join(' '),
-                  if (vehiclePlate.isNotEmpty) 'Placa $vehiclePlate',
-                  if (vehicleColor.isNotEmpty) vehicleColor,
-                  if (vehicleYear.isNotEmpty) vehicleYear,
-                ].where((e) => e.isNotEmpty).join(' · ')
-              : 'No tenemos datos de tu vehículo. Rellénalo ahora.';
-
-          final zoneRequirements = requirements
-              .where((row) => !_isIdentityRequirement(row))
-              .toList();
-          final documentsByRequirement = <String, Map<String, dynamic>>{
-            for (final row in documents)
-              if (_value(row['requirement_id']).isNotEmpty)
-                _value(row['requirement_id']): row,
-          };
-
-          final zoneLabel = [
-            _value(profile['city']),
-            _value(profile['country_code']).toUpperCase(),
-          ].where((e) => e.isNotEmpty).join(' · ');
-
-          return RefreshIndicator(
-            onRefresh: () async => _reload(),
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
-              children: [
-                Text(
-                  'Tus datos de conductor',
-                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        fontWeight: FontWeight.w900,
-                      ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  zoneLabel.isEmpty
-                      ? 'Aquí puedes revisar lo que ya está registrado y completar solo lo que falta.'
-                      : '$zoneLabel · Revisa lo registrado y completa solo lo que falta.',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                for (final notice in expiryNotices) ...[
-                  _HintCard(
-                    icon: notice['expired'] == true
-                        ? Icons.error_outline_rounded
-                        : Icons.event_busy_outlined,
-                    title: notice['expired'] == true
-                        ? 'Documento vencido'
-                        : 'Tu documento se vencerá pronto',
-                    text: _value(notice['label']) +
-                        (notice['expired'] == true
-                          ? ': actualízalo para volver a recibir viajes.'
-                          : ': faltan ${notice['days_left']} días. Puedes renovarlo en esta pantalla.'),
-                  ),
-                  const SizedBox(height: 10),
-                ],
-                if (_value(profile['approval_status']).toLowerCase() == 'pending' &&
-                    _value(profile['onboarding_completed_at']).isNotEmpty) ...[
-                  const _HintCard(
-                    icon: Icons.hourglass_top_rounded,
-                    title: 'Tus documentos siguen en revisión',
-                    text: 'Puedes consultar el estado de cada documento aquí. '
-                        'Express te avisará si alguno necesita corrección.',
-                  ),
-                  const SizedBox(height: 12),
-                ],
-                DriverSummaryCard(
-                  icon: Icons.public_rounded,
-                  title: 'País y zona',
-                  subtitle: zoneLabel.isEmpty
-                      ? 'Selecciona el país y la zona donde trabajarás como conductor.'
-                      : 'Actualmente: ' + zoneLabel + '.',
-                  status:
-                      _value(profile['approval_status']).toLowerCase() == 'pending'
-                          ? 'Los cambios de zona requieren revisión'
-                          : 'Zona registrada',
-                  statusColor: Theme.of(context).colorScheme.primary,
-                  actionLabel: 'Cambiar',
-                  onTap: () => _openSection('location', step: 0),
-                ),
-                DriverSummaryCard(
-                  key: const ValueKey('identity-card'),
-                  icon: Icons.badge_outlined,
-                  title: 'Documento de identidad',
-                  subtitle: 'Frente, reverso y foto de perfil.',
-                  status: identityStatus,
-                  statusColor: driverDocStateColor(identityState),
-                  actionLabel: driverDocActionLabel(identityState),
-                  onTap: () => _openSection('identity', step: 1),
-                ),
-                DriverSummaryCard(
-                  icon: Icons.directions_car_outlined,
-                  title: 'Datos del vehículo',
-                  subtitle: vehicleDescription,
-                  status: vehicleComplete
-                      ? 'Vehículo registrado'
-                      : hasVehicle
-                          ? 'Faltan datos del vehículo'
-                          : 'Sin vehículo registrado',
-                  statusColor: vehicleComplete
-                      ? const Color(0xFF067647)
-                      : Theme.of(context).colorScheme.primary,
-                  actionLabel: hasVehicle ? 'Editar' : 'Rellenar ahora',
-                  onTap: () => _openSection('vehicle', step: 2),
-                ),
-                DriverZoneDocumentCards(
-                  requirements: zoneRequirements,
-                  documentsByRequirement: documentsByRequirement,
-                  onOpen: (requirement) => _openSection(
-                    'documents',
-                    step: 3,
-                    requirementId: _value(requirement['id']),
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
+        onReload: _reload,
+        skeleton: ExpressSkeletonKind.list,
+        errorTitle: 'No pudimos cargar tus datos de conductor',
+        builder: (context, data) =>
+            driverDocumentsContent(data, onOpen: _openSection),
+      );
 }
 
 class _DocumentDraft {
@@ -3260,31 +2973,30 @@ class _HintCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final accent = PassengerPalette.accent(context);
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: dark
-            ? scheme.primary.withValues(alpha: .12)
-            : const Color(0xFFEAF2FF),
-        borderRadius: BorderRadius.circular(16),
+        color: PassengerPalette.accentSoft(context),
+        borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: scheme.primary),
+          Icon(icon, color: accent),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
+                Text(title,
+                    style: TextStyle(
+                        color: accent, fontWeight: FontWeight.w900)),
                 const SizedBox(height: 3),
                 Text(
                   text,
                   style: TextStyle(
-                    color: scheme.onSurfaceVariant,
+                    color: PassengerPalette.text(context),
                     height: 1.35,
                   ),
                 ),
@@ -3317,61 +3029,18 @@ class _UploadTile extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    return Material(
-      color: complete
-          ? (dark
-              ? const Color(0xFF067647).withValues(alpha: .14)
-              : const Color(0xFFECFDF3))
-          : scheme.surface,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.all(15),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: complete
-                  ? const Color(0xFF067647).withValues(alpha: .45)
-                  : Theme.of(context).dividerColor.withValues(alpha: .55),
-            ),
+  Widget build(BuildContext context) => DriverSheetCard(
+        children: [
+          DriverRow(
+            icon: complete ? Icons.check_rounded : icon,
+            tone: complete ? DriverTone.ok : DriverTone.blue,
+            title: title,
+            subtitle: subtitle,
+            chevron: true,
+            onTap: onTap,
           ),
-          child: Row(
-            children: [
-              CircleAvatar(
-                backgroundColor: complete
-                    ? const Color(0xFF067647).withValues(alpha: .16)
-                    : scheme.primary.withValues(alpha: .12),
-                child: Icon(
-                  complete ? Icons.check_rounded : icon,
-                  color: complete ? const Color(0xFF067647) : scheme.primary,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(title, style: const TextStyle(fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: TextStyle(color: scheme.onSurfaceVariant),
-                    ),
-                  ],
-                ),
-              ),
-              const Icon(Icons.chevron_right_rounded),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
+        ],
+      );
 }
 
 class _InfoLine extends StatelessWidget {

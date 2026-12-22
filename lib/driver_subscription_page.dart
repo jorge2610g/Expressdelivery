@@ -10,29 +10,22 @@ import 'package:url_launcher/url_launcher.dart';
 
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
+import 'driver_notice_sheet.dart';
+import 'driver_page_kit.dart';
 
 int _subscriptionInt(Object? raw) {
   if (raw is num) return raw.toInt();
   return int.tryParse(raw?.toString() ?? '') ?? 0;
 }
 
-String _subscriptionPriceLabel(Object? amount, Object? currency) {
-  final value = amount is num
-      ? amount.toDouble()
-      : double.tryParse(amount?.toString() ?? '') ?? 0;
-  final code = (currency?.toString() ?? 'CLP').toUpperCase();
-  final integer = value.round().toString();
-  final grouped = integer.replaceAllMapped(
-    RegExp(r'\B(?=(\d{3})+(?!\d))'),
-    (_) => '.',
-  );
-  if (code == 'CLP') return 'CLP ' + grouped;
-  if (code == 'BOB') return 'Bs ' + grouped;
-  return code + ' ' + grouped;
-}
+String _subscriptionPriceLabel(Object? amount, Object? currency) =>
+    driverMoney(amount, currency ?? 'CLP');
 
 class DriverSubscriptionPage extends StatefulWidget {
-  const DriverSubscriptionPage({super.key});
+  /// Solo para pruebas: respuesta del servidor e historial de pagos.
+  final Future<(Map<String, dynamic>, List<Map<String, dynamic>>)> Function()?
+      loader;
+  const DriverSubscriptionPage({super.key, this.loader});
 
   @override
   State<DriverSubscriptionPage> createState() => _DriverSubscriptionPageState();
@@ -132,31 +125,35 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
         .toList();
   }
 
+  Future<(Map<String, dynamic>, List<Map<String, dynamic>>)> _fetch() async {
+    final response = await supabase.functions.invoke(
+      'driver-subscription-payments',
+      body: const {'action': 'state'},
+    );
+    final data = response.data is Map
+        ? Map<String, dynamic>.from(response.data as Map)
+        : <String, dynamic>{};
+    if (data['ok'] != true) {
+      throw StateError(
+        data['error']?.toString() ?? 'No se pudo cargar la información del plan',
+      );
+    }
+
+    final raw = await supabase
+        .from('driver_subscription_payments')
+        .select(
+          'id,plan_id,amount,currency_code,provider,status,created_at,paid_at,expires_at,provider_order_id,qr_payload',
+        )
+        .order('created_at', ascending: false)
+        .limit(30);
+    return (data, _maps(raw));
+  }
+
   Future<void> _load({bool silent = false}) async {
     if (!silent) _walletOutcomeUncertain.clear();
     if (!silent && mounted) setState(() => loading = true);
     try {
-      final response = await supabase.functions.invoke(
-        'driver-subscription-payments',
-        body: const {'action': 'state'},
-      );
-      final data = response.data is Map
-          ? Map<String, dynamic>.from(response.data as Map)
-          : <String, dynamic>{};
-      if (data['ok'] != true) {
-        throw StateError(
-          data['error']?.toString() ?? 'No se pudo cargar la información del plan',
-        );
-      }
-
-      final history = await supabase
-          .from('driver_subscription_payments')
-          .select(
-            'id,plan_id,amount,currency_code,provider,status,created_at,paid_at,expires_at,provider_order_id,qr_payload',
-          )
-          .order('created_at', ascending: false)
-          .limit(30);
-
+      final (data, history) = await (widget.loader ?? _fetch)();
       final rawState = data['state'] is Map
           ? Map<String, dynamic>.from(data['state'] as Map)
           : <String, dynamic>{};
@@ -190,7 +187,7 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
       setState(() {
         state = mergedState;
         plans = rawPlans;
-        payments = _maps(history);
+        payments = history;
         loading = false;
         refreshing = false;
         error = null;
@@ -237,47 +234,8 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
         _two(value.minute);
   }
 
-  String _groupThousands(String digits) {
-    final buffer = StringBuffer();
-    for (var i = 0; i < digits.length; i++) {
-      if (i > 0 && (digits.length - i) % 3 == 0) {
-        buffer.write('.');
-      }
-      buffer.write(digits[i]);
-    }
-    return buffer.toString();
-  }
-
-  String _money(Object? amount, [String? currency]) {
-    final value = amount is num
-        ? amount.toDouble()
-        : double.tryParse(amount?.toString() ?? '') ?? 0;
-    final code = (currency ??
-            state['currency_code']?.toString() ??
-            'BOB')
-        .trim()
-        .toUpperCase();
-    final isInteger = value == value.roundToDouble();
-    final raw = isInteger
-        ? value.toStringAsFixed(0)
-        : value.toStringAsFixed(2);
-    final parts = raw.split('.');
-    final integerPart = _groupThousands(parts.first);
-    final shown = parts.length == 1
-        ? integerPart
-        : integerPart + ',' + parts.last;
-
-    switch (code) {
-      case 'BOB':
-        return 'Bs ' + shown;
-      case 'CLP':
-        return 'CLP ' + integerPart;
-      case 'USD':
-        return 'USD ' + shown;
-      default:
-        return code + ' ' + shown;
-    }
-  }
+  String _money(Object? amount, [String? currency]) =>
+      driverMoney(amount, currency ?? state['currency_code'] ?? 'BOB');
 
   String _paymentProviderLabel() {
     final explicit = state['payment_provider_label']?.toString().trim();
@@ -344,22 +302,26 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
 
       if (!mounted) return;
       if (data['provider']?.toString() == 'mercado_pago') {
-        await showDialog<void>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => _DriverSubscriptionMercadoPagoDialog(
-            payment: data,
-            onApproved: () => _load(silent: true),
-          ),
+        await showDriverSheet<void>(
+          context,
+          dismissible: false,
+          builder: (_) => [
+            _DriverSubscriptionMercadoPagoSheet(
+              payment: data,
+              onApproved: () => _load(silent: true),
+            ),
+          ],
         );
       } else {
-        await showDialog<void>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => _DriverSubscriptionQrDialog(
-            payment: data,
-            onApproved: () => _load(silent: true),
-          ),
+        await showDriverSheet<void>(
+          context,
+          dismissible: false,
+          builder: (_) => [
+            _DriverSubscriptionQrSheet(
+              payment: data,
+              onApproved: () => _load(silent: true),
+            ),
+          ],
         );
       }
       if (mounted) await _load(silent: true);
@@ -391,7 +353,7 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
       final providerEnabled = state['provider_enabled'] == true;
       var canWallet = false;
       String walletDescription = 'No se pudo consultar la billetera.';
-      String walletBalance = '—';
+      String walletAfter = '—';
 
       if (!ExpressRuntimeChannel.previewMode) {
         try {
@@ -406,7 +368,8 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
                 double.tryParse(wallet['balance']?.toString() ?? '') ?? 0;
             final planAmount = (plan['amount'] as num?)?.toDouble() ??
                 double.tryParse(plan['amount']?.toString() ?? '') ?? 0;
-            walletBalance = _money(walletAmount, walletCurrency);
+            final walletBalance = _money(walletAmount, walletCurrency);
+            walletAfter = _money(walletAmount - planAmount, walletCurrency);
             canWallet = walletCurrency == currency &&
                 planAmount > 0 && walletAmount >= planAmount;
             walletDescription = walletCurrency != currency
@@ -427,86 +390,79 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
       }
 
       if (!mounted) return;
-      final choice = await showModalBottomSheet<String>(
-        context: context,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (sheetContext) => SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text('Pagar $_purchaseLabel',
-                  style: TextStyle(
-                    fontSize: 21, fontWeight: FontWeight.w900)),
-                const SizedBox(height: 6),
-                Text('${plan['name'] ?? 'Plan Express'} · $price',
-                  style: const TextStyle(fontSize: 16)),
-                const SizedBox(height: 16),
-                ListTile(
-                  enabled: canWallet,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                  leading: const Icon(Icons.account_balance_wallet_outlined),
-                  title: const Text('Pagar con Billetera Express'),
-                  subtitle: Text(walletDescription),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: canWallet
-                      ? () => Navigator.pop(sheetContext, 'wallet')
-                      : null,
-                ),
-                const Divider(height: 12),
-                ListTile(
-                  enabled: providerEnabled,
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 10),
-                  leading: Icon(
-                    state['payment_provider_key'] == 'veripagos_qr'
-                        ? Icons.qr_code_2_rounded
-                        : Icons.credit_card_rounded),
-                  title: Text('Pagar con ${_paymentProviderLabel()}'),
-                  subtitle: Text(providerEnabled
-                      ? 'Completa el pago con la pasarela de tu zona.'
-                      : 'El pago externo no está disponible en esta zona.'),
-                  trailing: const Icon(Icons.chevron_right_rounded),
-                  onTap: providerEnabled
-                      ? () => Navigator.pop(sheetContext, 'provider')
-                      : null,
-                ),
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: () => Navigator.pop(sheetContext),
-                  child: const Text('Cancelar'),
-                ),
-              ],
+      final choice = await showDriverSheet<String>(
+        context,
+        builder: (sheetContext) => [
+          DriverSheetTitle('Pagar $_purchaseLabel'),
+          DriverValues([
+            (
+              _purchaseTitle,
+              '${plan['name'] ?? 'Plan Express'}',
+              DriverValue.normal
             ),
+            ('Precio', price, DriverValue.total),
+          ]),
+          const SizedBox(height: 14),
+          DriverSheetCard(children: [
+            DriverRow(
+              icon: Icons.account_balance_wallet_rounded,
+              tone: canWallet ? DriverTone.blue : DriverTone.off,
+              title: 'Billetera Express',
+              subtitle: walletDescription,
+              chevron: canWallet,
+              onTap:
+                  canWallet ? () => Navigator.pop(sheetContext, 'wallet') : null,
+            ),
+            if (providerEnabled)
+              DriverRow(
+                icon: state['payment_provider_key'] == 'veripagos_qr'
+                    ? Icons.qr_code_2_rounded
+                    : Icons.credit_card_rounded,
+                title: _paymentProviderLabel(),
+                subtitle: 'Completa el pago con la pasarela de tu zona.',
+                chevron: true,
+                onTap: () => Navigator.pop(sheetContext, 'provider'),
+              ),
+          ]),
+          const SizedBox(height: 14),
+          DriverSheetButton(
+            label: 'Cancelar',
+            outlined: true,
+            onPressed: () => Navigator.pop(sheetContext),
           ),
-        ),
+        ],
       );
 
       if (!mounted || choice == null) return;
       if (choice == 'wallet') {
         if (!canWallet) return;
-        final accepted = await showDialog<bool>(
-          context: context,
-          builder: (dialogContext) => AlertDialog(
-            title: const Text('Confirmar compra con billetera'),
-            content: Text(
-              'Se descontarán $price de tu saldo disponible '
-              'para activar el plan ${plan['name'] ?? 'Express'}. '
-              'La compra se realiza una sola vez al confirmar.',
+        final accepted = await showDriverSheet<bool>(
+          context,
+          builder: (sheetContext) => [
+            const DriverSheetTitle('Confirmar compra con billetera'),
+            DriverValues([
+              (
+                _purchaseTitle,
+                '${plan['name'] ?? 'Express'}',
+                DriverValue.normal
+              ),
+              ('Se descontarán', price, DriverValue.normal),
+              ('Saldo después', walletAfter, DriverValue.total),
+            ]),
+            const SizedBox(height: 12),
+            const DriverText('La compra se realiza una sola vez al confirmar.'),
+            const SizedBox(height: 12),
+            DriverSheetButton(
+              label: 'Confirmar pago',
+              onPressed: () => Navigator.pop(sheetContext, true),
             ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(dialogContext, false),
-                child: const Text('Cancelar'),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(dialogContext, true),
-                child: const Text('Confirmar pago'),
-              ),
-            ],
-          ),
+            const SizedBox(height: 10),
+            DriverSheetButton(
+              label: 'Cancelar',
+              outlined: true,
+              onPressed: () => Navigator.pop(sheetContext, false),
+            ),
+          ],
         );
         if (accepted == true && mounted) {
           await _payWithWallet(planId);
@@ -603,22 +559,26 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
       }
       if (!mounted) return;
       if (data['provider']?.toString() == 'mercado_pago') {
-        await showDialog<void>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => _DriverSubscriptionMercadoPagoDialog(
-            payment: data,
-            onApproved: () => _load(silent: true),
-          ),
+        await showDriverSheet<void>(
+          context,
+          dismissible: false,
+          builder: (_) => [
+            _DriverSubscriptionMercadoPagoSheet(
+              payment: data,
+              onApproved: () => _load(silent: true),
+            ),
+          ],
         );
       } else {
-        await showDialog<void>(
-          context: context,
-          barrierDismissible: false,
-          builder: (_) => _DriverSubscriptionQrDialog(
-            payment: data,
-            onApproved: () => _load(silent: true),
-          ),
+        await showDriverSheet<void>(
+          context,
+          dismissible: false,
+          builder: (_) => [
+            _DriverSubscriptionQrSheet(
+              payment: data,
+              onApproved: () => _load(silent: true),
+            ),
+          ],
         );
       }
       if (mounted) await _load(silent: true);
@@ -642,551 +602,175 @@ class _DriverSubscriptionPageState extends State<DriverSubscriptionPage>
   }
 
   @override
-  Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
-    final bg = dark ? const Color(0xFF0F1012) : const Color(0xFFF5F7FB);
-    if (loading) {
-      return Scaffold(
-        appBar: AppBar(title: Text(_purchaseTitle)),
-        body: const ExpressSkeleton(ExpressSkeletonKind.cards),
-      );
-    }
-
-    return Scaffold(
-      backgroundColor: bg,
-      appBar: AppBar(
-        title: Text(_purchaseTitle),
+  Widget build(BuildContext context) => DriverPage(
+        title: _purchaseTitle,
+        tabBar: false,
         actions: [
-          IconButton(
-            tooltip: 'Actualizar',
-            onPressed: refreshing ? null : _refresh,
-            icon: refreshing
-                ? const SizedBox(
-                    width: 18,
-                    height: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.refresh_rounded),
-          ),
+          DriverPageAction(Icons.refresh_rounded, 'Actualizar', _refresh),
         ],
-      ),
-      body: RefreshIndicator(
         onRefresh: _refresh,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-          children: [
-            if (error != null)
-              _Notice(
-                icon: Icons.error_outline_rounded,
-                title: 'No se pudo actualizar',
-                body: error!,
-              ),
-            if (state['feature_enabled'] != true)
-              _Notice(
-                icon: Icons.info_outline_rounded,
-                title: _isPlanPurchase ? 'Planes en preparación' : 'Suscripciones en preparación',
-                body: 'Tu operación actual continúa sin cambios.',
-              ),
-            _CurrentSubscriptionCard(
-              state: state,
-              remaining: _remaining(),
-              formatDate: _date,
-            ),
-            const SizedBox(height: 18),
-            const Text(
-              'Elige tu plan',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              ExpressRuntimeChannel.previewMode
-                  ? (state['feature_enabled'] != true
-                      ? '${_isPlanPurchase ? 'Los planes' : 'Las suscripciones'} están desactivados en ${state['zone_name'] ?? 'esta zona'}. Puedes seguir operando según la configuración local.'
-                      : state['provider_enabled'] == true
-                          ? 'Paga con ' + _paymentProviderLabel() + '. La activación se confirma automáticamente.'
-                          : state['provider_configured'] == true
-                              ? _paymentProviderLabel() + ' está conectado y verificado. El pago de planes todavía no está habilitado.'
-                              : _paymentProviderLabel() + ' todavía no está configurado para planes en esta zona.')
-                  : (state['feature_enabled'] != true
-                      ? '${_isPlanPurchase ? 'Los planes' : 'Las suscripciones'} no están disponibles por ahora.'
-                      : state['provider_enabled'] == true
-                          ? 'Selecciona un plan y elige cómo pagarlo: billetera o pasarela de tu zona.'
-                          : 'El pago de $_purchaseLabel no está disponible por ahora.'),
-              style: const TextStyle(
-                color: Color(0xFF667085),
-                height: 1.4,
-              ),
-            ),
-            const SizedBox(height: 12),
-            if (state['feature_enabled'] == true)
-              for (final plan in plans) ...[
-                _PlanCard(
-                  plan: plan,
-                  price: _money(
-                    plan['amount'],
-                    plan['currency_code']?.toString(),
-                  ),
-                  benefits: _benefits(plan),
-                  enabled: !choosingPayment && !confirmingWallet,
-                  onBuy: () => _buy(plan),
-                ),
-                const SizedBox(height: 10),
-              ]
-            else
-              _Notice(
-                icon: Icons.visibility_off_outlined,
-                title: ExpressRuntimeChannel.previewMode
-                    ? 'Planes ocultos'
-                    : _isPlanPurchase ? 'Planes no disponibles' : 'Suscripciones no disponibles',
-                body: ExpressRuntimeChannel.previewMode
-                    ? 'Por ahora no hay $_purchasePlural disponibles en tu zona.'
-                    : 'Vuelve a intentarlo más tarde.',
-              ),
-            const SizedBox(height: 10),
-            const Text(
-              'Historial de pagos',
-              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
-            ),
-            const SizedBox(height: 10),
-            if (payments.isEmpty)
-              _Notice(
-                icon: Icons.receipt_long_outlined,
-                title: 'Todavía no hay pagos',
-                body: 'Tus pagos de $_purchaseLabel aparecerán aquí.',
-              )
-            else
-              for (final payment in payments)
-                _PaymentRow(
-                  payment: payment,
-                  date: _date(payment['created_at']),
-                  price: _money(
-                    payment['amount'],
-                    payment['currency_code']?.toString(),
-                  ),
-                  provider: payment['provider']?.toString(),
-                  onTap: () => _resumePendingPayment(payment),
-                ),
-          ],
-        ),
-      ),
-    );
-  }
-}
+        body: loading ? const ExpressSkeleton(ExpressSkeletonKind.cards) : null,
+        children: loading ? const [] : _content(),
+      );
 
-class _CurrentSubscriptionCard extends StatelessWidget {
-  final Map<String, dynamic> state;
-  final Duration remaining;
-  final String Function(Object?) formatDate;
-
-  const _CurrentSubscriptionCard({
-    required this.state,
-    required this.remaining,
-    required this.formatDate,
-  });
-
-  @override
-  Widget build(BuildContext context) {
+  List<Widget> _content() {
+    final enabled = state['feature_enabled'] == true;
     final active = state['usable'] == true;
-    final days = remaining.inDays;
-    final hours = remaining.inHours.remainder(24);
-    final minutes = remaining.inMinutes.remainder(60);
-    final seconds = remaining.inSeconds.remainder(60);
-    final plan = state['plan_name']?.toString();
-    final status = state['status']?.toString() ?? 'inactive';
-    final planPayment = state['currency_code']?.toString().toUpperCase() == 'BOB';
-    final title = planPayment ? 'PLAN' : 'SUSCRIPCIÓN';
-    final gift = active && state['is_welcome_gift'] == true;
-    final giftDays = int.tryParse(state['gift_days']?.toString() ?? '') ?? 0;
-
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: active
-              ? const [Color(0xFF0B57D0), Color(0xFF073B8C)]
-              : const [Color(0xFF202733), Color(0xFF111827)],
+    final busy = choosingPayment || confirmingWallet || refreshing;
+    return [
+      if (error != null)
+        DriverBanner(
+          tone: DriverTone.bad,
+          icon: Icons.error_outline_rounded,
+          title: 'No se pudo actualizar',
+          text: error!,
+          action: 'Reintentar',
+          onAction: _refresh,
         ),
-        borderRadius: BorderRadius.circular(22),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x22000000),
-            blurRadius: 22,
-            offset: Offset(0, 10),
+      if (state.isNotEmpty) ...[
+        if (active) ...[
+          _hero(),
+          _countdown(),
+        ] else if (enabled)
+          DriverBadgeMessage(
+            icon: Icons.workspace_premium_rounded,
+            tone: DriverTone.bad,
+            title: state['status'] == 'suspended'
+                ? (_isPlanPurchase
+                    ? 'Tu plan está suspendido'
+                    : 'Tu suscripción está suspendida')
+                : 'Sin $_purchaseLabel ${_isPlanPurchase ? 'activo' : 'activa'}',
+            text: 'Elige un plan para seguir trabajando con Express. Paga con '
+                'tu billetera o con el método disponible en tu zona.',
+          )
+        else
+          DriverBadgeMessage(
+            icon: Icons.workspace_premium_rounded,
+            title: 'No hay $_purchasePlural por ahora',
+            text: 'Puedes seguir trabajando con normalidad.',
           ),
+        if (enabled) ...[
+          DriverHeading('Elige tu $_purchaseLabel'),
+          if (plans.isEmpty)
+            DriverText('Por ahora no hay $_purchasePlural en tu zona.')
+          else
+            DriverSheetCard(children: [
+              for (final plan in plans)
+                DriverRow(
+                  icon: Icons.workspace_premium_rounded,
+                  title: 'Comprar ${plan['name'] ?? 'plan'}',
+                  subtitle: _days(plan['days']),
+                  subtitle2:
+                      _benefits(plan).isEmpty ? null : _benefits(plan).join(' · '),
+                  value: _money(
+                      plan['amount'], plan['currency_code']?.toString()),
+                  chevron: true,
+                  onTap: busy ? null : () => _buy(plan),
+                ),
+            ]),
         ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            gift
-                ? '🎁 REGALO DE BIENVENIDA'
-                : active
-                ? '$title ${planPayment ? 'ACTIVO' : 'ACTIVA'}'
-                : planPayment ? 'SIN PLAN ACTIVO' : 'SIN SUSCRIPCIÓN ACTIVA',
-            style: const TextStyle(
-              color: Color(0xFFFFC928),
-              fontSize: 11,
-              fontWeight: FontWeight.w900,
-              letterSpacing: .9,
-            ),
-          ),
-          const SizedBox(height: 5),
-          Text(
-            gift
-                ? (giftDays > 0 ? '$giftDays días de regalo' : 'Días de regalo')
-                : active
-                    ? (plan ?? 'Plan Express')
-                    : 'Elige un plan para comenzar',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 23,
-              fontWeight: FontWeight.w900,
-            ),
-          ),
-          if (active) ...[
-            const SizedBox(height: 6),
-            Text(
-              'Vence: ' + formatDate(state['expires_at']),
-              style: const TextStyle(color: Color(0xFFD7E2F4)),
-            ),
-            if (gift) ...[
-              const SizedBox(height: 4),
-              const Text(
-                'Conéctate y desconéctate cuando quieras. Al terminar el regalo, elige un plan para seguir trabajando.',
-                style: TextStyle(color: Color(0xFFD7E2F4), fontSize: 12),
-              ),
-            ],
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                _CountUnit(
-                  value: days.toString().padLeft(2, '0'),
-                  label: 'Días',
-                ),
-                _CountUnit(
-                  value: hours.toString().padLeft(2, '0'),
-                  label: 'Horas',
-                ),
-                _CountUnit(
-                  value: minutes.toString().padLeft(2, '0'),
-                  label: 'Min',
-                ),
-                _CountUnit(
-                  value: seconds.toString().padLeft(2, '0'),
-                  label: 'Seg',
-                ),
-              ],
-            ),
-          ] else ...[
-            const SizedBox(height: 10),
-            Text(
-              status == 'suspended'
-                  ? (planPayment
-                      ? 'Tu plan está suspendido.'
-                      : 'Tu suscripción está suspendida.')
-                  : 'Elige un plan para seguir trabajando con Express. '
-                    'Paga con tu billetera o con el método disponible en tu zona.',
-              style: const TextStyle(
-                color: Color(0xFFD7E2F4),
-                height: 1.4,
-              ),
-            ),
-          ],
+        if (enabled || payments.isNotEmpty) ...[
+          const DriverHeading('Historial de pagos'),
+          if (payments.isEmpty)
+            DriverText('Todavía no hay pagos. Tus pagos de $_purchaseLabel '
+                'aparecerán aquí.')
+          else
+            DriverSheetCard(
+                children: [for (final p in payments) _paymentRow(p)]),
         ],
-      ),
+      ],
+    ];
+  }
+
+  static String _days(Object? raw) {
+    final days = _subscriptionInt(raw);
+    return days == 1 ? '1 día' : '$days días';
+  }
+
+  Widget _hero() {
+    final gift = state['is_welcome_gift'] == true;
+    final giftDays = _subscriptionInt(state['gift_days']);
+    final until = _date(state['expires_at']);
+    return DriverHero(
+      label: gift
+          ? 'Regalo de bienvenida'
+          : state['plan_name']?.toString() ?? 'Plan Express',
+      amount: gift
+          ? (giftDays > 0 ? '${_days(giftDays)} de regalo' : 'Días de regalo')
+          : _isPlanPurchase
+              ? 'Activo'
+              : 'Activa',
+      lines: [
+        gift
+            ? 'Hasta el $until. Al terminar el regalo, elige un plan para '
+                'seguir trabajando.'
+            : 'Vence el $until. Conéctate y desconéctate cuando quieras.',
+      ],
     );
   }
-}
 
-class _CountUnit extends StatelessWidget {
-  final String value;
-  final String label;
-  const _CountUnit({required this.value, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return Expanded(
-      child: Container(
-        margin: const EdgeInsets.only(right: 7),
-        padding: const EdgeInsets.symmetric(vertical: 11),
-        decoration: BoxDecoration(
-          color: const Color(0x22FFFFFF),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: const Color(0x2EFFFFFF)),
-        ),
-        child: Column(
-          children: [
-            Text(
-              value,
-              style: const TextStyle(
-                color: Colors.white,
-                fontSize: 19,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            Text(
-              label,
-              style: const TextStyle(
-                color: Color(0xFFCAD8ED),
-                fontSize: 10,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PlanCard extends StatelessWidget {
-  final Map<String, dynamic> plan;
-  final String price;
-  final List<String> benefits;
-  final bool enabled;
-  final VoidCallback onBuy;
-
-  const _PlanCard({
-    required this.plan,
-    required this.price,
-    required this.benefits,
-    required this.enabled,
-    required this.onBuy,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final days = _subscriptionInt(plan['days']);
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(17),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        plan['name']?.toString() ?? 'Plan',
-                        style: const TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                      Text(
-                        days.toString() + (days == 1 ? ' día' : ' días'),
-                        style: const TextStyle(color: Color(0xFF667085)),
-                      ),
-                    ],
-                  ),
-                ),
-                Text(
-                  price,
-                  style: const TextStyle(
-                    color: Color(0xFF0B57D0),
-                    fontSize: 24,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ],
-            ),
-            if (benefits.isNotEmpty) ...[
-              const SizedBox(height: 13),
-              for (final benefit in benefits)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 7),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.check_circle_rounded,
-                        color: Color(0xFF12B76A),
-                        size: 18,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(child: Text(benefit)),
-                    ],
-                  ),
-                ),
-            ],
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                onPressed: enabled ? onBuy : null,
-                icon: const Icon(Icons.shopping_bag_outlined),
-                label: Text('Comprar ${plan['currency_code'] == 'BOB' ? 'plan' : 'suscripción'}'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _PaymentRow extends StatelessWidget {
-  final Map<String, dynamic> payment;
-  final String date;
-  final String price;
-  final String? provider;
-  final VoidCallback onTap;
-
-  const _PaymentRow({
-    required this.payment,
-    required this.date,
-    required this.price,
-    required this.provider,
-    required this.onTap,
-  });
-
-  String get providerLabel {
-    switch (provider) {
-      case 'mercado_pago':
-        return 'Mercado Pago';
-      case 'veripagos':
-      case 'veripagos_qr':
-        return 'QR Bolivia';
-      case 'wallet':
-        return 'Billetera Express';
-      default:
-        return provider == null || provider!.isEmpty ? 'Pago' : provider!;
-    }
+  Widget _countdown() {
+    final left = _remaining();
+    return DriverTiles([
+      ('Días', _two(left.inDays)),
+      ('Horas', _two(left.inHours.remainder(24))),
+      ('Min', _two(left.inMinutes.remainder(60))),
+      ('Seg', _two(left.inSeconds.remainder(60))),
+    ]);
   }
 
-  @override
-  Widget build(BuildContext context) {
+  Widget _paymentRow(Map<String, dynamic> payment) {
     final status = payment['status']?.toString() ?? 'pending';
-    final positive = status == 'approved';
     final canResume = status == 'pending' || status == 'in_process';
-    return Card(
-      margin: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
-        onTap: canResume ? onTap : null,
-        leading: CircleAvatar(
-          backgroundColor: positive
-              ? const Color(0xFFE7F8EF)
-              : const Color(0xFFFFF3E0),
-          child: Icon(
-            positive ? Icons.check_rounded : Icons.schedule_rounded,
-            color: positive
-                ? const Color(0xFF14804A)
-                : const Color(0xFFB26A00),
-          ),
-        ),
-        title: Text(
-          price,
-          style: const TextStyle(fontWeight: FontWeight.w900),
-        ),
-        subtitle: Text(date + ' · ' + providerLabel),
-        trailing: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              _statusLabel(status),
-              style: TextStyle(
-                fontWeight: FontWeight.w900,
-                color: positive
-                    ? const Color(0xFF14804A)
-                    : const Color(0xFF667085),
-              ),
-            ),
-            if (canResume) ...[
-              const SizedBox(width: 6),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: Color(0xFF667085),
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-
-  static String _statusLabel(String value) {
-    switch (value) {
-      case 'approved':
-        return 'Pagado';
-      case 'rejected':
-        return 'Rechazado';
-      case 'cancelled':
-        return 'Cancelado';
-      case 'expired':
-        return 'Vencido';
-      case 'refunded':
-        return 'Reembolsado';
-      default:
-        return 'Pendiente';
-    }
-  }
-}
-
-class _Notice extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final String body;
-
-  const _Notice({
-    required this.icon,
-    required this.title,
-    required this.body,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(15),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(icon, color: const Color(0xFF0B57D0)),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    title,
-                    style: const TextStyle(fontWeight: FontWeight.w900),
-                  ),
-                  const SizedBox(height: 3),
-                  Text(
-                    body,
-                    style: const TextStyle(color: Color(0xFF667085)),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
+    final plan = plans
+        .where((p) =>
+            _subscriptionInt(p['id']) == _subscriptionInt(payment['plan_id']))
+        .firstOrNull;
+    final provider = payment['provider']?.toString() ?? '';
+    final (chip, tone) = switch (status) {
+      'approved' => ('Pagado', DriverTone.ok),
+      'rejected' => ('Rechazado', DriverTone.bad),
+      'cancelled' => ('Cancelado', DriverTone.off),
+      'expired' => ('Vencido', DriverTone.off),
+      'refunded' => ('Reembolsado', DriverTone.off),
+      _ => ('Pendiente', DriverTone.wait),
+    };
+    final providerLabel = switch (provider) {
+      'mercado_pago' => 'Mercado Pago',
+      'veripagos' || 'veripagos_qr' => 'QR Bolivia',
+      'wallet' => 'Billetera Express',
+      '' => 'Pago',
+      _ => provider,
+    };
+    return DriverRow(
+      icon: Icons.receipt_long_rounded,
+      title: plan?['name']?.toString() ?? 'Pago de $_purchaseLabel',
+      subtitle: '${_date(payment['created_at'])} · $providerLabel',
+      value: _money(payment['amount'], payment['currency_code']?.toString()),
+      chip: chip,
+      chipTone: tone,
+      chevron: canResume,
+      onTap: canResume ? () => _resumePendingPayment(payment) : null,
     );
   }
 }
 
-class _DriverSubscriptionMercadoPagoDialog extends StatefulWidget {
+class _DriverSubscriptionMercadoPagoSheet extends StatefulWidget {
   final Map<String, dynamic> payment;
   final FutureOr<void> Function() onApproved;
 
-  const _DriverSubscriptionMercadoPagoDialog({
+  const _DriverSubscriptionMercadoPagoSheet({
     required this.payment,
     required this.onApproved,
   });
 
   @override
-  State<_DriverSubscriptionMercadoPagoDialog> createState() =>
-      _DriverSubscriptionMercadoPagoDialogState();
+  State<_DriverSubscriptionMercadoPagoSheet> createState() =>
+      _DriverSubscriptionMercadoPagoSheetState();
 }
 
-class _DriverSubscriptionMercadoPagoDialogState
-    extends State<_DriverSubscriptionMercadoPagoDialog>
+class _DriverSubscriptionMercadoPagoSheetState
+    extends State<_DriverSubscriptionMercadoPagoSheet>
     with WidgetsBindingObserver {
   Timer? timer;
   bool checking = false;
@@ -1323,90 +907,61 @@ class _DriverSubscriptionMercadoPagoDialogState
       widget.payment['currency_code'],
     );
 
-    return AlertDialog(
-      title: Text('Mercado Pago · ${widget.payment['currency_code'] == 'BOB' ? 'Plan' : 'Suscripción'}'),
-      content: SizedBox(
-        width: 390,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const CircleAvatar(
-              radius: 34,
-              child: Icon(
-                Icons.account_balance_wallet_rounded,
-                size: 34,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Text(
-              amount,
-              style: const TextStyle(
-                color: Color(0xFF0B57D0),
-                fontSize: 28,
-                fontWeight: FontWeight.w900,
-              ),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              status,
-              textAlign: TextAlign.center,
-              style: const TextStyle(height: 1.35),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              'El pago se realiza en el sitio seguro de Mercado Pago. Al regresar a Express, ${widget.payment['currency_code'] == 'BOB' ? 'el plan se activará' : 'la suscripción se activará'} cuando Mercado Pago confirme el pago.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Color(0xFF667085),
-                fontSize: 12,
-                height: 1.35,
-              ),
-            ),
-          ],
+    final plan = widget.payment['currency_code'] == 'BOB';
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const DriverSheetTitle('Mercado Pago'),
+        DriverBadgeMessage(
+          icon: Icons.account_balance_wallet_rounded,
+          title: amount,
+          text: status,
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Cerrar'),
+        const SizedBox(height: 10),
+        DriverText(
+          'El pago se realiza en el sitio seguro de Mercado Pago. Al volver a '
+          'Express, ${plan ? 'el plan se activará' : 'la suscripción se activará'} '
+          'cuando Mercado Pago confirme el pago.',
         ),
-        OutlinedButton.icon(
+        const SizedBox(height: 14),
+        DriverSheetButton(
+          label: opening ? 'Abriendo…' : 'Abrir Mercado Pago',
           onPressed: opening ? null : _openCheckout,
-          icon: const Icon(Icons.open_in_new_rounded),
-          label: const Text('Abrir Mercado Pago'),
         ),
-        FilledButton.icon(
+        const SizedBox(height: 10),
+        DriverSheetButton(
+          label: checking ? 'Verificando…' : 'Verificar pago',
+          outlined: true,
           onPressed: checking ? null : _verify,
-          icon: checking
-              ? const SizedBox(
-                  width: 15,
-                  height: 15,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.refresh_rounded),
-          label: const Text('Verificar pago'),
+        ),
+        const SizedBox(height: 10),
+        DriverSheetButton(
+          label: 'Cerrar',
+          outlined: true,
+          onPressed: () => Navigator.pop(context),
         ),
       ],
     );
   }
 }
 
-class _DriverSubscriptionQrDialog extends StatefulWidget {
+class _DriverSubscriptionQrSheet extends StatefulWidget {
   final Map<String, dynamic> payment;
   final FutureOr<void> Function() onApproved;
 
-  const _DriverSubscriptionQrDialog({
+  const _DriverSubscriptionQrSheet({
     required this.payment,
     required this.onApproved,
   });
 
   @override
-  State<_DriverSubscriptionQrDialog> createState() =>
-      _DriverSubscriptionQrDialogState();
+  State<_DriverSubscriptionQrSheet> createState() =>
+      _DriverSubscriptionQrSheetState();
 }
 
-class _DriverSubscriptionQrDialogState
-    extends State<_DriverSubscriptionQrDialog> {
+class _DriverSubscriptionQrSheetState
+    extends State<_DriverSubscriptionQrSheet> {
   Timer? timer;
   bool checking = false;
   bool cancelling = false;
@@ -1511,8 +1066,8 @@ class _DriverSubscriptionQrDialogState
     if (raw.startsWith('http://') || raw.startsWith('https://')) {
       return Image.network(
         raw,
-        width: 285,
-        height: 285,
+        width: 240,
+        height: 240,
         fit: BoxFit.contain,
         errorBuilder: (_, __, ___) => const _QrUnavailable(),
       );
@@ -1529,8 +1084,8 @@ class _DriverSubscriptionQrDialogState
       );
       return Image.memory(
         bytes,
-        width: 285,
-        height: 285,
+        width: 240,
+        height: 240,
         fit: BoxFit.contain,
         errorBuilder: (_, __, ___) => const _QrUnavailable(),
       );
@@ -1541,60 +1096,48 @@ class _DriverSubscriptionQrDialogState
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('QR Bolivia · Pago de plan'),
-      content: SizedBox(
-        width: 390,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                color: Colors.white,
-                padding: const EdgeInsets.all(10),
-                child: _qrWidget(),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                _subscriptionPriceLabel(
-                  widget.payment['amount'],
-                  widget.payment['currency_code'] ?? widget.payment['currency'],
-                ),
-                style: const TextStyle(
-                  fontSize: 25,
-                  fontWeight: FontWeight.w900,
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(status, textAlign: TextAlign.center),
-              const SizedBox(height: 6),
-              const Text(
-                'Puedes mantener esta ventana abierta. Express comprobará el pago automáticamente.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: Color(0xFF667085),
-                  fontSize: 12,
-                ),
-              ),
-            ],
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const DriverSheetTitle('Paga con QR'),
+        Center(
+          child: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(22),
+            ),
+            child: _qrWidget(),
           ),
         ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: cancelling ? null : _cancel,
-          child: const Text('Cancelar pago'),
-        ),
-        FilledButton.icon(
+        const SizedBox(height: 14),
+        DriverValues([
+          (
+            'Total',
+            _subscriptionPriceLabel(
+              widget.payment['amount'],
+              widget.payment['currency_code'] ?? widget.payment['currency'],
+            ),
+            DriverValue.total
+          ),
+        ]),
+        const SizedBox(height: 12),
+        DriverText(status),
+        const SizedBox(height: 6),
+        const DriverText('Puedes dejar esta ventana abierta. Express comprobará '
+            'el pago automáticamente.'),
+        const SizedBox(height: 14),
+        DriverSheetButton(
+          label: checking ? 'Verificando…' : 'Verificar ahora',
           onPressed: checking ? null : _verify,
-          icon: checking
-              ? const SizedBox(
-                  width: 15,
-                  height: 15,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.refresh_rounded),
-          label: const Text('Verificar ahora'),
+        ),
+        const SizedBox(height: 10),
+        DriverSheetButton(
+          label: cancelling ? 'Cancelando…' : 'Cancelar pago',
+          outlined: true,
+          danger: true,
+          onPressed: cancelling ? null : _cancel,
         ),
       ],
     );
@@ -1607,8 +1150,8 @@ class _QrUnavailable extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const SizedBox(
-      width: 285,
-      height: 285,
+      width: 240,
+      height: 240,
       child: Center(
         child: Text(
           'No se pudo mostrar el QR.',

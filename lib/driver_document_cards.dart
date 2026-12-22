@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'design/passenger_palette.dart';
 import 'driver_document_preview.dart';
+import 'driver_page_kit.dart';
 
 /// Estado visible de un documento del conductor.
 enum DriverDocState { missing, pending, approved, rejected }
@@ -84,136 +86,6 @@ DriverDocState driverRequirementState(Map<String, dynamic>? document) {
     '' || 'not_started' => DriverDocState.missing,
     _ => DriverDocState.pending,
   };
-}
-
-/// Acción de la tarjeta: Subir si falta, Subir de nuevo si se rechazó, Ver si ya
-/// está enviado.
-String driverDocActionLabel(DriverDocState state) => switch (state) {
-      DriverDocState.missing => 'Subir',
-      DriverDocState.rejected => 'Subir de nuevo',
-      _ => 'Ver',
-    };
-
-/// Tarjeta de la lista «Vehículo y documentos».
-class DriverSummaryCard extends StatelessWidget {
-  const DriverSummaryCard({
-    super.key,
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.status,
-    required this.statusColor,
-    required this.actionLabel,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final String status;
-  final Color statusColor;
-  final String actionLabel;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      clipBehavior: Clip.antiAlias,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(14, 14, 10, 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            CircleAvatar(
-              backgroundColor: statusColor.withValues(alpha: .12),
-              foregroundColor: statusColor,
-              child: Icon(icon),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title,
-                      style: const TextStyle(
-                          fontSize: 16, fontWeight: FontWeight.w900)),
-                  if (subtitle.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        height: 1.3,
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 8),
-                  Row(
-                    children: [
-                      Icon(Icons.circle, size: 8, color: statusColor),
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: Text(
-                          status,
-                          style: TextStyle(
-                            color: statusColor,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w800,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            TextButton(onPressed: onTap, child: Text(actionLabel)),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Una tarjeta por cada documento que pide la zona, con su nombre real.
-/// [documentsByRequirement] usa el id del requisito como llave.
-class DriverZoneDocumentCards extends StatelessWidget {
-  const DriverZoneDocumentCards({
-    super.key,
-    required this.requirements,
-    required this.documentsByRequirement,
-    required this.onOpen,
-  });
-
-  final List<Map<String, dynamic>> requirements;
-  final Map<String, Map<String, dynamic>> documentsByRequirement;
-  final void Function(Map<String, dynamic> requirement) onOpen;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        for (final requirement in requirements)
-          Builder(builder: (context) {
-            final doc = documentsByRequirement[_s(requirement['id'])];
-            final state = driverRequirementState(doc);
-            return DriverSummaryCard(
-              key: ValueKey('zone-doc-${_s(requirement['id'])}'),
-              icon: Icons.description_outlined,
-              title: _s(requirement['label']).isEmpty
-                  ? 'Documento'
-                  : _s(requirement['label']),
-              subtitle: _s(requirement['description']),
-              status: driverDocStateLabel(state),
-              statusColor: driverDocStateColor(state),
-              actionLabel: driverDocActionLabel(state),
-              onTap: () => onOpen(requirement),
-            );
-          }),
-      ],
-    );
-  }
 }
 
 /// Fila de foto del formulario de un documento.
@@ -310,11 +182,9 @@ class DriverDocumentForm extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(15),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-            color: borderColor ??
-                Theme.of(context).dividerColor.withValues(alpha: .55)),
-        color: fillColor ?? scheme.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: borderColor == null ? null : Border.all(color: borderColor!),
+        color: fillColor ?? PassengerPalette.surface(context),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -338,7 +208,7 @@ class DriverDocumentForm extends StatelessWidget {
                   ],
                 ),
               ),
-              if (required) const Chip(label: Text('Obligatorio')),
+              if (required) const DriverChip('Obligatorio', tone: DriverTone.off),
             ],
           ),
           const SizedBox(height: 10),

@@ -1,0 +1,294 @@
+import 'package:flutter/material.dart';
+
+import 'driver_document_cards.dart';
+import 'driver_notice_sheet.dart';
+import 'driver_page_kit.dart';
+
+String _s(Object? value) => value?.toString().trim() ?? '';
+
+Map<String, dynamic> _map(Object? value) =>
+    value is Map ? Map<String, dynamic>.from(value) : <String, dynamic>{};
+
+List<Map<String, dynamic>> _list(Object? value) => [
+      for (final row in value is List ? value : const [])
+        if (row is Map) Map<String, dynamic>.from(row),
+    ];
+
+/// El carnet: tiene su propia fila, aparte de lo que pide la zona.
+bool isDriverIdentityRequirement(Map<String, dynamic> requirement) {
+  // Los documentos guardados traen document_type, no code/label del catálogo.
+  final text = [
+    requirement['code'],
+    requirement['label'],
+    requirement['document_type'],
+  ].map((v) => _s(v).toLowerCase());
+  const tokens = [
+    'identity',
+    'national_id',
+    'id_card',
+    'carnet',
+    'cedula',
+    'cédula',
+    'documento de identidad',
+  ];
+  return text.any((value) => tokens.any(value.contains));
+}
+
+/// Estado del carnet y, si hay, qué fotos se rechazaron.
+(DriverDocState, List<String>) driverIdentityState({
+  required List<Map<String, dynamic>> documents,
+  required Map<String, dynamic> reviewParts,
+  required String profilePhotoPath,
+}) {
+  final manual = documents
+      .where((row) =>
+          isDriverIdentityRequirement(row) &&
+          _s(row['verification_method']).toLowerCase() == 'manual')
+      .toList();
+  if (manual.isEmpty) return (DriverDocState.missing, const []);
+  String part(String slot) =>
+      _s(_map(reviewParts[slot])['status']).toLowerCase();
+  // La foto de perfil y la fotografía facial son la misma foto.
+  final face = driverFaceReviewState(
+    selfieStatus: part('selfie').isEmpty ? 'pending' : part('selfie'),
+    profilePart: reviewParts['profile'],
+    currentProfilePath: profilePhotoPath,
+  );
+  final rejected = [
+    if (part('front') == 'rejected') 'frente',
+    if (part('back') == 'rejected') 'reverso',
+    if (face == DriverDocState.rejected) 'foto de perfil',
+  ];
+  if (rejected.isNotEmpty) return (DriverDocState.rejected, rejected);
+  final verified =
+      _s(manual.first['status']).toLowerCase() == 'verified' &&
+          (reviewParts.isEmpty ||
+              (part('front') == 'approved' &&
+                  part('back') == 'approved' &&
+                  face == DriverDocState.approved));
+  return (
+    verified ? DriverDocState.approved : DriverDocState.pending,
+    const []
+  );
+}
+
+/// Una fila por cada documento que pide la zona, con su nombre real.
+/// [documentsByRequirement] usa el id del requisito como llave.
+class DriverZoneDocumentRows extends StatelessWidget {
+  final List<Map<String, dynamic>> requirements;
+  final Map<String, Map<String, dynamic>> documentsByRequirement;
+  final List<Map<String, dynamic>> notices;
+  final void Function(Map<String, dynamic> requirement) onOpen;
+  final List<Widget> before;
+  final List<Widget> after;
+  const DriverZoneDocumentRows({
+    super.key,
+    required this.requirements,
+    required this.documentsByRequirement,
+    required this.onOpen,
+    this.notices = const [],
+    this.before = const [],
+    this.after = const [],
+  });
+
+  static IconData _icon(String text) {
+    final t = text.toLowerCase();
+    if (t.contains('licen')) return Icons.assignment_ind_rounded;
+    if (t.contains('soa') || t.contains('segur') || t.contains('insurance')) {
+      return Icons.health_and_safety_rounded;
+    }
+    return Icons.description_rounded;
+  }
+
+  Widget _row(Map<String, dynamic> requirement) {
+    final id = _s(requirement['id']);
+    final doc = documentsByRequirement[id];
+    final state = driverRequirementState(doc);
+    final label = _s(requirement['label']);
+    final notice =
+        notices.where((n) => _s(n['requirement_id']) == id).firstOrNull;
+    final expires = DateTime.tryParse(
+        _s(notice?['expires_at'] ?? doc?['expires_at']))?.toLocal();
+    // expires_at es el inicio del día siguiente al último día válido.
+    final last = expires?.subtract(const Duration(microseconds: 1));
+    final date = last == null
+        ? ''
+        : '${'${last.day}'.padLeft(2, '0')}/'
+            '${'${last.month}'.padLeft(2, '0')}/${last.year}';
+    final reason = _s(doc?['rejection_reason']);
+    final expired = notice?['expired'] == true;
+    final (chip, tone) = switch (state) {
+      DriverDocState.missing => ('Subir', DriverTone.blue),
+      DriverDocState.rejected => ('Subir de nuevo', DriverTone.bad),
+      DriverDocState.pending => ('En revisión', DriverTone.wait),
+      DriverDocState.approved => expired
+          ? ('Vencido', DriverTone.bad)
+          : notice != null
+              ? ('Por vencer', DriverTone.wait)
+              : ('Aprobado', DriverTone.ok),
+    };
+    final description = _s(requirement['description']);
+    final text = state == DriverDocState.rejected && reason.isNotEmpty
+        ? 'Rechazado: $reason'
+        : state == DriverDocState.missing || date.isEmpty
+            ? description
+            : expired
+                ? 'Venció el $date'
+                : 'Vence el $date';
+    return DriverRow(
+      key: ValueKey('zone-doc-$id'),
+      icon: _icon('${requirement['code']} $label'),
+      title: label.isEmpty ? 'Documento' : label,
+      subtitle: text.isEmpty ? null : text,
+      chip: chip,
+      chipTone: tone,
+      chevron: true,
+      onTap: () => onOpen(requirement),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => DriverSheetCard(
+        children: [...before, for (final r in requirements) _row(r), ...after],
+      );
+}
+
+/// Contenido de «Vehículo y documentos» con los datos ya cargados.
+List<Widget> driverDocumentsContent(
+  Map<String, dynamic> data, {
+  required void Function(String section, {int step, String? requirementId})
+      onOpen,
+}) {
+  final state = _map(data['state']);
+  final profile = _map(state['profile']);
+  final vehicle = _map(state['vehicle']);
+  final documents = _list(state['documents']);
+  final requirements =
+      _list(_map(data['catalog'])['document_requirements']);
+  final notices = _list(data['expiry_notices']);
+  final (identity, rejected) = driverIdentityState(
+    documents: documents,
+    reviewParts: _map(_map(data['manual_kyc'])['review_parts']),
+    profilePhotoPath: _s(data['profile_photo_path']),
+  );
+
+  final brand = _s(vehicle['brand']);
+  final model = _s(vehicle['model']);
+  final plate = _s(vehicle['plate']);
+  final hasVehicle =
+      brand.isNotEmpty || model.isNotEmpty || plate.isNotEmpty;
+  final vehicleComplete =
+      brand.isNotEmpty && model.isNotEmpty && plate.isNotEmpty;
+  final vehicleText = hasVehicle
+      ? [
+          [brand, model].where((e) => e.isNotEmpty).join(' '),
+          if (plate.isNotEmpty) 'Placa $plate',
+          _s(vehicle['color']),
+          _s(vehicle['year']),
+        ].where((e) => e.isNotEmpty).join(' · ')
+      : 'No tenemos datos de tu vehículo.';
+  final moto =
+      const {'motorcycle', 'moto'}.contains(_s(vehicle['vehicle_type']));
+  final country = _s(profile['country_code']).toUpperCase();
+  final zone = [
+    _s(profile['city']),
+    switch (country) { 'CL' => 'Chile', 'BO' => 'Bolivia', _ => country },
+  ].where((e) => e.isNotEmpty).join(' · ');
+
+  return [
+    const DriverHeading('Tus datos de conductor'),
+    DriverText(zone.isEmpty
+        ? 'Aquí puedes revisar lo que ya está registrado y completar solo lo '
+            'que falta.'
+        : '$zone · Revisa lo registrado y completa solo lo que falta.'),
+    for (final notice in notices)
+      notice['expired'] == true
+          ? DriverBanner(
+              tone: DriverTone.bad,
+              icon: Icons.error_outline_rounded,
+              title: 'Documento vencido',
+              text: '${_s(notice['label'])}: actualízalo para volver a recibir '
+                  'viajes.',
+            )
+          : DriverBanner(
+              tone: DriverTone.wait,
+              icon: Icons.event_busy_rounded,
+              title: 'Tu documento se vencerá pronto',
+              text: '${_s(notice['label'])}: faltan ${notice['days_left']} '
+                  'días. Puedes renovarlo en esta pantalla.',
+            ),
+    if (_s(profile['approval_status']).toLowerCase() == 'pending' &&
+        _s(profile['onboarding_completed_at']).isNotEmpty)
+      const DriverBanner(
+        tone: DriverTone.wait,
+        icon: Icons.hourglass_top_rounded,
+        title: 'Tus documentos siguen en revisión',
+        text: 'Puedes consultar el estado de cada documento aquí. Express te '
+            'avisará si alguno necesita corrección.',
+      ),
+    DriverZoneDocumentRows(
+      requirements: [
+        for (final r in requirements)
+          if (!isDriverIdentityRequirement(r)) r,
+      ],
+      documentsByRequirement: {
+        for (final row in documents)
+          if (_s(row['requirement_id']).isNotEmpty)
+            _s(row['requirement_id']): row,
+      },
+      notices: notices,
+      onOpen: (r) =>
+          onOpen('documents', step: 3, requirementId: _s(r['id'])),
+      before: [
+        DriverRow(
+          key: const ValueKey('identity-card'),
+          icon: Icons.badge_rounded,
+          title: 'Documento de identidad',
+          subtitle: rejected.isEmpty
+              ? 'Frente, reverso y foto de perfil'
+              : 'Rechazado: ${rejected.join(', ')}',
+          chip: switch (identity) {
+            DriverDocState.missing => 'Subir',
+            DriverDocState.rejected => 'Corregir',
+            DriverDocState.pending => 'En revisión',
+            DriverDocState.approved => 'Aprobado',
+          },
+          chipTone: switch (identity) {
+            DriverDocState.missing => DriverTone.blue,
+            DriverDocState.rejected => DriverTone.bad,
+            DriverDocState.pending => DriverTone.wait,
+            DriverDocState.approved => DriverTone.ok,
+          },
+          chevron: true,
+          onTap: () => onOpen('identity', step: 1),
+        ),
+        DriverRow(
+          key: const ValueKey('vehicle-card'),
+          icon: moto ? Icons.two_wheeler_rounded : Icons.directions_car_rounded,
+          title: 'Datos del vehículo',
+          subtitle: vehicleText,
+          chip: vehicleComplete
+              ? 'Registrado'
+              : hasVehicle
+                  ? 'Completar'
+                  : 'Rellenar',
+          chipTone: vehicleComplete ? DriverTone.ok : DriverTone.blue,
+          chevron: true,
+          onTap: () => onOpen('vehicle', step: 2),
+        ),
+      ],
+      after: [
+        DriverRow(
+          key: const ValueKey('zone-card'),
+          icon: Icons.public_rounded,
+          title: 'País y zona',
+          subtitle: zone.isEmpty
+              ? 'Selecciona el país y la zona donde trabajarás.'
+              : '$zone. Cambiarla requiere revisión.',
+          chevron: true,
+          onTap: () => onOpen('location'),
+        ),
+      ],
+    ),
+  ];
+}
