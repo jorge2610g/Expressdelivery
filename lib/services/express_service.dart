@@ -1194,7 +1194,7 @@ class ExpressService {
     return Map<String, dynamic>.from(row as Map);
   }
 
-  Future<bool> _ratingAlreadyExists({
+  Future<bool> ratingAlreadyExists({
     String? tripId,
     String? deliveryId,
   }) async {
@@ -1247,7 +1247,7 @@ class ExpressService {
       final kind = pending['kind']?.toString();
       final id = pending['id']?.toString();
       if (id != null &&
-          await _ratingAlreadyExists(
+          await ratingAlreadyExists(
             tripId: kind == 'trip' ? id : null,
             deliveryId: kind == 'delivery' ? id : null,
           )) {
@@ -2805,7 +2805,7 @@ class ExpressService {
     // Idempotencia: si este usuario ya calificó este servicio, consideramos
     // la operación completada. Así un refresh/reintento no vuelve a mostrar
     // la tarjeta ni expone un error de índice único al usuario.
-    if (await _ratingAlreadyExists(
+    if (await ratingAlreadyExists(
       tripId: tripId,
       deliveryId: deliveryId,
     )) {

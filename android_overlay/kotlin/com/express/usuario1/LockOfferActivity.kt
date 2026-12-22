@@ -30,8 +30,8 @@ import java.lang.ref.WeakReference
  * La barra de [FloatingOfferService] es una ventana sobre otras apps: Android no la
  * muestra encima del bloqueo ni enciende la pantalla por ella. Esta actividad sí puede
  * (showWhenLocked + turnScreenOn): enciende la pantalla, tapa el bloqueo con un fondo
- * oscuro con la hora, y la MISMA barra queda dibujada encima. No dibuja otra tarjeta
- * ni llama al servidor.
+ * oscuro con la hora y recibe DENTRO la misma tarjeta del servicio
+ * ([FloatingOfferService.attachTo]). No dibuja otra tarjeta ni llama al servidor.
  *
  * - Rechazar o deslizar funcionan sin desbloquear.
  * - Aceptar, «+ Bs N» o tocar la tarjeta piden antes huella o PIN
@@ -45,6 +45,7 @@ import java.lang.ref.WeakReference
  */
 class LockOfferActivity : Activity() {
     private var offerId: String? = null
+    private lateinit var root: FrameLayout
     private val handler = Handler(Looper.getMainLooper())
     private val expire = Runnable { finishQuietly() }
 
@@ -62,7 +63,8 @@ class LockOfferActivity : Activity() {
         }
         // La pantalla sigue encendida mientras la oferta está a la vista.
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        setContentView(buildContent())
+        root = buildContent()
+        setContentView(root)
         bind(intent)
     }
 
@@ -70,6 +72,24 @@ class LockOfferActivity : Activity() {
         super.onNewIntent(intent)
         setIntent(intent)
         bind(intent)
+        showCard()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        showCard()
+    }
+
+    override fun onStop() {
+        // Desbloqueó y salió con la oferta vigente: la tarjeta sigue sobre las demás apps.
+        offerId?.let { FloatingOfferService.detachFrom(it, root) }
+        super.onStop()
+    }
+
+    // Nunca un fondo sin tarjeta: si no se pudo poner, se cierra.
+    private fun showCard() {
+        val id = offerId ?: return
+        if (!isFinishing && !FloatingOfferService.attachTo(id, root)) finishQuietly()
     }
 
     private fun bind(intent: Intent?) {
@@ -94,7 +114,15 @@ class LockOfferActivity : Activity() {
         (resources.displayMetrics.density * value + 0.5f).toInt()
 
     private fun buildContent(): FrameLayout {
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(11, 31, 69)) }
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(11, 31, 69))
+            // La tarjeta queda por encima de los botones o la barra de gestos de Android.
+            setOnApplyWindowInsetsListener { view, insets ->
+                @Suppress("DEPRECATION")
+                view.setPadding(0, 0, 0, insets.systemWindowInsetBottom)
+                insets
+            }
+        }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
