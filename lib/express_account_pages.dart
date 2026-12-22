@@ -1150,7 +1150,8 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
                   child: Icon(
                     status == 'cancelled'
                         ? Icons.close_rounded
-                        : scheduled
+                        // Pasajero: en curso o programado llevan reloj.
+                        : scheduled || (pax && status != 'completed')
                             ? Icons.schedule_rounded
                             : Icons.check_rounded,
                     color: statusColor,
@@ -2778,8 +2779,10 @@ class _ExpressPaymentMethodsPageState
                             ? Icons.qr_code_2_rounded
                             : cash
                                 ? Icons.payments_rounded
-                                : Icons
-                                    .account_balance_wallet_outlined,
+                                : pax
+                                    ? Icons.account_balance_wallet_rounded
+                                    : Icons
+                                        .account_balance_wallet_outlined,
                         title: label,
                         subtitle: directQr
                             ? (widget.driver
@@ -3143,6 +3146,9 @@ class ExpressProfileHubPage extends StatefulWidget {
   final VoidCallback? onRatings;
   final VoidCallback? onSupport;
 
+  /// Pasajero: pantalla nueva de Privacidad y datos; nulo = la de hoy.
+  final VoidCallback? onPrivacy;
+
   const ExpressProfileHubPage({
     super.key,
     required this.service,
@@ -3156,6 +3162,7 @@ class ExpressProfileHubPage extends StatefulWidget {
     this.onAvisos,
     this.onRatings,
     this.onSupport,
+    this.onPrivacy,
   });
 
   @override
@@ -3427,6 +3434,7 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
               onAvisos: widget.onAvisos,
               onRatings: widget.onRatings,
               onSupport: widget.onSupport,
+              onPrivacy: widget.onPrivacy,
               onStartTripFromHistory: widget.onStartTripFromHistory,
               packageInfoFuture: _packageInfoFuture,
             );

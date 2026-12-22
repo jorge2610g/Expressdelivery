@@ -112,6 +112,7 @@ void main() {
     VoidCallback? onAvisos,
     VoidCallback? onRatings,
     VoidCallback? onSupport,
+    VoidCallback? onPrivacy,
     bool driver = false,
   }) =>
       MaterialApp(
@@ -126,6 +127,7 @@ void main() {
             onAvisos: onAvisos,
             onRatings: onRatings,
             onSupport: onSupport,
+            onPrivacy: onPrivacy,
           ),
         ),
       );
@@ -177,6 +179,7 @@ void main() {
       onAvisos: () => opened.add('avisos'),
       onRatings: () => opened.add('ratings'),
       onSupport: () => opened.add('support'),
+      onPrivacy: () => opened.add('privacy'),
     ));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Avisos'), 300,
@@ -186,7 +189,10 @@ void main() {
     await tester.ensureVisible(find.text('Ayuda y soporte'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Ayuda y soporte'));
-    expect(opened, ['avisos', 'ratings', 'support']);
+    await tester.ensureVisible(find.text('Privacidad y datos'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Privacidad y datos'));
+    expect(opened, ['avisos', 'ratings', 'support', 'privacy']);
   });
 
   testWidgets('Perfil del conductor sigue como hoy', (tester) async {

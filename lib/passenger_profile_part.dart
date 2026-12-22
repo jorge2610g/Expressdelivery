@@ -24,6 +24,7 @@ class _PassengerProfileBody extends StatelessWidget {
   final VoidCallback? onAvisos;
   final VoidCallback? onRatings;
   final VoidCallback? onSupport;
+  final VoidCallback? onPrivacy;
   final void Function(Map<String, dynamic> route, bool reverse)?
       onStartTripFromHistory;
   final Future<PackageInfo> packageInfoFuture;
@@ -45,6 +46,7 @@ class _PassengerProfileBody extends StatelessWidget {
     required this.onAvisos,
     required this.onRatings,
     required this.onSupport,
+    required this.onPrivacy,
     required this.onStartTripFromHistory,
     required this.packageInfoFuture,
   });
@@ -76,10 +78,11 @@ class _PassengerProfileBody extends StatelessWidget {
               ),
               IconButton(
                 tooltip: 'Ayuda',
-                onPressed: () => _push(
-                  context,
-                  ExpressHelpPage(service: service, driver: false),
-                ),
+                onPressed: onSupport ??
+                    () => _push(
+                          context,
+                          ExpressHelpPage(service: service, driver: false),
+                        ),
                 icon: const Icon(Icons.help_outline_rounded),
               ),
             ],
@@ -243,8 +246,9 @@ class _PassengerProfileBody extends StatelessWidget {
               _ProfileAction(
                 icon: Icons.privacy_tip_outlined,
                 title: 'Privacidad y datos',
-                onTap: () =>
-                    _push(context, ExpressPrivacyDataPage(service: service)),
+                onTap: onPrivacy ??
+                    () => _push(
+                        context, ExpressPrivacyDataPage(service: service)),
               ),
             ],
           ),
