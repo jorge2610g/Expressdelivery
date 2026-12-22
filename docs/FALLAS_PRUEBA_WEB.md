@@ -50,3 +50,6 @@ Se anotan mientras prueba y se corrigen todas juntas cuando lo pida. Cada arregl
 
 12. **El conductor veía «Califica al repartidor»** (2026-12-22, video 65926). *Corregido (PR #1102).* La barra decía «cliente», pero la ventana usaba siempre el texto del cliente. Ahora: el conductor califica al pasajero, al cliente o al cliente del envío; el pasajero, a su conductor o repartidor.
    - Además, el servidor mezclaba los dos papeles de una misma cuenta. Ahora cada modo pide calificar solo lo suyo (`pending_rating_service_v2`).
+
+13. **Demasiados avisos push por pedido** (2026-12-22). *Corregido en el servidor (PR #1103); vale también para las apps instaladas.* Un pedido manda 5: confirmado, preparando, repartidor asignado, en camino y entregado. El saludo automático del conductor ya no manda push y quien cancela no recibe su propia cancelación. Los avisos se siguen guardando en la app.
+   - Al cerrar sesión, el teléfono se da de baja antes del siguiente aviso (migración `20261223120000`, aplicada).
