@@ -239,7 +239,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 <sc-if value="{{{{offerOn}}}}" hint-placeholder-val="{{{{true}}}}"><span style="margin:8px 6px 8px;font-size:11.5px;font-weight:700;color:#4B5563;display:block">{{{{minText}}}}</span></sc-if><sc-if value="{{{{offerOff}}}}" hint-placeholder-val="{{{{false}}}}"><div style="height:10px"></div></sc-if>
 <div style="height:1px;background:#E5E7EB;margin:0 2px"></div>
 <div style="display:flex;align-items:center;gap:6px;min-height:44px;padding:0 4px">
-<button type="button" onClick="{{{{openPay}}}}" style="flex:1;display:flex;align-items:center;gap:10px;border:none;background:transparent;padding:10px 0;cursor:pointer;font-family:inherit;color:#111827;text-align:left"><span class="mi" style="{{{{payIconStyle}}}}">{{{{payIcon}}}}</span><span style="flex:1;font-size:15px;font-weight:800">{{{{payLabel}}}}</span><span class="mi" style="font-size:18px;color:#4B5563">chevron_right</span></button>
+<button type="button" onClick="{{{{openPay}}}}" style="flex:1;display:flex;align-items:center;gap:10px;border:none;background:transparent;padding:10px 0;cursor:pointer;font-family:inherit;color:#111827;text-align:left"><span class="mi" style="{{{{payIconStyle}}}}">{{{{payIcon}}}}</span><span style="flex:1;display:flex;flex-direction:column;font-size:15px;font-weight:800">{{{{payLabel}}}}<sc-if value="{{{{payUsedOn}}}}" hint-placeholder-val="{{{{false}}}}"><span style="font-size:12px;font-weight:700;color:#16A34A">{{{{payUsed}}}}</span></sc-if></span><span class="mi" style="font-size:18px;color:#4B5563">chevron_right</span></button>
 <button type="button" onClick="{{{{openWhen}}}}" aria-label="Cuándo" style="display:flex;align-items:center;gap:4px;border:none;background:transparent;padding:8px 10px;border-radius:99px;cursor:pointer;font-family:inherit;color:#111827"><span class="mi" style="font-size:18px;color:#4B5563">schedule</span><span style="font-size:13px;font-weight:800">{{{{routeWhenLabel}}}}</span></button>
 </div>
 </div>
@@ -660,8 +660,8 @@ class Component extends DCLogic {{
     const CD = !st.coupon ? 0 : st.coupon === 'free' ? Math.min(3000, FIXED) : st.coupon === 'first' ? Math.round(FIXED * 0.3) : 1000;
     if (!fixedMode && pay === 'wallet') pay = 'cash';
     // Billetera y cupones: solo con precio fijo. En ofertado no se descuenta nada.
-    const mixAmt = delivery || offerOnly || pay === 'wallet' ? 0 : Math.min(st.walBal == null ? 1200 : st.walBal, FIXED - CD);
-    const mixDisc = st.mixW ? mixAmt : 0, DISC = CD + mixDisc;
+    const walAmt = delivery || offerOnly ? 0 : Math.min(st.walBal == null ? 1200 : st.walBal, FIXED - CD), mixAmt = pay === 'wallet' ? 0 : walAmt;
+    const mixDisc = pay === 'wallet' ? walAmt : st.mixW ? mixAmt : 0, DISC = CD + mixDisc;
     const minFare = SV.min;
     if (delivery) OFFERS.forEach((o, n) => {{ o.fare = fixedMode ? FIXED : fare + n * 500; if (SI) {{ o.vline = (SI === 1 ? ['Blanco Toyota Yaris', 'Gris Kia Rio'] : ['Blanca Kia Frontier', 'Azul Hyundai Porter'])[n] + o.vline.slice(o.vline.indexOf(' · ')); o.vehicle = o.vline.split(' ').slice(1).join(' '); }} }});
     const money = (n) => '$ ' + n.toLocaleString('es-CL');
@@ -770,12 +770,12 @@ class Component extends DCLogic {{
       routeModal: !!st.modal, payOpen: st.modal === 'pay', whenOpen: st.modal === 'when', couponOpen: st.modal === 'coupon',
       closeModal: () => set({{ modal: null, whenTimes: false }}),
       openPay: () => set({{ modal: 'pay' }}), openWhen: () => set({{ modal: 'when', whenTimes: false }}), openCoupons: () => set({{ modal: 'coupon' }}),
-      payLabel: PAY[pay].label, payIcon: 'payments', payIconStyle: 'font-size: 22px; color: #16A34A',
+      payLabel: PAY[pay].label, payUsedOn: pay === 'wallet' && walAmt > 0, payUsed: '−' + money(walAmt) + ' de tu saldo' + (FIXED > DISC ? ' · ' + money(FIXED - DISC) + ' en efectivo' : ''), payIcon: 'payments', payIconStyle: 'font-size: 22px; color: #16A34A',
       payOptions: payZ.map((k) => ({{ label: PAY[k].label, sub: k === 'wallet' && !fixedMode ? 'Solo con precio fijo' : PAY[k].sub, icon: PAY[k].icon, iconStyle: 'font-size: 24px; color: ' + PAY[k].color, checkStyle: 'font-size: 22px; color: {BLUE}; visibility: ' + (pay === k ? 'visible' : 'hidden'), pick: () => set(k === 'wallet' && !fixedMode ? {{ pay: k, mode: 'fixed', modal: null }} : {{ pay: k, modal: null }}), style: 'display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 8px 12px; border-radius: 16px; cursor: pointer; font-family: inherit; color: #111827; background: #FFFFFF; border: ' + (pay === k ? '2px solid {BLUE}' : '1px solid #E5E7EB') }})),
       whenOptions: [{{ label: 'Ahora', icon: 'flash_on', pick: () => set({{ when: 'Ahora', modal: null, whenTimes: false }}) }}, {{ label: 'Programar viaje', icon: 'event', pick: () => set({{ whenTimes: true }}) }}],
       whenTimes: !!st.whenTimes,
       slotOptions: ['Hoy 18:30', 'Hoy 19:00', 'Hoy 19:30', 'Mañana 8:00'].map((t) => ({{ label: t, pick: () => set({{ when: t, modal: null, whenTimes: false }}) }})),
-      couponBarText: st.coupon ? (fixedMode ? 'Cupón aplicado · −' + money(CD) : 'Tu cupón se aplica al precio fijo') : (fixedMode ? 'Disfruta los cupones disponibles' : 'Cupones solo con precio fijo'),
+      couponBarText: st.coupon ? (fixedMode ? (st.coupon === 'first' ? 'Cupón de primer viaje · −' : st.coupon === 'free' ? 'Viaje gratis · −' : 'Cupón BIENVENIDA · −') + money(CD) : 'Tu cupón se aplica al precio fijo') : (fixedMode ? 'Disfruta los cupones disponibles' : 'Cupones solo con precio fijo'),
       couponBarStyle: 'height: 35px; margin: 0 2px; border: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer; ' + (st.coupon && fixedMode ? 'background: #ECFDF3; color: #16A34A; margin-top: 6px; height: 37px;' : 'background: #E6EEFC; color: {BLUE}; margin-top: 6px; height: 37px;'),
       hasCoupon: DISC > 0, noCoupon: DISC === 0, couponBase: money(FIXED), couponDisc: '−' + money(DISC), couponPrice: money(FIXED - DISC),
       couponSection: st.coupon ? 'Puesto en este viaje' : 'Tus cupones',

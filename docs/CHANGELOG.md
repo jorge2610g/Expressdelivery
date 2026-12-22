@@ -1,4 +1,7 @@
 # Registro de cambios de Express
+- (PR #NNC) **Las tarjetas del pasajero crecen con su información** en el viaje, el envío, la búsqueda, el precio y el pedido de restaurante o súper; solo se deslizan si no caben en la pantalla. Al subirlas o bajarlas, el mapa vuelve a encuadrar al conductor, el destino y la ruta en lo que queda libre.
+- (PR #NNC) **El descuento dice de dónde sale**: cuánto se usa del saldo de la billetera, cuánto queda en efectivo y el nombre del cupón.
+- (PR #NNC) **Cada uno califica a la persona correcta.** El conductor ya no ve «Califica al repartidor». Migración `20261223150000`, aplicada.
 - (PR #1101) **Los mensajes del chat ya no se ven repetidos.** Se guardaban una vez, pero se dibujaban dos.
 - (PR #1101) **Las llamadas web se cuelgan con un solo toque** antes de que contesten, y el otro teléfono deja de sonar.
 - (PR #1101) **«Entregar pedido» pide el código directo** y, con el código correcto, la entrega termina sola.

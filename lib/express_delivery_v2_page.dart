@@ -27,6 +27,7 @@ import 'location_picker.dart';
 import 'map_provider.dart';
 import 'connected_center.dart' show ServiceChatPage;
 import 'driver_portrait.dart' show ExpressDriverPortrait;
+import 'driver_request_card.dart' show driverRouteFit, driverRequestCardMargin;
 import 'widgets/express_trip_card.dart';
 import 'widgets/express_trip_panel.dart';
 import 'market_qr_payment_page.dart';
@@ -5226,6 +5227,9 @@ class _DeliveryOrderTrackingPageState
   bool _uploadingReceipt = false;
   bool _mapFullscreen = false;
 
+  /// Alto real de la tarjeta: el mapa encuadra la ruta en lo que deja libre.
+  final ValueNotifier<double> _panelHeight = ValueNotifier(0);
+
   // Ubicación en vivo del repartidor: igual que el taxi, se vuelve a leer su
   // perfil cada pocos segundos (sin recargar todo el pedido) y se mueve el marcador.
   Timer? _driverTimer;
@@ -5267,6 +5271,7 @@ class _DeliveryOrderTrackingPageState
   void dispose() {
     timer?.cancel();
     _driverTimer?.cancel();
+    _panelHeight.dispose();
     unawaited(clearTrackedMarketOrder(onlyIfOrderId: widget.orderId));
     final channel = _liveChannel;
     if (channel != null) unawaited(supabase.removeChannel(channel));
@@ -6303,26 +6308,31 @@ class _DeliveryOrderTrackingPageState
             // desde las etapas, y la información del pedido va en su detalle.
             return LayoutBuilder(
               builder: (context, box) {
-                const mapInset = 0.46;
                 return Stack(
                   children: [
                     Positioned.fill(
-                      child: _DeliveryOrderLiveMap(
-                        merchant: merchant,
-                        order: order,
-                        driver: driver,
-                        status: status,
-                        bottomInset: _mapFullscreen
-                            ? 0
-                            : box.maxHeight * mapInset,
-                        fullscreen: _mapFullscreen,
-                        onToggleFullscreen: () =>
-                            setState(() => _mapFullscreen = !_mapFullscreen),
+                      child: ValueListenableBuilder<double>(
+                        valueListenable: _panelHeight,
+                        builder: (context, panel, _) => _DeliveryOrderLiveMap(
+                          merchant: merchant,
+                          order: order,
+                          driver: driver,
+                          status: status,
+                          bottomInset: _mapFullscreen
+                              ? 0
+                              : panel > 0
+                                  ? panel
+                                  : box.maxHeight * .46,
+                          fullscreen: _mapFullscreen,
+                          onToggleFullscreen: () =>
+                              setState(() => _mapFullscreen = !_mapFullscreen),
+                        ),
                       ),
                     ),
                     if (!_mapFullscreen)
                       ExpressTripPanel(
                         maxHeight: box.maxHeight * 0.92,
+                        onHeight: (height) => _panelHeight.value = height,
                         color: _dCanvas(context),
                         builder: (context, scroll) => [
                           _trackingActiveCard(
@@ -6803,7 +6813,8 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
 
   void _fit(List<LatLng> points, {bool force = false}) {
     if (points.length < 2) return;
-    if (force) _userMoved = false;
+    // Al subir o bajar la tarjeta la ruta se vuelve a encuadrar siempre.
+    if (force || _fitInset != widget.bottomInset) _userMoved = false;
     final key =
         '$_roadStage:${points.length}:${_road.length}:${widget.bottomInset.round()}';
     if (!force &&
@@ -6815,13 +6826,15 @@ class _DeliveryOrderLiveMapState extends State<_DeliveryOrderLiveMap> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       try {
-        _mapController.fitCamera(
-          CameraFit.coordinates(
-            coordinates: points,
-            padding: EdgeInsets.fromLTRB(48, 90, 48, widget.bottomInset + 40),
-            maxZoom: 17,
-          ),
+        final fit = driverRouteFit(
+          points: points,
+          viewport: context.size ?? Size.zero,
+          safeArea: EdgeInsets.zero,
+          cardHeight: math.max(0, widget.bottomInset - driverRequestCardMargin),
+          topInset: 24,
+          rightInset: 64,
         );
+        if (fit != null) _mapController.fitCamera(fit);
       } catch (_) {}
     });
   }

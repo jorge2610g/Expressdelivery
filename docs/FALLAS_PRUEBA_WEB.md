@@ -4,15 +4,15 @@ Se anotan mientras prueba y se corrigen todas juntas cuando lo pida. Cada arregl
 
 ## Pasajero
 
-1. **El descuento no dice de qué es** (2026-12-22, tarjeta de la ruta). Con «Billetera» elegida se ve «Pagarás $ 65 · −$ 1.535» y debajo «Disfruta los cupones disponibles», sin decir de dónde salen los $ 1.535.
+1. **El descuento no dice de qué es** (2026-12-22, tarjeta de la ruta). *Corregido (PR #NNC).* Con «Billetera» elegida se ve «Pagarás $ 65 · −$ 1.535» y debajo «Disfruta los cupones disponibles», sin decir de dónde salen los $ 1.535.
    - Comprobado: en ese caso no era un cupón, era el saldo de la billetera (la cuenta de Prueba tiene $ 1.535).
    - Causa: `_fixedPrice` en `lib/passenger_route_card.dart` suma cupón y billetera en una sola etiqueta sin nombre. El cupón automático solo muestra «Cupón aplicado · −monto»; que es el de primer viaje lo dice un aviso de 6 segundos.
    - Decisión del propietario (2026-12-22): en la fila de pago, al lado de «Billetera», se dice cuánto se descuenta de la billetera, para que el cliente sepa que sale de su saldo. Ejemplo: «Billetera · se descuentan $ 1.535 de tu saldo».
-   - Propuesto, sin confirmar: el cupón también con su nombre («Cupón de primer viaje · −$ X») y con qué se paga el resto («Faltan $ 65 en efectivo»).
+   - Hecho: «Billetera Express · −$ 1.535 de tu saldo · $ 65 en efectivo», y el cupón con su nombre («Cupón de primer viaje · −$ X»).
 
 ## Conductor y pasajero
 
-2. **Las tarjetas de viaje no deben tener scroll interno** — *conductor: corregido (PR #1101); falta el pasajero* (2026-12-22, video 65900, «Esperando al pasajero»). Regla del propietario: la tarjeta crece con su información, sube completa y baja completa. Al cambiar de alto, el mapa se vuelve a centrar en el punto A, el punto B y la ruta, en el espacio que queda libre.
+2. **Las tarjetas de viaje no deben tener scroll interno** — *corregido: conductor (PR #1101) y pasajero (PR #NNC)* (2026-12-22, video 65900, «Esperando al pasajero»). Regla del propietario: la tarjeta crece con su información, sube completa y baja completa. Al cambiar de alto, el mapa se vuelve a centrar en el punto A, el punto B y la ruta, en el espacio que queda libre.
    - Causa: cada tarjeta tiene un alto máximo fijo y lo que no cabe se desliza por dentro.
    - Conductor, servicio en curso (viaje, envío, restaurante, súper): máximo 64 % (`lib/video_style_home.dart`, `hasActiveDriverService`) y `DriverFadeScroll` en `lib/driver_service_card.dart`.
    - Conductor, solicitud nueva y espera de confirmación: máximo 62 % (`driverRequestCardMaxShare`, `lib/driver_request_card.dart`).
@@ -47,3 +47,6 @@ Se anotan mientras prueba y se corrigen todas juntas cuando lo pida. Cada arregl
 10. **Error técnico en «Seguimiento del pedido» al perder la conexión** (2026-12-22, foto 65917). *Corregido (PR #1101).* Se ve el esqueleto y se reintenta solo cada 3 segundos; si ya había datos, se quedan. Igual en inicio, local y lista de pedidos de Restaurante y Súper.
 
 11. **Un mensaje del chat se veía dos veces** (2026-12-22, foto 65919). *Corregido (PR #1101).* Se guardaba una sola vez: al enviar, el chat vuelve a cargar la lista y a la vez llega el mismo mensaje en vivo, y se dibujaban los dos. Corregido en el chat del servicio, el del local y los dos de soporte, y en la lista de ofertas.
+
+12. **El conductor veía «Califica al repartidor»** (2026-12-22, video 65926). *Corregido (PR #NNC).* La barra decía «cliente», pero la ventana usaba siempre el texto del cliente. Ahora: el conductor califica al pasajero, al cliente o al cliente del envío; el pasajero, a su conductor o repartidor.
+   - Además, el servidor mezclaba los dos papeles de una misma cuenta. Ahora cada modo pide calificar solo lo suyo (`pending_rating_service_v2`).
