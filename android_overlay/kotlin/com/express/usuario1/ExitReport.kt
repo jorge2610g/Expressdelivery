@@ -30,25 +30,41 @@ object ExitReport {
         }
     }
 
-    /** Lectura única del último cierre; null si no hay uno nuevo. */
-    fun take(context: Context): Map<String, Any?>? {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
-        val manager = context.getSystemService(ActivityManager::class.java) ?: return null
-        val last = runCatching {
-            manager.getHistoricalProcessExitReasons(context.packageName, 0, 5)
-        }.getOrNull()?.firstOrNull { it.processName == context.packageName } ?: return null
+    /** Lectura única de los últimos cierres (hasta 5); lista vacía si no hay nuevos. */
+    fun take(context: Context): List<Map<String, Any?>> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return emptyList()
+        val manager = context.getSystemService(ActivityManager::class.java) ?: return emptyList()
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        if (last.timestamp <= prefs.getLong("at", 0L)) return null
+        val seen = prefs.getLong("at", 0L)
+        val exits = runCatching {
+            manager.getHistoricalProcessExitReasons(context.packageName, 0, 5)
+        }.getOrDefault(emptyList())
+            .filter { it.processName == context.packageName && it.timestamp > seen }
+        if (exits.isEmpty()) return emptyList()
         val stack = prefs.getString("stack", null)
-        prefs.edit().putLong("at", last.timestamp).remove("stack").apply()
-        return mapOf(
-            "reason" to name(last.reason),
-            "description" to last.description,
-            "importance" to last.importance,
-            "atMillis" to last.timestamp,
-            "stack" to if (last.reason == ApplicationExitInfo.REASON_CRASH) stack else null,
-        )
+        prefs.edit().putLong("at", exits.maxOf { it.timestamp }).remove("stack").apply()
+        // La pila de Java guardada es del cierre por error más reciente.
+        val lastCrash = exits.firstOrNull { it.reason == ApplicationExitInfo.REASON_CRASH }
+        return exits.map {
+            mapOf(
+                "reason" to name(it.reason),
+                "description" to it.description,
+                "importance" to it.importance,
+                "atMillis" to it.timestamp,
+                "stack" to when {
+                    it === lastCrash -> stack
+                    it.reason == ApplicationExitInfo.REASON_CRASH_NATIVE -> nativeStack(it)
+                    else -> null
+                },
+            )
+        }
     }
+
+    // Android 12 o más guarda el informe del cierre nativo. Se lee solo el motivo y la
+    // pila del hilo que falló: el informe completo trae memoria y registros del teléfono.
+    private fun nativeStack(exit: ApplicationExitInfo): String? = runCatching {
+        exit.traceInputStream?.use { NativeTombstone.summary(it.readBytes()) }
+    }.getOrNull()
 
     private fun name(reason: Int): String = when (reason) {
         ApplicationExitInfo.REASON_CRASH -> "crash"

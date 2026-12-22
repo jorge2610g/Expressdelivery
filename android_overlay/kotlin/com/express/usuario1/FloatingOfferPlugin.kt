@@ -350,7 +350,7 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
                 }
                 result.success(null)
             }
-            "takeLastExit" -> result.success(ExitReport.take(ctx))
+            "takeLastExits" -> result.success(ExitReport.take(ctx))
             "activeOfferId" -> result.success(FloatingOfferService.drawnOfferId)
             "hideIfOfferId" -> {
                 val offerId = call.argument<String>("offerId")
