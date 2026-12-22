@@ -57,6 +57,7 @@ flutter:
     - assets/modo/
     - assets/categorias/
     - assets/arranque/
+    - assets/vehiculos/
     - assets/map_markers/
     - assets/social/
     - assets/sounds/
