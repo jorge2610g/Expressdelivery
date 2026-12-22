@@ -38,8 +38,10 @@ def card(icon, t, s, end='', h='noop', bg='#FFFFFF', ibg=SOFT, ic=B): return BT(
 CHEV = I('chevron_right', 24, MUT)
 COUNT = f'<span style="min-width:32px;height:32px;box-sizing:border-box;padding:0 9px;border-radius:16px;background:{B};color:#FFFFFF;font-size:15px;font-weight:900;display:flex;align-items:center;justify-content:center">{{{{count}}}}</span>'
 RAIN = IF('rain', f'<div style="padding:9px 14px 9px 11px;border-radius:20px;background:#0B3E91;{SH}display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;line-height:1.3;color:#FFFFFF">' + I('water_drop', 18, '#FFFFFF') + 'Está lloviendo en Trinidad. Maneja con precaución.</div>')
+# la aguja gira con el mapa: la punta roja marca el norte
+NEEDLE = '<svg aria-hidden="true" width="22" height="28" viewBox="0 0 22 28" style="{{needle}}"><path d="M11 28L22 14H0z" fill="#9CA3AF"></path><path d="M11 0L22 14H0z" fill="#E5483B"></path></svg>'
 BOTTOM = f'''<div style="position:absolute;left:12px;right:12px;bottom:100px;z-index:3;display:flex;flex-direction:column;gap:10px">
-<div style="display:flex;align-items:center;gap:10px"><div style="flex:1;min-width:0">{RAIN}</div>{circ('noop', I('my_location', 24, INK), 'Mi ubicación')}</div>
+<div style="display:flex;align-items:flex-end;gap:10px"><div style="flex:1;min-width:0">{RAIN}</div><div style="display:flex;flex-direction:column;gap:10px">{circ('north', NEEDLE, '{{northTx}}')}{circ('noop', I('my_location', 24, INK), 'Mi ubicación')}</div></div>
 {IF('rate', card('star', 'Califica al pasajero', 'Toca aquí para dejar tu calificación.', CHEV, ibg='#FEF3C7', ic='#B45309'))}
 {IF('isOff', GO, 'true')}
 {IF('isOn', IF('noReq', card('radar', 'Buscando viajes', 'Ver solicitudes activas', CHEV), 'true') + IF('hasReq', card('inbox', 'Solicitudes', 'Toca para verlas todas', COUNT + CHEV)))}
@@ -67,7 +69,9 @@ MENU = IF('menu', BT('closeMenu', 'position:absolute;inset:0;width:100%;border:n
   + f'<div style="min-height:64px;padding:0 16px;display:flex;align-items:center;gap:16px"><span style="width:40px;height:40px;flex:none;border-radius:20px;background:{B};display:flex;align-items:center;justify-content:center">{I("drive_eta", 24, "#FFFFFF")}</span><span style="flex:1;display:flex;flex-direction:column"><span style="font-size:16px;font-weight:900">Modo Conductor</span><span style="font-size:14px;color:#4B5563">Viajes</span></span><span style="display:flex;gap:8px">{SOCIAL}</span></div><div style="height:1px;background:#E5E7EB;margin:8px 0"></div>'
   + item('flag', 'Retos', 'Inscríbete y revisa tu progreso') + item('people_alt', 'Referidos', 'Invita a otro conductor') + item('school', 'Tutoriales', 'Videos para aprender a usar Express', NEWB) + item('bar_chart', 'Ganancias') + item('notifications_none', 'Centro Express', 'Avisos, chat y calificaciones') + item('checklist_rtl', 'Permisos y servicios', 'Qué está activo y qué falta activar') + item('layers', 'Ventana flotante', 'Burbuja fuera de la app') + item('swap_horiz', 'Cambiar de modo') + '</div>')
 
-HTML = MAP + TOP + BOTTOM + NAV + SUM + MENU
+# la brújula alterna «norte arriba» y «rumbo arriba»: gira el mapa, la aguja y la franja del punto azul
+MAPN = MAP.replace('width:0;height:0;transform:rotate(-8deg)', 'width:0;height:0;{{turn}}', 1).replace(ME, '<div style="position:absolute;{{meTurn}}">' + ME + '</div>', 1)
+HTML = MAPN + TOP + BOTTOM + NAV + SUM + MENU
 STEPS = [('off', '1. Inicio · fuera de línea'), ('on', '1b. En línea, buscando viajes'), ('quiet', '1c. En línea, poco movimiento'), ('req', '1d. Llegaron solicitudes'), ('sum', '1e. Resumen de hoy'), ('menu', '1f. Menú'), ('rate', '1g. Falta calificar al pasajero'), ('plus', '1h. Modo Express y Modo Plus (moto)'), ('rain', '1i. Está lloviendo'), ('pend', '1j. Aprobación pendiente')]
 CSS = '@keyframes zP{50%{opacity:.7}}.zp{animation:zP 2.2s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.zp{animation:none}}'
 
@@ -80,6 +84,8 @@ JS = r"""
       isOn: live, isOff: !st.on && !st.pend, isPend: st.pend, noReq: !st.req, hasReq: !!st.req, count: String(st.req), quiet: st.quiet, busy: !st.quiet, rain: st.rain, rate: st.rate, sum: st.sum, menu: st.menu,
       amount: st.hid ? '••••' : '$ 18.400', trips: '6', eye: st.hid ? 'visibility_off' : 'visibility', eyeTx: st.hid ? 'Mostrar ganancias' : 'Ocultar ganancias',
       stTx: st.pend ? 'Pendiente' : live ? 'En línea' : 'Fuera de línea',
+      turn: 'transition:transform .3s ease;transform:rotate(' + (st.north ? 0 : -8) + 'deg)', meTurn: 'transition:transform .3s ease;transform:rotate(' + (st.north ? 8 : 0) + 'deg)', needle: 'transition:transform .3s ease;transform:rotate(' + (st.north ? 0 : -8) + 'deg)',
+      north: () => set({ north: !st.north }), northTx: st.north ? 'Brújula: cambiar a rumbo arriba' : 'Brújula: cambiar a norte arriba',
       center: 'position:absolute;left:50%;top:392px;width:0;height:0',
       stDot: 'width:9px;height:9px;flex:none;border-radius:5px;background:' + (live ? '#FFFFFF' : '#6B7280'),
       stSt: 'height:44px;border:none;border-radius:22px;padding:0 13px;display:flex;align-items:center;gap:7px;white-space:nowrap;font-family:inherit;font-weight:900;cursor:pointer;font-size:' + (live ? 14 : 12.5) + 'px;box-shadow:0 3px 12px rgba(17,24,39,.18);background:' + (live ? '#0F7A37' : '#FFFFFF') + ';color:' + (live ? '#FFFFFF' : '#111827'),
