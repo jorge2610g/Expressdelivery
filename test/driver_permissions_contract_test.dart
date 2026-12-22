@@ -88,7 +88,7 @@ void main() {
     expect(initState, isNot(contains('request')));
     expect(initState, isNot(contains('_activate(')));
     // Las acciones solo se ejecutan desde el botón.
-    expect(page, contains('onPressed: onActivate'));
+    expect(page, contains('onTap: item.active && !optional ? null : onActivate'));
   });
 
   test('pending services say they must be activated and let the user decide', () {

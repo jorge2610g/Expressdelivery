@@ -228,10 +228,10 @@ void main() {
     expect(percent.what, '30 % en tu viaje, hasta Bs 10');
   });
 
-  test('el conductor sigue con su página y el pasajero ya no la usa', () {
+  test('conductor y pasajero abren cada uno sus páginas', () {
     final home = File('lib/video_style_home.dart').readAsStringSync();
-    expect(home, contains('BenefitsPage(driver: true'));
-    expect(home, isNot(contains('const BenefitsPage())')));
+    expect(home, contains('DriverChallengesPage()'));
+    expect(home, contains('DriverReferralsPage()'));
     final shell = File('lib/connected_experience.dart').readAsStringSync();
     expect(shell, contains('onBenefits: _openBenefits'));
     expect(shell, contains('initialRideCoupon: coupon'));

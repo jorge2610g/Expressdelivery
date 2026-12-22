@@ -158,7 +158,7 @@ class PassengerBenefitsSource {
 }
 
 /// «Cupones y beneficios» del pasajero (ESPECIFICACION.md, sección 4.28).
-/// El conductor sigue con `BenefitsPage`.
+/// El conductor tiene `DriverChallengesPage` y `DriverReferralsPage`.
 class PassengerBenefitsPage extends StatefulWidget {
   const PassengerBenefitsPage({
     super.key,
