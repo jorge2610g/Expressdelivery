@@ -13,7 +13,12 @@ class _SaldoDePrueba extends ExpressService {
   @override
   Future<Map<String, dynamic>> passengerMixedWalletStatus(num fare,
           {String? zoneId}) async =>
-      {'enabled': true, 'apply': fare < 4000 ? fare : 4000};
+      {'enabled': true, 'available': 1200};
+
+  @override
+  Future<Map<String, dynamic>> passengerWalletBalance(num? fare,
+          {String? zoneId}) async =>
+      {'enabled': true, 'available': 1200, 'mixed': false};
 }
 
 void main() {
@@ -98,20 +103,74 @@ void main() {
     await close(t);
   });
 
-  testWidgets('billetera: usa lo que falta y se apaga si queda en 0',
+  testWidgets('billetera: se ve como un cupón y solo con precio fijo',
       (t) async {
     final changes = <bool>[];
-    Widget toggle(num fare) => PassengerFlowPreview.mixedWallet(
-        service: _SaldoDePrueba(),
-        fare: fare,
-        value: true,
-        onChanged: changes.add);
-    await show(t, toggle(1500));
-    expect(find.textContaining('1.500'), findsWidgets);
-    await show(t, toggle(0));
+    final modes = <String>[];
+    Widget card(String mode,
+            {bool on = false,
+            double coupon = 0,
+            bool offerOnly = false,
+            String payment = 'cash'}) =>
+        PassengerFlowPreview.routeCard(
+          priceChoice: mode,
+          offerOnly: offerOnly,
+          payment: payment,
+          couponCode: coupon > 0 ? 'UNO' : '',
+          couponDiscount: coupon,
+          service: _SaldoDePrueba(),
+          useWallet: on,
+          onUseWallet: changes.add,
+          onPrice: modes.add,
+        );
+    final toggle = find.byKey(const ValueKey('mixed-wallet-toggle'));
+    bool isOn() => t.widget<SwitchListTile>(toggle).value;
+
+    // Con la oferta está apagada; tocarla pasa a precio fijo y la prende.
+    await show(t, card('offer', on: true));
     await t.pump();
-    expect(find.textContaining('Usar mi billetera'), findsNothing);
-    expect(changes, [false]);
+    expect(isOn(), isFalse);
+    expect(find.text('Solo con precio fijo'), findsOneWidget);
+    expect(find.text('Confirmar · ofreces \$ 2.500'), findsOneWidget);
+    await t.tap(toggle);
+    expect(modes, ['fixed']);
+    expect(changes, [true]);
+
+    await show(t, const SizedBox());
+    await show(t, card('fixed', on: true), width: 320, scale: 1.3);
+    await t.pump();
+    expect(isOn(), isTrue);
+    expect(find.text('Pagarás '), findsOneWidget);
+    expect(find.text('−\$ 1.200'), findsOneWidget);
+    expect(find.text('Confirmar · pagas \$ 1.300'), findsOneWidget);
+    expect(t.takeException(), isNull);
+
+    // Cupón y billetera: la etiqueta suma los dos.
+    await show(t, const SizedBox());
+    await show(t, card('fixed', on: true, coupon: 750));
+    await t.pump();
+    expect(find.text('−\$ 1.950'), findsOneWidget);
+    expect(find.text('Confirmar · pagas \$ 550'), findsOneWidget);
+
+    // Viaje ya gratis por el cupón: no se ofrece y se apaga.
+    changes.clear();
+    await show(t, const SizedBox());
+    await show(t, card('fixed', on: true, coupon: 2500));
+    await t.pump();
+    expect(toggle, findsNothing);
+    expect(changes, contains(false));
+
+    // Servicio con solo precio ofertado: no hay billetera.
+    await show(t, const SizedBox());
+    await show(t, card('offer', offerOnly: true));
+    await t.pump();
+    expect(toggle, findsNothing);
+
+    // Pagar todo con billetera sin saldo suficiente.
+    await show(t, const SizedBox());
+    await show(t, card('fixed', payment: 'wallet'));
+    await t.pump();
+    expect(find.text('Saldo insuficiente · tienes \$ 1.200'), findsOneWidget);
     await close(t);
   });
 

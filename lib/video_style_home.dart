@@ -4460,6 +4460,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     setState(() {
       _offerChosenByUser = mode == 'offer';
       priceChoice = mode;
+      // La oferta nunca lleva billetera (orden del propietario, 2026-12-22).
+      if (mode == 'offer' && serviceType != 'delivery') {
+        useWalletMixed = false;
+        if (payment == 'wallet') {
+          payment = 'cash';
+          walletFixedPrice = false;
+        }
+      }
       fareManuallyEdited = false;
       final next = mode == 'fixed' ? _fixedAmount() : _offerAmount();
       if (next != null && next > 0) fare = next;
@@ -4615,6 +4623,14 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         fareQuote = Map<String, dynamic>.from(quote);
         fixedQuote = Map<String, dynamic>.from(altQuote);
         if (altQuote.isEmpty) priceChoice = 'offer';
+        // La billetera solo paga viajes de precio fijo.
+        if (payment == 'wallet' && serviceType != 'delivery') {
+          if (_bothPrices) {
+            priceChoice = 'fixed';
+          } else if (!_fixedChosen) {
+            payment = 'cash';
+          }
+        }
         // An offer edited in BOB must not be carried into a CLP trip.
         if (oldCurrency != null &&
             oldCurrency != quote['currency']?.toString().toUpperCase()) {
@@ -6163,6 +6179,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
               _fixedChosen && serviceType != 'delivery' ? 'fixed' : null,
           paymentMethod: payment,
           useWallet: useWalletMixed &&
+              _fixedChosen &&
               serviceType != 'delivery' &&
               (payment == 'cash' || payment == 'driver_qr'),
           benefitCouponCode: _couponForRequest(serviceType),
@@ -7100,7 +7117,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                           }
                         }
                       });
-                      if (value == 'wallet') unawaited(_refreshWalletFixedPrice());
+                      if (value == 'wallet') {
+                        // Pagar con billetera pasa el viaje a precio fijo.
+                        if (_bothPrices && serviceType != 'delivery') {
+                          _choosePriceMode('fixed');
+                        }
+                        unawaited(_refreshWalletFixedPrice());
+                      }
                       _onPaymentChangedForCoupons();
                     },
                     useWalletMixed: useWalletMixed,
@@ -8772,11 +8795,15 @@ class _PassengerBottomPanel extends StatelessWidget {
     // Billetera: el servidor revisa el saldo al pedir; aquí se muestra y se apaga la opción
     // si no alcanza para esta tarifa (sin regla activa no cambia nada).
     Map<String, dynamic> walletStatus = const <String, dynamic>{};
+    final parcel = serviceType == 'delivery';
+    // Con la oferta elegida, la billetera se compara con el precio fijo.
+    final fromOffer = !parcel && !fixedPrice && priceChoice != null;
+    final walletFare = fromOffer ? (priceChoice!.fixedAmount ?? fare) : fare;
     final walletService = data.service;
     if (settings['allow_wallet'] == true && walletService != null) {
       try {
         walletStatus = await walletService
-            .passengerWalletBalance(fare, zoneId: zoneId)
+            .passengerWalletBalance(walletFare, zoneId: zoneId)
             .timeout(const Duration(seconds: 4));
       } catch (_) {}
     }
@@ -8787,6 +8814,10 @@ class _PassengerBottomPanel extends StatelessWidget {
     final walletMixed = walletStatus['mixed'] == true;
     final walletCurrency =
         walletStatus['currency']?.toString() ?? currencyCode;
+    final walletNoFixed = !parcel &&
+        !fixedPrice &&
+        priceChoice == null &&
+        walletStatus['fixed_price'] != true;
     final selected = await showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
@@ -8939,14 +8970,18 @@ class _PassengerBottomPanel extends StatelessWidget {
                         final selectedOption = payment == value;
                         final walletBlocked =
                             value == 'wallet' &&
-                                walletChecked &&
-                                !walletEnough &&
-                                !walletMixed;
-                        final walletSubtitle = value == 'wallet' && walletChecked
+                                (walletNoFixed ||
+                                    (walletChecked &&
+                                        !walletEnough &&
+                                        !walletMixed));
+                        final walletSubtitle = value == 'wallet' &&
+                                (walletNoFixed || (fromOffer && !walletBlocked))
+                            ? 'Solo con precio fijo'
+                            : value == 'wallet' && walletChecked
                             ? (walletEnough
                                 ? 'Saldo ${_rideMoney(walletAvailable, walletCurrency)}'
                                 : walletMixed
-                                    ? 'Billetera ${_rideMoney(walletAvailable, walletCurrency)} + efectivo ${_rideMoney(fare - walletAvailable, walletCurrency)} al conductor'
+                                    ? 'Billetera ${_rideMoney(walletAvailable, walletCurrency)} + efectivo ${_rideMoney(walletFare - walletAvailable, walletCurrency)} al conductor'
                                     : 'Saldo insuficiente · tienes ${_rideMoney(walletAvailable, walletCurrency)}')
                             : null;
                         final detail = walletSubtitle ??
@@ -24702,247 +24737,6 @@ void shiftMapForPanelChange(MapController controller, double deltaHeight) {
   } catch (_) {}
 }
 
-
-/// Pago mixto: «Usar mi billetera». El servidor decide el monto; aquí solo se muestra una
-/// estimación con el saldo disponible. Se oculta si el interruptor está apagado o no hay saldo.
-class _MixedWalletToggle extends StatefulWidget {
-  const _MixedWalletToggle({
-    super.key,
-    required this.service,
-    this.zoneId,
-    required this.fare,
-    required this.currency,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String? zoneId;
-  final ExpressService service;
-  final num fare;
-  final String currency;
-  final bool value;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  State<_MixedWalletToggle> createState() => _MixedWalletToggleState();
-}
-
-class _MixedWalletToggleState extends State<_MixedWalletToggle> {
-  double _apply = 0;
-  int _epoch = 0;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_load());
-  }
-
-  @override
-  void didUpdateWidget(covariant _MixedWalletToggle old) {
-    super.didUpdateWidget(old);
-    if (old.fare != widget.fare || old.zoneId != widget.zoneId) unawaited(_load());
-  }
-
-  Future<void> _load() async {
-    final epoch = ++_epoch;
-    var apply = 0.0;
-    // Un viaje que el cupón deja en 0 no necesita billetera.
-    if (widget.fare > 0) try {
-      final status = await widget.service.passengerMixedWalletStatus(widget.fare, zoneId: widget.zoneId);
-      if (status['enabled'] == true) {
-        apply = asDouble(status['apply']) ?? 0;
-      }
-    } catch (_) {}
-    if (!mounted || epoch != _epoch) return;
-    setState(() => _apply = apply);
-    if (apply <= 0 && widget.value) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) widget.onChanged(false);
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final apply = _apply.clamp(0, widget.fare < 0 ? 0 : widget.fare).toDouble();
-    if (apply <= 0) return const SizedBox.shrink();
-    final rest = (widget.fare.toDouble() - apply).clamp(0, double.infinity);
-    final accent = PassengerPalette.accent(context);
-    return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 10),
-      child: Material(
-        color: PassengerPalette.accentSoft(context),
-        borderRadius: BorderRadius.circular(14),
-        clipBehavior: Clip.antiAlias,
-        child: SwitchListTile.adaptive(
-          dense: true,
-          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
-          activeTrackColor: PassengerPalette.blue,
-          secondary: Icon(Icons.account_balance_wallet_rounded, color: accent),
-          title: Text(
-            'Usar mi billetera · ${_rideMoney(apply, widget.currency)}',
-            style: TextStyle(
-              color: PassengerPalette.text(context),
-              fontWeight: FontWeight.w800,
-              fontSize: 14,
-            ),
-          ),
-          subtitle: Text(
-            widget.value
-                ? 'Pagas ${_rideMoney(apply, widget.currency)} con tu billetera y '
-                    '${_rideMoney(rest, widget.currency)} al conductor.'
-                : 'Paga una parte con tu saldo y el resto al conductor.',
-            style: TextStyle(
-                color: PassengerPalette.muted(context), fontSize: 12),
-          ),
-          value: widget.value,
-          onChanged: widget.onChanged,
-        ),
-      ),
-    );
-  }
-}
-
-/// Con billetera, debajo del precio: cuánto se descuenta de la billetera y cuánto se paga al conductor.
-class _WalletPaymentSummary extends StatefulWidget {
-  const _WalletPaymentSummary({
-    super.key,
-    required this.service,
-    required this.zoneId,
-    required this.fare,
-    required this.currency,
-  });
-
-  final ExpressService service;
-  final String? zoneId;
-  final num fare;
-  final String currency;
-
-  @override
-  State<_WalletPaymentSummary> createState() => _WalletPaymentSummaryState();
-}
-
-class _WalletPaymentSummaryState extends State<_WalletPaymentSummary> {
-  int _epoch = 0;
-  bool _ready = false;
-  double _available = 0;
-  bool _mixed = false;
-  String? _currency;
-
-  @override
-  void initState() {
-    super.initState();
-    unawaited(_load());
-  }
-
-  @override
-  void didUpdateWidget(covariant _WalletPaymentSummary old) {
-    super.didUpdateWidget(old);
-    if (old.fare != widget.fare || old.zoneId != widget.zoneId) unawaited(_load());
-  }
-
-  Future<void> _load() async {
-    final epoch = ++_epoch;
-    var ready = false;
-    var available = 0.0;
-    var mixed = false;
-    String? currency;
-    try {
-      final status = await widget.service
-          .passengerWalletBalance(widget.fare, zoneId: widget.zoneId)
-          .timeout(const Duration(seconds: 4));
-      if (status['enabled'] == true) {
-        ready = true;
-        available = asDouble(status['available']) ?? 0;
-        mixed = status['mixed'] == true;
-        currency = status['currency']?.toString();
-      }
-    } catch (_) {}
-    if (!mounted || epoch != _epoch) return;
-    setState(() {
-      _ready = ready;
-      _available = available;
-      _mixed = mixed;
-      _currency = currency;
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (!_ready) return const SizedBox.shrink();
-    final currency = _currency ?? widget.currency;
-    final fare = widget.fare.toDouble();
-    final lines = <(String, String)>[];
-    var warning = false;
-    if (_available >= fare) {
-      lines.add(('Total del viaje', _rideMoney(fare, currency)));
-      lines.add(('Se descuenta de tu billetera', '- ${_rideMoney(fare, currency)}'));
-      lines.add(('Pagas al conductor', _rideMoney(0, currency)));
-    } else if (_mixed && _available > 0) {
-      lines.add(('Total del viaje', _rideMoney(fare, currency)));
-      lines.add(('Se descuenta de tu billetera', '- ${_rideMoney(_available, currency)}'));
-      lines.add(('Pagas al conductor', _rideMoney(fare - _available, currency)));
-    } else {
-      warning = true;
-      lines.add(('Saldo insuficiente', 'tienes ${_rideMoney(_available, currency)}'));
-    }
-    final color = warning ? PassengerPalette.red : PassengerPalette.blue;
-    return Padding(
-      padding: const EdgeInsets.only(top: 4, bottom: 10),
-      child: Container(
-        width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: .08),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Icon(Icons.account_balance_wallet_rounded, color: color, size: 18),
-            const SizedBox(width: 8),
-            Expanded(
-              key: const ValueKey('wallet-payment-summary-text'),
-              child: Column(
-                children: [
-                  for (var i = 0; i < lines.length; i++)
-                    Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 1.5),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              lines[i].$1,
-                              style: TextStyle(
-                                color: color,
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            lines[i].$2,
-                            style: TextStyle(
-                              color: color,
-                              fontSize: 13,
-                              fontWeight: i == lines.length - 1
-                                  ? FontWeight.w900
-                                  : FontWeight.w700,
-                              fontFeatures: const [FontFeature.tabularFigures()],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
 /// Aviso para el conductor cuando el viaje se paga con la billetera del pasajero (total o mixto).
 /// Devuelve null si no aplica. [fare] es la tarifa del viaje.
