@@ -69,4 +69,4 @@ left = f'''<div style="display:flex;flex-direction:column;gap:8px"><h1 style="ma
 <p style="margin:0;font-size:14px;line-height:1.5;color:{MUT}">El mapa brilla donde hay más viajes en ese momento, de verde a rojo. Cambia de modelo y de estado.</p></div>
 <div style="display:flex;flex-direction:column;gap:10px">{LEFT}</div><div style="display:flex;gap:6px;padding:6px;border-radius:16px;background:#E5E7EB">{CHIPS}</div>'''
 if __name__ == '__main__':
-    proto.save('Inicio-modelos.dc.html', proto.page('Modelos del Inicio del conductor', CSS, left, MAP + A + BB + C + NAV, JS, INK))
+    proto.save('Inicio-modelos.dc.html', proto.page('Modelos del Inicio del conductor', CSS, left, MAP.replace('<!--ruta-->', '') + A + BB + C + NAV, JS, INK))

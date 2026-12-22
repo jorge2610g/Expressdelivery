@@ -1,5 +1,6 @@
 # Registro de cambios de Express
-- (PR pendiente) **Maqueta del conductor: vuelve la brújula** al Inicio, arriba de «Mi ubicación». Solo maqueta.
+- (PR pendiente) **Maqueta del conductor, pantalla 2 (Solicitudes)**: la lista de todas las ofertas, cada solicitud que llega con sus variantes y la espera. Solo maqueta.
+- (PR #1083) **Maqueta del conductor: vuelve la brújula** al Inicio, arriba de «Mi ubicación». Solo maqueta.
 - (PR #1082) **Maqueta del conductor: vuelve el botón «Tutoriales»** al Inicio, más compacto. Solo maqueta.
 - (PR #1081) **Maqueta del conductor: Inicio con el modelo A** (mapa completo) en la maqueta principal. Solo maqueta.
 - (PR #1080) **Maqueta del conductor: mapa de calor solo con colores** en los tres prediseños del Inicio, sin números ni tarjetas de zonas. Solo maqueta.

@@ -6,6 +6,7 @@ proto.py inserta HTML y JS; aquí las llaves van normales.
 """
 from pedidos import B, I, IF, FOR, BT, SIM
 from cuenta import img
+from solicitudes import ROUTE
 from cerca import streets, TURN
 import base64, os
 
@@ -23,7 +24,7 @@ def circ(h, inner, label, x=''):
 ME = f'<svg aria-hidden="true" width="80" height="80" viewBox="0 0 80 80" style="position:absolute;left:-40px;top:-40px"><path d="M40 40L22 6a40 40 0 0 1 36 0z" fill="rgba(11,87,208,.28)"></path><circle cx="40" cy="40" r="11" fill="#FFFFFF"></circle><circle cx="40" cy="40" r="8" fill="{B}"></circle></svg>'
 def heat(n): return 'data:image/webp;base64,' + base64.b64encode(open(os.path.join(HERE, 'img', n + '.webp'), 'rb').read()).decode()
 def glow(n): return f'<img alt="" class="zp" src="{heat(n)}" style="position:absolute;left:-320px;top:-500px;width:640px;height:1000px;max-width:none">'
-MAP = f'<div aria-hidden="true" style="position:absolute;inset:0;background:#E3E7EC;overflow:hidden"><div style="{{{{center}}}}">' + TURN(streets(K, 9, 12, True).replace('font-size="7.5"', 'font-size="9"') + IF('busy', glow('calor'), 'true') + IF('quiet', glow('calor_suave'))) + ME + '</div></div>'
+MAP = f'<div aria-hidden="true" style="position:absolute;inset:0;background:#E3E7EC;overflow:hidden"><div style="{{{{center}}}}">' + TURN(streets(K, 9, 12, True).replace('font-size="7.5"', 'font-size="9"') + IF('busy', glow('calor'), 'true') + IF('quiet', glow('calor_suave')) + '<!--ruta-->') + ME + '</div></div>'
 
 # ---- Arriba: menú, ganancia de hoy, estado; debajo, el modo de la moto ----
 EARN = BT('openSum', f'height:48px;border:none;border-radius:24px;background:#FFFFFF;padding:0 14px 0 16px;display:flex;align-items:center;gap:7px;white-space:nowrap;color:{INK};{SH}', f'<span style="font-size:18px;font-weight:900">{{{{amount}}}}</span><span style="font-size:13px;color:{MUT}">hoy</span>{I("keyboard_arrow_down", 20, MUT)}', 'aria-label="Ganancia de hoy"')
@@ -44,7 +45,7 @@ BOTTOM = f'''<div style="position:absolute;left:12px;right:12px;bottom:100px;z-i
 <div style="display:flex;align-items:flex-end;gap:10px"><div style="flex:1;min-width:0">{RAIN}</div><div style="display:flex;flex-direction:column;gap:10px">{circ('north', NEEDLE, '{{northTx}}')}{circ('noop', I('my_location', 24, INK), 'Mi ubicación')}</div></div>
 {IF('rate', card('star', 'Califica al pasajero', 'Toca aquí para dejar tu calificación.', CHEV, ibg='#FEF3C7', ic='#B45309'))}
 {IF('isOff', GO, 'true')}
-{IF('isOn', IF('noReq', card('radar', 'Buscando viajes', 'Ver solicitudes activas', CHEV), 'true') + IF('hasReq', card('inbox', 'Solicitudes', 'Toca para verlas todas', COUNT + CHEV)))}
+{IF('isOn', IF('noReq', card('radar', 'Buscando viajes', 'Ver solicitudes activas', CHEV, 'openList'), 'true') + IF('hasReq', card('inbox', 'Solicitudes', 'Toca para verlas todas', COUNT + CHEV, 'openList')))}
 {IF('isPend', card('hourglass_top', 'Aprobación pendiente', 'Completa tu licencia y los datos del vehículo. Te avisaremos cuando tu perfil esté listo.').replace('border-radius:30px', 'border-radius:24px'))}
 </div>'''
 
@@ -70,14 +71,14 @@ MENU = IF('menu', BT('closeMenu', 'position:absolute;inset:0;width:100%;border:n
   + item('flag', 'Retos', 'Inscríbete y revisa tu progreso') + item('people_alt', 'Referidos', 'Invita a otro conductor') + item('school', 'Tutoriales', 'Videos para aprender a usar Express', NEWB) + item('bar_chart', 'Ganancias') + item('notifications_none', 'Centro Express', 'Avisos, chat y calificaciones') + item('checklist_rtl', 'Permisos y servicios', 'Qué está activo y qué falta activar') + item('layers', 'Ventana flotante', 'Burbuja fuera de la app') + item('swap_horiz', 'Cambiar de modo') + '</div>')
 
 # la brújula alterna «norte arriba» y «rumbo arriba»: gira el mapa, la aguja y la franja del punto azul
-MAPN = MAP.replace('width:0;height:0;transform:rotate(-8deg)', 'width:0;height:0;{{turn}}', 1).replace(ME, '<div style="position:absolute;{{meTurn}}">' + ME + '</div>', 1)
-HTML = MAPN + TOP + BOTTOM + NAV + SUM + MENU
+MAPN = MAP.replace('<!--ruta-->', ROUTE).replace('width:0;height:0;transform:rotate(-8deg)', 'width:0;height:0;{{turn}}', 1).replace(ME, '<div style="position:absolute;{{meTurn}}">' + ME + '</div>', 1)
+HTML = MAPN + IF('isHome', TOP + BOTTOM + NAV, 'true') + SUM + MENU
 STEPS = [('off', '1. Inicio · fuera de línea'), ('on', '1b. En línea, buscando viajes'), ('quiet', '1c. En línea, poco movimiento'), ('req', '1d. Llegaron solicitudes'), ('sum', '1e. Resumen de hoy'), ('menu', '1f. Menú'), ('rate', '1g. Falta calificar al pasajero'), ('plus', '1h. Modo Express y Modo Plus (moto)'), ('rain', '1i. Está lloviendo'), ('pend', '1j. Aprobación pendiente')]
 CSS = '@keyframes zP{50%{opacity:.7}}.zp{animation:zP 2.2s ease-in-out infinite}@media (prefers-reduced-motion:reduce){.zp{animation:none}}'
 
 JS = r"""
-    const base = { on: false, pend: false, req: 0, quiet: false, sum: false, menu: false, rate: false, plus: 0, rain: false, hid: false };
-    const jumps = { off: {}, on: { on: true }, req: { on: true, req: 3 }, quiet: { on: true, quiet: true }, sum: { on: true, sum: true }, menu: { menu: true }, rate: { on: true, rate: true }, plus: { on: true, plus: 1 }, rain: { on: true, rain: true }, pend: { pend: true } };
+    const base = { job: null, ask: null, wait: false, list: false, manual: false, toast: false, sec: null, sec1: null, on: false, pend: false, req: 0, quiet: false, sum: false, menu: false, rate: false, plus: 0, rain: false, hid: false };
+    const jumps = { off: {}, on: { on: true }, req: { on: true, req: 4 }, quiet: { on: true, quiet: true }, sum: { on: true, sum: true }, menu: { menu: true }, rate: { on: true, rate: true }, plus: { on: true, plus: 1 }, rain: { on: true, rain: true }, pend: { pend: true } };
     const pill = (bg, fg) => 'height:44px;border:none;border-radius:22px;padding:0 15px 0 12px;display:flex;align-items:center;gap:5px;white-space:nowrap;font-family:inherit;font-size:14px;font-weight:900;cursor:pointer;box-shadow:0 3px 12px rgba(17,24,39,.18);background:' + bg + ';color:' + fg;
     const live = st.on && !st.pend;
     Object.assign(v, {
@@ -93,5 +94,5 @@ JS = r"""
       toggle: () => { if (!st.pend) set({ on: !st.on, req: 0, rate: false, quiet: false, plus: 0, rain: false }); },
       openSum: () => set({ sum: true }), closeSum: () => set({ sum: false }), hide: () => set({ hid: !st.hid }), openMenu: () => set({ menu: true }), closeMenu: () => set({ menu: false }), noop: () => {},
     });
-    const cur = st.menu ? 'menu' : st.sum ? 'sum' : st.pend ? 'pend' : !st.on ? 'off' : st.rate ? 'rate' : st.rain ? 'rain' : st.plus ? 'plus' : st.quiet ? 'quiet' : st.req ? 'req' : 'on';
+    const homeCur = st.menu ? 'menu' : st.sum ? 'sum' : st.pend ? 'pend' : !st.on ? 'off' : st.rate ? 'rate' : st.rain ? 'rain' : st.plus ? 'plus' : st.quiet ? 'quiet' : st.req ? 'req' : 'on';
 """
