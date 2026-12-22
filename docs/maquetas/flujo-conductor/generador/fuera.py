@@ -1,0 +1,57 @@
+"""Pantalla 4 del conductor: ofertas con Express en segundo plano. Burbuja, tarjeta sobre otra app, pantalla de bloqueo y aviso normal.
+
+Fuente en la app: android_overlay/kotlin/com/express/usuario1 (DriverBubbleService, FloatingOfferService, LockOfferActivity,
+ExpressMessagingService), android_overlay/res/layout/express_floating_offer.xml, lib/driver_floating_offer_data.dart y
+_showFloatingOfferSettings (lib/video_style_home.dart). La tarjeta es la misma de solicitudes.py.
+"""
+import base64, os
+from pedidos import B, I, IF, FOR, BT, SIM
+from solicitudes import INK, MUT, SOFT, SH, HEAD, MID, ACTS, CARD, big
+S1 = lambda h: h.replace('{{{{', '{{').replace('}}}}', '}}')
+P = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', '..', '..', 'assets', 'branding', 'express_app_icon.png')
+def icon(px):
+    import subprocess, tempfile
+    try:
+        from PIL import Image; import io
+        im = Image.open(P).convert('RGBA').resize((px, px)); f = io.BytesIO(); im.save(f, 'WEBP', quality=88); return 'data:image/webp;base64,' + base64.b64encode(f.getvalue()).decode()
+    except ImportError: return 'data:image/png;base64,' + base64.b64encode(open(P, 'rb').read()).decode()
+CSS = '.xi{background-image:url(' + icon(144) + ');background-size:cover;background-position:center}'
+def logo(s, r): return f'<span role="img" aria-label="Express" class="xi" style="width:{s}px;height:{s}px;flex:none;border-radius:{r}px"></span>'
+
+# ---- Otra app cualquiera, en gris: lo que el conductor tenga abierto ----
+bar = lambda w, c='#D1D5DB', h=12: f'<span style="width:{w};height:{h}px;border-radius:6px;background:{c}"></span>'
+OTHER = '<div aria-hidden="true" style="position:absolute;inset:0;z-index:4;background:#F1F3F6;padding:52px 18px 0;box-sizing:border-box;display:flex;flex-direction:column;gap:16px"><span style="font-size:14px;font-weight:700;color:#4B5563">Otra aplicación abierta</span>' + ''.join('<div style="border-radius:18px;background:#FFFFFF;padding:16px;display:flex;gap:12px;align-items:center"><span style="width:46px;height:46px;border-radius:23px;background:#E5E7EB"></span><span style="flex:1;display:flex;flex-direction:column;gap:9px">' + bar(a) + bar(b, '#E5E7EB') + '</span></div>' for a, b in (('58%', '84%'), ('44%', '70%'), ('62%', '52%'), ('50%', '78%'), ('56%', '66%'), ('40%', '74%'))) + '</div>'
+STATUS = '<div aria-hidden="true" style="position:absolute;left:24px;right:24px;top:14px;z-index:5;display:flex;justify-content:space-between;font-size:14px;font-weight:700;color:{{hourC}}"><span>14:32</span><span class="mi" style="font-size:17px">signal_cellular_alt</span></div>'
+BUB = IF('bubOn', BT('bubTap', '{{bubSt}}', '<span style="{{bubRing}}"><span style="width:56px;height:56px;box-sizing:border-box;border-radius:28px;border:2px solid #0B57D0;background:#FFFFFF;overflow:hidden;display:flex;align-items:center;justify-content:center"><span class="xi" style="width:56px;height:56px;border-radius:28px"></span></span></span>', 'aria-label="Abrir Express"'))
+KILL = IF('bubKill', '<span aria-label="Soltar aquí para quitar la burbuja" style="position:absolute;left:163px;bottom:72px;width:64px;height:64px;border-radius:32px;background:#B42318;color:#FFFFFF;z-index:6;display:flex;align-items:center;justify-content:center">' + I('close', 30, '#FFFFFF') + '</span><span style="position:absolute;left:24px;right:24px;bottom:148px;z-index:6;text-align:center;font-size:14px;font-weight:700;color:#4B5563">Suéltala aquí para quitarla. Sigues en línea.</span>')
+LOCK = IF('isLock', '<div style="position:absolute;inset:0;z-index:4;background:#0B1F45;color:#FFFFFF;display:flex;flex-direction:column;align-items:center;padding-top:62px;gap:4px"><span style="font-size:64px;line-height:1.05;font-weight:400">14:32</span><span style="font-size:15px;color:#CFD6E2">martes, 22 de diciembre</span><span style="margin-top:14px;font-size:15px;font-weight:700;color:#A9C2F0">Nueva oferta de Express</span></div>')
+PUSH = IF('isPush', BT('pushTap', f'position:absolute;left:10px;right:10px;top:44px;z-index:6;width:auto;border:none;border-radius:24px;background:#FFFFFF;padding:13px 14px;display:flex;align-items:center;gap:12px;text-align:left;color:{INK};box-shadow:0 8px 26px rgba(17,24,39,.28)', logo(42, 12) + f'<span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:12.5px;color:{MUT}">Express · ahora</span><span style="font-size:15.5px;font-weight:900">{{{{pushT}}}}</span><span style="font-size:14px;line-height:1.35;color:{MUT}">{{{{pushS}}}}</span></span>'))
+# misma tarjeta de la oferta dentro de la app, con el logo para saber de quién es
+OCARD = IF('outCard', f'<section data-card="1" aria-label="Oferta de Express" style="{S1(CARD)}display:flex;flex-direction:column;gap:12px;padding-top:9px">' + '<div style="flex:none;display:flex;flex-direction:column;align-items:center;gap:8px"><span style="width:40px;height:4px;border-radius:2px;background:#D1D5DB"></span>' + BT('openOut', 'width:100%;min-height:32px;border:none;background:transparent;padding:0;display:flex;align-items:center;gap:8px;text-align:left', logo(28, 8) + f'<span style="flex:1;font-size:15px;font-weight:900;color:{INK}">{{{{outT}}}}</span><span style="font-size:13px;font-weight:700;color:{B}">Abrir Express</span>') + '</div>' + big(HEAD + MID + ACTS) + '</section>')
+
+# ---- Ajustes: «Ventana flotante», en el menú ----
+def row(ic, t, s, sw): return f'<div style="display:flex;align-items:center;gap:12px;padding:14px 0;border-top:1px solid #E5E7EB">{I(ic, 25, B)}<span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:16px;font-weight:800">{t}</span><span style="font-size:13.5px;line-height:1.35;color:{MUT}">{s}</span></span>{sw}</div>'
+SET = IF('isSet', f'''<div style="position:absolute;inset:0;z-index:5;background:#F1F3F6;padding:30px 14px 0;box-sizing:border-box;display:flex;flex-direction:column;gap:14px"><div style="display:flex;align-items:center;gap:8px">{BT('outHome', f'width:48px;height:48px;border:none;border-radius:24px;background:#FFFFFF;padding:0;display:flex;align-items:center;justify-content:center;{SH}', I('arrow_back', 24, INK), 'aria-label="Volver"')}<span style="font-size:22px;font-weight:900">Ventana flotante</span></div>
+<div style="border-radius:24px;background:#FFFFFF;padding:18px 16px 4px"><div style="display:flex;align-items:center;gap:14px;padding-bottom:16px">{logo(56, 28)}<span style="font-size:14.5px;line-height:1.4;color:{MUT}">Puede mostrar la burbuja sobre otras aplicaciones cuando Express está en segundo plano. Es opcional y depende de los permisos del teléfono. Puedes desactivarla cuando quieras.</span></div>
+{row('layers', 'Permiso de Android', '{{permS}}', IF('perm', I('check_circle', 26, '#0F7A37')) + IF('noPerm', BT('permTap', f'min-height:44px;border:none;border-radius:22px;background:{B};color:#FFFFFF;padding:0 16px;font-size:14px;font-weight:800', 'Permitir')))}
+{row('bubble_chart', 'Activar ventana flotante', 'Burbuja y ofertas sobre otras aplicaciones.', BT('floatTap', '{{floatSt}}', '<span style="width:26px;height:26px;border-radius:13px;background:#FFFFFF"></span>', 'role="switch" aria-checked="{{float}}" aria-label="Activar ventana flotante"'))}
+{IF('perm', row('lock_open', 'Ofertas con el teléfono bloqueado', '{{lockS}}', IF('lockOk', I('check_circle', 26, '#0F7A37')) + IF('lockNo', BT('lockTap', f'min-height:44px;border:none;border-radius:22px;background:{B};color:#FFFFFF;padding:0 16px;font-size:14px;font-weight:800', 'Permitir'))))}</div></div>''')
+HTML = IF('isOut', IF('outApp', OTHER, 'true') + LOCK + STATUS + BUB + KILL + PUSH + SET) + OCARD
+STEPS = [('o_bub', '4. Burbuja sobre otra aplicación'), ('o_kill', '4b. Quitar la burbuja'), ('o_offer', '4c. Llega una oferta con otra app abierta'), ('o_fixed', '4d. Llega precio fijo con otra app abierta'), ('o_lock', '4e. Oferta con el teléfono bloqueado'), ('o_lockf', '4f. Precio fijo con el teléfono bloqueado'), ('o_unlock', '4g. Aceptar bloqueado: pide desbloquear'), ('o_push', '4h. Sin el permiso: aviso normal'), ('o_shop', '4i. Pedido de restaurante (nuevo)'), ('o_set', '4j. Activar la ventana flotante')]
+
+JS = r"""
+    // ---- Fuera de la app ---- out: app (otra aplicación), lock (bloqueado), push (aviso normal), set (ajustes)
+    const out = st.out, oc = !!out && !!job, frac = sec / full;
+    Object.assign(v, { isOut: !!out, outApp: out === 'app' || out === 'push', isLock: out === 'lock', isPush: out === 'push', isSet: out === 'set', outCard: oc && !st.wait, bubOn: out === 'app' && !st.nobub, bubKill: out === 'app' && !!st.kill, hourC: out === 'lock' ? '#FFFFFF' : '#111827', outT: job && job.shop ? 'Nuevo pedido' : job && job.drop ? 'Nuevo envío' : 'Nuevo viaje',
+      bubSt: 'position:absolute;z-index:7;width:64px;height:64px;border:none;border-radius:32px;background:transparent;padding:0;filter:drop-shadow(0 3px 8px rgba(17,24,39,.3));' + (st.kill ? 'left:205px;top:560px' : oc ? 'right:8px;top:200px' : 'right:8px;top:380px'), bubRing: 'width:64px;height:64px;border-radius:32px;display:flex;align-items:center;justify-content:center;background:' + (oc ? 'conic-gradient(#16A34A ' + (frac * 100).toFixed(1) + '%,transparent 0)' : 'transparent'),
+      bubTap: () => st.kill ? set({ kill: false, nobub: true }) : set({ out: null, on: true, kill: false }), openOut: () => out === 'lock' ? set({ dl: 'unlock' }) : set({ out: null }), pushT: 'Nueva solicitud disponible', pushS: 'Tienes una nueva solicitud cercana. Abre Express para verla.', pushTap: () => set({ out: null, on: true, req: 4, list: true }), outHome: () => set({ ...base }),
+      perm: !!st.perm, noPerm: !st.perm, permS: st.perm ? 'Permiso Android concedido' : 'Primero autoriza el permiso de Android', permTap: () => set({ perm: true }), float: !!st.flo && !!st.perm, floatTap: () => { if (st.perm) set({ flo: !st.flo }); }, floatSt: 'width:58px;height:34px;box-sizing:border-box;border:none;border-radius:17px;padding:4px;display:flex;justify-content:' + (st.flo && st.perm ? 'flex-end' : 'flex-start') + ';background:' + (st.flo && st.perm ? '#0B57D0' : '#9CA3AF'),
+      lockOk: !!st.lck, lockNo: !st.lck, lockS: st.lck ? 'Permitido: la pantalla se enciende con la oferta' : 'Permite que la oferta encienda la pantalla bloqueada', lockTap: () => set({ lck: true }) });
+    if (out) { v.isHome = false; v.isJob = false; if (!oc && out !== 'push') v.onRoute = false; }
+    // aceptar afuera abre Express en el mismo punto; con el teléfono bloqueado pide antes huella o PIN
+    v.enter = v.accept;
+    if (oc) { v.accept = () => out === 'lock' ? set({ dl: 'unlock' }) : v.enter(); v.reject = () => set({ job: null, ask: null, sec: null, out: out === 'lock' ? 'lock' : 'app' }); }
+    Object.assign(jumps, { o_bub: { out: 'app' }, o_kill: { out: 'app', kill: true }, o_offer: { out: 'app', job: 'offer' }, o_fixed: { out: 'app', job: 'fixed' }, o_lock: { out: 'lock', job: 'offer' }, o_lockf: { out: 'lock', job: 'fixed' }, o_unlock: { out: 'lock', job: 'offer', dl: 'unlock' }, o_push: { out: 'push' }, o_shop: { out: 'app', job: 'market' }, o_set: { out: 'set' } });
+    for (const k of Object.keys(jumps)) if (k[0] === 'o' && k[1] === '_') jumps[k].on = true;
+    const outCur = !out ? null : out === 'set' ? 'o_set' : out === 'push' ? 'o_push' : st.dl === 'unlock' ? 'o_unlock' : out === 'lock' ? (job && job.fixed ? 'o_lockf' : 'o_lock') : st.kill ? 'o_kill' : !job ? 'o_bub' : job.shop ? 'o_shop' : job.fixed ? 'o_fixed' : 'o_offer';
+"""

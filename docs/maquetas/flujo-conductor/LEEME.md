@@ -10,14 +10,13 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 |---|---|---|---|
 | 1 | Inicio (mapa, en línea, ganancia de hoy, menú) | `lib/video_style_home.dart` (`DriverMapHome`, `_DriverBottomPanel`), `lib/connected_experience.dart` (`_DriverShell`) | Rediseñada con el modelo A en la maqueta principal; falta el visto bueno final para pasarla a la app |
 | 2 | Solicitudes: la lista, cada solicitud que llega, la oferta y la espera | `_showDriverRequests`, `_DriverRequestPopup`, `_DriverOfferWaitingOverlay` (`lib/video_style_home.dart`) | Rediseñada en la maqueta principal; falta el visto bueno |
-| 3 | (va junto con la 2) | | |
-| 4 | Viaje en curso y navegación | `_DriverActiveTripCard`, `lib/driver_navigation.dart` | Pendiente |
-| 5 | Pedido de restaurante y envío | `_DriverOrderTripCard` | Pendiente |
-| 6 | Historial | `lib/express_account_pages.dart` (`_DriverHistoryPage`) | Pendiente |
-| 7 | Ganancias | `_DriverEarnings` | Pendiente |
-| 8 | Billetera, recargas y retiros | `ExpressWalletPage`, `lib/driver_withdrawal_card.dart` | Pendiente |
-| 9 | Perfil, vehículo y documentos | `ExpressProfileHubPage`, `lib/driver_setup.dart` | Pendiente |
-| 10 | Menú: retos, referidos, tutoriales, permisos y ventana flotante | `lib/benefits_page.dart`, `lib/driver_tutorials_page.dart`, `lib/driver_permissions_page.dart`, `lib/driver_floating_offers.dart` | Pendiente |
+| 3 | Servicio en curso: viaje, envío, restaurante y supermercado, con navegación | `_DriverActiveTripCard`, `_DriverOrderTripCard` (`lib/video_style_home.dart`), `lib/driver_navigation.dart` | Diseñada en la maqueta principal; falta el visto bueno |
+| 4 | Fuera de la app: burbuja, oferta sobre otra app, pantalla de bloqueo y aviso | `android_overlay/kotlin/com/express/usuario1/`, `lib/driver_floating_offers.dart` | Diseñada en la maqueta principal; falta el visto bueno |
+| 5 | Historial | `lib/express_account_pages.dart` (`_DriverHistoryPage`) | Pendiente |
+| 6 | Ganancias | `_DriverEarnings` | Pendiente |
+| 7 | Billetera, recargas y retiros | `ExpressWalletPage`, `lib/driver_withdrawal_card.dart` | Pendiente |
+| 8 | Perfil, vehículo y documentos | `ExpressProfileHubPage`, `lib/driver_setup.dart` | Pendiente |
+| 9 | Menú: retos, referidos, tutoriales, permisos y ventana flotante | `lib/benefits_page.dart`, `lib/driver_tutorials_page.dart`, `lib/driver_permissions_page.dart`, `lib/driver_floating_offers.dart` | Pendiente |
 
 ## Pantalla 1: Inicio, modelo A
 
@@ -49,8 +48,40 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
   - En la maqueta se prueba con «Letra del teléfono: Muy grande».
 - **Espera:** 30 s con «Tu oferta: …» (el monto es nuevo; el resto del texto es el de hoy) y todo lo demás bloqueado.
 - Abierta desde la lista, el contador muestra lo que le queda a la solicitud, no los segundos del aviso.
-- Solo en la maqueta: el contador vuelve a empezar para poder mirar la pantalla; en la app, al llegar a 0 se cierra. El mensaje punteado «Viaje asignado…» no va en la app.
+- Solo en la maqueta: el contador vuelve a empezar para poder mirar la pantalla; en la app, al llegar a 0 se cierra. Los botones punteados «Simular: …» no van en la app.
 - El botón «Ofertar otro monto» de `_DriverRequestsInbox` (`lib/connected_experience.dart`) no se dibujó porque esa pantalla no la abre nadie hoy.
+
+## Pantalla 3: el servicio, de principio a fin
+
+**Una sola tarjeta para los cuatro servicios** (pedido del propietario, 2026-12-22): cambian los datos y el botón. El mismo cuadro está en `proyecto/Flujos.dc.html`.
+
+| Etapa | Viaje | Envío | Restaurante y supermercado |
+|---|---|---|---|
+| Ir a recoger | En camino al pasajero → **Llegué** | Voy a recoger el paquete → **Llegué a recoger** | Ve al local → **Llegué al local** |
+| En el punto A | Esperando al pasajero → **Iniciar viaje** | Esperando al remitente → **Confirmar recogida** | En el local → **Pedido recogido · pagué X** (apagado hasta que el local libere) |
+| Confirmar | PIN de abordaje, 4 dígitos | «Paquete recogido» | «Sí, retirar» |
+| Ir a entregar | Viaje en curso → **Completar viaje** | Paquete en camino → **Confirmar entrega** | Llevando el pedido → **Llegué con el cliente** |
+| Terminar | Confirmar cobro (efectivo, QR, billetera o cupón) | Confirmar entrega y cobro | En el destino → **Entregar pedido · cobré X** → «Sí, entregar» → código de 6 dígitos |
+| Después | Califica al pasajero | Califica al cliente del envío | «Pedido entregado» y vuelve a Inicio |
+
+- **Se conserva de hoy:** textos, pasos y reglas; Waze, Chat, Llamar y Cancelar o SOS; el tirador para ver más; lluvia, viaje programado, siguiente viaje, «Ya voy» y los 5 minutos de cortesía; los montos y sus notas.
+- **Cancelar:** viaje y envío, hasta recoger; pedidos, solo antes de llegar al local. **SOS:** solo con el viaje o el envío en marcha.
+- **Llamar:** gratis por internet, normal o WhatsApp. En envíos pregunta antes a quién. En pedidos no hay WhatsApp. En viajes, hoy WhatsApp aparece solo mientras va a recoger; esa condición se mantiene al pasar a la app.
+- **Navegar:** franja con el próximo giro, flecha del conductor, voz, ruta completa, brújula y mi ubicación. Se cierra al marcar la llegada. Conserva también «Recalculando ruta…» y «Llegaste», que no están dibujados.
+- **Cambia el diseño:** la dirección del punto al que va está siempre visible (hoy hay que desplegar); el tramo siguiente se ve en gris; todas las confirmaciones usan la misma hoja inferior.
+- **La ruta nunca queda debajo de la tarjeta:** misma regla de la pantalla 2, dejando libres también los botones del mapa. Reemplaza el margen fijo de 330.
+- Detalles sin dibujar que se conservan: teléfono del destinatario, envío de un local que solo se entrega («NO COBRAR AL CLIENTE»), pago en parte con billetera, cancelar con cobro y ampliar la foto.
+- **Por comprobar en la app (no verificado):** con cupón parcial en efectivo, la ventana de cobro parece usar `final_fare` y no `passenger_due_amount`.
+
+## Pantalla 4: ofertas fuera de la app (Android)
+
+- **Burbuja:** solo con Express en segundo plano, conductor en línea y disponible, y con el permiso. Se arrastra, al tocarla abre Express y al soltarla en la ✕ se quita sin desconectarlo. Con una oferta, el anillo verde se vacía con el tiempo.
+- **Oferta sobre otra aplicación:** la misma tarjeta de la pantalla 2, con el logo de Express y «Abrir Express». Mismo plazo que dentro de la app. Deslizarla la quita sin rechazar.
+- **Pantalla de bloqueo:** enciende la pantalla, hora, «Nueva oferta de Express» y la misma tarjeta. Rechazar funciona sin desbloquear; aceptar, pedir más o abrir piden huella o PIN. **Ya está programada para la versión Android 206, que no está publicada.** Android 14 o posterior pide además el permiso «Ofertas con el teléfono bloqueado».
+- **Sin el permiso:** la notificación normal de hoy.
+- **Restaurante y supermercado, NUEVO:** hoy no salen en la tarjeta flotante, solo llega la notificación (`driverFloatingCardFromRow` devuelve null). La maqueta propone la misma tarjeta. Los envíos hoy solo permiten abrir la app; la propuesta es que también se acepten desde la tarjeta.
+- **«Ventana flotante»:** la ventana de ajustes de hoy pasa a pantalla, con los mismos permisos.
+- En la web y en iPhone no existe burbuja ni tarjeta flotante. Todo esto exige una versión nueva de Android; no llega por la web.
 
 ## Pantalla 1: lo que tiene hoy la app (`capturas/hoy/`)
 
@@ -85,7 +116,7 @@ https://claude.ai/artifact/GLw4nstMTvdeNeRK713n3t (privada del propietario)
 
 ## Archivos
 
-- `generador/inicio.py`: la pantalla 1 (modelo A). `generador/solicitudes.py`: la pantalla 2. `generador/modelos.py`: los prediseños del Inicio; `generador/calor.py` pinta el mapa de calor de ejemplo. `generador/proto.py`: el marco. Usa piezas de `../flujo-pasajero/generador/`.
+- `generador/inicio.py`: la pantalla 1 (modelo A). `generador/solicitudes.py`: la pantalla 2. `generador/servicio.py`: la 3. `generador/fuera.py`: la 4. `generador/flujos.py`: el cuadro de los cuatro servicios (`proyecto/Flujos.dc.html`). `generador/modelos.py`: los prediseños del Inicio; `generador/calor.py` pinta el mapa de calor de ejemplo. `generador/proto.py`: el marco. Usa piezas de `../flujo-pasajero/generador/`.
 - `proyecto/Prototipo.dc.html`: se genera con `python3 -I docs/maquetas/flujo-conductor/generador/proto.py`; no se edita a mano.
 - `capturas/`: una imagen por estado.
 - Los datos (ganancias, viajes, calles) son de ejemplo.
