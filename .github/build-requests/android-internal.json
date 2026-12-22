@@ -1,5 +1,5 @@
 {
-  "version_name": "1.6.17",
-  "build_number": 206,
-  "changelog": "Express 1.6.17 build 206 para Prueba interna. Diseño nuevo completo de pasajero y conductor. Tarjeta flotante blanca: pasajero o local, precio, recorrido y pago; elegir un monto y confirmar. Las ofertas encienden la pantalla bloqueada. Los pedidos de restaurante y supermercado se aceptan o rechazan desde la tarjeta. Las tarjetas crecen con su información y el mapa se encuadra solo. Las llamadas web se cuelgan con un toque, el chat no se repite y cerrar sesión corta los avisos. El QR se guarda en el teléfono. La versión se ve en el Perfil de pasajero y de conductor. QA manual en Android pendiente."
+  "version_name": "1.6.18",
+  "build_number": 207,
+  "changelog": "Express 1.6.18 build 207 para Prueba interna. La tarjeta de la oferta sale en la pantalla de bloqueo: rechazar funciona sin desbloquear y aceptar pide huella o PIN. La pregunta de la sombrilla sale una sola vez al terminar el viaje. QA manual en Android pendiente."
 }
