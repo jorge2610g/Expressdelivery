@@ -538,7 +538,12 @@ class _RouteCardState extends State<_RouteCard>
                         const SizedBox(height: 8),
                         Divider(
                             height: 1, color: PassengerPalette.border(context)),
-                        _payAndWhen(context, p),
+                        _payAndWhen(
+                          context,
+                          p,
+                          fromWallet: fullWallet ? walletDiscount : 0,
+                          rest: toPay,
+                        ),
                       ],
                     ),
                   ),
@@ -1011,7 +1016,7 @@ class _RouteCardState extends State<_RouteCard>
             : 'Disfruta los cupones disponibles')
         : onOffer
             ? 'Tu cupón se aplica al precio fijo'
-            : 'Cupón aplicado · '
+            : '${p.benefitCouponAuto ? 'Cupón de primer viaje' : 'Cupón ${p.benefitCouponCode}'} · '
                 '−${_rideMoney(p.benefitCouponDiscount, p.currencyCode)}';
     return Material(
       color: green ? _greenSoft(context) : PassengerPalette.accentSoft(context),
@@ -1060,7 +1065,14 @@ class _RouteCardState extends State<_RouteCard>
     );
   }
 
-  Widget _payAndWhen(BuildContext context, _RideServiceChooserPanel p) => Row(
+  /// [fromWallet] es lo que se descuenta del saldo y [rest] lo que falta pagar.
+  Widget _payAndWhen(
+    BuildContext context,
+    _RideServiceChooserPanel p, {
+    required num fromWallet,
+    required num rest,
+  }) =>
+      Row(
         children: [
           Expanded(
             child: InkWell(
@@ -1080,15 +1092,31 @@ class _RouteCardState extends State<_RouteCard>
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text(
-                        _paymentLabel(p.payment),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: PassengerPalette.text(context),
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _paymentLabel(p.payment),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w800,
+                              color: PassengerPalette.text(context),
+                            ),
+                          ),
+                          if (fromWallet > 0)
+                            Text(
+                              '−${_rideMoney(fromWallet, p.currencyCode)} de tu saldo'
+                              '${rest > 0 ? ' · ${_rideMoney(rest, p.currencyCode)} en efectivo' : ''}',
+                              key: const ValueKey('route-card-wallet-used'),
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: PassengerPalette.green,
+                              ),
+                            ),
+                        ],
                       ),
                     ),
                     Icon(Icons.chevron_right_rounded,

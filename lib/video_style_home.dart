@@ -960,19 +960,33 @@ Future<String?> askExpressCancellationReason(
   return result;
 }
 
+/// A quién se califica, según quién califica: el conductor, a su pasajero o
+/// cliente; el pasajero, a su conductor o repartidor.
+String ratingCounterpart(Map<String, dynamic> pending,
+    {required bool asDriver}) {
+  final delivery = pending['kind']?.toString() == 'delivery';
+  final parcel = pending['service_mode']?.toString() == 'parcel';
+  if (asDriver) {
+    return delivery
+        ? 'cliente'
+        : parcel
+            ? 'cliente del envío'
+            : 'pasajero';
+  }
+  return delivery || parcel ? 'repartidor' : 'conductor';
+}
+
 Future<bool> showExpressRatingDialog(
   BuildContext context,
   ExpressService service,
   Map<String, dynamic> pending, {
-  required String counterpartLabel,
-
   /// Califica el conductor: misma hoja que el resto de su servicio.
   bool asDriver = false,
 }) async {
   final kind = pending['kind']?.toString() ?? 'trip';
   final toUserId = pending['to_user_id']?.toString();
   if (toUserId == null || toUserId.isEmpty) return false;
-  final label = kind == 'delivery' ? 'repartidor' : counterpartLabel;
+  final label = ratingCounterpart(pending, asDriver: asDriver);
 
   if (asDriver) {
     return showDriverRatingSheet(
@@ -1332,10 +1346,62 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
 
   void _onPanelResized(String mode, double height) {
     final prev = _panelMode == mode ? _panelHeight : null;
+    if (prev != null && (height - prev).abs() < 2) return;
     _panelMode = mode;
     _panelHeight = height;
-    if (prev == null || (height - prev).abs() < 2) return;
-    shiftMapForPanelChange(mapController, height - prev);
+    switch (mode) {
+      case 'active':
+        _fitActiveTrip();
+      case 'chooser':
+        // El primer encuadre ya viene de confirmar la ruta.
+        if (prev != null) {
+          _routeFitExtraBottom = 0;
+          _fitRouteCamera(refine: false);
+        }
+      default:
+        final ride = cachedData?.openRide;
+        // Mientras se publica el panel está vacío: el primer alto real centra.
+        if (prev != null && prev > 40) {
+          shiftMapForPanelChange(mapController, height - prev);
+        } else if (ride != null) {
+          _focusSearchCamera(ride);
+        }
+    }
+  }
+
+  final ScrollController _tripPanelScroll = ScrollController();
+
+  /// Conductor y punto al que va, para encuadrarlos sobre la tarjeta.
+  List<LatLng> _activeTripStops = const [];
+
+  /// El conductor, su destino y la ruta, siempre en lo que deja libre la
+  /// tarjeta: al subirla, bajarla o cambiar de contenido.
+  void _fitActiveTrip() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted ||
+          _activeTripStops.isEmpty ||
+          cachedData?.activeTrip == null) {
+        return;
+      }
+      final safe = MediaQuery.paddingOf(context);
+      final size = MediaQuery.sizeOf(context);
+      final panel = _panelMode == 'active' ? _panelHeight : null;
+      final fit = driverRouteFit(
+        points: [..._activeTripStops, ...passengerActiveRoadRoute],
+        viewport: size,
+        safeArea: safe,
+        cardHeight: math.max(
+            0,
+            (panel ?? size.height * .4) -
+                safe.bottom -
+                driverRequestCardMargin),
+        topInset: 72,
+      );
+      if (fit == null) return;
+      try {
+        mapController.fitCamera(fit);
+      } catch (_) {}
+    });
   }
   PickedLocation? pickup;
   // True while the origin is the automatic GPS point ("Mi ubicación actual").
@@ -3196,7 +3262,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     late final Future<void> refreshFuture;
     refreshFuture = () async {
       try {
-        final pending = await widget.service.pendingRatingService();
+        final pending = await widget.service.pendingRatingService(asDriver: false);
         if (!mounted || revision != loadRevision) return;
 
         final currentData = cachedData;
@@ -3306,7 +3372,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   void _centerPassengerMap(LatLng point, double zoom) {
     if (!mounted) return;
     final size = MediaQuery.sizeOf(context);
-    final occluded = sheetController.isAttached
+    final occluded = _panelMode == 'search' &&
+            _panelHeight != null &&
+            cachedData?.openRide != null
+        ? _panelHeight!
+        : sheetController.isAttached
         ? sheetController.size * size.height
         : _rideChooserSheetFraction(context) * size.height;
     final offset = visibleAreaCenterOffset(
@@ -3386,20 +3456,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     passengerMapTripStageKey = stageKey;
     passengerLastMapFollowPoint = driverPoint;
     passengerLastMapFollowAt = now;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      try {
-        mapController.fitCamera(
-          CameraFit.bounds(
-            bounds: LatLngBounds.fromPoints([driverPoint, target]),
-            padding: const EdgeInsets.fromLTRB(46, 170, 46, 330),
-            // Con conductor y pasajero juntos el mapa no se acerca de más:
-            // se ve el entorno en vez de un fondo gris sin calles.
-            maxZoom: 16.5,
-          ),
-        );
-      } catch (_) {}
-    });
+    _activeTripStops = [driverPoint, target];
+    _fitActiveTrip();
   }
 
   // Botón de centrar durante el viaje: vuelve a encuadrar conductor y destino.
@@ -3526,6 +3584,12 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           screenHeight = mapBox.size.height;
           panelHeight = covered;
         }
+      }
+      if (panelHeight == null &&
+          _panelMode == 'chooser' &&
+          routeConfirmed &&
+          !sheetController.isAttached) {
+        panelHeight = _panelHeight;
       }
       if (panelHeight == null && sheetController.isAttached) {
         final size = sheetController.size;
@@ -4229,7 +4293,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           gap(_PendingRatingCard(
             pending: pending,
             onTap: () => _ratePending(pending),
-            counterpartLabel: 'conductor',
           )),
           PassengerAdSlot(
             service: widget.service,
@@ -4982,7 +5045,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       context,
       widget.service,
       pending,
-      counterpartLabel: 'conductor',
     );
     if (mounted) unawaited(_askUmbrellaIfPending());
     if (saved) _markRated(pending);
@@ -7032,6 +7094,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     unawaited(passengerForegroundPushSubscription?.cancel());
     mapController.dispose();
     sheetController.dispose();
+    _tripPanelScroll.dispose();
     for (final field in [
       parcelSenderName, parcelSenderPhone, parcelRecipientName,
       parcelRecipientPhone, parcelDescription,
@@ -8004,14 +8067,18 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                           alignment: Alignment.bottomCenter,
                           child: ConstrainedBox(
                             constraints: BoxConstraints(
-                              maxHeight:
-                                  MediaQuery.sizeOf(context).height * .72,
+                              // Crece con su información; solo se desliza
+                              // si no cabe en la pantalla.
+                              maxHeight: MediaQuery.sizeOf(context).height -
+                                  MediaQuery.paddingOf(context).top -
+                                  72,
                             ),
                             child: _MeasureSize(
                               enabled: true,
                               onChange: (size) =>
                                   _onPanelResized('active', size.height),
-                              child: _buildPassengerBottomPanel(null, data!),
+                              child: _buildPassengerBottomPanel(
+                                  _tripPanelScroll, data!),
                             ),
                           ),
                         ),
@@ -8037,9 +8104,16 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     alignment: Alignment.bottomCenter,
                     child: ConstrainedBox(
                       constraints: BoxConstraints(
-                        maxHeight: MediaQuery.sizeOf(context).height * .76,
+                        maxHeight: MediaQuery.sizeOf(context).height -
+                            MediaQuery.paddingOf(context).top -
+                            72,
                       ),
-                      child: _buildPassengerBottomPanel(null, data),
+                      child: _MeasureSize(
+                        enabled: true,
+                        onChange: (size) =>
+                            _onPanelResized('search', size.height),
+                        child: _buildPassengerBottomPanel(null, data),
+                      ),
                     ),
                   ),
                 ),
@@ -8060,7 +8134,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                   alignment: Alignment.bottomCenter,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
-                      maxHeight: MediaQuery.sizeOf(context).height * .84,
+                      maxHeight: MediaQuery.sizeOf(context).height -
+                          MediaQuery.paddingOf(context).top -
+                          72,
                     ),
                     child: SingleChildScrollView(
                       primary: false,
@@ -8612,6 +8688,7 @@ class _PassengerBottomPanel extends StatelessWidget {
           14 + MediaQuery.viewPaddingOf(context).bottom,
         ),
         child: _PassengerActiveTripCard(
+            scrollController: controller,
             trip: data.activeTrip!,
             driver: data.counterpart,
             driverProfile: data.driverProfile,
@@ -12417,7 +12494,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
         pendingRatingNow.difference(driverPendingRatingLoadedAt!) >
             const Duration(minutes: 5);
     final Future<Map<String, dynamic>?>? pendingRatingFuture =
-        pendingRatingStale ? widget.service.pendingRatingService() : null;
+        pendingRatingStale ? widget.service.pendingRatingService(asDriver: true) : null;
     pendingRatingFuture?.ignore();
     final reservationFuture = widget.service
         .driverScheduledReservation()
@@ -12676,8 +12753,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
       context,
       widget.service,
       pending,
-      counterpartLabel: pending['service_mode'] == 'parcel'
-          ? 'cliente del envío' : 'pasajero',
       asDriver: true,
     );
     if (saved && mounted) {
@@ -13607,7 +13682,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
         // que el conductor pueda calificar al pasajero inmediatamente.
         driverPendingRatingLoadedAt = null;
         final freshPendingRating =
-            await widget.service.pendingRatingService();
+            await widget.service.pendingRatingService(asDriver: true);
         driverPendingRatingLoadedAt = DateTime.now().toUtc();
 
         if (previousData != null) {
@@ -16621,9 +16696,7 @@ class _DriverIdlePanel extends StatelessWidget {
           icon: Icons.star_rounded,
           iconColor: const Color(0xFFB45309),
           iconBackground: const Color(0xFFFEF3C7),
-          title: rating['service_mode'] == 'parcel' || rating['kind'] == 'delivery'
-              ? 'Califica al cliente del envío'
-              : 'Califica al pasajero',
+          title: 'Califica al ${ratingCounterpart(rating, asDriver: true)}',
           subtitle: 'Toca aquí para dejar tu calificación.',
           onTap: () => onRatePending(rating),
         ),
@@ -16660,13 +16733,8 @@ class _DriverIdlePanel extends StatelessWidget {
 class _PendingRatingCard extends StatelessWidget {
   final Map<String, dynamic> pending;
   final VoidCallback onTap;
-  final String counterpartLabel;
 
-  const _PendingRatingCard({
-    required this.pending,
-    required this.onTap,
-    this.counterpartLabel = 'persona',
-  });
+  const _PendingRatingCard({required this.pending, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -16696,11 +16764,9 @@ class _PendingRatingCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Califica al ${kind == 'delivery' ? 'repartidor' : counterpartLabel}',
+                    'Califica al ${ratingCounterpart(pending, asDriver: false)}',
                     style: TextStyle(
-                      color: counterpartLabel != 'conductor'
-                          ? expressDark
-                          : PassengerPalette.ink,
+                      color: PassengerPalette.ink,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -16708,9 +16774,7 @@ class _PendingRatingCard extends StatelessWidget {
                   Text(
                     'Toca aquí para dejar tu calificación.',
                     style: TextStyle(
-                      color: counterpartLabel != 'conductor'
-                          ? expressMuted
-                          : PassengerPalette.inkSoft,
+                      color: PassengerPalette.inkSoft,
                       fontSize: 11,
                     ),
                   ),
@@ -16719,9 +16783,7 @@ class _PendingRatingCard extends StatelessWidget {
             ),
             Icon(
               Icons.chevron_right_rounded,
-              color: counterpartLabel != 'conductor'
-                  ? expressMuted
-                  : PassengerPalette.inkSoft,
+              color: PassengerPalette.inkSoft,
             ),
           ],
         ),
@@ -21139,8 +21201,10 @@ class _PassengerActiveTripCard extends StatefulWidget {
   final VoidCallback onEmergency;
   final Future<bool> Function() onPassengerOnWay;
   final VoidCallback? onCancel;
+  final ScrollController? scrollController;
 
   const _PassengerActiveTripCard({
+    this.scrollController,
     required this.trip,
     required this.driver,
     required this.driverProfile,
@@ -21408,6 +21472,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
         );
 
     return ExpressTripCard(
+      scrollController: widget.scrollController,
       leading: TripTappablePhoto(
                 onTap: () {
                   final driverId = trip['driver_id']?.toString() ?? '';

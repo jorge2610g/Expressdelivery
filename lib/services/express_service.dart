@@ -1218,7 +1218,10 @@ class ExpressService {
     return row != null;
   }
 
-  Future<Map<String, dynamic>?> pendingRatingService() async {
+  /// Servicio terminado sin calificar, según el papel de la cuenta: lo que hizo
+  /// como conductor o lo que pidió como cliente.
+  Future<Map<String, dynamic>?> pendingRatingService(
+      {required bool asDriver}) async {
     try {
       try {
         final settings = await appSettings();
@@ -1228,7 +1231,10 @@ class ExpressService {
         // pendiente; una falla posterior también se maneja de forma segura.
       }
 
-      final row = await supabase.rpc('pending_rating_service');
+      final row = await supabase.rpc(
+        'pending_rating_service_v2',
+        params: {'p_as_driver': asDriver},
+      );
       if (row == null) return null;
       final pending = Map<String, dynamic>.from(row as Map);
 
@@ -1248,21 +1254,6 @@ class ExpressService {
         return null;
       }
 
-      // Only query the trip for an outstanding rating. Avoid backend reads
-      // in normal map refreshes and adapt the rating terminology by modality.
-      if (kind == 'trip' &&
-          id != null &&
-          (pending['service_mode']?.toString().trim().isEmpty ?? true)) {
-        try {
-          final trip = await supabase.from('trips')
-              .select('ride_requests!trips_ride_request_id_fkey(service_mode)')
-              .eq('id', id).maybeSingle();
-          final ride = trip?['ride_requests'];
-          if (ride is Map) pending['service_mode'] = ride['service_mode'];
-        } catch (_) {
-          // Missing optional metadata never blocks a rating.
-        }
-      }
       return pending;
     } catch (error) {
       // La tarjeta de calificación es secundaria. Una pérdida de red o un
