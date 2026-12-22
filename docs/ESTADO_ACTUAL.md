@@ -23,7 +23,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 | Panel `https://admin.expressviajes.online/` | Adminexpress 1.0.2+47, commit `ca34981` | `version.json`, desplegado el 2026-12-19 04:24 UTC |
 | Android `com.express.usuario1` | 1.6.16+205 (`build_jobs` `b8cc393a…`) | En Play Producción según `sync-play-production`. Publicada en `app_releases` como **actualización obligatoria** el 2026-12-18 16:48 UTC; se avisó a 272 usuarios. El propietario aprobó la prueba en teléfono |
 
-- **Siguiente build Android: 208** (la 206 y la 207 están en Prueba interna, sin promover). Solo se genera cuando el propietario escribe «genera APK».
+- **Siguiente build Android: 209** (la 206 y la 207 están en Prueba interna, sin promover; la 208 está solicitada). Solo se genera cuando el propietario escribe «genera APK».
 - Todo lo unido después de la 205 (#956 en adelante: Market, portada por entorno, cupón automático y conductores de Prueba sin bloqueo de zona) está **solo en la web**. Llegará a Android con el próximo APK.
 
 ## Base de datos (Supabase `zgpijrznvaskgcmauwxx`)

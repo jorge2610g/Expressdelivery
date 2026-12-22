@@ -1,5 +1,5 @@
 {
-  "version_name": "1.6.18",
-  "build_number": 207,
-  "changelog": "Express 1.6.18 build 207 para Prueba interna. La tarjeta de la oferta sale en la pantalla de bloqueo: rechazar funciona sin desbloquear y aceptar pide huella o PIN. La pregunta de la sombrilla sale una sola vez al terminar el viaje. QA manual en Android pendiente."
+  "version_name": "1.6.19",
+  "build_number": 208,
+  "changelog": "Express 1.6.19 build 208 para Prueba interna. Aceptar una oferta en la pantalla de bloqueo abre Express y envía la oferta al desbloquear; la burbuja también abre la app. El aviso «Aceptando tarifa…» usa la letra de Express. QA manual en Android pendiente."
 }

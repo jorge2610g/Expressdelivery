@@ -309,7 +309,12 @@ Future<T> runExpressStateTransition<T>(
   final entry = OverlayEntry(
     builder: (overlayContext) => ValueListenableBuilder<_ExpressTransitionView>(
       valueListenable: state,
-      builder: (context, view, _) => _ExpressTransitionOverlay(view: view),
+      // Material: fuera de una pantalla, el texto sin él sale con la letra de
+      // respaldo de Flutter (monoespaciada) y no con la de Express.
+      builder: (context, view, _) => Material(
+        type: MaterialType.transparency,
+        child: _ExpressTransitionOverlay(view: view),
+      ),
     ),
   );
 
