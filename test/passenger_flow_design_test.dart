@@ -1,0 +1,217 @@
+import 'package:expressdelivery/passenger_home_view.dart';
+import 'package:expressdelivery/video_style_home.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Recorrido del pasajero según docs/maquetas/flujo-pasajero.
+void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    await Supabase.initialize(url: 'http://127.0.0.1:1', anonKey: 'x');
+  });
+
+  Future<void> show(WidgetTester t, Widget child,
+      {double width = 390, double scale = 1, bool dark = false}) async {
+    t.view.physicalSize = Size(width, 1100);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(MaterialApp(
+      theme: ThemeData(brightness: dark ? Brightness.dark : Brightness.light),
+      builder: (context, page) => MediaQuery(
+        data: MediaQuery.of(context)
+            .copyWith(textScaler: TextScaler.linear(scale)),
+        child: page!,
+      ),
+      home: Scaffold(body: SingleChildScrollView(child: child)),
+    ));
+    await t.pump(const Duration(milliseconds: 400));
+  }
+
+  Future<void> close(WidgetTester t) async {
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 50));
+  }
+
+  testWidgets('inicio: solo los servicios activos y la búsqueda', (t) async {
+    final opened = <String>[];
+    var search = 0;
+    await show(
+      t,
+      SizedBox(
+        height: 900,
+        child: PassengerHomeView(
+          whenLabel: 'Ahora',
+          onWhen: () {},
+          onSearch: () => search++,
+          places: const [],
+          services: const ['ride', 'delivery'],
+          onService: opened.add,
+          artBuilder: (_) => const SizedBox(height: 40),
+        ),
+      ),
+    );
+    expect(find.text('Viajes'), findsOneWidget);
+    expect(find.text('Envíos'), findsOneWidget);
+    expect(find.text('Restaurante'), findsNothing);
+    await t.tap(find.text('¿A dónde vas?'));
+    await t.tap(find.text('Envíos'));
+    expect(search, 1);
+    expect(opened, ['delivery']);
+    await close(t);
+  });
+
+  testWidgets('tu ruta: las dos filas de precio, − / + y confirmar', (t) async {
+    final picked = <String>[];
+    final fares = <num>[];
+    var created = 0;
+    await show(
+      t,
+      PassengerFlowPreview.routeCard(
+        onPrice: picked.add,
+        onFare: fares.add,
+        onCreate: () => created++,
+      ),
+    );
+    expect(find.text('Mototaxi'), findsNWidgets(2));
+    expect(find.text('Tú eliges tu precio'), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('route-card-fixed')));
+    expect(picked, ['fixed']);
+    await t.tap(find.byKey(const ValueKey('route-card-plus')));
+    expect(fares, [2600]);
+    await t.tap(find.byKey(const ValueKey('route-card-confirm')));
+    expect(created, 1);
+    await close(t);
+  });
+
+  testWidgets('envío: los datos del paquete siguen con «Continuar»', (t) async {
+    var created = 0;
+    await show(
+        t, PassengerFlowPreview.parcelDetails(onCreate: () => created++));
+    await t.tap(find.text('Continuar'));
+    expect(created, 1);
+    expect(find.text('Solicitar envío'), findsNothing);
+    await close(t);
+  });
+
+  testWidgets('la sombrilla solo se ve dentro de su horario', (t) async {
+    await show(t, PassengerFlowPreview.offers());
+    expect(find.text('Moto con sombrilla'), findsOneWidget);
+    expect(find.text('Moto sin sombrilla'), findsOneWidget);
+    await show(t, PassengerFlowPreview.offers(umbrellaHours: false));
+    expect(find.textContaining('sombrilla'), findsNothing);
+    await close(t);
+  });
+
+  testWidgets('programado: antes y después de que lo acepten', (t) async {
+    await show(t, PassengerFlowPreview.scheduled());
+    expect(find.text('Viaje programado'), findsOneWidget);
+    expect(find.text('Cancelar viaje programado'), findsOneWidget);
+    await show(t, PassengerFlowPreview.scheduled(accepted: true));
+    expect(
+        find.text('Juan Pérez aceptó tu viaje programado'), findsOneWidget);
+    await close(t);
+  });
+
+  testWidgets('llegaste: «Listo» espera las estrellas y la sombrilla',
+      (t) async {
+    t.view.physicalSize = const Size(390, 1100);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    int? score;
+    bool? umbrella;
+    bool? result;
+    await t.pumpWidget(MaterialApp(
+      home: Builder(
+        builder: (context) => TextButton(
+          onPressed: () async {
+            result = await Navigator.push<bool>(
+              context,
+              MaterialPageRoute(
+                builder: (_) => PassengerArrivedPage(
+                  summary: const PassengerArrivalSummary(
+                    destination: 'Mall Zofri',
+                    parcel: false,
+                    fare: 2500,
+                    couponDiscount: 2500,
+                    walletPaid: 0,
+                    total: 0,
+                    currency: 'CLP',
+                  ),
+                  askUmbrella: true,
+                  onRate: (value) async => score = value,
+                  onUmbrella: (had) async => umbrella = had,
+                ),
+              ),
+            );
+          },
+          child: const Text('abrir'),
+        ),
+      ),
+    ));
+    await t.tap(find.text('abrir'));
+    await t.pumpAndSettle();
+    expect(find.text('Llegaste a Mall Zofri'), findsOneWidget);
+    expect(find.text('Viaje gratis'), findsOneWidget);
+    FilledButton done() =>
+        t.widget<FilledButton>(find.byKey(const ValueKey('arrived-done')));
+    expect(done().onPressed, isNull);
+    await t.tap(find.byKey(const ValueKey('arrived-star-4')));
+    await t.pump();
+    expect(done().onPressed, isNull);
+    await t.tap(find.text('Sí, tenía'));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('arrived-done')));
+    await t.pumpAndSettle();
+    expect((score, umbrella, result), (4, true, true));
+  });
+
+  test('resumen: tarifa, cupón, billetera y total salen del viaje real', () {
+    final s = PassengerArrivalSummary.of(
+      const {'amount': 2500, 'destination_address': 'X'},
+      const {
+        'final_fare': 2500,
+        'passenger_due_amount': 1000,
+        'promotion_credit_amount': 1000,
+        'wallet_paid_amount': 500,
+        'ride_requests': {
+          'destination_address': 'Mall Zofri',
+          'currency': 'CLP',
+          'service_mode': 'ride',
+        },
+      },
+    );
+    expect((s.fare, s.couponDiscount, s.walletPaid, s.total),
+        (2500, 1000, 500, 1000));
+    expect((s.destination, s.parcel, s.currency), ('Mall Zofri', false, 'CLP'));
+  });
+
+  for (final dark in [false, true]) {
+    testWidgets(
+        'entra en 320 px con letra 1.3 (${dark ? 'oscuro' : 'claro'})',
+        (t) async {
+      for (final piece in [
+        PassengerFlowPreview.routeCard(),
+        PassengerFlowPreview.routeCard(
+            priceChoice: 'fixed',
+            couponCode: 'BIENVENIDA',
+            couponDiscount: 1000),
+        PassengerFlowPreview.routeCard(serviceType: 'delivery'),
+        PassengerFlowPreview.parcelDetails(complete: false),
+        PassengerFlowPreview.searching(),
+        PassengerFlowPreview.offers(),
+        PassengerFlowPreview.trip(status: 'driver_waiting'),
+        PassengerFlowPreview.trip(status: 'in_progress', parcel: true),
+        PassengerFlowPreview.scheduled(accepted: true),
+        PassengerFlowPreview.coupons(),
+      ]) {
+        await show(t, piece, width: 320, scale: 1.3, dark: dark);
+        expect(t.takeException(), isNull);
+        await t.pumpWidget(const SizedBox());
+      }
+      await close(t);
+    });
+  }
+}

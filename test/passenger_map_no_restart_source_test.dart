@@ -3,11 +3,12 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('la barra de fidelidad flotante solo sale en Viajes', () {
+  test('la barra de fidelidad del inicio solo sale si hay Viajes', () {
     final src = File('lib/video_style_home.dart').readAsStringSync();
-    final i = src.indexOf('_LoyaltyHomeBar(floating: true)');
+    final i = src.indexOf('_LoyaltyHomeBar(onFreeTrip:');
     expect(i, greaterThan(0));
-    expect(src.substring(i - 260, i), contains("if (serviceType == 'ride')"));
+    expect(src.substring(i - 120, i),
+        contains("widget.homeServices.contains('ride')"));
   });
   _driverMapContract();
   _entryParentContract();
@@ -53,7 +54,7 @@ void _driverMapContract() {
 }
 
 void _entryParentContract() {
-  test('el mapa conserva padre al cambiar de módulo y no pinta la barra clásica en espera', () {
+  test('el mapa conserva padre al cambiar de módulo', () {
     final src = File('lib/connected_experience.dart').readAsStringSync();
     final start = src.indexOf('Widget _passengerEntryPage()');
     final end = src.indexOf('void _startTripFromHistory');
@@ -63,6 +64,5 @@ void _entryParentContract() {
     final direct = body.indexOf('return _passengerModulePage(selected)');
     expect(fb, greaterThanOrEqualTo(0));
     expect(direct, greaterThan(fb));
-    expect(src, contains('serviceBarOn == null ||'));
   });
 }

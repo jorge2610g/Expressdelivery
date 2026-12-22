@@ -26,7 +26,9 @@ void main() {
     final home = File('lib/video_style_home.dart').readAsStringSync();
     expect(home, contains('fixedPrice: _fixedChosen'));
     expect(home, contains('FixedDispatchSearchCard('));
-    expect(home, contains('couponApplied || fixedPrice ? null : onEdit'));
+    // Con precio fijo no hay botones − / +.
+    final card = File('lib/passenger_route_card.dart').readAsStringSync();
+    expect(card, contains('choice == null && !p.fixedPrice'));
     final service = File('lib/services/express_service.dart').readAsStringSync();
     expect(service, contains('passenger_fixed_dispatch_state_v1'));
     expect(service, contains('passenger_fixed_dispatch_restart_v1'));

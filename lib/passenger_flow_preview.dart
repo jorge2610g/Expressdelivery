@@ -1,0 +1,246 @@
+part of 'video_style_home.dart';
+
+/// Piezas privadas del recorrido del pasajero con datos de ejemplo, para las
+/// pruebas de diseño. La app no lo usa.
+@visibleForTesting
+class PassengerFlowPreview {
+  const PassengerFlowPreview._();
+
+  static const Map<String, dynamic> ride = {
+    'id': 'r1',
+    'category': 'motorcycle',
+    'service_mode': 'ride',
+    'currency': 'CLP',
+    'proposed_fare': 2500,
+    'pickup_address': 'Calle Arturo Pérez Canto 2062',
+    'destination_address': 'Mall Zofri',
+    'scheduled_for': '2026-12-21T19:30:00',
+  };
+
+  static const Map<String, dynamic> driver = {
+    'id': 'd1',
+    'full_name': 'Juan Pérez',
+  };
+  static const Map<String, dynamic> driverProfile = {
+    'rating': 4.9,
+    'completed_trips': 312,
+    'vehicle_summary': 'Honda CB 125',
+  };
+
+  static Widget routeCard({
+    String serviceType = 'ride',
+    List<Map<String, dynamic>> services = const [
+      {
+        'service_key': 'motorcycle',
+        'name': 'Moto Express',
+        'vehicle_type': 'motorcycle',
+        'capacity': 1,
+      },
+    ],
+    String priceChoice = 'offer',
+    String couponCode = '',
+    double couponDiscount = 0,
+    String payment = 'cash',
+    ValueChanged<String>? onPrice,
+    ValueChanged<num>? onFare,
+    VoidCallback? onCreate,
+    VoidCallback? onDetails,
+  }) =>
+      _RouteCard(
+        onDetails: onDetails,
+        panel: _RideServiceChooserPanel(
+          serviceType: serviceType,
+          parcelAvailable: true,
+          parcelKind: 'moto',
+          onParcelKind: (_) {},
+          parcelSenderName: TextEditingController(),
+          parcelSenderPhone: TextEditingController(),
+          parcelRecipientName: TextEditingController(),
+          parcelRecipientPhone: TextEditingController(),
+          parcelDescription: TextEditingController(),
+          parcelPhotoCount: 0,
+          parcelPhotosUploading: false,
+          onAddParcelPhotos: () {},
+          onType: (_) {},
+          services: services,
+          settings: const {},
+          zoneName: 'Iquique',
+          currencyCode: 'CLP',
+          category: 'motorcycle',
+          payment: payment,
+          fare: 2500,
+          minimumFare: 2000,
+          fareReady: true,
+          serviceFares: const {'motorcycle': 2500, 'economy': 3400},
+          priceChoice: serviceType == 'delivery'
+              ? null
+              : RidePriceChoice(
+                  selected: priceChoice,
+                  fixedAmount: 2500,
+                  offerAmount: 2500,
+                  onSelect: onPrice ?? (_) {},
+                ),
+          scheduledFor: null,
+          routeDistanceKm: 3.4,
+          routeDurationMinutes: 9,
+          routing: false,
+          quoting: false,
+          creating: false,
+          onReviewRoute: () {},
+          onRetryFare: () {},
+          onCategory: (_) {},
+          onFare: onFare ?? (_) {},
+          onEditFare: () {},
+          onSchedule: () {},
+          onPayment: () {},
+          benefitCouponCode: couponCode,
+          benefitCouponDiscount: couponDiscount,
+          onCoupon: () {},
+          onCreate: onCreate ?? () {},
+        ),
+      );
+
+  static Widget parcelDetails({bool complete = true, VoidCallback? onCreate}) =>
+      _ParcelDetailsSecondPanel(
+        senderName: TextEditingController(text: complete ? 'Ana Soto' : ''),
+        senderPhone: TextEditingController(text: complete ? '912345678' : ''),
+        recipientName: TextEditingController(text: complete ? 'Luis Vera' : ''),
+        recipientPhone:
+            TextEditingController(text: complete ? '987654321' : ''),
+        description: TextEditingController(),
+        photoCount: 0,
+        photosUploading: false,
+        creating: false,
+        quoting: false,
+        fareReady: true,
+        onPhotos: () {},
+        onBack: () {},
+        onCreate: onCreate ?? () {},
+      );
+
+  static Widget searching() => _PanelShell(
+        controller: null,
+        soft: true,
+        children: [
+          _PassengerSearchStatusCard(
+            ride: {
+              ...ride,
+              'scheduled_for': null,
+              'expires_at': DateTime.now()
+                  .toUtc()
+                  .add(const Duration(seconds: 173))
+                  .toIso8601String(),
+            },
+            viewedCount: 0,
+            viewers: const [],
+            nearbyCount: 10,
+            autoAcceptNearest: false,
+            onAutoAcceptNearest: (_) {},
+            onCancel: () {},
+          ),
+        ],
+      );
+
+  static Widget offers({bool umbrellaHours = true}) => Column(
+        children: [
+          _OffersHeaderV2(count: 2, onCancel: () {}),
+          const SizedBox(height: 12),
+          for (final umbrella in [true, false]) ...[
+            _PassengerDriverOfferCardV2(
+              offer: {
+                'id': umbrella ? 'o1' : 'o2',
+                'proposed_fare': umbrella ? 2500 : 3000,
+                'eta_minutes': 3,
+                'driver_distance_km': .8,
+                'moto_umbrella': umbrella,
+                'driver_user': driver,
+                'driver_profiles': driverProfile,
+              },
+              currency: 'CLP',
+              remainingSeconds: umbrella ? 24 : 7,
+              passengerFare: 2500,
+              serviceKey: 'motorcycle',
+              umbrellaHours: umbrellaHours,
+              onAccept: () {},
+              onReject: () {},
+            ),
+            const SizedBox(height: 10),
+          ],
+        ],
+      );
+
+  static Widget trip({String status = 'driver_arriving', bool parcel = false}) =>
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 0, 12, 14),
+        child: _PassengerActiveTripCard(
+          trip: {
+            'id': '',
+            'status': status,
+            'boarding_pin': '4826',
+            'final_fare': 2500,
+            'passenger_due_amount': 2500,
+            'driver_waiting_since': DateTime.now().toUtc().toIso8601String(),
+            'ride_requests': {
+              ...ride,
+              if (parcel) 'service_mode': 'parcel',
+              'category': parcel ? 'motorcycle' : 'motorcycle_comfort',
+            },
+          },
+          driver: driver,
+          driverProfile: driverProfile,
+          vehicle: const {
+            'color': 'Roja',
+            'brand': 'Honda',
+            'model': 'CB 125',
+            'plate': 'ABCD12',
+          },
+          adSettings: const {},
+          onMap: () {},
+          onChat: () {},
+          onCall: () {},
+          onShare: () {},
+          onEmergency: () {},
+          onPassengerOnWay: () async => true,
+          onCancel: () {},
+        ),
+      );
+
+  static Widget scheduled({bool accepted = false}) => _PanelShell(
+        controller: null,
+        handle: true,
+        children: [
+          accepted
+              ? _ReservedScheduledRideCard(
+                  ride: ride,
+                  driver: driver,
+                  driverProfile: driverProfile,
+                  onCancel: () {},
+                )
+              : _ScheduledRideCard(ride: ride, onCancel: () {}),
+        ],
+      );
+
+  static Widget coupons({String applied = ''}) => _CouponSheet(
+        appliedCode: applied,
+        appliedInfo: null,
+        appliedDiscount: applied.isEmpty ? 0 : 1000,
+        available: const [
+          {
+            'code': 'BIENVENIDA',
+            'discount_type': 'fixed',
+            'value': 1000,
+            'discount': 1000,
+            'expires_at': '2026-12-31T12:00:00Z',
+          },
+          {
+            'code': 'GRATIS',
+            'discount_type': 'fixed',
+            'value': 3000,
+            'discount': 3000,
+            'cash_only': true,
+          },
+        ],
+        currency: 'CLP',
+        offerAllowed: true,
+      );
+}

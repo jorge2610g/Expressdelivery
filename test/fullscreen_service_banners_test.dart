@@ -20,8 +20,10 @@ void main() {
     expect(connected, contains("'ride' => 'popup_ride'"));
     expect(connected, contains("'delivery' => 'popup_parcel'"));
     expect(connected, contains("'market' => 'popup_market'"));
+    // Inicio (viajes o envíos), Restaurante/Súper y zona solo con comida.
+    expect(connected, contains("_showServiceEntryAd(target, zoneKey)"));
     expect(
-      RegExp(r'_showServiceEntryAd\(module').allMatches(connected).length,
+      RegExp(r"_showServiceEntryAd\('market'").allMatches(connected).length,
       2,
     );
   });

@@ -7,7 +7,6 @@ void main() {
     final landing = File('lib/connected_experience.dart').readAsStringSync();
     expect(landing, contains("widget.onQuickDestination(module)"));
     expect(landing, contains("module: 'delivery',"));
-    expect(landing, contains('quickDestinationOnEntry = true;'));
     expect(landing, contains('openDestinationPickerOnStart: quickDestinationOnEntry'));
     expect(landing, contains('quickDestinationOnEntry = false;'));
     // Cards above the quick actions retain their regular module navigation.

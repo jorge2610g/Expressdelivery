@@ -7,33 +7,27 @@ void main() {
   final home = File('lib/video_style_home.dart').readAsStringSync();
   final delivery = File('lib/express_delivery_v2_page.dart').readAsStringSync();
 
-  test('el último valor de la barra se guarda y se usa desde el primer cuadro',
-      () {
-    expect(connected, contains("'passenger_service_bar_last_v1'"));
-    expect(connected, contains('LocalJsonCache.peek(_serviceBarLastKey)'));
-    expect(connected, contains('const _PassengerNeutralLoading()'));
-    expect(connected, contains('serviceBarOn != false'));
+  test('mientras carga la zona se ve una espera neutra, sin barra vieja', () {
+    expect(connected, contains('return const _PassengerNeutralLoading();'));
+    expect(connected, isNot(contains('PassengerServiceBar(')));
   });
 
   test('el mapa queda montado bajo Restaurante/Supermercado', () {
-    expect(connected, contains('_passengerMapHome(_lastMapModule), marketPage'));
+    expect(connected, contains('? _passengerMapHome(_lastMapModule)'));
     expect(connected, contains('children: [mapHome, const SizedBox.shrink()]'));
   });
 
-  test('Mis pedidos abre pantalla propia sin barra antigua', () {
-    expect(connected, contains('MyMarketOrdersPage('));
-    final start = connected.indexOf('void _openMyMarketOrders()');
-    final end = connected.indexOf('Future<void> _restoreTrackedMarketOrder');
-    expect(connected.substring(start, end),
-        isNot(contains('ExpressDeliveryV2Page')));
-    expect(delivery, contains('class MyMarketOrdersPage'));
-    expect(delivery, contains("title: const Text('Mis pedidos')"));
+  test('los pedidos de comida y súper van en el historial único', () {
+    final profile = File('lib/passenger_profile_part.dart').readAsStringSync();
+    final history = File('lib/passenger_history_part.dart').readAsStringSync();
+    expect(profile, isNot(contains("title: 'Mis pedidos")));
+    expect(history, contains('marketplaceMyOrdersV2'));
+    expect(delivery, contains('String marketOrderStatusLabel('));
   });
 
-  test('el panel cambia el título y el buscador en Envíos', () {
-    expect(home, contains("'¿Qué envías hoy?'"));
-    expect(home, contains("'¿Dónde te lo entregamos?'"));
-    expect(home, contains('serviceType: serviceType,\n              onTap: onDestination'));
-    expect(home, isNot(contains("serviceType: 'ride',\n              onTap: onDestination")));
+  test('Envíos pregunta a dónde se envía', () {
+    final picker = File('lib/location_picker.dart').readAsStringSync();
+    expect(picker, contains("'¿A dónde enviamos?'"));
+    expect(home, contains("title: serviceType == 'delivery'"));
   });
 }

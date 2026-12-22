@@ -30,7 +30,7 @@ void main() {
     expect(pickPickup, greaterThan(-1));
     final body = home.substring(
       pickPickup,
-      home.indexOf('Future<void> _pickDestination()'),
+      home.indexOf('Future<void> _pickDestination('),
     );
     expect(body, contains('_pickupFromGps = false;'));
   });

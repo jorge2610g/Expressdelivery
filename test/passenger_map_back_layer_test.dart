@@ -9,7 +9,8 @@ void main() {
     final source = File('lib/video_style_home.dart').readAsStringSync();
     final chooser = source.indexOf('// The Taxi / Envíos chooser must size');
     final topBar = source.indexOf(
-        'if (effectivePassengerOffers.isEmpty && !homeTopBanner)\n'
+        'if (!showHome &&\n'
+        '                  (composingExtra || effectivePassengerOffers.isEmpty))\n'
         '                Positioned(\n'
         '                  top: 10,');
     expect(chooser, greaterThanOrEqualTo(0));

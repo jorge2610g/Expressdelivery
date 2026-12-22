@@ -1545,7 +1545,7 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
     final borderColor =
         dark ? _expressDarkBorder : PassengerPalette.line;
     final textColor = dark ? Colors.white : PassengerPalette.ink;
-    final muted = dark ? _expressMutedDark : _expressMutedLight;
+    final muted = PassengerPalette.muted(context);
 
     return Scaffold(
       backgroundColor: surface,
@@ -1830,7 +1830,7 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                                 backgroundColor: _expressBlue,
                                 foregroundColor: Colors.white,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16),
+                                  borderRadius: BorderRadius.circular(28),
                                 ),
                                 textStyle: const TextStyle(
                                   fontSize: 17,

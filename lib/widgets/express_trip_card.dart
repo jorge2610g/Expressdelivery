@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-const Color _tripDark = Color(0xFF101828);
-const Color _tripMuted = Color(0xFF667085);
+const Color _tripDark = Color(0xFF111827);
+const Color _tripMuted = Color(0xFF4B5563);
 
 bool _tripDarkTheme(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark;
@@ -21,11 +21,11 @@ class ExpressTripColors {
 
   static Color soft(BuildContext context) => _tripDarkTheme(context)
       ? const Color(0xFF1E1E1E)
-      : const Color(0xFFF7F9FC);
+      : const Color(0xFFF1F3F6);
 
   static Color border(BuildContext context) => _tripDarkTheme(context)
       ? const Color(0xFF303030)
-      : const Color(0xFFE4E7EC);
+      : const Color(0xFFE5E7EB);
 }
 
 /// Botón rápido de la tarjeta de viaje (Chat, Llamar, Código...).
@@ -52,10 +52,12 @@ class ExpressTripQuickAction extends StatelessWidget {
         : (accent ?? ExpressTripColors.text(context));
     return Material(
       color: danger
-          ? const Color(0xFFD92D20).withValues(alpha: .08)
+          ? (_tripDarkTheme(context)
+                ? const Color(0xFFD92D20).withValues(alpha: .16)
+                : const Color(0xFFFEF2F2))
           : accent != null
           ? accent!.withValues(alpha: .12)
-          : ExpressTripColors.border(context).withValues(alpha: .35),
+          : ExpressTripColors.soft(context),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
@@ -227,8 +229,8 @@ class _ExpressTripCardState extends State<ExpressTripCard>
           border: Border.all(color: border),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x1A000000),
-              blurRadius: 22,
+              color: Color(0x2E000000),
+              blurRadius: 24,
               offset: Offset(0, 8),
             ),
           ],
@@ -259,7 +261,7 @@ class _ExpressTripCardState extends State<ExpressTripCard>
                             ),
                           ),
                           const SizedBox(height: 3),
-                          Row(
+                          FittedBox(fit: BoxFit.scaleDown, child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
                               Icon(
@@ -281,7 +283,7 @@ class _ExpressTripCardState extends State<ExpressTripCard>
                                 ),
                               ),
                             ],
-                          ),
+                          )),
                         ],
                       );
                     },

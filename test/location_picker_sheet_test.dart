@@ -30,7 +30,7 @@ void main() {
   });
 
   test('botones de solo ícono con tooltip y la misma lógica de búsqueda', () {
-    expect(picker, contains("tooltip: 'Volver'"));
+    expect(picker, contains("label: 'Volver'"));
     expect(picker, contains("message: 'Volver'"));
     expect(picker, contains("message: 'Mi ubicación'"));
     expect(picker, contains("message: 'Buscar dirección'"));

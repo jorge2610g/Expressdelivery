@@ -433,6 +433,19 @@ class _RouteCardState extends State<_RouteCard>
                       fare: p.fare,
                       currency: p.currencyCode,
                     ),
+                  if (p.service != null &&
+                      p.onUseWalletMixed != null &&
+                      !parcel &&
+                      (p.payment == 'cash' || p.payment == 'driver_qr'))
+                    _MixedWalletToggle(
+                      key: const ValueKey('mixed-wallet-toggle'),
+                      service: p.service!,
+                      zoneId: p.zoneId,
+                      fare: p.fare,
+                      currency: p.currencyCode,
+                      value: p.useWalletMixed,
+                      onChanged: p.onUseWalletMixed!,
+                    ),
                   const SizedBox(height: 2),
                   ConstrainedBox(
                     constraints: const BoxConstraints(minHeight: 52),
@@ -1082,6 +1095,9 @@ class _PriceRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final muted = PassengerPalette.muted(context);
+    // Con letra grande en un teléfono angosto el dibujo cede su lugar al texto.
+    final tight = MediaQuery.sizeOf(context).width <
+        340 * MediaQuery.textScalerOf(context).scale(1);
     return Padding(
       // El anillo de la fila elegida ocupa 3 px alrededor.
       padding: const EdgeInsets.fromLTRB(3, 3, 3, 7),
@@ -1118,7 +1134,7 @@ class _PriceRow extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
                 child: Row(
                   children: [
-                    Container(
+                    if (!tight) Container(
                       width: 54,
                       height: 44,
                       alignment: Alignment.center,
@@ -1130,7 +1146,7 @@ class _PriceRow extends StatelessWidget {
                       ),
                       child: _VehicleArt(service: service, active: true),
                     ),
-                    const SizedBox(width: 10),
+                    SizedBox(width: tight ? 4 : 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,

@@ -6,7 +6,8 @@ void main() {
   final migration = File(
     'supabase/migrations/20261105100000_passenger_ads_placements.sql',
   ).readAsStringSync();
-  final app = File('lib/video_style_home.dart').readAsStringSync();
+  final app = File('lib/video_style_home.dart').readAsStringSync() +
+      File('lib/passenger_route_card.dart').readAsStringSync();
   final service = File('lib/services/express_service.dart').readAsStringSync();
 
   test('los lugares de la app coinciden con la validación de Supabase', () {

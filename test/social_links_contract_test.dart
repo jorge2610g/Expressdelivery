@@ -16,10 +16,10 @@ void main() {
     'supabase/migrations/20261107120000_app_social_links.sql',
   ).readAsStringSync();
 
-  test('el menú del pasajero muestra las redes junto al logo Express', () {
-    final body = _methodBody(home, 'void _showPassengerMenu()');
-    expect(body, contains("trailing: ExpressSocialLinksRow(audience: 'passenger')"));
-    expect(body, contains('ExpressOfficialLogo(size: 48, radius: 15)'));
+  test('el perfil del pasajero muestra las redes', () {
+    final profile =
+        File('lib/passenger_profile_part.dart').readAsStringSync();
+    expect(profile, contains("ExpressSocialLinksRow(audience: 'passenger')"));
   });
 
   test('el menú del conductor muestra las redes en su cabecera', () {
