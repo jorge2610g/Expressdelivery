@@ -1,7 +1,6 @@
 import 'dart:io';
 
 import 'package:expressdelivery/express_delivery_v2_page.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 const _migration =
@@ -12,17 +11,6 @@ Map<String, dynamic> merchant(String id, List<String> tags) => {
   'name': 'Local $id',
   'tag_keys': tags,
 };
-
-Widget host(Widget child, {double width = 320}) => MaterialApp(
-  home: Scaffold(
-    body: Center(
-      child: SizedBox(
-        width: width,
-        child: SingleChildScrollView(child: child),
-      ),
-    ),
-  ),
-);
 
 void main() {
   group('contrato de la migración', () {
@@ -143,7 +131,7 @@ void main() {
       final service = File(
         'lib/services/express_service.dart',
       ).readAsStringSync();
-      expect(service, contains("'marketplace_service_home_v1'"));
+      expect(service, contains("'marketplace_service_cover_v1'"));
       final page = File('lib/express_delivery_v2_page.dart').readAsStringSync();
       expect(page, contains("part 'market_service_home.dart';"));
       expect(page, contains("row['category_key']?.toString() != 'markets'"));
@@ -180,149 +168,6 @@ void main() {
         marketServiceSearchHint('restaurants', null),
         'Buscar en Restaurantes',
       );
-    });
-  });
-
-  group('cabecera del inicio del servicio', () {
-    final categories = [
-      {'tag_key': 'pizza', 'name': 'Pizza', 'image_url': null},
-      {'tag_key': 'sushi', 'name': 'Sushi', 'image_url': ''},
-      {'tag_key': 'hamburguesas', 'name': 'Hamburguesas', 'image_url': null},
-      {'tag_key': 'comida-casera', 'name': 'Comida casera', 'image_url': null},
-    ];
-    final banners = [
-      {
-        'id': '1',
-        'title': 'Pide lo que se te antoja',
-        'subtitle': 'Cerca de ti',
-      },
-    ];
-
-    Widget header({
-      List<Map<String, dynamic>> banners = const [],
-      List<Map<String, dynamic>> categories = const [],
-      String? selected,
-      bool showSearch = true,
-      ValueChanged<String?>? onTag,
-    }) => MarketServiceHomeHeader(
-      showSearch: showSearch,
-      searchHint: 'Buscar en Restaurantes',
-      banners: banners,
-      categories: categories,
-      selectedTag: selected,
-      onTag: onTag ?? (_) {},
-      searchMerchants: const [],
-      searchProducts: const [],
-      onMerchant: (_) {},
-      onProduct: (_) {},
-    );
-
-    testWidgets('muestra buscador, banner y categorías a 320 px sin overflow', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        host(header(banners: banners, categories: categories)),
-      );
-      expect(find.text('Buscar en Restaurantes'), findsOneWidget);
-      expect(find.text('Pide lo que se te antoja'), findsOneWidget);
-      expect(find.text('Pizza'), findsOneWidget);
-      // Sin foto: círculo con la inicial.
-      expect(find.text('P'), findsOneWidget);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('sin banners ni categorías solo queda el buscador', (
-      tester,
-    ) async {
-      await tester.pumpWidget(host(header()));
-      expect(find.text('Buscar en Restaurantes'), findsOneWidget);
-      expect(find.text('Pizza'), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('sin inicio habilitado no hay buscador', (tester) async {
-      await tester.pumpWidget(host(header(showSearch: false)));
-      expect(find.text('Buscar en Restaurantes'), findsNothing);
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('banner con letra 1.6x a 320 px sin excepciones', (
-      tester,
-    ) async {
-      await tester.pumpWidget(
-        MediaQuery(
-          data: const MediaQueryData(textScaler: TextScaler.linear(1.6)),
-          child: host(
-            header(
-              banners: [
-                {
-                  'id': '1',
-                  'title': 'Un título bastante largo para un banner de oferta',
-                  'subtitle':
-                      'Un subtítulo todavía más largo que no cabe en una línea',
-                },
-              ],
-              categories: categories,
-            ),
-          ),
-        ),
-      );
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('tocar una categoría la elige y tocarla otra vez la quita', (
-      tester,
-    ) async {
-      final taps = <String?>[];
-      await tester.pumpWidget(
-        host(header(categories: categories, onTag: taps.add)),
-      );
-      await tester.tap(find.text('Pizza'));
-      expect(taps, ['pizza']);
-
-      await tester.pumpWidget(
-        host(
-          header(categories: categories, selected: 'pizza', onTag: taps.add),
-        ),
-      );
-      await tester.tap(find.text('Pizza'));
-      expect(taps, ['pizza', null]);
-    });
-
-    testWidgets('el filtro deja solo los locales de la etiqueta', (
-      tester,
-    ) async {
-      final all = [
-        merchant('a', ['pizza']),
-        merchant('b', ['sushi']),
-      ];
-      String? tag;
-      await tester.pumpWidget(
-        StatefulBuilder(
-          builder: (context, setState) => host(
-            Column(
-              children: [
-                header(
-                  categories: categories,
-                  selected: tag,
-                  onTag: (value) => setState(() => tag = value),
-                ),
-                for (final m in marketFilterMerchantsByTag(all, tag))
-                  Text(m['name'].toString()),
-              ],
-            ),
-          ),
-        ),
-      );
-      expect(find.text('Local a'), findsOneWidget);
-      expect(find.text('Local b'), findsOneWidget);
-      await tester.tap(find.text('Sushi'));
-      await tester.pump();
-      expect(find.text('Local a'), findsNothing);
-      expect(find.text('Local b'), findsOneWidget);
-      await tester.tap(find.text('Sushi'));
-      await tester.pump();
-      expect(find.text('Local a'), findsOneWidget);
     });
   });
 }

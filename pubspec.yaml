@@ -57,6 +57,7 @@ flutter:
     - assets/branding/express_app_icon.png
     - assets/modo/
     - assets/categorias/
+    - assets/market/
     - assets/arranque/
     - assets/vehiculos/
     - assets/map_markers/

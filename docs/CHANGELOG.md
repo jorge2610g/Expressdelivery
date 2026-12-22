@@ -1,4 +1,8 @@
 # Registro de cambios de Express
+- (PR pendiente) **Locales, platos, fotos y anuncios de la maqueta en Prueba (Iquique)**, para ver las portadas llenas: 8 locales con etiqueta DEMO, 31 productos y 6 anuncios (migración `20261223040000`, aplicada). Nada es visible en Producción. Las fotos (Unsplash) van en `web/demo/maqueta/`.
+- (PR pendiente) **Portadas nuevas de Restaurante y Súper**: categorías con foto, anuncios de locales con fechas, mejores locales, descuentos, cupón, más pedidos o más vendidos y botón «+» para agregar sin salir. Una sección sin datos no aparece. Servidor `marketplace_service_cover_v1` y `admin_marketplace_upsert_banner_v3` (migración `20261223030000`, aplicada). Los precios de pedidos en pesos chilenos se ven «$ 4.900». Sin interruptor.
+- (PR pendiente) **Dirección de entrega bajo el título en Restaurante y Súper** y hoja «¿Dónde quieres recibir?», la misma en el pago. Sin interruptor.
+- (PR pendiente) **La billetera se ve como un cupón y solo vale con precio fijo**, en la app y en el servidor (migración `20261223020000`, se aplica con la web ya publicada). Sin interruptor nuevo.
 - (PR pendiente) **«Ver carrito» baja con la barra** en Restaurante y Súper cuando la barra inferior se oculta al deslizar.
 - (PR pendiente) **Maqueta: portadas nuevas de Restaurante y Súper**, con categorías, anuncios, mejores locales, descuentos, más pedidos o más vendidos y la lista de locales. Falta el visto bueno del propietario.
 - (PR pendiente) **Esqueletos de carga en toda la app** en vez del círculo que gira: cada pantalla que trae datos muestra la forma de su contenido (`ExpressSkeleton`). Los botones ocupados y las esperas del viaje no cambian. Sin interruptor.

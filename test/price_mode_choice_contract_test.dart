@@ -29,7 +29,7 @@ void main() {
   });
 
   test('la billetera cubre solo lo que falta después del cupón', () {
-    expect('fare: toPay'.allMatches(card).length, 2);
+    expect(card, contains('_walletFree.clamp(0, _fixedAfterCoupon(p))'));
     expect(card, isNot(contains('fare: p.fare,')));
   });
 

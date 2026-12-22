@@ -1347,6 +1347,10 @@ class _CustomerShellState extends State<_CustomerShell> {
     passengerLandingLongitude = picked.longitude;
     passengerLandingLabel = picked.label;
     passengerLandingIsManual = true;
+    // Otra ubicación: Restaurante y Súper vuelven a la dirección automática.
+    _marketCart
+      ..zoneId = null
+      ..addressId = null;
     setState(() {
       selectedHomeModule = null;
       passengerLandingFuture = _resolvePassengerLocation(

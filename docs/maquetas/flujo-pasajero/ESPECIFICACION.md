@@ -615,7 +615,7 @@ De arriba hacia abajo:
    A la derecha, el botón de carrito con su contador, siempre a la vista (igual que hoy en la app). Con productos en el carrito aparece además la barra flotante «Ver carrito · N · total» encima del menú inferior, que es nueva (capturas `16b-restaurante-carrito`, `16c-super-carrito`).
 2. Buscador «Buscar en …», gris y sin borde, con resultados de locales y productos.
 
-**PROPUESTA NUEVA (propietario, 2026-12-22: «como está ahora no me gusta»). Falta su visto bueno; no pasar a la app todavía.** Código: `generador/portada.py`. Fondo blanco. Capturas `16`, `16g`, `16h`, `16i` y `16k` (Restaurante) y `16a`, `16l` a `16n` (Súper).
+**APROBADA y pasada a la app (propietario, 2026-12-22).** Código: `generador/portada.py`. Fondo blanco. Capturas `16`, `16g`, `16h`, `16i` y `16k` (Restaurante) y `16a`, `16l` a `16n` (Súper).
 
 | | Restaurante | Súper |
 |---|---|---|
