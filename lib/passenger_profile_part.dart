@@ -9,6 +9,12 @@ class _PassengerProfileBody extends StatelessWidget {
   final ExpressService service;
   final String displayName;
   final String email;
+  /// Foto de perfil comprobada del pasajero.
+  final String? photoPath;
+
+  /// Cambiar la foto; null si la comprobación está apagada en su zona.
+  final VoidCallback? onChangePhoto;
+  final bool photoInReview;
   final String? avatarPath;
   final String? avatarUrl;
   final int completedTrips;
@@ -34,6 +40,9 @@ class _PassengerProfileBody extends StatelessWidget {
     required this.service,
     required this.displayName,
     required this.email,
+    required this.photoPath,
+    required this.onChangePhoto,
+    required this.photoInReview,
     required this.avatarPath,
     required this.avatarUrl,
     required this.completedTrips,
@@ -91,11 +100,24 @@ class _PassengerProfileBody extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           Center(
-            child: _ProfileHubPortrait(
-              driverPhotoPath: avatarPath,
-              fallbackUrl: avatarUrl,
+            child: PassengerPortrait(
+              path: photoPath,
+              onChange: onChangePhoto,
+              fallback: _ProfileHubPortrait(
+                driverPhotoPath: avatarPath,
+                fallbackUrl: avatarUrl,
+              ),
             ),
           ),
+          if (photoInReview)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                'Foto nueva en revisión',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 13, color: muted),
+              ),
+            ),
           const SizedBox(height: 10),
           Text(
             displayName,

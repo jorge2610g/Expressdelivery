@@ -14,7 +14,7 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 | 6 | 2026-12-22 | El cupón de primer viaje se pone solo, en el precio fijo | ✅ (4d) | ✅ | ✅ misma migración |
 | 7 | 2026-12-22 | La billetera respeta el cupón: si no queda nada por pagar, no se ofrece | ✅ (4d y 4e) | ✅ | Probado: no hizo falta cambiarlo |
 | 8 | 2026-12-22 | Fondo de «Tu próximo viaje es gratis» que se cambia desde el panel; ahora, navideño | ✅ (paso 1) | ✅ | ✅ `20261222230000` y panel |
-| 9 | 2026-12-22 | Selfie en el primer viaje: queda como foto de perfil, sin carnet; cada día se compara con ella | ✅ | ⬜ | ⬜ |
+| 9 | 2026-12-22 | Selfie en el primer viaje: queda como foto de perfil, sin carnet; cada día se compara con ella | ✅ (27g a 27s) | ✅ | ✅ `20261223000000` y panel |
 | 10 | 2026-12-22 | Rediseño de «Cupones y beneficios» | ✅ | ✅ | ✅ `20261222233000` |
 
 ## 1. Botones flotantes del mapa más grandes
@@ -116,7 +116,14 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
   - Cerrar el atajo de `passenger_set_profile_photo` (4.21, punto 10).
 - **Costo:** primera foto, 1 llamada a Luxand; selfie del día, 2. En los últimos 30 días hubo 180 «pasajero por día» con viaje, entre los dos entornos: unas 360 llamadas al mes si se activara para todos. El tope es 900, compartido con conductores.
 - **Probar antes de activar:** dibujos, foto de una pantalla, foto impresa y otra persona. Todavía no hay ningún rechazo registrado que demuestre que funciona.
-- ❓ **Decisión:** al cambiar la foto desde el Perfil, ¿se compara con la anterior? Antes se decidió no comparar. Ahora la foto es la llave de la selfie del día: sin comparar, quien tenga el teléfono de otra persona puede poner su propia cara y pasar todas las siguientes. Recomendación: comparar, y si no coincide, pasar a revisión.
+- **Decidido (propietario, 2026-12-22):** al cambiar la foto desde el Perfil se compara con la anterior. Si no se parece, queda en revisión (`27s-foto-en-revision`) y la aprueba o rechaza una persona en el panel, en Clientes. Mientras tanto sigue la de siempre.
+- **Cómo quedó hecho:**
+  - App: `lib/passenger_photo.dart` (recorrido completo y retrato del Perfil). Se quitó el recorrido con carnet de la app; en el servidor sigue para las versiones instaladas.
+  - Servidor: función `passenger-photo-check` y migración `20261223000000_foto_pasajero_primer_viaje`.
+  - Para saber si hay una cara se usa la comparación de Luxand (con la referencia o, la primera vez, con la misma foto) en vez del detector propio. Por eso la primera foto cuesta 2 llamadas y no 1.
+  - «Pedir mi viaje sin foto» vale 30 minutos y nunca después de un rechazo.
+  - El botón de cámara del Perfil solo sale donde la verificación está encendida (hoy, Producción de Iquique).
+- ⬜ **Falta probar con un teléfono:** persona real, dibujo, foto de una pantalla, foto impresa y otra persona.
 
 ## 10. Rediseño de «Cupones y beneficios»
 

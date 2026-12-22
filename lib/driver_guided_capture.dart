@@ -66,7 +66,8 @@ Future<double?> driverPhotoBrightness(Uint8List bytes) async {
 }
 
 /// Abre el flujo de captura guiada y devuelve la foto elegida (ya reducida) o
-/// null si el conductor salió sin tomarla.
+/// null si el conductor salió sin tomarla. [theme] cambia solo los colores
+/// (la foto del pasajero usa su paleta).
 Future<XFile?> showDriverGuidedCapture(
   BuildContext context, {
   required DriverCaptureKind kind,
@@ -75,18 +76,22 @@ Future<XFile?> showDriverGuidedCapture(
   required Future<XFile?> Function(ImageSource source) pickFallback,
   bool showPrep = true,
   bool allowGallery = false,
+  ThemeData? theme,
 }) {
   return Navigator.of(context).push<XFile>(
     MaterialPageRoute<XFile>(
       fullscreenDialog: true,
-      builder: (_) => DriverGuidedCapturePage(
-        kind: kind,
-        title: title,
-        subject: subject,
-        pickFallback: pickFallback,
-        showPrep: showPrep,
-        allowGallery: allowGallery,
-      ),
+      builder: (_) {
+        final page = DriverGuidedCapturePage(
+          kind: kind,
+          title: title,
+          subject: subject,
+          pickFallback: pickFallback,
+          showPrep: showPrep,
+          allowGallery: allowGallery,
+        );
+        return theme == null ? page : Theme(data: theme, child: page);
+      },
     ),
   );
 }

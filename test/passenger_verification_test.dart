@@ -64,7 +64,7 @@ void main() {
     final page = File('lib/passenger_verification_page.dart').readAsStringSync();
     expect(page, contains('const source = ImageSource.camera;'));
     expect(page, isNot(contains('ImageSource.gallery')));
-    final identity = File('lib/passenger_identity.dart').readAsStringSync();
+    final identity = File('lib/passenger_photo.dart').readAsStringSync();
     expect(identity, contains('allowGallery: false'));
   });
 
