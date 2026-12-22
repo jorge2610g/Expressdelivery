@@ -34,7 +34,8 @@ void main() {
   });
 
   test('el viaje se crea con el precio fijo solo si el pasajero lo eligió', () {
-    expect(home, contains("_fixedChosen && serviceType != 'delivery' ? 'fixed' : null"));
+    // También en envíos (orden del propietario, 2026-12-22).
+    expect(home, contains("pricingMode: _fixedChosen ? 'fixed' : null,"));
     expect(service, contains("if (pricingMode == 'fixed') 'pricing_mode': 'fixed'"));
     expect(service, contains("if (priceMode == 'fixed') 'p_price_mode': 'fixed'"));
   });

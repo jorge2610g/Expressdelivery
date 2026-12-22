@@ -6412,8 +6412,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           pickupAddress: resolvedPickupAddress,
           destinationAddress: resolvedDestinationAddress,
           proposedFare: fare,
-          pricingMode:
-              _fixedChosen && serviceType != 'delivery' ? 'fixed' : null,
+          pricingMode: _fixedChosen ? 'fixed' : null,
           paymentMethod: payment,
           useWallet: useWalletMixed &&
               _fixedChosen &&
