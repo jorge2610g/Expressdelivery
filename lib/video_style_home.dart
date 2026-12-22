@@ -9489,6 +9489,7 @@ class DriverMapHome extends StatefulWidget {
   final VoidCallback onSwitchMode;
   final VoidCallback onHistory;
   final VoidCallback onEarnings;
+  final VoidCallback? onWeekEarnings;
   final VoidCallback onProfile;
   final VoidCallback onSafety;
   final ValueChanged<int>? onRequestCountChanged;
@@ -9502,6 +9503,7 @@ class DriverMapHome extends StatefulWidget {
     required this.onSwitchMode,
     required this.onHistory,
     required this.onEarnings,
+    this.onWeekEarnings,
     required this.onProfile,
     required this.onSafety,
     this.onRequestCountChanged,
@@ -15528,7 +15530,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                       onMenu: _showDriverMenu,
                       earnings: _DriverDailyEarningsBadge(
                         service: widget.service,
-                        onDetails: widget.onEarnings,
+                        onDetails: widget.onWeekEarnings ?? widget.onEarnings,
                       ),
                       status: data == null
                           ? DriverFloatPill(

@@ -3,10 +3,10 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('wallet top-up dialog uses one short, customer-facing description', () {
-    final source = File('lib/express_account_pages.dart').readAsStringSync();
-    final start = source.indexOf('Future<void> _requestTopup()');
-    final end = source.indexOf('        actions: [', start + 1);
+  test('la hoja de recarga usa una sola descripción corta', () {
+    final source = File('lib/driver_wallet_part.dart').readAsStringSync();
+    final start = source.indexOf('class DriverTopupForm');
+    final end = source.length;
 
     expect(start, greaterThanOrEqualTo(0));
     expect(end, greaterThan(start));

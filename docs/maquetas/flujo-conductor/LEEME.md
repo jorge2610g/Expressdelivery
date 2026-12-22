@@ -12,9 +12,9 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 | 2 | Solicitudes: la lista, cada solicitud que llega, la oferta y la espera | `_showDriverRequests`, `_DriverRequestPopup`, `_DriverOfferWaitingOverlay` (`lib/video_style_home.dart`) | **En la app** desde el 2026-12-22 (`lib/driver_request_card.dart`) |
 | 3 | Servicio en curso: viaje, envío, restaurante y supermercado, con navegación | `_DriverActiveTripCard`, `_DriverOrderTripCard` (`lib/video_style_home.dart`), `lib/driver_navigation.dart` | **En la app** desde el 2026-12-22 (`lib/driver_service_card.dart`, `lib/driver_service_sheets.dart`) |
 | 4 | Fuera de la app: burbuja, oferta sobre otra app, pantalla de bloqueo y aviso | `android_overlay/kotlin/com/express/usuario1/`, `lib/driver_floating_offers.dart` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
-| 5 | Historial | `lib/express_account_pages.dart` (`_DriverHistoryPage`) | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
-| 6 | Ganancias | `_DriverEarnings` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
-| 7 | Billetera, recargas y retiros | `ExpressWalletPage`, `lib/driver_withdrawal_card.dart` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
+| 5 | Historial | `lib/express_account_pages.dart` (`_DriverHistoryPage`) | **En la app** desde el 2026-12-22 (`lib/driver_money_part.dart`, `lib/driver_page_kit.dart`) |
+| 6 | Ganancias | `DriverEarningsPage` | **En la app** desde el 2026-12-22 (`lib/driver_money_part.dart`) |
+| 7 | Billetera, recargas y retiros | `ExpressWalletPage`, `lib/driver_withdrawal_card.dart` | **En la app** desde el 2026-12-22 (`lib/driver_wallet_part.dart`, `lib/driver_wallet_gateway_dialog.dart`) |
 | 8 | Perfil: cuenta, dinero, soporte | `ExpressProfileHubPage` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
 | 9 | Trabajo: vehículo y documentos, servicios, nivel, campeonato y suscripción (se abren desde Perfil) | `lib/driver_setup.dart`, `lib/driver_work_permissions_page.dart`, `lib/driver_level_page.dart`, `lib/driver_championship_page.dart`, `lib/driver_subscription_page.dart` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
 | 10 | Menú: retos, referidos, tutoriales, Centro Express, permisos y ventana flotante | `lib/benefits_page.dart`, `lib/driver_tutorials_page.dart`, `lib/connected_center.dart`, `lib/avisos_page.dart`, `lib/driver_permissions_page.dart` | Diseñada en la maqueta principal; aprobada; falta pasarla a la app |
@@ -100,6 +100,7 @@ La barra inferior ya navega entre las cinco pantallas y se oculta al bajar, como
 
 **5. Historial**
 - Mismo patrón aprobado para el pasajero: un solo botón de filtro (servicio, estado y período), agrupado por fecha, 10 a la vez. En la app los siguientes cargan solos al bajar; «Ver 10 más» es para probarlo en la maqueta.
+- **Diferencias en la app:** el botón del filtro dice «Ver servicios» y el número aparece cuando ya se cargó todo. «Comisión Express» y «Te queda» en Ganancias solo salen si hay comisión (hoy es 0 %). La ganancia de un viaje con cupón es la tarifa completa: lo que paga el pasajero más lo que Express acredita en la billetera. En Retirar no se nombra «Efectivo».
 - **NUEVO:** entran restaurante y supermercado. Hoy `_DriverHistoryPage` los descarta (`marketplace_order_id != null`). Hoy carga hasta 250 de una vez.
 - El detalle conserva todo lo de hoy; el dinero va antes que el código y los datos del recorrido. También: cupón, cancelado con motivo, vacío, error y cargando.
 

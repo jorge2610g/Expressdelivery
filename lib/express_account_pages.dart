@@ -1,3 +1,5 @@
+import 'dart:math' show max, min;
+
 import 'design/express_skeleton.dart';
 import 'driver_work_permissions_page.dart';
 import 'friendly_app_error.dart';
@@ -24,22 +26,26 @@ import 'core/runtime_channel.dart';
 import 'driver_setup.dart';
 import 'driver_registration_status_watcher.dart';
 import 'driver_level_page.dart';
-import 'driver_priority_page.dart';
 import 'driver_championship_page.dart';
 import 'driver_championship_visibility.dart';
 import 'driver_subscription_page.dart';
 import 'driver_wallet_gateway_dialog.dart';
 import 'driver_withdrawal_card.dart';
 import 'driver_portrait.dart';
+import 'driver_notice_sheet.dart';
+import 'driver_page_kit.dart';
 import 'money_format.dart';
 import 'trip_receipt.dart';
 import 'map_provider.dart';
+import 'map_vehicle_marker.dart';
 import 'services/express_service.dart';
 import 'design/passenger_palette.dart';
 import 'benefits_page.dart';
 import 'social_links.dart';
 import 'express_delivery_v2_page.dart' show MarketOrderDetailPage, marketOrderStatusLabel;
 
+part 'driver_money_part.dart';
+part 'driver_wallet_part.dart';
 part 'passenger_history_part.dart';
 part 'passenger_profile_part.dart';
 
@@ -276,8 +282,8 @@ Map<String, dynamic> tripRouteForReplay(
   return replay;
 }
 
-/// Historial. El pasajero ve el historial único (viajes, envíos, restaurante y
-/// súper, de 10 en 10); el conductor conserva el de siempre.
+/// Historial único de pasajero y conductor: viajes, envíos, restaurante y súper,
+/// de 10 en 10.
 ///
 /// [activeServices] son las claves de servicio activas de la zona (`ride`,
 /// `delivery`, `restaurants`, `markets`). Lo que no está activo no se muestra ni
@@ -287,6 +293,9 @@ class ExpressHistoryPage extends StatelessWidget {
   final bool driver;
   final String initialFilter;
   final Set<String> activeServices;
+
+  /// Conductor: abre el historial ya filtrado.
+  final DriverHistoryFilter? driverFilter;
   final void Function(Map<String, dynamic> route, bool reverse)? onStartTripFromHistory;
 
   const ExpressHistoryPage({
@@ -295,673 +304,19 @@ class ExpressHistoryPage extends StatelessWidget {
     required this.driver,
     this.initialFilter = 'all',
     this.activeServices = const {'ride'},
+    this.driverFilter,
     this.onStartTripFromHistory,
   });
 
   @override
   Widget build(BuildContext context) => driver
-      ? _DriverHistoryPage(
-          service: service,
-          driver: driver,
-          initialFilter: initialFilter,
-          onStartTripFromHistory: onStartTripFromHistory,
-        )
+      ? _DriverHistoryPage(service: service, filter: driverFilter)
       : _PassengerHistoryView(
           service: service,
           initialFilter: initialFilter,
           activeServices: activeServices,
           onStartTripFromHistory: onStartTripFromHistory,
         );
-}
-
-/// Historial del conductor (sin cambios).
-class _DriverHistoryPage extends StatefulWidget {
-  final ExpressService service;
-  final bool driver;
-  final String initialFilter;
-  final void Function(Map<String, dynamic> route, bool reverse)? onStartTripFromHistory;
-
-  const _DriverHistoryPage({
-    required this.service,
-    required this.driver,
-    this.initialFilter = 'all',
-    this.onStartTripFromHistory,
-  });
-
-  @override
-  State<_DriverHistoryPage> createState() => _ExpressHistoryPageState();
-}
-
-class _ExpressHistoryPageState extends State<_DriverHistoryPage> {
-  int refresh = 0;
-
-  /// Envíos activos en la ciudad del conductor; sin activar no se nombran.
-  bool _parcels = false;
-  late String filter;
-  String period = 'today';
-  late Future<List<_HistoryEntry>> historyFuture;
-
-  @override
-  void initState() {
-    super.initState();
-    filter = !widget.driver && widget.initialFilter == 'scheduled'
-        ? 'scheduled'
-        : 'all';
-    historyFuture = _load();
-  }
-
-  ({DateTime from, DateTime to}) _periodRange() {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final from = switch (period) {
-      'week' => today.subtract(Duration(days: today.weekday - DateTime.monday)),
-      'month' => DateTime(now.year, now.month),
-      _ => today,
-    };
-    return (from: from, to: now.add(const Duration(seconds: 1)));
-  }
-
-  void _reload({String? nextPeriod}) {
-    setState(() {
-      if (nextPeriod != null) period = nextPeriod;
-      refresh++;
-      historyFuture = _load();
-    });
-  }
-
-  /// Cambia el filtro y recarga: la vista 'scheduled' no depende del periodo.
-  void _setFilter(String next) {
-    setState(() {
-      filter = next;
-      refresh++;
-      historyFuture = _load();
-    });
-  }
-
-  Future<List<_HistoryEntry>> _load() async {
-    var hideParcels = false;
-    final scheduledView = filter == 'scheduled';
-    final range = scheduledView ? null : _periodRange();
-    final trips = await widget.service.myTrips(
-      from: range?.from,
-      to: range?.to,
-      limit: 250,
-    );
-    final entries = <_HistoryEntry>[];
-    if (widget.driver) {
-      final active = await widget.service.driverActiveServices();
-      if (mounted && active != null && active.contains('parcel') != _parcels) {
-        setState(() => _parcels = active.contains('parcel'));
-      }
-      // Sin respuesta no se esconde ningún trabajo ya hecho.
-      hideParcels = active != null && !active.contains('parcel');
-    }
-
-    for (final trip in trips) {
-      final belongs = widget.driver
-          ? trip['driver_id']?.toString() == widget.service.userId
-          : trip['passenger_id']?.toString() == widget.service.userId;
-      if (!belongs) continue;
-      final status = trip['status']?.toString();
-      if (status != 'completed' && status != 'cancelled') continue;
-      final rawRoute = trip['ride_requests'];
-      final route = rawRoute is Map
-          ? Map<String, dynamic>.from(rawRoute)
-          : <String, dynamic>{};
-      if (hideParcels && route['service_mode'] == 'parcel') continue;
-      final date = DateTime.tryParse(
-            (trip['completed_at'] ?? trip['created_at'])?.toString() ?? '',
-          ) ??
-          DateTime.fromMillisecondsSinceEpoch(0);
-      entries.add(
-        _HistoryEntry(
-          trip: true,
-          data: Map<String, dynamic>.from(trip),
-          route: route,
-          sortDate: date,
-        ),
-      );
-    }
-
-    if (widget.driver) {
-      // Older parcels live in delivery_requests rather than the ride/trips flow.
-      // Never include restaurant deliveries in the primary driver's history.
-      List<Map<String, dynamic>> deliveries;
-      try {
-        deliveries = await widget.service.myDeliveries(
-          from: range?.from,
-          to: range?.to,
-          limit: 250,
-        );
-      } catch (_) {
-        // A legacy Envíos lookup must never hide the driver's Taxi trips.
-        deliveries = <Map<String, dynamic>>[];
-      }
-      if (hideParcels) deliveries = <Map<String, dynamic>>[];
-      for (final delivery in deliveries) {
-        if (delivery['channel']?.toString() != widget.service.runtimeChannel ||
-            delivery['courier_id']?.toString() != widget.service.userId ||
-            delivery['marketplace_order_id'] != null) continue;
-        final originalStatus = delivery['status']?.toString();
-        if (originalStatus != 'delivered' && originalStatus != 'cancelled') {
-          continue;
-        }
-        final normalized = Map<String, dynamic>.from(delivery);
-        if (originalStatus == 'delivered') normalized['status'] = 'completed';
-        final route = Map<String, dynamic>.from(delivery)
-          ..['service_mode'] = 'parcel'
-          ..['destination_address'] = delivery['dropoff_address']
-          ..['destination_latitude'] = delivery['dropoff_latitude']
-          ..['destination_longitude'] = delivery['dropoff_longitude'];
-        final date = DateTime.tryParse(
-              (delivery['completed_at'] ?? delivery['created_at'])?.toString() ?? '',
-            ) ?? DateTime.fromMillisecondsSinceEpoch(0);
-        entries.add(_HistoryEntry(
-          trip: false,
-          delivery: true,
-          data: normalized,
-          route: route,
-          sortDate: date,
-        ));
-      }
-    }
-
-    if (!widget.driver) {
-      final rides = await widget.service.myRideRequests(
-        from: range?.from,
-        to: range?.to,
-        limit: 250,
-      );
-      final linkedRideIds = trips
-          .map((row) => row['ride_request_id']?.toString())
-          .whereType<String>()
-          .toSet();
-      for (final ride in rides) {
-        final isScheduled = ride['scheduled_for'] != null;
-        if (ride['status']?.toString() != 'cancelled' && !isScheduled) continue;
-        if (linkedRideIds.contains(ride['id']?.toString())) continue;
-        final date = DateTime.tryParse(ride['created_at']?.toString() ?? '') ??
-            DateTime.fromMillisecondsSinceEpoch(0);
-        entries.add(
-          _HistoryEntry(
-            trip: false,
-            data: Map<String, dynamic>.from(ride),
-            route: Map<String, dynamic>.from(ride),
-            sortDate: date,
-          ),
-        );
-      }
-    }
-
-    entries.sort((a, b) => b.sortDate.compareTo(a.sortDate));
-    return entries;
-  }
-
-  bool _visible(_HistoryEntry entry) =>
-      historyFilterMatches(filter, entry.data, entry.route);
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: _hubBackground(context),
-      appBar: AppBar(
-        backgroundColor: _hubSurface(context),
-        foregroundColor: _hubText(context),
-        surfaceTintColor: _hubSurface(context),
-        title: Text(
-          widget.driver
-              ? (_parcels ? 'Historial de viajes y envíos' : 'Historial de viajes')
-              : 'Actividad',
-          style: const TextStyle(fontWeight: FontWeight.w900),
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Actualizar',
-            onPressed: _reload,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
-      ),
-      body: FutureBuilder<List<_HistoryEntry>>(
-        key: ValueKey(refresh),
-        future: historyFuture,
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting && !snapshot.hasData) {
-            return const ExpressSkeleton(ExpressSkeletonKind.list);
-          }
-          if (snapshot.hasError) {
-            return _HubError(
-              text: snapshot.error.toString(),
-              onRetry: _reload,
-            );
-          }
-          final all = snapshot.data ?? const <_HistoryEntry>[];
-          final rows = all.where(_visible).toList();
-          final completed = all.where((e) => e.data['status'] == 'completed').length;
-          final cancelled = all.where((e) => e.data['status'] == 'cancelled').length;
-
-          return RefreshIndicator(
-            onRefresh: () async => _reload(),
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(
-                  18, 14, 18, passengerBarInset(context)),
-              children: [
-                if (filter != 'scheduled') ...[
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _HistoryFilter(
-                          label: 'Hoy',
-                          selected: period == 'today',
-                          onTap: () => _reload(nextPeriod: 'today'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _HistoryFilter(
-                          label: 'Semana',
-                          selected: period == 'week',
-                          onTap: () => _reload(nextPeriod: 'week'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: _HistoryFilter(
-                          label: 'Mes',
-                          selected: period == 'month',
-                          onTap: () => _reload(nextPeriod: 'month'),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                ],
-                Row(
-                  children: [
-                    Expanded(
-                      child: _HistoryFilter(
-                        label: 'Todos (' + all.length.toString() + ')',
-                        selected: filter == 'all',
-                        onTap: () => _setFilter('all'),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: _HistoryFilter(
-                        label: 'Completados (' + completed.toString() + ')',
-                        selected: filter == 'completed',
-                        onTap: () => _setFilter('completed'),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: _HistoryFilter(
-                        label: 'Cancelados (' + cancelled.toString() + ')',
-                        selected: filter == 'cancelled',
-                        onTap: () => _setFilter('cancelled'),
-                      ),
-                    ),
-                    if (!widget.driver) ...[
-                      const SizedBox(width: 6),
-                      Expanded(
-                        child: _HistoryFilter(
-                          // El contador solo es fiable en la vista Programados,
-                          // que carga sin periodo; en otras vistas se oculta.
-                          label: filter == 'scheduled'
-                              ? 'Programados (' +
-                                  all
-                                      .where((e) => e.route['scheduled_for'] != null)
-                                      .length
-                                      .toString() +
-                                  ')'
-                              : 'Programados',
-                          selected: filter == 'scheduled',
-                          onTap: () => _setFilter('scheduled'),
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 16),
-                if (rows.isEmpty)
-                  _HubInfo(
-                    icon: filter == 'scheduled'
-                        ? Icons.event_outlined
-                        : Icons.history_rounded,
-                    title: filter == 'scheduled'
-                        ? 'No tienes viajes programados.'
-                        : (_parcels
-                            ? 'Todavía no hay viajes ni envíos aquí'
-                            : 'Todavía no hay viajes aquí'),
-                    text: filter == 'scheduled'
-                        ? 'Los viajes que programes aparecerán en esta lista.'
-                        : (_parcels
-                            ? 'Los viajes y envíos completados o cancelados aparecerán aquí.'
-                            : 'Los viajes completados o cancelados aparecerán aquí.'),
-                  )
-                else
-                  ...rows.map(
-                    (entry) => Padding(
-                      padding: const EdgeInsets.only(bottom: 12),
-                      child: _HistoryCard(
-                        entry: entry,
-                        driver: widget.driver,
-                        onTap: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (_) => ExpressTripDetailPage(
-                              service: widget.service,
-                              entry: entry,
-                              driver: widget.driver,
-                              onStartTripFromHistory: widget.onStartTripFromHistory,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _HistoryFilter extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _HistoryFilter({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 2),
-        decoration: BoxDecoration(
-          color: selected ? _hubSurface(context) : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-          border: Border(
-            bottom: BorderSide(
-              color: selected ? _hubBlue : Colors.transparent,
-              width: 3,
-            ),
-          ),
-        ),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Text(
-            label,
-            maxLines: 1,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: selected ? _hubText(context) : _hubMutedText(context),
-              fontWeight: FontWeight.w800,
-              fontSize: 11,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _HistoryCard extends StatefulWidget {
-  final _HistoryEntry entry;
-  final bool driver;
-  final VoidCallback onTap;
-
-  const _HistoryCard({
-    required this.entry,
-    required this.driver,
-    required this.onTap,
-  });
-
-  @override
-  State<_HistoryCard> createState() => _HistoryCardState();
-}
-
-class _HistoryCardState extends State<_HistoryCard> {
-  @override
-  void initState() {
-    super.initState();
-    _resolveAddresses();
-  }
-
-  Future<void> _resolveAddresses() async {
-    final changed = await _hubResolveRouteAddresses(widget.entry.route);
-    if (changed && mounted) setState(() {});
-  }
-
-  @override
-  void didUpdateWidget(covariant _HistoryCard oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.entry.route, widget.entry.route)) {
-      _resolveAddresses();
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final entry = widget.entry;
-    final driver = widget.driver;
-    final onTap = widget.onTap;
-    final status = entry.data['status'];
-    final route = entry.route;
-    final isParcel = entry.delivery || route['service_mode'] == 'parcel';
-    final fare = entry.trip
-        ? entry.data['final_fare'] ?? route['proposed_fare']
-        : entry.delivery
-            ? route['customer_charge_amount'] ?? route['proposed_fare']
-            : route['proposed_fare'];
-    final distance = _hubDouble(route['route_distance_km']);
-    final duration = route['route_duration_minutes'];
-    final payment = route['payment_method'];
-    final currency = expressCurrencyCode(route['currency']);
-    final statusColor = _hubStatusColor(status);
-
-    return Material(
-      color: _hubSurface(context),
-      borderRadius: BorderRadius.circular(24),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(24),
-        child: Container(
-          padding: const EdgeInsets.all(17),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(24),
-            border: Border.all(color: _hubBorder(context)),
-          ),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  CircleAvatar(
-                    radius: 24,
-                    backgroundColor: _hubSoftSurface(context),
-                    child: Icon(
-                      driver ? Icons.person_rounded : Icons.local_taxi_rounded,
-                      color: _hubText(context),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isParcel ? 'Envío' : (driver ? 'Viaje con pasajero' : _hubServiceLabel(route['category'])),
-                          style: TextStyle(
-                            color: _hubText(context),
-                            fontSize: 17,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          _hubDate(entry.data['completed_at'] ?? entry.data['created_at']),
-                          style: TextStyle(
-                            color: _hubMutedText(context),
-                            fontSize: 12,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: statusColor.withValues(alpha: .10),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text(
-                      _hubStatusLabel(status),
-                      style: TextStyle(
-                        color: statusColor,
-                        fontWeight: FontWeight.w900,
-                        fontSize: 11,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 7),
-                  Icon(
-                    Icons.chevron_right_rounded,
-                    color: _hubMutedText(context),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 15),
-              _RouteLine(
-                icon: Icons.my_location_rounded,
-                color: const Color(0xFF22A559),
-                text: _hubRouteAddress(
-                  route,
-                  addressKey: 'pickup_address',
-                  fallback: 'Resolviendo ubicación…',
-                ),
-              ),
-              const SizedBox(height: 9),
-              _RouteLine(
-                icon: Icons.location_on_rounded,
-                color: const Color(0xFFEF4444),
-                text: _hubRouteAddress(
-                  route,
-                  addressKey: 'destination_address',
-                  fallback: 'Resolviendo ubicación…',
-                ),
-              ),
-              if ((entry.trip || entry.delivery) && entry.data['status'] == 'completed') ...[
-                const Divider(height: 24),
-                Row(
-                  children: [
-                    Expanded(
-                      child: _MiniHistoryMetric(
-                        icon: Icons.payments_outlined,
-                        text: _hubMoney(fare, currency: currency),
-                      ),
-                    ),
-                    if (distance != null)
-                      Expanded(
-                        child: _MiniHistoryMetric(
-                          icon: Icons.straighten_rounded,
-                          text: distance.toStringAsFixed(1) + ' km',
-                        ),
-                      ),
-                    if (duration != null)
-                      Expanded(
-                        child: _MiniHistoryMetric(
-                          icon: Icons.timer_outlined,
-                          text: duration.toString() + ' min',
-                        ),
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    _hubPaymentLabel(payment),
-                    style: TextStyle(
-                      color: _hubMutedText(context),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MiniHistoryMetric extends StatelessWidget {
-  final IconData icon;
-  final String text;
-
-  const _MiniHistoryMetric({required this.icon, required this.text});
-
-  @override
-  Widget build(BuildContext context) => Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 17, color: _hubMutedText(context)),
-          const SizedBox(width: 5),
-          Flexible(
-            child: Text(
-              text,
-              style: TextStyle(
-                color: _hubText(context),
-                fontWeight: FontWeight.w800,
-                fontSize: 12,
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
-      );
-}
-
-class _RouteLine extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String text;
-
-  const _RouteLine({
-    required this.icon,
-    required this.color,
-    required this.text,
-  });
-
-  @override
-  Widget build(BuildContext context) => Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: color, size: 20),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: TextStyle(
-                color: _hubText(context),
-                height: 1.35,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      );
 }
 
 class ExpressTripDetailPage extends StatefulWidget {
@@ -1581,6 +936,9 @@ class _WalletBundle {
   final Map<String, dynamic> cancellationDebts;
   final Map<String, dynamic> adminAdjustmentDebts;
 
+  /// Retiros del conductor; `enabled: false` si están apagados.
+  final Map<String, dynamic> withdrawal;
+
   const _WalletBundle({
     required this.wallet,
     required this.movements,
@@ -1591,6 +949,7 @@ class _WalletBundle {
     required this.subscriptionState,
     required this.cancellationDebts,
     required this.adminAdjustmentDebts,
+    this.withdrawal = const {'enabled': false},
   });
 }
 
@@ -1612,6 +971,8 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
   int refresh = 0;
   int? payingPlanId;
   Future<Map<String, dynamic>?>? pendingGateway;
+  Future<_WalletBundle>? _bundle;
+  int? _bundleRefresh;
 
   @override
   void initState() {
@@ -1643,7 +1004,12 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
     final stateFuture = widget.driver
         ? widget.service.driverSubscriptionState()
         : Future.value(<String, dynamic>{});
+    const off = <String, dynamic>{'enabled': false};
+    final withdrawalFuture = widget.driver
+        ? widget.service.driverWithdrawalStatus().catchError((_) => off)
+        : Future.value(off);
     return _WalletBundle(
+      withdrawal: await withdrawalFuture,
       wallet: await walletFuture,
       movements: await movementFuture,
       payments: await paymentFuture,
@@ -1654,6 +1020,40 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
       cancellationDebts: await debtsFuture,
       adminAdjustmentDebts: await adminDebtsFuture,
     );
+  }
+
+  /// El conductor paga en la misma hoja que el resto de su app.
+  Future<void> _openGateway(Map<String, dynamic> checkout) {
+    Widget pay(bool sheet) => DriverWalletGatewayDialog(
+          service: widget.service,
+          checkout: checkout,
+          sheet: sheet,
+          onApproved: () async {
+            if (mounted) setState(() => refresh++);
+          },
+        );
+    return widget.driver
+        ? showDriverSheet<void>(context,
+            dismissible: false, builder: (_) => [pay(true)])
+        : showDialog<void>(
+            context: context,
+            barrierDismissible: false,
+            builder: (_) => pay(false),
+          );
+  }
+
+  Future<void> _reviewPending(Map<String, dynamic> pending) async {
+    await _openGateway(pending);
+    if (!mounted) return;
+    setState(() {
+      refresh++;
+      _refreshPending();
+    });
+  }
+
+  Future<void> _withdraw(Map<String, dynamic> status) async {
+    final done = await openDriverWithdrawal(context, widget.service, status);
+    if (done && mounted) setState(() => refresh++);
   }
 
   Future<void> _payCancellationDebt() async {
@@ -1668,17 +1068,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
       final checkout =
           pending ?? await widget.service.createCancellationDebtGateway();
       if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => DriverWalletGatewayDialog(
-          service: widget.service,
-          checkout: checkout,
-          onApproved: () async {
-            if (mounted) setState(() => refresh++);
-          },
-        ),
-      );
+      await _openGateway(checkout);
       if (mounted) {
         setState(() {
           refresh++;
@@ -1716,17 +1106,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
       final checkout = pending ??
           await widget.service.createDriverWalletGateway(amount);
       if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => DriverWalletGatewayDialog(
-          service: widget.service,
-          checkout: checkout,
-          onApproved: () async {
-            if (mounted) setState(() => refresh++);
-          },
-        ),
-      );
+      await _openGateway(checkout);
       if (mounted) {
         setState(() {
           refresh++;
@@ -1757,51 +1137,11 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
     }
   }
 
-  Future<void> _requestTopup() async {
-    final controller = TextEditingController();
-    final amount = await showDialog<num>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Recargar billetera'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Ingresa el monto que deseas agregar a tu billetera.',
-            ),
-            const SizedBox(height: 14),
-            TextField(
-              controller: controller,
-              autofocus: true,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Monto',
-                hintText: '100.00',
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () {
-              final value = num.tryParse(
-                controller.text.trim().replaceAll(',', '.'),
-              );
-              if (value != null && value >= 1 && value <= 5000) {
-                Navigator.pop(dialogContext, value);
-              }
-            },
-            child: const Text('Continuar al pago'),
-          ),
-        ],
-      ),
+  Future<void> _requestTopup(String currency) async {
+    final amount = await showDriverSheet<num>(
+      context,
+      builder: (_) => [DriverTopupForm(currency: currency)],
     );
-    controller.dispose();
     if (amount == null || !mounted) return;
 
     try {
@@ -1811,17 +1151,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
       }
       final checkout = await widget.service.createDriverWalletGateway(amount);
       if (!mounted) return;
-      await showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => DriverWalletGatewayDialog(
-          service: widget.service,
-          checkout: checkout,
-          onApproved: () async {
-            if (mounted) setState(() => refresh++);
-          },
-        ),
-      );
+      await _openGateway(checkout);
       if (mounted) setState(() {
         refresh++;
         _refreshPending();
@@ -1835,135 +1165,69 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
   }
 
 
-  Widget _subscriptionWalletCard(_WalletBundle data) {
-    final catalog = data.subscriptionCatalog;
-    final state = data.subscriptionState;
-    final featureEnabled =
-        catalog['enabled'] == true || state['feature_enabled'] == true;
-    final zoneRaw = catalog['zone'];
-    final zone = zoneRaw is Map
-        ? Map<String, dynamic>.from(zoneRaw)
-        : <String, dynamic>{};
-    final zoneName = zone['name']?.toString() ??
-        state['zone_name']?.toString() ??
-        'tu zona';
-    final providerKey =
-        catalog['payment_provider_key']?.toString() ?? '';
-    final providerLabel =
-        catalog['payment_provider_label']?.toString() ??
-        (providerKey == 'mercado_pago'
-            ? 'Mercado Pago'
-            : providerKey == 'veripagos_qr'
-                ? 'QR Bolivia · VeriPagos'
-                : 'el método configurado');
-    final planPayment =
-        (zone['currency_code']?.toString().toUpperCase() ?? '') == 'BOB';
-    final purchaseLabel = planPayment ? 'plan' : 'suscripción';
-    final purchaseTitle = planPayment ? 'Plan' : 'Suscripción';
-    final active = state['usable'] == true;
-    final currentPlan = state['plan_name']?.toString();
-    final expiresAt = state['expires_at'];
+  @override
+  Widget build(BuildContext context) => widget.driver
+      ? _buildDriver(context)
+      : _PassengerSkin(child: Builder(builder: _buildPage));
 
-    return Container(
-      margin: const EdgeInsets.only(top: 18),
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _hubSurface(context),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _hubBorder(context)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(Icons.workspace_premium_rounded, color: _hubBlue),
-              const SizedBox(width: 9),
-              Expanded(
-                child: Text(
-                  purchaseTitle + ' · ' + zoneName,
-                  style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
-                  ),
-                ),
-              ),
-              if (active)
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE8F8EF),
-                    borderRadius: BorderRadius.circular(30),
-                  ),
-                  child: Text(
-                    planPayment ? 'ACTIVO' : 'ACTIVA',
-                    style: TextStyle(
-                      color: Color(0xFF14804A),
-                      fontSize: 10,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          if (!featureEnabled)
-            Text(
-              ExpressRuntimeChannel.technicalOr(
-                production:
-                    planPayment ? 'Los planes no están disponibles por ahora.' : 'Las suscripciones no están disponibles por ahora.',
-                preview:
-                    planPayment ? 'Los planes están desactivados en $zoneName.' : 'Las suscripciones están desactivadas en $zoneName.',
-              ),
-              style: TextStyle(color: _hubMutedText(context)),
-            )
-          else ...[
-            if (active)
-              Container(
-                width: double.infinity,
-                margin: const EdgeInsets.only(bottom: 12),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: _hubSoftSurface(context),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Text(
-                  (currentPlan ?? 'Plan activo') +
-                      ' · vence ' +
-                      _hubDate(expiresAt),
-                  style: const TextStyle(fontWeight: FontWeight.w800),
-                ),
-              ),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: _hubSoftSurface(context),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Text(
-                ExpressRuntimeChannel.technicalOr(
-                  production:
-                      'Para comprar un $purchaseLabel usa Mi perfil → $purchaseTitle.',
-                  preview:
-                      '${planPayment ? 'Los planes' : 'Las suscripciones'} de $zoneName se pagan con $providerLabel. Puedes usar el saldo interno de tu billetera para pagar el $purchaseLabel. Ve a Mi perfil → $purchaseTitle.',
-                ),
-                style: TextStyle(
-                  color: _hubMutedText(context),
-                  fontWeight: FontWeight.w700,
-                  height: 1.35,
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
+  /// Una sola consulta por actualización, no una por cada redibujo.
+  Future<_WalletBundle> _currentBundle() {
+    if (_bundle == null || _bundleRefresh != refresh) {
+      _bundleRefresh = refresh;
+      _bundle = _load();
+    }
+    return _bundle!;
   }
 
-  @override
-  Widget build(BuildContext context) => _hubSkinned(widget.driver, _buildPage);
+  /// Conserva lo ya cargado mientras llega lo nuevo.
+  Widget _buildDriver(BuildContext context) => FutureBuilder<_WalletBundle>(
+        future: _currentBundle(),
+        builder: (context, snapshot) {
+          final data = snapshot.data;
+          final failed = snapshot.hasError &&
+              snapshot.connectionState == ConnectionState.done;
+          if (data == null || failed) {
+            return DriverPage(
+              title: 'Billetera',
+              body: failed
+                  ? null
+                  : const ExpressSkeleton(ExpressSkeletonKind.wallet),
+              children: [
+                if (failed)
+                  DriverBanner(
+                    tone: DriverTone.bad,
+                    icon: Icons.cloud_off_rounded,
+                    title: 'No se pudo cargar tu billetera',
+                    text: 'Revisa tu conexión e inténtalo de nuevo.',
+                    action: 'Reintentar',
+                    onAction: () => setState(() => refresh++),
+                  ),
+              ],
+            );
+          }
+          final production = widget.service.runtimeChannel == 'production';
+          return FutureBuilder<Map<String, dynamic>?>(
+            future: pendingGateway,
+            builder: (context, pending) => _DriverWalletView(
+              data: data,
+              pending: production ? pending.data : null,
+              production: production,
+              onRefresh: () async => setState(() {
+                refresh++;
+                _refreshPending();
+              }),
+              onTopup: () => _requestTopup(
+                  expressCurrencyCode(data.wallet['currency'])),
+              onPending: _reviewPending,
+              onPayDebt: production
+                  ? _payCancellationDebt
+                  : _simulatePreviewCancellationDebtPayment,
+              onPayAdjustment: _payAdminAdjustmentDebt,
+              onWithdraw: () => _withdraw(data.withdrawal),
+            ),
+          );
+        },
+      );
 
   Widget _buildPage(BuildContext context) {
     final pax = !widget.driver;
@@ -2004,18 +1268,8 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
           final zoneName = zone['name']?.toString() ?? 'tu zona';
           final walletCurrencyMismatch =
               widget.driver && zoneCurrency != currency;
-          num earnings = 0;
-          num commissions = 0;
-          for (final row in data.movements) {
-            final amount = _hubDouble(row['amount']) ?? 0;
-            if (row['type'] == 'earning') earnings += amount;
-            if (row['type'] == 'commission') commissions += amount.abs();
-          }
           final walletEnabled = data.settings['allow_wallet'] == true;
           final cardEnabled = data.settings['allow_card'] == true;
-          final pendingTopups = data.topups
-              .where((row) => row['status']?.toString() == 'pending')
-              .toList();
 
           return RefreshIndicator(
             onRefresh: () async => setState(() => refresh++),
@@ -2070,34 +1324,6 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                               : const Color(0xFFDCEAFF),
                         ),
                       ),
-                      if (widget.driver) ...[
-                        const SizedBox(height: 12),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'La comisión se calcula según la zona y el servicio. Revisa el detalle de cada viaje en Movimientos.',
-                                style: const TextStyle(
-                                  color: Color(0xFFDCEAFF),
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            FilledButton.icon(
-                              onPressed:
-                                  walletCurrencyMismatch ? null : _requestTopup,
-                              icon: const Icon(Icons.add_rounded, size: 18),
-                              label: const Text('Recargar'),
-                              style: FilledButton.styleFrom(
-                                backgroundColor: Colors.white,
-                                foregroundColor: _hubBlue,
-                                visualDensity: VisualDensity.compact,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -2155,17 +1381,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                         padding: const EdgeInsets.only(bottom: 14),
                         child: OutlinedButton.icon(
                           onPressed: () async {
-                            await showDialog<void>(
-                              context: context,
-                              barrierDismissible: false,
-                              builder: (_) => DriverWalletGatewayDialog(
-                                service: widget.service,
-                                checkout: pending,
-                                onApproved: () async {
-                                  if (mounted) setState(() => refresh++);
-                                },
-                              ),
-                            );
+                            await _openGateway(pending);
                             if (mounted) setState(() {
                               refresh++;
                               _refreshPending();
@@ -2252,7 +1468,7 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'Tienes ${_hubFmt(context, num.tryParse(data.adminAdjustmentDebts['total']?.toString() ?? '') ?? 0, zoneCurrency)} por regularizar. ${widget.driver ? 'No podrás conectarte ni aceptar trabajos' : 'No podrás solicitar viajes'} hasta completar el pago.',
+                            'Tienes ${_hubFmt(context, num.tryParse(data.adminAdjustmentDebts['total']?.toString() ?? '') ?? 0, zoneCurrency)} por regularizar. No podrás solicitar viajes hasta completar el pago.',
                           ),
                           for (final debt
                               in (data.adminAdjustmentDebts['debts'] is List
@@ -2293,86 +1509,19 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
                   ),
                   const SizedBox(height: 14),
                 ],
-                if (widget.driver && pendingTopups.isNotEmpty) ...[
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: _hubDarkMode(context)
-                          ? const Color(0xFF2A2418)
-                          : const Color(0xFFFFF8E8),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(
-                        color: _hubDarkMode(context)
-                            ? const Color(0xFF6B5420)
-                            : const Color(0xFFFEDC89),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.schedule_rounded,
-                          color: Color(0xFFB54708),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            'Recarga pendiente: ' +
-                                _hubMoney(
-                                  pendingTopups.first['amount'],
-                                  currency: pendingTopups.first['currency'] ?? currency,
-                                ) +
-                                '. Te avisaremos cuando sea aprobada.',
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 14),
-                ],
-                if (widget.driver)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _WalletMetric(
-                          label: 'Ingresos',
-                          value: _hubMoney(earnings, currency: currency),
-                          icon: Icons.south_west_rounded,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: _WalletMetric(
-                          label: 'Comisiones',
-                          value: _hubMoney(commissions, currency: currency),
-                          icon: Icons.percent_rounded,
-                        ),
-                      ),
-                    ],
-                  ),
-                if (!widget.driver) ...[
-                  _PaymentMethodSummary(
-                    cash: data.settings['allow_cash'] != false,
-                    card: cardEnabled,
-                    wallet: walletEnabled,
-                    onOpen: () => Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (_) => ExpressPaymentMethodsPage(
-                          service: widget.service,
-                        ),
+                _PaymentMethodSummary(
+                  cash: data.settings['allow_cash'] != false,
+                  card: cardEnabled,
+                  wallet: walletEnabled,
+                  onOpen: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => ExpressPaymentMethodsPage(
+                        service: widget.service,
                       ),
                     ),
                   ),
-                ],
-                if (widget.driver)
-                  DriverWithdrawalCard(
-                    service: widget.service,
-                    onChanged: () => setState(() => refresh++),
-                  ),
-                if (widget.driver) _subscriptionWalletCard(data),
+                ),
                 const SizedBox(height: 22),
                 const Text(
                   'Movimientos',
@@ -2394,48 +1543,6 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
       ),
     );
   }
-}
-
-class _WalletMetric extends StatelessWidget {
-  final String label;
-  final String value;
-  final IconData icon;
-
-  const _WalletMetric({
-    required this.label,
-    required this.value,
-    required this.icon,
-  });
-
-  @override
-  Widget build(BuildContext context) => _HubCard(
-        child: Row(
-          children: [
-            CircleAvatar(
-              backgroundColor: _hubDarkMode(context)
-                  ? const Color(0xFF17315E)
-                  : const Color(0xFFEAF2FF),
-              child: Icon(icon, color: _hubBlue),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: TextStyle(
-                      color: _hubMutedText(context),
-                      fontSize: 11,
-                    ),
-                  ),
-                  Text(value, style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
-                ],
-              ),
-            ),
-          ],
-        ),
-      );
 }
 
 class _WalletMovement extends StatelessWidget {
