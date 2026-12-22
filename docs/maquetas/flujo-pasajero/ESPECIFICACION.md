@@ -209,7 +209,7 @@ En la app hoy: el buscador de `location_picker.dart` y `_HomeDestinationSearch`.
   - si se vino desde un viaje en curso, vuelve a ese viaje;
   - si se vino desde 5 y se cambia el origen, vuelve a 5; si se cambia el destino, va a 4, porque cambia el precio.
 
-### 4.4 Tu ruta y pedir (capturas `04-…` a `04i-…`)
+### 4.4 Tu ruta y pedir (capturas `04-…` a `04j-…`)
 
 En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottomPanel`. Precio y oferta: alrededor de las líneas 20094 a 20510. Cupón: `_couponBanner` y `_CouponSheet`. Pago: `_choosePayment`. Demanda: `_DemandMeter`, `_DemandBar` y `_DemandLevelInfo`.
 
@@ -221,12 +221,12 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
   - origen (12 px, gris) y destino (15 px, peso 700), cada uno en una línea con «…»;
   - lupa a la derecha;
   - al tocar, abre 3 con el foco en el origen.
-- Sobre la tarjeta, dos píldoras de 33 px:
-  1. Gris `#F1F3F6`: ícono `route` y «3.4 km · 9 min · Llegada 6:07 pm» (11,5 px, peso 700; datos reales). **La hora de llegada solo va aquí**, en ningún otro lugar.
+- Sobre la tarjeta, dos botones flotantes de **52 px de alto** y radio 26, blancos con sombra, uno a cada lado (agrandados por el propietario el 2026-12-22):
+  1. Ruta: ícono `route` azul de 24 px y dos líneas: «9 min · 3.4 km» (16 px, peso 900) y «Llegada 6:07 pm» (13 px, peso 700, `#4B5563`); datos reales. **La hora de llegada solo va aquí**, en ningún otro lugar.
   2. **Medidor de demanda**, blanco con sombra:
-     - a la izquierda, el ícono del vehículo del servicio elegido (`two_wheeler`, `directions_car` o `local_taxi`);
-     - en el centro, una barra de 48 px con relleno y un botón redondo de 20 px con «$⚡», del color del nivel;
-     - a la derecha, el ícono `emoji_people`.
+     - a la izquierda, a 26 px, el ícono del vehículo del servicio elegido (`two_wheeler`, `directions_car` o `local_taxi`);
+     - en el centro, una barra de 66 × 8 px con relleno y un botón redondo de 30 px con «$⚡», del color del nivel;
+     - a la derecha, el ícono `emoji_people` de 26 px.
      - Al tocar, abre la hoja de demanda (4.4.6).
      - Solo se muestra con `dynamic_pricing_enabled`, igual que hoy.
 
@@ -261,7 +261,9 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
    - Tocar una fila la elige.
 5. **Con la tarjeta abierta**, debajo de las filas:
    - **Barra de cupones**, de 37 px de alto y radio 12, con el ícono `local_offer`:
-     - sin cupón: «Disfruta los cupones disponibles», en azul sobre `#E6EEFC`;
+     - **el precio ofertado nunca lleva cupón.** Si el servicio solo tiene precio ofertado, la barra no se muestra (captura `04j-solo-ofertado`);
+     - sin cupón y precio fijo elegido: «Disfruta los cupones disponibles», en azul sobre `#E6EEFC`;
+     - sin cupón y oferta elegida: «Cupones solo con precio fijo», con los mismos colores;
      - con cupón y precio fijo elegido: «Cupón aplicado · −$ 1.000» en verde sobre `#ECFDF3` y, al lado, **«Cambiar»** en azul;
      - con cupón y oferta elegida: «Tu cupón se aplica al precio fijo».
      - Al tocar, abre la hoja de cupones (4.4.3).

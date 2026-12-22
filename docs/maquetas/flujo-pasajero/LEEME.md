@@ -11,6 +11,7 @@ Copia en el repositorio de la maqueta interactiva «Express · Editar origen y d
 | Ruta | Qué es |
 |---|---|
 | `ESPECIFICACION.md` | Qué y cómo pasar de la maqueta al código, sin inventar nada. |
+| `CAMBIOS_PENDIENTES.md` | Lo que el propietario fue dictando después de publicar: qué falta en la maqueta, en la app y en el servidor. |
 | `capturas/` | Una imagen por pantalla y estado de la maqueta (mismo número que en la especificación). |
 | `proyecto/Prototipo.dc.html` | Prototipo interactivo (modelo E): inicio, buscar destino, «Fija tu destino», tu ruta y pedir (con carrusel de servicios, precio ofertado y precio fijo, cupón, demanda), buscando conductor, ofertas, conductor en camino, llegó, en viaje, QR de pago, viaje programado y calificación. Arriba tiene los pasos para saltar a cada pantalla. |
 | `proyecto/Main.dc.html`, `proyecto/Inicio-A…E.dc.html` | Primeras pantallas y los cinco modelos de inicio que se compararon. |

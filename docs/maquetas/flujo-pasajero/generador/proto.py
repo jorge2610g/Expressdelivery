@@ -77,7 +77,7 @@ def placeholder(title, text):
 <p style="margin:0;font-size:26px;font-weight:800">{title}</p>
 <div style="border:1px dashed #9CA3AF;border-radius:16px;padding:18px;font-size:14px;line-height:1.5;color:#374151">{text}</div></div>'''
 
-STEPS=[*arranque.STEPS,('home','1. Inicio'),('homeone','1b. Inicio con un solo servicio activo'),('map','2. Fija tu destino en el mapa'),('plan','3. Escribir la dirección (hoja que sube)'),('route','4. Tu ruta y pedir'),('routemulti','4b. Tu ruta con varios servicios'),('pickup','5. Punto de partida (hasta 200 m)'),('searching','6. Buscando conductor'),('offers','7. Ofertas de conductores'),('assigned','8. Conductor en camino'),('arrived','9. Tu conductor llegó (PIN)'),('ontrip','10. En viaje'),('done','11. Llegaste: total y calificar'),('schedule','Programar («Ahora»)'),('scheduled','Viaje programado (después de confirmar)'),('e_map','Envío 1. Dónde se entrega'),('e_route','Envío 2. Vehículo y precio'),('e_parcel','Envío 3. Datos del paquete'),('e_pickup','Envío 4. Punto de recogida'),('e_searching','Envío 5. Buscando repartidor'),('e_offers','Envío 6. Ofertas de repartidores'),('e_assigned','Envío 7. Repartidor camino a recoger'),('e_arrived','Envío 8. Repartidor en la recogida'),('e_ontrip','Envío 9. Paquete en camino'),('e_done','Envío 10. Entregado y calificar'),*pedidos.STEPS,('wallet','Billetera'),('history','Historial'),('profile','Perfil'),*pagos.STEPS,*perfil.STEPS,*cuenta.STEPS,*registro.STEPS,*vehdoc.STEPS,*lugares.STEPS,*soporte.STEPS]
+STEPS=[*arranque.STEPS,('home','1. Inicio'),('homeone','1b. Inicio con un solo servicio activo'),('map','2. Fija tu destino en el mapa'),('plan','3. Escribir la dirección (hoja que sube)'),('route','4. Tu ruta y pedir'),('routemulti','4b. Tu ruta con varios servicios'),('routeoffer','4c. Tu ruta solo con precio ofertado (sin cupones)'),('pickup','5. Punto de partida (hasta 200 m)'),('searching','6. Buscando conductor'),('offers','7. Ofertas de conductores'),('assigned','8. Conductor en camino'),('arrived','9. Tu conductor llegó (PIN)'),('ontrip','10. En viaje'),('done','11. Llegaste: total y calificar'),('schedule','Programar («Ahora»)'),('scheduled','Viaje programado (después de confirmar)'),('e_map','Envío 1. Dónde se entrega'),('e_route','Envío 2. Vehículo y precio'),('e_parcel','Envío 3. Datos del paquete'),('e_pickup','Envío 4. Punto de recogida'),('e_searching','Envío 5. Buscando repartidor'),('e_offers','Envío 6. Ofertas de repartidores'),('e_assigned','Envío 7. Repartidor camino a recoger'),('e_arrived','Envío 8. Repartidor en la recogida'),('e_ontrip','Envío 9. Paquete en camino'),('e_done','Envío 10. Entregado y calificar'),*pedidos.STEPS,('wallet','Billetera'),('history','Historial'),('profile','Perfil'),*pagos.STEPS,*perfil.STEPS,*cuenta.STEPS,*registro.STEPS,*vehdoc.STEPS,*lugares.STEPS,*soporte.STEPS]
 steps_html=''.join(f'<button type="button" onClick="{{{{jump_{k}}}}}" style="{{{{stepStyle_{k}}}}}">{l}</button>' for k,l in STEPS)
 
 html=f'''<!doctype html>
@@ -205,15 +205,15 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 <button type="button" onClick="{{{{editTrip}}}}" aria-label="Editar origen y destino" style="position:absolute;left:76px;right:16px;top:20px;min-height:52px;border:none;border-radius:16px;background:#FFFFFF;box-shadow:0 4px 14px rgba(17,24,39,0.14);padding:6px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;text-align:left;z-index:3"><span style="flex:1;display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-size:12px;color:#4B5563;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{{{origin}}}}</span><span style="font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{{{dest}}}}</span></span>{ic("search",18,"#4B5563")}</button>
 <div style="position:absolute;left:0;right:0;bottom:0;font-family:Roboto, sans-serif;color:#111827;z-index:3">
 <div style="display:flex;gap:8px;padding:0 12px 8px">
-<span style="height:33px;border-radius:17px;background:#F1F3F6;display:flex;align-items:center;gap:6px;padding:0 11px;font-size:11.5px;font-weight:700;white-space:nowrap;flex:none"><span class="mi" style="font-size:14px">route</span>3.4 km · 9 min&nbsp; · Llegada {{{{arrival}}}}</span>
-<button type="button" onClick="{{{{openDemand}}}}" aria-label="Demanda en tu zona" style="height:33px;border-radius:17px;border:none;background:#FFFFFF;box-shadow:0 4px 12px rgba(0,0,0,0.16);display:flex;align-items:center;gap:5px;padding:0 9px;flex:none;cursor:pointer;font-family:inherit">
-<span class="mi" style="font-size:18px;color:#111827">{{{{demandVehicle}}}}</span>
-<span style="position:relative;width:48px;height:20px;display:flex;align-items:center">
-<span style="position:absolute;left:0;right:0;height:6px;border-radius:3px;background:#E5E7EB"></span>
+<span style="height:52px;border-radius:26px;background:#FFFFFF;box-shadow:0 4px 12px rgba(0,0,0,0.16);display:flex;align-items:center;gap:10px;padding:0 18px 0 14px;white-space:nowrap;flex:none"><span class="mi" style="font-size:24px;color:{BLUE}">route</span><span style="display:flex;flex-direction:column;gap:1px"><span style="font-size:16px;font-weight:900;line-height:1.2">9 min · 3.4 km</span><span style="font-size:13px;font-weight:700;color:#4B5563;line-height:1.2">Llegada {{{{arrival}}}}</span></span></span>
+<button type="button" onClick="{{{{openDemand}}}}" aria-label="Demanda en tu zona" style="height:52px;border-radius:26px;border:none;background:#FFFFFF;box-shadow:0 4px 12px rgba(0,0,0,0.16);display:flex;align-items:center;gap:7px;padding:0 13px;margin-left:auto;flex:none;cursor:pointer;font-family:inherit">
+<span class="mi" style="font-size:26px;color:#111827">{{{{demandVehicle}}}}</span>
+<span style="position:relative;width:66px;height:30px;display:flex;align-items:center">
+<span style="position:absolute;left:0;right:0;height:8px;border-radius:4px;background:#E5E7EB"></span>
 <span style="{{{{demandFill}}}}"></span>
-<span style="{{{{demandKnob}}}}">$<span class="mi" style="font-size:10px;margin-left:-1px">bolt</span></span>
+<span style="{{{{demandKnob}}}}">$<span class="mi" style="font-size:15px;margin-left:-1px">bolt</span></span>
 </span>
-<span class="mi" style="font-size:18px;color:#111827">emoji_people</span>
+<span class="mi" style="font-size:26px;color:#111827">emoji_people</span>
 </button>
 </div>
 <div style="background:#FFFFFF;border-radius:28px 28px 0 0;box-shadow:0 -6px 28px rgba(0,0,0,0.15), 0 -1px 0 4px rgba(0,0,0,0.12);padding:7px 12px 12px;display:flex;flex-direction:column">
@@ -231,7 +231,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 <sc-if value="{{{{routeOpen}}}}" hint-placeholder-val="{{{{true}}}}">
 <div style="display:flex;flex-direction:column">
 <div style="height:8px"></div>
-<sc-if value="{{{{isRideMode}}}}" hint-placeholder-val="{{{{true}}}}"><button type="button" onClick="{{{{openCoupons}}}}" style="{{{{couponBarStyle}}}}"><span class="mi" style="font-size:16px">local_offer</span>{{{{couponBarText}}}}<sc-if value="{{{{couponAppliedFixed}}}}" hint-placeholder-val="{{{{false}}}}"><span style="color:{BLUE};margin-left:2px">Cambiar</span></sc-if></button></sc-if>
+<sc-if value="{{{{showCouponBar}}}}" hint-placeholder-val="{{{{true}}}}"><button type="button" onClick="{{{{openCoupons}}}}" style="{{{{couponBarStyle}}}}"><span class="mi" style="font-size:16px">local_offer</span>{{{{couponBarText}}}}<sc-if value="{{{{couponAppliedFixed}}}}" hint-placeholder-val="{{{{false}}}}"><span style="color:{BLUE};margin-left:2px">Cambiar</span></sc-if></button></sc-if>
 <sc-if value="{{{{offerOn}}}}" hint-placeholder-val="{{{{true}}}}"><span style="margin:8px 6px 8px;font-size:11.5px;font-weight:700;color:#4B5563;display:block">{{{{minText}}}}</span></sc-if><sc-if value="{{{{offerOff}}}}" hint-placeholder-val="{{{{false}}}}"><div style="height:10px"></div></sc-if>
 <div style="height:1px;background:#E5E7EB;margin:0 2px"></div>
 <div style="display:flex;align-items:center;gap:6px;min-height:44px;padding:0 4px">
@@ -639,7 +639,8 @@ class Component extends DCLogic {{
     const SV = (delivery ? EVS : SVCS)[SI];
     const fare = st.fare || SV.base;
     const FIXED = SV.base;
-    const fixedMode = st.mode === 'fixed';
+    const offerOnly = !!st.offerOnly && !delivery;
+    const fixedMode = st.mode === 'fixed' && !offerOnly;
     const minFare = SV.min;
     if (delivery) OFFERS.forEach((o, n) => {{ o.fare = fixedMode ? FIXED : fare + n * 500; if (SI) {{ o.vline = (SI === 1 ? ['Blanco Toyota Yaris', 'Gris Kia Rio'] : ['Blanca Kia Frontier', 'Azul Hyundai Porter'])[n] + o.vline.slice(o.vline.indexOf(' · ')); o.vehicle = o.vline.split(' ').slice(1).join(' '); }} }});
     const money = (n) => '$ ' + n.toLocaleString('es-CL');
@@ -690,8 +691,8 @@ class Component extends DCLogic {{
       openDemand: () => set({{ demandOpen: true }}), closeDemand: () => set({{ demandOpen: false }}),
       cycleDemand: () => set({{ demand: ((st.demand == null ? 4 : st.demand) + 1) % DEMAND.length }}),
       demandTitle: DL.title, demandDetail: DL.detail,
-      demandFill: 'position: absolute; left: 0; height: 6px; border-radius: 3px; background: ' + DL.color + '; width: ' + Math.round(8 + 40 * DL.pos) + 'px;',
-      demandKnob: 'position: absolute; top: 0; left: ' + Math.round(28 * DL.pos) + 'px; width: 20px; height: 20px; border-radius: 10px; background: ' + DL.color + '; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 10.5px; font-weight: 900; box-shadow: 0 0 0 2px #FFFFFF;',
+      demandFill: 'position: absolute; left: 0; height: 8px; border-radius: 4px; background: ' + DL.color + '; width: ' + Math.round(12 + 54 * DL.pos) + 'px;',
+      demandKnob: 'position: absolute; top: 0; left: ' + Math.round(36 * DL.pos) + 'px; width: 30px; height: 30px; border-radius: 15px; background: ' + DL.color + '; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 900; box-shadow: 0 0 0 2px #FFFFFF;',
       demandBadge: 'width: 30px; height: 30px; border-radius: 15px; flex: none; background: ' + DL.color + '; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 900;',
       demandScaleKnob: 'position: absolute; left: calc((100% - 16px) * ' + DL.pos + '); width: 16px; height: 16px; border-radius: 8px; box-sizing: border-box; background: #FFFFFF; border: 4px solid ' + DL.color + ';',
       demandBtn: 'margin-top: 14px; width: 100%; min-height: 50px; border: none; border-radius: 14px; background: ' + DL.color + '; color: #FFFFFF; font-size: 15px; font-weight: 800; cursor: pointer;',
@@ -723,7 +724,7 @@ class Component extends DCLogic {{
       optionName: delivery ? 'Envío en moto' : 'Mototaxi',
       requestLabel: delivery ? 'Ingresar detalles' : fixedMode ? (st.coupon ? 'Confirmar · pagas ' + money(FIXED - 1000) : 'Confirmar · precio fijo ' + money(FIXED)) : 'Confirmar · ofreces ' + money(fare),
       offerOn: !fixedMode, offerOff: fixedMode, couponAppliedFixed: !!st.coupon && fixedMode,
-      showOfferRow: st.routeOpen !== false || !fixedMode, showFixedRow: st.routeOpen !== false || fixedMode,
+      showOfferRow: st.routeOpen !== false || !fixedMode, showFixedRow: !offerOnly && (st.routeOpen !== false || fixedMode), showCouponBar: !delivery && !offerOnly,
       pickOffer: () => {{ if (fixedMode) set({{ mode: 'offer' }}); }}, pickFixed: () => set({{ mode: 'fixed' }}),
       rowOffer: rowSt(!fixedMode), rowFixed: rowSt(fixedMode), tileOffer: tileSt(!fixedMode), tileFixed: tileSt(fixedMode),
       fixedText: money(FIXED), fixedPriceStyle: priceSt(fixedMode),
@@ -749,11 +750,11 @@ class Component extends DCLogic {{
       whenOptions: [{{ label: 'Ahora', icon: 'flash_on', pick: () => set({{ when: 'Ahora', modal: null, whenTimes: false }}) }}, {{ label: 'Programar viaje', icon: 'event', pick: () => set({{ whenTimes: true }}) }}],
       whenTimes: !!st.whenTimes,
       slotOptions: ['Hoy 18:30', 'Hoy 19:00', 'Hoy 19:30', 'Mañana 8:00'].map((t) => ({{ label: t, pick: () => set({{ when: t, modal: null, whenTimes: false }}) }})),
-      couponBarText: st.coupon ? (fixedMode ? 'Cupón aplicado · −' + money(1000) : 'Tu cupón se aplica al precio fijo') : 'Disfruta los cupones disponibles',
+      couponBarText: st.coupon ? (fixedMode ? 'Cupón aplicado · −' + money(1000) : 'Tu cupón se aplica al precio fijo') : (fixedMode ? 'Disfruta los cupones disponibles' : 'Cupones solo con precio fijo'),
       couponBarStyle: 'height: 35px; margin: 0 2px; border: none; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; font-family: inherit; font-size: 13.5px; font-weight: 800; cursor: pointer; ' + (st.coupon && fixedMode ? 'background: #ECFDF3; color: #16A34A; margin-top: 6px; height: 37px;' : 'background: #E6EEFC; color: {BLUE}; margin-top: 6px; height: 37px;'),
       hasCoupon: !!st.coupon, noCoupon: !st.coupon, couponBase: money(FIXED), couponDisc: '−' + money(1000), couponPrice: money(FIXED - 1000),
       couponSection: st.coupon ? 'Puesto en este viaje' : 'Tus cupones',
-      couponList: st.coupon ? [{{ title: 'BIENVENIDA · −' + money(1000), sub: 'Vence el 31 de diciembre', action: 'Quitar', pick: () => set({{ coupon: false, modal: null }}) }}] : [{{ title: 'BIENVENIDA · −' + money(1000), sub: 'Vence el 31 de diciembre', action: 'Poner', pick: () => set({{ coupon: true, modal: null, mode: 'fixed' }}) }}, {{ title: 'VIAJE GRATIS · hasta ' + money(3000), sub: 'Solo efectivo', action: 'Efectivo', pick: () => set({{ coupon: true, pay: 'cash', modal: null }}) }}],
+      couponList: st.coupon ? [{{ title: 'BIENVENIDA · −' + money(1000), sub: 'Vence el 31 de diciembre', action: 'Quitar', pick: () => set({{ coupon: false, modal: null }}) }}] : [{{ title: 'BIENVENIDA · −' + money(1000), sub: 'Vence el 31 de diciembre', action: 'Poner', pick: () => set({{ coupon: true, modal: null, mode: 'fixed' }}) }}, {{ title: 'VIAJE GRATIS · hasta ' + money(3000), sub: 'Solo efectivo', action: 'Efectivo', pick: () => set({{ coupon: true, pay: 'cash', modal: null, mode: 'fixed' }}) }}],
       fareDown: () => set({{ fare: Math.max(minFare, fare - 100) }}), minusStyle: 'width: 28px; height: 28px; border-radius: 14px; border: none; display: flex; align-items: center; justify-content: center; padding: 0; ' + (fare <= minFare ? 'background: #F1F3F6; color: #D1D5DB; cursor: default;' : 'background: #E6EEFC; color: {BLUE}; cursor: pointer;'), fareUp: () => set({{ fare: fare + 100 }}),
       minText: SV.name + ' · mínimo ' + money(minFare),
       svcIs_0: SI === 0, svcIs_1: SI === 1, svcIs_2: SI === 2, svcLab_0: (delivery ? EVS : SVCS)[0].name, svcLab_1: (delivery ? EVS : SVCS)[1].name, svcLab_2: (delivery ? EVS : SVCS)[2].name,
@@ -863,15 +864,16 @@ class Component extends DCLogic {{
     }}
     const EK = ['map', 'route', 'parcel', 'pickup', 'searching', 'offers', 'assigned', 'arrived', 'ontrip', 'done'];
     let oHist;
-    let current = delivery && !st.sched && EK.includes(st.screen) ? 'e_' + st.screen : st.sched ? 'schedule' : st.plan ? 'plan' : (st.screen === 'home' && st.homeSet === 1) ? 'homeone' : (st.screen === 'route' && st.multi) ? 'routemulti' : (st.screen === 'market' && st.mkSvc === 'markets') ? 'market2' : st.screen;
+    let current = delivery && !st.sched && EK.includes(st.screen) ? 'e_' + st.screen : st.sched ? 'schedule' : st.plan ? 'plan' : (st.screen === 'home' && st.homeSet === 1) ? 'homeone' : (st.screen === 'route' && st.offerOnly) ? 'routeoffer' : (st.screen === 'route' && st.multi) ? 'routemulti' : (st.screen === 'market' && st.mkSvc === 'markets') ? 'market2' : st.screen;
     const jumps = {{
       home: {{ screen: 'home', plan: false, sched: false, homeSet: 0 }},
       homeone: {{ screen: 'home', plan: false, sched: false, homeSet: 1 }},
       plan: {{ screen: 'map', plan: true, sched: false, focus: 'dest', query: '', back: null }},
       map: {{ screen: 'map', plan: false, sched: false, focus: 'dest', back: null, pinMoved: false, mx: 0, my: 0 }},
       pickup: {{ screen: 'pickup', plan: false, sched: false, dest: st.dest || 'Mall Zofri', pk: null, pcam: null, pLimit: false }},
-      route: {{ screen: 'route', plan: false, sched: false, multi: false, svc: 0, fare: null, dest: st.dest || 'Mall Zofri' }},
-      routemulti: {{ screen: 'route', plan: false, sched: false, multi: true, svc: 0, fare: null, routeOpen: true, dest: st.dest || 'Mall Zofri' }},
+      route: {{ screen: 'route', offerOnly: false, plan: false, sched: false, multi: false, svc: 0, fare: null, dest: st.dest || 'Mall Zofri' }},
+      routemulti: {{ screen: 'route', offerOnly: false, plan: false, sched: false, multi: true, svc: 0, fare: null, routeOpen: true, dest: st.dest || 'Mall Zofri' }},
+      routeoffer: {{ screen: 'route', offerOnly: true, mode: 'offer', coupon: false, plan: false, sched: false, multi: false, svc: 0, fare: null, routeOpen: true, dest: st.dest || 'Mall Zofri' }},
       searching: {{ screen: 'searching', plan: false, sched: false, dest: st.dest || 'Mall Zofri' }},
       offers: {{ screen: 'offers', plan: false, sched: false, dest: st.dest || 'Mall Zofri', rejected: [] }},
       schedule: {{ screen: 'home', plan: false, sched: true }},
