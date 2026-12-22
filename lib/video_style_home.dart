@@ -11,6 +11,7 @@ import 'offline_status.dart';
 import 'passenger_ads.dart';
 import 'design/passenger_palette.dart';
 import 'passenger_category_art.dart';
+import 'passenger_free_trip_banner.dart';
 import 'passenger_home_view.dart';
 import 'passenger_nearby.dart';
 import 'passenger_schedule_sheet.dart';
@@ -1171,6 +1172,12 @@ class PassengerMapHome extends StatefulWidget {
   final bool initialFromTripReplay;
   final String initialServiceType;
   final bool openDestinationPickerOnStart;
+
+  /// Cupón de «Cupones y beneficios» para el viaje que se empieza a pedir.
+  final String? initialRideCoupon;
+
+  /// Abre «Cupones y beneficios».
+  final VoidCallback? onOpenBenefits;
   // Se llama una sola vez al abrir el selector de entrada rápida. Sin esto, el
   // indicador queda en true y el selector vuelve a abrirse cada vez que el
   // mapa se reconstruye (p. ej. al llegar la oferta del conductor).
@@ -1213,6 +1220,8 @@ class PassengerMapHome extends StatefulWidget {
     this.initialFromTripReplay = false,
     this.initialServiceType = 'ride',
     this.openDestinationPickerOnStart = false,
+    this.initialRideCoupon,
+    this.onOpenBenefits,
     this.onDestinationPickerOpened,
     required this.onChanged,
     required this.onHardReset,
@@ -1660,6 +1669,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
     // Quick actions open the *same* native destination selector used by the
     // regular Taxi/Envíos form; no duplicate flow or request is created.
+    _pendingCoupon = widget.initialRideCoupon;
     if (widget.openDestinationPickerOnStart) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted && cachedData?.activeTrip == null &&
@@ -3849,6 +3859,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     if (!mounted) return;
     if (result == null && !(originChanged && destination != null)) {
       // Se cerró sin elegir: el inicio vuelve a ser el de un viaje.
+      _pendingCoupon = null;
       if (destination == null && serviceType != _homeRideType) {
         _setServiceType(_homeRideType, force: true);
       }
@@ -4080,7 +4091,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       ],
       footer: [
         if (widget.homeServices.contains('ride'))
-          _LoyaltyHomeBar(onFreeTrip: () => _openService('ride')),
+          _LoyaltyHomeBar(
+            onOpenBenefits: widget.onOpenBenefits,
+            onFreeTrip: (code) {
+              _pendingCoupon = code;
+              _openService('ride');
+            },
+          ),
         PassengerAdSlot(
           service: widget.service,
           zoneId: zoneId,
@@ -4615,7 +4632,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       // Si hay cupón aplicado, la tarifa vuelve a ser la mínima y el cupón se revalida.
       unawaited(_loadAvailableCoupons());
       final couponCode = benefitCoupon.text.trim();
-      if (!_couponAllowed && couponCode.isNotEmpty) {
+      final pendingCoupon = serviceType == 'delivery' ? null : _pendingCoupon;
+      if (pendingCoupon != null) {
+        unawaited(_usePendingCoupon(pendingCoupon));
+      } else if (!_couponAllowed && couponCode.isNotEmpty) {
         setState(_clearBenefitCoupon);
       } else if (couponCode.isNotEmpty && serviceType != 'delivery') {
         unawaited(_validateBenefitCoupon(couponCode, announce: false));
@@ -5620,6 +5640,22 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     } finally {
       _autoCouponChecking = false;
     }
+  }
+
+  /// Cupón elegido antes de tener la ruta; se pone al llegar la tarifa.
+  String? _pendingCoupon;
+
+  Future<void> _usePendingCoupon(String code) async {
+    if (!_couponAllowed) {
+      // Sigue guardado: vale si cambia a un servicio con precio fijo.
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+        content: Text('Los cupones solo se pueden usar con precio fijo.'),
+      ));
+      return;
+    }
+    _pendingCoupon = null;
+    if (!couponAppliesToPayment(payment)) setState(() => payment = 'cash');
+    await _addAvailableCoupon(code);
   }
 
   void _clearBenefitCoupon() {
@@ -17905,8 +17941,10 @@ class _HomeDestinationSearch extends StatelessWidget {
 
 class _LoyaltyHomeBar extends StatefulWidget {
   /// Toque en el banner «Tu próximo viaje es gratis».
-  final VoidCallback onFreeTrip;
-  const _LoyaltyHomeBar({required this.onFreeTrip});
+  /// Lleva el código del viaje gratis, para que se ponga solo.
+  final ValueChanged<String?> onFreeTrip;
+  final VoidCallback? onOpenBenefits;
+  const _LoyaltyHomeBar({required this.onFreeTrip, this.onOpenBenefits});
 
   @override
   State<_LoyaltyHomeBar> createState() => _LoyaltyHomeBarState();
@@ -17914,6 +17952,8 @@ class _LoyaltyHomeBar extends StatefulWidget {
 
 class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
   Map<String, dynamic>? item;
+  FreeTripBackground _background = FreeTripBackground.blue;
+  String? _freeTripCode;
 
   @override
   void initState() {
@@ -17931,7 +17971,27 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
         break;
       }
     }
-    setState(() => item = found);
+    // El fondo solo hace falta con el viaje gratis ganado.
+    var background = FreeTripBackground.blue;
+    String? code;
+    if (found?['coupon_available'] == true) {
+      final results = await Future.wait<Object?>([
+        FreeTripBackground.load(),
+        BenefitsService()
+            .passengerBenefits()
+            .then<Object?>((data) => data['free_trip'])
+            .catchError((Object _) => null),
+      ]);
+      background = results[0]! as FreeTripBackground;
+      final free = results[1];
+      if (free is Map) code = free['code']?.toString();
+    }
+    if (!mounted) return;
+    setState(() {
+      item = found;
+      _freeTripCode = code;
+      _background = background;
+    });
   }
 
   @override
@@ -17942,7 +18002,10 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
     final done = (row['progress'] as num?)?.toInt() ?? 0;
     final remaining = (row['remaining'] as num?)?.toInt() ?? threshold;
     if (row['coupon_available'] == true) {
-      return PassengerFreeTripBanner(onTap: widget.onFreeTrip);
+      return PassengerFreeTripBanner(
+        onTap: () => widget.onFreeTrip(_freeTripCode),
+        background: _background,
+      );
     }
     final value = threshold <= 0 ? 0.0 : (done / threshold).clamp(0.0, 1.0);
     final accent = PassengerPalette.accent(context);
@@ -17953,9 +18016,7 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
       padding: const EdgeInsets.only(top: 14),
       child: InkWell(
       borderRadius: BorderRadius.circular(18),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => const BenefitsPage()),
-      ),
+      onTap: widget.onOpenBenefits,
       child: Container(
         padding: const EdgeInsets.fromLTRB(12, 11, 10, 11),
         decoration: BoxDecoration(

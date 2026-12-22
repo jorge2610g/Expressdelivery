@@ -37,6 +37,7 @@ import 'location_permission_disclosure.dart';
 import 'driver_background_location.dart';
 import 'map_provider.dart';
 import 'money_format.dart';
+import 'passenger_benefits_page.dart';
 import 'passenger_service_bar.dart';
 import 'passenger_support_pages.dart';
 import 'passenger_landing_artwork.dart';
@@ -1009,6 +1010,9 @@ class _CustomerShellState extends State<_CustomerShell> {
   bool quickDestinationOnEntry = false;
   Map<String, dynamic>? repeatTripRoute;
 
+  /// Cupón elegido en «Cupones y beneficios», para el próximo viaje.
+  String? rideCouponCode;
+
   /// Lugar guardado elegido con «Ir a este lugar».
   Map<String, dynamic>? savedPlaceRoute;
   double? passengerLandingLatitude;
@@ -1535,6 +1539,8 @@ class _CustomerShellState extends State<_CustomerShell> {
     repeatTripRoute = null;
     final place = savedPlaceRoute;
     savedPlaceRoute = null;
+    final coupon = rideCouponCode;
+    rideCouponCode = null;
     return PassengerMapHome(
       // Sin el módulo en la llave: cambiar entre Viajes y Envíos conserva el
       // mapa (el modo se cambia en PassengerMapHome.didUpdateWidget).
@@ -1566,6 +1572,8 @@ class _CustomerShellState extends State<_CustomerShell> {
       homeServices: homeServices,
       onOpenMarketService: _openMarketService,
       openDestinationPickerOnStart: quickDestinationOnEntry,
+      initialRideCoupon: coupon,
+      onOpenBenefits: _openBenefits,
       onDestinationPickerOpened: () {
         if (mounted && quickDestinationOnEntry) {
           setState(() => quickDestinationOnEntry = false);
@@ -1787,6 +1795,38 @@ class _CustomerShellState extends State<_CustomerShell> {
     );
   }
 
+  void _openBenefits() => _openPage(PassengerBenefitsPage(
+        source: PassengerBenefitsSource.live(widget.service),
+        onUseRide: _useRideCoupon,
+        onUseFood: homeServices.contains('restaurants')
+            ? () => _openMarketService('restaurants')
+            : null,
+      ));
+
+  /// «Usar» en un cupón de viaje: «Fija tu destino» con el cupón ya puesto.
+  void _useRideCoupon(String code) {
+    final messenger = ScaffoldMessenger.of(context);
+    if (passengerTripNavigationLocked) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('Termina tu viaje actual y después usa el cupón.')));
+      return;
+    }
+    if (!homeServices.contains('ride')) {
+      messenger.showSnackBar(const SnackBar(
+          content: Text('Los viajes no están disponibles en tu zona.')));
+      return;
+    }
+    setState(() {
+      rideCouponCode = code;
+      quickDestinationOnEntry = true;
+      passengerHomeEpoch++;
+      selectedHomeModule = 'ride';
+      index = 0;
+    });
+    messenger.showSnackBar(
+        const SnackBar(content: Text('Cupón listo. Elige tu destino.')));
+  }
+
   void _startTripFromHistory(Map<String, dynamic> route, bool reverse) {
     final replay = tripRouteForReplay(route, reverse: reverse);
     setState(() {
@@ -1828,6 +1868,7 @@ class _CustomerShellState extends State<_CustomerShell> {
             _openPage(PassengerSupportPage(service: widget.service)),
         onPrivacy: () =>
             _openPage(PassengerPrivacyPage(service: widget.service)),
+        onBenefits: _openBenefits,
         onStartTripFromHistory: _startTripFromHistory,
       ),
     ];
