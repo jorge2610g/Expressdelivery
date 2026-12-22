@@ -78,7 +78,7 @@ CSS = '@keyframes zP{50%{opacity:.7}}.zp{animation:zP 2.2s ease-in-out infinite}
 
 JS = r"""
     const base = { job: null, ask: null, wait: false, list: false, manual: false, toast: false, sec: null, sec1: null, on: false, pend: false, req: 0, quiet: false, sum: false, menu: false, rate: false, plus: 0, rain: false, hid: false };
-    const jumps = { off: {}, on: { on: true }, req: { on: true, req: 3 }, quiet: { on: true, quiet: true }, sum: { on: true, sum: true }, menu: { menu: true }, rate: { on: true, rate: true }, plus: { on: true, plus: 1 }, rain: { on: true, rain: true }, pend: { pend: true } };
+    const jumps = { off: {}, on: { on: true }, req: { on: true, req: 4 }, quiet: { on: true, quiet: true }, sum: { on: true, sum: true }, menu: { menu: true }, rate: { on: true, rate: true }, plus: { on: true, plus: 1 }, rain: { on: true, rain: true }, pend: { pend: true } };
     const pill = (bg, fg) => 'height:44px;border:none;border-radius:22px;padding:0 15px 0 12px;display:flex;align-items:center;gap:5px;white-space:nowrap;font-family:inherit;font-size:14px;font-weight:900;cursor:pointer;box-shadow:0 3px 12px rgba(17,24,39,.18);background:' + bg + ';color:' + fg;
     const live = st.on && !st.pend;
     Object.assign(v, {

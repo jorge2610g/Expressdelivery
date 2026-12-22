@@ -1,5 +1,6 @@
 # Registro de cambios de Express
-- (PR pendiente) **Maqueta del conductor: la ruta nunca queda debajo de la tarjeta**, tampoco con letra muy grande, y en «Solicitudes activas» quedan solo los viajes ofertados. Solo maqueta.
+- (PR pendiente) **Maqueta del conductor: los envíos ofertados vuelven a «Solicitudes activas»**; solo queda fuera lo de precio fijo. Solo maqueta.
+- (PR #1085) **Maqueta del conductor: la ruta nunca queda debajo de la tarjeta**, tampoco con letra muy grande, y en «Solicitudes activas» quedan solo los viajes ofertados. Solo maqueta.
 - (PR #1084) **Maqueta del conductor, pantalla 2 (Solicitudes)**: la lista de todas las ofertas, cada solicitud que llega con sus variantes y la espera. Solo maqueta.
 - (PR #1083) **Maqueta del conductor: vuelve la brújula** al Inicio, arriba de «Mi ubicación». Solo maqueta.
 - (PR #1082) **Maqueta del conductor: vuelve el botón «Tutoriales»** al Inicio, más compacto. Solo maqueta.
