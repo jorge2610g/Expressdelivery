@@ -157,6 +157,26 @@ En la app hoy: `PassengerMapHome` y `_PassengerInitialPanel` (`lib/video_style_h
   - **Se oculta al deslizar** (propietario, 2026-12-22, según su video): al deslizar para ver más abajo, la barra baja y sale de la pantalla (0,24 s); al deslizar hacia arriba vuelve (captura `13b-barra-oculta`). Al cambiar de pestaña o de pantalla siempre se ve. Si el contenido no se desliza, no se oculta. No se oculta con lector de pantalla. En la app: `PassengerBarAutoHide` (`lib/passenger_service_bar.dart`).
   - Ver la decisión pendiente D2 sobre la convivencia con la barra de servicios.
 
+#### 4.1.0 «En curso» en el inicio (capturas `01i-en-curso-uno`, `01j-en-curso-mezcla`, `01k-en-curso-varios`, `01l-en-curso-todos`)
+
+Pedido del propietario (2026-12-22): al volver al inicio con algo en marcha, verlo ahí, sin ir a Historial. **En revisión: solo está en la maqueta.** Fuente: `generador/en_curso.py`.
+
+En la app hoy: `ActiveRequestsCard` y `ActiveRequestsPage` (`lib/extra_moto_trips.dart`): una barra «N solicitudes activas», solo para mototaxis y solo si se salió del viaje. Los pedidos de Restaurante y Súper no aparecen. **Esta sección la reemplaza; no se agrega al lado.**
+
+- **Lugar:** entre «Express» y el buscador. Si no hay nada en curso, la sección no existe y no deja espacio.
+- **Título** (15 px, peso 800) con punto verde: «1 viaje en curso», «5 viajes y 2 pedidos en curso», «1 viaje, 1 envío y 1 pedido en curso». Restaurante y Súper cuentan como «pedidos». A la derecha, «Ver todos», solo si hay 2 o más.
+- **Carrusel:** una tarjeta por servicio, de 302 px, y asoma la siguiente. Con uno solo, ocupa todo el ancho.
+  - Ícono del servicio (los mismos de Historial), estado (15 px, peso 900) y debajo «Mototaxi · A Mall Zofri», «Envío · A …» o el nombre del local.
+  - A la derecha, los minutos si se conocen. Nunca un número inventado.
+  - Abajo, 4 tramos de avance.
+- **Lo que necesita a la persona va primero y con borde de color:** «Tu conductor llegó» en verde con «Te espera»; «Tienes N ofertas» en azul con «Elige»; «Falta pagar tu pedido» en azul con «Pagar». Después, por minutos; al final, lo que está buscando.
+- **Al tocar** se abre la pantalla de ese servicio, en el estado en que va. Al volver, el inicio sigue mostrando todos.
+- **«Ver todos»:** hoja desde abajo con la lista completa, separada en Viajes, Envíos y Pedidos.
+- Buscando, Ofertas, En camino, Llegó y En viaje llevan una flecha arriba a la izquierda para ir al inicio sin cancelar.
+- Lo completado o cancelado sale solo. Los programados siguen en Historial hasta que se les busca conductor.
+- Con algo en curso no se muestra «Califica al conductor» (igual que hoy).
+- **Para la app:** `extraTrips()` solo trae mototaxis; hace falta una lista única con viajes, envíos y pedidos activos del mismo entorno, que se actualice sola.
+
 #### 4.1.1 Hoja «¿Cuándo lo necesitas?» (captura `01b-cuando`)
 
 En la app hoy: `_chooseSchedule` (≈ línea 8862).

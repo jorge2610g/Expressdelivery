@@ -13,6 +13,7 @@ import vehdoc
 import esqueletos
 import portada
 import cerca
+import en_curso
 import arranque
 from arranque import tile
 VEH=[MOTO(), ECON(), PLUS()]
@@ -80,7 +81,7 @@ def placeholder(title, text):
 <p style="margin:0;font-size:26px;font-weight:800">{title}</p>
 <div style="border:1px dashed #9CA3AF;border-radius:16px;padding:18px;font-size:14px;line-height:1.5;color:#374151">{text}</div></div>'''
 
-STEPS=[*arranque.STEPS,('home','1. Inicio'),('homeone','1b. Inicio con un solo servicio activo'),('map','2. Fija tu destino en el mapa'),('plan','3. Escribir la dirección (hoja que sube)'),('route','4. Tu ruta y pedir'),('routemulti','4b. Tu ruta con varios servicios'),('routeoffer','4c. Tu ruta solo con precio ofertado (sin cupones)'),('routefirst','4d. Cupón de primer viaje puesto solo'),('routefree','4e. Viaje gratis con cupón (sin billetera)'),('pickup','5. Punto de partida (hasta 200 m)'),('searching','6. Buscando conductor'),('offers','7. Ofertas de conductores'),('assigned','8. Conductor en camino'),('arrived','9. Tu conductor llegó (PIN)'),('ontrip','10. En viaje'),('done','11. Llegaste: total y calificar'),('schedule','Programar («Ahora»)'),('scheduled','Viaje programado (después de confirmar)'),('e_map','Envío 1. Dónde se entrega'),('e_route','Envío 2. Vehículo y precio'),('e_parcel','Envío 3. Datos del paquete'),('e_pickup','Envío 4. Punto de recogida'),('e_searching','Envío 5. Buscando repartidor'),('e_offers','Envío 6. Ofertas de repartidores'),('e_assigned','Envío 7. Repartidor camino a recoger'),('e_arrived','Envío 8. Repartidor en la recogida'),('e_ontrip','Envío 9. Paquete en camino'),('e_done','Envío 10. Entregado y calificar'),*pedidos.STEPS,('wallet','Billetera'),('history','Historial'),('profile','Perfil'),*pagos.STEPS,*perfil.STEPS,*cuenta.STEPS,*registro.STEPS,*vehdoc.STEPS,*esqueletos.STEPS,*lugares.STEPS,*beneficios.STEPS,*soporte.STEPS]
+STEPS=[*arranque.STEPS,('home','1. Inicio'),('homeone','1b. Inicio con un solo servicio activo'),*en_curso.STEPS,('map','2. Fija tu destino en el mapa'),('plan','3. Escribir la dirección (hoja que sube)'),('route','4. Tu ruta y pedir'),('routemulti','4b. Tu ruta con varios servicios'),('routeoffer','4c. Tu ruta solo con precio ofertado (sin cupones)'),('routefirst','4d. Cupón de primer viaje puesto solo'),('routefree','4e. Viaje gratis con cupón (sin billetera)'),('pickup','5. Punto de partida (hasta 200 m)'),('searching','6. Buscando conductor'),('offers','7. Ofertas de conductores'),('assigned','8. Conductor en camino'),('arrived','9. Tu conductor llegó (PIN)'),('ontrip','10. En viaje'),('done','11. Llegaste: total y calificar'),('schedule','Programar («Ahora»)'),('scheduled','Viaje programado (después de confirmar)'),('e_map','Envío 1. Dónde se entrega'),('e_route','Envío 2. Vehículo y precio'),('e_parcel','Envío 3. Datos del paquete'),('e_pickup','Envío 4. Punto de recogida'),('e_searching','Envío 5. Buscando repartidor'),('e_offers','Envío 6. Ofertas de repartidores'),('e_assigned','Envío 7. Repartidor camino a recoger'),('e_arrived','Envío 8. Repartidor en la recogida'),('e_ontrip','Envío 9. Paquete en camino'),('e_done','Envío 10. Entregado y calificar'),*pedidos.STEPS,('wallet','Billetera'),('history','Historial'),('profile','Perfil'),*pagos.STEPS,*perfil.STEPS,*cuenta.STEPS,*registro.STEPS,*vehdoc.STEPS,*esqueletos.STEPS,*lugares.STEPS,*beneficios.STEPS,*soporte.STEPS]
 steps_html=''.join(f'<button type="button" onClick="{{{{jump_{k}}}}}" style="{{{{stepStyle_{k}}}}}">{l}</button>' for k,l in STEPS)
 
 html=f'''<!doctype html>
@@ -143,6 +144,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 <sc-if value="{{{{isHome}}}}" hint-placeholder-val="{{{{true}}}}">
 <div style="position:absolute;inset:0;bottom:0;background:#FFFFFF;display:flex;flex-direction:column;overflow-y:auto;padding-bottom:104px;box-sizing:border-box">
 <div style="padding:22px 18px 0;display:flex;align-items:center;justify-content:space-between;gap:8px"><p style="margin:0;font-size:26px;font-weight:800;letter-spacing:-0.02em">Express</p><button type="button" onClick="{{{{cycleSvcs}}}}" style="min-height:32px;padding:0 10px;border-radius:16px;border:1px dashed #6B7280;background:#FFFFFF;font-size:11px;font-weight:700;color:#374151;cursor:pointer;margin-left:auto">{{{{svcSimLabel}}}}</button>{soporte.bell()}</div>
+{en_curso.home(VEH, TILE_D)}
 <div style="padding:14px 18px 0;display:flex;flex-direction:column;gap:4px">
 <div style="display:flex;align-items:center;gap:8px;min-height:58px;border-radius:29px;background:#F1F3F6;padding:0 6px 0 0">
 <button type="button" onClick="{{{{openPlan}}}}" style="flex:1;min-height:58px;border:none;background:transparent;display:flex;align-items:center;gap:12px;padding:0 0 0 18px;cursor:pointer;text-align:left">{ic("search",22)}<span style="font-size:18px;font-weight:700">¿A dónde vas?</span></button>
@@ -325,7 +327,8 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 
 <sc-if value="{{{{isOffers}}}}" hint-placeholder-val="{{{{false}}}}">
 <div style="position:absolute;inset:0;padding:12px 14px 20px;display:flex;flex-direction:column;gap:12px;font-family:Roboto, sans-serif;color:#111827;z-index:3;overflow:auto">
-<div style="background:#FFFFFF;border-radius:22px;box-shadow:0 5px 16px rgba(0,0,0,0.15);padding:12px 10px 12px 16px;display:flex;align-items:center;gap:10px">
+<div style="background:#FFFFFF;border-radius:22px;box-shadow:0 5px 16px rgba(0,0,0,0.15);padding:12px 10px 12px 6px;display:flex;align-items:center;gap:4px">
+<button type="button" onClick="{{{{ecOut}}}}" aria-label="Ir al inicio; tu servicio sigue" style="flex:none;width:44px;height:44px;border:none;border-radius:22px;background:transparent;padding:0;display:flex;align-items:center;justify-content:center;cursor:pointer">{ic("back",22,"#111827",2.2)}</button>
 <div style="flex:1;min-width:0;display:flex;flex-direction:column;gap:4px"><span style="font-size:20px;font-weight:900">{{{{offersTitle}}}}</span><span style="display:flex;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#4B5563;white-space:nowrap;overflow:hidden"><span class="mi" style="font-size:16px;color:{BLUE}">verified_user</span><span style="overflow:hidden;text-overflow:ellipsis">{{{{tx4}}}}</span></span></div>
 <button type="button" onClick="{{{{cancelSearch}}}}" style="flex:none;border:none;border-radius:99px;background:#FEF2F2;color:#D92D20;padding:10px 14px;font-family:inherit;font-size:13px;font-weight:800;cursor:pointer">Cancelar</button>
 </div>
@@ -505,10 +508,12 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 {esqueletos.HTML}
 {registro.HTML}
 {arranque.HTML}
+{en_curso.BACK(backbtn)}
 
 <sc-if value="{{{{showTabs}}}}" hint-placeholder-val="{{{{true}}}}">
 <nav aria-label="Barra inferior" style="transform:{{{{navMove}}}};transition:transform .24s cubic-bezier(.22,.61,.36,1);position:absolute;left:12px;right:12px;bottom:16px;height:72px;box-sizing:border-box;background:#FFFFFF;border-radius:36px;box-shadow:0 6px 18px rgba(0,0,0,0.15);padding:6px;display:flex;gap:4px;z-index:4">{tab('home','Inicio')}{tab('wallet','Billetera')}{tab('history','Historial')}{tab('profile','Perfil')}</nav>
 </sc-if>
+{en_curso.sheet(VEH, TILE_D)}
 
 <div class="slide" style="{{{{planStyle}}}}">
 <div style="padding:22px 16px 16px;display:flex;flex-direction:column;gap:12px;height:100%;box-sizing:border-box">
@@ -1059,7 +1064,7 @@ class Component extends DCLogic {{
       mkCount: mkList.length + (mkList.length === 1 ? ' disponible' : ' disponibles'), mkNone: !mkList.length, mkBig: () => set({{ mkSmall: false }}), mkSmall: () => set({{ mkSmall: true }}), mkBigSt: mkTg(!st.mkSmall), mkSmallSt: mkTg(!!st.mkSmall),
       mkShops: mkList.map((m) => ({{ food: m[0] !== 'markets', sup: m[0] === 'markets', name: m[1], rating: m[2], eta: m[3].join('-') + ' min', fee: m[4] ? money(m[4]) : 'Envío según zona', feeLong: m[4] ? 'Envío ' + money(m[4]) : 'Envío según zona', feeIcon: m[4] ? 'delivery_dining' : 'local_shipping', promo: m[5], plus: m[6], tags: m[5] || m[6], big: !st.mkSmall, small: !!st.mkSmall, open: mkOpen(m[1]) }})),
     }});
-{pedidos.JS}{soporte.JS}{lugares.JS}{beneficios.JS}{portada.JS}{perfil.JS}{pagos.JS}{cuenta.JS}{registro.JS}{vehdoc.JS}{cerca.JS}{arranque.JS}{esqueletos.JS}    // Billetera (datos de ejemplo): [tipo que muestra la app, referencia, monto]
+{pedidos.JS}{soporte.JS}{lugares.JS}{beneficios.JS}{portada.JS}{perfil.JS}{pagos.JS}{cuenta.JS}{registro.JS}{vehdoc.JS}{cerca.JS}{arranque.JS}{esqueletos.JS}{en_curso.JS}    // Billetera (datos de ejemplo): [tipo que muestra la app, referencia, monto]
     const wS = st.wlSim || 0;
     const WM = [[], [['Ajuste de billetera', 'Ajuste administrativo: deuda pendiente', -2000]]];
     const WR = wS === 1 ? WM[0] : wS === 2 ? WM[1] : [

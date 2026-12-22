@@ -178,3 +178,8 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 
 - **Pedido del propietario (2026-12-22):** la ruta se veía lejos, sin centrar y en línea recta, y los íconos grandes tapaban el mapa.
 - **Hecho:** ruta por calles, completa y centrada, e íconos de 26 px (antes 38). En el seguimiento del pedido, los íconos bajan de 42 a 32 y el del repartidor de 46 a 36.
+
+## 18. «En curso» en el inicio
+
+- **Pedido del propietario (2026-12-22):** con viajes, envíos o pedidos en marcha, verlos en el inicio en un carrusel, sin tener que ir a Historial.
+- **Maqueta hecha, en revisión.** Falta su aprobación para pasarlo a la app. Diseño en `ESPECIFICACION.md` 4.1.0.

@@ -1,5 +1,6 @@
 # Registro de cambios de Express
-- (PR pendiente) **Mapa de «Entrega» en el pago:** la ruta va por calles, completa y centrada, con íconos más chicos; también son más chicos en el seguimiento del pedido.
+- (PR pendiente) **Maqueta: «En curso» en el inicio**, un carrusel con los viajes, envíos y pedidos activos y «Ver todos». Solo maqueta; la app no cambia.
+- (PR #1075) **Mapa de «Entrega» en el pago:** la ruta va por calles, completa y centrada, con íconos más chicos; también son más chicos en el seguimiento del pedido.
 - (PR #1074) **El servidor rechaza pedidos a un local que no está visible en ese entorno** y se crea el cupón de ejemplo `DEMO2000` ($ 2.000 desde $ 8.000), solo en Prueba (Iquique). Los locales DEMO aceptan efectivo. Migraciones `20261223050000` y `20261223060000`, aplicadas.
 - (PR pendiente) **Locales, platos, fotos y anuncios de la maqueta en Prueba (Iquique)**, para ver las portadas llenas: 8 locales con etiqueta DEMO, 31 productos y 6 anuncios (migración `20261223040000`, aplicada). Nada es visible en Producción. Las fotos (Unsplash) van en `web/demo/maqueta/`.
 - (PR pendiente) **Portadas nuevas de Restaurante y Súper**: categorías con foto, anuncios de locales con fechas, mejores locales, descuentos, cupón, más pedidos o más vendidos y botón «+» para agregar sin salir. Una sección sin datos no aparece. Servidor `marketplace_service_cover_v1` y `admin_marketplace_upsert_banner_v3` (migración `20261223030000`, aplicada). Los precios de pedidos en pesos chilenos se ven «$ 4.900». Sin interruptor.
