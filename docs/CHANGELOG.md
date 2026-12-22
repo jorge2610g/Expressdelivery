@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR pendiente) **Pendiente anotado: puntos fijos de recogida en las calles**, con la causa de que hoy no salgan en la app. Solo documentación. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: botones del mapa más grandes y cupones solo con precio fijo.** Nueva pantalla 4c, con solo precio ofertado y sin cupones. Se crea `CAMBIOS_PENDIENTES.md` con lo que falta pasar a la app y al servidor. Solo diseño y documentación. Sin interruptor.
 - (PR pendiente) **Rediseño completo de la app del pasajero según la maqueta** (`docs/maquetas/flujo-pasajero/ESPECIFICACION.md`). Solo interfaz: no cambian tarifas, pagos, despacho ni base de datos. En la web al unir; en teléfonos llega con la próxima build. Sin interruptor (reemplaza el diseño anterior del pasajero).
   - **Inicio** blanco con búsqueda, Casa, Trabajo y último destino, servicios activos con dibujos y «Cerca de ti» con conductores reales. **Barra flotante** con Inicio, Billetera, Historial y Perfil; ya no depende de `passenger_service_bar_enabled`. Se quita el menú lateral.
