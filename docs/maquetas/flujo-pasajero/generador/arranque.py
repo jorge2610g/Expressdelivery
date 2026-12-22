@@ -22,6 +22,26 @@ def tile(key, label):
       f'<span style="position:relative;width:100%;height:84px;display:block"><span style="position:absolute;left:0;right:0;bottom:0;height:62px;border-radius:26px;background:#F1F3F6"></span>{''.join(map(pic, ('rmoto', 'rcar', 'rperson') if key == 'ride' else (key,)))}</span><span style="font-size:15px;font-weight:700">{label}</span>')
 XSIM = '<span style="display:flex;gap:6px">' + BT('lnXmas', SIM + 'min-height:30px;padding:0 9px;font-size:11px;', '{{lnXmasLabel}}') + BT('lnVeh', SIM + 'min-height:30px;padding:0 9px;font-size:11px;', '{{lnVehLabel}}') + '</span>'
 
+# ---- Fondo de «Tu próximo viaje es gratis» (lo elige el panel) ----
+import math
+_LUZ = ('#FBBF24', '#EF4444', '#34D399', '#FFFFFF')
+_luces = ''.join(f'<path d="M{x} {y:.1f}v4" stroke="#1E3A6E" stroke-width="2"/><circle class="bnL{n % 2}" cx="{x}" cy="{y + 6.5:.1f}" r="3.4" fill="{_LUZ[n % 4]}"/>' for n, x in enumerate(range(12, 354, 22)) for y in [4 + 7 * abs(math.sin(math.pi * x / 88))])
+_nieve = ''.join(f'<circle cx="{226 + (n * 47) % 126}" cy="{24 + (n * 37) % 74}" r="{1 + n % 3 * .7:.1f}" fill="#FFFFFF" opacity="{.35 + n % 3 * .2:.2f}"/>' for n in range(18))
+_pino = lambda x, y, k: f'<g transform="translate({x} {y}) scale({k})"><path d="M0 -34L11 -16H5L15 0H-15L-5 -16H-11Z" fill="#14532D"/><path d="M0 -34L5 -26Q0 -22 -5 -26Z" fill="#FFFFFF"/><rect x="-2.5" y="0" width="5" height="6" fill="#5B3A1E"/></g>'
+FONDO_NAV = ('<svg aria-hidden="true" viewBox="0 0 354 112" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%;display:block">'
+  '<defs><linearGradient id="bnG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#0A2F73"/><stop offset="1" stop-color="#0B57D0"/></linearGradient></defs>'
+  '<rect width="354" height="112" fill="url(#bnG)"/>' + _nieve + _pino(236, 98, .8) + _pino(338, 96, 1.1)
+  + '<path d="M150 112Q190 90 250 96T354 92V112Z" fill="#E6EEFC"/><path d="M0 112Q60 102 150 107T354 101V112Z" fill="#FFFFFF"/>'
+  '<path d="M0 4' + ''.join(f'Q{44 + 88 * n} 18 {88 + 88 * n} 4' for n in range(5)) + '" fill="none" stroke="#1E3A6E" stroke-width="1.6"/>' + _luces + '</svg>')
+CSS_IMG += '@keyframes bnL{0%,45%{opacity:1}55%,100%{opacity:.35}}.bnL0{animation:bnL 1.8s linear infinite}.bnL1{animation:bnL 1.8s -.9s linear infinite}@media (prefers-reduced-motion:reduce){.bnL0,.bnL1{animation:none}}\n'
+def banner(gift):
+    return ('<div style="display:flex;justify-content:flex-end;margin-bottom:6px">' + BT('bnTap', SIM + 'min-height:30px;padding:0 9px;font-size:11px;', '{{bnLabel}}') + '</div>'
+      '<button type="button" onClick="{{openPlan}}" style="position:relative;overflow:hidden;width:100%;min-height:112px;border:none;border-radius:18px;background:#0B3E91;display:flex;align-items:center;gap:14px;padding:22px 16px 14px;cursor:pointer;text-align:left;font-family:inherit">'
+      '<sc-if value="{{bnNav}}" hint-placeholder-val="{{true}}">' + FONDO_NAV + '</sc-if>'
+      '<span style="position:relative;flex:1;display:flex;flex-direction:column;gap:6px"><span style="font-size:16px;font-weight:800;color:#FFFFFF;white-space:nowrap">Tu próximo viaje es gratis</span><span style="font-size:13px;color:#DCE6FA">Se aplica solo al pedir tu viaje</span><span style="align-self:flex-start;min-height:30px;padding:0 14px;border-radius:15px;background:#FFFFFF;color:#0B3E91;font-size:13px;font-weight:800;display:flex;align-items:center">Pedir viaje</span></span>'
+      '<sc-if value="{{bnNav}}" hint-placeholder-val="{{true}}"><span class="nav" style="position:absolute;right:2px;bottom:5px;width:84px;height:84px"><span class="cat-rperson" style="position:absolute;inset:0;background-size:auto 100%;background-position:0 bottom;background-repeat:no-repeat"></span></span></sc-if>'
+      '<sc-if value="{{bnPlain}}" hint-placeholder-val="{{false}}"><span style="width:60px;height:60px;border-radius:30px;background:rgba(255,255,255,0.14);display:flex;align-items:center;justify-content:center">' + gift + '</span></sc-if></button>')
+
 # ---- Logo de Express en vector (trazado de assets/branding/express_app_icon.png) ----
 D = 'M 196 168 L 196 183 214 183 C 259 183, 273 192, 301 239 C 324 278, 335 288, 354 290 C 363 291, 365 292, 368 297 C 370 302, 368 307, 363 310 C 361 312, 357 312, 321 312 L 282 312 278 309 C 274 304, 274 298, 278 294 L 281 291 261 291 L 242 291 238 288 C 234 283, 234 278, 238 273 L 240 270 218 270 L 196 270 196 314 L 196 358 298 358 L 401 358 401 256 L 401 154 298 154 L 196 154 196 168 M 95 207 C 92 210, 93 212, 96 214 C 98 216, 99 216, 160 216 C 229 216, 227 216, 227 210 C 227 205, 229 205, 160 205 L 96 205 95 207 M 134 239 C 132 241, 131 244, 134 246 C 135 248, 141 248, 196 248 C 236 248, 257 248, 258 247 C 261 246, 261 241, 258 239 C 256 237, 248 237, 196 237 C 137 237, 136 237, 134 239'
 def logo(w, color, cls='', st='', extra=''):
@@ -87,7 +107,7 @@ JS = r"""
     const lnPlay = (n) => { clearTimeout(this.lnT); set({ screen: 'home', ln: 0, lnN: n, lnPick: n }); this.lnT = setTimeout(() => { this.setState({ ln: n }); this.lnT = setTimeout(() => this.setState({ ln: 0 }), 2500); }, 60); };
     const lnStop = { ln: 0, lnN: 0 };
     Object.assign(v, { lnMenu: st.screen === 'launch', lnChip: st.screen === 'home' && !!st.lnN && !st.ln && !st.plan && !st.sched, lnBack: () => set({ ...lnStop, screen: 'home' }), lnBackTo: () => set({ ...lnStop, screen: 'launch' }), lnAgain: () => lnPlay(st.lnN),
-      lnCls: ['vm', 'vb', 'va'][st.lnV || 0] + (st.lnPlain ? '' : ' nav'), lnVeh: () => set({ lnV: ((st.lnV || 0) + 1) % 3 }), lnVehLabel: ['Solo moto ›', 'Moto y auto ›', 'Solo auto ›'][st.lnV || 0], lnXmas: () => set({ lnPlain: !st.lnPlain }), lnXmasLabel: st.lnPlain ? 'Simular: normal ›' : 'Simular: Navidad ›' });
+      lnCls: ['vm', 'vb', 'va'][st.lnV || 0] + (st.lnPlain ? '' : ' nav'), lnVeh: () => set({ lnV: ((st.lnV || 0) + 1) % 3 }), lnVehLabel: ['Solo moto ›', 'Moto y auto ›', 'Solo auto ›'][st.lnV || 0], lnXmas: () => set({ lnPlain: !st.lnPlain }), lnXmasLabel: st.lnPlain ? 'Simular: normal ›' : 'Simular: Navidad ›' , bnNav: !st.bnPlain, bnPlain: !!st.bnPlain, bnTap: () => set({ bnPlain: !st.bnPlain }), bnLabel: st.bnPlain ? 'Fondo del panel: azul ›' : 'Fondo del panel: Navidad ›' });
     for (let n = 1; n <= 7; n++) { v['ln' + n] = st.screen === 'home' && st.ln === n; v['lnGo' + n] = () => lnPlay(n); }
     Object.values(jumps).forEach((j) => Object.assign(j, lnStop));
     jumps.launch = { ...spZ, ...peShut, ...lnStop, wlMet: false, screen: 'launch' };

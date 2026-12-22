@@ -154,10 +154,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 {cerca.CARD}
 </div>
 <div style="padding:12px 18px 0">
-<button type="button" onClick="{{{{openPlan}}}}" style="width:100%;min-height:96px;border:none;border-radius:18px;background:#0B3E91;display:flex;align-items:center;gap:14px;padding:14px 16px;cursor:pointer;text-align:left">
-<span style="flex:1;display:flex;flex-direction:column;gap:6px"><span style="font-size:17px;font-weight:800;color:#FFFFFF">Tu próximo viaje es gratis</span><span style="font-size:13px;color:#DCE6FA">Se aplica solo al pedir tu viaje</span><span style="align-self:flex-start;min-height:30px;padding:0 14px;border-radius:15px;background:#FFFFFF;color:#0B3E91;font-size:13px;font-weight:800;display:flex;align-items:center">Pedir viaje</span></span>
-<span style="width:60px;height:60px;border-radius:30px;background:rgba(255,255,255,0.14);display:flex;align-items:center;justify-content:center">{ic("gift",30,"#FFFFFF",1.8)}</span>
-</button>
+{arranque.banner(ic("gift",30,"#FFFFFF",1.8))}
 </div>
 </div>
 </sc-if>

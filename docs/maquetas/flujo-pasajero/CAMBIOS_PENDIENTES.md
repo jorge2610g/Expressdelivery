@@ -13,6 +13,7 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 | 5 | 2026-12-22 | Precio fijo en Trinidad (Producción) junto con el ofertado; cupones solo en el fijo | ✅ (4 y 4d) | ⬜ | ⬜ |
 | 6 | 2026-12-22 | El cupón de primer viaje se pone solo, en el precio fijo | ✅ (4d) | ⬜ | ⬜ |
 | 7 | 2026-12-22 | La billetera respeta el cupón: si no queda nada por pagar, no se ofrece | ✅ (4d y 4e) | ⬜ | Revisado |
+| 8 | 2026-12-22 | Fondo de «Tu próximo viaje es gratis» que se cambia desde el panel; ahora, navideño | ✅ (paso 1) | ⬜ | ⬜ y panel |
 
 ## 1. Botones flotantes del mapa más grandes
 
@@ -80,3 +81,15 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
   - si el total es $ 0, «Usar mi billetera» no aparece y se apaga si estaba prendida (captura `04m-viaje-gratis`);
   - sin saldo, tampoco aparece;
   - colores de la paleta única (hoy es morado) y espacio antes del botón de confirmar.
+
+## 8. Fondo de «Tu próximo viaje es gratis» desde el panel
+
+- **Hoy:** el fondo azul `#0B3E91` está fijo en el código (`PassengerFreeTripBanner`, en `lib/passenger_home_view.dart`). Para cambiarlo hay que publicar la app.
+- **Queda:** el fondo lo elige el administrador en la parte del panel donde se edita la pantalla inicial. Se propone sumarlo a la página que ya existe para los anuncios del inicio (`AdminLandingBannersPage`, en Adminexpress), que ya sube imágenes, tiene fechas, y separa por zona y por entorno.
+  - **Diseños listos:** «Azul» (el de hoy) y «Navidad» (captura `01g-viaje-gratis-navidad`).
+  - **Imagen propia:** el administrador sube la suya, con la medida recomendada a la vista. El texto va siempre encima y tiene que leerse bien.
+  - **Fechas de inicio y fin:** al terminar vuelve solo al azul.
+  - Si la imagen no carga o no hay nada elegido, se ve el azul de hoy.
+- El texto y el botón no cambian.
+- **Navidad:** luces, nieve, pinos y la persona con gorro que ya está en la app (`assets/categorias/cat_rperson_navidad.webp`). El dibujo está en `generador/arranque.py` (`FONDO_NAV`).
+- Los teléfonos con la app instalada lo verán después del próximo APK; desde ahí, los cambios de fondo ya no necesitan publicar la app.
