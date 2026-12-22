@@ -26,7 +26,6 @@ Future<bool> fetchCourierLiveEnabled(String merchantId) async {
 }
 
 /// Minutos estimados con la distancia en línea recta, a ~22 km/h, para cuando no hay ruta.
-@visibleForTesting
 int courierEtaMinutes(double meters, {double? routeSeconds}) {
   final secs = routeSeconds ?? (meters / (22000 / 3600));
   final min = (secs / 60).ceil();

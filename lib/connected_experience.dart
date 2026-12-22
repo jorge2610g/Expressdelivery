@@ -1006,7 +1006,26 @@ class _CustomerShellState extends State<_CustomerShell> {
   int revision = 0;
   int passengerHomeEpoch = 0;
   bool passengerFlowActive = false;
-  bool passengerTripNavigationLocked = false;
+  /// Viaje en marcha sin «Varios mototaxis»: no se puede pedir otro.
+  bool passengerServiceBusy = false;
+  final PassengerBackHandler _homeBack = PassengerBackHandler();
+
+  /// Avisa y devuelve true si hay que terminar el viaje actual primero.
+  bool _blockedByCurrentTrip(String message) {
+    if (!passengerServiceBusy) return false;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+    return true;
+  }
+
+  void _switchMode() {
+    if (_blockedByCurrentTrip(
+        'Termina tu viaje actual antes de cambiar de modo.')) {
+      return;
+    }
+    widget.onSwitchMode();
+  }
   String? _selectedHomeModule;
   String? get selectedHomeModule => _selectedHomeModule;
   set selectedHomeModule(String? value) {
@@ -1110,7 +1129,6 @@ class _CustomerShellState extends State<_CustomerShell> {
 
   /// Restaurante o Súper desde el inicio.
   void _openMarketService(String key) {
-    if (passengerTripNavigationLocked) return;
     setState(() {
       index = 0;
       quickDestinationOnEntry = false;
@@ -1146,7 +1164,11 @@ class _CustomerShellState extends State<_CustomerShell> {
           service: widget.service,
           onGo: (place) {
             Navigator.pop(pageContext);
-            if (!mounted || passengerTripNavigationLocked) return;
+            if (!mounted ||
+                _blockedByCurrentTrip(
+                    'Termina tu viaje actual antes de pedir otro.')) {
+              return;
+            }
             setState(() {
               savedPlaceRoute = place;
               passengerHomeEpoch++;
@@ -1519,7 +1541,7 @@ class _CustomerShellState extends State<_CustomerShell> {
         latitude: passengerLandingLatitude,
         longitude: passengerLandingLongitude,
         onOpenRide: _closeMarketService,
-        onOpenDriver: widget.onSwitchMode,
+        onOpenDriver: _switchMode,
         // Sin Viajes ni Envíos en la zona no hay inicio al que volver.
         onOpenServices: _hasMapService ? _closeMarketService : null,
       );
@@ -1594,7 +1616,7 @@ class _CustomerShellState extends State<_CustomerShell> {
       },
       onChanged: refreshAll,
       onHardReset: resetPassengerHome,
-      onSwitchMode: widget.onSwitchMode,
+      onSwitchMode: _switchMode,
       onOpenMarket: () {
         if (!mounted) return;
         setState(() {
@@ -1604,7 +1626,6 @@ class _CustomerShellState extends State<_CustomerShell> {
         });
       },
       onHistory: () {
-        if (passengerTripNavigationLocked) return;
         setState(() {
           historyEpoch++;
           historyInitialFilter = 'all';
@@ -1612,7 +1633,6 @@ class _CustomerShellState extends State<_CustomerShell> {
         });
       },
       onScheduledTrips: () {
-        if (passengerTripNavigationLocked) return;
         setState(() {
           historyEpoch++;
           historyInitialFilter = 'scheduled';
@@ -1620,27 +1640,18 @@ class _CustomerShellState extends State<_CustomerShell> {
         });
       },
       onPayments: () {
-        if (passengerTripNavigationLocked) return;
         setState(() => index = 2);
       },
       onProfile: () {
-        if (passengerTripNavigationLocked) return;
         setState(() => index = 3);
       },
       onFlowStateChanged: (active) {
         if (!mounted || passengerFlowActive == active) return;
         setState(() => passengerFlowActive = active);
       },
-      onTripNavigationLockChanged: (locked) {
-        if (!mounted || passengerTripNavigationLocked == locked) return;
-        setState(() {
-          passengerTripNavigationLocked = locked;
-          if (locked) {
-            index = 0;
-            selectedHomeModule = 'ride';
-            passengerFlowActive = true;
-          }
-        });
+      backHandler: _homeBack,
+      onServiceBusyChanged: (busy) {
+        if (mounted) setState(() => passengerServiceBusy = busy);
       },
       onSavedPlaces: _openSavedPlaces,
       onSafety: () => _openPage(PassengerContactsPage(service: widget.service)),
@@ -1819,9 +1830,8 @@ class _CustomerShellState extends State<_CustomerShell> {
   /// «Usar» en un cupón de viaje: «Fija tu destino» con el cupón ya puesto.
   void _useRideCoupon(String code) {
     final messenger = ScaffoldMessenger.of(context);
-    if (passengerTripNavigationLocked) {
-      messenger.showSnackBar(const SnackBar(
-          content: Text('Termina tu viaje actual y después usa el cupón.')));
+    if (_blockedByCurrentTrip(
+        'Termina tu viaje actual y después usa el cupón.')) {
       return;
     }
     if (!homeServices.contains('ride')) {
@@ -1841,6 +1851,10 @@ class _CustomerShellState extends State<_CustomerShell> {
   }
 
   void _startTripFromHistory(Map<String, dynamic> route, bool reverse) {
+    if (_blockedByCurrentTrip(
+        'Termina tu viaje actual antes de pedir otro.')) {
+      return;
+    }
     final replay = tripRouteForReplay(route, reverse: reverse);
     setState(() {
       repeatTripRoute = replay;
@@ -1869,7 +1883,7 @@ class _CustomerShellState extends State<_CustomerShell> {
       ExpressProfileHubPage(
         service: widget.service,
         driver: false,
-        onSwitchMode: widget.onSwitchMode,
+        onSwitchMode: _switchMode,
         onExit: widget.onExit,
         onSavedAddresses: _openSavedPlaces,
         onSafety: () =>
@@ -1886,20 +1900,18 @@ class _CustomerShellState extends State<_CustomerShell> {
       ),
     ];
 
-    final barVisible = !passengerTripNavigationLocked &&
-        !(index == 0 && passengerFlowActive);
+    final barVisible = !(index == 0 && passengerFlowActive);
     return PopScope(
-      canPop: !passengerTripNavigationLocked &&
-          index == 0 &&
+      canPop: index == 0 &&
           selectedHomeModule != 'market' &&
           !passengerFlowActive,
       onPopInvokedWithResult: (didPop, result) {
-        if (didPop || !mounted || passengerTripNavigationLocked) return;
+        if (didPop || !mounted) return;
         if (index != 0) {
           setState(() => index = 0);
         } else if (selectedHomeModule == 'market' && _hasMapService) {
           _closeMarketService();
-        } else {
+        } else if (!_homeBack.goHome()) {
           setState(() {
             passengerHomeEpoch++;
             passengerFlowActive = false;
@@ -1941,7 +1953,6 @@ class _CustomerShellState extends State<_CustomerShell> {
   static const List<int> _tabPages = [0, 2, 1, 3];
 
   void _selectTab(int tab) {
-    if (passengerTripNavigationLocked) return;
     final page = _tabPages[tab];
     setState(() {
       if (page == 0 && index == 0) {
