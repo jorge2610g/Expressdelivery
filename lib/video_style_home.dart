@@ -109,6 +109,7 @@ import 'marketplace_settlement_cards.dart';
 // Official Flutter panels reused by the public, backend-free presentation.
 part 'express_moto_demo_widgets.dart';
 part 'passenger_route_card.dart';
+part 'passenger_trip_end.dart';
 
 
 const Color expressBlue = Color(0xFF0B57D0);
@@ -1088,15 +1089,6 @@ double _routeConfirmationSheetFraction(
     classicNavigationInset: classicNavigationInset,
     hasPendingRating: hasPendingRating,
   );
-}
-
-double _routeConfirmationBottomPadding(BuildContext context) {
-  final media = MediaQuery.of(context);
-  final usesGestureNavigation = media.systemGestureInsets.bottom > 0;
-
-  if (usesGestureNavigation) return 8;
-
-  return 8 + media.viewPadding.bottom.clamp(0.0, 56.0).toDouble();
 }
 
 double _passengerHomeSheetFraction(BuildContext context) {
@@ -4661,7 +4653,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       if (!mounted) return;
       final currentPending = cachedData?.pendingRating;
       if (currentPending?['id']?.toString() != tripId) return;
-      unawaited(_ratePending(currentPending!));
+      unawaited(_showArrived(currentPending!));
     });
   }
 
@@ -4704,6 +4696,70 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     }
   }
 
+  /// Id del viaje recién terminado que espera la respuesta de la sombrilla.
+  Future<String?> _pendingUmbrellaTrip() async {
+    try {
+      final raw = await supabase
+          .rpc('passenger_pending_umbrella_trip_v1')
+          .timeout(const Duration(seconds: 4));
+      return raw is Map ? raw['trip_id']?.toString() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<Map<String, dynamic>?> _finishedTrip(String tripId) async {
+    try {
+      final row = await supabase
+          .from('trips')
+          .select('id,final_fare,passenger_due_amount,promotion_credit_amount,'
+              'wallet_paid_amount,ride_requests!trips_ride_request_id_fkey('
+              'destination_address,currency,service_mode)')
+          .eq('id', tripId)
+          .maybeSingle()
+          .timeout(const Duration(seconds: 6));
+      return row == null ? null : Map<String, dynamic>.from(row);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Pantalla «Llegaste a …» al terminar el viaje.
+  Future<void> _showArrived(Map<String, dynamic> pending) async {
+    final tripId = pending['id']?.toString() ?? '';
+    final toUserId = pending['to_user_id']?.toString() ?? '';
+    if (tripId.isEmpty || toUserId.isEmpty) return;
+    final results = await Future.wait<Object?>(
+        [_finishedTrip(tripId), _pendingUmbrellaTrip()]);
+    if (!mounted) return;
+    final askUmbrella = results[1] == tripId;
+    if (askUmbrella) _umbrellaAskedTrips.add(tripId);
+    final saved = await Navigator.of(context, rootNavigator: true).push<bool>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (_) => PassengerArrivedPage(
+          summary: PassengerArrivalSummary.of(
+            pending,
+            results[0] as Map<String, dynamic>?,
+          ),
+          askUmbrella: askUmbrella,
+          onRate: (score) => widget.service.submitRating(
+            tripId: tripId,
+            deliveryId: null,
+            toUserId: toUserId,
+            score: score,
+            comment: null,
+          ),
+          onUmbrella: (had) => supabase.rpc(
+            'passenger_report_umbrella_v1',
+            params: {'p_trip_id': tripId, 'p_had_umbrella': had},
+          ),
+        ),
+      ),
+    );
+    if (saved == true) _markRated(pending);
+  }
+
   Future<void> _ratePending(Map<String, dynamic> pending) async {
     final saved = await showExpressRatingDialog(
       context,
@@ -4712,7 +4768,11 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       counterpartLabel: 'conductor',
     );
     if (mounted) unawaited(_askUmbrellaIfPending());
-    if (saved && mounted) {
+    if (saved) _markRated(pending);
+  }
+
+  void _markRated(Map<String, dynamic> pending) {
+    if (mounted) {
       final ratedId = pending['id']?.toString();
       if (ratedId != null && ratedId.isNotEmpty) {
         locallyRatedPendingIds.add(ratedId);
@@ -8358,15 +8418,19 @@ class _PassengerBottomPanel extends StatelessWidget {
       );
     }
 
-    return _PanelShell(
-      controller: controller,
-      darkSurface: _riderHomeDark(context),
-      bottomPadding: destination != null && !routeConfirmed
-          ? _routeConfirmationBottomPadding(context)
-          : null,
-      children: [
-        if (data.activeTrip != null)
-          _PassengerActiveTripCard(
+    // La tarjeta del viaje flota sobre el mapa, sin panel detrás.
+    if (data.activeTrip != null) {
+      return SingleChildScrollView(
+        controller: controller,
+        primary: false,
+        physics: const ClampingScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(
+          12,
+          0,
+          12,
+          14 + MediaQuery.viewPaddingOf(context).bottom,
+        ),
+        child: _PassengerActiveTripCard(
             trip: data.activeTrip!,
             driver: data.counterpart,
             driverProfile: data.driverProfile,
@@ -8416,8 +8480,21 @@ class _PassengerBottomPanel extends StatelessWidget {
                     .contains(data.activeTrip!['status']?.toString())
                 ? () => onCancelTrip(data.activeTrip!)
                 : null,
-          )
-        else if (data.activeDelivery != null &&
+          ),
+      );
+    }
+
+    return _PanelShell(
+      controller: controller,
+      darkSurface: _riderHomeDark(context),
+      soft: data.openRide != null &&
+          data.openRide!['reserved_driver_id'] == null &&
+          !_isScheduledLater(data.openRide!),
+      handle: data.openRide != null &&
+          (data.openRide!['reserved_driver_id'] != null ||
+              _isScheduledLater(data.openRide!)),
+      children: [
+        if (data.activeDelivery != null &&
             data.activeDelivery!['courier_id'] != null)
           ExpressActiveCard(
             icon: Icons.local_shipping_rounded,
@@ -8647,63 +8724,63 @@ class _PassengerBottomPanel extends StatelessWidget {
               'value': 'cash',
               'label': 'Efectivo',
               'icon': Icons.payments_rounded,
-              'color': const Color(0xFF22C55E),
+              'color': PassengerPalette.green,
             },
           if (settings['allow_driver_qr'] == true)
             {
               'value': 'driver_qr',
               'label': 'QR del conductor',
               'icon': Icons.qr_code_2_rounded,
-              'color': const Color(0xFF0E9384),
+              'color': PassengerPalette.blue,
             },
           if (settings['allow_card'] == true)
             {
               'value': 'card',
               'label': 'Tarjeta',
               'icon': Icons.credit_card_rounded,
-              'color': expressBlue,
+              'color': PassengerPalette.blue,
             },
           if (settings['allow_wallet'] == true)
             {
               'value': 'wallet',
               'label': 'Billetera Express',
               'icon': Icons.account_balance_wallet_rounded,
-              'color': const Color(0xFF7A2CF3),
+              'color': PassengerPalette.blue,
             },
           if (settings['allow_pagorut'] == true)
             {
               'value': 'pagorut',
               'label': 'QR Bolivia',
               'icon': Icons.account_balance_rounded,
-              'color': const Color(0xFF0E9384),
+              'color': PassengerPalette.blue,
             },
           if (settings['allow_mercadopago'] == true)
             {
               'value': 'mercado_pago',
               'label': 'Mercado Pago',
               'icon': Icons.wallet_rounded,
-              'color': const Color(0xFF159BD7),
+              'color': PassengerPalette.blue,
             },
           if (settings['allow_santander'] == true)
             {
               'value': 'santander',
               'label': 'Banco Santander',
               'icon': Icons.account_balance_rounded,
-              'color': const Color(0xFFD92D20),
+              'color': PassengerPalette.red,
             },
           if (settings['allow_mach'] == true)
             {
               'value': 'mach',
               'label': 'MACH',
               'icon': Icons.phone_android_rounded,
-              'color': const Color(0xFF6941C6),
+              'color': PassengerPalette.blue,
             },
           if (settings['allow_tenpo'] == true)
             {
               'value': 'tenpo',
               'label': 'Tenpo',
               'icon': Icons.phone_android_rounded,
-              'color': const Color(0xFFF79009),
+              'color': PassengerPalette.orange,
             },
         ];
 
@@ -8729,7 +8806,7 @@ class _PassengerBottomPanel extends StatelessWidget {
                     decoration: BoxDecoration(
                       color: dark
                           ? const Color(0xFF4B5563)
-                          : const Color(0xFFD0D5DD),
+                          : PassengerPalette.fieldLine,
                       borderRadius: BorderRadius.circular(99),
                     ),
                   ),
@@ -8741,7 +8818,7 @@ class _PassengerBottomPanel extends StatelessWidget {
                           child: Text(
                             'Métodos de pago',
                             style: TextStyle(
-                              color: _riderText(sheetContext),
+                              color: PassengerPalette.text(sheetContext),
                               fontSize: 21,
                               fontWeight: FontWeight.w900,
                             ),
@@ -8751,7 +8828,7 @@ class _PassengerBottomPanel extends StatelessWidget {
                           onPressed: () => Navigator.pop(sheetContext),
                           icon: Icon(
                             Icons.close_rounded,
-                            color: _riderText(sheetContext),
+                            color: PassengerPalette.text(sheetContext),
                           ),
                         ),
                       ],
@@ -8766,8 +8843,8 @@ class _PassengerBottomPanel extends StatelessWidget {
                             ? 'Este es el método de pago disponible para tu viaje.'
                             : 'Elige cómo prefieres pagar tu viaje.',
                         style: TextStyle(
-                          color: _riderMuted(sheetContext),
-                          fontSize: 11,
+                          color: PassengerPalette.muted(sheetContext),
+                          fontSize: 13,
                         ),
                       ),
                     ),
@@ -8775,7 +8852,7 @@ class _PassengerBottomPanel extends StatelessWidget {
                   Flexible(
                     child: ListView.builder(
                       shrinkWrap: true,
-                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 16),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
                       itemCount: options.length,
                       itemBuilder: (context, index) {
                         final option = options[index];
@@ -8794,61 +8871,92 @@ class _PassengerBottomPanel extends StatelessWidget {
                                     ? 'Billetera ${_rideMoney(walletAvailable, walletCurrency)} + efectivo ${_rideMoney(fare - walletAvailable, walletCurrency)} al conductor'
                                     : 'Saldo insuficiente · tienes ${_rideMoney(walletAvailable, walletCurrency)}')
                             : null;
-                        return Container(
-                          margin: const EdgeInsets.symmetric(vertical: 2),
-                          decoration: BoxDecoration(
-                            color: selectedOption
-                                ? expressBlue.withValues(alpha: .14)
-                                : Colors.transparent,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Material(type: MaterialType.transparency, child: ListTile(
-                            dense: true,
-                            minVerticalPadding: 8,
-                            leading: Container(
-                              width: 34,
-                              height: 34,
-                              decoration: BoxDecoration(
-                                color: color.withValues(alpha: .14),
-                                borderRadius: BorderRadius.circular(10),
-                              ),
-                              child: Icon(
-                                option['icon']! as IconData,
-                                color: color,
-                                size: 20,
+                        final detail = walletSubtitle ??
+                            switch (value) {
+                              'cash' => 'Pagas al conductor al llegar',
+                              'driver_qr' => 'Escaneas el QR del conductor',
+                              _ => null,
+                            };
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Material(
+                            color: PassengerPalette.surface(sheetContext),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: BorderSide(
+                                color: selectedOption
+                                    ? PassengerPalette.accent(sheetContext)
+                                    : PassengerPalette.border(sheetContext),
+                                width: selectedOption ? 2 : 1,
                               ),
                             ),
-                            enabled: !walletBlocked,
-                            title: Text(
-                              option['label']! as String,
-                              style: TextStyle(
-                                color: walletBlocked
-                                    ? _riderMuted(sheetContext)
-                                    : _riderText(sheetContext),
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            subtitle: walletSubtitle == null
-                                ? null
-                                : Text(
-                                    walletSubtitle,
-                                    key: const ValueKey('wallet-balance-line'),
-                                    style: TextStyle(
-                                      color: walletBlocked
-                                          ? const Color(0xFFD92D20)
-                                          : _riderMuted(sheetContext),
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
-                                    ),
+                            child: InkWell(
+                              key: ValueKey('payment-option-$value'),
+                              borderRadius: BorderRadius.circular(16),
+                              onTap: walletBlocked
+                                  ? null
+                                  : () => Navigator.pop(sheetContext, value),
+                              child: ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(minHeight: 60),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                      horizontal: 14, vertical: 8),
+                                  child: Row(
+                                    children: [
+                                      Icon(option['icon']! as IconData,
+                                          color: color, size: 24),
+                                      const SizedBox(width: 12),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            Text(
+                                              option['label']! as String,
+                                              style: TextStyle(
+                                                color: walletBlocked
+                                                    ? PassengerPalette.muted(
+                                                        sheetContext)
+                                                    : PassengerPalette.text(
+                                                        sheetContext),
+                                                fontSize: 15,
+                                                fontWeight: FontWeight.w800,
+                                              ),
+                                            ),
+                                            if (detail != null)
+                                              Text(
+                                                detail,
+                                                key: walletSubtitle == null
+                                                    ? null
+                                                    : const ValueKey(
+                                                        'wallet-balance-line'),
+                                                style: TextStyle(
+                                                  color: walletBlocked
+                                                      ? PassengerPalette.red
+                                                      : PassengerPalette.muted(
+                                                          sheetContext),
+                                                  fontSize: 12.5,
+                                                ),
+                                              ),
+                                          ],
+                                        ),
+                                      ),
+                                      if (selectedOption)
+                                        Icon(
+                                          Icons.check_circle_rounded,
+                                          color: PassengerPalette.accent(
+                                              sheetContext),
+                                        ),
+                                    ],
                                   ),
-                            trailing: selectedOption
-                                ? const Icon(
-                                    Icons.check_rounded,
-                                    color: expressBlue,
-                                  )
-                                : null,
-                            onTap: () => Navigator.pop(sheetContext, value),
-                          )),
+                                ),
+                              ),
+                            ),
+                          ),
                         );
                       },
                     ),
@@ -17083,9 +17191,6 @@ class _DriverBottomPanel extends StatelessWidget {
       darkSurface: _riderHomeDark(context),
       // When the outer driver tabs are hidden, preserve Android's gesture
       // navigation safe area for the Arrived/Finish/Cancel trip actions.
-      bottomPadding: data.activeTrip != null || data.activeDelivery != null
-          ? 8 + MediaQuery.viewPaddingOf(context).bottom
-          : 6,
       children: [
         if (approved && data.activeTrip == null && data.activeDelivery == null) ...[
           PassengerAdSlot(
@@ -17534,7 +17639,7 @@ class _PendingRatingCard extends StatelessWidget {
                   Text(
                     'Califica al ${kind == 'delivery' ? 'repartidor' : counterpartLabel}',
                     style: const TextStyle(
-                      color: expressDark,
+                      color: PassengerPalette.ink,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
@@ -17542,14 +17647,14 @@ class _PendingRatingCard extends StatelessWidget {
                   const Text(
                     'Toca aquí para dejar tu calificación.',
                     style: TextStyle(
-                      color: expressMuted,
+                      color: PassengerPalette.inkSoft,
                       fontSize: 11,
                     ),
                   ),
                 ],
               ),
             ),
-            const Icon(Icons.chevron_right_rounded, color: expressMuted),
+            const Icon(Icons.chevron_right_rounded, color: PassengerPalette.inkSoft),
           ],
         ),
       ),
@@ -17575,20 +17680,30 @@ class _PanelShell extends StatelessWidget {
   final ScrollController? controller;
   final List<Widget> children;
   final bool darkSurface;
-  final double? bottomPadding;
+
+  /// Fondo gris claro (buscando conductor).
+  final bool soft;
+
+  /// Barrita superior aunque el panel no se arrastre.
+  final bool handle;
 
   const _PanelShell({
     required this.controller,
     required this.children,
     this.darkSurface = false,
-    this.bottomPadding,
+    this.soft = false,
+    this.handle = false,
   });
 
   @override
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: darkSurface ? const Color(0xFF121212) : Colors.white,
+        color: darkSurface
+            ? const Color(0xFF121212)
+            : soft
+                ? PassengerPalette.gray
+                : Colors.white,
         borderRadius:
             const BorderRadius.vertical(top: Radius.circular(24)),
         boxShadow: const [
@@ -17602,7 +17717,7 @@ class _PanelShell extends StatelessWidget {
       child: Builder(
         builder: (context) {
           final content = <Widget>[
-            if (controller != null) ...[
+            if (controller != null || handle) ...[
               Center(
                 child: Container(
                   width: 34,
@@ -17624,7 +17739,7 @@ class _PanelShell extends StatelessWidget {
             16,
             6,
             16,
-            bottomPadding ?? 18 + MediaQuery.viewPaddingOf(context).bottom,
+            18 + MediaQuery.viewPaddingOf(context).bottom,
           );
 
           if (controller == null) {
@@ -17820,7 +17935,7 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: _riderText(context),
+                      color: PassengerPalette.text(context),
                       fontSize: 14,
                       fontWeight: FontWeight.w900,
                       height: 1.15,
@@ -17832,7 +17947,7 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
                     child: LinearProgressIndicator(
                       value: value,
                       minHeight: 6,
-                      backgroundColor: _riderBorder(context),
+                      backgroundColor: PassengerPalette.border(context),
                       valueColor: AlwaysStoppedAnimation<Color>(accent),
                     ),
                   ),
@@ -17842,7 +17957,7 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: _riderMuted(context),
+                      color: PassengerPalette.muted(context),
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
                     ),
@@ -17850,7 +17965,7 @@ class _LoyaltyHomeBarState extends State<_LoyaltyHomeBar> {
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded, color: _riderMuted(context)),
+            Icon(Icons.chevron_right_rounded, color: PassengerPalette.muted(context)),
           ],
         ),
       ),
@@ -18035,20 +18150,20 @@ class _ParcelCollapsedFieldsState extends State<_ParcelCollapsedFields> {
           child: Row(children: [
             Icon(ready ? Icons.check_circle_rounded :
                 Icons.circle_outlined, size: 17,
-                color: ready ? const Color(0xFF17975A) : expressBlue),
+                color: ready ? PassengerPalette.green : PassengerPalette.blue),
             const SizedBox(width: 8),
             Expanded(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: TextStyle(color: _riderText(context),
+                Text(title, style: TextStyle(color: PassengerPalette.text(context),
                   fontWeight: FontWeight.w800, fontSize: 13)),
                 if (open != which) Text(summary,
                   maxLines: 1, overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: _riderMuted(context), fontSize: 11)),
+                  style: TextStyle(color: PassengerPalette.muted(context), fontSize: 11)),
               ],
             )),
             Icon(open == which ? Icons.expand_less : Icons.expand_more,
-              color: _riderMuted(context)),
+              color: PassengerPalette.muted(context)),
           ]),
         ),
       );
@@ -18062,15 +18177,15 @@ class _ParcelCollapsedFieldsState extends State<_ParcelCollapsedFields> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
       decoration: BoxDecoration(
-        color: _riderSoftSurface(context),
-        border: Border.all(color: _riderBorder(context)),
+        color: PassengerPalette.soft(context),
+        border: Border.all(color: PassengerPalette.border(context)),
         borderRadius: BorderRadius.circular(16)),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('Datos del paquete', style: TextStyle(
-            color: _riderText(context), fontWeight: FontWeight.w900)),
+            color: PassengerPalette.text(context), fontWeight: FontWeight.w900)),
           header(0, 'Remitente',
             fromReady ? widget.fromName.text.trim() :
               'Completar contacto de recogida', fromReady),
@@ -18080,7 +18195,7 @@ class _ParcelCollapsedFieldsState extends State<_ParcelCollapsedFields> {
             field(widget.fromPhone, 'Teléfono del remitente',
               phone: true, after: fromReady ? 1 : null),
           ],
-          Divider(color: _riderBorder(context), height: 13),
+          Divider(color: PassengerPalette.border(context), height: 13),
           header(1, 'Destinatario',
             toReady ? widget.toName.text.trim() :
               'Completar contacto de entrega', toReady),
@@ -18090,7 +18205,7 @@ class _ParcelCollapsedFieldsState extends State<_ParcelCollapsedFields> {
             field(widget.toPhone, 'Teléfono del destinatario',
               phone: true, after: toReady ? 2 : null),
           ],
-          Divider(color: _riderBorder(context), height: 13),
+          Divider(color: PassengerPalette.border(context), height: 13),
           header(2, 'Descripción y fotos (opcional)',
             optional ? 'Información guardada' :
               'Agregar solo si es necesario', optional),
@@ -18172,7 +18287,7 @@ class _ParcelDetailsSecondPanel extends StatelessWidget {
             Center(child: Container(
               width: 42, height: 4,
               decoration: BoxDecoration(
-                color: _riderBorder(context),
+                color: PassengerPalette.border(context),
                 borderRadius: BorderRadius.circular(99)))),
             Padding(
               padding: const EdgeInsets.fromLTRB(8, 7, 16, 4),
@@ -18180,10 +18295,10 @@ class _ParcelDetailsSecondPanel extends StatelessWidget {
                 IconButton(
                   onPressed: onBack,
                   icon: Icon(Icons.arrow_back_rounded,
-                    color: _riderText(context)),
+                    color: PassengerPalette.text(context)),
                   tooltip: 'Volver al precio'),
                 Expanded(child: Text('Detalles de la solicitud',
-                  style: TextStyle(color: _riderText(context),
+                  style: TextStyle(color: PassengerPalette.text(context),
                     fontSize: 19, fontWeight: FontWeight.w900))),
               ]),
             ),
@@ -18209,7 +18324,7 @@ class _ParcelDetailsSecondPanel extends StatelessWidget {
                 color: dark ? const Color(0xFF151515)
                     : const Color(0xFFFDFDFD),
                 border: Border(top: BorderSide(
-                  color: _riderBorder(context)))),
+                  color: PassengerPalette.border(context)))),
               child: SizedBox(
                 height: 54,
                 child: FilledButton.icon(
@@ -18221,7 +18336,7 @@ class _ParcelDetailsSecondPanel extends StatelessWidget {
                     : const Icon(Icons.inventory_2_outlined),
                   label: const Text('Solicitar envío'),
                   style: FilledButton.styleFrom(
-                    backgroundColor: expressBlue,
+                    backgroundColor: PassengerPalette.blue,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(18)),
@@ -18423,7 +18538,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: dark
                         ? const Color(0xFF444444)
-                        : const Color(0xFFD0D5DD),
+                        : PassengerPalette.fieldLine,
                     borderRadius: BorderRadius.circular(99),
                   ),
                 ),
@@ -18441,7 +18556,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
                 Text(
                   'Fuera de cobertura',
                   style: TextStyle(
-                    color: _riderText(context),
+                    color: PassengerPalette.text(context),
                     fontSize: 21,
                     fontWeight: FontWeight.w900,
                   ),
@@ -18451,7 +18566,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
                   'Este punto de origen no pertenece a una zona activa de Express. Cambia el origen para ver los servicios y tarifas disponibles.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: _riderMuted(context),
+                    color: PassengerPalette.muted(context),
                     height: 1.4,
                   ),
                 ),
@@ -18554,8 +18669,8 @@ class _CouponSheetState extends State<_CouponSheet> {
     required VoidCallback onTap,
   }) {
     final dark = _riderHomeDark(context);
-    final green = const Color(0xFF16A34A);
-    final accent = applied ? green : expressBlue;
+    final green = PassengerPalette.green;
+    final accent = applied ? green : PassengerPalette.blue;
     final label = info == null
         ? code
         : '${_availableCouponLabel(info, widget.currency)} de descuento';
@@ -18570,7 +18685,7 @@ class _CouponSheetState extends State<_CouponSheet> {
     return Material(
       color: applied
           ? green.withValues(alpha: .10)
-          : (dark ? const Color(0xFF1E1E1E) : const Color(0xFFF8FAFC)),
+          : (dark ? const Color(0xFF1E1E1E) : PassengerPalette.gray),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         key: ValueKey('coupon-sheet-card-$code'),
@@ -18581,7 +18696,7 @@ class _CouponSheetState extends State<_CouponSheet> {
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-                color: applied ? green : _riderBorder(context), width: 1.2),
+                color: applied ? green : PassengerPalette.border(context), width: 1.2),
           ),
           child: Row(
             children: [
@@ -18613,7 +18728,7 @@ class _CouponSheetState extends State<_CouponSheet> {
                         Text(
                           label,
                           style: TextStyle(
-                            color: _riderText(context),
+                            color: PassengerPalette.text(context),
                             fontSize: 14.5,
                             fontWeight: FontWeight.w800,
                           ),
@@ -18644,7 +18759,7 @@ class _CouponSheetState extends State<_CouponSheet> {
                         child: Text(
                           detail,
                           style: TextStyle(
-                              color: _riderMuted(context), fontSize: 12),
+                              color: PassengerPalette.muted(context), fontSize: 12),
                         ),
                       ),
                   ],
@@ -18654,7 +18769,7 @@ class _CouponSheetState extends State<_CouponSheet> {
               Text(
                 actionLabel,
                 style: TextStyle(
-                  color: applied ? const Color(0xFFDC2626) : expressBlue,
+                  color: applied ? PassengerPalette.red : PassengerPalette.blue,
                   fontSize: 13.5,
                   fontWeight: FontWeight.w800,
                 ),
@@ -18674,7 +18789,7 @@ class _CouponSheetState extends State<_CouponSheet> {
       padding: EdgeInsets.only(bottom: bottom),
       child: Container(
         decoration: BoxDecoration(
-          color: _riderSurface(context),
+          color: PassengerPalette.surface(context),
           borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
         ),
         child: SafeArea(
@@ -18690,7 +18805,7 @@ class _CouponSheetState extends State<_CouponSheet> {
                     width: 40,
                     height: 4,
                     decoration: BoxDecoration(
-                      color: _riderBorder(context),
+                      color: PassengerPalette.border(context),
                       borderRadius: BorderRadius.circular(2),
                     ),
                   ),
@@ -18702,7 +18817,7 @@ class _CouponSheetState extends State<_CouponSheet> {
                       child: Text(
                         'Tus cupones',
                         style: TextStyle(
-                          color: _riderText(context),
+                          color: PassengerPalette.text(context),
                           fontSize: 20,
                           fontWeight: FontWeight.w900,
                         ),
@@ -18712,7 +18827,7 @@ class _CouponSheetState extends State<_CouponSheet> {
                       key: const ValueKey('coupon-sheet-close'),
                       onPressed: () => Navigator.pop(context),
                       icon: const Icon(Icons.close_rounded),
-                      color: _riderMuted(context),
+                      color: PassengerPalette.muted(context),
                     ),
                   ],
                 ),
@@ -18814,13 +18929,13 @@ class _CouponSheetState extends State<_CouponSheet> {
                   Text(
                     'Todavía no tienes cupones guardados. Si te regalaron uno, escribe su código arriba.',
                     style:
-                        TextStyle(color: _riderMuted(context), fontSize: 13),
+                        TextStyle(color: PassengerPalette.muted(context), fontSize: 13),
                   ),
                 ],
                 const SizedBox(height: 6),
                 Text(
                   'Solo se usa un cupón por viaje. Los de regalo se cargan en una sola cuenta.',
-                  style: TextStyle(color: _riderMuted(context), fontSize: 12),
+                  style: TextStyle(color: PassengerPalette.muted(context), fontSize: 12),
                 ),
               ],
             ),
@@ -18834,7 +18949,7 @@ class _CouponSheetState extends State<_CouponSheet> {
     return Text(
       text.toUpperCase(),
       style: TextStyle(
-        color: _riderMuted(context),
+        color: PassengerPalette.muted(context),
         fontSize: 11.5,
         fontWeight: FontWeight.w800,
         letterSpacing: .8,
@@ -18923,20 +19038,20 @@ class _ReservedScheduledRideCard extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: const Color(0xFFEAF7F0),
+            color: PassengerPalette.greenLight,
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFFB5E1C8)),
+            border: Border.all(color: PassengerPalette.greenBorder),
           ),
           // Fondo verde claro fijo: el texto es oscuro también en modo oscuro.
           child: DefaultTextStyle.merge(
-            style: const TextStyle(color: Color(0xFF12372F)),
+            style: const TextStyle(color: PassengerPalette.ink),
             child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Row(
                 children: [
                   const CircleAvatar(
-                    backgroundColor: Color(0xFF0B6B5F),
+                    backgroundColor: PassengerPalette.green,
                     child: Icon(Icons.verified_rounded, color: Colors.white),
                   ),
                   const SizedBox(width: 12),
@@ -18945,7 +19060,7 @@ class _ReservedScheduledRideCard extends StatelessWidget {
                       '$name aceptó tu viaje programado',
                       key: const ValueKey('passenger-scheduled-reserved-title'),
                       style: const TextStyle(
-                        fontSize: 18,
+                        fontSize: 19,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
@@ -18959,7 +19074,7 @@ class _ReservedScheduledRideCard extends StatelessWidget {
                     if (vehicle.isNotEmpty) vehicle,
                     if (rating != null) '★ ${rating.toStringAsFixed(1)}',
                   ].join(' · '),
-                  style: const TextStyle(color: expressMuted),
+                  style: const TextStyle(color: PassengerPalette.inkSoft),
                 ),
               ],
               const SizedBox(height: 12),
@@ -18970,7 +19085,7 @@ class _ReservedScheduledRideCard extends StatelessWidget {
               const SizedBox(height: 10),
               Text(
                 '${ride['pickup_address'] ?? 'Resolviendo ubicación…'} → ${ride['destination_address'] ?? 'Resolviendo ubicación…'}',
-                style: const TextStyle(color: expressMuted),
+                style: const TextStyle(color: PassengerPalette.inkSoft),
               ),
             ],
           ),
@@ -18979,10 +19094,23 @@ class _ReservedScheduledRideCard extends StatelessWidget {
         const SizedBox(height: 8),
         SizedBox(
           width: double.infinity,
+          height: 48,
           child: OutlinedButton.icon(
             onPressed: onCancel,
-            icon: const Icon(Icons.close_rounded),
-            label: const Text('Cancelar viaje programado'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: PassengerPalette.accent(context),
+              side: BorderSide(
+                color: PassengerPalette.isDark(context)
+                    ? PassengerPalette.border(context)
+                    : PassengerPalette.fieldLine,
+              ),
+              shape: const StadiumBorder(),
+              textStyle: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+            icon: const Icon(Icons.close_rounded, size: 19),
+            label: Text(ride['service_mode'] == 'parcel'
+                ? 'Cancelar envío'
+                : 'Cancelar viaje programado'),
           ),
         ),
       ],
@@ -19109,9 +19237,9 @@ class _ScheduledRideCard extends StatelessWidget {
           width: double.infinity,
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: const Color(0xFFEAF2FF),
+            color: PassengerPalette.blueLight,
             borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: const Color(0xFFB8D4FF)),
+            border: Border.all(color: PassengerPalette.blueBorder),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -19119,7 +19247,7 @@ class _ScheduledRideCard extends StatelessWidget {
               const Row(
                 children: [
                   CircleAvatar(
-                    backgroundColor: expressBlue,
+                    backgroundColor: PassengerPalette.blue,
                     child: Icon(Icons.event_available_rounded, color: Colors.white),
                   ),
                   SizedBox(width: 12),
@@ -19140,7 +19268,7 @@ class _ScheduledRideCard extends StatelessWidget {
                     ? 'Horario programado'
                     : _formatSchedule(scheduled),
                 style: const TextStyle(
-                  color: expressBlue,
+                  color: PassengerPalette.blue,
                   fontSize: 18,
                   fontWeight: FontWeight.w900,
                 ),
@@ -19151,14 +19279,14 @@ class _ScheduledRideCard extends StatelessWidget {
                     ' → ' +
               (ride['destination_address']?.toString() ??
                   'Resolviendo ubicación…'),
-                style: const TextStyle(color: expressMuted),
+                style: const TextStyle(color: PassengerPalette.inkSoft),
               ),
               const SizedBox(height: 8),
               Text(
                 'Los conductores recibirán tu viaje ' +
                     expressScheduledPublishLeadMinutes.toString() +
                     ' minutos antes de la hora programada.',
-                style: const TextStyle(color: expressMuted),
+                style: const TextStyle(color: PassengerPalette.inkSoft),
               ),
             ],
           ),
@@ -19166,10 +19294,23 @@ class _ScheduledRideCard extends StatelessWidget {
         const SizedBox(height: 8),
         SizedBox(
           width: double.infinity,
+          height: 48,
           child: OutlinedButton.icon(
             onPressed: onCancel,
-            icon: const Icon(Icons.close_rounded),
-            label: const Text('Cancelar viaje programado'),
+            style: OutlinedButton.styleFrom(
+              foregroundColor: PassengerPalette.accent(context),
+              side: BorderSide(
+                color: PassengerPalette.isDark(context)
+                    ? PassengerPalette.border(context)
+                    : PassengerPalette.fieldLine,
+              ),
+              shape: const StadiumBorder(),
+              textStyle: const TextStyle(fontWeight: FontWeight.w800),
+            ),
+            icon: const Icon(Icons.close_rounded, size: 19),
+            label: Text(ride['service_mode'] == 'parcel'
+                ? 'Cancelar envío'
+                : 'Cancelar viaje programado'),
           ),
         ),
       ],
@@ -19598,7 +19739,7 @@ class _PassengerSearchStatusCardState
                 child: Text(
                   '${widget.viewedCount} ${widget.viewedCount == 1 ? 'conductor está viendo' : 'conductores están viendo'} tu solicitud',
                   style: TextStyle(
-                    color: _riderText(context),
+                    color: PassengerPalette.text(context),
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                   ),
@@ -19615,9 +19756,9 @@ class _PassengerSearchStatusCardState
         Container(
           padding: const EdgeInsets.fromLTRB(12, 11, 12, 10),
           decoration: BoxDecoration(
-            color: _riderSoftSurface(context),
+            color: PassengerPalette.soft(context),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: _riderBorder(context)),
+            border: Border.all(color: PassengerPalette.border(context)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -19629,12 +19770,12 @@ class _PassengerSearchStatusCardState
                     width: 38,
                     height: 38,
                     decoration: BoxDecoration(
-                      color: expressBlue.withValues(alpha: .12),
+                      color: PassengerPalette.blue.withValues(alpha: .12),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
                       Icons.radar_rounded,
-                      color: expressBlue,
+                      color: PassengerPalette.blue,
                       size: 22,
                     ),
                   ),
@@ -19646,7 +19787,7 @@ class _PassengerSearchStatusCardState
                         Text(
                           title,
                           style: TextStyle(
-                            color: _riderText(context),
+                            color: PassengerPalette.text(context),
                             fontSize: 17,
                             fontWeight: FontWeight.w900,
                           ),
@@ -19655,7 +19796,7 @@ class _PassengerSearchStatusCardState
                         Text(
                           subtitle,
                           style: TextStyle(
-                            color: _riderMuted(context),
+                            color: PassengerPalette.muted(context),
                             fontSize: 10.5,
                           ),
                         ),
@@ -19666,7 +19807,7 @@ class _PassengerSearchStatusCardState
                     Text(
                       '${(remaining ~/ 60).toString()}:${(remaining % 60).toString().padLeft(2, '0')}',
                       style: TextStyle(
-                        color: _riderText(context),
+                        color: PassengerPalette.text(context),
                         fontSize: 14,
                         fontWeight: FontWeight.w900,
                       ),
@@ -19679,9 +19820,9 @@ class _PassengerSearchStatusCardState
                 child: LinearProgressIndicator(
                   value: progress,
                   minHeight: 3,
-                  backgroundColor: _riderBorder(context),
+                  backgroundColor: PassengerPalette.border(context),
                   valueColor:
-                      const AlwaysStoppedAnimation<Color>(expressBlue),
+                      const AlwaysStoppedAnimation<Color>(PassengerPalette.blue),
                 ),
               ),
               if ((asDouble(widget.ride['rain_surcharge']) ?? 0) > 0) ...[
@@ -19699,7 +19840,7 @@ class _PassengerSearchStatusCardState
                 Text(
                   '${widget.nearbyCount} ${widget.nearbyCount == 1 ? 'vehículo disponible' : 'vehículos disponibles'} cerca',
                   style: const TextStyle(
-                    color: expressBlue,
+                    color: PassengerPalette.blue,
                     fontSize: 10.5,
                     fontWeight: FontWeight.w800,
                   ),
@@ -19712,9 +19853,9 @@ class _PassengerSearchStatusCardState
         Container(
           padding: const EdgeInsets.fromLTRB(10, 8, 8, 8),
           decoration: BoxDecoration(
-            color: _riderSoftSurface(context),
+            color: PassengerPalette.soft(context),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: _riderBorder(context)),
+            border: Border.all(color: PassengerPalette.border(context)),
           ),
           child: Row(
             children: [
@@ -19725,7 +19866,7 @@ class _PassengerSearchStatusCardState
                     Text(
                       'Aceptar automáticamente al más cercano',
                       style: TextStyle(
-                        color: _riderText(context),
+                        color: PassengerPalette.text(context),
                         fontSize: 10.5,
                         fontWeight: FontWeight.w800,
                       ),
@@ -19734,7 +19875,7 @@ class _PassengerSearchStatusCardState
                     Text(
                       'Se elegirá la oferta con menor tiempo de llegada.',
                       style: TextStyle(
-                        color: _riderMuted(context),
+                        color: PassengerPalette.muted(context),
                         fontSize: 9.5,
                       ),
                     ),
@@ -19758,9 +19899,9 @@ class _PassengerSearchStatusCardState
             icon: const Icon(Icons.close_rounded, size: 18),
             label: const Text('Cancelar búsqueda'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFD92D20),
+              foregroundColor: PassengerPalette.red,
               side: BorderSide(
-                color: const Color(0xFFD92D20).withValues(alpha: .55),
+                color: PassengerPalette.red.withValues(alpha: .55),
               ),
             ),
           ),
@@ -20047,7 +20188,7 @@ class _OffersCardState extends State<_OffersCard> {
               icon: const Icon(Icons.close_rounded, size: 22),
               label: const Text('Cancelar solicitud'),
               style: FilledButton.styleFrom(
-                backgroundColor: const Color(0xFFB42318),
+                backgroundColor: PassengerPalette.red,
                 foregroundColor: Colors.white,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
@@ -20063,7 +20204,7 @@ class _OffersCardState extends State<_OffersCard> {
           Text(
             'Elige a un conductor',
             style: TextStyle(
-              color: _riderText(context),
+              color: PassengerPalette.text(context),
               fontSize: 24,
               fontWeight: FontWeight.w900,
               shadows: const [
@@ -20079,7 +20220,7 @@ class _OffersCardState extends State<_OffersCard> {
             children: [
               const Icon(
                 Icons.verified_user_rounded,
-                color: expressBlue,
+                color: PassengerPalette.blue,
                 size: 18,
               ),
               const SizedBox(width: 6),
@@ -20087,7 +20228,7 @@ class _OffersCardState extends State<_OffersCard> {
                 child: Text(
                   'Todos los conductores están verificados',
                   style: TextStyle(
-                    color: _riderText(context),
+                    color: PassengerPalette.text(context),
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
                     shadows: const [
@@ -20123,7 +20264,7 @@ class _OffersCardState extends State<_OffersCard> {
                 child: Text(
                   '${widget.viewedCount} ${widget.viewedCount == 1 ? 'conductor está viendo' : 'conductores están viendo'} tu solicitud',
                   style: TextStyle(
-                    color: _riderText(context),
+                    color: PassengerPalette.text(context),
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
                   ),
@@ -20140,9 +20281,9 @@ class _OffersCardState extends State<_OffersCard> {
         Container(
           padding: const EdgeInsets.fromLTRB(12, 11, 12, 10),
           decoration: BoxDecoration(
-            color: _riderSoftSurface(context),
+            color: PassengerPalette.soft(context),
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: _riderBorder(context)),
+            border: Border.all(color: PassengerPalette.border(context)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -20154,12 +20295,12 @@ class _OffersCardState extends State<_OffersCard> {
                     width: 38,
                     height: 38,
                     decoration: BoxDecoration(
-                      color: expressBlue.withValues(alpha: .12),
+                      color: PassengerPalette.blue.withValues(alpha: .12),
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(
                       Icons.radar_rounded,
-                      color: expressBlue,
+                      color: PassengerPalette.blue,
                       size: 22,
                     ),
                   ),
@@ -20171,7 +20312,7 @@ class _OffersCardState extends State<_OffersCard> {
                         Text(
                           title,
                           style: TextStyle(
-                            color: _riderText(context),
+                            color: PassengerPalette.text(context),
                             fontSize: 17,
                             fontWeight: FontWeight.w900,
                           ),
@@ -20180,7 +20321,7 @@ class _OffersCardState extends State<_OffersCard> {
                         Text(
                           subtitle,
                           style: TextStyle(
-                            color: _riderMuted(context),
+                            color: PassengerPalette.muted(context),
                             fontSize: 10.5,
                           ),
                         ),
@@ -20191,7 +20332,7 @@ class _OffersCardState extends State<_OffersCard> {
                     Text(
                       '${(remaining ~/ 60).toString()}:${(remaining % 60).toString().padLeft(2, '0')}',
                       style: TextStyle(
-                        color: _riderText(context),
+                        color: PassengerPalette.text(context),
                         fontSize: 14,
                         fontWeight: FontWeight.w900,
                       ),
@@ -20205,9 +20346,9 @@ class _OffersCardState extends State<_OffersCard> {
                   child: LinearProgressIndicator(
                     value: progress,
                     minHeight: 3,
-                    backgroundColor: _riderBorder(context),
+                    backgroundColor: PassengerPalette.border(context),
                     valueColor:
-                        const AlwaysStoppedAnimation<Color>(expressBlue),
+                        const AlwaysStoppedAnimation<Color>(PassengerPalette.blue),
                   ),
                 ),
               ],
@@ -20216,7 +20357,7 @@ class _OffersCardState extends State<_OffersCard> {
                 Text(
                   '${widget.nearbyCount} ${widget.nearbyCount == 1 ? 'vehículo disponible' : 'vehículos disponibles'} cerca',
                   style: const TextStyle(
-                    color: expressBlue,
+                    color: PassengerPalette.blue,
                     fontSize: 10.5,
                     fontWeight: FontWeight.w800,
                   ),
@@ -20229,9 +20370,9 @@ class _OffersCardState extends State<_OffersCard> {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
           decoration: BoxDecoration(
-            color: _riderSoftSurface(context),
+            color: PassengerPalette.soft(context),
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: _riderBorder(context)),
+            border: Border.all(color: PassengerPalette.border(context)),
           ),
           child: SwitchListTile.adaptive(
             dense: true,
@@ -20241,7 +20382,7 @@ class _OffersCardState extends State<_OffersCard> {
             title: Text(
               'Aceptar automáticamente al más cercano',
               style: TextStyle(
-                color: _riderText(context),
+                color: PassengerPalette.text(context),
                 fontSize: 10.5,
                 fontWeight: FontWeight.w800,
               ),
@@ -20249,7 +20390,7 @@ class _OffersCardState extends State<_OffersCard> {
             subtitle: Text(
               'Se elegirá la oferta con menor tiempo de llegada.',
               style: TextStyle(
-                color: _riderMuted(context),
+                color: PassengerPalette.muted(context),
                 fontSize: 9.5,
               ),
             ),
@@ -20264,9 +20405,9 @@ class _OffersCardState extends State<_OffersCard> {
             icon: const Icon(Icons.close_rounded, size: 18),
             label: const Text('Cancelar búsqueda'),
             style: OutlinedButton.styleFrom(
-              foregroundColor: const Color(0xFFD92D20),
+              foregroundColor: PassengerPalette.red,
               side: BorderSide(
-                color: const Color(0xFFD92D20).withValues(alpha: .55),
+                color: PassengerPalette.red.withValues(alpha: .55),
               ),
             ),
           ),
@@ -20325,9 +20466,9 @@ class _PassengerDriverOfferCard extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(13, 12, 13, 12),
       decoration: BoxDecoration(
-        color: _riderSoftSurface(context),
+        color: PassengerPalette.soft(context),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: _riderBorder(context)),
+        border: Border.all(color: PassengerPalette.border(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -20338,7 +20479,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
               Text(
                 _rideMoney(fare, currency),
                 style: TextStyle(
-                  color: _riderText(context),
+                  color: PassengerPalette.text(context),
                   fontSize: 23,
                   fontWeight: FontWeight.w900,
                 ),
@@ -20348,7 +20489,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                 Text(
                   '$eta min',
                   style: TextStyle(
-                    color: _riderText(context),
+                    color: PassengerPalette.text(context),
                     fontSize: 17,
                     fontWeight: FontWeight.w800,
                   ),
@@ -20359,7 +20500,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                 Text(
                   'a ${driverKm.toStringAsFixed(1)} km de ti',
                   style: TextStyle(
-                    color: _riderText(context),
+                    color: PassengerPalette.text(context),
                     fontSize: 13,
                     fontWeight: FontWeight.w700,
                   ),
@@ -20372,7 +20513,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                   Text(
                     '${remainingSeconds.clamp(0, 30)} s',
                     style: const TextStyle(
-                      color: expressBlue,
+                      color: PassengerPalette.blue,
                       fontSize: 11,
                       fontWeight: FontWeight.w900,
                     ),
@@ -20385,13 +20526,13 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: expressBlue.withValues(alpha: .12),
+                        color: PassengerPalette.blue.withValues(alpha: .12),
                         borderRadius: BorderRadius.circular(99),
                       ),
                       child: const Text(
                         'Tu tarifa',
                         style: TextStyle(
-                          color: expressBlue,
+                          color: PassengerPalette.blue,
                           fontSize: 10,
                           fontWeight: FontWeight.w900,
                         ),
@@ -20422,7 +20563,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                           ? Icons.beach_access_rounded
                           : Icons.two_wheeler_rounded,
                       size: 14,
-                      color: _riderText(context),
+                      color: PassengerPalette.text(context),
                     ),
                     const SizedBox(width: 5),
                     Text(
@@ -20430,7 +20571,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                           ? 'Con sombrilla'
                           : 'Sin sombrilla',
                       style: TextStyle(
-                        color: _riderText(context),
+                        color: PassengerPalette.text(context),
                         fontSize: 12,
                         fontWeight: FontWeight.w800,
                       ),
@@ -20457,7 +20598,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: _riderText(context),
+                        color: PassengerPalette.text(context),
                         fontSize: 14,
                         fontWeight: FontWeight.w900,
                       ),
@@ -20471,7 +20612,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                               ? ' · $completedTrips viajes'
                               : ''),
                       style: TextStyle(
-                        color: _riderMuted(context),
+                        color: PassengerPalette.muted(context),
                         fontSize: 10.5,
                         fontWeight: FontWeight.w700,
                       ),
@@ -20482,7 +20623,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: _riderMuted(context),
+                          color: PassengerPalette.muted(context),
                           fontSize: 10.5,
                         ),
                       ),
@@ -20493,12 +20634,12 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: const [
                             Icon(Icons.beach_access_rounded,
-                                size: 14, color: expressBlue),
+                                size: 14, color: PassengerPalette.blue),
                             SizedBox(width: 4),
                             Text(
                               'Moto Plus · con sombrilla',
                               style: TextStyle(
-                                color: expressBlue,
+                                color: PassengerPalette.blue,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w800,
                               ),
@@ -20517,8 +20658,8 @@ class _PassengerDriverOfferCard extends StatelessWidget {
             child: LinearProgressIndicator(
               value: remainingSeconds.clamp(0, 30) / 30,
               minHeight: 3,
-              backgroundColor: _riderBorder(context),
-              valueColor: const AlwaysStoppedAnimation<Color>(expressBlue),
+              backgroundColor: PassengerPalette.border(context),
+              valueColor: const AlwaysStoppedAnimation<Color>(PassengerPalette.blue),
             ),
           ),
           const SizedBox(height: 10),
@@ -20528,7 +20669,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                 child: OutlinedButton(
                   onPressed: onReject,
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: _riderText(context),
+                    foregroundColor: PassengerPalette.text(context),
                     minimumSize: const Size(0, 43),
                   ),
                   child: const Text('Rechazar'),
@@ -20539,7 +20680,7 @@ class _PassengerDriverOfferCard extends StatelessWidget {
                 child: FilledButton(
                   onPressed: onAccept,
                   style: FilledButton.styleFrom(
-                    backgroundColor: expressBlue,
+                    backgroundColor: PassengerPalette.blue,
                     foregroundColor: Colors.white,
                     minimumSize: const Size(0, 43),
                   ),
@@ -20585,9 +20726,9 @@ class _OffersHeaderV2 extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
       decoration: BoxDecoration(
-        color: _riderSurface(context),
+        color: PassengerPalette.surface(context),
         borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: _riderBorder(context)),
+        border: Border.all(color: PassengerPalette.border(context)),
         boxShadow: const [
           BoxShadow(color: Color(0x26000000), blurRadius: 16, offset: Offset(0, 5)),
         ],
@@ -20601,7 +20742,7 @@ class _OffersHeaderV2 extends StatelessWidget {
                 Text(
                   count == 1 ? 'Tienes 1 oferta' : 'Tienes $count ofertas',
                   style: TextStyle(
-                    color: _riderText(context),
+                    color: PassengerPalette.text(context),
                     fontSize: 20,
                     fontWeight: FontWeight.w900,
                   ),
@@ -20610,7 +20751,7 @@ class _OffersHeaderV2 extends StatelessWidget {
                 Row(
                   children: [
                     const Icon(Icons.verified_user_rounded,
-                        color: expressBlue, size: 15),
+                        color: PassengerPalette.blue, size: 15),
                     const SizedBox(width: 5),
                     Flexible(
                       child: Text(
@@ -20618,7 +20759,7 @@ class _OffersHeaderV2 extends StatelessWidget {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: _riderMuted(context),
+                          color: PassengerPalette.muted(context),
                           fontSize: 12,
                           fontWeight: FontWeight.w700,
                         ),
@@ -20633,8 +20774,8 @@ class _OffersHeaderV2 extends StatelessWidget {
           TextButton(
             onPressed: onCancel,
             style: TextButton.styleFrom(
-              foregroundColor: const Color(0xFFB42318),
-              backgroundColor: const Color(0xFFB42318).withValues(alpha: .10),
+              foregroundColor: PassengerPalette.red,
+              backgroundColor: PassengerPalette.red.withValues(alpha: .10),
               shape: const StadiumBorder(),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
@@ -20690,19 +20831,21 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
     final bool? umbrella =
         offer['moto_umbrella'] is bool ? offer['moto_umbrella'] as bool : null;
     final plus = umbrella ?? (serviceKey == 'motorcycle_comfort');
-    final showMotoTag = umbrella != null || serviceKey == 'motorcycle_comfort';
+    // Solo dentro del horario de Moto Plus (6:00 a 18:00 de la zona).
+    final showMotoTag = umbrellaHours &&
+        (umbrella != null || serviceKey == 'motorcycle_comfort');
 
     Widget chip(IconData icon, String text) => Expanded(
           child: Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
             decoration: BoxDecoration(
-              color: _riderSoftSurface(context),
+              color: PassengerPalette.soft(context),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 15, color: expressBlue),
+                Icon(icon, size: 15, color: PassengerPalette.blue),
                 const SizedBox(width: 5),
                 Flexible(
                   child: Text(
@@ -20710,7 +20853,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: _riderText(context),
+                      color: PassengerPalette.text(context),
                       fontSize: 12.5,
                       fontWeight: FontWeight.w800,
                     ),
@@ -20725,9 +20868,9 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
       width: double.infinity,
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: _riderSurface(context),
+        color: PassengerPalette.surface(context),
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: _riderBorder(context)),
+        border: Border.all(color: PassengerPalette.border(context)),
         boxShadow: const [
           BoxShadow(color: Color(0x26000000), blurRadius: 16, offset: Offset(0, 5)),
         ],
@@ -20738,9 +20881,9 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
           LinearProgressIndicator(
             value: secs / 30,
             minHeight: 4,
-            backgroundColor: _riderBorder(context),
+            backgroundColor: PassengerPalette.border(context),
             valueColor: AlwaysStoppedAnimation<Color>(
-              secs <= 8 ? const Color(0xFFF79009) : expressBlue,
+              secs <= 8 ? PassengerPalette.orange : PassengerPalette.blue,
             ),
           ),
           Padding(
@@ -20770,7 +20913,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              color: _riderText(context),
+                              color: PassengerPalette.text(context),
                               fontSize: 16,
                               fontWeight: FontWeight.w900,
                             ),
@@ -20784,7 +20927,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                                     ? ' · $completedTrips viajes'
                                     : ''),
                             style: TextStyle(
-                              color: _riderMuted(context),
+                              color: PassengerPalette.muted(context),
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
                             ),
@@ -20795,7 +20938,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                color: _riderMuted(context),
+                                color: PassengerPalette.muted(context),
                                 fontSize: 12,
                               ),
                             ),
@@ -20809,7 +20952,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                         Text(
                           _rideMoney(fare, currency),
                           style: const TextStyle(
-                            color: expressBlue,
+                            color: PassengerPalette.blue,
                             fontSize: 26,
                             fontWeight: FontWeight.w900,
                           ),
@@ -20820,14 +20963,14 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
-                              color: const Color(0xFF12B76A)
+                              color: PassengerPalette.green
                                   .withValues(alpha: .14),
                               borderRadius: BorderRadius.circular(99),
                             ),
                             child: const Text(
                               'Tu tarifa',
                               style: TextStyle(
-                                color: Color(0xFF027A48),
+                                color: PassengerPalette.green,
                                 fontSize: 11,
                                 fontWeight: FontWeight.w900,
                               ),
@@ -20843,10 +20986,9 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                     padding:
                         const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                     decoration: BoxDecoration(
-                      color: (plus
-                              ? const Color(0xFF2E90FA)
-                              : const Color(0xFFF5C451))
-                          .withValues(alpha: .18),
+                      color: plus
+                          ? PassengerPalette.accentSoft(context)
+                          : PassengerPalette.soft(context),
                       borderRadius: BorderRadius.circular(99),
                     ),
                     child: Row(
@@ -20857,13 +20999,13 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                               ? Icons.beach_access_rounded
                               : Icons.two_wheeler_rounded,
                           size: 15,
-                          color: plus ? expressBlue : _riderText(context),
+                          color: plus ? PassengerPalette.blue : PassengerPalette.text(context),
                         ),
                         const SizedBox(width: 5),
                         Text(
                           plus ? 'Moto con sombrilla' : 'Moto sin sombrilla',
                           style: TextStyle(
-                            color: plus ? expressBlue : _riderText(context),
+                            color: plus ? PassengerPalette.blue : PassengerPalette.text(context),
                             fontSize: 12,
                             fontWeight: FontWeight.w800,
                           ),
@@ -20892,7 +21034,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                       child: OutlinedButton(
                         onPressed: onReject,
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: _riderText(context),
+                          foregroundColor: PassengerPalette.text(context),
                           minimumSize: const Size(0, 50),
                           shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(16)),
@@ -20906,7 +21048,7 @@ class _PassengerDriverOfferCardV2 extends StatelessWidget {
                       child: FilledButton(
                         onPressed: onAccept,
                         style: FilledButton.styleFrom(
-                          backgroundColor: expressBlue,
+                          backgroundColor: PassengerPalette.blue,
                           foregroundColor: Colors.white,
                           minimumSize: const Size(0, 50),
                           shape: RoundedRectangleBorder(
@@ -20969,17 +21111,17 @@ class _DriverViewerStack extends StatelessWidget {
                 height: size,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: _riderSoftSurface(context),
+                  color: PassengerPalette.soft(context),
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: _riderSurface(context),
+                    color: PassengerPalette.surface(context),
                     width: 2,
                   ),
                 ),
                 child: Text(
                   '+$extra',
                   style: TextStyle(
-                    color: _riderText(context),
+                    color: PassengerPalette.text(context),
                     fontSize: 9,
                     fontWeight: FontWeight.w900,
                   ),
@@ -21049,7 +21191,7 @@ class _DriverViewerAvatar extends StatelessWidget {
     final initial = name.isEmpty ? '?' : name.substring(0, 1).toUpperCase();
 
     Widget fallback() => Container(
-          color: expressBlue,
+          color: PassengerPalette.blue,
           alignment: Alignment.center,
           child: Text(
             initial,
@@ -21067,7 +21209,7 @@ class _DriverViewerAvatar extends StatelessWidget {
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(
-          color: _riderSurface(context),
+          color: PassengerPalette.surface(context),
           width: 2,
         ),
         boxShadow: const [
@@ -21177,9 +21319,9 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
       margin: const EdgeInsets.only(bottom: 9),
       padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
       decoration: BoxDecoration(
-        color: _riderSoftSurface(context),
+        color: PassengerPalette.soft(context),
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _riderBorder(context)),
+        border: Border.all(color: PassengerPalette.border(context)),
         boxShadow: const [
           BoxShadow(
             color: Color(0x16000000),
@@ -21202,7 +21344,7 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
                         widget.offer['currency'],
                       ),
                       style: TextStyle(
-                        color: _riderText(context),
+                        color: PassengerPalette.text(context),
                         fontSize: 22,
                         fontWeight: FontWeight.w900,
                         height: 1,
@@ -21214,7 +21356,7 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
                       child: Text(
                         '$eta min',
                         style: TextStyle(
-                          color: _riderMuted(context),
+                          color: PassengerPalette.muted(context),
                           fontSize: 16,
                           fontWeight: FontWeight.w900,
                         ),
@@ -21229,7 +21371,7 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
                 decoration: BoxDecoration(
                   color: remaining <= 5
                       ? const Color(0xFFFFE4E6)
-                      : expressBlue.withValues(alpha: .10),
+                      : PassengerPalette.blue.withValues(alpha: .10),
                   borderRadius: BorderRadius.circular(99),
                 ),
                 child: Text(
@@ -21237,7 +21379,7 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
                   style: TextStyle(
                     color: remaining <= 5
                         ? const Color(0xFFBE123C)
-                        : expressBlue,
+                        : PassengerPalette.blue,
                     fontWeight: FontWeight.w900,
                     fontSize: 11,
                   ),
@@ -21264,7 +21406,7 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: _riderText(context),
+                        color: PassengerPalette.text(context),
                         fontSize: 12.5,
                         fontWeight: FontWeight.w900,
                       ),
@@ -21276,7 +21418,7 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
                               ? ' · $completedTrips viajes'
                               : ''),
                       style: TextStyle(
-                        color: _riderMuted(context),
+                        color: PassengerPalette.muted(context),
                         fontSize: 10.5,
                       ),
                     ),
@@ -21288,7 +21430,7 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: _riderMuted(context),
+                        color: PassengerPalette.muted(context),
                         fontSize: 10,
                       ),
                     ),
@@ -21316,7 +21458,7 @@ class _ExpiringRideOfferCardState extends State<_ExpiringRideOfferCard> {
                   child: FilledButton(
                     onPressed: widget.onChoose,
                     style: FilledButton.styleFrom(
-                      backgroundColor: expressBlue,
+                      backgroundColor: PassengerPalette.blue,
                     ),
                     child: const Text('Aceptar'),
                   ),
@@ -22179,13 +22321,13 @@ class _PassengerQrPaymentCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final surface = dark ? const Color(0xFF141414) : Colors.white;
-    final soft = dark ? const Color(0xFF1E1E1E) : const Color(0xFFF7F9FC);
+    final soft = dark ? const Color(0xFF1E1E1E) : PassengerPalette.gray;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: surface,
         borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: _riderBorder(context)),
+        border: Border.all(color: PassengerPalette.border(context)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -22194,7 +22336,7 @@ class _PassengerQrPaymentCard extends StatelessWidget {
             'Paga con QR',
             textAlign: TextAlign.center,
             style: TextStyle(
-              color: _riderText(context),
+              color: PassengerPalette.text(context),
               fontSize: 20,
               fontWeight: FontWeight.w900,
             ),
@@ -22203,29 +22345,29 @@ class _PassengerQrPaymentCard extends StatelessWidget {
           Text(
             driverName + (plate == null ? '' : ' · $plate'),
             textAlign: TextAlign.center,
-            style: TextStyle(color: _riderMuted(context), fontSize: 13, fontWeight: FontWeight.w700),
+            style: TextStyle(color: PassengerPalette.muted(context), fontSize: 13, fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: expressBlue.withValues(alpha: .08),
+              color: PassengerPalette.blue.withValues(alpha: .08),
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: expressBlue.withValues(alpha: .20)),
+              border: Border.all(color: PassengerPalette.blue.withValues(alpha: .20)),
             ),
             child: Row(
               children: [
-                const Icon(Icons.payments_outlined, color: expressBlue),
+                const Icon(Icons.payments_outlined, color: PassengerPalette.blue),
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
                     'Monto a pagar',
-                    style: TextStyle(color: _riderText(context), fontWeight: FontWeight.w800),
+                    style: TextStyle(color: PassengerPalette.text(context), fontWeight: FontWeight.w800),
                   ),
                 ),
                 Text(
                   amountText,
-                  style: const TextStyle(color: expressBlue, fontSize: 20, fontWeight: FontWeight.w900),
+                  style: const TextStyle(color: PassengerPalette.blue, fontSize: 20, fontWeight: FontWeight.w900),
                 ),
               ],
             ),
@@ -22242,7 +22384,7 @@ class _PassengerQrPaymentCard extends StatelessWidget {
                 Text(
                   'QR de pago del conductor',
                   style: TextStyle(
-                    color: _riderText(context),
+                    color: PassengerPalette.text(context),
                     fontWeight: FontWeight.w800,
                   ),
                 ),
@@ -22250,7 +22392,7 @@ class _PassengerQrPaymentCard extends StatelessWidget {
                 Text(
                   'Escanea este QR para pagar al conductor.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: _riderMuted(context), fontSize: 12),
+                  style: TextStyle(color: PassengerPalette.muted(context), fontSize: 12),
                 ),
                 const SizedBox(height: 10),
                 SizedBox(
@@ -22532,7 +22674,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
       }
     }
 
-    final soft = dark ? const Color(0xFF1E1E1E) : const Color(0xFFF7F9FC);
+    final soft = dark ? const Color(0xFF1E1E1E) : PassengerPalette.gray;
     final vehicleLine = _vehicleLabel() +
         (plate == null || plate.isEmpty ? '' : ' · $plate');
     final showEta = eta != null && status != 'driver_waiting' && !isParcel;
@@ -22542,7 +22684,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
     Widget pill(Widget child) => Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
           decoration: BoxDecoration(
-            color: expressBlue.withValues(alpha: .10),
+            color: PassengerPalette.blue.withValues(alpha: .10),
             borderRadius: BorderRadius.circular(12),
           ),
           child: child,
@@ -22574,7 +22716,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                 ),
               ),
       title: compactTitle,
-      titleColor: status == 'emergency' ? const Color(0xFFD92D20) : null,
+      titleColor: status == 'emergency' ? PassengerPalette.red : null,
       subtitle: vehicleLine,
       trailing: [
               if ((trip['driver_id']?.toString() ?? '').isNotEmpty)
@@ -22591,7 +22733,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                       const Text(
                         'PIN',
                         style: TextStyle(
-                          color: expressBlue,
+                          color: PassengerPalette.blue,
                           fontSize: 9,
                           fontWeight: FontWeight.w900,
                           letterSpacing: .8,
@@ -22600,7 +22742,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                       Text(
                         pin!,
                         style: const TextStyle(
-                          color: expressBlue,
+                          color: PassengerPalette.blue,
                           fontSize: 18,
                           fontWeight: FontWeight.w900,
                           letterSpacing: 2,
@@ -22615,7 +22757,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                   Text(
                     _rideMoney(passengerDue ?? fare, currency),
                     style: const TextStyle(
-                      color: expressBlue,
+                      color: PassengerPalette.blue,
                       fontSize: 15,
                       fontWeight: FontWeight.w900,
                     ),
@@ -22661,7 +22803,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
               padding: const EdgeInsets.only(top: 10),
               child: Text('Cuando el repartidor reciba el paquete, '
                 'comenzará la ruta de entrega.',
-                style: TextStyle(color: _riderMuted(context))),
+                style: TextStyle(color: PassengerPalette.muted(context))),
             ),
         ],
       ),
@@ -22673,7 +22815,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
             Text(
               supporting,
               style: TextStyle(
-                color: _riderMuted(context),
+                color: PassengerPalette.muted(context),
                 fontSize: 12,
                 fontWeight: FontWeight.w600,
               ),
@@ -22688,19 +22830,19 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                 vertical: 11,
               ),
               decoration: BoxDecoration(
-                color: expressBlue.withValues(alpha: .08),
+                color: PassengerPalette.blue.withValues(alpha: .08),
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: expressBlue.withValues(alpha: .20)),
+                border: Border.all(color: PassengerPalette.blue.withValues(alpha: .20)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.payments_outlined, color: expressBlue),
+                  const Icon(Icons.payments_outlined, color: PassengerPalette.blue),
                   const SizedBox(width: 9),
                   Expanded(
                     child: Text(
                       passengerDue != null ? 'Pagas al conductor' : 'Tarifa del viaje',
                       style: TextStyle(
-                        color: _riderText(context),
+                        color: PassengerPalette.text(context),
                         fontWeight: FontWeight.w800,
                       ),
                     ),
@@ -22708,7 +22850,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                   Text(
                     _rideMoney(passengerDue ?? fare, currency),
                     style: const TextStyle(
-                      color: expressBlue,
+                      color: PassengerPalette.blue,
                       fontSize: 18,
                       fontWeight: FontWeight.w900,
                     ),
@@ -22725,7 +22867,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                   '${walletPaid > 0 ? ' · billetera −${_rideMoney(walletPaid, currency)}' : ''}'
                   ' · pagas ${_rideMoney(passengerDue ?? 0, currency)} al conductor.'
                   '${promotionCredit > 0 ? ' Express cubre el cupón.' : ''}',
-                  style: TextStyle(color: _riderMuted(context), fontSize: 11, fontWeight: FontWeight.w700),
+                  style: TextStyle(color: PassengerPalette.muted(context), fontSize: 11, fontWeight: FontWeight.w700),
                 ),
               ),
             if (rainExtra > 0) ...[
@@ -22744,7 +22886,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
             decoration: BoxDecoration(
               color: soft,
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: _riderBorder(context)),
+              border: Border.all(color: PassengerPalette.border(context)),
             ),
             child: Row(
               children: [
@@ -22757,7 +22899,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: _riderText(context),
+                          color: PassengerPalette.text(context),
                           fontSize: 16,
                           fontWeight: FontWeight.w900,
                         ),
@@ -22774,7 +22916,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                                     ? ' · Pro'
                                     : ''),
                         style: TextStyle(
-                          color: _riderMuted(context),
+                          color: PassengerPalette.muted(context),
                           fontSize: 11,
                         ),
                       ),
@@ -22787,12 +22929,12 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                             mainAxisSize: MainAxisSize.min,
                             children: const [
                               Icon(Icons.beach_access_rounded,
-                                  size: 14, color: expressBlue),
+                                  size: 14, color: PassengerPalette.blue),
                               SizedBox(width: 4),
                               Text(
                                 'Moto Plus · con sombrilla',
                                 style: TextStyle(
-                                  color: expressBlue,
+                                  color: PassengerPalette.blue,
                                   fontSize: 11,
                                   fontWeight: FontWeight.w800,
                                 ),
@@ -22853,7 +22995,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
               child: Divider(
                 height: 20,
                 thickness: 1,
-                color: _riderBorder(context),
+                color: PassengerPalette.border(context),
               ),
             ),
             Padding(
@@ -22878,7 +23020,7 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
                     child: Text.rich(
                       TextSpan(
                         style: TextStyle(
-                          color: _riderText(context),
+                          color: PassengerPalette.text(context),
                           fontSize: 12,
                         ),
                         children: [
@@ -22906,9 +23048,9 @@ class _PassengerActiveTripCardState extends State<_PassengerActiveTripCard> {
               child: OutlinedButton(
                 onPressed: onCancel,
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFFD92D20),
+                  foregroundColor: PassengerPalette.red,
                   side: const BorderSide(
-                    color: Color(0xFFD92D20),
+                    color: PassengerPalette.red,
                     width: 1.2,
                   ),
                   shape: const StadiumBorder(),
@@ -22933,20 +23075,20 @@ class _TripWazeTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const wazeColor = Color(0xFF0B7FA8);
+    final wazeColor = PassengerPalette.accent(context);
     return Material(
-      color: const Color(0xFF33CCFF).withValues(alpha: .16),
+      color: PassengerPalette.accentSoft(context),
       borderRadius: BorderRadius.circular(14),
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(14),
-        child: const Padding(
-          padding: EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               Icon(Icons.navigation_rounded, size: 20, color: wazeColor),
-              SizedBox(height: 2),
+              const SizedBox(height: 2),
               Text(
                 'Waze',
                 style: TextStyle(
@@ -23106,13 +23248,13 @@ class _PassengerPickupWaitNoticeState
       width: double.infinity,
       padding: const EdgeInsets.all(13),
       decoration: BoxDecoration(
-        color: expressBlue.withValues(alpha: .08),
+        color: PassengerPalette.blue.withValues(alpha: .08),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: expressBlue.withValues(alpha: .22)),
+        border: Border.all(color: PassengerPalette.blue.withValues(alpha: .22)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.timer_outlined, color: expressBlue),
+          const Icon(Icons.timer_outlined, color: PassengerPalette.blue),
           const SizedBox(width: 10),
           Expanded(
             child: Column(
@@ -23125,7 +23267,7 @@ class _PassengerPickupWaitNoticeState
                           ? 'Tiempo de espera cumplido'
                           : 'Tienes $time para abordar',
                   style: TextStyle(
-                    color: _riderText(context),
+                    color: PassengerPalette.text(context),
                     fontWeight: FontWeight.w900,
                   ),
                 ),
@@ -23135,7 +23277,7 @@ class _PassengerPickupWaitNoticeState
                       ? 'El conductor ya sabe que vas.'
                       : 'Confirma para avisarle que estás bajando.',
                   style: TextStyle(
-                    color: _riderMuted(context),
+                    color: PassengerPalette.muted(context),
                     fontSize: 11,
                   ),
                 ),
@@ -23145,6 +23287,16 @@ class _PassengerPickupWaitNoticeState
           const SizedBox(width: 8),
           FilledButton(
             onPressed: acknowledged || busy ? null : _acknowledge,
+            style: FilledButton.styleFrom(
+              backgroundColor: PassengerPalette.blue,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(0, 56),
+              padding: const EdgeInsets.symmetric(horizontal: 18),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+              textStyle:
+                  const TextStyle(fontSize: 17, fontWeight: FontWeight.w700),
+            ),
             child: busy
                 ? const SizedBox.square(
                     dimension: 16,
@@ -23521,7 +23673,7 @@ class _MapSearchRadarState extends State<_MapSearchRadar>
   @override
   Widget build(BuildContext context) {
     final dark = _riderHomeDark(context);
-    final radarColor = dark ? Colors.white : expressBlue;
+    final radarColor = dark ? Colors.white : PassengerPalette.blue;
 
     return AnimatedBuilder(
       animation: controller,
@@ -23585,7 +23737,7 @@ class _MapSearchRadarState extends State<_MapSearchRadar>
               width: 22,
               height: 22,
               decoration: BoxDecoration(
-                color: expressBlue,
+                color: PassengerPalette.blue,
                 shape: BoxShape.circle,
                 border: Border.all(color: Colors.white, width: 3),
                 boxShadow: const [
@@ -23815,9 +23967,19 @@ Future<void> _showDemandExplanation(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(info.title,
-                style: TextStyle(
-                    fontSize: 20, fontWeight: FontWeight.w900, color: text)),
+            Row(
+              children: [
+                _DemandBadge(color: info.color, size: 30),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(info.title,
+                      style: TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w900,
+                          color: text)),
+                ),
+              ],
+            ),
             const SizedBox(height: 8),
             Text(info.detail,
                 style: TextStyle(fontSize: 14, height: 1.4, color: text)),
@@ -24551,7 +24713,7 @@ class _WalletPaymentSummaryState extends State<_WalletPaymentSummary> {
       warning = true;
       lines.add(('Saldo insuficiente', 'tienes ${_rideMoney(_available, currency)}'));
     }
-    final color = warning ? const Color(0xFFD92D20) : const Color(0xFF7A2CF3);
+    final color = warning ? PassengerPalette.red : PassengerPalette.blue;
     return Padding(
       padding: const EdgeInsets.only(top: 9),
       child: Container(
