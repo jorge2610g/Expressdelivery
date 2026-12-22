@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'design/express_skeleton.dart';
+import 'passenger_service_bar.dart';
 import 'friendly_app_error.dart';
 import 'dart:convert';
 import 'dart:math' as math;
@@ -646,17 +647,15 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
                 Positioned(
                   left: 16,
                   right: 16,
-                  bottom: widget.embeddedInServiceBar
-                      ? passengerBarClearance - 4
-                      : 16,
-                  child: _CoverCartBar(
+                  bottom: widget.embeddedInServiceBar ? 0 : 16,
+                  child: _aboveBar(_CoverCartBar(
                     count: cartCount,
                     total: cart.fold<double>(0, (t, i) => t + i.total),
                     currency:
                         cart.first.product['currency_code']?.toString() ??
                         'CLP',
                     onTap: () => _openCart(home),
-                  ),
+                  )),
                 ),
             ],
           ),
@@ -735,6 +734,9 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
       },
     );
   }
+
+  Widget _aboveBar(Widget child) =>
+      widget.embeddedInServiceBar ? PassengerAboveBar(child: child) : child;
 
   /// Barra de la portada: volver, título, campana de Avisos y carrito
   /// (siempre a la vista, con su contador).

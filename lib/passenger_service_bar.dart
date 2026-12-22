@@ -142,6 +142,48 @@ class PassengerBarScroll extends ValueNotifier<bool> {
   }
 }
 
+/// Deja que las pantallas sepan si la barra se ve, para bajar lo que flota
+/// encima de ella (por ejemplo, «Ver carrito»).
+class PassengerBarScope extends InheritedNotifier<PassengerBarScroll> {
+  const PassengerBarScope({
+    super.key,
+    required PassengerBarScroll scroll,
+    required super.child,
+  }) : super(notifier: scroll);
+
+  /// `true` también cuando no hay barra que se oculte.
+  static bool visibleOf(BuildContext context) =>
+      MediaQuery.of(context).accessibleNavigation ||
+      (context
+              .dependOnInheritedWidgetOfExactType<PassengerBarScope>()
+              ?.notifier
+              ?.value ??
+          true);
+}
+
+/// Algo que flota sobre la barra inferior: baja a su lugar cuando se oculta.
+class PassengerAboveBar extends StatelessWidget {
+  final Widget child;
+  const PassengerAboveBar({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final visible = PassengerBarScope.visibleOf(context);
+    return AnimatedPadding(
+      padding: EdgeInsets.only(
+        bottom: visible
+            ? passengerBarClearance - 4
+            : 16 + MediaQuery.viewPaddingOf(context).bottom,
+      ),
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+      child: child,
+    );
+  }
+}
+
 /// Mueve la barra fuera de la pantalla según [scroll]. Al cambiar [page] vuelve
 /// a verse. Con lector de pantalla la barra no se oculta.
 class PassengerBarAutoHide extends StatefulWidget {

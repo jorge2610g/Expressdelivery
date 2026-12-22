@@ -1,4 +1,6 @@
 # Registro de cambios de Express
+- (PR pendiente) **«Ver carrito» baja con la barra** en Restaurante y Súper cuando la barra inferior se oculta al deslizar.
+- (PR pendiente) **Maqueta: portadas nuevas de Restaurante y Súper**, con categorías, anuncios, mejores locales, descuentos, más pedidos o más vendidos y la lista de locales. Falta el visto bueno del propietario.
 - (PR pendiente) **Esqueletos de carga en toda la app** en vez del círculo que gira: cada pantalla que trae datos muestra la forma de su contenido (`ExpressSkeleton`). Los botones ocupados y las esperas del viaje no cambian. Sin interruptor.
 - (PR pendiente) **Maqueta: Restaurante y Súper muestran la dirección de entrega bajo el título**, y al tocarla se abre «¿Dónde quieres recibir?» rediseñada. Falta el visto bueno para pasarlo a la app.
 - (PR pendiente) **Maqueta del pasajero: la billetera se ve como un cupón y solo vale con precio fijo.** Falta el visto bueno del propietario para pasarlo a la app y al servidor.
