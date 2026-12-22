@@ -143,7 +143,7 @@ En la app hoy: `PassengerMapHome` y `_PassengerInitialPanel` (`lib/video_style_h
      - **Con un solo servicio activo (por ejemplo, solo Viajes), la sección «Servicios» entera desaparece**: título y recuadros. El inicio pasa del buscador y los lugares guardados directo a «Cerca de ti» (captura `01a-inicio-un-servicio`).
      - Cuando se vuelve a activar otro servicio en el panel, la sección reaparece sola, con los servicios activos.
   5. **«Cerca de ti»** (18 px, peso 800): mapa **real y en vivo** de 178 px de alto y radio 16, con los conductores en línea alrededor y tu punto azul. Abajo a la izquierda, una píldora blanca: «6 motos cerca · la más cercana a 3 min», calculada con sus posiciones. Al tocar, abre 2. Ver 4.27.
-  6. **Banner «Tu próximo viaje es gratis»**: fondo `#0B3E91`, radio 18, 96 px de alto.
+  6. **Banner «Tu próximo viaje es gratis»**: radio 18, 112 px de alto. **El fondo lo elige el administrador en el panel** (propietario, 2026-12-22): «Navidad» (captura `01g-viaje-gratis-navidad`), «Azul» `#0B3E91` con el ícono de regalo (captura `01h-viaje-gratis-azul`) o una imagen propia. Sin nada elegido, se ve el azul. El título va en 16 px, en una sola línea. Detalle en `CAMBIOS_PENDIENTES.md`, punto 8.
      - Subtítulo: «Se aplica solo al pedir tu viaje».
      - Botón blanco: «Pedir viaje».
      - A la derecha, un regalo dentro de un círculo translúcido.

@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR pendiente) **Maqueta del pasajero: «Tu próximo viaje es gratis» con fondo navideño**, y pendiente 8 anotado: el fondo se elegirá desde el panel. Solo diseño y documentación. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: billetera con cupón y cupón de primer viaje.** «Usar mi billetera» descuenta sobre lo que falta por pagar y no sale si el viaje queda en $ 0; el cupón de primer viaje se pone solo en el precio fijo. Pendientes 5, 6 y 7 anotados. Solo diseño y documentación. Sin interruptor.
 - (PR pendiente) **Pendiente anotado: puntos fijos de recogida en las calles**, con la causa de que hoy no salgan en la app. Solo documentación. Sin interruptor.
 - (PR pendiente) **Maqueta del pasajero: botones del mapa más grandes y cupones solo con precio fijo.** Nueva pantalla 4c, con solo precio ofertado y sin cupones. Se crea `CAMBIOS_PENDIENTES.md` con lo que falta pasar a la app y al servidor. Solo diseño y documentación. Sin interruptor.
