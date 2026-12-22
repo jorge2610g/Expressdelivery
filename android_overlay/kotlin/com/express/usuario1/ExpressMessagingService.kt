@@ -72,11 +72,13 @@ class ExpressMessagingService : FirebaseMessagingService() {
                 manager?.cancel(OFFER_TAG_PREFIX + invalidId, 0)
                 return
             }
-            if (eventType != "ride_request") return
+            // Viaje o envío («ride_request») y pedido de restaurante o súper («delivery_request»).
+            if (eventType != "ride_request" && eventType != "delivery_request") return
             if (isAppVisible()) return
 
             val offerId = data["offer_id"]?.takeIf { it.isNotBlank() }
                 ?: data["ride_request_id"]?.takeIf { it.isNotBlank() }
+                ?: data["delivery_request_id"]?.takeIf { it.isNotBlank() }
                 ?: return
 
             // Una oferta ya vencida no debe avisar al conductor.
@@ -125,7 +127,25 @@ class ExpressMessagingService : FirebaseMessagingService() {
                                         .filter { it.isNotEmpty() },
                                 ),
                             )
-                            .putExtra(FloatingOfferService.EXTRA_ACCEPT_LABEL, data["accept_label"])
+                            .putExtra(
+                                FloatingOfferService.EXTRA_COUNTER_TOTALS,
+                                ArrayList<String>(
+                                    (data["counter_totals"] ?: "")
+                                        .split("|")
+                                        .map { it.trim() }
+                                        .filter { it.isNotEmpty() },
+                                ),
+                            )
+                            .putExtra(FloatingOfferService.EXTRA_PERSON_NAME, data["person_name"])
+                            .putExtra(FloatingOfferService.EXTRA_PERSON_SUB, data["person_sub"])
+                            .putExtra(FloatingOfferService.EXTRA_PERSON_VERIFIED, data["person_verified"])
+                            .putExtra(FloatingOfferService.EXTRA_PRICE_CAPTION, data["price_caption"])
+                            .putExtra(FloatingOfferService.EXTRA_SERVICE_TAG, data["service_tag"])
+                            .putExtra(FloatingOfferService.EXTRA_NOTE, data["note"])
+                            .putExtra(
+                                FloatingOfferService.EXTRA_ACCEPT_LABEL,
+                                data["accept_text"] ?: data["accept_label"],
+                            )
                             .putExtra(FloatingOfferService.EXTRA_ACTIONS, data["card_actions"] ?: "open_only")
                             .putExtra(FloatingOfferService.EXTRA_EXPIRES_AT, expiresAt)
                             .putExtra(

@@ -9670,7 +9670,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
           .toList(),
       deliveries: data.deliveries
           .where((d) =>
-              !viewedDeliveryRequestIds.contains(d['id']?.toString()) ||
+              !viewedDeliveryRequestIds.contains(_deliveryViewKey(d)) ||
               d['id']?.toString() == driverDeliveryPopupId)
           .toList(),
       now: DateTime.now().toUtc(),
@@ -9681,6 +9681,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
         asDouble(row['pickup_longitude']),
       ),
       paymentLabel: _paymentLabel,
+      categoryLabel: _rideCategoryLabel,
+      noteOf: _driverOfferNoteText,
     );
     final handoff = _nativeHandoffDeadline;
     if (card != null &&
@@ -9756,6 +9758,23 @@ class _DriverMapHomeState extends State<DriverMapHome>
           .eq('id', offerId)
           .maybeSingle();
       if (!mounted || _appInForeground) return;
+
+      // La tarjeta puede ser de un pedido o un envío de delivery_requests, que no
+      // está entre los viajes. El plazo lo corta la propia tarjeta.
+      if (ride == null) {
+        final delivery = await supabase
+            .from('delivery_requests')
+            .select('status,courier_id,channel')
+            .eq('id', offerId)
+            .maybeSingle();
+        if (!mounted || _appInForeground) return;
+        if (delivery != null &&
+            delivery['status'] == 'searching' &&
+            delivery['courier_id'] == null &&
+            delivery['channel']?.toString() == ExpressRuntimeChannel.name) {
+          return;
+        }
+      }
 
       final status = ride?['status']?.toString();
       final expiresAt =
@@ -9872,8 +9891,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
     bool dismissOnly = false,
     bool? sequential,
     String? service,
+    bool replay = false,
   }) {
-    if (!_floatingDismissHandledIds.add(id)) return;
+    // La lista guardada por la tarjeta (replay) repite lo que ya llegó en vivo;
+    // un toque nuevo sí cuenta: un pedido puede volver en otra vuelta.
+    if (!_floatingDismissHandledIds.add(id) && replay) return;
     final rides = cachedData?.rides ?? const <Map<String, dynamic>>[];
     Map<String, dynamic>? ride;
     for (final row in rides) {
@@ -9882,9 +9904,14 @@ class _DriverMapHomeState extends State<DriverMapHome>
         break;
       }
     }
-    final isDelivery = service == 'delivery';
+    // Un envío de ride_requests también llega como 'delivery': manda la fila.
+    final delivery = _cachedDelivery(id);
+    final isMarket = service == 'market';
+    final isDelivery = isMarket ||
+        delivery != null ||
+        (service == 'delivery' && ride == null);
     final isSequential = sequential ??
-        (ride != null && ride['dispatch_style'] == 'sequential');
+        ((ride ?? delivery)?['dispatch_style'] == 'sequential');
     unawaited(AppErrorReporter.event(
       'FLOATING_OFFER_ACTION_SENT',
       source: 'driver_floating_offer_open',
@@ -9893,7 +9920,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
     ));
     if (_nativeHandoffOfferId == id) _nativeHandoffOfferId = null;
     if (isDelivery) {
-      viewedDeliveryRequestIds.add(id);
+      viewedDeliveryRequestIds.add(
+          delivery == null ? id : _deliveryViewKey(delivery));
     } else {
       viewedRideRequestIds.add(id);
       unawaited(() async {
@@ -9907,6 +9935,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
           .declineFixedDispatch(id)
           .catchError((Object _) {}));
       _dropUnavailableRide(id);
+    }
+    // Pedido uno a uno: rechazar lo pasa al siguiente repartidor, como en la app.
+    if (!dismissOnly && isDelivery && isSequential) {
+      unawaited(widget.service
+          .declineDeliveryFixedDispatch(id)
+          .catchError((Object _) {}));
     }
     if (!_appInForeground) unawaited(_syncFloatingOffer());
   }
@@ -9968,6 +10002,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
   /// Acción de aceptar/contraofertar tomada en la tarjeta nativa: la solicitud
   /// queda como vista y protegida contra bajas/popups hasta resolverse.
   void _markOfferActionInProgress(String id) {
+    final delivery = _cachedDelivery(id);
+    if (delivery != null) {
+      viewedDeliveryRequestIds.add(_deliveryViewKey(delivery));
+    }
     viewedRideRequestIds.add(id);
     _acceptGuard.begin(id, DateTime.now().toUtc());
   }
@@ -9989,6 +10027,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
         dismissOnly: item.action == 'dismiss',
         sequential: item.sequential,
         service: item.service,
+        replay: true,
       );
     }
     final pending = await _floatingOffers.bridge.consumePendingAction();
@@ -10021,6 +10060,43 @@ class _DriverMapHomeState extends State<DriverMapHome>
         )),
       );
     }
+  }
+
+  Map<String, dynamic>? _cachedDelivery(String id) {
+    for (final row in cachedData?.deliveries ?? const <Map<String, dynamic>>[]) {
+      if (row['id']?.toString() == id) return row;
+    }
+    return null;
+  }
+
+  /// Aceptar un pedido desde la tarjeta: la misma función del botón de la app.
+  /// Devuelve false si debe abrirse el detalle (el precio cambió).
+  Future<bool> _acceptMarketFromCard(
+    Map<String, dynamic> row,
+    FloatingOfferIntent intent,
+  ) async {
+    final fresh = asDouble(row['proposed_fare']);
+    final shown = asDouble(intent.fareAmount);
+    if (fresh == null || shown == null || (fresh - shown).abs() > 0.0001) {
+      if (mounted && _appInForeground) {
+        ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+          const SnackBar(content: Text('El precio cambió, revisa la oferta.')),
+        );
+      }
+      return false;
+    }
+    unawaited(AppErrorReporter.event(
+      'FLOATING_OFFER_ACTION_SENT',
+      source: 'driver_floating_offer_open',
+      screen: 'driver_home',
+      context: const {'action': 'accept', 'service': 'market'},
+    ));
+    // La guarda de aceptación es de viajes: sin soltarla, la pantalla esperaría
+    // un viaje que no existe.
+    _acceptGuard.settle(
+        row['id'].toString(), DateTime.now().toUtc(), accepted: false);
+    await _submitDriverDeliveryOffer(row, fresh);
+    return true;
   }
 
   /// Ejecuta aceptar/contraofertar elegido en la tarjeta con las MISMAS
@@ -10089,6 +10165,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
     final samePopupAction = driverRequestPopupId == id &&
         intent != null &&
         (intent.action == 'accept' || intent.action == 'counter');
+    // Lo mismo si la ventana del pedido ya se abrió sola al volver.
+    final sameDeliveryAction =
+        driverDeliveryPopupId == id && intent?.action == 'accept';
     var data = cachedData;
     // Arranque en frío con aceptar: la pantalla aún no cargó. Se lee solo el
     // perfil (en paralelo con lo demás) y el servidor valida el resto.
@@ -10100,10 +10179,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
         data.profile['approval_status'] != 'approved' ||
         data.activeTrip != null || data.activeDelivery != null ||
         (driverRequestPopupId != null && !samePopupAction) ||
-        driverDeliveryPopupId != null)) {
+        (driverDeliveryPopupId != null && !sameDeliveryAction))) {
       // Si el popup ya muestra esta misma oferta (llegó sola por tiempo real),
       // el toque solo la enfoca: no es un bloqueo ni debe mostrar error.
-      if (driverRequestPopupId != id) {
+      if (driverRequestPopupId != id && driverDeliveryPopupId != id) {
         _reportFloatingOfferBlock('driver_unavailable_or_popup_busy');
       }
       return;
@@ -10186,6 +10265,14 @@ class _DriverMapHomeState extends State<DriverMapHome>
             data.profile['approval_status'] != 'approved' ||
             data.activeTrip != null || data.activeDelivery != null) return;
       }
+      // Aceptar un pedido: no está entre los viajes, se busca entre las entregas.
+      // Un viaje no espera esta consulta.
+      if (!wantsDeliveries && !rides.any((r) => r['id']?.toString() == id)) {
+        deliveries = await guarded(widget.service.availableDeliveries,
+            'FLOATING_DELIVERY_REFRESH_FAILED');
+        if (!mounted || !_appInForeground ||
+            supabase.auth.currentUser?.id != account) return;
+      }
       final target = resolveFloatingOfferFocus(
         offerId: id,
         rides: rides,
@@ -10237,6 +10324,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
           _reportFloatingOfferBlock('delivery_not_authorized');
           return;
         }
+        if (intent?.action == 'accept' &&
+            target.item['marketplace_order_id'] != null &&
+            await _acceptMarketFromCard(target.item, intent!)) {
+          return;
+        }
+        if (!mounted || driverDeliveryPopupId == id) return;
         _openDeliveryRequestPopup(target.item, automatic: false);
         if (driverDeliveryPopupId != id) {
           _reportFloatingOfferBlock('delivery_popup_not_presented');
@@ -14376,8 +14469,14 @@ class _DriverMapHomeState extends State<DriverMapHome>
     String id,
   ) async {
     try {
-      final native = await _floatingOffers.bridge.offerDisplayState(id);
+      var native = await _floatingOffers.bridge.offerDisplayState(id);
       if (!mounted || !_appInForeground || driverRequestPopupId != null) return;
+      final turn = ride['dispatch_style'] == 'sequential'
+          ? DateTime.tryParse(
+                  ride['fixed_attempt_expires_at']?.toString() ?? '')
+              ?.toUtc()
+          : null;
+      if (native != null && !native.belongsToTurn(turn)) native = null;
       if (native != null && native.isOverAt(DateTime.now().toUtc())) {
         // Ya se vio (y terminó o se descartó) afuera: queda vista, sin ventana ni sonido.
         viewedRideRequestIds.add(id);
@@ -14428,7 +14527,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
         deliveryDeadline.isAfter(now)) {
       _nativeHandoffOfferId = deliveryId;
       _nativeHandoffDeadline = deliveryDeadline;
-      viewedDeliveryRequestIds.remove(deliveryId);
+      viewedDeliveryRequestIds.removeWhere(
+          (key) => key == deliveryId || key.startsWith('$deliveryId@'));
       _closeDriverDeliveryPopup(showNext: false);
     }
   }
@@ -14716,10 +14816,16 @@ class _DriverMapHomeState extends State<DriverMapHome>
       if (!_automaticPopupGateIds.add(id)) return;
       unawaited(() async {
         try {
-          final native = await _floatingOffers.bridge.offerDisplayState(id);
+          var native = await _floatingOffers.bridge.offerDisplayState(id);
           if (!mounted || !_appInForeground) return;
+          final turn = delivery['dispatch_style'] == 'sequential'
+              ? DateTime.tryParse(
+                      delivery['fixed_attempt_expires_at']?.toString() ?? '')
+                  ?.toUtc()
+              : null;
+          if (native != null && !native.belongsToTurn(turn)) native = null;
           if (native != null && native.isOverAt(DateTime.now().toUtc())) {
-            viewedDeliveryRequestIds.add(id);
+            viewedDeliveryRequestIds.add(_deliveryViewKey(delivery));
             return;
           }
           _presentDeliveryRequestPopup(
@@ -16072,7 +16178,6 @@ class _DriverRequestPopup extends StatelessWidget {
     final parcel = !marketplaceOrder &&
         (delivery || ride['service_mode'] == 'parcel');
     final market = marketplaceOrder && ride['merchant_category'] == 'markets';
-    final couponDiscount = asDouble(ride['benefit_discount_amount']) ?? 0;
     final tripKm = asDouble(ride['route_distance_km']);
     final payment = ride['payment_method']?.toString();
     final pickupKm = _pickupDistanceKm(
@@ -16094,6 +16199,7 @@ class _DriverRequestPopup extends StatelessWidget {
     final scheduleLabel =
         scheduledAt == null ? null : _driverScheduleLabel(scheduledAt);
     final walletNote = _driverWalletNote(ride, fare);
+    final couponNote = _driverCouponNote(ride);
     final window = automatic && windowDeadline != null;
 
     return DriverRequestView(
@@ -16139,17 +16245,8 @@ class _DriverRequestPopup extends StatelessWidget {
               : parcel
                   ? 'Llevar un paquete'
                   : ''),
-      priceLabel: fixedCoupon
-          ? 'Paga el pasajero'
-          : couponFree
-              ? 'Express te paga'
-              : marketplaceOrder
-                  ? 'Tarifa del pedido'
-                  : parcel
-                      ? 'Tarifa del envío'
-                      : sequentialFixed
-                          ? 'Precio fijo'
-                          : 'Ofrece',
+      priceLabel: driverFloatingPriceCaption(counterRules,
+          market: marketplaceOrder, parcel: parcel),
       price: _rideMoney(
           rainExtra > 0 && rainExtra < fare ? fare - rainExtra : fare,
           currency),
@@ -16188,17 +16285,14 @@ class _DriverRequestPopup extends StatelessWidget {
             key: const ValueKey('free-coupon-offer-line'),
             icon: Icons.card_giftcard_rounded,
             tone: DriverRequestNoteTone.money,
-            text: 'Viaje gratis con cupón: no cobres. '
-                '${_rideMoney(fare, currency)} van a tu billetera.',
+            text: couponNote!,
           ),
         if (fixedCoupon)
           DriverRequestNote(
             key: const ValueKey('fixed-coupon-offer-line'),
             icon: Icons.confirmation_number_rounded,
             tone: DriverRequestNoteTone.money,
-            text: 'Cobras ${_rideMoney(fare, currency)} y '
-                '${_rideMoney(couponDiscount, currency)} del cupón van a tu '
-                'billetera. Total ${_rideMoney(fare + couponDiscount, currency)}.',
+            text: couponNote!,
           ),
       ],
       fromLabel: marketplaceOrder ? 'Recoger en el local' : 'Recogida',
@@ -23314,6 +23408,38 @@ Widget _driverScheduleBanner(String title, String detail, {Key? key}) {
       ),
     ]),
   );
+}
+
+/// Cupón de una solicitud: qué cobra el conductor y qué va a su billetera.
+String? _driverCouponNote(Map<String, dynamic> ride) {
+  final rules = driverCounterOfferRules(ride);
+  final currency = ride['currency'];
+  final fare = rules.fare;
+  if (rules.couponFree) {
+    return 'Viaje gratis con cupón: no cobres. '
+        '${_rideMoney(fare, currency)} van a tu billetera.';
+  }
+  if (rules.fixedCoupon) {
+    final discount = asDouble(ride['benefit_discount_amount']) ?? 0;
+    return 'Cobras ${_rideMoney(fare, currency)} y '
+        '${_rideMoney(discount, currency)} del cupón van a tu '
+        'billetera. Total ${_rideMoney(fare + discount, currency)}.';
+  }
+  return null;
+}
+
+/// Avisos de la oferta en la tarjeta flotante, uno por línea: los mismos que
+/// muestra la oferta dentro de la app.
+String? _driverOfferNoteText(Map<String, dynamic> ride) {
+  final at = _driverScheduledAt(ride);
+  final rain = asDouble(ride['rain_surcharge']) ?? 0;
+  final lines = <String>[
+    if (at != null) 'Viaje programado: sale a las ${_driverScheduleLabel(at)}.',
+    if (rain > 0) 'Incluye adicional por lluvia: ${_rideMoney(rain, ride['currency'])}.',
+    ?_driverWalletNote(ride, asDouble(ride['proposed_fare']) ?? 0),
+    ?_driverCouponNote(ride),
+  ];
+  return lines.isEmpty ? null : lines.join('\n');
 }
 
 String? _driverWalletNote(Map<String, dynamic> ride, num fare, {num? walletPaid}) {

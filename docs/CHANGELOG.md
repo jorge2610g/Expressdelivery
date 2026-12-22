@@ -1,4 +1,6 @@
 # Registro de cambios de Express
+- (PR #1106) **Tarjeta flotante nueva del conductor** (Android 206), según la maqueta aprobada: blanca, con pasajero o local, precio, recorrido, distancia, pago y avisos de cupón o billetera. «+ Bs 1» primero se elige y después se confirma. La misma tarjeta sale con el teléfono bloqueado.
+- (PR #1106) **Los pedidos de restaurante y supermercado salen en la tarjeta flotante** y se aceptan o rechazan desde ahí (Android 206). Las versiones anteriores siguen con la notificación. Si un pedido vuelve al mismo conductor en otra vuelta, empieza con su propio reloj.
 - (PR #1105) **«Buscando viajes» en movimiento.** En el Inicio del conductor, el círculo es un radar que gira, los puntos aparecen uno a uno y una rayita recorre el borde de abajo. Si el teléfono pide reducir el movimiento, queda quieta.
 - (PR #1104) **«Tu repartidor ya está afuera».** En restaurante y súper, el cliente recibe un aviso cuando el repartidor toca «Llegué con el cliente». Migración `20261223180000`, aplicada.
 - (PR #1103) **Un aviso push por cada cambio.** Cada pedido de restaurante o súper manda 5 en vez de hasta 11, el saludo automático del conductor no manda push y quien cancela no recibe su propio aviso. Migraciones `20261223160000`, `20261223170000` y `20261223120000` (sin avisos tras cerrar sesión), aplicadas.

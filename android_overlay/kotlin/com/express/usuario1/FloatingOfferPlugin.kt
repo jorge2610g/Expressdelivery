@@ -180,6 +180,23 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
                                 ?: emptyList<String>()
                         )
                     )
+                    .putExtra(
+                        FloatingOfferService.EXTRA_COUNTER_TOTALS,
+                        ArrayList<String>(
+                            (args["counterTotals"] as? List<*>)
+                                ?.mapNotNull { it as? String }
+                                ?: emptyList<String>()
+                        )
+                    )
+                    .putExtra(FloatingOfferService.EXTRA_PERSON_NAME, args["personName"] as? String)
+                    .putExtra(FloatingOfferService.EXTRA_PERSON_SUB, args["personSub"] as? String)
+                    .putExtra(
+                        FloatingOfferService.EXTRA_PERSON_VERIFIED,
+                        if (args["personVerified"] == true) "1" else "0"
+                    )
+                    .putExtra(FloatingOfferService.EXTRA_PRICE_CAPTION, args["priceCaption"] as? String)
+                    .putExtra(FloatingOfferService.EXTRA_SERVICE_TAG, args["serviceTag"] as? String)
+                    .putExtra(FloatingOfferService.EXTRA_NOTE, args["note"] as? String)
                     .putExtra(FloatingOfferService.EXTRA_ACCEPT_LABEL, args["acceptLabel"] as? String)
                     .putExtra(FloatingOfferService.EXTRA_ACTIONS, args["actions"] as? String)
                     .putExtra(
@@ -361,9 +378,13 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
     companion object {
         const val CHANNEL = "express/floating_offers"
         const val TRIP_CHANNEL = "express/trip_actions"
-        // Canal y título que usa el servidor para los avisos de nueva solicitud.
+        // Canal y títulos que usa el servidor para los avisos de nueva solicitud.
         private const val RIDE_OFFER_CHANNEL = "express_urgent"
-        private const val RIDE_OFFER_TITLE = "Nueva solicitud disponible"
+        private val OFFER_TITLES = setOf(
+            "Nueva solicitud disponible",
+            "Nueva solicitud de viaje",
+            "Nuevo pedido de restaurante",
+        )
         private const val PENDING_OPEN_PREFS = "express_floating_offer_open_v1"
         private const val SHOW_CONFIRM_TIMEOUT_MS = 3000L
         private const val TRIP_ACTION_PREFS = "express_trip_action_pending_v1"
@@ -404,7 +425,7 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
                 val notification = active.notification ?: continue
                 if (notification.channelId != RIDE_OFFER_CHANNEL) continue
                 val title = notification.extras?.getCharSequence(Notification.EXTRA_TITLE)?.toString()
-                if (title != RIDE_OFFER_TITLE) continue
+                if (title !in OFFER_TITLES) continue
                 manager.cancel(active.tag, active.id)
                 cancelled++
             }

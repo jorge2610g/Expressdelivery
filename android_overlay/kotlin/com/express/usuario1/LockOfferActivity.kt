@@ -94,11 +94,11 @@ class LockOfferActivity : Activity() {
         (resources.displayMetrics.density * value + 0.5f).toInt()
 
     private fun buildContent(): FrameLayout {
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(14, 20, 32)) }
+        val root = FrameLayout(this).apply { setBackgroundColor(Color.rgb(11, 31, 69)) }
         val column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(dp(24), dp(72), dp(24), 0)
+            setPadding(dp(24), dp(62), dp(24), 0)
         }
         column.addView(TextClock(this).apply {
             setTextColor(Color.WHITE)
@@ -114,10 +114,11 @@ class LockOfferActivity : Activity() {
         })
         column.addView(TextView(this).apply {
             text = "Nueva oferta de Express"
-            setTextColor(Color.rgb(147, 197, 253))
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            setTextColor(Color.rgb(169, 194, 240))
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER_HORIZONTAL
-            setPadding(0, dp(20), 0, 0)
+            setPadding(0, dp(14), 0, 0)
         })
         root.addView(
             column,

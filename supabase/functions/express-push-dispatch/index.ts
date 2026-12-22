@@ -310,6 +310,49 @@ function offerCategoryLabel(category: string, parcel: boolean): string {
   return value.toUpperCase();
 }
 
+// Mismo texto que la oferta dentro de la app (_rideCategoryLabel).
+function offerServiceTag(category: string): string {
+  const value = category.trim();
+  if (value === "motorcycle_comfort") return "Moto Plus";
+  if (value === "motorcycle") return "Moto Express";
+  return value;
+}
+
+// Cupón o billetera: qué cobra el conductor y qué va a su billetera. Mismos textos
+// que _driverCouponNote y _driverWalletNote de la app.
+function offerMoneyNote(o: {
+  fare: number;
+  discount: number;
+  free: boolean;
+  method: string;
+  wallet: number;
+  currency: string;
+}): string {
+  if (!Number.isFinite(o.fare) || o.fare <= 0) return "";
+  const money = (value: number) => value <= 0
+    ? (o.currency === "CLP" ? "$ 0" : "Bs 0")
+    : formatOfferPrice(value, o.currency);
+  const lines: string[] = [];
+  if (o.method === "wallet") {
+    lines.push("No cobres: pagó con su billetera Express. " + money(o.fare) + " van a tu billetera.");
+  } else if (o.wallet > 0 && (o.method === "cash" || o.method === "driver_qr")) {
+    lines.push(
+      "Cobra " + money(Math.max(0, o.fare - o.wallet)) +
+        (o.method === "driver_qr" ? " por QR. " : " en efectivo. ") +
+        money(o.wallet) + " de su billetera van a la tuya.",
+    );
+  }
+  if (o.free) {
+    lines.push("Viaje gratis con cupón: no cobres. " + money(o.fare) + " van a tu billetera.");
+  } else if (o.discount > 0) {
+    lines.push(
+      "Cobras " + money(o.fare) + " y " + money(o.discount) +
+        " del cupón van a tu billetera. Total " + money(o.fare + o.discount) + ".",
+    );
+  }
+  return lines.join("\n");
+}
+
 // Distancia en línea recta (km) entre dos puntos.
 function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const rad = (v: number) => (v * Math.PI) / 180;
@@ -466,6 +509,7 @@ Deno.serve(async (req: Request) => {
     for (
       const key of [
         "ride_request_id",
+        "delivery_request_id",
         "offer_id",
         "trip_id",
         "zone_id",
@@ -535,6 +579,7 @@ Deno.serve(async (req: Request) => {
 
     const urgentTypes = new Set([
       "ride_request",
+      "delivery_request",
       "ride_offer",
       "ride_offer_sent",
       "ride_assigned",
@@ -562,7 +607,12 @@ Deno.serve(async (req: Request) => {
     const tripTrackingMinBuild = 203;
     // Avisos de estado del viaje que la notificación fija ya muestra al pasajero.
     const passengerTripTypes = new Set(["ride_assigned", "trip_status", "trip_completed"]);
-    const needsAppBuild = isTripTracking || passengerTripTypes.has(type);
+    // Pedido de restaurante o súper en la tarjeta flotante: desde la build 206. Las
+    // anteriores ignoran ese mensaje de solo datos, así que siguen con el aviso normal.
+    const isMarketOffer = type === "delivery_request" &&
+      String(metadata["delivery_request_id"] ?? "").length > 0;
+    const marketCardMinBuild = 206;
+    const needsAppBuild = isTripTracking || isMarketOffer || passengerTripTypes.has(type);
     const nativeTokenQuery = needsAppBuild
       ? supabase
         .from("native_push_tokens")
@@ -755,8 +805,10 @@ Deno.serve(async (req: Request) => {
     const overlayEligible = (device: {
       floating_offer_enabled?: boolean | null;
       permission_checked_at?: string | null;
+      app_build?: number | null;
     }) =>
-      type === "ride_request" &&
+      (type === "ride_request" ||
+        (isMarketOffer && Number(device.app_build ?? 0) >= marketCardMinBuild)) &&
       device.floating_offer_enabled === true &&
       hasFreshOverlayCheck(device.permission_checked_at);
 
@@ -802,13 +854,13 @@ Deno.serve(async (req: Request) => {
       try {
         const { data: extraRow } = await supabase
           .from("ride_requests")
-          .select("route_distance_km,payment_method,pricing_mode,benefit_discount_amount,benefit_user_coupon_id,benefit_coupon_program_id,zone_id,category,channel,pickup_latitude,pickup_longitude,passenger_id")
+          .select("route_distance_km,payment_method,pricing_mode,benefit_discount_amount,benefit_user_coupon_id,benefit_coupon_program_id,wallet_apply_amount,zone_id,category,channel,pickup_latitude,pickup_longitude,passenger_id")
           .eq("id", rideRequestId)
           .maybeSingle();
         const extra = extraRow as Record<string, unknown> | null;
         // Consultas independientes en paralelo para no retrasar la oferta.
         const passengerIdForCard = String(extra?.passenger_id ?? "");
-        const [hereResult, passengerResult, scoresResult] = await Promise.all([
+        const [hereResult, passengerResult, scoresResult, identityResult, identityOn, shopResult] = await Promise.all([
           supabase
             .from("driver_profiles")
             .select("latitude,longitude,location_updated_at")
@@ -825,9 +877,36 @@ Deno.serve(async (req: Request) => {
               .eq("rated_role", "passenger")
               .limit(500)
             : Promise.resolve({ data: [] }),
+          // Marca azul y local que pide el envío: misma regla que
+          // available_ride_requests_for_driver_v4.
+          passengerIdForCard
+            ? supabase
+              .from("passenger_identity")
+              .select("status,expiry_date")
+              .eq("user_id", passengerIdForCard)
+              .maybeSingle()
+            : Promise.resolve({ data: null }),
+          supabase.rpc("passenger_identity_enabled_v1"),
+          supabase
+            .from("marketplace_courier_requests")
+            .select("merchant_id")
+            .eq("ride_request_id", rideRequestId)
+            .limit(1)
+            .maybeSingle(),
         ]);
+        const shopId = String((shopResult.data as { merchant_id?: unknown } | null)?.merchant_id ?? "");
+        const { data: shop } = shopId
+          ? await supabase.from("marketplace_merchants").select("name").eq("id", shopId).maybeSingle()
+          : { data: null };
         if (extra) {
           const parcel = String(ride?.service_mode ?? "taxi") === "parcel";
+          if (parcel) {
+            cardFields.person_name = "Envíos";
+            cardFields.person_sub = "Llevar un paquete";
+          } else {
+            const tag = offerServiceTag(String(extra.category ?? ""));
+            if (tag) cardFields.service_tag = tag;
+          }
           const sequential = String(ride?.dispatch_style ?? "") === "sequential";
           const tripKm = Number(extra.route_distance_km);
           if (Number.isFinite(tripKm) && tripKm > 0) {
@@ -873,6 +952,26 @@ Deno.serve(async (req: Request) => {
             }
             const firstName = String(passenger?.full_name ?? "").trim().split(/\s+/)[0] ?? "";
             if (firstName) chip.push(firstName.toLocaleUpperCase("es"));
+            cardFields.person_name = firstName || "Pasajero";
+            cardFields.person_sub = values.length > 0
+              ? "★ " +
+                (values.reduce((a: number, b: number) => a + b, 0) / values.length).toFixed(1) +
+                " (" + values.length + ")"
+              : "Sin calificaciones aún";
+            const identity = identityResult.data as
+              | { status?: unknown; expiry_date?: unknown }
+              | null;
+            const expiry = String(identity?.expiry_date ?? "");
+            if (
+              !shop && identityOn.data === true && identity?.status === "approved" &&
+              (!expiry || expiry >= new Date().toISOString().slice(0, 10))
+            ) cardFields.person_verified = "1";
+          }
+          // Envío pedido por un local: se ve el local, no la persona que lo pidió.
+          const shopName = String((shop as { name?: unknown } | null)?.name ?? "").trim();
+          if (shopName) {
+            cardFields.person_name = shopName;
+            cardFields.person_sub = "Llevar un paquete";
           }
           cardFields.passenger_chip = chip.join(" · ");
           cardFields.dispatch_style = sequential ? "sequential" : "bidding";
@@ -884,6 +983,24 @@ Deno.serve(async (req: Request) => {
           const couponFree = pricingFixed && discount <= 0 && fare > 0 &&
             (extra.benefit_user_coupon_id != null || extra.benefit_coupon_program_id != null);
           const priceOk = Number.isFinite(fare) && fare > 0;
+          cardFields.price_caption = fixedCoupon
+            ? "Paga el pasajero"
+            : couponFree
+            ? "Express te paga"
+            : parcel
+            ? "Tarifa del envío"
+            : sequential
+            ? "Precio fijo"
+            : "Ofrece";
+          const note = offerMoneyNote({
+            fare,
+            discount: fixedCoupon ? discount : 0,
+            free: couponFree,
+            method: payment,
+            wallet: Number(extra.wallet_apply_amount ?? 0) || 0,
+            currency,
+          });
+          if (note) cardFields.note = note;
           let counterLabels: string[] = [];
           if (priceOk && !sequential && !fixedCoupon && !couponFree) {
             let steps: number[] = currency === "CLP" ? [250, 500, 750] : [1, 2, 3];
@@ -908,11 +1025,14 @@ Deno.serve(async (req: Request) => {
               }
             }
             counterLabels = steps.map((step) => "+ " + formatOfferPrice(step, currency));
+            cardFields.counter_totals = steps
+              .map((step) => formatOfferPrice(fare + step, currency)).join("|");
           }
           if (counterLabels.length === 3) cardFields.counter_labels = counterLabels.join("|");
           if (priceOk) {
             cardFields.fare_amount = String(ride?.proposed_fare);
             cardFields.accept_label = "ACEPTAR · " + formatOfferPrice(fare, currency);
+            cardFields.accept_text = "Aceptar · " + formatOfferPrice(fare, currency);
             cardFields.card_actions = "full";
           }
         }
@@ -934,6 +1054,106 @@ Deno.serve(async (req: Request) => {
         display_seconds: "30",
       };
       return offerDataFields;
+    }
+
+    // Tarjeta de un pedido de restaurante o súper: precio fijo, se acepta o se rechaza.
+    // null si el turno ya no es de este repartidor: entonces sale el aviso normal.
+    let marketFields: Record<string, string> | null | undefined;
+    async function buildMarketFields(): Promise<Record<string, string> | null> {
+      if (marketFields !== undefined) return marketFields;
+      marketFields = null;
+      try {
+        const deliveryId = String(metadata["delivery_request_id"] ?? "");
+        const [deliveryResult, attemptResult, hereResult] = await Promise.all([
+          supabase
+            .from("delivery_requests")
+            .select("proposed_fare,currency,pickup_address,dropoff_address,pickup_latitude,pickup_longitude,route_distance_km,payment_method,status,marketplace_order_id,dispatch_style")
+            .eq("id", deliveryId)
+            .maybeSingle(),
+          supabase
+            .from("delivery_dispatch_attempts")
+            .select("expires_at")
+            .eq("delivery_request_id", deliveryId)
+            .eq("driver_id", userId)
+            .eq("status", "pending")
+            .maybeSingle(),
+          supabase
+            .from("driver_profiles")
+            .select("latitude,longitude,location_updated_at")
+            .eq("id", userId)
+            .maybeSingle(),
+        ]);
+        const row = deliveryResult.data as Record<string, unknown> | null;
+        const attempt = attemptResult.data as { expires_at?: unknown } | null;
+        const expiresAt = attempt?.expires_at ? Date.parse(String(attempt.expires_at)) : 0;
+        const fare = Number(row?.proposed_fare ?? 0);
+        if (
+          !row || row.status !== "searching" || !row.marketplace_order_id ||
+          !(expiresAt > Date.now()) || !(fare > 0)
+        ) return marketFields;
+
+        const { data: order } = await supabase
+          .from("marketplace_orders")
+          .select("merchant_id")
+          .eq("id", String(row.marketplace_order_id))
+          .maybeSingle();
+        const { data: shop } = order?.merchant_id
+          ? await supabase
+            .from("marketplace_merchants")
+            .select("name,category_key")
+            .eq("id", String(order.merchant_id))
+            .maybeSingle()
+          : { data: null };
+
+        const currency = String(row.currency ?? "BOB").toUpperCase();
+        const pickup = String(row.pickup_address ?? "").trim();
+        const dropoff = String(row.dropoff_address ?? "").trim();
+        const price = formatOfferPrice(fare, currency);
+        const out: Record<string, string> = {
+          presentation: "overlay",
+          offer_id: deliveryId,
+          service: "market",
+          dispatch_style: "sequential",
+          person_sub: "Recoger un pedido",
+          price_caption: "Tarifa del pedido",
+          service_tag: shop?.category_key === "markets" ? "Supermercado" : "Restaurante",
+          price_label: price,
+          fare_amount: String(row.proposed_fare),
+          accept_text: "Aceptar · " + price,
+          card_actions: "full",
+          route_label: [pickup, dropoff].filter(Boolean).join(" → ").slice(0, 160),
+          pickup_address: pickup,
+          destination_address: dropoff,
+          expires_at_millis: String(expiresAt),
+          display_seconds: "30",
+        };
+        const shopName = String(shop?.name ?? "").trim();
+        if (shopName) out.person_name = shopName;
+        const km = Number(row.route_distance_km);
+        if (Number.isFinite(km) && km > 0) out.trip_label = formatOfferKm(km);
+        const method = String(row.payment_method ?? "").trim();
+        if (method) out.payment_label = offerPaymentLabel(method);
+        const here = hereResult.data as Record<string, unknown> | null;
+        const seenAt = here?.location_updated_at
+          ? Date.parse(String(here.location_updated_at))
+          : 0;
+        if (
+          here?.latitude != null && here.longitude != null &&
+          row.pickup_latitude != null && row.pickup_longitude != null &&
+          Date.now() - seenAt <= 10 * 60 * 1000
+        ) {
+          out.pickup_distance_label = formatOfferPickupDistance(haversineKm(
+            Number(here.latitude),
+            Number(here.longitude),
+            Number(row.pickup_latitude),
+            Number(row.pickup_longitude),
+          ));
+        }
+        marketFields = out;
+      } catch (error) {
+        console.error("Market offer card failed", error);
+      }
+      return marketFields;
     }
 
     const serviceAccountRaw =
@@ -1004,8 +1224,14 @@ Deno.serve(async (req: Request) => {
           continue;
         }
 
-        const dataOnly = overlayEligible(device);
-        const deviceFields = dataOnly ? await buildOfferFields() : {};
+        const eligible = overlayEligible(device);
+        const deviceFields: Record<string, string> = !eligible
+          ? {}
+          : isMarketOffer
+          ? await buildMarketFields() ?? {}
+          : await buildOfferFields();
+        // Un pedido sin datos de tarjeta sale como aviso normal, nunca en silencio.
+        const dataOnly = eligible && deviceFields.presentation === "overlay";
 
         const fcmResponse = await fetch(
           "https://fcm.googleapis.com/v1/projects/" +

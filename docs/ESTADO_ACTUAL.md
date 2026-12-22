@@ -19,7 +19,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 | Qué | Versión | Comprobación |
 |---|---|---|
-| Web pasajero/conductor `https://expressviajes.online/` | 1.6.16+205, commit `aed061a` (PR #970) | `version.json`, desplegada el 2026-12-19 15:54 UTC |
+| Web pasajero/conductor `https://expressviajes.online/` | 1.6.16+205, commit `feaa571` (PR #1105) | `version.json`, desplegada el 2026-12-22 17:38 UTC |
 | Panel `https://admin.expressviajes.online/` | Adminexpress 1.0.2+47, commit `ca34981` | `version.json`, desplegado el 2026-12-19 04:24 UTC |
 | Android `com.express.usuario1` | 1.6.16+205 (`build_jobs` `b8cc393a…`) | En Play Producción según `sync-play-production`. Publicada en `app_releases` como **actualización obligatoria** el 2026-12-18 16:48 UTC; se avisó a 272 usuarios. El propietario aprobó la prueba en teléfono |
 
@@ -77,7 +77,7 @@ Sin probar todavía: #979 (confirmar retiro y entrega con código de entrega).
 
 Tiempo real del local (2026-12-20, migración `market_pedido_en_vivo_local`): la web del restaurante ahora recibe los cambios del cliente y del repartidor sin recargar, porque la regla de lectura de `marketplace_order_live` usa `marketplace_is_merchant_member` en vez de leer una tabla que el encargado no puede consultar, y los cambios en `delivery_requests` también avisan. Probado en la base con rollback y por el propietario el 2026-12-20 (la web del restaurante se actualiza sola).
 
-En la 206 (sin generar): ofertas que encienden la pantalla bloqueada (`LockOfferActivity`). El código nativo solo compila al generar el APK; falta probarlo en teléfonos (Android 14 o más con y sin el permiso de pantalla completa, y un Xiaomi o Samsung).
+En la 206: tarjeta flotante blanca con restaurante y supermercado (PR #1106) y ofertas que encienden la pantalla bloqueada (`LockOfferActivity`). El código nativo solo compila al generar el APK; falta probarlo en teléfonos (Android 14 o más con y sin el permiso de pantalla completa, y un Xiaomi o Samsung).
 
 ## Pendientes
 

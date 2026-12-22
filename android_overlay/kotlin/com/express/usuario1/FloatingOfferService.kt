@@ -6,6 +6,7 @@ import android.app.NotificationManager
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -29,7 +30,7 @@ import android.widget.TextView
 import kotlin.math.abs
 
 /**
- * Tarjeta inferior de una oferta Taxi/Envíos ya autorizada. Este componente
+ * Tarjeta inferior de una oferta (viaje, envío o pedido) ya autorizada. Este componente
  * NUNCA llama al servidor: Aceptar, «+ Bs N» y ✕ solo avisan a Dart, que ejecuta
  * las mismas funciones del botón dentro de la app tras revalidar cuenta, canal,
  * vigencia y precio en el servidor. Tocar el resto de la tarjeta abre el detalle.
@@ -84,6 +85,7 @@ class FloatingOfferService : Service() {
         val id = incoming ?: run { stopSelf(); return }
         // Deadline compartido: si la ventana de la app ya llevaba un reloj, la tarjeta
         // lo usa tal cual (un solo contador) en vez de calcular otro con displaySeconds.
+        forgetPreviousTurn(id, intent)
         val sharedDeadline = intent.getLongExtra(EXTRA_SHARED_DEADLINE, 0L)
         if (sharedDeadline > System.currentTimeMillis()) {
             getSharedPreferences(DISMISSED_PREFS, Context.MODE_PRIVATE).edit()
@@ -111,78 +113,105 @@ class FloatingOfferService : Service() {
         }
 
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
-        val view = LayoutInflater.from(this).inflate(R.layout.express_floating_offer, null)
+        // La letra sigue al tamaño del teléfono hasta 1,3: más grande, los botones no cabrían.
+        val config = Configuration(resources.configuration)
+        config.fontScale = config.fontScale.coerceAtMost(1.3f)
+        val view = LayoutInflater.from(createConfigurationContext(config))
+            .inflate(R.layout.express_floating_offer, null)
         val header = view.findViewById<View>(R.id.offer_card_root)
-        // Fondo #141A24, esquinas de 26 dp y borde blanco al 8 %. Se pinta aquí porque
-        // el script del overlay no copia drawables.
-        header.background = box(Color.rgb(20, 26, 36), 26, Color.argb(20, 255, 255, 255), 1)
+        // Blanca, esquinas de 28 dp: la misma tarjeta de la oferta dentro de la app. Se pinta
+        // aquí porque el script del overlay no copia drawables.
+        header.background = box(Color.WHITE, 28, null, 0)
         header.clipToOutline = true
         view.findViewById<View>(R.id.offer_handle).background =
-            box(Color.argb(90, 148, 163, 184), 2, null, 0)
+            box(Color.rgb(209, 213, 219), 2, null, 0)
+
+        fun extra(key: String): String? = intent.getStringExtra(key)?.trim()?.takeIf { it.isNotEmpty() }
 
         val service = intent.getStringExtra(EXTRA_SERVICE)
         val sequential = intent.getStringExtra(EXTRA_DISPATCH_STYLE) == "sequential"
+        val market = service == "market"
         offerSequential = sequential
         offerService = service
         view.findViewById<TextView>(R.id.offer_title).text =
-            when {
-                sequential -> "Viaje para ti"
-                service == "taxi" -> "Nuevo viaje"
-                service == "delivery" -> "Nuevo envío"
+            when (service) {
+                "taxi" -> "Nuevo viaje"
+                "delivery" -> "Nuevo envío"
+                "market" -> "Nuevo pedido"
                 else -> "Nueva solicitud"
             }
-        // El precio es el mismo texto que la oferta dentro de la app.
-        val price = intent.getStringExtra(EXTRA_PRICE)
-            ?.takeIf { it.isNotBlank() && it != "Precio no disponible" }
-        view.findViewById<TextView>(R.id.offer_price).text = price ?: "—"
-        val priceColor = if (sequential) AMBER else BLUE
-        view.findViewById<View>(R.id.offer_price_box).background =
-            box(Color.TRANSPARENT, 14, priceColor, 2)
-        // Logo oficial de Express en cuadro blanco redondeado.
+        // Logo oficial de Express: se sabe de quién es la tarjeta sobre otra aplicación.
         view.findViewById<android.widget.ImageView>(R.id.offer_service_icon).apply {
             setImageResource(R.drawable.ic_express_notification_large)
-            background = box(Color.WHITE, 7, null, 0)
+            background = box(Color.WHITE, 8, null, 0)
             outlineProvider = android.view.ViewOutlineProvider.BACKGROUND
             clipToOutline = true
         }
-        // Chip «TAXI · ★ 4,9 MARÍA» (o «PRECIO FIJO · …» en ámbar). Sin texto, oculto.
+
+        // Quién pide: pasajero con iniciales, o el local en un pedido (sin foto).
+        val category = extra(EXTRA_SERVICE_TAG)
+        val person = extra(EXTRA_PERSON_NAME)
+        view.findViewById<TextView>(R.id.offer_person_name).text =
+            person ?: category ?: if (market) "Local" else "Pasajero"
+        view.findViewById<TextView>(R.id.offer_person_sub).apply {
+            text = extra(EXTRA_PERSON_SUB) ?: extra(EXTRA_PASSENGER_CHIP) ?: ""
+            visibility = if (text.isNullOrEmpty()) View.GONE else View.VISIBLE
+        }
+        val verified = intent.getStringExtra(EXTRA_PERSON_VERIFIED) == "1"
+        view.findViewById<TextView>(R.id.offer_person_verified).apply {
+            background = box(BLUE, 8, null, 0)
+            visibility = if (verified) View.VISIBLE else View.GONE
+        }
+        view.findViewById<TextView>(R.id.offer_person_photo).apply {
+            val initials = person?.split(" ")?.filter { it.isNotBlank() }?.take(2)
+                ?.joinToString("") { it.take(1).uppercase() }
+            text = initials ?: ""
+            background = box(SOFT_BLUE, 22, null, 0)
+            visibility =
+                if (service == "taxi" && !initials.isNullOrEmpty()) View.VISIBLE else View.GONE
+        }
+        // Servicio: viaje «Mototaxi», pedido «Restaurante» o «Supermercado». Un envío ya
+        // lo dice en el nombre.
         view.findViewById<TextView>(R.id.offer_chip).apply {
-            val chip = intent.getStringExtra(EXTRA_PASSENGER_CHIP)?.trim()
-            if (chip.isNullOrEmpty()) {
-                visibility = View.GONE
-            } else {
-                text = chip
-                setTextColor(if (sequential) AMBER else Color.rgb(147, 197, 253))
-                background = box(Color.TRANSPARENT, 10, priceColor, 1)
-                visibility = View.VISIBLE
-            }
+            text = category ?: ""
+            background = box(SOFT_BLUE, 14, null, 0)
+            visibility = if (category != null && person != null) View.VISIBLE else View.GONE
+        }
+        // Cupón, billetera, lluvia u hora: el mismo aviso de la oferta dentro de la app.
+        view.findViewById<TextView>(R.id.offer_note).apply {
+            val note = extra(EXTRA_NOTE)
+            text = note ?: ""
+            // Verde si habla de lo que cobra; azul para lluvia u hora programada.
+            val money = note?.contains("billetera") == true
+            background = box(if (money) Color.rgb(230, 246, 236) else SOFT_BLUE, 14, null, 0)
+            setTextColor(if (money) Color.rgb(20, 82, 44) else DEEP_BLUE)
+            visibility = if (note != null) View.VISIBLE else View.GONE
         }
 
-        // Ruta A / B. Sin campos propios se parte «A → B» del texto de ruta antiguo.
+        // Recorrido. Sin campos propios se parte «A → B» del texto de ruta antiguo.
         val routeParts = (intent.getStringExtra(EXTRA_ROUTE) ?: "").split(" → ", limit = 2)
-        val pickupText = intent.getStringExtra(EXTRA_PICKUP_LABEL)?.takeIf { it.isNotBlank() }
+        val pickupText = extra(EXTRA_PICKUP_LABEL)
             ?: routeParts.firstOrNull()?.takeIf { it.isNotBlank() }
             ?: "Toca para ver los detalles"
-        val destinationText = intent.getStringExtra(EXTRA_DESTINATION_LABEL)
-            ?.takeIf { it.isNotBlank() }
+        val destinationText = extra(EXTRA_DESTINATION_LABEL)
             ?: routeParts.getOrNull(1)?.takeIf { it.isNotBlank() }
-        view.findViewById<View>(R.id.offer_route_box).background =
-            box(PANEL, 16, null, 0)
-        view.findViewById<TextView>(R.id.offer_route_a).text = "A · $pickupText"
-        view.findViewById<TextView>(R.id.offer_route_b).apply {
-            if (destinationText == null) {
-                visibility = View.GONE
-            } else {
-                text = "B · $destinationText"
-                visibility = View.VISIBLE
-            }
-        }
+        view.findViewById<TextView>(R.id.offer_route_a_label).text =
+            if (market) "Recoger en el local" else "Recogida"
+        view.findViewById<TextView>(R.id.offer_route_b_label).text =
+            if (service == "taxi") "Destino" else "Entrega"
+        view.findViewById<TextView>(R.id.offer_route_a).text = pickupText
+        view.findViewById<TextView>(R.id.offer_route_b).text = destinationText ?: ""
+        view.findViewById<View>(R.id.offer_stop_b).visibility =
+            if (destinationText == null) View.GONE else View.VISIBLE
+        view.findViewById<View>(R.id.offer_dot_a).background = box(Color.WHITE, 5, BLUE, 3)
+        view.findViewById<View>(R.id.offer_line).background =
+            box(Color.rgb(169, 194, 240), 1, null, 0)
+        view.findViewById<View>(R.id.offer_dot_b).background = box(DEEP_BLUE, 2, null, 0)
 
-        // Tres casillas: VIAJE · A RECOGER · PAGO. «—» si falta el dato; si faltan las tres, fila oculta.
-        val tripText = intent.getStringExtra(EXTRA_TRIP_LABEL)?.takeIf { it.isNotBlank() }
-        val pickupDistanceText =
-            intent.getStringExtra(EXTRA_PICKUP_DISTANCE_LABEL)?.takeIf { it.isNotBlank() }
-        val paymentText = intent.getStringExtra(EXTRA_PAYMENT_LABEL)?.takeIf { it.isNotBlank() }
+        // Tres casillas: A recoger · Viaje · Pago. «—» si falta el dato; sin ninguno, se ocultan.
+        val tripText = extra(EXTRA_TRIP_LABEL)
+        val pickupDistanceText = extra(EXTRA_PICKUP_DISTANCE_LABEL)
+        val paymentText = extra(EXTRA_PAYMENT_LABEL)
         view.findViewById<View>(R.id.offer_tiles).visibility =
             if (tripText == null && pickupDistanceText == null && paymentText == null)
                 View.GONE else View.VISIBLE
@@ -201,6 +230,23 @@ class FloatingOfferService : Service() {
             ?.filter { it.isNotBlank() }
             ?.take(3)
             ?: emptyList<String>()
+        val counterTotals = intent.getStringArrayListExtra(EXTRA_COUNTER_TOTALS) ?: emptyList<String>()
+
+        // El precio es el mismo texto que la oferta dentro de la app: azul si se puede
+        // ofertar y verde si es fijo.
+        val price = extra(EXTRA_PRICE)?.takeIf { it != "Precio no disponible" }
+        val fixedPrice = sequential || market || (full && counterLabels.isEmpty())
+        view.findViewById<TextView>(R.id.offer_price).apply {
+            text = price ?: "—"
+            setTextColor(if (fixedPrice) GREEN else BLUE)
+        }
+        view.findViewById<TextView>(R.id.offer_price_label).text = extra(EXTRA_PRICE_CAPTION)
+            ?: when {
+                market -> "Tarifa del pedido"
+                service == "delivery" -> "Tarifa del envío"
+                fixedPrice -> "Precio fijo"
+                else -> "Ofrece"
+            }
 
         // The overlay only reports the tap. Dart revalidates and executes it.
         // Con el teléfono bloqueado se pide antes huella o PIN: la acción se guarda
@@ -232,38 +278,58 @@ class FloatingOfferService : Service() {
         val openOffer = View.OnClickListener { openNow() }
         header.setOnClickListener(openOffer)
 
+        val primary = view.findViewById<TextView>(R.id.offer_primary_button)
+        primary.background = box(BLUE, 28, null, 0)
+        val acceptText = extra(EXTRA_ACCEPT_LABEL)
+            ?: if (price != null) "Aceptar · $price" else "Aceptar"
+
+        // «Pedir más»: el primer toque elige el monto y el botón grande lo confirma, igual
+        // que dentro de la app. Otro toque al mismo monto lo quita.
         val counterSection = view.findViewById<View>(R.id.offer_counter_section)
         val counterIds = intArrayOf(R.id.offer_counter_0, R.id.offer_counter_1, R.id.offer_counter_2)
-        if (full && counterLabels.isNotEmpty()) {
-            counterSection.visibility = View.VISIBLE
+        val showCounter = full && counterLabels.isNotEmpty()
+        counterSection.visibility = if (showCounter) View.VISIBLE else View.GONE
+        var chosen = -1
+        fun paintActions() {
             for ((index, buttonId) in counterIds.withIndex()) {
                 val button = view.findViewById<TextView>(buttonId)
-                if (index >= counterLabels.size) {
-                    button.visibility = View.GONE
-                    continue
-                }
+                button.visibility = if (index < counterLabels.size) View.VISIBLE else View.GONE
+                if (index >= counterLabels.size) continue
+                val on = index == chosen
                 button.text = counterLabels[index]
-                button.background = box(Color.TRANSPARENT, 14, Color.argb(60, 255, 255, 255), 1)
-                button.setOnClickListener { act("counter", index) }
+                button.isSelected = on
+                button.setTextColor(if (on) BLUE else INK)
+                button.background =
+                    if (on) box(SOFT_BLUE, 22, BLUE, 2)
+                    else box(Color.WHITE, 22, Color.rgb(209, 213, 219), 1)
             }
-        } else {
-            counterSection.visibility = View.GONE
+            primary.text = when {
+                !full -> "Ver oferta"
+                chosen >= 0 -> counterTotals.getOrNull(chosen)?.let { "Contraofertar · $it" }
+                    ?: "Contraofertar ${counterLabels[chosen]}"
+                else -> acceptText
+            }
         }
-
-        val primary = view.findViewById<TextView>(R.id.offer_primary_button)
-        primary.background = box(Color.rgb(22, 163, 74), 18, null, 0)
-        if (full) {
-            primary.text = intent.getStringExtra(EXTRA_ACCEPT_LABEL)?.takeIf { it.isNotBlank() }
-                ?: if (price != null) "ACEPTAR · $price" else "ACEPTAR"
-            primary.setOnClickListener { act("accept") }
-        } else {
-            primary.text = "VER OFERTA"
-            primary.setOnClickListener(openOffer)
+        if (showCounter) {
+            for ((index, buttonId) in counterIds.withIndex()) {
+                view.findViewById<TextView>(buttonId).setOnClickListener {
+                    chosen = if (chosen == index) -1 else index
+                    paintActions()
+                }
+            }
+        }
+        paintActions()
+        primary.setOnClickListener {
+            when {
+                !full -> openNow()
+                chosen >= 0 -> act("counter", chosen)
+                else -> act("accept")
+            }
         }
 
         // ✕ rechaza: cierra la tarjeta y avisa a Dart (si la app sigue viva) sin abrirla.
         view.findViewById<View>(R.id.offer_decline_button).apply {
-            background = box(Color.argb(38, 180, 35, 24), 18, Color.rgb(180, 35, 24), 2)
+            background = box(Color.rgb(254, 242, 242), 28, null, 0)
             setOnClickListener {
                 // Descarte explícito: Dart lo recuerda (aunque su motor esté muerto)
                 // para que al volver la oferta NO salga como recién llegada.
@@ -382,6 +448,7 @@ class FloatingOfferService : Service() {
         serverExpiresAtMillis = expiresAt
         val remainingText = view.findViewById<TextView>(R.id.offer_remaining)
         val ring = view.findViewById<OfferCountdownRing>(R.id.offer_ring)
+        ring.setTrackColor(Color.rgb(229, 231, 235))
         val life = (visualExpiresAt - System.currentTimeMillis()).coerceAtLeast(1L)
         val update = object : Runnable {
             override fun run() {
@@ -393,6 +460,8 @@ class FloatingOfferService : Service() {
                 }
                 val seconds = (left + 999L) / 1000L
                 remainingText.text = "$seconds"
+                // Mismo aviso de prisa que en la app: rojo en precio fijo o en los últimos 5 s.
+                ring.setColor(if (fixedPrice || seconds <= 5L) RED else BLUE)
                 ring.fraction = left.toFloat() / life.toFloat()
                 DriverBubbleService.setOfferProgress(ring.fraction)
                 handler.postDelayed(this, 250L)
@@ -452,6 +521,21 @@ class FloatingOfferService : Service() {
         if (visualDeadline != 0L && visualDeadline <= now) return true
         if (until != 0L) prefs.edit().remove(id).apply()
         return false
+    }
+
+    // Precio fijo uno a uno: la misma solicitud puede volver a este conductor en otra
+    // vuelta. Un turno nuevo empieza con su propio reloj y sin el descarte anterior.
+    private fun forgetPreviousTurn(id: String, intent: Intent) {
+        if (intent.getStringExtra(EXTRA_DISPATCH_STYLE) != "sequential") return
+        val turn = intent.getLongExtra(EXTRA_EXPIRES_AT, 0L)
+        if (turn <= 0L) return
+        val prefs = getSharedPreferences(DISMISSED_PREFS, Context.MODE_PRIVATE)
+        val previous = prefs.getLong("turn:$id", 0L)
+        val edit = prefs.edit().putLong("turn:$id", turn)
+        if (previous != 0L && turn - previous > NEW_TURN_GAP_MS) {
+            edit.remove(id).remove("shown:$id").remove("user:$id")
+        }
+        edit.apply()
     }
 
     private fun getVisualDeadline(id: String, serverExpiresAt: Long, seconds: Int): Long {
@@ -688,9 +772,15 @@ class FloatingOfferService : Service() {
             return true
         }
 
-        private val PANEL = Color.rgb(28, 36, 49)
-        private val BLUE = Color.rgb(59, 130, 246)
-        private val AMBER = Color.rgb(245, 158, 11)
+        // Paleta de Express (la misma de la oferta dentro de la app, en claro).
+        private val INK = Color.rgb(17, 24, 39)
+        private val PANEL = Color.rgb(241, 243, 246)
+        private val BLUE = Color.rgb(11, 87, 208)
+        private val DEEP_BLUE = Color.rgb(11, 62, 145)
+        private val SOFT_BLUE = Color.rgb(230, 238, 252)
+        private val GREEN = Color.rgb(15, 122, 55)
+        private val RED = Color.rgb(217, 45, 32)
+        private const val NEW_TURN_GAP_MS = 3000L
         private const val DEFAULT_BANNER_SECONDS = 30
         private const val PURGE_GRACE_MS = 10L * 60L * 1000L
         // Mismo sonido de Express que reproduce la app (assets/sounds/express_oferta.wav).
@@ -719,6 +809,13 @@ class FloatingOfferService : Service() {
         const val EXTRA_PAYMENT_LABEL = "paymentLabel"
         const val EXTRA_FARE_AMOUNT = "fareAmount"
         const val EXTRA_COUNTER_LABELS = "counterLabels"
+        const val EXTRA_COUNTER_TOTALS = "counterTotals"
+        const val EXTRA_PERSON_NAME = "personName"
+        const val EXTRA_PERSON_SUB = "personSub"
+        const val EXTRA_PERSON_VERIFIED = "personVerified"
+        const val EXTRA_PRICE_CAPTION = "priceCaption"
+        const val EXTRA_SERVICE_TAG = "serviceTag"
+        const val EXTRA_NOTE = "note"
         const val EXTRA_ACCEPT_LABEL = "acceptLabel"
         const val EXTRA_ACTIONS = "actions"
         const val EXTRA_EXPIRES_AT = "expiresAtMillis"

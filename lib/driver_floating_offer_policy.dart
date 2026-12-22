@@ -5,7 +5,10 @@
 /// oficial. Solo aparece con permiso expreso del conductor, ajuste local y
 /// autorización administrativa de su contexto de cuenta. Sin permiso o sin
 /// integración nativa se conserva el flujo de ofertas habitual.
-enum FloatingOfferService { taxi, delivery }
+///
+/// `market` es un pedido de restaurante o supermercado: precio fijo, solo se
+/// acepta o se rechaza.
+enum FloatingOfferService { taxi, delivery, market }
 
 class FloatingOfferCandidate {
   const FloatingOfferCandidate({

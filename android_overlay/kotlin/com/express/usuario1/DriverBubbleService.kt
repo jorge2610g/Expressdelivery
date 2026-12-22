@@ -34,6 +34,7 @@ class DriverBubbleService : Service() {
     private var windowManager: WindowManager? = null
     private var bubble: View? = null
     private var dismissTarget: View? = null
+    private var dismissHint: View? = null
     private var dismissTargetParams: WindowManager.LayoutParams? = null
     private var offerRing: OfferCountdownRing? = null
 
@@ -217,11 +218,44 @@ class DriverBubbleService : Service() {
             dismissTargetParams = params
         } catch (_: RuntimeException) {
             // Without the target the user can still drop the bubble at an edge.
+            return
+        }
+        // Quitar la burbuja no desconecta al conductor: se dice mientras la arrastra.
+        // Fondo claro para que se lea sobre cualquier aplicación.
+        val hint = TextView(this).apply {
+            text = "Suéltala aquí para quitarla. Sigues en línea."
+            setTextColor(Color.rgb(75, 85, 99))
+            textSize = 14f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(dp(14), dp(8), dp(14), dp(8))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(18).toFloat()
+                setColor(Color.WHITE)
+            }
+        }
+        val hintParams = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            type,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT,
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            y = dp(148)
+        }
+        runCatching {
+            wm.addView(hint, hintParams)
+            dismissHint = hint
         }
     }
 
     private fun removeDismissTarget() {
         dismissTarget?.let { runCatching { windowManager?.removeView(it) } }
+        dismissHint?.let { runCatching { windowManager?.removeView(it) } }
+        dismissHint = null
         dismissTarget = null
         dismissTargetParams = null
     }
