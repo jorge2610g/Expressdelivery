@@ -3155,6 +3155,9 @@ class ExpressProfileHubPage extends StatefulWidget {
   /// Pasajero: pantalla nueva de Privacidad y datos; nulo = la de hoy.
   final VoidCallback? onPrivacy;
 
+  /// Pasajero: pantalla nueva de Cupones y beneficios; nulo = la de hoy.
+  final VoidCallback? onBenefits;
+
   const ExpressProfileHubPage({
     super.key,
     required this.service,
@@ -3169,6 +3172,7 @@ class ExpressProfileHubPage extends StatefulWidget {
     this.onRatings,
     this.onSupport,
     this.onPrivacy,
+    this.onBenefits,
   });
 
   @override
@@ -3446,6 +3450,7 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
               onRatings: widget.onRatings,
               onSupport: widget.onSupport,
               onPrivacy: widget.onPrivacy,
+              onBenefits: widget.onBenefits,
               onStartTripFromHistory: widget.onStartTripFromHistory,
               packageInfoFuture: _packageInfoFuture,
             );

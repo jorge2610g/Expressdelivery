@@ -32,6 +32,15 @@ class BenefitsService {
     }
   }
 
+  /// «Cupones y beneficios» del pasajero: viaje gratis, cupones que puede usar y usados.
+  Future<Map<String, dynamic>> passengerBenefits() async {
+    final raw = await supabase.rpc('passenger_benefits_v1', params: {
+      'p_channel': ExpressRuntimeChannel.name,
+    });
+    if (raw is! Map) throw StateError('Beneficios no disponibles.');
+    return Map<String, dynamic>.from(raw);
+  }
+
   Future<Map<String, dynamic>> driverReferralStatus() async {
     final raw = await supabase.rpc('my_driver_referral_status', params: {
       'p_channel': ExpressRuntimeChannel.name,

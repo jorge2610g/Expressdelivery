@@ -25,6 +25,7 @@ class _PassengerProfileBody extends StatelessWidget {
   final VoidCallback? onRatings;
   final VoidCallback? onSupport;
   final VoidCallback? onPrivacy;
+  final VoidCallback? onBenefits;
   final void Function(Map<String, dynamic> route, bool reverse)?
       onStartTripFromHistory;
   final Future<PackageInfo> packageInfoFuture;
@@ -47,6 +48,7 @@ class _PassengerProfileBody extends StatelessWidget {
     required this.onRatings,
     required this.onSupport,
     required this.onPrivacy,
+    required this.onBenefits,
     required this.onStartTripFromHistory,
     required this.packageInfoFuture,
   });
@@ -179,7 +181,7 @@ class _PassengerProfileBody extends StatelessWidget {
               _ProfileAction(
                 icon: Icons.card_giftcard_outlined,
                 title: 'Cupones y beneficios',
-                onTap: () => _push(context, const BenefitsPage()),
+                onTap: onBenefits ?? () => _push(context, const BenefitsPage()),
               ),
               _ProfileAction(
                 icon: Icons.history_rounded,
