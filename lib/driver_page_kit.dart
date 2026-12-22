@@ -214,6 +214,9 @@ class DriverRow extends StatelessWidget {
   final bool chevron;
   final bool danger;
   final bool selected;
+
+  /// Con valor, la fila es un interruptor.
+  final bool? switchOn;
   const DriverRow({
     super.key,
     required this.icon,
@@ -230,6 +233,7 @@ class DriverRow extends StatelessWidget {
     this.chevron = false,
     this.danger = false,
     this.selected = false,
+    this.switchOn,
   });
 
   @override
@@ -247,6 +251,7 @@ class DriverRow extends StatelessWidget {
         );
     return Semantics(
       selected: selected ? true : null,
+      toggled: switchOn,
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
@@ -315,6 +320,17 @@ class DriverRow extends StatelessWidget {
                         DriverChip(chip!, tone: chipTone),
                       ],
                     ],
+                  ),
+                ],
+                if (switchOn != null) ...[
+                  const SizedBox(width: 10),
+                  ExcludeSemantics(
+                    child: Switch(
+                      value: switchOn!,
+                      activeThumbColor: Colors.white,
+                      activeTrackColor: PassengerPalette.blue,
+                      onChanged: onTap == null ? null : (_) => onTap!(),
+                    ),
                   ),
                 ],
                 if (chevron) ...[

@@ -195,14 +195,14 @@ void main() {
     expect(opened, ['avisos', 'ratings', 'support', 'privacy']);
   });
 
-  testWidgets('Perfil del conductor sigue como hoy', (tester) async {
+  testWidgets('Perfil del conductor no muestra lo del pasajero', (tester) async {
     await _size(tester);
     await tester.pumpWidget(profile(_FakeService(), driver: true));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text('Cerrar sesión'), 300,
         scrollable: find.byType(Scrollable).first);
-    expect(find.text('Historial de viajes'), findsOneWidget);
-    expect(find.text('Ayuda'), findsWidgets);
+    expect(find.text('Historial'), findsOneWidget);
+    expect(find.text('Métodos de cobro'), findsOneWidget);
     expect(find.text('Avisos'), findsNothing);
     expect(find.text('Cupones y beneficios'), findsNothing);
   });

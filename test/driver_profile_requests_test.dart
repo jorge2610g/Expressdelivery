@@ -14,7 +14,8 @@ void main() {
   });
 
   test('tocar la foto del conductor abre el cambio de foto con revisión', () {
-    expect(profile, contains('onTap: _changePhoto'));
+    expect(profile, contains('onPhoto: _changePhoto'));
+    expect(profile, contains('source: ImageSource.camera'));
     expect(profile, contains('Foto enviada a revisión'));
     expect(profile, contains('_ProfileChangeRequestsCard('));
   });

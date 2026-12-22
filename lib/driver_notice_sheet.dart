@@ -425,9 +425,12 @@ class DriverSheetButton extends StatelessWidget {
               minimumSize: size,
               shape: shape,
               backgroundColor: PassengerPalette.surface(context),
-              foregroundColor: PassengerPalette.text(context),
+              foregroundColor:
+                  danger ? PassengerPalette.red : PassengerPalette.text(context),
               side: BorderSide(
-                color: PassengerPalette.isDark(context)
+                color: danger
+                    ? PassengerPalette.red
+                    : PassengerPalette.isDark(context)
                     ? PassengerPalette.border(context)
                     : PassengerPalette.fieldLine,
               ),
