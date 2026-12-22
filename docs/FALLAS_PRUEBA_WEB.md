@@ -12,7 +12,7 @@ Se anotan mientras prueba y se corrigen todas juntas cuando lo pida. Cada arregl
 
 ## Conductor y pasajero
 
-2. **Las tarjetas de viaje no deben tener scroll interno** — *conductor: corregido (PR #NNC); falta el pasajero* (2026-12-22, video 65900, «Esperando al pasajero»). Regla del propietario: la tarjeta crece con su información, sube completa y baja completa. Al cambiar de alto, el mapa se vuelve a centrar en el punto A, el punto B y la ruta, en el espacio que queda libre.
+2. **Las tarjetas de viaje no deben tener scroll interno** — *conductor: corregido (PR #1101); falta el pasajero* (2026-12-22, video 65900, «Esperando al pasajero»). Regla del propietario: la tarjeta crece con su información, sube completa y baja completa. Al cambiar de alto, el mapa se vuelve a centrar en el punto A, el punto B y la ruta, en el espacio que queda libre.
    - Causa: cada tarjeta tiene un alto máximo fijo y lo que no cabe se desliza por dentro.
    - Conductor, servicio en curso (viaje, envío, restaurante, súper): máximo 64 % (`lib/video_style_home.dart`, `hasActiveDriverService`) y `DriverFadeScroll` en `lib/driver_service_card.dart`.
    - Conductor, solicitud nueva y espera de confirmación: máximo 62 % (`driverRequestCardMaxShare`, `lib/driver_request_card.dart`).
@@ -33,7 +33,7 @@ Se anotan mientras prueba y se corrigen todas juntas cuando lo pida. Cada arregl
    - Promociones programadas en el panel: 10 al día por persona en Producción.
    - Propuesto, sin confirmar: un aviso por cambio importante.
 
-5. **El pedido se podía calificar varias veces** (2026-12-22, foto 65902). *Corregido (PR #NNC).* El botón desaparece al calificar y el servidor no acepta una segunda vez. Se quitó el botón repetido fijo de abajo. Una calificación por pedido: del comercio o de un producto.
+5. **El pedido se podía calificar varias veces** (2026-12-22, foto 65902). *Corregido (PR #1101).* El botón desaparece al calificar y el servidor no acepta una segunda vez. Se quitó el botón repetido fijo de abajo. Una calificación por pedido: del comercio o de un producto.
 
-6. **Tras cerrar sesión seguían llegando avisos** (2026-12-22, pasajero y conductor). *Corregido (PR #NNC).* La app instalada no daba de baja el teléfono. El servidor ya no envía a un aparato cuya sesión se cerró (`push_close_signed_out_devices_v1`); vale para las versiones instaladas.
+6. **Tras cerrar sesión seguían llegando avisos** (2026-12-22, pasajero y conductor). *Corregido (PR #1101).* La app instalada no daba de baja el teléfono. El servidor ya no envía a un aparato cuya sesión se cerró (`push_close_signed_out_devices_v1`); vale para las versiones instaladas.
    - Límite: los aparatos registrados antes de este cambio quedan cubiertos cuando se abra la app una vez.

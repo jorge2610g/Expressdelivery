@@ -1,4 +1,7 @@
 # Registro de cambios de Express
+- (PR #1101) **Cerrar sesión corta los avisos push** en ese teléfono o navegador, para pasajero, conductor y local, hasta volver a entrar. Lo controla el servidor, así que sirve en las versiones instaladas.
+- (PR #1101) **Un pedido de restaurante o súper se califica una sola vez**: el botón desaparece al calificar y ya no sale repetido abajo.
+- (PR #1101) **Las tarjetas del conductor crecen con su información, sin scroll interno.** Viaje, envío, restaurante y supermercado, en la solicitud y en cada paso. Cada dato sale una sola vez, hay un solo aviso de dinero y el mapa se vuelve a encuadrar al cambiar el alto.
 - (PR #NNC) **Cerrar sesión corta los avisos push** en ese teléfono o navegador, para pasajero, conductor y local, hasta volver a entrar. Lo controla el servidor, así que sirve en las versiones instaladas.
 - (PR #NNC) **Un pedido de restaurante o súper se califica una sola vez**: el botón desaparece al calificar y ya no sale repetido abajo.
 - (PR #NNC) **Las tarjetas del conductor crecen con su información, sin scroll interno.** Viaje, envío, restaurante y supermercado, en la solicitud y en cada paso. Cada dato sale una sola vez, hay un solo aviso de dinero y el mapa se vuelve a encuadrar al cambiar el alto.
