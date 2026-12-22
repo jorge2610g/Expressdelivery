@@ -1,5 +1,6 @@
 # Registro de cambios de Express
-- (PR pendiente) **Maqueta del conductor: tres prediseños del Inicio** con zonas que se encienden según las solicitudes. Solo maqueta; la app no cambia.
+- (PR pendiente) **Maqueta del conductor: mapa de calor solo con colores** en los tres prediseños del Inicio, sin números ni tarjetas de zonas. Solo maqueta.
+- (PR #1079) **Maqueta del conductor: tres prediseños del Inicio** con zonas que se encienden según las solicitudes. Solo maqueta; la app no cambia.
 - (PR #1078) **Maqueta del conductor, pantalla 1 (Inicio)**, tal como está hoy en la app, en `docs/maquetas/flujo-conductor/`. Solo maqueta; la app no cambia.
 - (#1077) **«En curso» en el inicio de la app**: carrusel con los viajes, envíos y pedidos activos, «Ver todos» y flecha para volver al inicio sin cancelar durante el viaje (se quita el candado). Con un viaje activo no se pide otro si «Varios mototaxis» está apagado. Servidor `passenger_active_services_v1` y ofertas en vivo de la solicitud abierta (migración `20261223070000`, aplicada). Sin interruptor.
 - (PR #1076) **Maqueta: «En curso» en el inicio**, un carrusel con los viajes, envíos y pedidos activos y «Ver todos». Solo maqueta; la app no cambia.
