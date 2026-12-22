@@ -77,7 +77,7 @@ Sin probar todavía: #979 (confirmar retiro y entrega con código de entrega).
 
 Tiempo real del local (2026-12-20, migración `market_pedido_en_vivo_local`): la web del restaurante ahora recibe los cambios del cliente y del repartidor sin recargar, porque la regla de lectura de `marketplace_order_live` usa `marketplace_is_merchant_member` en vez de leer una tabla que el encargado no puede consultar, y los cambios en `delivery_requests` también avisan. Probado en la base con rollback y por el propietario el 2026-12-20 (la web del restaurante se actualiza sola).
 
-**Falta desplegar** `express-push-dispatch` (el código ya está en `main`, en Supabase sigue la versión 128): sin eso, con la app cerrada, los pedidos de restaurante y súper llegan como notificación normal y no en la tarjeta.
+`express-push-dispatch` está desplegada en la versión 129 (2026-12-22, autorizada por el propietario): con la app cerrada, los pedidos de restaurante y súper llegan en la tarjeta flotante desde la build 206; las anteriores siguen con la notificación normal. Falta verla con un pedido real.
 
 En la 206: tarjeta flotante blanca con restaurante y supermercado (PR #1106) y ofertas que encienden la pantalla bloqueada (`LockOfferActivity`). El código nativo solo compila al generar el APK; falta probarlo en teléfonos (Android 14 o más con y sin el permiso de pantalla completa, y un Xiaomi o Samsung).
 
