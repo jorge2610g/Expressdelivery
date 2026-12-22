@@ -613,11 +613,27 @@ De arriba hacia abajo:
    - Es la misma hoja y la misma dirección del «Último paso»: lo que se elige arriba llega al pago.
    - En la app, los nombres y direcciones largos se cortan con «…» y deben avisar si la dirección queda fuera de la zona de entrega.
    A la derecha, el botón de carrito con su contador, siempre a la vista (igual que hoy en la app). Con productos en el carrito aparece además la barra flotante «Ver carrito · N · total» encima del menú inferior, que es nueva (capturas `16b-restaurante-carrito`, `16c-super-carrito`).
-2. Buscador «Buscar en …», con resultados de locales y productos.
-3. Banners y categorías con foto del servicio, configurados en el panel. Sin foto, la inicial. Si no hay nada configurado, el buscador, los banners y las categorías no se muestran, igual que hoy.
-4. Filtros: Ordenar (Recomendados, Mejor calificados, Más rápido, Menor costo de envío), Descuentos, Express Plus y Tiempo (Cualquier tiempo, 20, 30, 45 y 60 min).
-5. «Platos y productos irresistibles», con precio, descuento y precio anterior.
-6. «Locales», con cuántos hay disponibles y dos vistas: fotos grandes o lista compacta. Vacío: «Sin locales por ahora» / «Prueba otro filtro o categoría.».
+2. Buscador «Buscar en …», gris y sin borde, con resultados de locales y productos.
+
+**PROPUESTA NUEVA (propietario, 2026-12-22: «como está ahora no me gusta»). Falta su visto bueno; no pasar a la app todavía.** Código: `generador/portada.py`. Fondo blanco. Capturas `16`, `16g`, `16h`, `16i` y `16k` (Restaurante) y `16a`, `16l` a `16n` (Súper).
+
+| | Restaurante | Súper |
+|---|---|---|
+| 3 | **Categorías** con foto redonda, en una fila que se desliza | **Pasillos** con foto, 4 por fila; el último es «Ofertas» |
+| 4 | **Anuncios de los locales**: foto, frase, local, botón y la palabra «Anuncio» | Igual |
+| 5 | **Los mejores restaurantes** (por calificación), con «Ver todo» | **Ofertas de la semana**, con «Ver todo» |
+| 6 | **Descuentos de hoy**: platos con % rojo y precio anterior tachado | **Los más vendidos**: 6 productos, 3 por fila |
+| 7 | **Cupón disponible**: abre «Cupones y beneficios». Sin cupón, no sale | Igual |
+| 8 | **Los más pedidos**: lista numerada del 1 al 4 | **Frutas y verduras**, con «Ver todo» |
+| 9 | **Todos los restaurantes** hacia abajo, con los filtros encima | **Todos los supermercados**, igual |
+
+- **Botón «+»** en cada producto: lo agrega sin salir de la portada y cambia a la cantidad en azul. Si el plato tiene opciones, abre el producto. Siguen valiendo las reglas del carrito (un solo local a la vez).
+- **Local en la lista:** foto grande, «−17% hoy» en rojo y «Plus» encima, nombre, estrella y una línea «Comida casera · 20-35 min · Envío $ 1.500».
+- **Al elegir categoría, «Ver todo» o un filtro**, se quitan los anuncios y las secciones: quedan los productos y los locales que cumplen, con «Quitar filtros».
+- **Filtros** (sin cambios): Ordenar, Descuentos, Express Plus y Tiempo. Se quitan los dos botones de vista grande o compacta.
+- **Una sección sin datos no se muestra.** Las fotos de la maqueta son de relleno (Unsplash); en la app van las del local y del producto.
+- **Qué hay y qué falta en el servidor:** banners, categorías, productos destacados, etiquetas, secciones y cupones ya llegan en la portada de hoy. Falta calcular «más pedidos» y «más vendidos» con los pedidos entregados de cada ciudad, y decidir en el panel qué local aparece en los anuncios y cuándo.
+- El botón flotante «Ver carrito» baja al lugar de la barra inferior cuando esta se oculta.
 
 Se mantienen aunque la maqueta no los dibuje: chips de etiquetas de productos, secciones del inicio del servicio, locales cerrados atenuados y al final, y «Anuncio».
 

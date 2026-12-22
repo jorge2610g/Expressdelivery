@@ -32,7 +32,7 @@ def page(k, body, top=56, bg='#F1F3F6', gap=12):
 TWO = '<div style="display:flex;gap:10px;flex:none">' + b('calc(50% - 5px)', 92, 18) * 2 + '</div>'
 KINDS = {
     'home': page('home', b(120, 24, 6, 'margin-top:8px') + b('100%', 58, 29, 'margin-top:6px') + '<div style="flex:none">' + row(end=False) * 3 + '</div>' + b(96, 16) + TWO * 2 + b('100%', 170, 18, 'margin-top:4px'), 0, '#FFFFFF'),
-    'shops': page('shops', b('100%', 50, 16) + b('100%', 120, 18) + '<div style="display:flex;justify-content:space-between;flex:none">' + b(58, 58, 29) * 4 + '</div>' + b(180, 16) + (b('100%', 130, 18) + b(150, 14) + b(210, 11)) * 2),
+    'shops': page('shops', b('100%', 50, 16) + b('100%', 120, 18) + '<div style="display:flex;justify-content:space-between;flex:none">' + b(58, 58, 29) * 4 + '</div>' + b(180, 16) + (b('100%', 130, 18) + b(150, 14) + b(210, 11)) * 2, 56, '#FFFFFF'),
     'shop': page('shop', b('100%', 170, 18) + b(180, 20) + b(230, 12) + rows(5, True)),
     'list': page('list', rows(7)),
     'cards': page('cards', card() * 4),

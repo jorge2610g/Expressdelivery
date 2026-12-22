@@ -52,7 +52,7 @@ OLD = lambda i, s=12: IF(i + '.old', f'<span style="font-size:{s}px;color:#4B556
 
 # ---- Carrito en la portada: botón arriba y barra flotante sobre el menú inferior ----
 CART_TOP = round_btn('oGoCart','shopping_bag','Carrito',True)
-CART_FLOAT = IF('oHasCart','<div style="position:absolute;left:16px;right:16px;bottom:100px;z-index:4">' + BT('oGoCart', MAIN + 'box-shadow:0 6px 18px rgba(0,0,0,0.25);', I('shopping_bag',20,'#FFFFFF') + 'Ver carrito · {{oCount}} · {{oSub}}') + '</div>')
+CART_FLOAT = IF('oHasCart','<div style="position:absolute;left:16px;right:16px;bottom:100px;z-index:4;transition:transform .24s cubic-bezier(.22,.61,.36,1);transform:{{cartMove}}">' + BT('oGoCart', MAIN + 'box-shadow:0 6px 18px rgba(0,0,0,0.25);', I('shopping_bag',20,'#FFFFFF') + 'Ver carrito · {{oCount}} · {{oSub}}') + '</div>')
 
 # ---- Menú del restaurante ----
 SHOP_R = IF('oIsMenu', f'''<div style="{PAGE}"><div class="nosb" style="flex:1;overflow-y:auto;padding-bottom:24px">
@@ -204,6 +204,10 @@ JS = r'''
       'Pizzería Don Luis': ['Pizzas y pastas', 'Vivar 830, Iquique', 5000, 1500],
       'Pollos El Norte': ['Pollo y hamburguesas', 'Thompson 1120, Iquique', 4000, 1500],
       'Súper Central': ['Supermercado', 'Tarapacá 900, Iquique', 5000, 2000],
+      'Sushi Cavancha': ['Rolls y sashimi', 'Av. Arturo Prat 1890, Iquique', 6000, 2000],
+      'Dulce Norte': ['Tortas y postres', 'Baquedano 740, Iquique', 3000, 1000],
+      'Frutería La Vega': ['Frutas y verduras', 'Barros Arana 610, Iquique', 3000, 1500],
+      'Minimarket Prat': ['Minimarket', 'Plaza Prat 25, Iquique', 2000, 1000],
     };
     const OGR = [
       { id: 'f', name: 'Elige tu plato de fondo', min: 1, max: 1, opts: [['f1', 'Pollo asado', 0], ['f2', 'Cazuela', 0], ['f3', 'Lasaña', 1000]] },
@@ -238,7 +242,14 @@ JS = r'''
       ['bebida', 'Súper Central', 'Bebidas', 'Bebida cola 1,5 L', 1900, 0, ''],
       ['agua', 'Súper Central', 'Bebidas', 'Agua mineral 1,6 L', 900, 0, ''],
       ['jugo', 'Súper Central', 'Bebidas', 'Jugo de naranja 1 L', 1300, 0, ''],
-    ].map((a) => ({ id: a[0], shop: a[1], sec: a[2], name: a[3], full: a[4], now: a[5] || a[4], offer: !!a[5], desc: a[6], groups: a[0] === 'alm' ? OGR : [], sup: a[1] === 'Súper Central', food: a[1] !== 'Súper Central' }));
+      ['carne', 'Súper Central', 'Carnes', 'Carne para asado 1 kg', 8900, 0, ''],
+      ['limp', 'Súper Central', 'Limpieza', 'Limpiador 900 ml', 2490, 1990, ''],
+      ['ens', 'Frutería La Vega', 'Frutas y verduras', 'Mix de ensalada 500 g', 2500, 1900, ''],
+      ['pan', 'Minimarket Prat', 'Panadería', 'Pan integral 500 g', 2100, 0, ''],
+      ['sus', 'Sushi Cavancha', 'Rolls', 'Roll de salmón 8 piezas', 7900, 6300, 'Salmón, palta y queso crema'],
+      ['tor', 'Dulce Norte', 'Tortas', 'Torta de chocolate', 3200, 2700, 'Trozo individual'],
+      ['tna', 'Dulce Norte', 'Tortas', 'Torta de naranja', 3000, 0, 'Trozo individual'],
+    ].map((a) => ({ id: a[0], shop: a[1], sec: a[2], name: a[3], full: a[4], now: a[5] || a[4], offer: !!a[5], desc: a[6], groups: a[0] === 'alm' ? OGR : [], sup: MKM.find((m) => m[1] === a[1])[0] === 'markets', food: MKM.find((m) => m[1] === a[1])[0] !== 'markets' }));
     const oP = (id) => OP.find((p) => p.id === id);
     const oOpts = OGR.reduce((l, g) => l.concat(g.opts), []);
     const oUnit = (it) => cp(oP(it.id).now) + (it.mods || []).reduce((n, m) => n + cp(oOpts.find((x) => x[0] === m)[2]), 0);

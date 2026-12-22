@@ -21,6 +21,7 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 | 13 | 2026-12-22 | La billetera se ve como un cupón y solo vale con precio fijo | ✅ (4 y 4d) | Espera el visto bueno de la maqueta | Pendiente |
 | 14 | 2026-12-22 | Esqueletos de carga en vez del círculo que gira | ✅ (4.29) | ✅ | No aplica |
 | 15 | 2026-12-22 | Restaurante y Súper: la dirección de entrega bajo el título | ✅ (16) | Espera el visto bueno de la maqueta | No aplica |
+| 16 | 2026-12-22 | Portadas nuevas de Restaurante y Súper | ✅ (16 y 16a) | Espera el visto bueno de la maqueta | Pendiente: más pedidos, más vendidos y anuncios por local |
 
 ## 1. Llegada y demanda sobre el mapa
 
@@ -159,3 +160,8 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 
 - **Pedido del propietario:** hoy solo se ve la palabra «Restaurante» y no se nota que al tocarla se cambia la ubicación. Debe verse debajo la ubicación actual del cliente o la que escogió. Igual en Súper.
 - **Diseño:** en `ESPECIFICACION.md` 4.16, punto 1.
+
+## 16. Portadas nuevas de Restaurante y Súper
+
+- **Pedido del propietario:** la portada de hoy se ve sencilla y sus partes no cuadran. Quiere categorías arriba, anuncios de los locales, los mejores restaurantes, promociones y descuentos, los más vendidos y la lista de locales hacia abajo. Súper con la misma secuencia, adaptada.
+- **Diseño:** `ESPECIFICACION.md` 4.16.
