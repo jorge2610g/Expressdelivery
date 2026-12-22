@@ -24,7 +24,7 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 
 - **Arriba, flotando:** menú, ganancia de hoy (abre el resumen) y estado. Debajo, a la derecha, «Tutoriales» con el número de videos nuevos (el propietario pidió conservarlo) y, a la izquierda, solo en moto, «Modo Express» o «Modo Plus».
 - **Mapa:** ocupa toda la pantalla, con el calor en colores y el punto azul. A la derecha, la brújula (siempre visible, su aguja gira con el mapa y al tocarla alterna «norte arriba» y «rumbo arriba», como hoy) y, debajo, «Mi ubicación».
-- **Abajo, una sola barra según el estado:** «Ponerme en línea», «Buscando viajes», «Solicitudes» con su número o «Aprobación pendiente». Encima, si corresponde, «Califica al pasajero» y el aviso de lluvia.
+- **Abajo, una sola barra según el estado:** «Ponerme en línea», «Buscando viajes», «Solicitudes» con su número o «Aprobación pendiente». Encima, si corresponde, «Califica al pasajero» y el aviso de lluvia. «Buscando viajes» está en movimiento (propuesta del 2026-12-22, por aprobar): el círculo es un radar que gira, los tres puntos aparecen uno a uno y una rayita recorre el borde de abajo; con «reducir movimiento» queda quieta.
 - **Barra inferior flotante**, como la del pasajero. «Tutoriales» está también en el menú.
 - Colores: la paleta única del pasajero.
 - **Viaje programado aceptado** (con «Liberar viaje», que solo aparece cuando se permite) y **anuncio del panel**: dibujados en 1k y 1l. El contenido del anuncio lo pone el panel.
