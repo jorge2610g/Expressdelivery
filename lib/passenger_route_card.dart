@@ -351,9 +351,9 @@ class _RouteCardState extends State<_RouteCard>
                   child: p.routeDistanceKm == null || arrival == null
                       ? null
                       : _RouteStatsPill(
-                          title: '${p.routeDurationMinutes} min · '
-                              '${p.routeDistanceKm!.toStringAsFixed(1)} km',
-                          detail: 'Llegada ${_clock(arrival)}',
+                          text: '${p.routeDurationMinutes} min · '
+                              '${p.routeDistanceKm!.toStringAsFixed(1)} km · '
+                              'Llegada ${_clock(arrival)}',
                         ),
                 ),
               ),
@@ -994,65 +994,59 @@ IconData _paymentIcon(String value) {
   }
 }
 
-/// Botón flotante de la ruta: tiempo, distancia y hora de llegada.
-class _RouteStatsPill extends StatelessWidget {
-  final String title;
-  final String detail;
+/// Contorno claro (oscuro en modo oscuro) para leer sobre el mapa sin fondo.
+List<Shadow> _mapHalo(BuildContext context) {
+  final color = PassengerPalette.surface(context);
+  return [
+    for (final offset in const [
+      Offset(-1, -1),
+      Offset(1, -1),
+      Offset(-1, 1),
+      Offset(1, 1),
+    ])
+      Shadow(color: color, offset: offset, blurRadius: 1),
+    Shadow(color: color, blurRadius: 5),
+  ];
+}
 
-  const _RouteStatsPill({required this.title, required this.detail});
+/// Tiempo, distancia y hora de llegada en una sola línea, sin fondo.
+class _RouteStatsPill extends StatelessWidget {
+  final String text;
+
+  const _RouteStatsPill({required this.text});
 
   @override
-  Widget build(BuildContext context) => Material(
+  Widget build(BuildContext context) => SizedBox(
         key: const ValueKey('route-stats-pill'),
-        color: PassengerPalette.surface(context),
-        elevation: 4,
-        shadowColor: const Color(0x55000000),
-        borderRadius: BorderRadius.circular(26),
-        child: SizedBox(
-          height: 52,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(14, 4, 18, 4),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.route_rounded,
-                    size: 24, color: PassengerPalette.accent(context)),
-                const SizedBox(width: 10),
-                Flexible(
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          title,
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontSize: 16,
-                            height: 1.2,
-                            fontWeight: FontWeight.w900,
-                            color: PassengerPalette.text(context),
-                          ),
-                        ),
-                        Text(
-                          detail,
-                          maxLines: 1,
-                          style: TextStyle(
-                            fontSize: 13,
-                            height: 1.2,
-                            fontWeight: FontWeight.w700,
-                            color: PassengerPalette.muted(context),
-                          ),
-                        ),
-                      ],
-                    ),
+        height: 32,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.route_rounded,
+              size: 18,
+              color: PassengerPalette.accent(context),
+              shadows: _mapHalo(context),
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  text,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: PassengerPalette.text(context),
+                    shadows: _mapHalo(context),
                   ),
                 ),
-              ],
+              ),
             ),
-          ),
+          ],
         ),
       );
 }
@@ -1267,26 +1261,28 @@ class _DemandMeter extends StatelessWidget {
       label: '${info.title}. '
           '${expressDemandMultiplierBadge(asDouble(quote['demand_multiplier']))}',
       child: Material(
-        color: PassengerPalette.surface(context),
-        elevation: 4,
-        shadowColor: const Color(0x55000000),
-        shape: const StadiumBorder(),
+        type: MaterialType.transparency,
         child: InkWell(
           key: const ValueKey('passenger-demand-meter'),
           customBorder: const StadiumBorder(),
           onTap: () => _showDemandExplanation(context, quote),
           child: SizedBox(
-            height: 52,
+            height: 32,
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 13),
+              padding: const EdgeInsets.symmetric(horizontal: 4),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(icon, size: 26, color: PassengerPalette.text(context)),
+                  Icon(
+                    icon,
+                    size: 19,
+                    color: PassengerPalette.text(context),
+                    shadows: _mapHalo(context),
+                  ),
                   const SizedBox(width: 6),
                   SizedBox(
-                    width: 66,
-                    height: 30,
+                    width: 50,
+                    height: 22,
                     child: TweenAnimationBuilder<double>(
                       tween: Tween<double>(end: info.position.clamp(0.0, 1.0)),
                       duration: const Duration(milliseconds: 700),
@@ -1295,31 +1291,37 @@ class _DemandMeter extends StatelessWidget {
                         alignment: Alignment.centerLeft,
                         children: [
                           Container(
-                            height: 8,
+                            height: 6,
                             decoration: BoxDecoration(
-                              color: PassengerPalette.border(context),
+                              color: PassengerPalette.muted(context),
                               borderRadius: BorderRadius.circular(9),
+                              border: Border.all(
+                                  color: PassengerPalette.surface(context)),
                             ),
                           ),
                           Container(
-                            height: 8,
-                            width: 36 * value + 15,
+                            height: 6,
+                            width: 28 * value + 11,
                             decoration: BoxDecoration(
                               color: info.color,
                               borderRadius: BorderRadius.circular(9),
                             ),
                           ),
                           Positioned(
-                            left: 36 * value,
-                            child: _DemandBadge(color: info.color, size: 30),
+                            left: 28 * value,
+                            child: _DemandBadge(color: info.color, size: 22),
                           ),
                         ],
                       ),
                     ),
                   ),
                   const SizedBox(width: 6),
-                  Icon(Icons.emoji_people_rounded,
-                      size: 26, color: PassengerPalette.text(context)),
+                  Icon(
+                    Icons.emoji_people_rounded,
+                    size: 19,
+                    color: PassengerPalette.text(context),
+                    shadows: _mapHalo(context),
+                  ),
                 ],
               ),
             ),

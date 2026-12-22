@@ -6,7 +6,7 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 
 | N.º | Fecha | Qué cambia | Maqueta | App | Servidor |
 |---|---|---|---|---|---|
-| 1 | 2026-12-22 | Botones flotantes del mapa (tiempo de llegada y demanda) más grandes | ✅ | ✅ | No aplica |
+| 1 | 2026-12-22 | Llegada y demanda sobre el mapa: sin fondo y en una sola línea | ✅ | ✅ | No aplica |
 | 2 | 2026-12-22 | Los cupones son solo para precio fijo; el precio ofertado nunca lleva cupón | ✅ | ✅ | ✅ `20261222220000` |
 | 3 | 2026-12-22 | Activar precio fijo en Iquique, solo en Pruebas | ✅ | No aplica | ✅ misma migración |
 | 4 | 2026-12-22 | Puntos fijos de recogida en las calles (esquinas y mitad de cuadra) | ✅ (paso 5) | ✅ | ⬜ comprobación del origen |
@@ -17,10 +17,10 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 | 9 | 2026-12-22 | Selfie en el primer viaje: queda como foto de perfil, sin carnet; cada día se compara con ella | ✅ (27g a 27s) | ✅ | ✅ `20261223000000` y `20261223010000` |
 | 10 | 2026-12-22 | Rediseño de «Cupones y beneficios» | ✅ | ✅ | ✅ `20261222233000` |
 
-## 1. Botones flotantes del mapa más grandes
+## 1. Llegada y demanda sobre el mapa
 
 - **Hoy:** en `lib/passenger_route_card.dart`, `_RouteStatsPill` y `_DemandMeter` se ven muy pequeños.
-- **Queda:** los dos de 52 px de alto. El de la ruta va en dos líneas: «9 min · 3.4 km» (16 px) y «Llegada 6:07 pm» (13 px). Medidas en `ESPECIFICACION.md` 4.4. Capturas `04-ruta-abierta` y `04b-ruta-cerrada`.
+- **Queda:** **sin fondo**, directo sobre el mapa, y todo en **una sola línea**: «9 min · 3.4 km · Llegada 6:07 pm» (13 px) y el medidor de demanda. Primero se publicaron con fondo blanco de 52 px y en dos líneas, y el propietario los vio enormes. Medidas en `ESPECIFICACION.md` 4.4. Capturas `04-ruta-abierta` y `04b-ruta-cerrada`.
 - Revisar en 320 px de ancho y con letra grande.
 
 ## 2. Cupones solo con precio fijo

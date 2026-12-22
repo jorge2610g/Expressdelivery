@@ -162,15 +162,15 @@ a{color:#0B57D0}a:hover{color:#083f99}
 <button type="button" onClick="{{editTrip}}" aria-label="Editar origen y destino" style="position:absolute;left:76px;right:16px;top:20px;min-height:52px;border:none;border-radius:16px;background:#FFFFFF;box-shadow:0 4px 14px rgba(17,24,39,0.14);padding:6px 14px;display:flex;align-items:center;gap:10px;cursor:pointer;text-align:left;z-index:3"><span style="flex:1;display:flex;flex-direction:column;gap:2px;min-width:0"><span style="font-size:12px;color:#4B5563;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{origin}}</span><span style="font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{dest}}</span></span><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#4B5563" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex:none"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg></button>
 <div style="position:absolute;left:0;right:0;bottom:0;font-family:Roboto, sans-serif;color:#111827;z-index:3">
 <div style="display:flex;gap:8px;padding:0 12px 8px">
-<span style="height:52px;border-radius:26px;background:#FFFFFF;box-shadow:0 4px 12px rgba(0,0,0,0.16);display:flex;align-items:center;gap:10px;padding:0 18px 0 14px;white-space:nowrap;flex:none"><span class="mi" style="font-size:24px;color:#0B57D0">route</span><span style="display:flex;flex-direction:column;gap:1px"><span style="font-size:16px;font-weight:900;line-height:1.2">9 min · 3.4 km</span><span style="font-size:13px;font-weight:700;color:#4B5563;line-height:1.2">Llegada {{arrival}}</span></span></span>
-<button type="button" onClick="{{openDemand}}" aria-label="Demanda en tu zona" style="height:52px;border-radius:26px;border:none;background:#FFFFFF;box-shadow:0 4px 12px rgba(0,0,0,0.16);display:flex;align-items:center;gap:7px;padding:0 13px;margin-left:auto;flex:none;cursor:pointer;font-family:inherit">
-<span class="mi" style="font-size:26px;color:#111827">{{demandVehicle}}</span>
-<span style="position:relative;width:66px;height:30px;display:flex;align-items:center">
-<span style="position:absolute;left:0;right:0;height:8px;border-radius:4px;background:#E5E7EB"></span>
+<span style="height:32px;display:flex;align-items:center;gap:6px;white-space:nowrap;flex:none;text-shadow:-1px -1px 1px #FFFFFF,1px -1px 1px #FFFFFF,-1px 1px 1px #FFFFFF,1px 1px 1px #FFFFFF,0 0 5px #FFFFFF"><span class="mi" style="font-size:18px;color:#0B57D0">route</span><span style="font-size:13px;font-weight:800">9 min · 3.4 km · Llegada {{arrival}}</span></span>
+<button type="button" onClick="{{openDemand}}" aria-label="Demanda en tu zona" style="height:32px;border:none;background:transparent;text-shadow:-1px -1px 1px #FFFFFF,1px -1px 1px #FFFFFF,-1px 1px 1px #FFFFFF,1px 1px 1px #FFFFFF,0 0 5px #FFFFFF;display:flex;align-items:center;gap:6px;padding:0 4px;margin-left:auto;flex:none;cursor:pointer;font-family:inherit">
+<span class="mi" style="font-size:19px;color:#111827">{{demandVehicle}}</span>
+<span style="position:relative;width:50px;height:22px;display:flex;align-items:center">
+<span style="position:absolute;left:0;right:0;height:6px;box-sizing:border-box;border:1px solid #FFFFFF;border-radius:3px;background:#4B5563"></span>
 <span style="{{demandFill}}"></span>
-<span style="{{demandKnob}}">$<span class="mi" style="font-size:15px;margin-left:-1px">bolt</span></span>
+<span style="{{demandKnob}}">$<span class="mi" style="font-size:10px;margin-left:-1px">bolt</span></span>
 </span>
-<span class="mi" style="font-size:26px;color:#111827">emoji_people</span>
+<span class="mi" style="font-size:19px;color:#111827">emoji_people</span>
 </button>
 </div>
 <div style="background:#FFFFFF;border-radius:28px 28px 0 0;box-shadow:0 -6px 28px rgba(0,0,0,0.15), 0 -1px 0 4px rgba(0,0,0,0.12);padding:7px 12px 12px;display:flex;flex-direction:column">
@@ -831,8 +831,8 @@ class Component extends DCLogic {
       openDemand: () => set({ demandOpen: true }), closeDemand: () => set({ demandOpen: false }),
       cycleDemand: () => set({ demand: ((st.demand == null ? 4 : st.demand) + 1) % DEMAND.length }),
       demandTitle: DL.title, demandDetail: DL.detail,
-      demandFill: 'position: absolute; left: 0; height: 8px; border-radius: 4px; background: ' + DL.color + '; width: ' + Math.round(12 + 54 * DL.pos) + 'px;',
-      demandKnob: 'position: absolute; top: 0; left: ' + Math.round(36 * DL.pos) + 'px; width: 30px; height: 30px; border-radius: 15px; background: ' + DL.color + '; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 900; box-shadow: 0 0 0 2px #FFFFFF;',
+      demandFill: 'position: absolute; left: 0; height: 6px; border-radius: 3px; background: ' + DL.color + '; width: ' + Math.round(11 + 28 * DL.pos) + 'px;',
+      demandKnob: 'position: absolute; top: 0; left: ' + Math.round(28 * DL.pos) + 'px; width: 22px; height: 22px; border-radius: 11px; background: ' + DL.color + '; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 900; text-shadow: none; box-shadow: 0 0 0 2px #FFFFFF;',
       demandBadge: 'width: 30px; height: 30px; border-radius: 15px; flex: none; background: ' + DL.color + '; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 900;',
       demandScaleKnob: 'position: absolute; left: calc((100% - 16px) * ' + DL.pos + '); width: 16px; height: 16px; border-radius: 8px; box-sizing: border-box; background: #FFFFFF; border: 4px solid ' + DL.color + ';',
       demandBtn: 'margin-top: 14px; width: 100%; min-height: 50px; border: none; border-radius: 14px; background: ' + DL.color + '; color: #FFFFFF; font-size: 15px; font-weight: 800; cursor: pointer;',

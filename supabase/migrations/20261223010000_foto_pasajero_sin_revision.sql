@@ -190,4 +190,4 @@ end $t$;
 select pg_temp.cambiar('admin_passenger_identity_get_v1',
   ' ''pending_photo_path'', r.pending_photo_path, ''pending_photo_at'', r.pending_photo_at,', '');
 
-alter table public.passenger_identity drop column if exists pending_photo_path, drop column if exists pending_photo_at;
+-- Las columnas pending_photo_path y pending_photo_at quedan vacías y sin uso (ver 20261223011000).

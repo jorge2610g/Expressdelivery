@@ -280,7 +280,7 @@ void main() {
         .readAsStringSync();
     expect(sinRevision, isNot(contains("'review'")));
     expect(sinRevision, isNot(contains('daily_limit')));
-    expect(sinRevision, contains('drop column if exists pending_photo_path'));
+    expect(sinRevision, contains('v_tries >= 3'));
     expect(edge, isNot(contains('review')));
   });
 }

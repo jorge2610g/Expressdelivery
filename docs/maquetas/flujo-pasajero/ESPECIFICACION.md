@@ -221,12 +221,12 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
   - origen (12 px, gris) y destino (15 px, peso 700), cada uno en una línea con «…»;
   - lupa a la derecha;
   - al tocar, abre 3 con el foco en el origen.
-- Sobre la tarjeta, dos botones flotantes de **52 px de alto** y radio 26, blancos con sombra, uno a cada lado (agrandados por el propietario el 2026-12-22):
-  1. Ruta: ícono `route` azul de 24 px y dos líneas: «9 min · 3.4 km» (16 px, peso 900) y «Llegada 6:07 pm» (13 px, peso 700, `#4B5563`); datos reales. **La hora de llegada solo va aquí**, en ningún otro lugar.
-  2. **Medidor de demanda**, blanco con sombra:
-     - a la izquierda, a 26 px, el ícono del vehículo del servicio elegido (`two_wheeler`, `directions_car` o `local_taxi`);
-     - en el centro, una barra de 66 × 8 px con relleno y un botón redondo de 30 px con «$⚡», del color del nivel;
-     - a la derecha, el ícono `emoji_people` de 26 px.
+- Sobre la tarjeta, la llegada a la izquierda y la demanda a la derecha, **sin fondo**, directo sobre el mapa, de 32 px de alto (propietario, 2026-12-22). Letra e íconos llevan un contorno claro (`text-shadow` blanco; del color de la superficie en modo oscuro) para leerse sobre las calles:
+  1. Ruta: ícono `route` azul de 18 px y **una sola línea**, «9 min · 3.4 km · Llegada 6:07 pm» (13 px, peso 800); datos reales. Nunca en dos líneas: si no entra, se achica. **La hora de llegada solo va aquí**, en ningún otro lugar.
+  2. **Medidor de demanda**, sin fondo:
+     - a la izquierda, a 19 px, el ícono del vehículo del servicio elegido (`two_wheeler`, `directions_car` o `local_taxi`);
+     - en el centro, una barra gris `#4B5563` de 50 × 6 px, borde blanco, con relleno y un botón redondo de 22 px con «$⚡», del color del nivel;
+     - a la derecha, el ícono `emoji_people` de 19 px.
      - Al tocar, abre la hoja de demanda (4.4.6).
      - Solo se muestra con `dynamic_pricing_enabled`, igual que hoy.
 
