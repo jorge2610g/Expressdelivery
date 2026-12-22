@@ -37,14 +37,15 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 - **Tarjeta:** cuenta atrás, foto y verificado del pasajero (solo si la tiene), calificación, precio, servicio, avisos, recogida y destino, «A recoger / Viaje / Pago» y botones.
 - **Ofertado (30 s):** «Pedir más por este viaje» suma 250, 500 o 750 pesos (en Bolivia, Bs 1, 2 o 3); el botón pasa de «Aceptar» a «Contraofertar». Sin cupón ni billetera.
 - **Precio fijo (15 s, turno del servidor):** solo aceptar o rechazar. Precio en verde y contador en rojo. Variantes: cupón, viaje gratis y billetera. El pago mixto de hoy usa el mismo aviso, con su texto.
-- **Programado:** etiqueta con la hora; si falta más de una hora, el contador dice «Abierta».
+- **Programado:** aviso con la hora; si falta más de una hora, el contador dice «Abierta».
 - **Envío:** puede ser ofertado (30 s, permite pedir más y queda en la lista) o a precio fijo (15 s, solo aceptar o rechazar).
 - **Restaurante y supermercado:** siempre precio fijo, 15 s, solo aceptar o rechazar.
 - **Lluvia y viaje en espera:** los mismos textos y reglas de hoy.
 - **La ruta nunca queda debajo de la tarjeta** (pedido del propietario, 2026-12-22). El conductor, A, B y toda la ruta entran siempre en el espacio libre entre el título y la tarjeta:
   - Se mide el alto real de la tarjeta ya dibujada y el mapa ajusta acercamiento y centro a ese espacio, con margen para los marcadores.
   - Se vuelve a ajustar cuando cambia el alto (letra del teléfono, avisos, pasar a la espera), cuando llega la ruta por calles y al girar el mapa. Si el conductor mueve el mapa con la mano, se respeta su vista y se reencuadra después de la misma pausa que usa hoy `_mapUserPause`.
-  - La tarjeta ocupa como máximo el 62 % de la pantalla. Si no alcanza, la cabecera (contador, pasajero, precio) y los botones quedan fijos y solo el medio se desliza.
+  - **La tarjeta mide lo que ocupa su información, sin scroll interno** (propietario, 2026-12-22). Crece y se achica entera, y el mapa se vuelve a encuadrar. El tope es la pantalla menos 200 px (`driverCardMaxHeight`); solo con letra enorme o pantalla muy baja se desliza el medio, para no perder los botones.
+  - **Solo lo necesario:** se quitaron la etiqueta repetida (envío, pedido, programado, gratis) y los textos de ayuda bajo los botones.
   - Con letra grande crecen los textos y el precio baja a su propia línea; nada se corta.
   - En la app: `driverRouteFit` y `_fitDriverRequestRoute`. Al cerrar la solicitud el mapa vuelve a la ubicación y al acercamiento que tenía el conductor.
   - La misma regla vale para las próximas pantallas con mapa y tarjeta (viaje en curso y navegación, que hoy usan 330 fijo).
@@ -64,10 +65,11 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 | En el punto A | Esperando al pasajero → **Iniciar viaje** | Esperando al remitente → **Confirmar recogida** | En el local → **Pedido recogido · pagué X** (apagado hasta que el local libere) |
 | Confirmar | PIN de abordaje, 4 dígitos | «Paquete recogido» | «Sí, retirar» |
 | Ir a entregar | Viaje en curso → **Completar viaje** | Paquete en camino → **Confirmar entrega** | Llevando el pedido → **Llegué con el cliente** |
-| Terminar | Confirmar cobro (efectivo, QR, billetera o cupón) | Confirmar entrega y cobro | En el destino → **Entregar pedido · cobré X** → «Sí, entregar» → código de 6 dígitos |
+| Terminar | Confirmar cobro (efectivo, QR, billetera o cupón) | Confirmar entrega y cobro | En el destino → **Entregar pedido · cobré X** → código de 6 dígitos → se entrega solo |
 | Después | Califica al pasajero | Califica al cliente del envío | «Pedido entregado» y vuelve a Inicio |
 
 - **Se conserva de hoy:** textos, pasos y reglas; Waze, Chat, Llamar y Cancelar o SOS; el tirador para ver más; lluvia, viaje programado, siguiente viaje, «Ya voy» y los 5 minutos de cortesía; los montos y sus notas.
+- **Cada dato, una sola vez** (propietario, 2026-12-22): la tarjeta muestra el punto al que va; al deslizar aparece solo lo que falta («Después, destino» y el pedido). Sin nada más que mostrar, no lleva tirador. Un solo aviso de dinero: qué cobra y qué llega a su billetera. En pedidos se ven los primeros 4 productos y «Ver los N productos» abre el resto.
 - **Cancelar:** viaje y envío, hasta recoger; pedidos, solo antes de llegar al local. **SOS:** solo con el viaje o el envío en marcha.
 - **Llamar:** gratis por internet, normal o WhatsApp. En envíos pregunta antes a quién. En pedidos no hay WhatsApp. En viajes, hoy WhatsApp aparece solo mientras va a recoger; esa condición se mantiene al pasar a la app.
 - **Navegar:** franja con el próximo giro, flecha del conductor, voz, ruta completa, brújula y mi ubicación. Se cierra al marcar la llegada. Conserva también «Recalculando ruta…» y «Llegaste», que no están dibujados.

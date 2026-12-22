@@ -2012,8 +2012,17 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
     }
   }
 
-  Future<void> _review(Map<String, dynamic> order) =>
-      showMarketOrderReviewDialog(context, widget.service, order);
+  Future<void> _review(Map<String, dynamic> order) async {
+    await _showOrderReviewDialog(
+      context,
+      widget.service,
+      order,
+      _dRows(order['items']),
+      _snack,
+    );
+    // Vuelve a leer los pedidos: el que ya se calificó pierde el botón.
+    if (mounted) setState(() => revision++);
+  }
 
   void _snack(Object value) {
     if (!mounted) return;
@@ -2189,7 +2198,7 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
                             label: Text('Código de entrega'),
                           ),
                         ],
-                        if (status == 'delivered') ...[
+                        if (marketOrderCanBeRated(order)) ...[
                           const SizedBox(height: 10),
                           OutlinedButton.icon(
                             onPressed: () => _review(order),
@@ -5537,8 +5546,10 @@ class _DeliveryOrderTrackingPageState
     if (marketOrderStatusIsDone(order['status']?.toString())) {
       unawaited(clearTrackedMarketOrder(onlyIfOrderId: widget.orderId));
     }
-    return result;
+    return _lastLoaded = result;
   }
+
+  Map<String, dynamic>? _lastLoaded;
 
   bool _qrRedirected = false;
 
@@ -5996,18 +6007,21 @@ class _DeliveryOrderTrackingPageState
         body: FutureBuilder<Map<String, dynamic>>(
           future: future,
           builder: (context, snapshot) {
-            if (!snapshot.hasData &&
-                snapshot.connectionState == ConnectionState.waiting) {
+            // Si una recarga falla, se queda lo último que se vio.
+            final loaded = snapshot.data ?? _lastLoaded;
+            if (loaded == null) {
+              if (snapshot.hasError &&
+                  snapshot.connectionState != ConnectionState.waiting) {
+                return _DeliveryError(
+                  error: snapshot.error.toString(),
+                  onRetry: _reload,
+                  skeleton: ExpressSkeletonKind.detail,
+                );
+              }
               return const ExpressSkeleton(ExpressSkeletonKind.detail);
             }
-            if (snapshot.hasError) {
-              return _DeliveryError(
-                error: snapshot.error.toString(),
-                onRetry: _reload,
-              );
-            }
 
-            final data = snapshot.data ?? const <String, dynamic>{};
+            final data = loaded;
             final order = data['order'] is Map
                 ? Map<String, dynamic>.from(data['order'] as Map)
                 : <String, dynamic>{};
@@ -6230,26 +6244,32 @@ class _DeliveryOrderTrackingPageState
             if (done) {
               final sheetChildren = <Widget>[
                 _trackingActiveCard(order, merchant, driver, status),
-                // «Calificar pedido» vive en el pedido entregado.
-                if (status == 'delivered') ...[
+                // «Calificar pedido» vive en el pedido entregado, hasta calificarlo.
+                if (marketOrderCanBeRated(order, reviewed: data['reviewed'])) ...[
                   const SizedBox(height: 10),
                   FilledButton.icon(
-                    onPressed: () => _showOrderReviewDialog(
-                      context,
-                      widget.service,
-                      order,
-                      items,
-                      (value) {
-                        if (!mounted) return;
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              value is String ? value : friendlyAppError(value),
+                    onPressed: () async {
+                      await _showOrderReviewDialog(
+                        context,
+                        widget.service,
+                        order,
+                        items,
+                        (value) {
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                value is String
+                                    ? value
+                                    : friendlyAppError(value),
+                              ),
                             ),
-                          ),
-                        );
-                      },
-                    ),
+                          );
+                        },
+                      );
+                      // Al calificar, el botón desaparece.
+                      _reload();
+                    },
                     style: FilledButton.styleFrom(
                       backgroundColor: PassengerPalette.blue,
                       minimumSize: const Size.fromHeight(52),
@@ -9670,23 +9690,53 @@ class _DeliveryEmpty extends StatelessWidget {
   }
 }
 
-class _DeliveryError extends StatelessWidget {
+/// Error al cargar. Si falló la conexión se ve el esqueleto y se reintenta solo;
+/// el mensaje queda para los demás casos.
+class _DeliveryError extends StatefulWidget {
   final String error;
   final VoidCallback? onRetry;
+  final ExpressSkeletonKind skeleton;
 
-  const _DeliveryError({required this.error, this.onRetry});
+  const _DeliveryError({
+    required this.error,
+    this.onRetry,
+    this.skeleton = ExpressSkeletonKind.cards,
+  });
+
+  @override
+  State<_DeliveryError> createState() => _DeliveryErrorState();
+}
+
+class _DeliveryErrorState extends State<_DeliveryError> {
+  Timer? _retry;
+
+  bool get _reconnecting =>
+      widget.onRetry != null && isConnectionError(widget.error);
+
+  @override
+  void initState() {
+    super.initState();
+    if (_reconnecting) {
+      _retry = Timer.periodic(
+          const Duration(seconds: 3), (_) => widget.onRetry?.call());
+    }
+  }
+
+  @override
+  void dispose() {
+    _retry?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (_reconnecting) return ExpressSkeleton(widget.skeleton);
     return _DeliveryEmpty(
       icon: Icons.error_outline_rounded,
       title: 'No pudimos cargar Express Delivery',
-      text: ExpressRuntimeChannel.userSafeError(
-        error,
-        fallback: 'No pudimos cargar esta información.',
-      ),
-      actionLabel: onRetry == null ? null : 'Reintentar',
-      onAction: onRetry,
+      text: friendlyAppError(widget.error),
+      actionLabel: widget.onRetry == null ? null : 'Reintentar',
+      onAction: widget.onRetry,
     );
   }
 }
@@ -9779,37 +9829,16 @@ String _deliveryPaymentStatusLabel(String status) => switch (status) {
   _ => status.replaceAll('_', ' '),
 };
 
-/// Diálogo «Califica tu pedido» (comercio o producto). Lo usan «Mis pedidos» y
-/// el detalle de un pedido abierto desde el Historial.
-Future<void> showMarketOrderReviewDialog(
-  BuildContext context,
-  ExpressService service,
-  Map<String, dynamic> order,
-) async {
-  void snack(Object value) {
-    if (!context.mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(value is String ? value : friendlyAppError(value)),
-      ),
-    );
-  }
-
-  return _showOrderReviewDialog(
-    context,
-    service,
-    order,
-    _dRows(order['items']),
-    snack,
-  );
-}
+/// Un pedido entregado se califica una sola vez.
+bool marketOrderCanBeRated(Map<String, dynamic> order, {Object? reviewed}) =>
+    order['status']?.toString() == 'delivered' &&
+    (reviewed ?? order['reviewed']) != true;
 
 /// Etiqueta del estado de un pedido de comida o súper (para el Historial).
 String marketOrderStatusLabel(String status) => _orderStatusLabel(status);
 
 /// Detalle de un pedido de comida o súper abierto desde el Historial: el mismo
-/// seguimiento de siempre (con «Código de entrega») y, si ya se entregó, el
-/// botón «Calificar pedido» que antes estaba en «Mis pedidos».
+/// seguimiento de siempre, con «Código de entrega» y «Calificar pedido».
 class MarketOrderDetailPage extends StatelessWidget {
   final ExpressService service;
   final Map<String, dynamic> order;
@@ -9821,35 +9850,8 @@ class MarketOrderDetailPage extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) {
-    final delivered = order['status']?.toString() == 'delivered';
-    return Material(
-      child: Column(
-        children: [
-          Expanded(
-            child: _DeliveryOrderTrackingPage(
-              service: service,
-              orderId: order['id'].toString(),
-            ),
-          ),
-          if (delivered)
-            SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                child: OutlinedButton.icon(
-                  onPressed: () =>
-                      showMarketOrderReviewDialog(context, service, order),
-                  icon: const Icon(Icons.star_outline_rounded),
-                  label: const Text('Calificar pedido'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
-                  ),
-                ),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => _DeliveryOrderTrackingPage(
+        service: service,
+        orderId: order['id'].toString(),
+      );
 }

@@ -14,22 +14,19 @@ String restaurantOrderLabel(Map<String, dynamic> delivery) {
   return '#${short.toUpperCase()}';
 }
 
-/// Pregunta antes de retirar o entregar un pedido de restaurante, para que el
-/// repartidor no lo haga por error. Devuelve `true` solo si confirma.
+/// Pregunta antes de retirar un pedido, para que el repartidor no lo haga por
+/// error. Devuelve `true` solo si confirma. La entrega no pregunta: pide el código.
 Future<bool> confirmRestaurantOrderStep(
   BuildContext context, {
   required String orderLabel,
-  required bool pickup,
 }) async {
   final pedido = orderLabel.isEmpty ? 'el pedido' : 'el pedido $orderLabel';
   return showDriverConfirm(
     context,
     icon: Icons.shopping_bag_rounded,
-    title: pickup ? 'Retirar pedido' : 'Entregar pedido',
-    message: pickup
-        ? '¿Estás seguro de retirar $pedido?'
-        : '¿Estás seguro de entregar $pedido?',
-    okLabel: pickup ? 'Sí, retirar' : 'Sí, entregar',
+    title: 'Retirar pedido',
+    message: '¿Estás seguro de retirar $pedido?',
+    okLabel: 'Sí, retirar',
   );
 }
 
@@ -46,7 +43,8 @@ String? marketDeliveryCodeMessage(Map<String, dynamic> result) {
   };
 }
 
-/// Pide el código de entrega de 6 dígitos que ve el cliente. [submit] envía el
+/// Pide el código de entrega de 6 dígitos que ve el cliente. Al completar el
+/// último dígito se envía solo. [submit] envía el
 /// código y devuelve `null` si el pedido quedó entregado o el mensaje de error
 /// para mostrar. Devuelve `true` solo cuando el pedido quedó entregado.
 Future<bool> showMarketDeliveryCodeDialog(
@@ -67,6 +65,7 @@ Future<bool> showMarketDeliveryCodeDialog(
         length: 6,
         okLabel: 'Entregar',
         incompleteError: 'El código tiene 6 dígitos.',
+        autoSubmit: true,
         submit: submit,
         onDone: (_) => Navigator.pop(context, true),
         onCancel: () => Navigator.pop(context, false),

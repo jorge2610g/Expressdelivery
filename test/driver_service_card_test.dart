@@ -18,6 +18,7 @@ void main() {
     bool navigating = false,
     VoidCallback? onPrimary,
     VoidCallback? onCall,
+    bool details = true,
   }) =>
       DriverServiceCard(
         avatar: const DriverServiceAvatar(initial: 'C'),
@@ -39,8 +40,13 @@ void main() {
               icon: Icons.phone_rounded, label: 'Llamar', onTap: onCall ?? () {}),
         ],
         help: 'Pide al pasajero el PIN de 4 dígitos antes de iniciar el viaje.',
-        from: '18 de Septiembre con Sotomayor',
-        to: 'Vivar con Serrano',
+        details: [
+          if (details)
+            const DriverServicePoint(
+                toPickup: false,
+                label: 'Después, destino',
+                address: 'Vivar con Serrano'),
+        ],
         primaryLabel: 'Iniciar viaje',
         onPrimary: onPrimary ?? () {},
         navigating: navigating,
@@ -74,8 +80,10 @@ void main() {
         (t) async {
       await phone(t, size);
       var taps = 0;
+      await t.pumpWidget(host(const SizedBox()));
       await t.pumpWidget(host(card(onPrimary: () => taps++),
-          text: text, max: size.height * .64));
+          text: text,
+          max: driverCardMaxHeight(t.element(find.byType(Scaffold)))));
       expect(t.takeException(), isNull);
       // La dirección a la que va está sin tener que desplegar.
       expect(find.text('18 de Septiembre con Sotomayor'), findsWidgets);
@@ -96,6 +104,49 @@ void main() {
     await t.drag(find.text('Esperando al pasajero'), const Offset(0, 200));
     await t.pumpAndSettle();
     expect(t.getSize(find.byType(DriverServiceCard)).height, closed);
+  });
+
+  testWidgets('crece con su información: cerrada y abierta caben sin scroll',
+      (t) async {
+    for (final size in const [Size(390, 844), Size(412, 915)]) {
+      await phone(t, size);
+      await t.pumpWidget(host(const SizedBox()));
+      final max = driverCardMaxHeight(t.element(find.byType(Scaffold)));
+      await t.pumpWidget(host(card(), max: max));
+      double hidden() => t
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position
+          .maxScrollExtent;
+      expect(hidden(), 0, reason: '$size cerrada');
+      await t.tap(find.textContaining('Desliza'));
+      await t.pumpAndSettle();
+      expect(hidden(), 0, reason: '$size abierta');
+      await t.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('sin nada más que contar no hay asa', (t) async {
+    await phone(t, const Size(390, 844));
+    await t.pumpWidget(host(card(details: false)));
+    expect(find.textContaining('Desliza'), findsNothing);
+  });
+
+  test('un solo aviso de dinero', () {
+    String? note(double? due, double wallet, double coupon, [String? m]) =>
+        driverMoneyNote(
+            due: due,
+            wallet: wallet,
+            coupon: coupon,
+            method: m,
+            money: (v) => '\$ ${v.toStringAsFixed(0)}');
+    expect(note(1500, 0, 0, 'cash'), isNull);
+    expect(note(null, 500, 0), isNull);
+    expect(note(1000, 500, 0, 'cash'),
+        'Cobra \$ 1000 en efectivo. \$ 500 de su billetera van a la tuya.');
+    expect(note(0, 0, 1500, 'cash'),
+        'No cobres. \$ 1500 del cupón van a tu billetera.');
+    expect(note(100, 400, 1000, 'driver_qr'),
+        'Cobra \$ 100 por QR. \$ 400 de su billetera y \$ 1000 del cupón van a la tuya.');
   });
 
   testWidgets('navegando queda corta: tiempo, Salir y el paso', (t) async {

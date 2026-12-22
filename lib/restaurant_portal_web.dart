@@ -7,6 +7,7 @@ import 'design/express_skeleton.dart';
 import 'core/runtime_channel.dart';
 import 'core/runtime_access.dart';
 import 'design/express_tokens.dart';
+import 'push_notifications.dart';
 import 'restaurant_login_intent.dart';
 import 'restaurant_portal_storage.dart';
 import 'restaurant_web_tools.dart';
@@ -407,6 +408,7 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
   }
 
   Future<void> _logout() async {
+    await stopPushBeforeSignOut();
     await supabase.auth.signOut(scope: SignOutScope.local);
     ExpressRuntimeChannel.resetForSignedOutUser();
   }

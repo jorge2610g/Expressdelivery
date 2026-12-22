@@ -7,6 +7,29 @@ import 'driver_request_card.dart';
 // Una sola tarjeta para viaje, envío, restaurante y supermercado. Aquí solo se
 // dibuja: los datos y las reglas llegan ya resueltos.
 
+/// Un solo aviso de dinero: qué cobra y qué le llega a su billetera. Null si
+/// el pasajero lo paga todo, porque el precio ya lo dice.
+String? driverMoneyNote({
+  required double? due,
+  required double wallet,
+  required double coupon,
+  required String? method,
+  required String Function(num amount) money,
+}) {
+  if (due == null || wallet + coupon <= 0) return null;
+  final how = switch (method) {
+    'driver_qr' => ' por QR',
+    'cash' => ' en efectivo',
+    _ => '',
+  };
+  final credit = [
+    if (wallet > 0) '${money(wallet)} de su billetera',
+    if (coupon > 0) '${money(coupon)} del cupón',
+  ].join(' y ');
+  return '${due > 0 ? 'Cobra ${money(due)}$how.' : 'No cobres.'} '
+      '$credit van a ${wallet > 0 ? 'la tuya' : 'tu billetera'}.';
+}
+
 class DriverServiceAction {
   final IconData icon;
   final String label;
@@ -35,8 +58,9 @@ class DriverServiceCard extends StatefulWidget {
   final String pointAddress;
   final List<DriverServiceAction> actions;
   final String? help;
-  final String from;
-  final String to;
+
+  /// Se despliega al deslizar: solo lo que no está ya a la vista. Sin nada
+  /// que desplegar, la tarjeta no lleva asa.
   final List<Widget> details;
   final String? primaryLabel;
   final VoidCallback? onPrimary;
@@ -63,8 +87,6 @@ class DriverServiceCard extends StatefulWidget {
     required this.pointAddress,
     required this.actions,
     this.help,
-    required this.from,
-    required this.to,
     this.details = const [],
     this.primaryLabel,
     this.onPrimary,
@@ -114,7 +136,7 @@ class _DriverServiceCardState extends State<DriverServiceCard>
         ...w.navigationNotes
       else ...[
         ...w.notes,
-        _Point(
+        DriverServicePoint(
           toPickup: w.toPickup,
           label: w.pointLabel,
           address: w.pointAddress,
@@ -139,15 +161,18 @@ class _DriverServiceCardState extends State<DriverServiceCard>
           ),
       ],
     ];
+    final expandable = !w.navigating && w.details.isNotEmpty;
     return GestureDetector(
       behavior: HitTestBehavior.translucent,
-      onVerticalDragUpdate: (d) {
+      onVerticalDragUpdate: !expandable ? null : (d) {
         _open.value =
             (_open.value - d.delta.dy / _detailsHeight).clamp(0.0, 1.0);
       },
-      onVerticalDragEnd: (d) => _settle(velocity: d.primaryVelocity ?? 0),
+      onVerticalDragEnd: !expandable
+          ? null
+          : (d) => _settle(velocity: d.primaryVelocity ?? 0),
       child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+        padding: EdgeInsets.fromLTRB(16, expandable ? 6 : 16, 16, 16),
         decoration: BoxDecoration(
           color: PassengerPalette.surface(context),
           borderRadius: BorderRadius.circular(28),
@@ -163,11 +188,13 @@ class _DriverServiceCardState extends State<DriverServiceCard>
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _Grip(
-              open: _open,
-              onTap: () => _settle(velocity: _open.value > .5 ? 400 : -400),
-            ),
-            const SizedBox(height: 4),
+            if (expandable) ...[
+              _Grip(
+                open: _open,
+                onTap: () => _settle(velocity: _open.value > .5 ? 400 : -400),
+              ),
+              const SizedBox(height: 4),
+            ],
             _header(context),
             Flexible(
               child: DriverFadeScroll(
@@ -179,7 +206,7 @@ class _DriverServiceCardState extends State<DriverServiceCard>
                       child,
                     ],
                     // Detalle: sube y baja con la tarjeta.
-                    AnimatedBuilder(
+                    if (expandable) AnimatedBuilder(
                       animation: _open,
                       builder: (context, child) => ExcludeSemantics(
                         excluding: _open.value == 0,
@@ -195,15 +222,8 @@ class _DriverServiceCardState extends State<DriverServiceCard>
                         key: _detailsKey,
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const SizedBox(height: 12),
-                          DriverServiceBox(
-                            children: [
-                              DriverRouteBlock(
-                                  from: w.from, to: w.to, bold: true),
-                            ],
-                          ),
                           for (final child in w.details) ...[
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 12),
                             child,
                           ],
                         ],
@@ -439,12 +459,13 @@ class _PrimaryButton extends StatelessWidget {
       );
 }
 
-/// El punto al que va, siempre a la vista.
-class _Point extends StatelessWidget {
+/// Un punto del servicio (A recogida, B destino) con su dirección.
+class DriverServicePoint extends StatelessWidget {
   final bool toPickup;
   final String label;
   final String address;
-  const _Point({
+  const DriverServicePoint({
+    super.key,
     required this.toPickup,
     required this.label,
     required this.address,

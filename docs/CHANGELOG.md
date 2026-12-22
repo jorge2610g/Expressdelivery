@@ -1,4 +1,15 @@
 # Registro de cambios de Express
+- (PR #1101) **Los mensajes del chat ya no se ven repetidos.** Se guardaban una vez, pero se dibujaban dos.
+- (PR #1101) **Las llamadas web se cuelgan con un solo toque** antes de que contesten, y el otro teléfono deja de sonar.
+- (PR #1101) **«Entregar pedido» pide el código directo** y, con el código correcto, la entrega termina sola.
+- (PR #1101) **Recoger y entregar solo cerca del punto** (200 m), en restaurante, súper y envíos. Interruptor `service_arrival_radius_enabled`, apagado en todas partes. Migración `20261223140000`, aplicada.
+- (PR #1101) **Sin conexión, Restaurante y Súper muestran el esqueleto y reintentan solos**, sin el mensaje técnico.
+- (PR #1101) **Cerrar sesión corta los avisos push** en ese teléfono o navegador, para pasajero, conductor y local, hasta volver a entrar. Lo controla el servidor, así que sirve en las versiones instaladas.
+- (PR #1101) **Un pedido de restaurante o súper se califica una sola vez**: el botón desaparece al calificar y ya no sale repetido abajo.
+- (PR #1101) **Las tarjetas del conductor crecen con su información, sin scroll interno.** Viaje, envío, restaurante y supermercado, en la solicitud y en cada paso. Cada dato sale una sola vez, hay un solo aviso de dinero y el mapa se vuelve a encuadrar al cambiar el alto.
+- (PR #NNC) **Cerrar sesión corta los avisos push** en ese teléfono o navegador, para pasajero, conductor y local, hasta volver a entrar. Lo controla el servidor, así que sirve en las versiones instaladas.
+- (PR #NNC) **Un pedido de restaurante o súper se califica una sola vez**: el botón desaparece al calificar y ya no sale repetido abajo.
+- (PR #NNC) **Las tarjetas del conductor crecen con su información, sin scroll interno.** Viaje, envío, restaurante y supermercado, en la solicitud y en cada paso. Cada dato sale una sola vez, hay un solo aviso de dinero y el mapa se vuelve a encuadrar al cambiar el alto.
 - (PR #1100) **El plan del conductor se puede pagar con billetera también en Prueba.** El cobro sale siempre de la billetera del entorno de la cuenta; antes el servidor usaba solo la de Producción y la app ocultaba el pago en Prueba. Producción no cambia. Migración `20261223110000`, aplicada.
 - (PR #1099) **Pedir un viaje con tu precio vuelve a funcionar cuando el pago preferido es la billetera.** Al confirmar la recogida, la app volvía sola a Billetera y a precio fijo, y el servidor lo rechazaba por saldo. Pasaba también con cupón. Si de verdad falta saldo, ahora lo dice. Sin cambios de servidor.
 - (PR #1098) **Páginas del menú del conductor nuevas**, según la maqueta aprobada: Retos (al tocar uno se abre una ventana con descripción, meta, período, fechas y premio antes de inscribirse), Referidos en una sola página, Tutoriales, Centro Express (avisos, chat de soporte y calificaciones) y Permisos con la prueba del teléfono. Mismas funciones. Sale `lib/benefits_page.dart`: el pasajero ya usaba `PassengerBenefitsPage`. Sin cambios de servidor.

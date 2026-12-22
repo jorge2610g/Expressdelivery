@@ -49,27 +49,13 @@ void main() {
     bool? result;
     await openWith(tester, (context) async {
       result = await confirmRestaurantOrderStep(context,
-          orderLabel: '#65CA5E', pickup: true);
+          orderLabel: '#65CA5E');
     });
     expect(find.text('¿Estás seguro de retirar el pedido #65CA5E?'),
         findsOneWidget);
     await tester.tap(find.text('Volver'));
     await tester.pumpAndSettle();
     expect(result, isFalse);
-  });
-
-  testWidgets('pregunta antes de entregar y acepta con «Sí, entregar»',
-      (tester) async {
-    bool? result;
-    await openWith(tester, (context) async {
-      result = await confirmRestaurantOrderStep(context,
-          orderLabel: '#65CA5E', pickup: false);
-    });
-    expect(find.text('¿Estás seguro de entregar el pedido #65CA5E?'),
-        findsOneWidget);
-    await tester.tap(find.text('Sí, entregar'));
-    await tester.pumpAndSettle();
-    expect(result, isTrue);
   });
 
   testWidgets('el código incorrecto no entrega y el correcto sí',
@@ -97,13 +83,11 @@ void main() {
     expect(sent, isEmpty);
 
     await tester.enterText(find.byType(TextField), '000000');
-    await tester.tap(find.text('Entregar'));
     await tester.pumpAndSettle();
     expect(find.textContaining('no coincide'), findsOneWidget);
     expect(result, isNull);
 
     await tester.enterText(find.byType(TextField), '813034');
-    await tester.tap(find.text('Entregar'));
     await tester.pumpAndSettle();
     expect(sent, ['000000', '813034']);
     expect(result, isTrue);
@@ -111,8 +95,9 @@ void main() {
 
   test('la tarjeta del repartidor usa las preguntas y el código', () {
     final home = File('lib/video_style_home.dart').readAsStringSync();
-    expect(home, contains('orderLabel: restaurantOrderLabel(d), pickup: true'));
-    expect(home, contains('orderLabel: label, pickup: false'));
+    expect(home, contains('orderLabel: restaurantOrderLabel(d)'));
+    // Entregar abre el código directo, sin otra pregunta antes.
+    expect(home, isNot(contains('pickup: false)')));
     expect(home, contains('showMarketDeliveryCodeDialog('));
     expect(home, contains('.marketplaceDriverDeliverWithCode('));
     // La entrega ya no pasa por advance_delivery sin código.

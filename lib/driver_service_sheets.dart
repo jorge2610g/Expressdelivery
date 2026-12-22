@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'design/passenger_palette.dart';
+import 'friendly_app_error.dart';
 import 'driver_notice_sheet.dart';
 
 // Ventanas del servicio en curso del conductor (maqueta, pantalla 3): todas
@@ -289,6 +290,9 @@ class DriverCodeForm extends StatefulWidget {
   final String okLabel;
   final String incompleteError;
   final Future<String?> Function(String code)? submit;
+
+  /// Envía el código al completar el último dígito, sin tocar el botón.
+  final bool autoSubmit;
   final ValueChanged<String> onDone;
   final VoidCallback onCancel;
   const DriverCodeForm({
@@ -299,6 +303,7 @@ class DriverCodeForm extends StatefulWidget {
     required this.okLabel,
     required this.incompleteError,
     this.submit,
+    this.autoSubmit = false,
     required this.onDone,
     required this.onCancel,
   });
@@ -315,13 +320,23 @@ class _DriverCodeFormState extends State<DriverCodeForm> {
   @override
   void initState() {
     super.initState();
-    _controller.addListener(() => setState(() => _error = null));
+    _controller.addListener(_onCode);
   }
 
   @override
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  String _last = '';
+
+  void _onCode() {
+    final text = _controller.text;
+    if (text == _last) return; // Solo se movió el cursor.
+    _last = text;
+    setState(() => _error = null);
+    if (widget.autoSubmit && text.length == widget.length) _send();
   }
 
   void _press(String digit) {
@@ -358,8 +373,8 @@ class _DriverCodeFormState extends State<DriverCodeForm> {
     String? error;
     try {
       error = await submit(code);
-    } catch (_) {
-      error = 'No se pudo entregar. Revisa tu conexión e inténtalo de nuevo.';
+    } catch (e) {
+      error = friendlyActionError('No se pudo entregar', e);
     }
     if (!mounted) return;
     if (error == null) {
@@ -369,6 +384,11 @@ class _DriverCodeFormState extends State<DriverCodeForm> {
     setState(() {
       _busy = false;
       _error = error;
+      // Se borra para escribir el código otra vez.
+      if (widget.autoSubmit) {
+        _last = '';
+        _controller.clear();
+      }
     });
   }
 

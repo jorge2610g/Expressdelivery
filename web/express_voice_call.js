@@ -114,6 +114,12 @@
   let endPollBusy = false;
   let endPollStartedAt = 0;
   let lastCallID = '';
+  // Outgoing call that nobody answered yet: the kit's own cancel function.
+  // Its waiting page has no "Cancel call" button to press, so tearing the kit
+  // down left that page open and the user had to hang up twice.
+  let invitationConfig = null;
+  let cancelOutgoing = null;
+  let cancelRequested = false;
   const peerConnections = [];
 
   function usableName(value) {
@@ -540,8 +546,7 @@
         hideRingBanner(); emitCallEvent('declined');
       } else fallBackToKitScreen();
     } else if (act === 'cancel') {
-      if (clickKitButton(['cancel call', 'cancelar llamada'])) hideRingBanner();
-      else endCall();
+      cancelOutgoingCall();
     } else if (act === 'hangup') {
       endCall();
     } else if (act === 'mute') {
@@ -556,6 +561,19 @@
         paintCallScreen();
       });
     }
+  }
+
+  // Cancels a call that is still ringing, with one tap: the other phone stops
+  // ringing and no screen is left behind. If the invitation is still being
+  // sent, it is cancelled as soon as the kit confirms it.
+  function cancelOutgoingCall() {
+    emitCallEvent('cancelled');
+    lastCallID = '';
+    const cancel = cancelOutgoing;
+    cancelOutgoing = null;
+    cancelRequested = !cancel;
+    hideRingBanner();
+    if (cancel) { try { cancel(); } catch (_) {} }
   }
 
   // Own hang-up that does not depend on the kit's buttons, which stop
@@ -846,7 +864,7 @@
       // Official Web Call Kit setting for invitations to Android/iOS when
       // the recipient app is backgrounded or closed. Delivery still requires
       // the native push provider configuration and physical-device E2E tests.
-      instance.setCallInvitationConfig({
+      invitationConfig = {
         enableNotifyWhenAppRunningInBackgroundOrQuit: true,
         // Called for BOTH incoming and outgoing invitations, immediately
         // before joining the ZEGO room. InvitationTypeVoiceCall by itself
@@ -902,15 +920,21 @@
         },
         onIncomingCallCanceled: () => { hideRingBanner(); emitCallEvent('cancelled'); },
         onIncomingCallTimeout: () => hideRingBanner(),
+        onWaitingPageWhenSending: (callType, callees, cancel) => {
+          cancelOutgoing = cancel;
+          if (cancelRequested) cancelOutgoingCall();
+        },
         onOutgoingCallAccepted: () => { hideRingBanner(); emitCallEvent('accepted'); },
         onOutgoingCallDeclined: () => { hideRingBanner(); emitCallEvent('declined'); },
         onOutgoingCallRejectedCauseBusy: () => { hideRingBanner(); emitCallEvent('declined', 'busy'); },
         onOutgoingCallTimeout: () => { hideRingBanner(); emitCallEvent('missed'); },
         onCallInvitationEnded: () => {
           stopEndPoll(); lastCallID = '';
+          cancelOutgoing = null;
           resetOwnScreen(); hideRingBanner(); removePhoneView(); emitCallEvent('ended');
         },
-      });
+      };
+      instance.setCallInvitationConfig(invitationConfig);
       kit = instance;
       currentID = userID;
       currentToken = token;
@@ -934,6 +958,8 @@
     resetOwnScreen();
     activeCallID = String(callID || '');
     lastCallID = activeCallID;
+    cancelOutgoing = null;
+    cancelRequested = false;
     const api = window.ZegoUIKitPrebuilt;
     const options = {
       callees: [{userID: peerUserID, userName: peerUserName || 'Express'}],
@@ -960,9 +986,13 @@
           detail.includes('User is not logged in');
     }
     async function sendOnce() {
-      if (!showCallScreen('calling')) {
+      const ownScreen = showCallScreen('calling');
+      if (!ownScreen) {
         showRingBanner('Llamando… esperando que conteste ' + peerName);
       }
+      // Only one calling screen: the kit's waiting page is the fallback.
+      kit.setCallInvitationConfig({...invitationConfig,
+        enableCustomCallInvitationWaitingPage: ownScreen});
       let result;
       try {
         result = await kit.sendCallInvitation(options);
@@ -978,6 +1008,7 @@
     }
     for (const delay of [0, 700, 1200, 1800]) {
       if (delay) await sleep(delay);
+      if (cancelRequested) return true;
       try {
         await sendOnce();
         return true;
@@ -995,6 +1026,7 @@
     // retrying with growing waits before giving up.
     for (const delay of [1000, 1500, 2500, 3500]) {
       await sleep(delay);
+      if (cancelRequested) return true;
       try {
         await sendOnce();
         return true;
