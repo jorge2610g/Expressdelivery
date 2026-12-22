@@ -35,7 +35,13 @@ def read_icon(path: str) -> bytes:
 
 def check(response) -> dict:
     if not response.ok:
-        raise RuntimeError(f"Google Play respondió {response.status_code}: {response.text[:600]}")
+        # Solo el mensaje: GitHub oculta el JSON completo porque comparte llaves con el secreto.
+        try:
+            reason = response.json()["error"]["message"]
+        except Exception:
+            reason = "sin detalle"
+        step = response.url.split("?")[0].rsplit("/", 1)[-1].rsplit(":", 1)[-1]
+        raise RuntimeError(f"Google Play respondió {response.status_code} en «{step}»: {reason[:500]}")
     return response.json() if response.content else {}
 
 
