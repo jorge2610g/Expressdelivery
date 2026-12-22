@@ -27,6 +27,10 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 - **Barra inferior:** Inicio, Historial, Ganancias, Billetera y Perfil. No se ve durante una oferta o un servicio.
 - **No está en la maqueta:** el viaje programado aceptado y los anuncios, porque dependen de datos reales.
 
+## Ver la maqueta
+
+https://claude.ai/artifact/GLw4nstMTvdeNeRK713n3t (privada del propietario)
+
 ## Archivos
 
 - `generador/inicio.py`: la pantalla 1. `generador/proto.py`: el marco. Usa piezas de `../flujo-pasajero/generador/`.
