@@ -156,6 +156,39 @@ void main() {
     expect(find.text('Recibiendo pedidos'), findsOneWidget);
   });
 
+  for (final (name, size) in const [('teléfono', Size(360, 740)), ('web', Size(1280, 800))]) {
+    testWidgets('Inicio en $name: accesos rápidos arriba, sin bajar', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(MaterialApp(
+        theme: ExpressTheme.light(),
+        home: RestaurantPortalShell(
+          service: ExpressService(),
+          access: const [{'merchant_id': 'm1', 'merchant_name': 'Pizza Tattu'}],
+          onLogout: () async {},
+          debugState: const {'role': 'owner', 'currency': 'CLP', 'merchant': {'open_override': true}},
+          debugProfile: const {'courier_mode': 'both'},
+          debugSection: RestaurantSection.home,
+        ),
+      ));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      final board = tester.getTopLeft(find.text('Pedidos hoy')).dy;
+      for (final label in ['Agregar producto', 'Pedir repartidor', 'Horarios', 'Reportes', 'Balance']) {
+        // El último: en la web el menú lateral repite algunos nombres.
+        final box = tester.getRect(find.text(label).last);
+        expect(box.bottom, lessThan(board), reason: label);
+        expect(box.bottom, lessThan(size.height), reason: label);
+      }
+      expect(find.text('Accesos rápidos'), findsNothing);
+      await tester.tap(find.byIcon(Icons.insights_rounded).last);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(find.text('Pedidos hoy'), findsNothing);
+    });
+  }
+
   testWidgets('la app ofrece Bluetooth, red y USB; la web explica cómo quitar la ventana', (tester) async {
     for (final direct in [true, false]) {
       await tester.pumpWidget(MaterialApp(
