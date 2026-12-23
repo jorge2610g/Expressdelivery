@@ -6,7 +6,7 @@ const pd=(id,dgs=[])=>()=>{const p=P(id);Object.assign(S,{ses:'dentro',sec:'pedi
 const edG=(i)=>()=>{en('productos',{edit:7})();A.grupo(i)};
 // [código, nombre, cómo llegar, reiniciar los casos]
 const IDX=[
-['A · Acceso',[['A1','Ingreso',()=>{S.ses='login'}],['A2','Olvidé mi contraseña',()=>{S.ses='login';S.v.mail='local@ejemplo.cl';A.olvide()}],['A3','Definir nueva contraseña',()=>{S.ses='clave';S.dg=[['recupera']]}],['A4','Cuenta sin comercio',()=>{S.ses='sinlocal'}],['A5','No se pudo validar',()=>{S.ses='error'}],['A6','Cambiar contraseña',en('inicio',{dg:[['clave']]})]]],
+['A · Acceso',[['A1','Ingreso',()=>{S.ses='login'}],['A2','Olvidé mi contraseña',()=>{S.ses='login';S.v.mail='local@ejemplo.cl';A.olvide()}],['A3','Definir nueva contraseña',()=>{S.ses='clave';S.dg=[['recupera']]}],['A4','Cuenta sin acceso',()=>{S.ses='login';S.fb=SINACC}],['A5','No se pudo validar',()=>{S.ses='error'}],['A6','Cambiar contraseña',en('inicio',{dg:[['clave']]})]]],
 ['B · Inicio y menú',[['B1','Inicio con pedidos',en('inicio')],['B2','Inicio sin pedidos',en('inicio',{est:'vacio'})],['B3','Menú del teléfono',en('inicio',{caja:true})],['B4','Entró un pedido nuevo',()=>{en('inicio')();A.llega()}],['B5','Ajustes de impresión',en('inicio',{dg:[['impresion']]})],['B6','Acceso de administrador',en('inicio',{admin:true})]]],
 ['C · Pedidos',[['C1','Lista de pedidos',en('pedidos')],['C2','Lista vacía',en('pedidos',{est:'vacio'})],['C3','Efectivo · nuevo',pd('A1B2C3')],['C4','Transferencia · paso 1',pd('B7C1D2')],['C5','Transferencia · paso 2',pd('C4E8F0')],['C6','Transferencia · paso 3',pd('D2A9B1')],['C7','Transferencia · pagado',pd('E5F6A7')],['C8','Mercado Pago · sin pagar',pd('F8A0C5')],['C9','Mercado Pago · pagado',pd('C29B7D')],['C10','Listo para recoger',pd('F1A2B3')],['C11','Repartidor asignado',pd('A7D3E2')],['C12','En camino',pd('C9D0E1')],['C13','Entregado',pd('D4F5A6')],['C14','Cancelado',pd('B1B2B3')],['C15','Imprimir boleta',pd('C29B7D',[['boleta','C29B7D']])],['C16','Liberar pedido',pd('F1A2B3',[['libera','F1A2B3','cash']])],['C17','Cambiar forma de pago',pd('F1A2B3',[['cambia','F1A2B3']])]]],
 ['D · Repartidor propio',[['D1','Solicitar repartidor',en('solicitar')],['D2','Con dirección y monto',()=>{en('solicitar',{dest:true})();S.v.monto='9500';S.v.con='20000'}],['D3','Mapa grande',en('solicitar',{dest:true,dg:[['mapa']]})],['D4','Mis solicitudes',en('solicitudes')],['D5','Mapa en vivo y chat',en('solicitudes',{dg:[['vivo',2]]})],['D6','Detalles de una entrega',en('solicitudes',{rf:'all',dg:[['detSol',4]]})],['D7','Sin solicitudes',en('solicitudes',{est:'vacio'})]]],
@@ -17,7 +17,9 @@ const BASE=()=>{const n=nuevoEstado();S=n;S.ses='dentro'};
 const salta=c=>{for(const[,l]of IDX)for(const x of l)if(x[0]===c){BASE();actual=c;x[2]();S.dg=structuredClone(S.dg);return}};
 const sello=(t,a)=>{S.snk={t,a};clearTimeout(sello.t);sello.t=setTimeout(()=>{S.snk=null;pinta()},4200)};
 const cierra=()=>{S.dg.pop();S.fbc='';S.adj=false;S.ca=undefined;S.hall=null};
+const SINACC='Esta cuenta no tiene acceso de restaurante.';
 const A={
+ google(){S.fb='';S.ses='dentro';S.sec=S.modo==='courier'?'solicitar':'inicio'},
  x:cierra,nada(){},ok:(...t)=>sello(t.join(':')),
  ir(s){Object.assign(S,{sec:s,ped:null,edit:null,caja:false,dg:[]})},ses(x){S.ses=x;S.dg=[]},
  entrar(){if(!val('mail').includes('@')||val('clave').length<8){S.fb='Ingresa un correo válido y una contraseña de al menos 8 caracteres.';return}S.fb='';S.ses='dentro';S.sec=S.modo==='courier'?'solicitar':'inicio'},

@@ -112,6 +112,17 @@ self.addEventListener('message', (event) => {
   }
 });
 
+// La web principal y el portal de comercios comparten dominio, no ventanas: cada aviso solo
+// habla con las pestañas de su propio espacio.
+const MERCHANT_PATH = '/restaurantes/';
+const IS_MERCHANT = new URL(self.registration.scope).pathname === MERCHANT_PATH;
+
+function isOwnClient(client) {
+  const url = new URL(client.url);
+  return url.origin === self.location.origin &&
+    url.pathname.startsWith(MERCHANT_PATH) === IS_MERCHANT;
+}
+
 self.addEventListener('push', (event) => {
   let data = {};
   try {
@@ -170,6 +181,7 @@ self.addEventListener('push', (event) => {
       });
       for (const client of windowClients) {
         try {
+          if (!isOwnClient(client)) continue;
           client.postMessage({
             type: 'EXPRESS_PUSH_RECEIVED',
             notificationType: data.type || 'general',
@@ -186,8 +198,9 @@ self.addEventListener('push', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
 
-  const targetUrl =
-    event.notification.data?.url || '/Expressdelivery/';
+  const targetUrl = IS_MERCHANT
+    ? MERCHANT_PATH
+    : event.notification.data?.url || '/Expressdelivery/';
 
   event.waitUntil((async () => {
     const windowClients = await clients.matchAll({
@@ -197,8 +210,7 @@ self.addEventListener('notificationclick', (event) => {
 
     for (const client of windowClients) {
       try {
-        const clientUrl = new URL(client.url);
-        if (clientUrl.origin === self.location.origin) {
+        if (isOwnClient(client)) {
           // La push es solo un aviso. Si Express ya está abierto, enfocarlo
           // jamás debe navegar/recargar la app ni reiniciar contadores.
           try {

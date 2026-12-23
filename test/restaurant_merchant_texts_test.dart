@@ -18,19 +18,44 @@ void main() {
     expect(merchantNounThe(null, neutral: true), 'el comercio');
   });
 
-  test('registro y Google quedan desactivados', () {
+  test('registro apagado; Google solo para entrar', () {
     expect(kMerchantSelfSignupEnabled, isFalse);
-    expect(kMerchantGoogleLoginEnabled, isFalse);
+    expect(kMerchantGoogleLoginEnabled, isTrue);
   });
 
-  testWidgets('login: solo correo, contraseña y Ingresar', (tester) async {
+  test('cuenta sin comercio: se rechaza; con comercio o sin red, no', () async {
+    var rejected = 0;
+    Future<void> reject() async => rejected++;
+    expect(
+      await merchantAccessOrReject(load: () async => [], reject: reject),
+      isEmpty,
+    );
+    expect(rejected, 1);
+    await merchantAccessOrReject(
+      load: () async => [
+        {'merchant_id': 'm1'},
+      ],
+      reject: reject,
+    );
+    await expectLater(
+      merchantAccessOrReject(
+        load: () async => throw StateError('sin red'),
+        reject: reject,
+      ),
+      throwsStateError,
+    );
+    expect(rejected, 1);
+    expect(kMerchantNoAccessText, 'Esta cuenta no tiene acceso de restaurante.');
+  });
+
+  testWidgets('login: correo o Google, sin registro', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: RestaurantPortalLogin()));
     expect(find.text('Panel de comercios Express'), findsOneWidget);
     expect(find.text('Correo electrónico'), findsOneWidget);
     expect(find.text('Contraseña'), findsOneWidget);
     expect(find.text('Ingresar'), findsOneWidget);
     expect(find.text('¿Olvidaste tu contraseña?'), findsOneWidget);
-    expect(find.textContaining('Google'), findsNothing);
+    expect(find.text('Ingresar con Google'), findsOneWidget);
     expect(find.textContaining('Crear cuenta'), findsNothing);
     expect(find.textContaining('solicitud'), findsNothing);
     expect(find.textContaining('estaurante'), findsNothing);

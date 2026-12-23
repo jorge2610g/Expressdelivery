@@ -45,6 +45,16 @@ void main() {
     expect(web, contains("path: '/restaurantes/'"));
   });
 
+  test('canales, avisos y rutas de cada web no se cruzan', () {
+    final html = read('web/index.html');
+    final isolation = html.indexOf("super('express-restaurantes.' + name)");
+    expect(isolation, greaterThan(0));
+    expect(isolation, lessThan(html.indexOf('flutter_bootstrap.js')));
+    expect(html, contains("location.replace('/restaurantes/' +"));
+    final worker = read('web/express_push_sw.js');
+    expect('isOwnClient(client)'.allMatches(worker).length, 3);
+  });
+
   test('el portal no salta a la raíz por su cuenta', () {
     for (final f in Directory('lib').listSync().whereType<File>().where(
       (f) => RegExp(r'restaurant_.*\.dart$').hasMatch(f.path),
