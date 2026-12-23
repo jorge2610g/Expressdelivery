@@ -27,7 +27,8 @@ const _lejos = {
   'label': 'Trabajo',
   'address': 'Avenida 6 de Agosto 100, Trinidad',
   'zone_id': 'z2',
-  'country_code': 'CL',
+  'zone_city': 'Trinidad',
+  'country_code': 'BO',
 };
 
 Map<String, dynamic> _shop(String id, String name, double rating) => {
@@ -68,7 +69,9 @@ Map<String, dynamic> _food(
 class FakeMarket implements ExpressService {
   FakeMarket({this.full = true, this.insideZone = true});
   final bool full;
-  final bool insideZone;
+  bool insideZone;
+  bool available = true;
+  final List<String?> askedZones = [];
   final List<String?> asked = [];
 
   @override
@@ -90,6 +93,8 @@ class FakeMarket implements ExpressService {
     String? addressId,
   }) async {
     asked.add(addressId);
+    askedZones.add(zoneId);
+    if (!available) return {'enabled': false, 'reason': 'zone_unavailable'};
     return {
       'enabled': true,
       'zone': _zone,
@@ -173,11 +178,13 @@ void main() {
     double width = 390,
     double scale = 1,
     bool located = true,
+    SharedMarketCart? shared,
+    double latitude = -20.2,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(width, 4000);
     addTearDown(tester.view.reset);
-    final cart = SharedMarketCart();
+    final cart = shared ?? SharedMarketCart();
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) => MediaQuery(
@@ -188,7 +195,7 @@ void main() {
         ),
         home: ExpressDeliveryV2Page(
           service: service,
-          latitude: located ? -20.2 : null,
+          latitude: located ? latitude : null,
           longitude: located ? -70.1 : null,
           initialCategoryKey: category,
           embeddedInServiceBar: true,
@@ -303,12 +310,78 @@ void main() {
     expect(find.text('¿Dónde quieres recibir?'), findsOneWidget);
     expect(find.text('Agregar nueva dirección'), findsOneWidget);
     expect(find.text('Iquique, Chile'), findsOneWidget);
-    expect(find.textContaining('Fuera de esta zona de entrega'), findsOneWidget);
+    expect(
+      find.textContaining('Verás los locales de Trinidad'),
+      findsOneWidget,
+    );
     await tester.tap(find.byKey(const ValueKey('market-place-a1')));
     await tester.pump();
     await tester.pump(const Duration(seconds: 1));
     expect(find.text('¿Dónde quieres recibir?'), findsNothing);
     expect(find.text('Casa · Bolívar 471'), findsOneWidget);
+    expect(cart.addressId, 'a1');
+    expect(service.asked.last, 'a1');
+    await close(tester);
+  });
+
+  testWidgets('una dirección de otra ciudad cambia a los locales de esa ciudad', (
+    tester,
+  ) async {
+    final service = FakeMarket();
+    final cart = await open(tester, service);
+    await tester.tap(find.bySemanticsLabel('Agregar Pizza familiar').first);
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.tap(find.byKey(const ValueKey('market-cover-address')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    service.available = false;
+    await tester.tap(find.byKey(const ValueKey('market-place-a2')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(cart.zoneId, 'z2');
+    expect(cart.addressId, 'a2');
+    expect(cart.items, isEmpty);
+    expect(service.askedZones.last, 'z2');
+    expect(
+      find.text('Restaurante no está disponible en Trinidad'),
+      findsOneWidget,
+    );
+    expect(find.text('Pizza Tattu'), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('si el GPS cambia de ciudad deja de pedir la anterior', (
+    tester,
+  ) async {
+    final service = FakeMarket();
+    final cart = await open(tester, service);
+    // Ciudad fijada al tocar «Ubicación actual» en la hoja.
+    await tester.tap(find.byKey(const ValueKey('market-cover-address')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.byKey(const ValueKey('market-place-current')));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    expect(cart.zoneId, 'z1');
+    service.insideZone = false;
+    await open(tester, service, shared: cart, latitude: -14.83);
+    expect(cart.zoneId, isNull);
+    expect(cart.gpsZoneId, 'z2');
+    expect(service.askedZones.last, isNull);
+    await close(tester);
+  });
+
+  testWidgets('el GPS nuevo respeta la dirección elegida a mano', (
+    tester,
+  ) async {
+    final service = FakeMarket();
+    final cart = await open(tester, service);
+    cart
+      ..zoneId = 'z1'
+      ..addressId = 'a1';
+    await close(tester);
+    service.insideZone = false;
+    await open(tester, service, shared: cart, latitude: -14.83);
     expect(cart.addressId, 'a1');
     expect(service.asked.last, 'a1');
     await close(tester);

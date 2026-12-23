@@ -200,6 +200,9 @@ class SharedMarketCart extends ChangeNotifier {
   /// si el cliente todavía no eligió.
   String? addressId;
   String? zoneId;
+
+  /// Ciudad del GPS la última vez: si cambia, se vuelve a la automática.
+  String? gpsZoneId;
   void changed() => notifyListeners();
 }
 
@@ -278,6 +281,11 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
   /// «Ubicación actual» con su calle, y la zona donde cae.
   Map<String, dynamic>? _here;
   String? _hereZone;
+  String? _hereCity;
+  late String? _gpsZoneId = widget.sharedCart?.gpsZoneId;
+
+  /// Ciudad de la dirección elegida, para decir dónde no hay servicio.
+  String? _pickedCity;
   bool _locating = false;
   late final List<DeliveryCartItem> cart = widget.sharedCart?.items ?? [];
 
@@ -343,13 +351,14 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
     final label = ExpressMapProvider.reverseGeocodeLocationLabelCached(
       point: LatLng(lat, lng),
     ).timeout(const Duration(seconds: 8)).catchError((Object _) => null);
-    String? zone;
+    String? zone, city;
     try {
       final place = await widget.service
           .zoneContext(latitude: lat, longitude: lng, persistZone: false)
           .timeout(const Duration(seconds: 8));
       if (place['inside_coverage'] == true && place['zone'] is Map) {
         zone = (place['zone'] as Map)['id']?.toString();
+        city = (place['zone'] as Map)['city']?.toString();
       }
     } catch (_) {}
     final street = (await label)?.trim() ?? '';
@@ -357,6 +366,8 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
     setState(() {
       _locating = false;
       _hereZone = zone;
+      _hereCity = city;
+      _followGpsZone(zone);
       _here = {
         'label': 'Ubicación actual',
         'address': street.isEmpty ? 'Mi ubicación actual' : street,
@@ -365,6 +376,32 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
         'current': true,
       };
     });
+  }
+
+  /// El teléfono cambió de ciudad: se muestran los locales de la nueva. Una
+  /// dirección guardada elegida a mano se respeta.
+  void _followGpsZone(String? zone) {
+    if (zone == null) return;
+    final moved = _gpsZoneId != null && _gpsZoneId != zone;
+    _gpsZoneId = zone;
+    widget.sharedCart?.gpsZoneId = zone;
+    if (!moved || (addressId != null && addressId != kMarketCurrentPlace)) {
+      return;
+    }
+    zoneId = null;
+    addressId = null;
+    _pickedCity = null;
+    _homeFuture = null;
+    revision++;
+    cart.clear();
+    final shared = widget.sharedCart;
+    if (shared != null) {
+      shared
+        ..zoneId = null
+        ..addressId = null;
+      // Fuera de este setState: el aviso repinta las otras páginas.
+      scheduleMicrotask(shared.changed);
+    }
   }
 
   bool _hereInZone(Map<String, dynamic> home) {
@@ -379,8 +416,17 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
   Map<String, dynamic> _withPlace(Map<String, dynamic> home) {
     if (home.isEmpty) return home;
     final here = _hereInZone(home) ? _here : null;
+    final zone = home['zone'], saved = home['selected_address'];
+    // Una dirección de otra ciudad no se propone sola para esta.
+    final foreign =
+        addressId == null &&
+        zone is Map &&
+        saved is Map &&
+        (saved['zone_id'] != null || saved['latitude'] != null) &&
+        saved['zone_id']?.toString() != zone['id']?.toString();
     return {
       ...home,
+      if (foreign) 'selected_address': null,
       'current_place': here,
       if (here != null &&
           (addressId == null || addressId == kMarketCurrentPlace))
@@ -450,8 +496,14 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
   }
 
   Future<void> _pickAddressAndZone(Map<String, dynamic> home) async {
-    final addresses = _dRows(home['addresses']);
+    var addresses = _dRows(home['addresses']);
     final zones = await widget.service.marketplaceAvailableZones();
+    // En una ciudad sin servicio la portada no trae las direcciones.
+    if (home['enabled'] == false) {
+      try {
+        addresses = await widget.service.marketplaceSavedAddressesV2();
+      } catch (_) {}
+    }
     if (!mounted) return;
 
     final result = await showModalBottomSheet<Map<String, String?>>(
@@ -484,12 +536,21 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
       }
       zoneId = nextZone;
       addressId = nextAddress;
+      _pickedCity = nextAddress == kMarketCurrentPlace
+          ? _hereCity
+          : result['city'];
       _homeFuture = null;
       if (nextZone != previousZone) revision++;
     });
     widget.sharedCart
       ?..zoneId = nextZone
       ..addressId = nextAddress;
+  }
+
+  /// Ciudad donde se está buscando, si se conoce.
+  String? get _placeCity {
+    final city = _pickedCity ?? (zoneId == null ? _hereCity : null);
+    return city == null || city.isEmpty ? null : city;
   }
 
   /// Dirección marcada en la hoja.
@@ -605,11 +666,15 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
             appBar: AppBar(title: Text('Express Delivery')),
             body: _DeliveryEmpty(
               icon: Icons.location_off_rounded,
-              title: 'Express Delivery no está disponible aquí',
-              text: ExpressRuntimeChannel.previewMode
-                  ? (home['reason']?.toString() ?? 'Selecciona otra zona.')
-                  : 'Prueba con otra ubicación o inténtalo nuevamente más tarde.',
-              actionLabel: 'Cambiar zona',
+              title:
+                  '${switch (widget.initialCategoryKey) {
+                    'restaurants' => 'Restaurante',
+                    'markets' => 'Súper',
+                    _ => 'Express Delivery',
+                  }} no está disponible '
+                  '${_placeCity == null ? 'aquí' : 'en $_placeCity'}',
+              text: 'Elige otra dirección de entrega para ver sus locales.',
+              actionLabel: 'Cambiar dirección',
               onAction: () => _pickAddressAndZone(home),
             ),
           );
@@ -7283,10 +7348,15 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
     addresses = [...widget.addresses];
   }
 
-  void _done(String? addressId, [String? zone]) => Navigator.pop(context, {
-    'zone_id': zone ?? selectedZoneId,
-    'address_id': addressId,
-  });
+  void _done(String? addressId, [String? zone, String? city]) =>
+      Navigator.pop(context, {
+        'zone_id': zone ?? selectedZoneId,
+        'address_id': addressId,
+        'city': city,
+      });
+
+  /// En el pago el pedido ya es de una ciudad y no se puede cambiar.
+  bool get _fixedCity => widget.zones.isEmpty;
 
   bool _outside(String? zone) =>
       zone != null &&
@@ -7335,18 +7405,11 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
       (z) => z['id']?.toString() == selectedZoneId,
       orElse: () => <String, dynamic>{},
     );
-    final countryCode = currentZone['country_code']?.toString();
-    final visibleAddresses = addresses.where((a) {
-      final code = a['country_code']?.toString();
-      return countryCode == null ||
-          code == null ||
-          code.isEmpty ||
-          code == countryCode;
-    }).toList();
     final here = widget.currentPlace;
-    final hereOutside =
+    // Sin cobertura no se puede elegir; en otra ciudad sí, salvo en el pago.
+    final hereBlocked =
         widget.currentPlaceZoneId == null ||
-        _outside(widget.currentPlaceZoneId);
+        (_fixedCity && _outside(widget.currentPlaceZoneId));
     final check = Icon(Icons.check_circle_rounded, color: _dBrand(context));
 
     return ListView(
@@ -7374,33 +7437,44 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
             key: const ValueKey('market-place-current'),
             icon: Icons.my_location_rounded,
             title: 'Ubicación actual',
-            subtitle: hereOutside
-                ? 'Fuera de esta zona de entrega'
+            subtitle: hereBlocked
+                ? 'Fuera de la zona de entrega'
                 : here['address']?.toString(),
             trailing: selectedAddressId == kMarketCurrentPlace ? check : null,
-            onTap: hereOutside ? null : () => _done(kMarketCurrentPlace),
+            onTap: hereBlocked
+                ? null
+                : () => _done(kMarketCurrentPlace, widget.currentPlaceZoneId),
           ),
-        for (final row in visibleAddresses)
+        for (final row in addresses)
           () {
             final zone = row['zone_id']?.toString();
             final outside = _outside(zone);
-            // En el pago el pedido ya es de una ciudad; en la portada elegir
-            // una dirección de otra ciudad cambia de zona.
-            final blocked = outside && widget.zones.isEmpty;
+            final uncovered =
+                (zone == null || zone.isEmpty) && row['latitude'] != null;
+            // En la portada, una dirección de otra ciudad muestra sus locales.
+            final blocked = uncovered || (outside && _fixedCity);
+            final city = row['zone_city']?.toString();
             final label = row['label']?.toString() ?? 'Dirección';
             return _row(
               key: ValueKey('market-place-${row['id']}'),
               icon: _icon(label),
               title: label,
-              subtitle: outside
-                  ? '${row['address'] ?? ''}\nFuera de esta zona de entrega'
+              subtitle: blocked
+                  ? '${row['address'] ?? ''}\nFuera de la zona de entrega'
+                  : outside
+                  ? '${row['address'] ?? ''}\n'
+                        'Verás los locales de ${city ?? 'esa ciudad'}'
                   : row['address']?.toString(),
               trailing: selectedAddressId == row['id']?.toString()
                   ? check
                   : null,
               onTap: blocked
                   ? null
-                  : () => _done(row['id']?.toString(), outside ? zone : null),
+                  : () => _done(
+                      row['id']?.toString(),
+                      outside ? zone : null,
+                      city,
+                    ),
             );
           }(),
         const Divider(),
@@ -7416,9 +7490,11 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
           _row(
             key: const ValueKey('market-place-zone'),
             icon: Icons.public_rounded,
-            title: [currentZone['city'], currentZone['country']]
-                .where((v) => v != null && v.toString().isNotEmpty)
-                .join(', '),
+            title: currentZone.isEmpty
+                ? 'Elegir ciudad'
+                : [currentZone['city'], currentZone['country']]
+                      .where((v) => v != null && v.toString().isNotEmpty)
+                      .join(', '),
             subtitle: 'Ciudad de entrega',
             trailing: Text(
               'Cambiar',
@@ -7553,7 +7629,21 @@ class _AddressZoneSheetState extends State<_AddressZoneSheet> {
           instructions: instructions.text.trim(),
           makeDefault: makeDefault,
         );
-        if (mounted) _done(row['id']?.toString(), row['zone_id']?.toString());
+        if (!mounted) return;
+        final zone = row['zone_id']?.toString();
+        if (_fixedCity && _outside(zone)) {
+          setState(() => addresses = [...addresses, row]);
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Guardada. Está en otra ciudad: para este pedido elige una '
+                'dirección en la ciudad del local.',
+              ),
+            ),
+          );
+          return;
+        }
+        _done(row['id']?.toString(), zone);
       } catch (e) {
         if (mounted) {
           ScaffoldMessenger.of(
