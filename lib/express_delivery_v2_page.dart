@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'zone_services_live.dart';
 import 'design/express_skeleton.dart';
 import 'passenger_service_bar.dart';
 import 'friendly_app_error.dart';
@@ -192,6 +193,10 @@ String marketPlaceLine(Map<String, dynamic> place) {
   return street.isEmpty ? label : '$label · $street';
 }
 
+/// Pantallas de compra (local, listas, carrito y pago): se cierran si el
+/// servicio se apaga en la ciudad.
+const String kMarketShoppingRoute = 'market-shopping';
+
 /// Carrito compartido entre las páginas de Delivery: avisa a todas cuando cambia.
 class SharedMarketCart extends ChangeNotifier {
   final List<DeliveryCartItem> items = <DeliveryCartItem>[];
@@ -293,9 +298,13 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
     if (mounted) setState(() {});
   }
 
+  StreamSubscription<String>? _servicesLive;
+
   @override
   void dispose() {
     widget.sharedCart?.removeListener(_onSharedCart);
+    unawaited(_servicesLive?.cancel());
+    ZoneServicesLive.stop();
     MarketMerchantLive.stop();
     super.dispose();
   }
@@ -309,6 +318,11 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
     unawaited(_locate());
     // Local abierto/cerrado en vivo (listas, menú, producto, carrito y pago).
     MarketMerchantLive.start(supabase);
+    // Se encendió o apagó un local o el servicio: se relee sin esqueletos.
+    _servicesLive = ZoneServicesLive.changes.listen((_) {
+      if (mounted) setState(() => _homeFuture = null);
+    });
+    ZoneServicesLive.start(supabase, ExpressRuntimeChannel.name);
     final restoreId = widget.restoreOrderId;
     if (restoreId != null && restoreId.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -582,6 +596,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
     Navigator.push(
       context,
       MaterialPageRoute(
+        settings: const RouteSettings(name: kMarketShoppingRoute),
         builder: (_) => _DeliveryCartPage(
           service: widget.service,
           items: cart,
@@ -604,6 +619,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
     Navigator.push(
       context,
       MaterialPageRoute(
+        settings: const RouteSettings(name: kMarketShoppingRoute),
         builder: (_) => _DeliveryMerchantPageV2(
           service: widget.service,
           merchant: merchant,
@@ -1027,6 +1043,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
     Navigator.push(
       context,
       MaterialPageRoute(
+        settings: const RouteSettings(name: kMarketShoppingRoute),
         builder: (_) => _DeliveryRestaurantsPage(
           onAdd: _addCartItem,
           quantityOf: _quantityOf,
@@ -1099,6 +1116,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
           onCategory: (category) => Navigator.push(
             context,
             MaterialPageRoute(
+              settings: const RouteSettings(name: kMarketShoppingRoute),
               builder: (_) => _DeliveryCategoryPageV2(
                 service: widget.service,
                 category: category,
@@ -1796,6 +1814,7 @@ class _DeliveryRestaurantsPage extends StatelessWidget {
                     onTap: () => Navigator.push(
                       context,
                       MaterialPageRoute(
+                        settings: const RouteSettings(name: kMarketShoppingRoute),
                         builder: (_) => _DeliveryCategoryPageV2(
                           service: service,
                           category: category,
@@ -4327,6 +4346,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
     Navigator.push(
       context,
       MaterialPageRoute(
+        settings: const RouteSettings(name: kMarketShoppingRoute),
         builder: (_) => _DeliveryCheckoutV2Page(
           service: widget.service,
           items: widget.items,

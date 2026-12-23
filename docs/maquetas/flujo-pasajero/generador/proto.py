@@ -152,7 +152,6 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 </div>
 <div style="display:flex;flex-direction:column">{row('home','Casa','{{plHome}}','pickCasa')}{row('work','Trabajo','{{plWork}}','pickTrabajo')}{row('clock','Mall Zofri','Recinto Amurallado, Zona Franca','pickZofri')}</div>
 </div>
-{soporte.PEND}
 <sc-if value="{{{{showServices}}}}" hint-placeholder-val="{{{{true}}}}"><div style="padding:12px 18px 0;display:flex;flex-direction:column;gap:10px">
 <div style="display:flex;align-items:center;justify-content:space-between"><p style="margin:0;font-size:18px;font-weight:800">Servicios</p>{arranque.XSIM}</div>
 <div class="{{{{lnCls}}}}" style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:10px"><sc-if value="{{{{svcOn_ride}}}}" hint-placeholder-val="{{{{true}}}}">{tile('ride','Viajes')}</sc-if><sc-if value="{{{{svcOn_delivery}}}}" hint-placeholder-val="{{{{true}}}}">{tile('delivery','Envíos')}</sc-if><sc-if value="{{{{svcOn_restaurants}}}}" hint-placeholder-val="{{{{true}}}}">{tile('restaurants','Restaurante')}</sc-if><sc-if value="{{{{svcOn_markets}}}}" hint-placeholder-val="{{{{true}}}}">{tile('markets','Súper')}</sc-if><sc-if value="{{{{svcSoon}}}}" hint-placeholder-val="{{{{false}}}}">{arranque.soon('restaurants','Restaurante')}{arranque.soon('markets','Súper')}</sc-if></div>

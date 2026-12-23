@@ -176,7 +176,6 @@ Reemplaza a `ActiveRequestsCard` y `ActiveRequestsPage`, que ya no existen: eran
 - **«Ver todos»:** hoja desde abajo con la lista completa, separada en Viajes, Envíos y Pedidos.
 - Buscando, Ofertas, En camino, Llegó y En viaje llevan una flecha arriba a la izquierda para ir al inicio sin cancelar.
 - Lo completado o cancelado sale solo. Los programados siguen en Historial hasta que se les busca conductor.
-- Con algo en curso no se muestra «Califica al conductor» (igual que hoy).
 - **Datos:** `passenger_active_services_v1` (migración `20261223070000`), solo los de la cuenta y su entorno. Se consulta al mostrar el inicio, cada 10 s con algo activo y cada 60 s sin nada; sin señal queda lo último. Los minutos son en línea recta a 22 km/h y solo con una posición del conductor de menos de 5 minutos.
 - **Sin candado:** ya no se bloquea la pantalla durante el viaje; la flecha y el botón «atrás» del teléfono llevan al inicio sin cancelar. Donde «Varios mototaxis» está apagado, pedir otro viaje o envío con uno activo avisa «Ya tienes un servicio en curso. Termínalo antes de pedir otro.», y tampoco se puede cambiar a modo conductor durante el viaje. Restaurante y Súper sí se pueden pedir.
 
@@ -780,7 +779,7 @@ El grupo «Soporte y seguridad» del Perfil queda: Avisos (contador rojo de sin 
    - Rango: 4,8 Excelente · 4,5 Muy buena · 4,0 Buena · 3,0 En desarrollo · menos: Necesita mejorar · sin notas: «—» y Sin rango todavía.
    - La nota del pasajero se muestra en el Perfil (hoy sale «—» aunque el dato existe).
 6. **Calificar** (`24a-calificar`): una sola ventana. Viaje o envío: texto de privacidad, 5 estrellas ya marcadas y comentario privado opcional. Pedido: elegir comercio o producto, estrellas y opinión (no es privada; sale en Opiniones). «Después» o «Enviar».
-7. **Inicio con un viaje sin calificar** (`24b-inicio-sin-calificar`; `_PendingRatingCard`): la tarjeta «Califica al conductor» (o «al repartidor») sale bajo los lugares guardados solo si hay uno pendiente.
+7. **Inicio no pide calificar** (2026-12-23, orden del propietario): se quitaron la barra «Califica al conductor» y la ventana suelta de la sombrilla. Las dos cosas salen solo en «Llegaste a …»; lo que quede sin calificar está en Perfil → Calificaciones.
 8. **Contactos de confianza** (`25-contactos`; `_SafetyPage`): lista, vacío y «Agregar contacto» (nombre y teléfono con el código del país). El SOS sigue solo dentro del viaje.
 9. **Privacidad y datos** (`25a-privacidad`; `ExpressPrivacyDataPage`): mismos textos, enlaces, correo y las dos confirmaciones para eliminar la cuenta (escribir ELIMINAR).
 
