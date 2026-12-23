@@ -17,6 +17,8 @@ import 'restaurant_courier_profile.dart';
 import 'restaurant_password.dart';
 import 'restaurant_payments_page.dart';
 import 'restaurant_portal_pages.dart';
+import 'restaurant_printer.dart';
+import 'restaurant_receipt.dart';
 import 'restaurant_web_tools.dart';
 import 'services/express_service.dart';
 import 'map_provider.dart';
@@ -105,9 +107,13 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
   Timer? _timer;
   Map<String, dynamic> _profileData = {};
   bool _soundOn = true;
-  bool _autoPrint = false;
+  final _printer = RestaurantPrinter.instance;
   final Set<String> _seenNew = {};
   bool _firstLoadDone = false;
+  // Pedidos cuya boleta ya se atendió en este equipo (impresa, preguntada o apagada).
+  Set<String>? _ticketSeen;
+  final List<Map<String, dynamic>> _toAsk = [];
+  bool _asking = false;
   DateTime? _adminUntil;
   Timer? _adminTimer;
   Timer? _courierTimer;
@@ -129,6 +135,8 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
       return;
     }
     _loadPrefs();
+    _printer.load();
+    _printer.addListener(_onPrinter);
     _checkAdminAccess();
     // Sin esto el portal se queda sin rutas de Mapbox (cuota por defecto = apagada).
     unawaited(ExpressMapProvider.initializeQuotaGuard().catchError((_) {}));
@@ -138,8 +146,13 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
     _courierTimer = Timer.periodic(const Duration(seconds: 15), (_) => _watchCourier());
   }
 
+  void _onPrinter() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void dispose() {
+    _printer.removeListener(_onPrinter);
     _timer?.cancel();
     _courierTimer?.cancel();
     _adminTimer?.cancel();
@@ -267,10 +280,80 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
       if (!mounted) return;
       setState(() {
         _soundOn = prefs.getBool('restaurant_sound') ?? true;
-        _autoPrint = prefs.getBool('restaurant_autoprint') ?? false;
       });
     } catch (_) {}
   }
+
+  String get _ticketKey => 'restaurant_ticket_seen_$_merchantId';
+
+  /// Boletas pendientes de este equipo. La primera vez se dan por atendidos los pedidos
+  /// que ya estaban; después, lo que llegó con el portal cerrado (hasta 3 horas) también sale.
+  Future<void> _handleTickets(List<Map<String, dynamic>> orders) async {
+    final merchantId = _merchantId;
+    final ready = orders.where(receiptReady).toList();
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } catch (_) {}
+    if (!mounted || merchantId != _merchantId) return;
+    final firstTime = _ticketSeen == null && prefs?.getStringList(_ticketKey) == null;
+    final seen = _ticketSeen ??= {...?prefs?.getStringList(_ticketKey)};
+    final since = DateTime.now().subtract(const Duration(hours: 3));
+    final fresh = [
+      for (final o in ready.reversed)
+        if (seen.add(o['id'].toString()) &&
+            !firstTime &&
+            (_createdAt(o)?.isAfter(since) ?? false))
+          o,
+    ];
+    if (firstTime || fresh.isNotEmpty) {
+      final all = seen.toList();
+      unawaited(prefs?.setStringList(_ticketKey, all.sublist(all.length > 200 ? all.length - 200 : 0)));
+    }
+    if (fresh.isEmpty) return;
+    // En efectivo ya sonó al llegar; con otro medio, suena al confirmarse el pago.
+    if (_soundOn && fresh.any((o) => o['payment_method'] != 'cash')) restaurantBeep();
+    switch (_printer.mode) {
+      case PrintMode.off:
+        break;
+      case PrintMode.auto:
+        await _printTickets(fresh);
+      case PrintMode.ask:
+        _toAsk.addAll(fresh);
+        await _askTickets();
+    }
+  }
+
+  Future<void> _askTickets() async {
+    if (_asking) return;
+    _asking = true;
+    try {
+      while (_toAsk.isNotEmpty && mounted) {
+        final batch = List.of(_toAsk);
+        _toAsk.clear();
+        final yes = await askPrintReceipts(context, [
+          for (final o in batch) restaurantOrderCode(o['id'].toString()),
+        ]);
+        if (yes && mounted) await _printTickets(batch);
+      }
+    } finally {
+      _asking = false;
+    }
+  }
+
+  Future<void> _printTickets(List<Map<String, dynamic>> orders) => printReceiptsWithNotice(
+        context,
+        () => Future.wait([
+          for (final o in orders)
+            widget.service.marketplaceOrderDetail(o['id'].toString()).then((detail) => buildReceipt(
+                  detail,
+                  orderId: o['id'].toString(),
+                  customerName: o['customer_name']?.toString() ?? '',
+                  merchantName: _name,
+                )),
+        ]),
+        merchantName: _name,
+      );
 
   Future<void> _setPref(String key, bool value) async {
     try {
@@ -314,7 +397,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
     } catch (_) {}
   }
 
-  /// Aviso (sonido y comanda) cuando llegan pedidos nuevos.
+  /// Aviso sonoro cuando llegan pedidos nuevos; la boleta va en [_handleTickets].
   void _alertNewOrders(List<Map<String, dynamic>> orders) {
     final fresh = [
       for (final o in orders)
@@ -331,48 +414,6 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
     }
     if (fresh.isEmpty) return;
     if (_soundOn) restaurantBeep();
-    if (_autoPrint) {
-      for (final o in fresh) {
-        _printTicket(o['id'].toString());
-      }
-    }
-  }
-
-  Future<void> _printTicket(String orderId) async {
-    try {
-      final detail = await widget.service.marketplaceOrderDetail(orderId);
-      final order = detail['order'] is Map
-          ? Map<String, dynamic>.from(detail['order'] as Map)
-          : <String, dynamic>{};
-      final items = detail['items'] is List
-          ? (detail['items'] as List).whereType<Map>().toList()
-          : <Map>[];
-      String esc(Object? v) => (v ?? '')
-          .toString()
-          .replaceAll('&', '&amp;')
-          .replaceAll('<', '&lt;')
-          .replaceAll('>', '&gt;');
-      final cur = order['currency_code'] ?? _currency;
-      final rows = StringBuffer();
-      for (final i in items) {
-        rows.write('<tr><td>${esc(i['quantity'])} x ${esc(i['product_name'])}</td>'
-            '<td style="text-align:right">${esc(expressMoney(i['line_total'], cur))}</td></tr>');
-        final note = esc(i['customer_note']);
-        if (note.isNotEmpty) rows.write('<tr><td colspan="2"><i>$note</i></td></tr>');
-      }
-      final id = orderId.length > 8 ? orderId.substring(0, 8).toUpperCase() : orderId;
-      final note = esc(order['customer_note']);
-      restaurantPrintHtml('''<html><head><meta charset="utf-8"><style>
-body{font-family:Arial,sans-serif;font-size:13px;width:280px;margin:0;padding:8px}
-h2{margin:0 0 6px;font-size:16px}table{width:100%;border-collapse:collapse}
-td{padding:2px 0;vertical-align:top}hr{border:0;border-top:1px dashed #000;margin:8px 0}
-</style></head><body>
-<h2>${esc(_name)}</h2><div>Pedido #$id</div><div>${esc(DateTime.now().toString().substring(0, 16))}</div><hr>
-<table>$rows</table><hr>
-<div><b>Total: ${esc(expressMoney(order['total_amount'], cur))}</b></div>
-${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
-</body></html>''');
-    } catch (_) {}
   }
 
   Future<void> _load({bool quiet = false}) async {
@@ -407,6 +448,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
         _error = null;
         _loading = false;
       });
+      unawaited(_handleTickets(orders));
     } catch (e) {
       if (!mounted) return;
       setState(() {
@@ -459,6 +501,8 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
       _profileData = {};
       _seenNew.clear();
       _firstLoadDone = false;
+      _ticketSeen = null;
+      _toAsk.clear();
       _orders = const [];
       _loading = true;
     });
@@ -509,12 +553,49 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
       backgroundColor: ExpressColors.ground,
       appBar: AppBar(
         title: Text(_current.label),
-        actions: [if (_menuOn) _openChip(), const SizedBox(width: 8)],
+        titleSpacing: 0,
+        actions: [
+          if (_menuOn) ...[_soundButton(), _printButton(), _openChip()],
+          const SizedBox(width: 8),
+        ],
       ),
-      drawer: Drawer(child: SafeArea(child: _sidebar())),
+      drawer: Drawer(
+          child: ColoredBox(
+              color: _navy, child: SafeArea(child: _sidebar(phone: true)))),
       body: Column(children: [_adminBanner(), Expanded(child: body)]),
     );
   }
+
+  Widget _soundButton() => IconButton(
+      tooltip: _soundOn
+          ? 'Sonido en pedidos nuevos: activo'
+          : 'Sonido en pedidos nuevos: silenciado',
+      onPressed: () {
+        setState(() => _soundOn = !_soundOn);
+        _setPref('restaurant_sound', _soundOn);
+        if (_soundOn) restaurantBeep();
+      },
+      icon: Icon(_soundOn ? Icons.volume_up_outlined : Icons.volume_off_outlined));
+
+  Widget _printButton() => IconButton(
+      tooltip: 'Impresión de boletas: ${_printer.mode.label}',
+      onPressed: () => showPrinterSettings(context, merchantName: _name),
+      icon: Icon(_printer.mode == PrintMode.off
+          ? Icons.print_disabled_outlined
+          : Icons.print_outlined));
+
+  /// Fila del menú en el teléfono: el interruptor que en escritorio va en la barra superior.
+  Widget _openSwitchRow() => Material(
+        color: _navy,
+        child: SwitchListTile(
+        dense: true,
+        contentPadding: const EdgeInsets.symmetric(horizontal: 18),
+        title: Text(_open ? 'Recibiendo pedidos' : 'Local cerrado',
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
+        value: _open,
+        onChanged: (_canEdit && !_saving) ? _setOpen : null,
+        ),
+      );
 
   Widget _openChip() => Padding(
         padding: const EdgeInsets.symmetric(vertical: 12),
@@ -597,7 +678,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
     );
   }
 
-  Widget _sidebar() => Container(
+  Widget _sidebar({bool phone = false}) => Container(
         color: _navy,
         child: Column(children: [
           Padding(
@@ -672,6 +753,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
                 ),
               ),
             ),
+          if (phone && _menuOn) _openSwitchRow(),
           const Divider(height: 1, color: _navyLine),
           Expanded(
             child: ListView(
@@ -801,27 +883,8 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
                 onPressed: () => _go(RestaurantSection.orders),
               ),
             ),
-          IconButton(
-              tooltip: _soundOn
-                  ? 'Sonido en pedidos nuevos: activo'
-                  : 'Sonido en pedidos nuevos: silenciado',
-              onPressed: () {
-                setState(() => _soundOn = !_soundOn);
-                _setPref('restaurant_sound', _soundOn);
-                if (_soundOn) restaurantBeep();
-              },
-              icon: Icon(_soundOn
-                  ? Icons.volume_up_outlined
-                  : Icons.volume_off_outlined)),
-          IconButton(
-              tooltip: _autoPrint
-                  ? 'Impresión automática de comandas: activa'
-                  : 'Impresión automática de comandas: apagada',
-              onPressed: () {
-                setState(() => _autoPrint = !_autoPrint);
-                _setPref('restaurant_autoprint', _autoPrint);
-              },
-              icon: Icon(_autoPrint ? Icons.print : Icons.print_disabled_outlined)),
+          _soundButton(),
+          _printButton(),
           const SizedBox(width: 6),
           Text(_open ? 'Abierto' : 'Cerrado',
               style: TextStyle(
@@ -914,15 +977,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
     return 'hace ${h ~/ 24} d';
   }
 
-  String _payLabel(String? m) => switch ((m ?? '').toLowerCase()) {
-        'cash' => 'Efectivo',
-        'transfer' => 'Transferencia',
-        'qr' || 'global_qr' => 'QR',
-        'online' || 'card' => 'En línea',
-        'wallet' => 'Billetera',
-        '' => '',
-        final other => other,
-      };
+  String _payLabel(String? m) => (m ?? '').isEmpty ? '' : receiptPaymentLabel(m);
 
   String get _greeting {
     final h = DateTime.now().hour;
@@ -1202,7 +1257,7 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
 
   Widget _orderTile(Map<String, dynamic> o, Color color) {
     final id = o['id']?.toString() ?? '';
-    final shown = id.length > 6 ? id.substring(0, 6).toUpperCase() : id.toUpperCase();
+    final shown = restaurantOrderCode(id);
     final customer = o['customer_name']?.toString().trim() ?? '';
     final pay = _payLabel(o['payment_method']?.toString());
     final ago = _ago(_createdAt(o));
@@ -1224,7 +1279,8 @@ ${note.isEmpty ? '' : '<hr><div>Nota: $note</div>'}
                   await Navigator.push(
                       context,
                       MaterialPageRoute(
-                          builder: (_) => MarketplaceMerchantOrderPage(service: widget.service, orderId: id)));
+                          builder: (_) => MarketplaceMerchantOrderPage(
+                              service: widget.service, orderId: id, summary: o, merchantName: _name)));
                   if (mounted) _load(quiet: true);
                 },
           child: Container(
