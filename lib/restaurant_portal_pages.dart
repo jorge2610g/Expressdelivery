@@ -9,6 +9,7 @@ import 'core/supabase_client.dart';
 import 'design/express_tokens.dart';
 import 'merchant_noun.dart';
 import 'money_format.dart';
+import 'restaurant_store_link.dart';
 import 'restaurant_ui.dart';
 import 'restaurant_image_upload_field.dart';
 import 'restaurant_location_picker.dart';
@@ -304,6 +305,8 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
                     style: const TextStyle(
                         fontSize: 14, color: ExpressColors.textMuted)),
               ),
+            const SizedBox(height: 12),
+            StoreShareButton(merchantId: widget.merchantId),
             if (chips.isNotEmpty) ...[
               const SizedBox(height: 12),
               Wrap(spacing: 8, runSpacing: 8, children: chips),

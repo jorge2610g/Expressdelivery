@@ -94,6 +94,7 @@ En la 206: tarjeta flotante blanca con restaurante y supermercado (PR #1106) y o
 3. **Pizza Tattu** ya conectó su Mercado Pago y cobra de verdad en Iquique Producción (primer pago confirmado el 2026-12-23). Falta ver en un teléfono el regreso automático a Express al terminar de pagar (#1129).
    - **Iquique Producción:** solo Restaurante (orden del propietario, 2026-12-23). Viajes, Envíos y Súper apagados; `delivery` sigue activo solo para el registro de repartidores. Pruebas conserva Restaurante y Súper.
    - **Portal de comercios:** sin registro (también cerrado en el servidor); las cuentas se crean en el panel. Se entra con correo o Google y una cuenta sin comercio se rechaza. Portal y web principal no comparten sesión ni avisos.
+   - **Menú propio de cada local:** `expressviajes.online/local/<nombre>` (`marketplace_merchants.share_slug`, no cambia con el nombre). Misma compra de la app con un solo local; pedir exige cuenta de Express. Sin sesión solo se ven locales publicados en Producción.
    - **Temporal:** los 5 restaurantes inventados de Iquique Producción se apagan, con sus banners, cuando el propietario lo pida.
 4. **Edge Functions temporales todavía desplegadas:** `didit-id-test`, `tmp-tutorial-upload` y `whatsapp-check` (esta última es un stub que responde 410 y no está en el repositorio). Borrarlas solo con orden del propietario.
 5. **Advisors de seguridad de Supabase:** no hay ningún ERROR, pero quedan avisos WARN:

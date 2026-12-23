@@ -174,6 +174,34 @@ class DeliveryCartItem {
     'modifier_ids': modifierIds,
     'note': note,
   };
+
+  Map<String, dynamic> toJson() => {
+    'product': product,
+    'modifier_ids': modifierIds,
+    'modifiers': modifiers,
+    'note': note,
+    'quantity': quantity,
+    'unit_price': unitPrice,
+  };
+}
+
+/// Carrito guardado con [DeliveryCartItem.toJson]. Si no se entiende, vacío.
+List<DeliveryCartItem> deliveryCartFromJson(String raw) {
+  try {
+    return [
+      for (final row in _dRows(jsonDecode(raw)))
+        DeliveryCartItem(
+          product: Map<String, dynamic>.from(row['product'] as Map),
+          modifierIds: (row['modifier_ids'] as List).cast<String>().toList(),
+          modifiers: _dRows(row['modifiers']),
+          note: row['note'].toString(),
+          quantity: row['quantity'] as int,
+          unitPrice: _dNumber(row['unit_price']),
+        ),
+    ];
+  } catch (_) {
+    return [];
+  }
 }
 
 /// Agrega una línea al carrito; devuelve false si el cliente no quiso vaciarlo.
@@ -211,6 +239,30 @@ class SharedMarketCart extends ChangeNotifier {
   /// Ciudad del GPS la última vez: si cambia, se vuelve a la automática.
   String? gpsZoneId;
   void changed() => notifyListeners();
+}
+
+/// Web propia de un local (`/local/<nombre>`): solo ese local, sin portada, sin
+/// otros locales y sin barra inferior.
+class OnlyStore {
+  final Map<String, dynamic> merchant;
+  final bool signedIn;
+  final VoidCallback onSignIn;
+  final Future<void> Function() onSignOut;
+  final Future<bool> Function(BuildContext context)? beforeCart;
+
+  /// Se encendió o apagó un local o el servicio de la ciudad.
+  final VoidCallback onChanged;
+
+  const OnlyStore({
+    required this.merchant,
+    required this.signedIn,
+    required this.onSignIn,
+    required this.onSignOut,
+    required this.onChanged,
+    this.beforeCart,
+  });
+
+  String get id => merchant['id'].toString();
 }
 
 class ExpressDeliveryV2Page extends StatefulWidget {
@@ -256,8 +308,12 @@ class ExpressDeliveryV2Page extends StatefulWidget {
   /// los pedidos en curso.
   final bool showInProgress;
 
+  /// Si viene, la página es la web propia de ese local.
+  final OnlyStore? onlyStore;
+
   const ExpressDeliveryV2Page({
     super.key,
+    this.onlyStore,
     this.showInProgress = false,
     this.switchCategories = const [],
     this.onSwitchCategory,
@@ -282,7 +338,9 @@ class ExpressDeliveryV2Page extends StatefulWidget {
 
 class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
   late int tab = widget.initialTab;
-  late String? zoneId = widget.sharedCart?.zoneId;
+  late String? zoneId =
+      widget.onlyStore?.merchant['zone_id']?.toString() ??
+      widget.sharedCart?.zoneId;
 
   /// Null = automática: la ubicación actual si está en la zona, y si no, la
   /// dirección guardada.
@@ -306,16 +364,26 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
   }
 
   StreamSubscription<String>? _servicesLive;
+  late final bool _live = widget.onlyStore?.signedIn ?? true;
 
   /// Solo pedidos: los viajes y envíos se abren desde el inicio con mapa.
   late final PassengerInProgressController _inProgress =
       PassengerInProgressController(
         load: () async => (await widget.service.activeServices())
-            .where((row) => row['kind'] == 'order')
+            .where(
+              (row) =>
+                  row['kind'] == 'order' &&
+                  // En la web de un local solo se ven los pedidos a ese local.
+                  (widget.onlyStore == null ||
+                      row['label'] == widget.onlyStore!.merchant['name']),
+            )
             .toList(),
       );
 
-  Widget? get _inProgressSection => !widget.showInProgress
+  bool get _showsInProgress =>
+      widget.showInProgress || widget.onlyStore?.signedIn == true;
+
+  Widget? get _inProgressSection => !_showsInProgress
       ? null
       : PassengerInProgressSection(
           controller: _inProgress,
@@ -335,11 +403,13 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
 
   @override
   void dispose() {
-    if (widget.showInProgress) _inProgress.dispose();
+    if (_showsInProgress) _inProgress.dispose();
     widget.sharedCart?.removeListener(_onSharedCart);
     unawaited(_servicesLive?.cancel());
-    ZoneServicesLive.stop();
-    MarketMerchantLive.stop();
+    if (_live) {
+      ZoneServicesLive.stop();
+      MarketMerchantLive.stop();
+    }
     super.dispose();
   }
 
@@ -350,11 +420,14 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
     final embeddedCategory = widget.initialCategoryKey;
     if (embeddedCategory != null) marketOrderCategoryHint = embeddedCategory;
     unawaited(_locate());
+    // Sin sesión (web de un local) no hay avisos en vivo.
+    if (!_live) return;
     // Local abierto/cerrado en vivo (listas, menú, producto, carrito y pago).
     MarketMerchantLive.start(supabase);
     // Se encendió o apagó un local o el servicio: se relee sin esqueletos.
     _servicesLive = ZoneServicesLive.changes.listen((_) {
       if (mounted) setState(() => _homeFuture = null);
+      widget.onlyStore?.onChanged();
     });
     ZoneServicesLive.start(supabase, ExpressRuntimeChannel.name);
     final restoreId = widget.restoreOrderId;
@@ -667,6 +740,59 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
     ).then((_) => setState(() {}));
   }
 
+  bool _openingCart = false;
+
+  /// Web de un local: para seguir al carrito hay que entrar con la cuenta.
+  Future<void> _openStoreCart(OnlyStore store) async {
+    if (cart.isEmpty || _openingCart) return;
+    if (!store.signedIn) {
+      store.onSignIn();
+      return;
+    }
+    _openingCart = true;
+    try {
+      if (store.beforeCart != null && !await store.beforeCart!(context)) return;
+      final home = _withPlace(await _home());
+      if (!mounted) return;
+      if (home['enabled'] == false) throw StateError('Local no disponible');
+      _openCart(home);
+    } catch (e) {
+      _homeFuture = null;
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('No pudimos abrir tu carrito. Intenta de nuevo.'),
+        ),
+      );
+    } finally {
+      _openingCart = false;
+    }
+  }
+
+  Widget _onlyStorePage(BuildContext context, OnlyStore store) => ColoredBox(
+    color: _dCanvas(context),
+    child: Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 860),
+        child: _belowInProgress(
+          _DeliveryMerchantPageV2(
+            service: widget.service,
+            merchant: store.merchant,
+            leading: _StoreAccountButton(
+              service: widget.service,
+              store: store,
+            ),
+            cartCount: () => cartCount,
+            onAdd: _addCartItem,
+            onCart: () => unawaited(_openStoreCart(store)),
+            cartItems: () => cart,
+            onDecrement: _decrementCartProduct,
+          ),
+        ),
+      ),
+    ),
+  );
+
   /// Quita una unidad del producto (la última línea del carrito que lo tenga).
   void _decrementCartProduct(String productId) {
     final index = cart.lastIndexWhere((row) => row.productId == productId);
@@ -686,6 +812,8 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
       _DTheme(child: Builder(builder: _buildThemed));
 
   Widget _buildThemed(BuildContext context) {
+    final store = widget.onlyStore;
+    if (store != null) return _onlyStorePage(context, store);
     return FutureBuilder<Map<String, dynamic>>(
       key: ValueKey('delivery-v2-' + revision.toString()),
       future: _home(),
@@ -2086,10 +2214,14 @@ class MyMarketOrdersPage extends StatelessWidget {
   final ExpressService service;
   final String? countryCode;
 
+  /// Solo los pedidos a este local (su web propia).
+  final String? merchantId;
+
   const MyMarketOrdersPage({
     super.key,
     required this.service,
     this.countryCode,
+    this.merchantId,
   });
 
   @override
@@ -2097,7 +2229,11 @@ class MyMarketOrdersPage extends StatelessWidget {
     return _DTheme(
       child: Scaffold(
         appBar: AppBar(title: const Text('Mis pedidos')),
-        body: _DeliveryOrdersTab(service: service, countryCode: countryCode),
+        body: _DeliveryOrdersTab(
+          service: service,
+          countryCode: countryCode,
+          merchantId: merchantId,
+        ),
       ),
     );
   }
@@ -2106,8 +2242,13 @@ class MyMarketOrdersPage extends StatelessWidget {
 class _DeliveryOrdersTab extends StatefulWidget {
   final ExpressService service;
   final String? countryCode;
+  final String? merchantId;
 
-  const _DeliveryOrdersTab({required this.service, required this.countryCode});
+  const _DeliveryOrdersTab({
+    required this.service,
+    required this.countryCode,
+    this.merchantId,
+  });
 
   @override
   State<_DeliveryOrdersTab> createState() => _DeliveryOrdersTabState();
@@ -2198,12 +2339,17 @@ class _DeliveryOrdersTabState extends State<_DeliveryOrdersTab> {
             onRetry: () => setState(() => revision++),
           );
         }
-        final rows = snapshot.data ?? const <Map<String, dynamic>>[];
+        final only = widget.merchantId;
+        final rows = (snapshot.data ?? const <Map<String, dynamic>>[])
+            .where((row) => only == null || row['merchant_id'] == only)
+            .toList();
         if (rows.isEmpty) {
-          return const _DeliveryEmpty(
+          return _DeliveryEmpty(
             icon: Icons.receipt_long_outlined,
             title: 'Todavía no tienes pedidos',
-            text: 'Tus pedidos de Express Delivery aparecerán aquí.',
+            text: only == null
+                ? 'Tus pedidos de Express Delivery aparecerán aquí.'
+                : 'Tus pedidos a este local aparecerán aquí.',
           );
         }
         const finished = {
@@ -2752,6 +2898,65 @@ class _DeliveryProfileTab extends StatelessWidget {
   }
 }
 
+/// Cuenta en la web de un local: pedidos a ese local y cerrar sesión.
+class _StoreAccountButton extends StatelessWidget {
+  final ExpressService service;
+  final OnlyStore store;
+
+  const _StoreAccountButton({required this.service, required this.store});
+
+  void _open(BuildContext context) {
+    if (!store.signedIn) {
+      store.onSignIn();
+      return;
+    }
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      backgroundColor: _dSurface(context),
+      builder: (sheet) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.receipt_long_outlined),
+              title: const Text('Mis pedidos'),
+              onTap: () {
+                Navigator.pop(sheet);
+                Navigator.push(
+                  context,
+                  MaterialPageRoute<void>(
+                    builder: (_) => MyMarketOrdersPage(
+                      service: service,
+                      countryCode: store.merchant['country_code']?.toString(),
+                      merchantId: store.id,
+                    ),
+                  ),
+                );
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.logout_rounded),
+              title: const Text('Cerrar sesión'),
+              onTap: () {
+                Navigator.pop(sheet);
+                unawaited(store.onSignOut());
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => _DRoundButton(
+    icon: Icons.person_outline_rounded,
+    tooltip: store.signedIn ? 'Mi cuenta' : 'Iniciar sesión',
+    onTap: () => _open(context),
+  );
+}
+
 class _DeliveryMerchantPageV2 extends StatefulWidget {
   final ExpressService service;
   final Map<String, dynamic> merchant;
@@ -2763,7 +2968,11 @@ class _DeliveryMerchantPageV2 extends StatefulWidget {
   final List<DeliveryCartItem> Function()? cartItems;
   final ValueChanged<String>? onDecrement;
 
+  /// En lugar de la flecha de volver (web propia del local).
+  final Widget? leading;
+
   const _DeliveryMerchantPageV2({
+    this.leading,
     required this.service,
     required this.merchant,
     required this.onAdd,
@@ -2827,6 +3036,7 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
           .fold<int>(0, (sum, item) => sum + item.quantity),
       cartCount: widget.cartCount(),
       cartTotal: total,
+      leading: widget.leading,
       onCart: widget.onCart,
       onOpenProduct: (product) => _openMarketProduct(product),
       onAdd: (product) => _marketAdd(product, merchant),
@@ -2975,11 +3185,13 @@ class _DeliveryMerchantPageV2State extends State<_DeliveryMerchantPageV2> {
                   Positioned(
                     left: 14,
                     top: MediaQuery.of(context).padding.top + 20,
-                    child: _DRoundButton(
-                      icon: Icons.arrow_back_rounded,
-                      tooltip: 'Volver',
-                      onTap: () => Navigator.maybePop(context),
-                    ),
+                    child:
+                        widget.leading ??
+                        _DRoundButton(
+                          icon: Icons.arrow_back_rounded,
+                          tooltip: 'Volver',
+                          onTap: () => Navigator.maybePop(context),
+                        ),
                   ),
                   Positioned(
                     right: 14,

@@ -22,6 +22,7 @@ class MarketStoreView extends StatefulWidget {
     required this.onOpenProduct,
     required this.onCart,
     this.onBack,
+    this.leading,
     this.now,
   });
 
@@ -36,6 +37,9 @@ class MarketStoreView extends StatefulWidget {
   final ValueChanged<Map<String, dynamic>> onOpenProduct;
   final VoidCallback onCart;
   final VoidCallback? onBack;
+
+  /// En lugar de la flecha de volver, en el inicio de la tienda.
+  final Widget? leading;
 
   /// Solo para pruebas: reloj fijo.
   final DateTime? now;
@@ -180,11 +184,14 @@ class _MarketStoreViewState extends State<MarketStoreView> {
       padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
       child: Row(
         children: [
-          _DRoundButton(
-            icon: Icons.arrow_back_rounded,
-            tooltip: 'Volver',
-            onTap: _goBack,
-          ),
+          if (widget.leading != null && _view == null)
+            widget.leading!
+          else
+            _DRoundButton(
+              icon: Icons.arrow_back_rounded,
+              tooltip: 'Volver',
+              onTap: _goBack,
+            ),
           const SizedBox(width: 10),
           Expanded(
             child: SizedBox(
