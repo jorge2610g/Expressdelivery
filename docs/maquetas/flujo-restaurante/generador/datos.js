@@ -6,7 +6,7 @@ const it=(n,t,p,o={})=>({n,t,p,...o});
 const nuevoEstado=()=>({
  v:{},car:{},cuentaC:false,mio:null,mpg:'cash',cli:2,ses:'login',sec:'inicio',ped:null,filtro:'active',edit:null,dg:[],snk:null,caja:false,
  modo:'both',rol:'owner',cat:'restaurants',pagos:true,admin:false,varios:false,est:'normal',mpdisp:true,zefe:true,dir:false,
- abierto:true,sonido:true,son:'alarma',alr:[],pausa:false,bloq:false,auto:false,imp:'ask',papel:80,tildes:true,impr:null,kind:'bluetooth',hall:null,
+ abierto:true,sonido:true,son:'campanas',alr:[],pausa:false,bloq:false,auto:false,imp:'ask',papel:80,tildes:true,impr:null,kind:'bluetooth',hall:null,
  peds:[
   ped('A1B2C3','pending','cash','pending','María Suárez',2,[it(2,'Pollo 1/4 a la leña',11800),it(1,'Coca-Cola 1 L',2500)],{prio:800,nota:'Sin cebolla por favor, tocar timbre'}),
   ped('B7C1D2','awaiting_merchant','transfer','awaiting_merchant','Luis Vaca',4,[it(1,'Pizza familiar',14900,{mod:[['Tamaño',['Familiar']],['Agrega toppings',['Champiñón','Aceituna']]],nota:'Bien cocida'})]),

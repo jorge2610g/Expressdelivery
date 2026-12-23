@@ -136,16 +136,18 @@ class DriverAmountBox extends StatelessWidget {
               ),
             ),
             ...extra,
-            const SizedBox(height: 6),
-            Text(
-              detail,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: PassengerPalette.muted(context),
-                fontSize: 14,
-                height: 1.4,
+            if (detail.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                detail,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: PassengerPalette.muted(context),
+                  fontSize: 14,
+                  height: 1.4,
+                ),
               ),
-            ),
+            ],
           ],
         ),
       );

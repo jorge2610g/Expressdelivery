@@ -11,7 +11,7 @@ const opc=(on,t,s,a,i)=>`<button class="fila" style="width:100%;border:${on?`2px
 const tt2=t=>`<b class="b9" style="display:block;font-size:15px;margin:18px 0 9px">${t}</b>`;
 const claveC=r=>gapv([fld('n1','Nueva contraseña',{pw:!S.ver,h:'Mínimo 8 caracteres',suf:ib(S.ver?'visibility_off':'visibility','ver','Mostrar contraseña')}),fld('n2','Confirmar contraseña',{pw:!S.ver})])+(S.fbc?`<p style="color:${RO};margin-top:10px">${S.fbc}</p>`:'');
 const MOTI=['Producto no disponible','Estamos cerrados en este momento','Muchos pedidos, no alcanzamos','No logramos contactar al cliente','El cliente pidió cancelar','Otro motivo'];
-const SONS=[['alarma','Alarma','Dos tonos rápidos. La más fuerte.'],['sirena','Sirena','Sube y baja como una patrulla.'],['urgente','Urgente','Pitidos agudos y seguidos.'],['timbre','Timbre de cocina','Campana de mostrador repetida.'],['telefono','Teléfono antiguo','Dos timbrazos largos.'],['bocina','Bocina','Tres bocinazos graves.']];
+const SONS=[['campanas','Campanas','Campanas claras que suben y responden.'],['marimba','Marimba','Melodía alegre y con ritmo.'],['tienda','Timbre de tienda','«Din-don» de puerta, tres veces.'],['mostrador','Campanilla de mostrador','Toques de campanilla de recepción.'],['caja','Caja registradora','Caja que se abre y campana de venta.'],['melodia','Melodía','Frase de llegada con acorde final.']];
 const VEN={
  clave:()=>dg('Cambiar contraseña',claveC(),canc()+btn('Guardar contraseña','clave')),
  recupera:()=>dg('Define tu nueva contraseña',claveC(1),btn('Cerrar sesión','salir',{k:'t'})+btn('Guardar contraseña','clave')),
