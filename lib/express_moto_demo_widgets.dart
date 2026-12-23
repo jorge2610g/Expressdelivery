@@ -386,7 +386,7 @@ class _ExpressMotoPresentationPhoneState extends State<ExpressMotoPresentationPh
       final data=_DriverStateData(service:ExpressService(),profile:{'approval_status':'approved','online_status':s>=3?'online':'offline'},
         rides:s==4?[ride]:[]);
       return officialSurface(_DriverIdlePanel(data:data,busy:false,adHidden:true,onHideAd:(){},
-        onToggle:()=>send('advance'),onRequests:()=>send('advance'),onRatePending:(_){},
+        onToggle:()=>send('advance'),onRequests:()=>send('advance'),
         onPending:(){},reservation:null,onReleaseReservation:(_){},
       ));
     }

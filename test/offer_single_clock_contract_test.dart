@@ -243,7 +243,7 @@ void main() {
       expect(run, contains('shareExpressTrip('));
       expect(run, contains('raiseExpressTripEmergency('));
       expect(run, contains('acknowledgeDriverWaiting('));
-      expect(run, contains('_ratePending(pending)'));
+      expect(run, contains('_showArrived(pending)'));
       expect(home, contains('unawaited(_consumeTripNotificationAction());'));
     });
 
