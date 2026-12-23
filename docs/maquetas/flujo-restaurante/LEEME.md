@@ -1,0 +1,46 @@
+# Maqueta del restaurante (web y teléfono en una sola)
+
+Todo el panel de comercios tal como está en el código al 23 de diciembre de 2026 (PR #1139 incluido). Es el punto de partida para decidir qué cambia: no trae ideas nuevas.
+
+**Una sola maqueta, dos vistas.** Cada pantalla se escribe una vez y se dibuja a 1280 px (Web) y a 360 px (Teléfono) con los mismos datos. Lo que se cambia en una cambia en la otra, igual que en el portal real.
+
+## Cómo verla
+
+- Abrir `proyecto/index.html` en un navegador. No necesita internet ni lienzo de diseño.
+- Arriba: **Web / Teléfono / Las dos**, «Simular pedido nuevo» y «Simular el otro lado» (hace lo que harían el cliente o el repartidor en el pedido abierto).
+- Al costado: las 59 pantallas y ventanas con su código (A1, C4, E5…). Se puede entrar directo con `index.html#c4`.
+- Abajo del índice, **Casos**: vacía, cargando, con error; solo menú, solo repartidor o ambos; dueño o personal; restaurante o supermercado; Pagos, Mercado Pago y efectivo encendidos o no; varios locales.
+- `capturas/`: una imagen por código, con las dos vistas.
+
+## De dónde sale cada parte
+
+| Código | Sección | Archivo de `lib/` |
+|---|---|---|
+| A | Ingreso, contraseña, cuenta sin comercio | `restaurant_portal_web.dart`, `restaurant_password.dart` |
+| B | Inicio, menú lateral, barra, aviso de administrador, impresión | `restaurant_shell.dart`, `restaurant_printer.dart` |
+| C | Pedidos, detalle, transferencia en 3 pasos, liberar, boleta | `marketplace_merchant_page.dart`, `marketplace_settlement_cards.dart`, `restaurant_receipt.dart` |
+| D | Solicitar repartidor, mis solicitudes, mapa en vivo | `restaurant_courier_page.dart`, `restaurant_courier_live_map.dart` |
+| E | Productos, editor, categorías, horarios | `marketplace_merchant_catalogue.dart`, `restaurant_product_editor.dart`, `restaurant_portal_pages.dart` |
+| F | Balance, pagos, reportes, reseñas | `marketplace_merchant_settlements.dart`, `restaurant_payments_page.dart`, `restaurant_portal_pages.dart` |
+| G | Perfil, perfil solo repartidor, soporte | `restaurant_portal_pages.dart`, `restaurant_courier_profile.dart` |
+
+## Para cambiar algo
+
+1. Editar `generador/`: `estilos.css`, `piezas.js` (botones, tarjetas, campos), `datos.js` (ejemplos y estados), `pantallas_a.js` y `pantallas_b.js` (secciones), `ventanas.js` (diálogos), `marco.js` (índice y acciones; no es parte de la app).
+2. `python3 -I docs/maquetas/flujo-restaurante/generador/armar.py`. No se edita `proyecto/index.html` a mano.
+3. Solo si se usa un icono nuevo: `python3 generador/iconos.py /ruta/flutter` (pide `fonttools` y `brotli`).
+
+## Qué no es igual al código
+
+- Los datos, el local y las direcciones son de ejemplo. El mapa está dibujado: en la app es Mapbox.
+- El selector de fecha y el de hora son un dibujo simple: en la app son los del sistema.
+- «Imprimir boleta» enseña el papel; en la app lo manda a imprimir.
+- La vista Teléfono lleva la impresión directa (Bluetooth, red, USB), que es de la app Android `Express_Restaurante`. Esa app todavía tiene pantallas anteriores a estas y debe igualarse.
+- No se dibujan el ingreso con Google ni el registro del comercio (`restaurant_application_page.dart`): siguen en el código, apagados por el propietario el 20 de diciembre.
+
+## Detalles del código actual que se copiaron tal cual
+
+- Un pedido por transferencia recién llegado muestra «awaiting merchant», en inglés (C4).
+- Un pedido de Mercado Pago sin pagar dice «Esperando pago QR» (C8).
+- Un pedido con repartidor asignado está en «Listos» en Inicio y en «En camino» en Pedidos (B1 y C1).
+- En el teléfono, los nombres de la barra de avance salen de distinto tamaño (C3).
