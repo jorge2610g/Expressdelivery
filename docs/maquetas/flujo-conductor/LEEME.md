@@ -62,8 +62,8 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 | Etapa | Viaje | Envío | Restaurante y supermercado |
 |---|---|---|---|
 | Ir a recoger | En camino al pasajero → **Llegué** | Voy a recoger el paquete → **Llegué a recoger** | Ve al local → **Llegué al local** |
-| En el punto A | Esperando al pasajero → **Iniciar viaje** | Esperando al remitente → **Confirmar recogida** | En el local → **Pedido recogido · pagué X** (apagado hasta que el local libere) |
-| Confirmar | PIN de abordaje, 4 dígitos | «Paquete recogido» | «Sí, retirar» |
+| En el punto A | Esperando al pasajero → **Iniciar viaje** | Esperando al remitente → **Confirmar recogida** | En el local → **Retirar pedido** (nunca bloqueado) |
+| Confirmar | PIN de abordaje, 4 dígitos | «Paquete recogido» | Si el local cobró: «¿El local ya te pagó?» con el monto → **Sí, ya me pagó** o **No, todavía no** → «Pide tu pago al local». En efectivo: «¿Ya le pagaste al local?» (por aprobar, 23 de diciembre) |
 | Ir a entregar | Viaje en curso → **Completar viaje** | Paquete en camino → **Confirmar entrega** | Llevando el pedido → **Llegué con el cliente** |
 | Terminar | Confirmar cobro (efectivo, QR, billetera o cupón) | Confirmar entrega y cobro | En el destino → **Entregar pedido · cobré X** → código de 6 dígitos → se entrega solo |
 | Después | Califica al pasajero | Califica al cliente del envío | «Pedido entregado» y vuelve a Inicio |

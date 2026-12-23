@@ -6,7 +6,7 @@ const it=(n,t,p,o={})=>({n,t,p,...o});
 const nuevoEstado=()=>({
  v:{},car:{},cuentaC:false,mio:null,mpg:'cash',cli:2,ses:'login',sec:'inicio',ped:null,filtro:'active',edit:null,dg:[],snk:null,caja:false,
  modo:'both',rol:'owner',cat:'restaurants',pagos:true,admin:false,varios:false,est:'normal',mpdisp:true,zefe:true,dir:false,
- abierto:true,sonido:true,imp:'ask',papel:80,tildes:true,impr:null,kind:'bluetooth',hall:null,
+ abierto:true,sonido:true,auto:false,imp:'ask',papel:80,tildes:true,impr:null,kind:'bluetooth',hall:null,
  peds:[
   ped('A1B2C3','pending','cash','pending','María Suárez',2,[it(2,'Pollo 1/4 a la leña',11800),it(1,'Coca-Cola 1 L',2500)],{prio:800,nota:'Sin cebolla por favor, tocar timbre'}),
   ped('B7C1D2','awaiting_merchant','transfer','awaiting_merchant','Luis Vaca',4,[it(1,'Pizza familiar',14900,{mod:[['Tamaño',['Familiar']],['Agrega toppings',['Champiñón','Aceituna']]],nota:'Bien cocida'})]),
@@ -17,8 +17,8 @@ const nuevoEstado=()=>({
   ped('E5F6A7','preparing','transfer','paid','Carla Roca',12,[it(1,'Pollo 1/2 a la leña',10900)],{banco:true,comp:true}),
   ped('F1A2B3','ready','cash','pending','Jorge Méndez',21,[it(3,'Papas grandes',8700)]),
   ped('A7D3E2','driver_assigned','mercado_pago','paid','Paula Núñez',24,[it(1,'Pizza familiar',14900)],{prop:500}),
-  ped('C9D0E1','delivering','cash','pending','Ana Justiniano',30,[it(1,'Combo familiar',19900)],{lib:true}),
-  ped('D4F5A6','delivered','cash','paid','Rosa Díaz',95,[it(1,'Pollo 1/4 a la leña',5900)],{lib:true}),
+  ped('C9D0E1','delivering','cash','pending','Ana Justiniano',30,[it(1,'Combo familiar',19900)],{pagoOk:true}),
+  ped('D4F5A6','delivered','cash','paid','Rosa Díaz',95,[it(1,'Pollo 1/4 a la leña',5900)],{pagoOk:true}),
   ped('B1B2B3','cancelled','cash','cancelled','Iván Lazo',130,[it(1,'Alitas x6',6900)])],
  prods:[['Pollo 1/4 a la leña',5900,120,1],['Pollo 1/2 a la leña',10900,64,1],['Combo familiar con papas y bebida grande',19900,12,1],['Hamburguesa doble',6900,0,1],['Alitas x6',6900,9,0],['Papas grandes',2900,0,1],['Coca-Cola 1 L',2500,0,1],['Pizza familiar',9900,38,1]].map(([t,p,n,a],i)=>({i,t,p,n,a:!!a})),
  pf:'all',
