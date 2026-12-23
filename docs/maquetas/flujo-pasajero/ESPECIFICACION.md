@@ -698,7 +698,8 @@ Fuente en la maqueta: `generador/pedidos.py`. Se copió lo que hoy tiene la app,
 ```
 Restaurante ──▶ Portada ──▶ Menú del local ──▶ Producto ─┐
 Súper ──▶ Portada ──▶ Tienda ──▶ Categoría ─────────────┴─▶ Carrito ──▶ Último paso
-Último paso ──(Efectivo / Transferencia / Mercado Pago)──▶ Seguimiento
+Último paso ──(Efectivo / Transferencia)──▶ Seguimiento
+Último paso ──(Mercado Pago, Chile)──▶ Ventana de Mercado Pago ──▶ ¡Pago recibido! ──▶ Seguimiento
 Último paso ──(QR, Bolivia)──▶ Paga con QR ──▶ ¡Pago recibido! ──▶ Seguimiento
 Seguimiento: Pedido ▶ Preparando ▶ Repartidor ▶ En camino ▶ Entregado ▶ Calificar
 ```
@@ -715,6 +716,12 @@ Seguimiento: Pedido ▶ Preparando ▶ Repartidor ▶ En camino ▶ Entregado �
    - Facturación, donación y resumen (productos, descuentos, envío, prioridad, propina, donación y total).
    - Botón «Confirmar · total» o «Pagar con QR · total».
 6. **Paga con QR** (`20c-qr`, `20d-qr-pagado`, `20e-qr-vencido`; `lib/market_qr_payment_page.dart`): se paga antes de enviar el pedido al local. El pago se detecta solo; «¡Pago recibido!» abre el seguimiento a los 3 segundos o al tocar «Ver mi pedido» (la maqueta solo usa el botón). Vencido o cancelado: volver a intentar o cambiar forma de pago.
+   **Paga con Mercado Pago** (`20k` a `20n`; `lib/market_mp_payment_page.dart`, Restaurante y Súper): al confirmar se crea el pedido y el cobro se abre encima de Express, en la ventana del navegador (Mercado Pago no admite WebView). Detrás queda la pantalla de espera.
+   - Espera: total, «Esperando tu pago… Lo confirmamos solo.», «Abrir Mercado Pago» y «Ver mi pedido». Mientras se prepara el cobro se ve un esqueleto de carga.
+   - Quien confirma es el servidor (aviso de Mercado Pago o consulta), nunca el navegador. Se revisa el pedido cada 3 segundos y también al volver a Express.
+   - Confirmado: la ventana se cierra sola en la app de Android y sale «¡Pago recibido!» con «Pagado con Mercado Pago», aunque el cliente haya vuelto atrás. A los 3 segundos abre el seguimiento.
+   - Si no abre: «No pudimos abrir Mercado Pago. Inténtalo de nuevo.» Atrás o «Ver mi pedido» llevan al seguimiento, donde sigue el botón «Pagar con Mercado Pago» hasta que se pague. Si el pedido se cancela, también va al seguimiento.
+   - La maqueta no dibuja la página de Mercado Pago: solo marca su lugar. Los botones punteados «Simular: …» no van en la app.
 7. **Transferencia** (`20f` a `20i`; `_transferCard`): «Todavía no transfieras» → datos del banco y «Subir foto del comprobante» → «Verificando tu pago» → aprobado o rechazado.
 8. **Seguimiento** (`21` a `21e`; `_DeliveryOrderTrackingPage`): mapa con local, casa y repartidor, y la misma tarjeta del viaje, que sube y baja:
 
