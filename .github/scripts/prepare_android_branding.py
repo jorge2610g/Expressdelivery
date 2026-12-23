@@ -161,6 +161,16 @@ if f'android:scheme="{package_name}"' not in text:
         raise SystemExit("MainActivity intent-filter anchor not found")
     text = text.replace(marker, deep_link, 1)
 
+# Los enlaces los atiende app_links: Flutter no debe tratarlos como pantallas.
+if "flutter_deeplinking_enabled" not in text:
+    marker = '        </activity>'
+    if marker not in text:
+        raise SystemExit("MainActivity anchor not found for deep linking")
+    text = text.replace(marker, '''            <meta-data
+                android:name="flutter_deeplinking_enabled"
+                android:value="false" />
+        </activity>''', 1)
+
 manifest.write_text(text)
 
 print(f"Express Android branding ready for {package_name} ({label})")

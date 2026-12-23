@@ -5410,6 +5410,7 @@ class _DeliveryOrderTrackingPageState
       const Duration(seconds: 4),
       (_) => unawaited(_pollDriver()),
     );
+    _onResume = AppLifecycleListener(onResume: _checkOnResume);
     // Respaldo: el tiempo real avisa al instante; el timer solo cubre cortes.
     timer = Timer.periodic(const Duration(seconds: 20), (_) => _reload());
     _liveChannel = supabase
@@ -5428,10 +5429,23 @@ class _DeliveryOrderTrackingPageState
         .subscribe();
   }
 
+  late final AppLifecycleListener _onResume;
+  Timer? _resumeTimer;
+
+  /// Al volver de Mercado Pago se verifica el pago enseguida, y otra vez a los
+  /// pocos segundos por si aún se estaba registrando.
+  void _checkOnResume() {
+    _reload();
+    _resumeTimer?.cancel();
+    _resumeTimer = Timer(const Duration(seconds: 5), _reload);
+  }
+
   @override
   void dispose() {
     timer?.cancel();
     _driverTimer?.cancel();
+    _onResume.dispose();
+    _resumeTimer?.cancel();
     _panelHeight.dispose();
     unawaited(clearTrackedMarketOrder(onlyIfOrderId: widget.orderId));
     final channel = _liveChannel;
@@ -6230,7 +6244,8 @@ class _DeliveryOrderTrackingPageState
                       final uri = Uri.tryParse(
                         pay['checkout_url']?.toString() ?? '',
                       );
-                      if (uri != null) {
+                      // Si ya estaba pagado, no se vuelve a abrir el cobro.
+                      if (uri != null && pay['approved'] != true) {
                         await launchUrl(
                           uri,
                           mode: LaunchMode.externalApplication,
@@ -6241,6 +6256,12 @@ class _DeliveryOrderTrackingPageState
                   },
                   icon: const Icon(Icons.credit_card_rounded),
                   label: const Text('Pagar con Mercado Pago'),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '¿Ya pagaste? Se confirma solo en unos segundos.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: _dMutedText(context)),
                 ),
               ],
               if (order['payment_method'] == 'global_qr') ...[
