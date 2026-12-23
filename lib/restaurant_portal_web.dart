@@ -114,6 +114,13 @@ class _RestaurantPortalState extends State<ExpressRestaurantPortal> {
   );
 }
 
+/// Aviso para la pantalla de acceso (enlace vencido o cuenta rechazada). Se muestra una vez.
+String? _takeLoginNotice() {
+  final notice = restaurantInitialLinkNotice;
+  restaurantInitialLinkNotice = null;
+  return notice;
+}
+
 /// Pantalla de acceso. Antes de entrar no se sabe el tipo de comercio: textos neutros.
 class RestaurantPortalLogin extends StatefulWidget {
   const RestaurantPortalLogin({super.key});
@@ -124,7 +131,7 @@ class RestaurantPortalLogin extends StatefulWidget {
 class _RestaurantLoginState extends State<RestaurantPortalLogin> {
   final email = TextEditingController(), password = TextEditingController();
   bool register = false, busy = false, hidePassword = true;
-  String? feedback = restaurantInitialLinkNotice;
+  String? feedback = _takeLoginNotice();
   @override
   void dispose() {
     email.dispose();
@@ -222,6 +229,8 @@ class _RestaurantLoginState extends State<RestaurantPortalLogin> {
       final started = await supabase.auth.signInWithOAuth(
         OAuthProvider.google,
         redirectTo: 'https://expressviajes.online/restaurantes/',
+        // Siempre deja elegir la cuenta: si una fue rechazada, se puede entrar con otra.
+        queryParams: const {'prompt': 'select_account'},
       );
       if (!started && mounted) {
         setState(
@@ -380,6 +389,17 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
 
   void _load() {
     accessFuture = () async {
+      // Primero el acceso: una cuenta sin comercio no llega a tocar nada más.
+      final access = await merchantAccessOrReject(
+        load: service.marketplaceMyMerchantAccess,
+        reject: () {
+          restaurantInitialLinkNotice = kMerchantNoAccessText;
+          return _logout();
+        },
+      );
+      if (access.isEmpty && !kMerchantSelfSignupEnabled) {
+        return {'access': access, 'application': null};
+      }
       // El entorno lo decide la cuenta (no la URL): primero se resuelve el de
       // la cuenta que entró y luego se valida el acceso con ese mismo entorno.
       final result = await resolveExpressRuntimeAccess();
@@ -392,8 +412,7 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
         throw StateError('Esta cuenta pertenece a otro entorno de Express.');
       }
       ExpressRuntimeChannel.applyResolvedEnvironment(environment);
-      final access = await service.marketplaceMyMerchantAccess();
-      if (access.isNotEmpty || !kMerchantSelfSignupEnabled) {
+      if (access.isNotEmpty) {
         return {'access': access, 'application': null};
       }
       final raw = await supabase.rpc(
@@ -412,37 +431,6 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
     await supabase.auth.signOut(scope: SignOutScope.local);
     ExpressRuntimeChannel.resetForSignedOutUser();
   }
-
-  /// Cuenta sin comercio vinculado: el alta la hace el administrador.
-  Widget _unlinkedAccount() => Scaffold(
-    appBar: AppBar(title: const Text('Comercios Express')),
-    body: Center(
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.store_outlined, size: 48),
-              const SizedBox(height: 14),
-              const Text(
-                'Tu cuenta aún no está vinculada a un comercio. Pide a Express que la vincule.',
-                textAlign: TextAlign.center,
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 16),
-              FilledButton.icon(
-                onPressed: _logout,
-                icon: const Icon(Icons.logout),
-                label: const Text('Cerrar sesión'),
-              ),
-            ],
-          ),
-        ),
-      ),
-    ),
-  );
 
   @override
   Widget build(BuildContext context) => FutureBuilder<Map<String, dynamic>>(
@@ -507,7 +495,10 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
           onLogout: _logout,
         );
       }
-      if (!kMerchantSelfSignupEnabled) return _unlinkedAccount();
+      // Rechazada: la sesión ya se cerró y la pantalla de acceso muestra el motivo.
+      if (!kMerchantSelfSignupEnabled) {
+        return const Scaffold(body: ExpressSkeleton(ExpressSkeletonKind.list));
+      }
       final application =
           (data['application'] as Map<String, dynamic>?) ?? const {};
       if (application['status'] == 'pending') {

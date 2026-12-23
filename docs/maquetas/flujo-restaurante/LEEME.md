@@ -34,6 +34,8 @@ Todo el panel de comercios tal como está en el código al 23 de diciembre de 20
 
 - **B1 · accesos rápidos arriba, en Web y Teléfono** (pedido del propietario, 23 de diciembre): los cinco accesos pasan de tarjetas al final de la página a una fila de iconos con su nombre debajo, justo bajo el saludo. Llevan a lo mismo y respetan qué secciones tiene el local. En Web la fila va dentro de una tarjeta blanca.
 
+- **A1 y A4 · acceso** (pedido del propietario, 23 de diciembre): se entra con correo o con Google. Una cuenta sin comercio se rechaza, se cierra su sesión y el ingreso dice «Esta cuenta no tiene acceso de restaurante.».
+
 ## Qué no es igual al código
 
 
@@ -41,7 +43,7 @@ Todo el panel de comercios tal como está en el código al 23 de diciembre de 20
 - El selector de fecha y el de hora son un dibujo simple: en la app son los del sistema.
 - «Imprimir boleta» enseña el papel; en la app lo manda a imprimir.
 - La vista Teléfono lleva la impresión directa (Bluetooth, red, USB), que es de la app Android `Express_Restaurante`. Esa app todavía tiene pantallas anteriores a estas y debe igualarse.
-- No se dibujan el ingreso con Google ni el registro del comercio (`restaurant_application_page.dart`): siguen en el código, apagados por el propietario el 20 de diciembre.
+- El registro del comercio (`restaurant_application_page.dart`) no se dibuja: está cerrado por el propietario, también en el servidor. Las cuentas se crean en el panel de administración.
 
 ## Detalles del código actual que se copiaron tal cual
 

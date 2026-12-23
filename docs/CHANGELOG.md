@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR #1144) **Restaurante: cuentas solo desde el panel, ingreso con Google y webs separadas.** El registro queda cerrado también en el servidor. Se entra con correo o Google; una cuenta sin comercio se rechaza con «Esta cuenta no tiene acceso de restaurante.» y se cierra su sesión. La sesión y los avisos del portal ya no se cruzan con los de la web principal, y `/restaurante` abre el portal.
 - (PR #1143) **Restaurante: accesos rápidos arriba.** En Inicio del portal, los cinco accesos son una fila de iconos con su nombre bajo el saludo, en teléfono y en web; se quitan las tarjetas del final. Mismos destinos.
 - (PR #1142) **Maqueta del restaurante: accesos rápidos arriba también en la web.** La misma fila de iconos bajo el saludo; se quitan las tarjetas del final. Solo maqueta: la app no cambia.
 - (PR #1141) **Maqueta del restaurante: accesos rápidos arriba en el teléfono.** Fila de iconos con su nombre bajo el saludo, en vez de tarjetas al final. Solo maqueta: la app no cambia.

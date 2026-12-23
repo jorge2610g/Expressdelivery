@@ -16,6 +16,27 @@
       location.replace('https://play.google.com/store/apps/details?id=com.express.usuario1&referrer=' + ref);
     })();
   </script>
+  <script>
+    // La web principal (/) y el portal de comercios (/restaurantes/) son espacios separados.
+    (function () {
+      var base = document.querySelector('base').getAttribute('href');
+      if (base === '/restaurantes/') {
+        // supabase_flutter avisa los cambios de sesión a todas las pestañas del dominio por un
+        // BroadcastChannel cuyo nombre no se puede elegir: sin esto, entrar o salir en una web
+        // cambiaba la sesión de la otra. El portal usa sus propios canales.
+        var Native = window.BroadcastChannel;
+        if (Native) {
+          window.BroadcastChannel = class extends Native {
+            constructor(name) { super('express-restaurantes.' + name); }
+          };
+        }
+      } else if (base === '/' && /^\/restaurantes?(\/|$)/.test(location.pathname)) {
+        // /restaurante o una ruta que no existe dentro del portal: 404.html es la app de
+        // pasajeros, así que se lleva al portal en vez de abrir la web principal.
+        location.replace('/restaurantes/' + location.search + location.hash);
+      }
+    })();
+  </script>
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Express - Viajes.">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
