@@ -21,6 +21,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'business_hours.dart';
 import 'market_category_switch.dart';
 import 'market_merchant_open.dart';
+import 'market_payment_methods.dart';
 import 'market_store_logic.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart' show supabase;
@@ -4307,6 +4308,10 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
   final merchantNote = TextEditingController();
   final deliveryInstructions = TextEditingController();
   Map<String, dynamic>? quote;
+  int _quoteRequest = 0;
+  // Los métodos de pago cambian en vivo: aviso del local y al volver a la app.
+  StreamSubscription<String>? _liveChanges;
+  late final AppLifecycleListener _lifecycle;
   Map<String, dynamic> merchantDetail = <String, dynamic>{};
   Map<String, dynamic> selectedCheckoutAddress = <String, dynamic>{};
   String? billingProfileId;
@@ -4328,6 +4333,10 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
     }
     _loadBillingAndQuote();
     _loadRealQrTest();
+    _liveChanges = MarketMerchantLive.changes.listen((id) {
+      if (id.isEmpty || id == _merchantId) _requoteLive();
+    });
+    _lifecycle = AppLifecycleListener(onResume: _requoteLive);
   }
 
   Future<void> _loadRealQrTest() async {
@@ -4338,8 +4347,16 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
     if (mounted && on != realQrTest) setState(() => realQrTest = on);
   }
 
+  /// Vuelve a pedir la cotización sin que el cliente toque nada.
+  void _requoteLive() {
+    if (!mounted || quote == null || placing) return;
+    unawaited(_requote(silent: true));
+  }
+
   @override
   void dispose() {
+    _liveChanges?.cancel();
+    _lifecycle.dispose();
     coupon.dispose();
     merchantNote.dispose();
     deliveryInstructions.dispose();
@@ -4376,7 +4393,11 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
     await _requote();
   }
 
-  Future<void> _requote({bool notifyCoupon = false}) async {
+  Future<void> _requote({
+    bool notifyCoupon = false,
+    bool silent = false,
+  }) async {
+    final request = ++_quoteRequest;
     try {
       final distance = _distanceKm(
         _dNumber(merchant['latitude']) == 0
@@ -4401,7 +4422,24 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
         couponCode: coupon.text.trim().isEmpty ? null : coupon.text.trim(),
         donation: donation,
       );
-      if (mounted) setState(() => quote = value);
+      // Otra cotización más nueva ya está en camino.
+      if (!mounted || request != _quoteRequest) return;
+      final hadQuote = quote != null;
+      final previous = paymentMethod;
+      setState(() {
+        quote = value;
+        paymentMethod = marketPaymentMethodFor(value, previous);
+      });
+      if (hadQuote && previous.isNotEmpty && previous != paymentMethod) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'El local ya no acepta ${_paymentName(previous)}. '
+              'Revisa tu método de pago.',
+            ),
+          ),
+        );
+      }
       // Aviso de cupón que no sirve (solo al tocar «Aplicar»).
       if (notifyCoupon && mounted && coupon.text.trim().isNotEmpty) {
         final info = value['coupon'];
@@ -4415,13 +4453,22 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
         }
       }
     } catch (e) {
-      if (mounted) {
+      if (mounted && !silent) {
         ScaffoldMessenger.of(
           context,
         ).showSnackBar(SnackBar(content: Text(friendlyAppError(e))));
       }
     }
   }
+
+  String _paymentName(String method) => switch (method) {
+    'cash' => 'efectivo',
+    'transfer' =>
+      zone['country_code']?.toString().toUpperCase() == 'BO' || realQrTest
+          ? 'pago con QR'
+          : 'transferencia',
+    _ => 'Mercado Pago',
+  };
 
   Future<void> _pickCheckoutAddress() async {
     final zoneId = zone['id']?.toString();
@@ -4540,7 +4587,9 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
               children: [
                 if (closed) const MarketClosedNotice(),
                 FilledButton(
-                  onPressed: placing || closed ? null : _placeOrder,
+                  onPressed: placing || closed || paymentMethod.isEmpty
+                      ? null
+                      : _placeOrder,
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(54),
                     shape: RoundedRectangleBorder(
@@ -4779,6 +4828,13 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
               child: ListView(
                 scrollDirection: Axis.horizontal,
                 children: [
+                  if (paymentMethod.isEmpty)
+                    Center(
+                      child: Text(
+                        'Este local no tiene métodos de pago activos ahora.',
+                        style: TextStyle(color: _dText(context)),
+                      ),
+                    ),
                   if (quote?['cash_enabled'] != false) ...[
                     _PaymentChoiceCard(
                       value: 'cash',
@@ -5173,6 +5229,8 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
       try {
         if (await _resumePendingGlobalQrOrder()) return;
       } catch (_) {}
+      // Si falló porque cambió el método de pago, se muestra lo que hay ahora.
+      if (mounted) unawaited(_requote(silent: true));
       if (mounted) {
         ScaffoldMessenger.of(
           context,
