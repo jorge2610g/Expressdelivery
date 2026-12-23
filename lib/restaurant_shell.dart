@@ -73,6 +73,178 @@ const _activeStatuses = {
   'delivering',
 };
 
+/// Panel cargando, con la forma de Inicio: barra, saludo, asignación, accesos,
+/// tarjetas y tablero. Se usa desde que se revisa el acceso hasta que llegan los
+/// datos, para que no haya saltos ni pantalla vacía entre medio.
+class RestaurantPanelSkeleton extends StatelessWidget {
+  const RestaurantPanelSkeleton({super.key});
+
+  static Widget _box({required double height, double padding = 16, required Widget child}) =>
+      Container(
+        height: height,
+        padding: EdgeInsets.all(padding),
+        decoration: BoxDecoration(
+          color: ExpressColors.surface,
+          border: Border.all(color: ExpressColors.border),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: child,
+      );
+
+  static Widget _lines(double a, double b) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          _line(a, 14),
+          const SizedBox(height: 9),
+          _line(b, 11),
+        ],
+      );
+
+  /// Nunca pasa del ancho disponible.
+  static Widget _line(double width, double height) => ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: width),
+        child: SkeletonBone(height: height, radius: 6),
+      );
+
+  static Widget _stat() => _box(
+        height: 132,
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Expanded(
+                child: Align(
+                    alignment: Alignment.centerLeft, child: _line(84, 12))),
+            const SizedBox(width: 8),
+            const SkeletonBone(width: 34, height: 34, radius: 10),
+          ]),
+          const SizedBox(height: 10),
+          _line(72, 22),
+          const SizedBox(height: 9),
+          _line(100, 10),
+        ]),
+      );
+
+  static Widget _row(List<Widget> children) => Row(children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) const SizedBox(width: 12),
+          Expanded(child: children[i]),
+        ],
+      ]);
+
+  static Widget _quick() => Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        for (var i = 0; i < 5; i++)
+          Expanded(
+            child: Column(children: [
+              const SkeletonBone(width: 46, height: 46, radius: 14),
+              const SizedBox(height: 9),
+              _line(50, 10),
+            ]),
+          ),
+      ]);
+
+  Widget _home(bool wide) => SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(20),
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1180),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SkeletonBone(height: wide ? 123 : 151, radius: 20),
+                  const SizedBox(height: 14),
+                  _box(
+                    height: wide ? 73 : 86,
+                    child: Row(children: [
+                      const SkeletonBone(width: 38, height: 38, radius: 10),
+                      const SizedBox(width: 12),
+                      Expanded(child: _lines(130, 200)),
+                      const SizedBox(width: 12),
+                      const SkeletonBone(width: 48, height: 30, radius: 15),
+                    ]),
+                  ),
+                  const SizedBox(height: 14),
+                  if (wide)
+                    _box(height: 96, padding: 14, child: _quick())
+                  else
+                    SizedBox(height: 84, child: _quick()),
+                  const SizedBox(height: 14),
+                  if (wide)
+                    _row([_stat(), _stat(), _stat(), _stat()])
+                  else ...[
+                    _row([_stat(), _stat()]),
+                    const SizedBox(height: 12),
+                    _row([_stat(), _stat()]),
+                  ],
+                  const SizedBox(height: 40),
+                  Align(alignment: Alignment.centerLeft, child: _line(170, 18)),
+                  const SizedBox(height: 28),
+                  if (wide)
+                    _row(const [
+                      SkeletonBone(height: 130, radius: 16),
+                      SkeletonBone(height: 130, radius: 16),
+                      SkeletonBone(height: 130, radius: 16),
+                      SkeletonBone(height: 130, radius: 16),
+                    ])
+                  else
+                    const SkeletonBone(height: 130, radius: 16),
+                ]),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 900;
+    return Scaffold(
+      backgroundColor: ExpressColors.ground,
+      body: ExpressSkeleton.shimmer(
+        child: Row(children: [
+          if (wide)
+            const SizedBox(
+                width: 248,
+                child: ColoredBox(
+                    color: _RestaurantPortalShellState._navy,
+                    child: SizedBox.expand())),
+          Expanded(
+            child: Column(children: [
+              // La barra pinta detrás de la hora del teléfono; su contenido, debajo.
+              ColoredBox(
+                color: ExpressColors.surface,
+                child: SafeArea(
+                  bottom: false,
+                  child: SizedBox(
+                    height: wide ? 64 : kToolbarHeight,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: wide ? 24 : 16),
+                      child: Row(children: [
+                        if (!wide) ...[
+                          const SkeletonBone(width: 24, height: 24, radius: 8),
+                          const SizedBox(width: 16),
+                        ],
+                        Expanded(
+                            child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: _line(76, 18))),
+                        const SkeletonBone(width: 24, height: 24, radius: 8),
+                        const SizedBox(width: 20),
+                        const SkeletonBone(width: 24, height: 24, radius: 8),
+                        const SizedBox(width: 16),
+                        const SkeletonBone(width: 64, height: 32, radius: 16),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(child: _home(wide)),
+            ]),
+          ),
+        ]),
+      ),
+    );
+  }
+}
+
 /// Estructura del portal: menú lateral, barra superior con el estado Abierto/Cerrado
 /// y las secciones. Reutiliza las pantallas de pedidos, catálogo y liquidaciones.
 class RestaurantPortalShell extends StatefulWidget {
@@ -818,11 +990,10 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
     if (widget.debugState == null &&
         !restaurantShellReady(state: _state, profile: _profileData)) {
       // Aún no se sabe qué ofrece el local: nada de menú genérico que luego cambia.
+      if (_error == null) return const RestaurantPanelSkeleton();
       return Scaffold(
         backgroundColor: ExpressColors.ground,
-        body: _error == null
-            ? const SizedBox.shrink()
-            : Center(
+        body: Center(
                 child: Column(mainAxisSize: MainAxisSize.min, children: [
                   Text(_error!, textAlign: TextAlign.center),
                   const SizedBox(height: 12),
