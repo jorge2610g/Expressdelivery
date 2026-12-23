@@ -58,6 +58,13 @@ class MarketMerchantLive {
   static final ValueNotifier<Map<String, bool>> notifier =
       ValueNotifier<Map<String, bool>>(const <String, bool>{});
 
+  static final StreamController<String> _changes =
+      StreamController<String>.broadcast();
+
+  /// Id del local que cambió (abierto/cerrado o métodos de pago). Llega vacío al
+  /// conectar o reconectar: pudo haber cambios mientras no había señal.
+  static Stream<String> get changes => _changes.stream;
+
   static RealtimeChannel? _channel;
   static SupabaseClient? _client;
   static int _users = 0;
@@ -114,13 +121,17 @@ class MarketMerchantLive {
           callback: (payload) {
             final row = payload.newRecord;
             final id = row['merchant_id']?.toString();
-            if (id != null) _set(id, row['is_open'] != false);
+            if (id != null) {
+              _set(id, row['is_open'] != false);
+              _changes.add(id);
+            }
           },
         )
         .subscribe((status, _) {
           // Al conectar y al reconectar se vuelve a leer el estado completo.
           if (status == RealtimeSubscribeStatus.subscribed) {
             unawaited(_load(client));
+            _changes.add('');
           } else if (status == RealtimeSubscribeStatus.channelError ||
               status == RealtimeSubscribeStatus.timedOut) {
             // Sin bucle: como máximo una carga cada ~10 s por estos estados.

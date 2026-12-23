@@ -90,7 +90,15 @@ void main() {
       expect(page, contains('late final String _merchantId'));
       expect(page, contains('openOverride: merchantDetail'));
         expect(page, contains('marketClosedLast'));
-        expect(page, contains('placing || closed ? null : _placeOrder'));
+        // Cerrado, enviando o sin métodos de pago: el botón queda apagado.
+        expect(
+          page,
+          contains(
+            RegExp(
+              r'placing \|\| closed \|\| paymentMethod\.isEmpty\s*\? null\s*: _placeOrder',
+            ),
+          ),
+        );
         expect(page, contains('closed ? null : _checkout'));
       },
     );
