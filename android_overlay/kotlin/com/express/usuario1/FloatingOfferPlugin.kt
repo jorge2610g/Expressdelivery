@@ -350,6 +350,16 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
                 }
                 result.success(null)
             }
+            "openPaymentTab" -> result.success(
+                PaymentTabActivity.open(
+                    activityBinding?.activity ?: ctx,
+                    call.argument<String>("url").orEmpty()
+                )
+            )
+            "closePaymentTab" -> {
+                PaymentTabActivity.close()
+                result.success(null)
+            }
             "takeLastExits" -> result.success(ExitReport.take(ctx))
             "activeOfferId" -> result.success(FloatingOfferService.drawnOfferId)
             "hideIfOfferId" -> {

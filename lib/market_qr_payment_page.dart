@@ -44,6 +44,10 @@ String marketQrTimeLeft(DateTime? expiry, DateTime now) {
       '${(seconds % 60).toString().padLeft(2, '0')}';
 }
 
+/// Importe con la moneda del pedido.
+String marketPaymentMoney(Object? value, Object? currency) =>
+    _money(value, currency);
+
 String _money(Object? value, Object? currencyRaw) {
   final amount = value is num
       ? value.toDouble()
@@ -586,6 +590,7 @@ class MarketQrPaidPage extends StatefulWidget {
   final String amountText;
   final void Function(BuildContext context) onContinue;
   final Duration autoOpen;
+  final String paidWith;
 
   const MarketQrPaidPage({
     super.key,
@@ -593,6 +598,7 @@ class MarketQrPaidPage extends StatefulWidget {
     required this.amountText,
     required this.onContinue,
     this.autoOpen = const Duration(seconds: 3),
+    this.paidWith = 'QR Veripagos',
   });
 
   @override
@@ -672,7 +678,7 @@ class _MarketQrPaidPageState extends State<MarketQrPaidPage> {
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          const Text('Pagado con QR Veripagos'),
+                          Text('Pagado con ${widget.paidWith}'),
                           Text(
                             widget.amountText,
                             style: const TextStyle(fontWeight: FontWeight.w900),

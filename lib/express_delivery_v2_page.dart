@@ -41,6 +41,7 @@ import 'delivery_route_mini_map.dart';
 import 'passenger_ads.dart';
 import 'content_sized_collections.dart';
 import 'design/passenger_palette.dart';
+import 'market_mp_payment_page.dart';
 import 'services/express_service.dart';
 import 'tracked_market_order.dart';
 import 'trip_contact_options.dart' show openDeliveryContact;
@@ -5287,17 +5288,26 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
         return;
       }
       if (order['payment_method'] == 'mercado_pago') {
-        // Abre el pago del local; si falla, el seguimiento ofrece «Volver al pago».
-        try {
-          final pay = await widget.service.marketplaceCreateOnlinePayment(
-            orderId,
-          );
-          final uri = Uri.tryParse(pay['checkout_url']?.toString() ?? '');
-          if (uri != null) {
-            await launchUrl(uri, mode: LaunchMode.externalApplication);
-          }
-        } catch (_) {}
-        if (!mounted) return;
+        await Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => _mpPaymentPage(
+              widget.service,
+              orderId,
+              onDone: (ctx) => Navigator.of(ctx).pushReplacement(
+                MaterialPageRoute(
+                  builder: (_) => _DeliveryOrderTrackingPage(
+                    service: widget.service,
+                    orderId: orderId,
+                    closeToRoot: true,
+                    categoryKey: marketOrderCategoryHint,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        return;
       }
       await Navigator.pushReplacement(
         context,
@@ -5348,6 +5358,17 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
     return true;
   }
 }
+
+MarketMpPaymentPage _mpPaymentPage(
+  ExpressService service,
+  String orderId, {
+  required void Function(BuildContext context) onDone,
+}) => MarketMpPaymentPage(
+  createPayment: () => service.marketplaceCreateOnlinePayment(orderId),
+  verify: () => service.marketplaceVerifyOnlinePayment(orderId),
+  readOrder: () => service.marketplaceOrderDetail(orderId),
+  onDone: onDone,
+);
 
 /// Seguimiento de un pedido, para abrirlo desde «En curso» en el inicio.
 Widget marketOrderTrackingPage({
@@ -6238,21 +6259,17 @@ class _DeliveryOrderTrackingPageState
                 const SizedBox(height: 10),
                 FilledButton.icon(
                   onPressed: () async {
-                    try {
-                      final pay = await widget.service
-                          .marketplaceCreateOnlinePayment(widget.orderId);
-                      final uri = Uri.tryParse(
-                        pay['checkout_url']?.toString() ?? '',
-                      );
-                      // Si ya estaba pagado, no se vuelve a abrir el cobro.
-                      if (uri != null && pay['approved'] != true) {
-                        await launchUrl(
-                          uri,
-                          mode: LaunchMode.externalApplication,
-                        );
-                      }
-                    } catch (_) {}
-                    _reload();
+                    await Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => _mpPaymentPage(
+                          widget.service,
+                          widget.orderId,
+                          onDone: (ctx) => Navigator.of(ctx).pop(),
+                        ),
+                      ),
+                    );
+                    if (mounted) _reload();
                   },
                   icon: const Icon(Icons.credit_card_rounded),
                   label: const Text('Pagar con Mercado Pago'),
