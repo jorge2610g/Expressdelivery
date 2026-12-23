@@ -119,6 +119,17 @@ class _DeliveryCategoryPageV2State extends State<_DeliveryCategoryPageV2> {
   void initState() {
     super.initState();
     marketOrderCategoryHint = _key;
+    _servicesLive = ZoneServicesLive.changes.listen((_) {
+      if (mounted) setState(() => _future = _load());
+    });
+  }
+
+  StreamSubscription<String>? _servicesLive;
+
+  @override
+  void dispose() {
+    unawaited(_servicesLive?.cancel());
+    super.dispose();
   }
 
   Future<Map<String, dynamic>> _load() async {
@@ -163,7 +174,8 @@ class _DeliveryCategoryPageV2State extends State<_DeliveryCategoryPageV2> {
     body: FutureBuilder<Map<String, dynamic>>(
       future: _future,
       builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
+        if (snapshot.connectionState == ConnectionState.waiting &&
+            !snapshot.hasData) {
           return const ExpressSkeleton(ExpressSkeletonKind.shops);
         }
         if (snapshot.hasError) {

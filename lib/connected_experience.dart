@@ -54,6 +54,7 @@ import 'push_permission_prompt.dart';
 import 'services/express_service.dart';
 import 'service_tracking.dart';
 import 'video_style_home.dart';
+import 'zone_services_live.dart';
 import 'driver_home_pieces.dart';
 
 bool _usablePassengerLocationLabel(String? value) {
@@ -1015,13 +1016,18 @@ class _CustomerShellState extends State<_CustomerShell> {
   /// Servicios activos de la zona, en el orden del panel.
   List<String> homeServices = const ['ride'];
   List<String> homeSoonServices = const [];
+  /// Con un viaje en curso el mapa sigue aunque el servicio se apague.
   bool get _hasMapService =>
-      homeServices.contains('ride') || homeServices.contains('delivery');
+      homeServices.contains('ride') ||
+      homeServices.contains('delivery') ||
+      _homeBack.serviceInProgress;
 
   @override
   void dispose() {
     _barScroll.dispose();
     _gpsOnResume.dispose();
+    unawaited(_servicesLive?.cancel());
+    if (_servicesLive != null) ZoneServicesLive.stop();
     _marketCart.dispose();
     super.dispose();
   }
@@ -1033,11 +1039,21 @@ class _CustomerShellState extends State<_CustomerShell> {
   late final AppLifecycleListener _gpsOnResume =
       AppLifecycleListener(onResume: () => unawaited(_followGpsCity()));
   bool _checkingGpsCity = false;
+  StreamSubscription<String>? _servicesLive;
+  bool _refreshingServices = false;
+  bool _refreshServicesAgain = false;
 
   @override
   void initState() {
     super.initState();
     _gpsOnResume;
+    _servicesLive = ZoneServicesLive.changes.listen((zoneId) {
+      final here = passengerLandingZone?['id']?.toString();
+      if (zoneId.isEmpty || here == null || zoneId == here) {
+        unawaited(_refreshServices());
+      }
+    });
+    ZoneServicesLive.start(supabase, ExpressRuntimeChannel.name);
     passengerLandingLatitude = widget.initialPassengerLatitude;
     passengerLandingLongitude = widget.initialPassengerLongitude;
     passengerLandingLabel = widget.initialPassengerLanding?['location_label']
@@ -1445,6 +1461,102 @@ class _CustomerShellState extends State<_CustomerShell> {
     }
   }
 
+  /// Se encendió o apagó un servicio en la ciudad: se vuelve a leer sin
+  /// esqueletos ni salir de donde está, salvo que mire algo que se apagó.
+  Future<void> _refreshServices() async {
+    if (_refreshingServices) {
+      _refreshServicesAgain = true;
+      return;
+    }
+    _refreshingServices = true;
+    final epoch = passengerLandingSelectionEpoch;
+    // Antes de consultar: el mapa también se actualiza por su cuenta.
+    final viewing = _viewingService;
+    try {
+      final before = await passengerLandingFuture;
+      final lat = passengerLandingLatitude, lng = passengerLandingLongitude;
+      if (lat == null ||
+          lng == null ||
+          before['country_change_declined'] == true ||
+          before['location_unavailable'] == true) {
+        return;
+      }
+      final next = await widget.service
+          .zoneContext(latitude: lat, longitude: lng, persistZone: false)
+          .timeout(const Duration(seconds: 8));
+      if (!mounted || epoch != passengerLandingSelectionEpoch) return;
+      _applyServices(<String, dynamic>{
+        ...next,
+        'location_label': before['location_label'],
+      }, viewing);
+    } catch (_) {
+      // Sin señal: al reconectar llega otro aviso.
+    } finally {
+      _refreshingServices = false;
+      if (_refreshServicesAgain && mounted) {
+        _refreshServicesAgain = false;
+        unawaited(_refreshServices());
+      }
+    }
+  }
+
+  /// Servicio que se está viendo; null en el inicio.
+  String? get _viewingService {
+    if (selectedHomeModule == 'market' ||
+        (selectedHomeModule == null && !_hasMapService)) {
+      return marketCategoryKey;
+    }
+    return passengerFlowActive ? _homeBack.serviceType : null;
+  }
+
+  void _applyServices(Map<String, dynamic> next, String? viewing) {
+    final modules = _barModulesOf(next);
+    final after = modules == null
+        ? const <String>[]
+        : passengerServiceBarState(
+            modules,
+            marketModules: passengerMarketModulesOf(next),
+            order: passengerServiceBarOrderOf(next),
+          ).visible;
+    final hadMap = _hasMapService;
+    final move = zoneServicesMove(
+      viewing: viewing,
+      after: after,
+      serviceInProgress: _homeBack.serviceInProgress,
+    );
+    if (move == ZoneServicesMove.leave && index == 0) {
+      // Cierra el local, el carrito o el pago abiertos encima; el seguimiento
+      // de un pedido ya hecho se queda.
+      Navigator.of(context).popUntil(
+        (route) => route.settings.name != kMarketShoppingRoute,
+      );
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(
+          content: Text(
+            '${passengerServiceBarLabels[viewing] ?? 'Este servicio'} no está '
+            'disponible en tu ciudad por ahora.',
+          ),
+        ));
+    }
+    setState(() {
+      passengerLandingFuture = Future<Map<String, dynamic>>.value(next);
+      switch (move) {
+        case ZoneServicesMove.leave:
+          selectedHomeModule = null;
+          passengerFlowActive = false;
+          passengerHomeEpoch++;
+        case ZoneServicesMove.keepService:
+          selectedHomeModule ??= _lastMapModule;
+        case ZoneServicesMove.stay:
+          // Con cosas en el carrito, encender Viajes no lo saca del local.
+          if (!hadMap && _marketCart.items.isNotEmpty) {
+            selectedHomeModule ??= 'market';
+          }
+      }
+    });
+  }
+
   void _reloadPassengerLanding() {
     passengerLandingSelectionEpoch++;
     setState(() {
@@ -1837,7 +1949,11 @@ class _CustomerShellState extends State<_CustomerShell> {
           if (_barAdShown.add(key)) _showServiceEntryAd('market', zoneKey);
           return _passengerModulePage('market');
         }
-        final target = homeServices.contains('ride') ? 'ride' : 'delivery';
+        final target = homeServices.contains('ride')
+            ? 'ride'
+            : homeServices.contains('delivery')
+                ? 'delivery'
+                : _lastMapModule;
         if (_barAdShown.add(target)) _showServiceEntryAd(target, zoneKey);
         return _passengerModulePage(target);
       },

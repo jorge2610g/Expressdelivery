@@ -1,3 +1,4 @@
+import 'zone_services_live.dart';
 import 'design/express_skeleton.dart';
 import 'coupon_payment_policy.dart';
 import 'tracked_market_order.dart';
@@ -1101,6 +1102,17 @@ class PassengerBackHandler {
   /// Vuelve al inicio sin cancelar. False si no había un servicio abierto.
   bool goHome() => _state?._handleSystemBack() ?? false;
 
+  /// Hay una búsqueda, un viaje o un envío en curso.
+  bool get serviceInProgress {
+    final data = _state?.cachedData;
+    return data?.openRide != null ||
+        data?.activeTrip != null ||
+        data?.activeDelivery != null;
+  }
+
+  /// Lo que se está pidiendo en el mapa: `ride` o `delivery`.
+  String? get serviceType => _state?.serviceType;
+
   void _detach(_PassengerMapHomeState state) {
     if (identical(_state, state)) _state = null;
   }
@@ -1526,7 +1538,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   StreamSubscription<List<Map<String, dynamic>>>?
       passengerOfferRealtimeSubscription;
   StreamSubscription<String>? passengerForegroundPushSubscription;
-  RealtimeChannel? zoneServiceCatalogChannel;
+  StreamSubscription<String>? zoneServicesSubscription;
   RealtimeChannel? passengerDriverLocationChannel;
   String? passengerDriverLocationTripId;
   String? passengerDriverLocationDriverId;
@@ -1785,16 +1797,9 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   }
 
   void _subscribeZoneServiceCatalog() {
-    zoneServiceCatalogChannel?.unsubscribe();
-    zoneServiceCatalogChannel = supabase
-        .channel('passenger-zone-services-${widget.service.userId}')
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'zone_service_catalog_base',
-          callback: (_) => _scheduleZoneServiceCatalogRefresh(),
-        )
-        .subscribe();
+    zoneServicesSubscription = ZoneServicesLive.changes
+        .listen((_) => _scheduleZoneServiceCatalogRefresh());
+    ZoneServicesLive.start(supabase, ExpressRuntimeChannel.name);
   }
 
   void _syncPassengerDriverLocationRealtime(_PassengerStateData data) {
@@ -6911,7 +6916,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     passengerOfferBootstrapTimer?.cancel();
     passengerCriticalStateTimer?.cancel();
     passengerLiveOfferTimer?.cancel();
-    zoneServiceCatalogChannel?.unsubscribe();
+    if (zoneServicesSubscription != null) {
+      unawaited(zoneServicesSubscription!.cancel());
+      ZoneServicesLive.stop();
+    }
     passengerDriverLocationChannel?.unsubscribe();
     unawaited(passengerOfferRealtimeSubscription?.cancel());
     unawaited(passengerForegroundPushSubscription?.cancel());
@@ -11808,7 +11816,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
         .onPostgresChanges(
           event: PostgresChangeEvent.all,
           schema: 'public',
-          table: 'zone_service_catalog_base',
+          table: 'zone_services_live',
           callback: (payload) {
             if (!expressDriverRealtimeShouldRefresh(
               record: payload.newRecord.isNotEmpty
