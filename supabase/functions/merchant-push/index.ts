@@ -1,9 +1,14 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 
-// Avisos de la app Android de restaurantes. Separada de express-push-dispatch (viajes y pasajeros).
-// GET  ?client_config=android  → datos públicos de Firebase de esta app, para compilarla.
-// POST con x-express-push-secret (solo la base) → envía a los teléfonos del local.
-const PACKAGE = "com.expressdelivery.restaurante";
+// Avisos de las apps Android de restaurantes y del panel (app=admin). Separada de express-push-dispatch (viajes y pasajeros).
+// GET  ?client_config=android[&app=admin]  → datos públicos de Firebase de esta app, para compilarla.
+// POST con x-express-push-secret (solo la base) → envía a los teléfonos del local o del administrador.
+const APPS = {
+  restaurante: { id: "com.expressdelivery.restaurante", tokens: "merchant_push_tokens" },
+  admin: { id: "com.expressdelivery.admin", tokens: "admin_push_tokens" },
+};
+type App = (typeof APPS)[keyof typeof APPS];
+const appFor = (name: unknown): App => name === "admin" ? APPS.admin : APPS.restaurante;
 const supabase = createClient(
   Deno.env.get("SUPABASE_URL")!,
   Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
@@ -117,7 +122,7 @@ function account(): FirebaseServiceAccount {
   return JSON.parse(raw);
 }
 
-async function clientConfig() {
+async function clientConfig(target: App) {
   const acc = account();
   const token = await firebaseToken(acc, "https://www.googleapis.com/auth/firebase.readonly");
   const get = async (path: string) => {
@@ -128,12 +133,12 @@ async function clientConfig() {
     return await r.json();
   };
   const { apps = [] } = await get(encodeURIComponent(acc.project_id) + "/androidApps");
-  const app = apps.find((a: Record<string, string>) => a.packageName === PACKAGE);
+  const app = apps.find((a: Record<string, string>) => a.packageName === target.id);
   if (!app) return null;
   const { configFileContents } = await get("-/androidApps/" + encodeURIComponent(app.appId) + "/config");
   const file = JSON.parse(atob(configFileContents));
   // deno-lint-ignore no-explicit-any
-  const client = file.client.find((c: any) => c.client_info?.android_client_info?.package_name === PACKAGE);
+  const client = file.client.find((c: any) => c.client_info?.android_client_info?.package_name === target.id);
   return {
     apiKey: client.api_key[0].current_key,
     appId: client.client_info.mobilesdk_app_id,
@@ -142,7 +147,7 @@ async function clientConfig() {
   };
 }
 
-async function send(tokens: string[], data: Record<string, string>) {
+async function send(target: App, tokens: string[], data: Record<string, string>) {
   const acc = account();
   const access = await firebaseToken(acc, "https://www.googleapis.com/auth/firebase.messaging");
   const results = await Promise.all(tokens.map(async (token) => {
@@ -160,7 +165,7 @@ async function send(tokens: string[], data: Record<string, string>) {
     if (r.ok) return true;
     const detail = await r.text();
     if (r.status === 404 || detail.includes("UNREGISTERED")) {
-      await supabase.from("merchant_push_tokens").delete().eq("token", token);
+      await supabase.from(target.tokens).delete().eq("token", token);
     } else console.error("FCM", r.status, detail.slice(0, 300));
     return false;
   }));
@@ -170,8 +175,9 @@ async function send(tokens: string[], data: Record<string, string>) {
 Deno.serve(async (req: Request) => {
   try {
     if (req.method === "GET") {
-      if (new URL(req.url).searchParams.get("client_config") !== "android") return json({ error: "No encontrado" }, 404);
-      const config = await clientConfig();
+      const query = new URL(req.url).searchParams;
+      if (query.get("client_config") !== "android") return json({ error: "No encontrado" }, 404);
+      const config = await clientConfig(appFor(query.get("app")));
       return config ? json(config) : json({ error: "App sin registrar en Firebase" }, 404);
     }
     if (req.method !== "POST") return json({ error: "Método no permitido" }, 405);
@@ -180,9 +186,9 @@ Deno.serve(async (req: Request) => {
     if (!supplied || !config?.webhook_secret || !timingSafeEqual(supplied, config.webhook_secret)) {
       return json({ error: "No autorizado" }, 401);
     }
-    const { tokens, data } = await req.json();
+    const { app, tokens, data } = await req.json();
     const text = Object.fromEntries(Object.entries(data ?? {}).map(([k, v]) => [k, String(v ?? "")]));
-    return json({ enviados: await send(tokens ?? [], text), de: tokens?.length ?? 0 });
+    return json({ enviados: await send(appFor(app), tokens ?? [], text), de: tokens?.length ?? 0 });
   } catch (error) {
     console.error("merchant-push", (error as Error).message);
     return json({ error: "No se pudo completar" }, 500);
