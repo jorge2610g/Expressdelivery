@@ -24,7 +24,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 | Android `com.express.usuario1` | 1.6.16+205 (`build_jobs` `b8cc393a…`) | En Play Producción según `sync-play-production`. Publicada en `app_releases` como **actualización obligatoria** el 2026-12-18 16:48 UTC; se avisó a 272 usuarios. El propietario aprobó la prueba en teléfono |
 
 - **Android en Producción: 1.6.19 (208)**, promovida por el propietario al 100 % el 2026-12-22, marcada crítica y avisada a los usuarios.
-- **Siguiente build Android: 209, sin generar.** En `main` ya están cargados sus cambios: #1118, #1119, #1120 y #1121; se siguen sumando parches. Solo se genera cuando el propietario escribe «genera APK».
+- **Siguiente build Android: 209, sin generar.** En `main` ya están cargados sus cambios: #1118 a #1121 y #1124 a #1129; se siguen sumando parches. Solo se genera cuando el propietario escribe «genera APK».
 - Todo lo unido después de la 205 (#956 en adelante: Market, portada por entorno, cupón automático y conductores de Prueba sin bloqueo de zona) está **solo en la web**. Llegará a Android con el próximo APK.
 
 ## Base de datos (Supabase `zgpijrznvaskgcmauwxx`)
@@ -91,7 +91,9 @@ En la 206: tarjeta flotante blanca con restaurante y supermercado (PR #1106) y o
 2. **Sin respuesta del propietario:**
    - Activar Market en Trinidad y la configuración de pagos de Antojos (no se sabe en qué entorno).
    - Si se crea otro cupón del 30 %.
-3. **Pizza Tattu** (Iquique, Prueba) debe conectar su propio Mercado Pago. Eso lo hace el local.
+3. **Pizza Tattu** ya conectó su Mercado Pago y cobra de verdad en Iquique Producción (primer pago confirmado el 2026-12-23). Falta ver en un teléfono el regreso automático a Express al terminar de pagar (#1129).
+   - **Iquique Producción:** solo Restaurante (orden del propietario, 2026-12-23). Viajes, Envíos y Súper apagados; `delivery` sigue activo solo para el registro de repartidores. Pruebas conserva Restaurante y Súper.
+   - **Temporal:** los 5 restaurantes inventados de Iquique Producción se apagan, con sus banners, cuando el propietario lo pida.
 4. **Edge Functions temporales todavía desplegadas:** `didit-id-test`, `tmp-tutorial-upload` y `whatsapp-check` (esta última es un stub que responde 410 y no está en el repositorio). Borrarlas solo con orden del propietario.
 5. **Advisors de seguridad de Supabase:** no hay ningún ERROR, pero quedan avisos WARN:
    - funciones `SECURITY DEFINER` ejecutables por `anon`/`authenticated`;
