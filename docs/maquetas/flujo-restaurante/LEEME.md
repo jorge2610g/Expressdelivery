@@ -32,7 +32,7 @@ Todo el panel de comercios tal como está en el código al 23 de diciembre de 20
 
 ## Cambios de diseño (en la maqueta, aún no en la app)
 
-- **B1, Teléfono · accesos rápidos arriba** (pedido del propietario, 23 de diciembre): los cinco accesos pasan de tarjetas al final de la página a una fila de iconos con su nombre debajo, justo bajo el saludo. Llevan a lo mismo y respetan qué secciones tiene el local. En Web siguen como tarjetas al final.
+- **B1 · accesos rápidos arriba, en Web y Teléfono** (pedido del propietario, 23 de diciembre): los cinco accesos pasan de tarjetas al final de la página a una fila de iconos con su nombre debajo, justo bajo el saludo. Llevan a lo mismo y respetan qué secciones tiene el local. En Web la fila va dentro de una tarjeta blanca.
 
 ## Qué no es igual al código
 
