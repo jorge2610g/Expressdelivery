@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR #1135) **Se retira el prototipo viejo de «pedir un viaje»** (21 de diciembre), a pedido del propietario. Quedan solo las maquetas del pasajero y del conductor. Solo documentación.
 - (PR #1134) **Maquetas: solo pasajero y conductor.** Se retiran, a pedido del propietario, las 12 maquetas antiguas de `docs/maquetas/anteriores/` que agregó el #1133. Solo documentación.
 - (PR #1133) **Maquetas completas en el repositorio.** Se guardan 12 maquetas antiguas en `docs/maquetas/anteriores/`, con sus imágenes dentro, y `docs/maquetas/LEEME.md` explica cuál es la vigente y cómo recrearla en otra sesión. Los generadores ya no dependen de rutas de una máquina. Solo documentación.
 - (PR #1132) **Mercado Pago encima de Express.** En Restaurante y Súper el cobro se abre en la ventana integrada del navegador (Mercado Pago no admite WebView) y detrás queda «Paga con Mercado Pago», que espera la confirmación del servidor por webhook o consulta. Al confirmarse, Express cierra la ventana y muestra «¡Pago recibido!»; si el cliente vuelve atrás, también. En la app llega con la próxima APK. Sin interruptor.
