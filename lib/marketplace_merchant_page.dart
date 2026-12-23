@@ -12,6 +12,8 @@ import 'marketplace_chat_attachments.dart';
 import 'marketplace_merchant_settlements.dart';
 import 'marketplace_merchant_catalogue.dart';
 import 'marketplace_settlement_cards.dart';
+import 'restaurant_printer.dart';
+import 'restaurant_receipt.dart';
 import 'restaurant_ui.dart';
 import 'services/express_service.dart';
 
@@ -98,16 +100,11 @@ Color _groupColor(String group) => switch (group) {
   _ => ExpressColors.textSoft,
 };
 
-String _orderPayShort(String value) => switch (value.toLowerCase()) {
-  'cash' => 'Efectivo',
-  'transfer' => 'Transferencia',
-  'global_qr' => 'QR',
-  'card' || 'online' => 'En línea',
-  '' => 'Pago pendiente',
-  _ => value,
-};
+String _orderPayShort(String value) =>
+    value.isEmpty ? 'Pago pendiente' : receiptPaymentLabel(value);
 
-String _orderCode(String id) =>
+/// Código corto del pedido: el mismo en la lista, en el pedido y en la boleta.
+String restaurantOrderCode(String id) =>
     id.length > 6 ? id.substring(0, 6).toUpperCase() : id.toUpperCase();
 
 String _orderAgo(Object? value) {
@@ -265,6 +262,11 @@ class _MarketplaceMerchantPanelPageState
     }
   }
 
+  String get _merchantName =>
+      widget.access.isEmpty
+          ? ''
+          : widget.access.first['merchant_name']?.toString() ?? '';
+
   Future<void> _openOrder(Map<String, dynamic> row) async {
     final orderId = row['id']?.toString() ?? '';
     if (orderId.isEmpty) return;
@@ -275,6 +277,7 @@ class _MarketplaceMerchantPanelPageState
           service: widget.service,
           orderId: orderId,
           summary: row,
+          merchantName: _merchantName,
           debugDetail: widget.debugOrderDetails?[orderId],
         ),
       ),
@@ -484,7 +487,7 @@ class _MarketplaceMerchantPanelPageState
                       Row(
                         children: [
                           Text(
-                            id.isEmpty ? 'Pedido' : '#${_orderCode(id)}',
+                            id.isEmpty ? 'Pedido' : '#${restaurantOrderCode(id)}',
                             style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w900,
@@ -730,6 +733,7 @@ class _MarketplaceMerchantPanelPageState
                           service: widget.service,
                           orderId: selectedId,
                           summary: selected,
+                          merchantName: _merchantName,
                           embedded: true,
                           onChanged: _refresh,
                           debugDetail: widget.debugOrderDetails?[selectedId],
@@ -750,6 +754,9 @@ class MarketplaceMerchantOrderPage extends StatefulWidget {
 
   /// Fila del pedido en la lista (nombre del cliente, etc.), si ya se tiene.
   final Map<String, dynamic>? summary;
+
+  /// Nombre del local para la boleta.
+  final String merchantName;
 
   /// Dentro del panel de pedidos (pantalla ancha): sin barra superior propia.
   final bool embedded;
@@ -774,6 +781,7 @@ class MarketplaceMerchantOrderPage extends StatefulWidget {
     required this.service,
     required this.orderId,
     this.summary,
+    this.merchantName = '',
     this.embedded = false,
     this.onChanged,
     this.debugDetail,
@@ -1640,11 +1648,11 @@ class _MarketplaceMerchantOrderPageState
 
         final group = _orderGroup(status);
         final color = _groupColor(group);
-        final code = _orderCode(widget.orderId);
+        final code = restaurantOrderCode(widget.orderId);
         final customer =
             widget.summary?['customer_name']?.toString().trim() ?? '';
         final ago = _orderAgo(order['created_at']);
-        final note = order['customer_note']?.toString().trim() ?? '';
+        final note = receiptOrderNote(order);
         final address = order['dropoff_address']?.toString().trim() ?? '';
         final distance = _merchantNumber(order['distance_km']);
         final total = financials['customer_total'] ?? order['total_amount'];
@@ -1782,6 +1790,23 @@ class _MarketplaceMerchantOrderPageState
                     const RChip('Pedido cancelado', color: RUi.red)
                   else
                     _progress(status, color),
+                  const SizedBox(height: 14),
+                  OutlinedButton.icon(
+                    onPressed: () => printReceiptsWithNotice(
+                      context,
+                      () async => [
+                        buildReceipt(
+                          data,
+                          orderId: widget.orderId,
+                          customerName: customer,
+                          merchantName: widget.merchantName,
+                        ),
+                      ],
+                      merchantName: widget.merchantName,
+                    ),
+                    icon: const Icon(Icons.print_outlined, size: 19),
+                    label: const Text('Imprimir boleta'),
+                  ),
                 ],
               );
             },
@@ -1810,13 +1835,39 @@ class _MarketplaceMerchantOrderPageState
                   child: Row(
                     children: [
                       Expanded(
-                        child: Text(
-                          '${items[i]['quantity'] ?? 1}× '
-                          '${items[i]['product_name'] ?? 'Producto'}',
-                          style: const TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600,
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              '${items[i]['quantity'] ?? 1}× '
+                              '${items[i]['product_name'] ?? 'Producto'}',
+                              style: const TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            for (final (g, names) in receiptModifiers(
+                              items[i]['selected_modifiers'],
+                            ))
+                              Text(
+                                '${g.isEmpty ? '' : '$g: '}${names.join(', ')}',
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  color: ExpressColors.textSoft,
+                                ),
+                              ),
+                            if ((items[i]['customer_note']?.toString().trim() ??
+                                    '')
+                                .isNotEmpty)
+                              Text(
+                                '«${items[i]['customer_note'].toString().trim()}»',
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: ExpressColors.amber,
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                       Text(
