@@ -71,7 +71,7 @@ class _PassengerProfileBody extends StatelessWidget {
     return ColoredBox(
       color: PassengerPalette.surface(context),
       child: ListView(
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, passengerBarClearance),
+        padding: EdgeInsets.fromLTRB(18, 14, 18, passengerBarInset(context)),
         children: [
           Row(
             children: [

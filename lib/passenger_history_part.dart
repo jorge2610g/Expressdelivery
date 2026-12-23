@@ -731,8 +731,9 @@ class _PassengerHistoryViewState extends State<_PassengerHistoryView> {
 
   Widget _body(BuildContext context, DateTime now, bool filtered) {
     if (_loadingFirst) {
-      return const ExpressSkeleton(ExpressSkeletonKind.list,
-          padding: EdgeInsets.fromLTRB(16, 14, 16, passengerBarClearance));
+      return ExpressSkeleton(ExpressSkeletonKind.list,
+          padding:
+              EdgeInsets.fromLTRB(16, 14, 16, passengerBarInset(context)));
     }
     if (_firstError != null) {
       return _HistoryFullError(onRetry: _start);
@@ -823,7 +824,7 @@ class _PassengerHistoryViewState extends State<_PassengerHistoryView> {
       child: ListView(
         controller: _scroll,
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, passengerBarClearance),
+        padding: EdgeInsets.fromLTRB(16, 14, 16, passengerBarInset(context)),
         children: children,
       ),
     );
