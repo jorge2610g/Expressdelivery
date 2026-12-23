@@ -56,6 +56,13 @@ Todo el panel de comercios tal como está en el código al 23 de diciembre de 20
 - **A1 y A4 · acceso** (pedido del propietario, 23 de diciembre): se entra con correo o con Google. Una cuenta sin comercio se rechaza, se cierra su sesión y el ingreso dice «Esta cuenta no tiene acceso de restaurante.».
 - **D8 a D11 · Compartir seguimiento** (pedido del propietario, 23 de diciembre): en «Mis solicitudes», con el repartidor ya asignado, el local manda a su cliente un enlace por WhatsApp. D9 a D11 es la página que abre el cliente (`lib/public_trip_share_page.dart`), con la invitación a descargar Express al final.
 
+## Balance por país (F1 a F3)
+
+Pedido por el propietario el 23 de diciembre. El país del local decide cómo se liquida:
+
+- **Chile (F1, F2 y F3):** el local le paga a Express. Ve la cuenta que el administrador escribe en Liquidaciones, copia los datos, transfiere y sube su comprobante. Sin comprobante o sin número de operación no se envía.
+- **Bolivia (F2b y F2c):** Express recibe los pagos por QR y le paga al local. El local sube su QR. El corte se cierra cada lunes: lo cobrado por QR, menos la comisión de los pedidos en efectivo. Si queda en contra, se descuenta del corte siguiente. Cuando Express paga, el local ve «Pagado» y el comprobante.
+
 ## Menú propio del local (grupo H y «Compartir mi menú» en Perfil, G1)
 
 Pedido y aclarado por el propietario el 23 de diciembre. Es la **misma app mostrando un solo local** en `expressviajes.online/local/<nombre>` (`lib/local_store_page.dart`):

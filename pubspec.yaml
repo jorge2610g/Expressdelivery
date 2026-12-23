@@ -67,7 +67,12 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: false
-  image_path: "assets/branding/express_app_icon.png"
+  # Temporada de Navidad, igual que la ficha de Play Store. Después de Reyes vuelve
+  # a "assets/branding/express_app_icon.png" y se quitan las tres líneas adaptive_*.
+  image_path: "docs/maquetas/icono-navidad/final/icono-1024.png"
+  adaptive_icon_background: "docs/maquetas/icono-navidad/final/android-fondo.png"
+  adaptive_icon_foreground: "docs/maquetas/icono-navidad/final/android-frente.png"
+  adaptive_icon_foreground_inset: 0
   min_sdk_android: 23
 
 # `pdf` 3.12 limita `archive` a <4.1, pero `image` (que también usa) necesita

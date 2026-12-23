@@ -10,6 +10,7 @@ Las maquetas de Express son tres: la del pasajero, la del conductor y la del res
 | [`flujo-conductor/`](flujo-conductor/LEEME.md) | Toda la app del conductor. Las reglas de cada pantalla están en su `LEEME.md` | **Sí, es la referencia** |
 | [`flujo-restaurante/`](flujo-restaurante/LEEME.md) | Todo el panel de comercios, en web y teléfono, como está hoy en el código. Se abre directo en el navegador | **Sí**; los cambios pedidos se listan en su LEEME |
 | `icono-navidad/` | Ícono navideño: opciones y archivos finales | Sí |
+| `logos-apps/` | Logos elegidos el 23 de diciembre: Restaurantes (R3, bolsa verde) y Admin (A2, tablero), con el archivo editable `logo.svg` | Sí |
 
 Si algo no coincide, mandan `flujo-pasajero/`, `flujo-conductor/` y `flujo-restaurante/`.
 

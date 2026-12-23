@@ -1,19 +1,22 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'design/express_skeleton.dart';
 import 'friendly_app_error.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'marketplace_chat_attachments.dart';
+import 'marketplace_merchant_payouts.dart';
 import 'money_format.dart';
 import 'design/express_tokens.dart';
 import 'restaurant_ui.dart';
 
 class MarketplaceMerchantSettlementsPage extends StatefulWidget {
   const MarketplaceMerchantSettlementsPage({
-    super.key,required this.merchantId,required this.merchantName,this.debugCuts});
+    super.key,required this.merchantId,required this.merchantName,this.debugCuts,this.debugAccount,this.debugPayouts});
   final String merchantId,merchantName;
   /// Solo para capturas sin red.
   final List<Map<String,dynamic>>? debugCuts;
+  final Map<String,dynamic>? debugAccount,debugPayouts;
   @override
   State<MarketplaceMerchantSettlementsPage> createState() =>
     _MarketplaceMerchantSettlementsPageState();
@@ -22,14 +25,35 @@ class _MarketplaceMerchantSettlementsPageState
     extends State<MarketplaceMerchantSettlementsPage> {
   late Future<List<Map<String,dynamic>>> future;
   bool busy=false;
+  /// Cuenta de Express donde se paga el corte; la escribe el administrador en su panel.
+  Map<String,dynamic>? account;
+  /// Bolivia: Express le paga al local. Si es null, el local le paga a Express (Chile).
+  Map<String,dynamic>? payouts;
   @override
   void initState(){super.initState();_refresh();}
   void _refresh(){
-    if(widget.debugCuts!=null){future=Future.value(widget.debugCuts!);return;}
+    if(widget.debugCuts!=null){account=widget.debugAccount;payouts=widget.debugPayouts;
+      future=Future.value(widget.debugCuts!);return;}
     future=()async{
+      final mode=await supabase.rpc('marketplace_merchant_settlement_v1',
+        params:{'p_merchant_id':widget.merchantId,
+          'p_channel':ExpressRuntimeChannel.name});
+      if(mode is Map&&mode['mode']=='express_pays'){
+        payouts=Map<String,dynamic>.from(mode);
+        return <Map<String,dynamic>>[];
+      }
+      payouts=null;
       final data=await supabase.rpc('marketplace_merchant_weekly_cuts',
         params:{'p_merchant_id':widget.merchantId,
           'p_channel':ExpressRuntimeChannel.name});
+      try{
+        final raw=await supabase.rpc('marketplace_merchant_express_account_v1',
+          params:{'p_merchant_id':widget.merchantId,
+            'p_channel':ExpressRuntimeChannel.name});
+        account=raw is Map?Map<String,dynamic>.from(raw):null;
+      }catch(_){
+        account=null; // Sin la cuenta el corte se ve igual.
+      }
       return data is List?data.whereType<Map>().map((x)=>Map<String,dynamic>.from(x)).toList()
         :<Map<String,dynamic>>[];
     }();
@@ -39,6 +63,38 @@ class _MarketplaceMerchantSettlementsPageState
     'paid'=>'Pagado','under_review'=>'En revisión',
     'rejected'=>'Rechazado',_=>'Pendiente'
   };
+  void _copy(String label,String value){
+    Clipboard.setData(ClipboardData(text:value));
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content:Text('$label copiado.')));
+  }
+  /// Datos para transferir. Se copian uno a uno, como los pide la app del banco.
+  Widget _accountData(){
+    final a=account;
+    if(a==null)return const Text(
+      'Express todavía no publicó su cuenta para tu ciudad. '
+      'Escríbenos por Soporte antes de transferir.',
+      style:TextStyle(fontSize:13,color:ExpressColors.textMuted));
+    final rows=[
+      ('Banco',a['bank_name']),('Tipo de cuenta',a['account_type']),
+      ('Número de cuenta',a['account_number']),('Titular',a['holder_name']),
+      ('RUT / CI / NIT',a['holder_tax_id']),('Correo',a['email']),
+    ].where((x)=>(x.$2?.toString().trim()??'').isNotEmpty);
+    return Column(children:[
+      for(final (label,raw) in rows)Row(children:[
+        Expanded(child:Padding(padding:const EdgeInsets.symmetric(vertical:5),
+          child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+            Text(label,style:const TextStyle(fontSize:12,
+              color:ExpressColors.textMuted)),
+            Text(raw.toString(),style:const TextStyle(fontSize:14.5,
+              fontWeight:FontWeight.w800,color:ExpressColors.text)),
+          ]))),
+        IconButton(tooltip:'Copiar $label',
+          onPressed:()=>_copy(label,raw.toString()),
+          icon:const Icon(Icons.copy_rounded,size:18)),
+      ]),
+    ]);
+  }
   Future<void> _report(Map<String,dynamic> cut)async {
     if(busy)return;
     final reference=TextEditingController();
@@ -46,7 +102,7 @@ class _MarketplaceMerchantSettlementsPageState
     String? receiptPath;
     final confirmed=await showDialog<bool>(context:context,
       builder:(context)=>StatefulBuilder(builder:(context,setLocal)=>AlertDialog(
-        title:const Text('Informar pago a Express'),
+        title:const Text('Pagar a Express'),
         content:ConstrainedBox(constraints:const BoxConstraints(maxWidth:460),
           child:SingleChildScrollView(child:Column(
             mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,
@@ -57,8 +113,16 @@ class _MarketplaceMerchantSettlementsPageState
               Text(_money(cut['amount'],cut['currency_code']),
                 style:Theme.of(context).textTheme.headlineSmall),
               const SizedBox(height:12),
+              const Text('1. Transfiere a esta cuenta',
+                style:TextStyle(fontWeight:FontWeight.w900)),
+              const SizedBox(height:4),
+              _accountData(),
+              const SizedBox(height:14),
+              const Text('2. Sube tu comprobante',
+                style:TextStyle(fontWeight:FontWeight.w900)),
+              const SizedBox(height:10),
               DropdownButtonFormField<String>(
-                initialValue:method,
+                initialValue:method,isExpanded:true,
                 decoration:const InputDecoration(labelText:'Método del pago'),
                 items:const [
                   DropdownMenuItem(value:'transfer',child:Text('Transferencia')),
@@ -67,6 +131,7 @@ class _MarketplaceMerchantSettlementsPageState
                 onChanged:(v)=>setLocal(()=>method=v??'transfer')),
               const SizedBox(height:12),
               TextField(controller:reference,
+                onChanged:(_)=>setLocal((){}),
                 decoration:const InputDecoration(
                   labelText:'Número de operación o referencia')),
               const SizedBox(height:10),
@@ -93,17 +158,15 @@ class _MarketplaceMerchantSettlementsPageState
         actions:[
           TextButton(onPressed:()=>Navigator.pop(context,false),
             child:const Text('Cancelar')),
-          FilledButton(onPressed:()=>Navigator.pop(context,true),
+          // Sin referencia o sin comprobante no se puede enviar.
+          FilledButton(onPressed:receiptPath==null||
+              reference.text.trim().length<4?null
+              :()=>Navigator.pop(context,true),
             child:const Text('Enviar aviso')),
         ],
       )));
     final ref=reference.text.trim();reference.dispose();
     if(confirmed!=true||!mounted)return;
-    if(ref.length<4){
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content:Text('Indica una referencia de al menos 4 caracteres.')));
-      return;
-    }
     setState(()=>busy=true);
     try{
       await supabase.rpc('marketplace_report_weekly_cut',params:{
@@ -147,7 +210,10 @@ class _MarketplaceMerchantSettlementsPageState
           final cuts=snapshot.data??<Map<String,dynamic>>[];
           return RPage(maxWidth:1000,onRefresh:()async{setState(_refresh);},children:[
             RSectionTitle(widget.merchantName,sub:'Balance y cortes semanales'),
-            if(cuts.isEmpty)const REmpty(
+            if(payouts!=null)MarketplaceMerchantPayouts(
+              merchantId:widget.merchantId,data:payouts!,
+              onChanged:(){if(mounted)setState(_refresh);})
+            else if(cuts.isEmpty)const REmpty(
               icon:Icons.account_balance_wallet_outlined,
               title:'Todavía no hay cortes semanales cerrados',
               sub:'Se generan después de finalizar las entregas y la semana correspondiente.')
@@ -194,6 +260,15 @@ class _MarketplaceMerchantSettlementsPageState
           icon:Icons.hourglass_top,color:RUi.blue,
           hint:'${review.length} ${review.length==1?'corte':'cortes'}'),
       ]),
+      if(!upToDate)...[
+        const SizedBox(height:16),
+        RCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          const Text('Paga a esta cuenta de Express',style:TextStyle(
+            fontSize:15,fontWeight:FontWeight.w900,color:ExpressColors.text)),
+          const SizedBox(height:6),
+          _accountData(),
+        ])),
+      ],
       const SizedBox(height:22),
       const RSectionTitle('Cortes semanales',
         sub:'Solo ves el importe de Servicio Express a liquidar. '
@@ -225,7 +300,7 @@ class _MarketplaceMerchantSettlementsPageState
     final button=canReport?FilledButton.icon(
       onPressed:busy?null:()=>_report(cut),
       icon:const Icon(Icons.send_outlined,size:18),
-      label:const Text('Informar pago a Express')):null;
+      label:const Text('Pagar y subir comprobante')):null;
     return RCard(child:LayoutBuilder(builder:(context,c){
       final wide=c.maxWidth>560;
       return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
