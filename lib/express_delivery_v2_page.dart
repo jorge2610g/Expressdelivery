@@ -39,6 +39,7 @@ import 'marketplace_chat_attachments.dart';
 import 'delivery_customer_coupons_page.dart';
 import 'delivery_route_mini_map.dart';
 import 'passenger_ads.dart';
+import 'passenger_in_progress.dart';
 import 'content_sized_collections.dart';
 import 'design/passenger_palette.dart';
 import 'market_mp_payment_page.dart';
@@ -251,8 +252,13 @@ class ExpressDeliveryV2Page extends StatefulWidget {
   final List<String> switchCategories;
   final ValueChanged<String>? onSwitchCategory;
 
+  /// Esta portada hace de inicio (ciudad sin Viajes ni Envíos): muestra aquí
+  /// los pedidos en curso.
+  final bool showInProgress;
+
   const ExpressDeliveryV2Page({
     super.key,
+    this.showInProgress = false,
     this.switchCategories = const [],
     this.onSwitchCategory,
     this.bell,
@@ -301,8 +307,35 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
 
   StreamSubscription<String>? _servicesLive;
 
+  /// Solo pedidos: los viajes y envíos se abren desde el inicio con mapa.
+  late final PassengerInProgressController _inProgress =
+      PassengerInProgressController(
+        load: () async => (await widget.service.activeServices())
+            .where((row) => row['kind'] == 'order')
+            .toList(),
+      );
+
+  Widget? get _inProgressSection => !widget.showInProgress
+      ? null
+      : PassengerInProgressSection(
+          controller: _inProgress,
+          onOpen: (item) => unawaited(
+            Navigator.push<void>(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => marketOrderTrackingPage(
+                  service: widget.service,
+                  orderId: item.id,
+                  categoryKey: item.service,
+                ),
+              ),
+            ),
+          ),
+        );
+
   @override
   void dispose() {
+    if (widget.showInProgress) _inProgress.dispose();
     widget.sharedCart?.removeListener(_onSharedCart);
     unawaited(_servicesLive?.cancel());
     ZoneServicesLive.stop();
@@ -681,7 +714,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
         if (!loading && home['enabled'] == false) {
           return Scaffold(
             appBar: AppBar(title: Text('Express Delivery')),
-            body: _DeliveryEmpty(
+            body: _belowInProgress(_DeliveryEmpty(
               icon: Icons.location_off_rounded,
               title:
                   '${switch (widget.initialCategoryKey) {
@@ -693,7 +726,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
               text: 'Elige otra dirección de entrega para ver sus locales.',
               actionLabel: 'Cambiar dirección',
               onAction: () => _pickAddressAndZone(home),
-            ),
+            )),
           );
         }
 
@@ -954,6 +987,13 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
     );
   }
 
+  /// Sin portada que desplazar, lo que está en curso va encima.
+  Widget _belowInProgress(Widget child) {
+    final section = _inProgressSection;
+    if (section == null) return child;
+    return Column(children: [section, Expanded(child: child)]);
+  }
+
   Widget _aboveBar(Widget child) =>
       widget.embeddedInServiceBar ? PassengerAboveBar(child: child) : child;
 
@@ -1077,6 +1117,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
         category: category,
         zoneId: zone,
         embedded: true,
+        header: _inProgressSection,
         onMerchant: (merchant) => _openMerchant(merchant, home),
         onProduct: (product) => _openProduct(product, home),
         onAdd: _addCartItem,

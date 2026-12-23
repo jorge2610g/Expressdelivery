@@ -66,11 +66,22 @@ Map<String, dynamic> _food(
   'tags': <String>[],
 };
 
+Map<String, dynamic> _order(String id, String shop, String service) => {
+  'kind': 'order',
+  'id': id,
+  'service': service,
+  'status': 'confirmed',
+  'payment_status': 'paid',
+  'label': shop,
+};
+
 class FakeMarket implements ExpressService {
   FakeMarket({this.full = true, this.insideZone = true});
   final bool full;
   bool insideZone;
   bool available = true;
+  List<Map<String, dynamic>> active = [];
+  int activeCalls = 0;
   final List<String?> askedZones = [];
   final List<String?> asked = [];
 
@@ -115,6 +126,12 @@ class FakeMarket implements ExpressService {
             ]
           : [],
     };
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> activeServices() async {
+    activeCalls++;
+    return active;
   }
 
   @override
@@ -180,6 +197,7 @@ void main() {
     bool located = true,
     SharedMarketCart? shared,
     double latitude = -20.2,
+    bool showInProgress = false,
   }) async {
     tester.view.devicePixelRatio = 1;
     tester.view.physicalSize = Size(width, 4000);
@@ -200,6 +218,7 @@ void main() {
           initialCategoryKey: category,
           embeddedInServiceBar: true,
           sharedCart: cart,
+          showInProgress: showInProgress,
         ),
       ),
     );
@@ -233,6 +252,55 @@ void main() {
     ]) {
       expect(find.text(text), findsOneWidget, reason: text);
     }
+    await close(tester);
+  });
+
+  testWidgets('sin Viajes ni Envíos la portada muestra los pedidos en curso', (
+    tester,
+  ) async {
+    final service = FakeMarket()
+      ..active = [
+        _order('o1', 'Pizza Tattu', 'restaurants'),
+        _order('o2', 'Súper Central', 'markets'),
+        {'kind': 'ride', 'id': 'r1', 'service': 'ride', 'status': 'searching'},
+      ];
+    await open(tester, service, showInProgress: true);
+    expect(tester.takeException(), isNull);
+    expect(find.text('2 pedidos en curso'), findsOneWidget);
+    expect(find.text('Esperando al local'), findsWidgets);
+    expect(
+      tester.getTopLeft(find.text('2 pedidos en curso')).dy,
+      lessThan(tester.getTopLeft(find.text('Buscar en Restaurante')).dy),
+    );
+    // Terminado: sale solo en la siguiente vuelta.
+    service.active = [];
+    await tester.pump(const Duration(seconds: 11));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('passenger-in-progress')), findsNothing);
+    await close(tester);
+  });
+
+  testWidgets('sin locales en la zona el pedido en curso sigue a la vista', (
+    tester,
+  ) async {
+    final service = FakeMarket()
+      ..available = false
+      ..active = [_order('o1', 'Pizza Tattu', 'restaurants')];
+    await open(tester, service, showInProgress: true);
+    expect(tester.takeException(), isNull);
+    expect(find.text('1 pedido en curso'), findsOneWidget);
+    expect(find.text('Cambiar dirección'), findsOneWidget);
+    await close(tester);
+  });
+
+  testWidgets('con inicio propio la portada no repite «En curso»', (
+    tester,
+  ) async {
+    final service = FakeMarket()
+      ..active = [_order('o1', 'Pizza Tattu', 'restaurants')];
+    await open(tester, service);
+    expect(find.byKey(const ValueKey('passenger-in-progress')), findsNothing);
+    expect(service.activeCalls, 0);
     await close(tester);
   });
 

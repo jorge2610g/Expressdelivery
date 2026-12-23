@@ -30,7 +30,7 @@ def sheet(VEH, TILE_D):
 
 BACK = lambda backbtn: IF('ecCanOut', backbtn('ecOut', 'Ir al inicio; tu servicio sigue'))
 
-STEPS = [('ec_uno', '1c. Inicio con un viaje en curso'), ('ec_mix', '1d. Inicio con viaje, envío y pedido en curso'), ('ec_varios', '1e. Inicio con 5 viajes y 2 pedidos en curso'), ('ec_todos', '1f. Todo lo que está en curso')]
+STEPS = [('ec_uno', '1c. Inicio con un viaje en curso'), ('ec_mix', '1d. Inicio con viaje, envío y pedido en curso'), ('ec_varios', '1e. Inicio con 5 viajes y 2 pedidos en curso'), ('ec_todos', '1f. Todo lo que está en curso'), ('ec_mk', '1n. Solo Restaurante y Súper, con un pedido en curso')]
 
 JS = r"""
     // ---- Inicio: «En curso» ----
@@ -42,28 +42,33 @@ JS = r"""
     const ecT = (k, to) => ({ k, ty: 'moto', g: 0, sub: 'Mototaxi · A ' + to, open: () => ({ ...jumps[k], dest: to }) });
     const ecE = (k, to) => ({ k: 'e_' + k, ty: 'delivery', g: 1, sub: 'Envío · A ' + to, open: () => ({ ...jumps['e_' + k], dest: to }) });
     const ecP = (k, shop, ord) => { const sup = OSH[shop][0] === 'markets' || shop.startsWith('Súper'); return { k, ty: sup ? 'markets' : 'restaurants', g: 2, sub: shop, open: () => ({ ...jumps[k], ord: ord || { ...jumps[k].ord, shop, ...(sup ? { lines: [{ q: 2, name: 'Yogur natural', total: money(3200) }, { q: 1, name: 'Queso laminado', total: money(3900) }], total: money(9100) } : {}) } }) }; };
-    const ecSet = { uno: [ecT('assigned', 'Mall Zofri')], mix: [ecT('assigned', 'Mall Zofri'), ecE('ontrip', 'Tarapacá 1320'), ecP('o_prep', 'Sabores del Puerto')],
+    const ecSet = { mk: [ecP('o_wait', 'Sabores del Puerto')], uno: [ecT('assigned', 'Mall Zofri')], mix: [ecT('assigned', 'Mall Zofri'), ecE('ontrip', 'Tarapacá 1320'), ecP('o_prep', 'Sabores del Puerto')],
       varios: [ecT('arrived', 'Mall Zofri'), ecT('ontrip', 'Playa Cavancha'), ecT('assigned', 'Hospital Regional'), ecT('offers', 'Plaza Prat'), ecT('searching', 'Terminal Agropecuario'), ecP('o_way', 'Sabores del Puerto'), ecP('o_prep', 'Súper Central')] };
     // sin ejemplo elegido: lo que la persona dejó en marcha en esta misma maqueta
     const ecOrd = st.ord && !['delivered', 'cancelled'].includes(st.ord.s) && st.ord.shop ? [ecP({ pending: 'o_wait', preparing: 'o_prep', searching_driver: 'o_find', driver_assigned: 'o_drv', delivering: 'o_way' }[st.ord.s] || 'o_trans', st.ord.shop, st.ord)] : [];
     const ecLive = st.ecLive ? [(st.ecLive.e ? ecE : ecT)(st.ecLive.k, st.ecLive.to)] : [];
-    const ecL = (st.ecN ? ecSet[st.ecN] : [...ecLive, ...ecOrd]).slice().sort((a, b) => EC[a.k][3] - EC[b.k][3] || (parseInt(EC[a.k][1]) || 99) - (parseInt(EC[b.k][1]) || 99));
+    // ciudad sin Viajes ni Envíos: la portada hace de inicio y muestra solo los pedidos
+    const ecOn = st.screen === 'home' || (st.screen === 'market' && duo);
+    const ecL = (st.ecN ? ecSet[st.ecN] : [...ecLive, ...ecOrd]).filter((c) => !duo || c.g === 2).sort((a, b) => EC[a.k][3] - EC[b.k][3] || (parseInt(EC[a.k][1]) || 99) - (parseInt(EC[b.k][1]) || 99));
     const ecW = [['viaje', 'viajes'], ['envío', 'envíos'], ['pedido', 'pedidos']], ecC = [0, 1, 2].map((g) => ecL.filter((c) => c.g === g).length);
     const ecTx = ecC.map((n, g) => n ? n + ' ' + ecW[g][n > 1 ? 1 : 0] : '').filter(Boolean);
     const ecV = ecL.map((c) => { const e = EC[c.k], tone = e[4], col = tone === 'ok' ? '#15803D' : '#0B57D0';
-      return { ...hIco(c.ty), g: c.g, title: e[0], sub: c.sub, end: e[1], aria: e[0] + '. ' + c.sub + (e[1] ? '. ' + e[1] : ''), go: () => set({ ...c.open(), ecAll: false, ecLive: null }),
+      return { ...hIco(c.ty), g: c.g, title: e[0], sub: c.sub, end: e[1], aria: e[0] + '. ' + c.sub + (e[1] ? '. ' + e[1] : ''), go: () => set({ ...c.open(), ecAll: false, ecLive: null, ...(duo ? { homeSet: 5 } : {}) }),
         tSt: 'font-size: 15px; font-weight: 900; color: #111827; line-height: 1.2; ' + (ecL.length === 1 ? '' : 'white-space: nowrap; overflow: hidden; text-overflow: ellipsis;'),
         endSt: 'flex: none; white-space: nowrap; font-size: 13px; font-weight: 900; ' + (tone ? 'padding: 5px 7px; font-size: 12px; border-radius: 9px; color: #FFFFFF; background: ' + col : 'color: ' + col),
         box: 'scroll-snap-align: start; flex: none; box-sizing: border-box; width: ' + (ecL.length === 1 ? '100%' : '302px') + '; padding: 12px; border-radius: 18px; background: #FFFFFF; border: 1.5px solid ' + (tone ? col : '#E5E7EB') + '; color: #111827; text-align: left; display: flex; flex-direction: column; gap: 11px',
         row: 'display: flex; align-items: center; gap: 11px; width: 100%; min-height: 66px; padding: 8px 0; border: none; border-bottom: 1px solid #F0F1F3; background: transparent; color: #111827; text-align: left',
         steps: [1, 2, 3, 4].map((n) => ({ st: 'flex: 1; height: 4px; border-radius: 2px; background: ' + (n <= e[2] ? col : '#E5E7EB') })) }; });
     const ecTrip = ['searching', 'offers', 'assigned', 'arrived', 'ontrip'].includes(st.screen);
-    Object.assign(v, { ecHas: st.screen === 'home' && ecL.length > 0, ecMany: ecL.length > 1, ecCards: ecV, ecTitle: (ecTx.length > 1 ? ecTx.slice(0, -1).join(', ') + ' y ' : '') + (ecTx[ecTx.length - 1] || '') + ' en curso',
+    Object.assign(v, { ecHas: ecOn && ecL.length > 0, ecMany: ecL.length > 1, ecCards: ecV, ecTitle: (ecTx.length > 1 ? ecTx.slice(0, -1).join(', ') + ' y ' : '') + (ecTx[ecTx.length - 1] || '') + ' en curso',
       ecGroups: [0, 1, 2].filter((g) => ecC[g]).map((g) => ({ name: ['Viajes', 'Envíos', 'Pedidos'][g] + ' · ' + ecC[g], rows: ecV.filter((c) => c.g === g) })),
-      ecAll: st.screen === 'home' && !!st.ecAll && ecL.length > 0, ecOpen: () => set({ ecAll: true }), ecClose: () => set({ ecAll: false }),
+      ecAll: ecOn && !!st.ecAll && ecL.length > 0, ecOpen: () => set({ ecAll: true }), ecClose: () => set({ ecAll: false }),
       ecCanOut: ecTrip && st.screen !== 'offers' && !st.qrOpen && !st.plan && !st.sched, ecOut: () => set({ screen: 'home', plan: false, sched: false, tripOpen: false, ...(st.ecN ? {} : { ecLive: { k: st.screen, e: delivery, to: st.dest || 'Mall Zofri' } }) }) });
     const ecZ = { ecN: '', ecAll: false, ecLive: null, ord: null };
     for (const k of ['home', 'homeone', 'open', 'schedule']) if (jumps[k]) jumps[k] = { ...jumps[k], ...ecZ };
     for (const [k, n] of [['ec_uno', 'uno'], ['ec_mix', 'mix'], ['ec_varios', 'varios'], ['ec_todos', 'varios']]) jumps[k] = { ...jumps.home, ecN: n, ecAll: k === 'ec_todos' };
+    jumps.marketduo = { ...jumps.marketduo, ...ecZ };
+    jumps.ec_mk = { ...jumps.marketduo, ecN: 'mk' };
+    if (current === 'marketduo' && st.ecN === 'mk') current = 'ec_mk';
     if (current === 'home' && st.ecN) current = st.ecAll ? 'ec_todos' : 'ec_' + st.ecN;
 """
