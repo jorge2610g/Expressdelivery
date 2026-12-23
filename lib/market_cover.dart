@@ -259,7 +259,7 @@ class _DeliveryCategoryPageV2State extends State<_DeliveryCategoryPageV2> {
     return ListView(
       padding: EdgeInsets.only(
         top: 12,
-        bottom: widget.embedded ? passengerBarClearance + 70 : 28,
+        bottom: widget.embedded ? passengerBarInset(context) + 70 : 28,
       ),
       children: [
         _pad(

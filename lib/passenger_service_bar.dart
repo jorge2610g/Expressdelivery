@@ -172,7 +172,7 @@ class PassengerAboveBar extends StatelessWidget {
     return AnimatedPadding(
       padding: EdgeInsets.only(
         bottom: visible
-            ? passengerBarClearance - 4
+            ? passengerBarInset(context) - 4
             : 16 + MediaQuery.viewPaddingOf(context).bottom,
       ),
       duration: MediaQuery.disableAnimationsOf(context)
