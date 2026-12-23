@@ -86,6 +86,14 @@ class ExpressSkeleton extends StatelessWidget {
         size = Size(width, height),
         padding = null;
 
+  /// Brillo y aviso «Cargando» para un esqueleto con forma propia, hecho de
+  /// [SkeletonBone].
+  static Widget shimmer({required Widget child}) => Semantics(
+        label: 'Cargando',
+        liveRegion: true,
+        child: ExcludeSemantics(child: _SkeletonShimmer(child: child)),
+      );
+
   static Color base(BuildContext context) => PassengerPalette.isDark(context)
       ? const Color(0xFF2A2A2A)
       : PassengerPalette.line;
@@ -104,20 +112,14 @@ class ExpressSkeleton extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: _shapes(context),
     );
-    return Semantics(
-      label: 'Cargando',
-      liveRegion: true,
-      child: ExcludeSemantics(
-        child: _SkeletonShimmer(
-          child: inline
-              ? body
-              : SingleChildScrollView(
-                  physics: const NeverScrollableScrollPhysics(),
-                  padding: padding ?? const EdgeInsets.all(16),
-                  child: body,
-                ),
-        ),
-      ),
+    return shimmer(
+      child: inline
+          ? body
+          : SingleChildScrollView(
+              physics: const NeverScrollableScrollPhysics(),
+              padding: padding ?? const EdgeInsets.all(16),
+              child: body,
+            ),
     );
   }
 

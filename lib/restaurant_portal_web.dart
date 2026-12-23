@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import 'design/express_skeleton.dart';
 import 'core/runtime_channel.dart';
 import 'core/runtime_access.dart';
 import 'design/express_tokens.dart';
@@ -437,7 +436,7 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
     future: accessFuture,
     builder: (context, snapshot) {
       if (snapshot.connectionState != ConnectionState.done) {
-        return const Scaffold(body: ExpressSkeleton(ExpressSkeletonKind.list));
+        return const RestaurantPanelSkeleton();
       }
       if (snapshot.hasError || snapshot.data == null) {
         return Scaffold(
@@ -497,7 +496,7 @@ class _RestaurantDashboardGateState extends State<_RestaurantDashboardGate> {
       }
       // Rechazada: la sesión ya se cerró y la pantalla de acceso muestra el motivo.
       if (!kMerchantSelfSignupEnabled) {
-        return const Scaffold(body: ExpressSkeleton(ExpressSkeletonKind.list));
+        return const RestaurantPanelSkeleton();
       }
       final application =
           (data['application'] as Map<String, dynamic>?) ?? const {};
