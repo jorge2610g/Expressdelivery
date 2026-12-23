@@ -1021,6 +1021,7 @@ class _CustomerShellState extends State<_CustomerShell> {
   @override
   void dispose() {
     _barScroll.dispose();
+    _gpsOnResume.dispose();
     _marketCart.dispose();
     super.dispose();
   }
@@ -1029,10 +1030,14 @@ class _CustomerShellState extends State<_CustomerShell> {
   final Set<String> _barAdShown = <String>{};
   // Carrito de restaurante/súper: sobrevive a cambiar de servicio o categoría.
   final SharedMarketCart _marketCart = SharedMarketCart();
+  late final AppLifecycleListener _gpsOnResume =
+      AppLifecycleListener(onResume: () => unawaited(_followGpsCity()));
+  bool _checkingGpsCity = false;
 
   @override
   void initState() {
     super.initState();
+    _gpsOnResume;
     passengerLandingLatitude = widget.initialPassengerLatitude;
     passengerLandingLongitude = widget.initialPassengerLongitude;
     passengerLandingLabel = widget.initialPassengerLanding?['location_label']
@@ -1388,6 +1393,56 @@ class _CustomerShellState extends State<_CustomerShell> {
           ),
         ) ??
         false;
+  }
+
+  /// Al volver a la app en otra ciudad se cargan los servicios y locales de esa
+  /// ciudad. No interrumpe un viaje, un pedido a medias ni un lugar elegido a mano.
+  Future<void> _followGpsCity() async {
+    final lat = passengerLandingLatitude, lng = passengerLandingLongitude;
+    if (_checkingGpsCity ||
+        lat == null ||
+        lng == null ||
+        passengerLandingIsManual ||
+        passengerServiceBusy ||
+        passengerFlowActive) {
+      return;
+    }
+    _checkingGpsCity = true;
+    final epoch = passengerLandingSelectionEpoch;
+    try {
+      final position = await const ExpressLocationService()
+          .passivePosition(cacheMaxAge: const Duration(minutes: 1));
+      if (position == null) return;
+      final km = const Distance().as(
+        LengthUnit.Kilometer,
+        LatLng(lat, lng),
+        LatLng(position.latitude, position.longitude),
+      );
+      if (km < 5) return;
+      final place = await widget.service.zoneContext(
+        latitude: position.latitude,
+        longitude: position.longitude,
+        persistZone: false,
+      );
+      final zone = place['zone'];
+      if (place['inside_coverage'] != true ||
+          zone is! Map ||
+          zone['id']?.toString() == passengerLandingZone?['id']?.toString()) {
+        return;
+      }
+      if (!mounted ||
+          epoch != passengerLandingSelectionEpoch ||
+          passengerServiceBusy ||
+          passengerFlowActive ||
+          ModalRoute.of(context)?.isCurrent != true) {
+        return;
+      }
+      _reloadPassengerLanding();
+    } catch (_) {
+      // Sin señal: se queda la ciudad que ya se veía.
+    } finally {
+      _checkingGpsCity = false;
+    }
   }
 
   void _reloadPassengerLanding() {
