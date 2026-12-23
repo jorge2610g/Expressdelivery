@@ -382,7 +382,7 @@ class _RouteCardState extends State<_RouteCard>
     final current =
         parcel ? _currentParcel(p.parcelKind ?? 'moto') : p.selectedService;
     final name = passengerServiceName(current);
-    final tiles = parcel ? expressParcelVehicleCards : _rideTiles(p);
+    final tiles = parcel ? p.parcelCards : _rideTiles(p);
     final arrival = p.routeDurationMinutes == null
         ? null
         : DateTime.now().add(Duration(minutes: p.routeDurationMinutes!));

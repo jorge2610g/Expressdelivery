@@ -22,6 +22,8 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 | 14 | 2026-12-22 | Esqueletos de carga en vez del círculo que gira | ✅ (4.29) | ✅ | No aplica |
 | 15 | 2026-12-22 | Restaurante y Súper: la dirección de entrega bajo el título | ✅ (16) | ✅ | No aplica |
 | 16 | 2026-12-22 | Portadas nuevas de Restaurante y Súper | ✅ (16 y 16a) | ✅ | ✅ `20261223030000` y panel |
+| 17 | 2026-12-22 | Restaurante y Súper «Muy pronto» en el inicio; Envíos solo con los vehículos activos | ✅ (1k) | ✅ | ✅ `20261224010000` |
+| 18 | 2026-12-23 | Selector Restaurante / Súper donde no hay Viajes ni Envíos | ✅ (1m) | ✅ | No aplica |
 
 ## 1. Llegada y demanda sobre el mapa
 

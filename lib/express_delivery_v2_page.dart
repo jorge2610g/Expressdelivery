@@ -19,6 +19,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 import 'package:url_launcher/url_launcher.dart';
 
 import 'business_hours.dart';
+import 'market_category_switch.dart';
 import 'market_merchant_open.dart';
 import 'market_store_logic.dart';
 import 'core/runtime_channel.dart';
@@ -235,8 +236,15 @@ class ExpressDeliveryV2Page extends StatefulWidget {
   /// Null = la campana de siempre de esta pantalla.
   final Widget? bell;
 
+  /// Ciudad sin Viajes ni Envíos y con Restaurante y Súper: no hay inicio donde
+  /// elegir, así que la portada trae el selector. Vacío = no se muestra.
+  final List<String> switchCategories;
+  final ValueChanged<String>? onSwitchCategory;
+
   const ExpressDeliveryV2Page({
     super.key,
+    this.switchCategories = const [],
+    this.onSwitchCategory,
     this.bell,
     this.initialTab = 0,
     this.sharedCart,
@@ -893,6 +901,16 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
         60,
         20 + MediaQuery.textScalerOf(context).scale(40),
       ),
+      bottom: widget.switchCategories.length < 2
+          ? null
+          : PreferredSize(
+              preferredSize: const Size.fromHeight(60),
+              child: MarketCategorySwitch(
+                categories: widget.switchCategories,
+                selected: widget.initialCategoryKey ?? '',
+                onSelect: (key) => widget.onSwitchCategory?.call(key),
+              ),
+            ),
       // Tocar el título cambia la dirección o la zona de entrega.
       title: _CoverTitle(
         title: isMarket ? 'Súper' : 'Restaurante',

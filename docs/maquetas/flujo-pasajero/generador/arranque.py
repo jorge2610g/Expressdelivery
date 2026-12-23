@@ -20,6 +20,11 @@ def pic(k):
 def tile(key, label):
     return BT('go_' + key, 'min-width:0;border:none;background:transparent;padding:0;display:flex;flex-direction:column;align-items:center;gap:5px;color:#111827',
       f'<span style="position:relative;width:100%;height:84px;display:block"><span style="position:absolute;left:0;right:0;bottom:0;height:62px;border-radius:26px;background:#F1F3F6"></span>{''.join(map(pic, ('rmoto', 'rcar', 'rperson') if key == 'ride' else (key,)))}</span><span style="font-size:15px;font-weight:700">{label}</span>')
+def soon(key, label):
+    """«Muy pronto» (lo pone el panel): se ve, no se abre."""
+    return (f'<div role="img" aria-label="{label}, muy pronto" style="min-width:0;display:flex;flex-direction:column;align-items:center;gap:5px;color:#4B5563">'
+      f'<span style="position:relative;width:100%;height:84px;display:block"><span style="position:absolute;inset:0;opacity:0.45"><span style="position:absolute;left:0;right:0;bottom:0;height:62px;border-radius:26px;background:#F1F3F6"></span>{pic(key)}</span>'
+      f'<span style="position:absolute;right:4px;top:4px;padding:4px 9px;border-radius:12px;background:#0B57D0;color:#FFFFFF;font-size:11px;font-weight:800">Muy pronto</span></span><span style="font-size:15px;font-weight:700">{label}</span></div>')
 XSIM = '<span style="display:flex;gap:6px">' + BT('lnXmas', SIM + 'min-height:30px;padding:0 9px;font-size:11px;', '{{lnXmasLabel}}') + BT('lnVeh', SIM + 'min-height:30px;padding:0 9px;font-size:11px;', '{{lnVehLabel}}') + '</span>'
 
 # ---- Fondo de «Tu próximo viaje es gratis» (lo elige el panel) ----
