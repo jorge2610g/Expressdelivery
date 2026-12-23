@@ -94,6 +94,9 @@ p,h1,h2,h3{margin:0}
 .capa.hoja{align-items:end;padding:0}.capa.izq{place-items:stretch start;padding:0}
 .dg{background:#fff;border-radius:18px;max-height:100%;overflow:auto;width:100%;padding:22px}
 .hoja .dg{border-radius:20px 20px 0 0;max-height:92%}.dg h3{font-size:20px;font-weight:800;margin-bottom:12px}.dg .acc{display:flex;justify-content:flex-end;gap:8px;margin-top:18px;flex-wrap:wrap}
+.alarma{animation:late 1s infinite}@keyframes late{0%,100%{background:rgba(180,83,9,.72)}50%{background:rgba(185,28,28,.86)}}
+.campa{animation:camp .5s infinite alternate}@keyframes camp{from{transform:rotate(-14deg)}to{transform:rotate(14deg)}}
+@media(prefers-reduced-motion:reduce){.alarma,.campa{animation:none}.alarma{background:rgba(153,27,27,.8)}}
 .snk{position:absolute;left:16px;right:16px;bottom:16px;margin:auto;max-width:560px;background:#1f2937;color:#fff;border-radius:10px;padding:13px 16px;z-index:30;display:flex;gap:12px;align-items:center;font-size:14px}.snk span{flex:1}.snk button{color:#9dbcff;font-weight:800;min-height:32px}
 .gris{background:linear-gradient(90deg,#e6eaf2,#f1f4f9,#e6eaf2);background-size:200% 100%;animation:bri 1.4s linear infinite;border-radius:12px}@keyframes bri{to{background-position:-200% 0}}
 @media(prefers-reduced-motion:reduce){.gris{animation:none}}
