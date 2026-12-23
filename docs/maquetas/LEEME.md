@@ -1,6 +1,6 @@
 # Maquetas
 
-Aquí están todas las maquetas de Express. Son diseño: no forman parte de la app ni se publican en la web.
+Las maquetas de Express son dos: la del pasajero y la del conductor. Son diseño: no forman parte de la app ni se publican en la web.
 
 ## Cuál usar
 
@@ -9,7 +9,6 @@ Aquí están todas las maquetas de Express. Son diseño: no forman parte de la a
 | [`flujo-pasajero/`](flujo-pasajero/LEEME.md) | Toda la app del pasajero: viajes, envíos, restaurante, súper, billetera, perfil y registro. La acompaña `ESPECIFICACION.md` | **Sí, es la referencia** |
 | [`flujo-conductor/`](flujo-conductor/LEEME.md) | Toda la app del conductor. Las reglas de cada pantalla están en su `LEEME.md` | **Sí, es la referencia** |
 | `icono-navidad/` | Ícono navideño: opciones y archivos finales | Sí |
-| [`anteriores/`](anteriores/LEEME.md) | 12 maquetas de los primeros días, ya reemplazadas | No: solo historia |
 | `2026-12-21_pedir_viaje_modelo_E.html` | Primer prototipo de pedir un viaje | No: solo historia |
 
 Si algo no coincide, mandan `flujo-pasajero/` y `flujo-conductor/`.
