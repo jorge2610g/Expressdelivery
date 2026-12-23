@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR #1138) **Mercado Pago sin pagar dice «Falta pagar tu pedido».** En «En curso» y en el seguimiento, en vez de «Esperando al local». Migración `20261224090000`: solo cambia lo que se muestra.
 - (PR #1137) **Pedidos en curso a la vista con solo Restaurante y Súper.** Donde no hay Viajes ni Envíos, la portada muestra arriba «1 pedido en curso» con su estado; al tocarlo abre el seguimiento. Antes solo salía en el inicio con mapa.
 - (PR #1136) **Maqueta del pasajero: «Paga con Mercado Pago».** Se dibujan la espera, la ventana de Mercado Pago, «¡Pago recibido!» y el error al abrir, como en la app. Solo maqueta.
 - (PR #1135) **Se retira el prototipo viejo de «pedir un viaje»** (21 de diciembre), a pedido del propietario. Quedan solo las maquetas del pasajero y del conductor. Solo documentación.

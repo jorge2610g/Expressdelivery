@@ -350,7 +350,7 @@ JS = r'''
     }
     // Seguimiento
     const ORD0 = { shop: 'Sabores del Puerto', addr: 'Bolívar 471, Iquique', lines: [{ q: 1, name: 'Almuerzo del día', total: money(6400) }, { q: 2, name: 'Jugo natural', total: money(3000) }], total: money(10900), pay: 'Efectivo', ps: 'Pendiente', s: 'pending' };
-    const ot = st.ord || ORD0, oS = ot.s, oIn = (...l) => l.includes(oS);
+    const ot = st.ord || ORD0, oS = ot.s, oIn = (...l) => l.includes(oS), oMpDue = oS === 'pending' && ot.pay === 'Mercado Pago' && ot.ps !== 'Pagado';
     const oEnd = oIn('delivered', 'cancelled'), oDv = oIn('driver_assigned', 'delivering'), oPaidNow = ot.pay === 'Efectivo' ? 'Pendiente' : 'Pagado';
     const oTo = (s, ps) => set({ ord: { ...ot, s, ps: ps || ot.ps, rej: false } });
     const oNx = { pending: ['preparing', oPaidNow], awaiting_merchant: ['awaiting_transfer', 'Esperando comprobante'], awaiting_transfer: ['payment_review', 'En revisión'], payment_review: ['preparing', 'Pagado'], preparing: ['searching_driver'], searching_driver: ['driver_assigned'], driver_assigned: ['delivering'], delivering: ['delivered', 'Pagado'] };
@@ -360,9 +360,9 @@ JS = r'''
     Object.assign(v, {
       ot: { ...ot, shopAddr: OSH[ot.shop][1] }, otLive: oOnMap, otEnd: oScr === 'order' && oEnd, otPanel: !st.otFu, otFull: () => set({ otFu: !st.otFu }), otFullIc: st.otFu ? 'fullscreen_exit' : 'fullscreen',
       otBack: () => set({ screen: st.oFrom === 'history' ? 'history' : duo ? 'market' : 'home', oFrom: '', tripOpen: false }), otNext: () => oTo(...oNx[oS]), otNo: () => oTo('cancelled'), otCanNo: oIn('pending', 'awaiting_merchant'),
-      otTitle: { preparing: 'El local está preparando tu pedido', searching_driver: 'Buscando repartidor…', driver_assigned: 'Repartidor camino al local', delivering: 'Pedido en camino', delivered: 'Pedido entregado', cancelled: 'Pedido cancelado' }[oS] || 'Esperando al local',
+      otTitle: oMpDue ? 'Falta pagar tu pedido' : { preparing: 'El local está preparando tu pedido', searching_driver: 'Buscando repartidor…', driver_assigned: 'Repartidor camino al local', delivering: 'Pedido en camino', delivered: 'Pedido entregado', cancelled: 'Pedido cancelado' }[oS] || 'Esperando al local',
       otText: { awaiting_merchant: 'Esperando datos bancarios', awaiting_transfer: 'Sube tu comprobante', payment_review: 'Verificando tu pago', preparing: 'Te avisaremos cuando salga', searching_driver: 'Buscando un repartidor cerca del local', cancelled: 'El pedido fue cancelado', delivered: 'Entrega completada' }[oS] || (oDv ? '' : 'Recibimos tu pedido'),
-      otSub: oDv ? 'Honda CB 125 · ABCD-12' : ot.shop + (ot.pay === 'Transferencia' ? ' · ' + ot.ps : ''), otIcon: oDv ? 'person' : oS === 'delivered' ? 'check' : oS === 'cancelled' ? 'close' : 'storefront', otDrv: oDv,
+      otSub: oMpDue ? ot.shop + ' · Esperando tu pago con Mercado Pago' : oDv ? 'Honda CB 125 · ABCD-12' : ot.shop + (ot.pay === 'Transferencia' ? ' · ' + ot.ps : ''), otIcon: oDv ? 'person' : oS === 'delivered' ? 'check' : oS === 'cancelled' ? 'close' : 'storefront', otDrv: oDv,
       otStages: oSt < 0 ? [] : ['Pedido', 'Preparando', 'Repartidor', 'En camino', 'Entregado'].map((name, n) => { const c = (on) => 'flex: 1; height: 3px; background: ' + on; const on = n <= oSt; return { name, done: n < oSt, now: n === oSt, l: c(n ? (on ? '#0B57D0' : '#E5E7EB') : 'transparent'), r: c(n === 4 ? 'transparent' : n < oSt ? '#0B57D0' : '#E5E7EB'),
         dot: 'width: 20px; height: 20px; border-radius: 10px; flex: none; display: flex; align-items: center; justify-content: center; background: ' + (on ? '#0B57D0' : '#E5E7EB'), txt: 'font-size: 11px; white-space: nowrap; color: ' + (on ? '#111827' : '#4B5563') + '; font-weight: ' + (n === oSt ? '900' : '600') }; }),
       otPath: oS === 'driver_assigned' ? 'M190 262 L150 268 L142 214 L90 220' : oS === 'delivering' ? 'M134 150 L132 136 L236 122 L230 96 L280 90' : 'M90 220 L142 214 L132 136 L236 122 L230 96 L280 90',

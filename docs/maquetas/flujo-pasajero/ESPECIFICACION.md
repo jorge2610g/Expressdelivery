@@ -729,6 +729,7 @@ Seguimiento: Pedido ▶ Preparando ▶ Repartidor ▶ En camino ▶ Entregado �
 | Estado | Título | Texto |
 |---|---|---|
 | Recibido | Esperando al local | Recibimos tu pedido |
+| Recibido, Mercado Pago sin pagar | Falta pagar tu pedido | Esperando tu pago con Mercado Pago |
 | Preparando | El local está preparando tu pedido | Te avisaremos cuando salga |
 | Buscando | Buscando repartidor… | Buscando un repartidor cerca del local |
 | Asignado | Repartidor camino al local | (sin texto) |

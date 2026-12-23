@@ -5831,6 +5831,13 @@ class _DeliveryOrderTrackingPageState
     );
   }
 
+  /// Pedido de Mercado Pago que todavía no se paga (igual que «En curso»).
+  bool _mpUnpaid(String status, Map<String, dynamic> order) =>
+      status == 'pending' &&
+      order['payment_method'] == 'mercado_pago' &&
+      const {'pending', 'rejected', 'expired'}
+          .contains(order['payment_status']);
+
   /// Título por etapa (mismo estilo que taxi y envíos).
   String _stageText(String status) {
     switch (status) {
@@ -5854,6 +5861,7 @@ class _DeliveryOrderTrackingPageState
   }
 
   String _waitingSubtitle(String status, Map<String, dynamic> order) {
+    if (_mpUnpaid(status, order)) return 'Esperando tu pago con Mercado Pago';
     switch (status) {
       case 'awaiting_payment':
         return 'Esperando tu pago con QR Global';
@@ -5900,7 +5908,9 @@ class _DeliveryOrderTrackingPageState
     ScrollController? scrollController,
   }) {
     final hasDriver = driver.isNotEmpty;
-    final stage = _stageText(status);
+    final stage = _mpUnpaid(status, order)
+        ? 'Falta pagar tu pedido'
+        : _stageText(status);
     final merchantName =
         (merchant['name'] ?? order['merchant_name'] ?? 'El local')
             .toString()
