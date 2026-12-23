@@ -20,10 +20,6 @@ def bell(bg='#F1F3F6'):
     return BT('spGoAvisos', f'position:relative;width:44px;height:44px;flex:none;border:none;border-radius:22px;background:{bg};padding:0;display:flex;align-items:center;justify-content:center',
       I('notifications', 24) + IF('spHasNew', '<span style="position:absolute;right:-2px;top:-2px;min-width:18px;height:18px;box-sizing:border-box;padding:0 4px;border-radius:9px;background:#D92D20;color:#FFFFFF;font-size:11px;font-weight:900;display:flex;align-items:center;justify-content:center">{{spNew}}</span>', 'true'), 'aria-label="{{spBell}}"')
 
-# ---- Inicio: tarjeta de servicio sin calificar ----
-PEND = IF('spPend', BT('spPendGo', 'margin:12px 18px 0;padding:9px 10px;border-radius:16px;border:1px solid #A9C2F0;background:#E6EEFC;display:flex;align-items:center;gap:11px;text-align:left;flex:none',
-  f'<span style="width:40px;height:40px;flex:none;border-radius:20px;background:#FFFFFF;display:flex;align-items:center;justify-content:center">{I("star",24,"#F59E0B")}</span><span style="flex:1;display:flex;flex-direction:column;gap:2px"><span style="font-size:14px;font-weight:900;color:#111827">Califica al conductor</span><span style="font-size:12px;color:#4B5563">Toca aquí para dejar tu calificación.</span></span>{I("chevron_right",24,"#4B5563")}'))
-
 # ---- Perfil: filas del grupo Soporte y seguridad ----
 def prow(h, icon, title, end='', first=False):
     return ('' if first else '<div style="height:1px;background:#E5E7EB;margin-left:55px"></div>') + BT(h, 'display:flex;align-items:center;width:100%;min-height:56px;border:none;background:transparent;padding:0 16px;text-align:left',
@@ -95,7 +91,7 @@ PUSH = IF('spPush', f'<div style="{PAGE};background:#0B3E91"><div class="nosb" s
   + FOR('spPs','n','<span style="font-size:12px;font-weight:800;color:#DCE6FA;margin-top:4px">{{n.when}}</span>' + BT('n.go', 'width:100%;box-sizing:border-box;border:none;border-radius:18px;background:#FFFFFF;padding:8px 12px;display:flex;align-items:center;gap:12px;text-align:left;color:#111827', f'<span style="width:38px;height:38px;flex:none;border-radius:10px;background:{B};color:#FFFFFF;font-size:19px;font-weight:900;display:flex;align-items:center;justify-content:center">E</span><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:14.5px;font-weight:800">{{{{n.t}}}}</span><span style="font-size:12.5px;color:#4B5563">{{{{n.b}}}}</span></span>','aria-label="{{n.aria}}"'),6) + '</div></div>')
 
 HTML = '\n'.join((PUSH, AVISOS, AVISO, HELP, CHAT, RATES, RDLG, CONT, PRIV))
-STEPS = [('homerate','Inicio con un viaje sin calificar'),('push','Tocar una notificación del teléfono'),('avisos','Avisos'),('aviso','Aviso abierto'),('soporte','Ayuda y soporte'),('chat','Chat con soporte'),('ratings','Calificaciones'),('contacts','Contactos de confianza'),('privacy','Privacidad y datos')]
+STEPS = [('push','Tocar una notificación del teléfono'),('avisos','Avisos'),('aviso','Aviso abierto'),('soporte','Ayuda y soporte'),('chat','Chat con soporte'),('ratings','Calificaciones'),('contacts','Contactos de confianza'),('privacy','Privacidad y datos')]
 
 JS = r'''
     // ---- Avisos, soporte y calificaciones (datos de ejemplo) ----
@@ -168,7 +164,6 @@ JS = r'''
       spRSim: () => set({ spRSim: (spR + 1) % 3 }), spRSimLabel: ['Simular: normal ›', 'Simular: sin datos ›', 'Simular: error ›'][spR], spRErr: spR === 2, spROk: spR !== 2, spRRetry: () => set({ spRSim: 0 }),
       spAvg: spR === 1 ? '—' : '4.92', spRange: spR === 1 ? 'Sin rango todavía' : 'Excelente', spCnt: spR === 1 ? '0 calificaciones recibidas' : '18 calificaciones recibidas',
       spTodo: String(spT.length), spHasTodo: spT.length > 0, spNoTodo: !spT.length, spTodoL: spT.map(spRow), spHasDone: spDn.length > 0, spDoneL: spDn.map(spRow),
-      spPend: st.screen === 'home' && !!st.spPd && !(st.spDone || {}).r1, spPendGo: () => set({ srId: 'r1', srN: 5, srP: '' }),
       srIs: !!sr, srPriv: !!sr && sr.k !== 'shop', srShop: !!sr && sr.k === 'shop', srTitle: !sr ? '' : { ride: 'Califica al conductor', delivery: 'Califica al repartidor', shop: 'Califica tu pedido' }[sr.k], srLater: 'Después',
       srLines: [{ name: 'Pollo asado con arroz' }, { name: 'Empanadas de queso (3 un.)' }], srWhat: spVal('srP'), srHint: sr && sr.k === 'shop' ? (st.srP && !st.srP.startsWith('El comercio') ? 'Opinión del producto' : 'Opinión del comercio') : 'Comentario privado opcional',
       srStars: [1, 2, 3, 4, 5].map((n) => ({ name: n + (n === 1 ? ' estrella' : ' estrellas'), icon: n <= srN ? 'star' : 'star_border', pick: () => set({ srN: n }) })), srNo: () => set({ srId: '' }), srYes: () => set({ srId: '', spDone: { ...(st.spDone || {}), [sr.id]: true }, ...oToast('Gracias por tu calificación.') }),
@@ -192,8 +187,6 @@ JS = r'''
       ['Enviada por Express', 'Promoción de ejemplo', 'Abre la promoción en Avisos', () => set({ screen: 'aviso', spId: 'a4', spFrom: {} })],
     ].map(([when, t, b, go]) => ({ when, t, b, go, aria: when + ': ' + t }));
     const spZ = { plan: false, sched: false, hId: null, spFrom: {}, srId: '', oToast: '', spFOpen: false, spKO: false, spD: 0, spL: 0 };
-    jumps.homerate = { ...spZ, screen: 'home', homeSet: 0, spPd: true, spDone: {} };
-    for (const k of ['home', 'homeone']) jumps[k] = { ...jumps[k], spPd: false, srId: '' };
+    for (const k of ['home', 'homeone']) jumps[k] = { ...jumps[k], srId: '' };
     Object.assign(jumps, { push: { ...spZ, screen: 'push' }, avisos: { ...spZ, screen: 'avisos', spASim: 0, spF: 'all', spRead: {} }, aviso: { ...spZ, screen: 'aviso', spId: 'a3' }, soporte: { ...spZ, screen: 'soporte', spQ: 0 }, chat: { ...spZ, screen: 'chat', spCSim: 0 }, ratings: { ...spZ, screen: 'ratings', spRSim: 0, spDone: {} }, contacts: { ...spZ, screen: 'contacts' }, privacy: { ...spZ, screen: 'privacy' } });
-    if (st.screen === 'home' && st.spPd && !st.homeSet && !st.sched) current = 'homerate';
 '''

@@ -62,9 +62,8 @@ JS = r"""
       ecGroups: [0, 1, 2].filter((g) => ecC[g]).map((g) => ({ name: ['Viajes', 'Envíos', 'Pedidos'][g] + ' · ' + ecC[g], rows: ecV.filter((c) => c.g === g) })),
       ecAll: st.screen === 'home' && !!st.ecAll && ecL.length > 0, ecOpen: () => set({ ecAll: true }), ecClose: () => set({ ecAll: false }),
       ecCanOut: ecTrip && st.screen !== 'offers' && !st.qrOpen && !st.plan && !st.sched, ecOut: () => set({ screen: 'home', plan: false, sched: false, tripOpen: false, ...(st.ecN ? {} : { ecLive: { k: st.screen, e: delivery, to: st.dest || 'Mall Zofri' } }) }) });
-    if (ecL.length) v.spPend = false;   // con algo en curso no se pide calificar, igual que la app
     const ecZ = { ecN: '', ecAll: false, ecLive: null, ord: null };
-    for (const k of ['home', 'homeone', 'homerate', 'open', 'schedule']) if (jumps[k]) jumps[k] = { ...jumps[k], ...ecZ };
+    for (const k of ['home', 'homeone', 'open', 'schedule']) if (jumps[k]) jumps[k] = { ...jumps[k], ...ecZ };
     for (const [k, n] of [['ec_uno', 'uno'], ['ec_mix', 'mix'], ['ec_varios', 'varios'], ['ec_todos', 'varios']]) jumps[k] = { ...jumps.home, ecN: n, ecAll: k === 'ec_todos' };
     if (current === 'home' && st.ecN) current = st.ecAll ? 'ec_todos' : 'ec_' + st.ecN;
 """

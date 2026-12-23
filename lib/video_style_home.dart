@@ -985,168 +985,37 @@ String ratingCounterpart(Map<String, dynamic> pending,
 Future<bool> showExpressRatingDialog(
   BuildContext context,
   ExpressService service,
-  Map<String, dynamic> pending, {
-  /// Califica el conductor: misma hoja que el resto de su servicio.
-  bool asDriver = false,
-}) async {
+  Map<String, dynamic> pending,
+) async {
   final kind = pending['kind']?.toString() ?? 'trip';
   final toUserId = pending['to_user_id']?.toString();
   if (toUserId == null || toUserId.isEmpty) return false;
-  final label = ratingCounterpart(pending, asDriver: asDriver);
+  final label = ratingCounterpart(pending, asDriver: true);
 
-  if (asDriver) {
-    return showDriverRatingSheet(
-      context,
-      title: 'Califica al $label',
-      submit: (score, comment) async {
-        if (_expressOfflineBlocked(context)) {
-          return 'Sin conexión. Inténtalo de nuevo cuando vuelva internet.';
-        }
-        try {
-          await service.submitRating(
-            tripId: kind == 'trip' ? pending['id']?.toString() : null,
-            deliveryId: kind == 'delivery' ? pending['id']?.toString() : null,
-            toUserId: toUserId,
-            score: score,
-            comment: comment,
-          );
-          return null;
-        } catch (e) {
-          return friendlyActionError('No se pudo guardar la calificación', e);
-        }
-      },
-    );
-  }
-
-  final saved = await showDialog<bool>(
-    context: context,
-    builder: (_) => _ExpressRatingDialog(
-      service: service,
-      pending: pending,
-      toUserId: toUserId,
-      title: 'Califica al $label',
-    ),
+  return showDriverRatingSheet(
+    context,
+    title: 'Califica al $label',
+    submit: (score, comment) async {
+      if (_expressOfflineBlocked(context)) {
+        return 'Sin conexión. Inténtalo de nuevo cuando vuelva internet.';
+      }
+      try {
+        await service.submitRating(
+          tripId: kind == 'trip' ? pending['id']?.toString() : null,
+          deliveryId: kind == 'delivery' ? pending['id']?.toString() : null,
+          toUserId: toUserId,
+          score: score,
+          comment: comment,
+        );
+        return null;
+      } catch (e) {
+        return friendlyActionError('No se pudo guardar la calificación', e);
+      }
+    },
   );
-  return saved == true;
 }
 
-/// Diálogo de calificación. Su controlador de comentario vive en el State y se
-/// libera en dispose(), cuando la ruta ya cerró; liberarlo justo después de
-/// `await showDialog` dejaba el TextField usando un controlador descartado.
-class _ExpressRatingDialog extends StatefulWidget {
-  const _ExpressRatingDialog({
-    required this.service,
-    required this.pending,
-    required this.toUserId,
-    required this.title,
-  });
-
-  final ExpressService service;
-  final Map<String, dynamic> pending;
-  final String toUserId;
-  final String title;
-
-  @override
-  State<_ExpressRatingDialog> createState() => _ExpressRatingDialogState();
-}
-
-class _ExpressRatingDialogState extends State<_ExpressRatingDialog> {
-  int _score = 5;
-  final TextEditingController _comment = TextEditingController();
-
-  @override
-  void dispose() {
-    _comment.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    if (_expressOfflineBlocked(context)) return;
-    final kind = widget.pending['kind']?.toString() ?? 'trip';
-    final comment = _comment.text.trim();
-    try {
-      await widget.service.submitRating(
-        tripId: kind == 'trip' ? widget.pending['id']?.toString() : null,
-        deliveryId:
-            kind == 'delivery' ? widget.pending['id']?.toString() : null,
-        toUserId: widget.toUserId,
-        score: _score,
-        comment: comment.isEmpty ? null : comment,
-      );
-      if (mounted) Navigator.pop(context, true);
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(friendlyActionError('No se pudo guardar la calificación', e)),
-        ),
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.title),
-      content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text(
-              'La calificación es privada: la otra persona no verá quién la envió y no recibirá un push.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: expressMuted),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: List.generate(5, (index) {
-                final value = index + 1;
-                return IconButton(
-                  tooltip: value.toString(),
-                  onPressed: () => setState(() => _score = value),
-                  icon: Icon(
-                    value <= _score
-                        ? Icons.star_rounded
-                        : Icons.star_outline_rounded,
-                    color: const Color(0xFFF5A623),
-                    size: 32,
-                  ),
-                );
-              }),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _comment,
-              maxLines: 3,
-              decoration: const InputDecoration(
-                labelText: 'Comentario opcional',
-                hintText: 'Cuéntanos cómo fue el servicio',
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, false),
-          child: const Text('Después'),
-        ),
-        FilledButton.icon(
-          onPressed: _submit,
-          icon: const Icon(Icons.star_rounded),
-          label: const Text('Enviar calificación'),
-        ),
-      ],
-    );
-  }
-}
-
-double _routeConfirmationSheetFraction(
-  BuildContext context, {
-  bool hasPendingRating = false,
-}) {
+double _routeConfirmationSheetFraction(BuildContext context) {
   final media = MediaQuery.of(context);
   final usesGestureNavigation = media.systemGestureInsets.bottom > 0;
   // Classic Android 3-button navigation receives extra room; gesture
@@ -1157,7 +1026,6 @@ double _routeConfirmationSheetFraction(
   return routeConfirmationSheetFraction(
     height: media.size.height,
     classicNavigationInset: classicNavigationInset,
-    hasPendingRating: hasPendingRating,
   );
 }
 
@@ -4283,8 +4151,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     final autos = rideServices.any((s) =>
         s['coming_soon'] != true && s['vehicle_type'] != 'motorcycle');
     final pending = data?.pendingRating;
-    Widget gap(Widget child) =>
-        Padding(padding: const EdgeInsets.only(top: 12), child: child);
     return PassengerHomeView(
       bell: widget.bell,
       inProgress: PassengerInProgressSection(
@@ -4309,18 +4175,12 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         onAskLocation: () => unawaited(_locate(resetPickupToGps: true)),
       ),
       notices: [
-        // Con algo en curso no se pide calificar.
-        if (pending != null && !serviceActive && !_inProgress.isNotEmpty) ...[
-          gap(_PendingRatingCard(
-            pending: pending,
-            onTap: () => _ratePending(pending),
-          )),
+        if (pending != null && !serviceActive && !_inProgress.isNotEmpty)
           PassengerAdSlot(
             service: widget.service,
             zoneId: zoneId,
             placement: 'taxi_complete',
           ),
-        ],
         RainNoticeBanner(
           position: current,
           margin: const EdgeInsets.only(top: 12),
@@ -4958,51 +4818,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     });
   }
 
-  final Set<String> _umbrellaAskedTrips = <String>{};
-
-  /// Tras un viaje de Moto Plus pregunta al pasajero si el conductor tenía
-  /// sombrilla. «No tenía» se reporta al servidor, que avisa al conductor.
-  Future<void> _askUmbrellaIfPending() async {
-    try {
-      final raw = await supabase.rpc('passenger_pending_umbrella_trip_v1');
-      if (raw is! Map || raw['trip_id'] == null) return;
-      final tripId = raw['trip_id'].toString();
-      // Sin calificar todavía, la pregunta va dentro de «Llegaste a …»: aquí
-      // saldría repetida, con esta ventana debajo de esa pantalla.
-      if (_umbrellaAskedTrips.contains(tripId) ||
-          !await widget.service.ratingAlreadyExists(tripId: tripId)) {
-        return;
-      }
-      if (!mounted || !_umbrellaAskedTrips.add(tripId)) return;
-      final had = await showDialog<bool>(
-        context: context,
-        barrierDismissible: false,
-        builder: (dialogContext) => AlertDialog(
-          title: const Text('¿El conductor tenía sombrilla?'),
-          content: const Text(
-            'El conductor se ofreció con sombrilla. Tu respuesta ayuda a que el servicio sea '
-            'confiable. Si dices que no tenía, revisamos al conductor.',
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(dialogContext, false),
-              child: const Text('No tenía'),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.pop(dialogContext, true),
-              child: const Text('Sí, tenía'),
-            ),
-          ],
-        ),
-      );
-      if (had == null) return;
-      await supabase.rpc('passenger_report_umbrella_v1',
-          params: {'p_trip_id': tripId, 'p_had_umbrella': had});
-    } catch (_) {
-      // La pregunta es opcional: un fallo no debe interrumpir la calificación.
-    }
-  }
-
   /// Id del viaje recién terminado que espera la respuesta de la sombrilla.
   Future<String?> _pendingUmbrellaTrip() async {
     try {
@@ -5040,7 +4855,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         [_finishedTrip(tripId), _pendingUmbrellaTrip()]);
     if (!mounted) return;
     final askUmbrella = results[1] == tripId;
-    if (askUmbrella) _umbrellaAskedTrips.add(tripId);
     final saved = await Navigator.of(context, rootNavigator: true).push<bool>(
       MaterialPageRoute(
         fullscreenDialog: true,
@@ -5065,16 +4879,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       ),
     );
     if (saved == true) _markRated(pending);
-  }
-
-  Future<void> _ratePending(Map<String, dynamic> pending) async {
-    final saved = await showExpressRatingDialog(
-      context,
-      widget.service,
-      pending,
-    );
-    if (mounted) unawaited(_askUmbrellaIfPending());
-    if (saved) _markRated(pending);
   }
 
   void _markRated(Map<String, dynamic> pending) {
@@ -5472,16 +5276,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     );
 
     _maybePromptSearchRenewal(next);
-
-    // Si quedó pendiente la pregunta de la sombrilla de un viaje Moto Plus
-    // (por ejemplo, se cerró la app antes de responder), se vuelve a hacer
-    // cuando el pasajero está libre.
-    if (openRide == null &&
-        activeTrip == null &&
-        activeDelivery == null &&
-        pendingRating == null) {
-      unawaited(_askUmbrellaIfPending());
-    }
 
     return next;
   }
@@ -7170,7 +6964,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           pending['id']?.toString() != item.tripId) {
         return true;
       }
-      unawaited(_ratePending(pending));
+      // Si «Llegaste a …» ya se abrió sola, no se repite.
+      if (passengerRatingPromptGate.claim(item.tripId)) {
+        unawaited(_showArrived(pending));
+      }
       return true;
     }
     if (trip == null || activeId != item.tripId) {
@@ -7452,7 +7249,6 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     onCancelDelivery: _cancelActiveDelivery,
                     onTripTracking: _openPassengerTripInWaze,
                     onDeliveryTracking: _openDeliveryTracking,
-                    onRatePending: _ratePending,
                     onHistory: widget.onHistory,
                   
     );
@@ -7474,16 +7270,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         final data = _visiblePassengerData(cachedData ?? snapshot.data);
         _observePassengerTripTransition(data);
         _observePassengerCompletion(data);
-        // La tarjeta de calificación se muestra solo sin servicio activo: la
-        // hoja de confirmación debe crecer con ella para no recortarla.
-        final hasPendingRatingCard = data?.pendingRating != null &&
-            data?.activeTrip == null &&
-            data?.activeDelivery == null &&
-            data?.openRide == null;
-        final confirmRouteFraction = _routeConfirmationSheetFraction(
-          context,
-          hasPendingRating: hasPendingRatingCard,
-        );
+        final confirmRouteFraction = _routeConfirmationSheetFraction(context);
         final initialLoading = data == null;
         final nowUtc = DateTime.now().toUtc();
 
@@ -8545,7 +8332,6 @@ class _PassengerBottomPanel extends StatelessWidget {
   final ValueChanged<Map<String, dynamic>> onCancelDelivery;
   final ValueChanged<Map<String, dynamic>> onTripTracking;
   final ValueChanged<Map<String, dynamic>> onDeliveryTracking;
-  final ValueChanged<Map<String, dynamic>> onRatePending;
   final VoidCallback onHistory;
 
   const _PassengerBottomPanel({
@@ -8625,7 +8411,6 @@ class _PassengerBottomPanel extends StatelessWidget {
     required this.onCancelDelivery,
     required this.onTripTracking,
     required this.onDeliveryTracking,
-    required this.onRatePending,
     required this.onHistory,
   });
 
@@ -12880,7 +12665,6 @@ class _DriverMapHomeState extends State<DriverMapHome>
       context,
       widget.service,
       pending,
-      asDriver: true,
     );
     if (saved && mounted) {
       final current = cachedData;
@@ -16041,8 +15825,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                               onRequests: () => _showDriverRequests(
                                   _listableRides(data.rides),
                                   _listableDeliveries(data.deliveries)),
-                              onRatePending: _ratePending,
-                              onPending: () => _openDriverBlockerAction(
+                                        onPending: () => _openDriverBlockerAction(
                                   DriverBlockerAction.documents),
                               reservation: driverReservation,
                               onReleaseReservation: _releaseDriverReservation,
@@ -16739,7 +16522,6 @@ class _DriverIdlePanel extends StatelessWidget {
   final VoidCallback onHideAd;
   final VoidCallback onToggle;
   final VoidCallback onRequests;
-  final ValueChanged<Map<String, dynamic>> onRatePending;
   final VoidCallback onPending;
   final Map<String, dynamic>? reservation;
   final ValueChanged<Map<String, dynamic>> onReleaseReservation;
@@ -16751,7 +16533,6 @@ class _DriverIdlePanel extends StatelessWidget {
     required this.onHideAd,
     required this.onToggle,
     required this.onRequests,
-    required this.onRatePending,
     required this.onPending,
     required this.reservation,
     required this.onReleaseReservation,
@@ -16771,7 +16552,6 @@ class _DriverIdlePanel extends StatelessWidget {
     final approval = data.profile['approval_status']?.toString();
     final approved = approval == 'approved';
     final online = data.profile['online_status'] == 'online';
-    final rating = data.pendingRating;
     final booked = reservation;
     final count = _listableRides(data.rides).length +
         _listableDeliveries(data.deliveries).length;
@@ -16814,15 +16594,6 @@ class _DriverIdlePanel extends StatelessWidget {
     }
 
     final cards = <Widget>[
-      if (rating != null)
-        DriverHomeCard(
-          icon: Icons.star_rounded,
-          iconColor: const Color(0xFFB45309),
-          iconBackground: const Color(0xFFFEF3C7),
-          title: 'Califica al ${ratingCounterpart(rating, asDriver: true)}',
-          subtitle: 'Toca aquí para dejar tu calificación.',
-          onTap: () => onRatePending(rating),
-        ),
       if (approved && !adHidden) _ad('driver_home_top'),
       if (booked != null)
         _DriverScheduledReservationCard(
@@ -16848,68 +16619,6 @@ class _DriverIdlePanel extends StatelessWidget {
                     child: card,
                   ),
         ],
-      ),
-    );
-  }
-}
-
-class _PendingRatingCard extends StatelessWidget {
-  final Map<String, dynamic> pending;
-  final VoidCallback onTap;
-
-  const _PendingRatingCard({required this.pending, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final kind = pending['kind']?.toString() ?? 'trip';
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFFF8E6),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: const Color(0xFFFFE2A8)),
-        ),
-        child: Row(
-          children: [
-            const CircleAvatar(
-              backgroundColor: Color(0xFFFFEBC2),
-              child: Icon(
-                Icons.star_rounded,
-                color: Color(0xFFD98A00),
-              ),
-            ),
-            const SizedBox(width: 11),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Califica al ${ratingCounterpart(pending, asDriver: false)}',
-                    style: TextStyle(
-                      color: PassengerPalette.ink,
-                      fontWeight: FontWeight.w900,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    'Toca aquí para dejar tu calificación.',
-                    style: TextStyle(
-                      color: PassengerPalette.inkSoft,
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Icon(
-              Icons.chevron_right_rounded,
-              color: PassengerPalette.inkSoft,
-            ),
-          ],
-        ),
       ),
     );
   }
