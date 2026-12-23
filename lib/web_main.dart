@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_update_banner.dart';
 import 'auth_entry.dart';
+import 'connected_experience.dart' show ensureExpressContactPhone;
 import 'connected_shell.dart';
 import 'driver_registration_route_intent.dart';
 import 'driver_registration_web_portal.dart';
@@ -20,7 +21,11 @@ import 'core/supabase_client.dart';
 import 'express_motion.dart';
 import 'push_notifications.dart';
 import 'whatsapp_verification_gate.dart';
+import 'local_store_link.dart';
+import 'local_store_login.dart';
+import 'local_store_page.dart';
 import 'public_trip_share_page.dart';
+import 'services/express_service.dart';
 import 'startup_permission_gate.dart';
 import 'express_splash.dart';
 import 'whatsapp_ride_intent.dart';
@@ -85,6 +90,10 @@ Future<void> main() async {
   }
 
   final initialTripShareToken = expressTripShareTokenFromUri(initialUri);
+  // Web propia de un local, o la vuelta de Google de quien empezó en ella.
+  final storeLogin = takeLocalStoreLogin();
+  final storeReturn = isAuthReturnUri(initialUri) ? storeLogin : null;
+  final initialStoreSlug = localStoreSlugFromUri(initialUri) ?? storeReturn?.slug;
   final initialWhatsAppRide = whatsAppRideRequestId(initialUri);
   final initialDriverRegistrationMode = expressShouldUseDriverRegistrationMode(
     initialUri,
@@ -130,6 +139,8 @@ Future<void> main() async {
       startupError: startupError,
       initialPasswordRecovery: initialPasswordRecovery,
       initialTripShareToken: initialTripShareToken,
+      initialStoreSlug: initialStoreSlug,
+      initialStoreCart: storeReturn?.cart ?? '',
       initialWhatsAppRide: initialWhatsAppRide,
       initialDriverRegistrationMode: initialDriverRegistrationMode,
       initialAdvisorPortal: initialAdvisorPortal,
@@ -141,6 +152,8 @@ class ExpressWebApp extends StatefulWidget {
   final Object? startupError;
   final bool initialPasswordRecovery;
   final String? initialTripShareToken;
+  final String? initialStoreSlug;
+  final String initialStoreCart;
   final String? initialWhatsAppRide;
   final bool initialDriverRegistrationMode;
   final bool initialAdvisorPortal;
@@ -150,6 +163,8 @@ class ExpressWebApp extends StatefulWidget {
     this.startupError,
     this.initialPasswordRecovery = false,
     this.initialTripShareToken,
+    this.initialStoreSlug,
+    this.initialStoreCart = '',
     this.initialWhatsAppRide,
     this.initialDriverRegistrationMode = false,
     this.initialAdvisorPortal = false,
@@ -351,6 +366,25 @@ class _ExpressWebAppState extends State<ExpressWebApp> {
                       }
                       final authenticated =
                           supabase.auth.currentSession != null;
+                      final storeSlug = widget.initialStoreSlug;
+                      if (storeSlug != null) {
+                        final userId = supabase.auth.currentUser?.id;
+                        return LocalStorePage(
+                          slug: storeSlug,
+                          initialCart: widget.initialStoreCart,
+                          userId: authenticated ? userId : null,
+                          authPage: (_) =>
+                              ExpressAuthPage(localStoreSlug: storeSlug),
+                          gate: (child) => _WebRuntimeAccessGate(
+                            key: ValueKey('store-$userId'),
+                            onExit: _exitExperience,
+                            child: child,
+                          ),
+                          onSignOut: _exitExperience,
+                          beforeCart: (context) =>
+                              ensureExpressContactPhone(context, ExpressService()),
+                        );
+                      }
                       if (!authenticated) {
                         if (widget.initialWhatsAppRide != null) {
                           if (whatsAppPilotReturnUri(_whatsAppPilotNumber) == null) {

@@ -40,6 +40,19 @@ void restaurantDownloadText(String filename, String text,
   } catch (_) {}
 }
 
+const bool restaurantCanDownload = true;
+
+void restaurantDownloadBytes(String filename, List<int> bytes, String mime) {
+  try {
+    final url = html.Url.createObjectUrlFromBlob(html.Blob([bytes], mime));
+    final a = html.AnchorElement(href: url)..download = filename;
+    html.document.body?.append(a);
+    a.click();
+    a.remove();
+    html.Url.revokeObjectUrl(url);
+  } catch (_) {}
+}
+
 void restaurantPrintHtml(String htmlText) {
   try {
     final frame = html.IFrameElement()

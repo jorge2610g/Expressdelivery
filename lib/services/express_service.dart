@@ -3906,6 +3906,15 @@ class ExpressService {
     return result;
   }
 
+  /// Local de un enlace `/local/<nombre>`. Null = no disponible.
+  Future<Map<String, dynamic>?> marketplaceStoreBySlug(String slug) async {
+    final row = await supabase.rpc(
+      'marketplace_store_by_slug_v1',
+      params: {'p_slug': slug},
+    );
+    return row is Map ? Map<String, dynamic>.from(row) : null;
+  }
+
   Future<Map<String, dynamic>> marketplaceMerchantDetailV2(
     String merchantId,
   ) async {

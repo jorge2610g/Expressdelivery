@@ -5,6 +5,11 @@ void restaurantBeep() {}
 void restaurantDownloadText(String filename, String text,
     {String mime = 'text/csv;charset=utf-8'}) {}
 
+/// ¿Se puede descargar un archivo desde aquí?
+const bool restaurantCanDownload = false;
+
+void restaurantDownloadBytes(String filename, List<int> bytes, String mime) {}
+
 /// Imprime un documento HTML (comanda).
 void restaurantPrintHtml(String html) {}
 

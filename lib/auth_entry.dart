@@ -26,8 +26,12 @@ const _googleAuthEnabled = bool.fromEnvironment(
 class ExpressAuthPage extends StatefulWidget {
   final bool driverRegistrationMode;
 
+  /// Web propia de un local: los enlaces del correo vuelven a ese local.
+  final String? localStoreSlug;
+
   const ExpressAuthPage({
     super.key,
+    this.localStoreSlug,
     this.driverRegistrationMode = false,
   });
 
@@ -169,6 +173,14 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
       return '${Uri.base.origin}/';
     }
     return expressAuthRedirectUrl(isWeb: kIsWeb);
+  }
+
+  /// Vuelta de los correos (confirmar cuenta y contraseña).
+  String _emailRedirectUrl() {
+    final slug = widget.localStoreSlug;
+    return kIsWeb && slug != null
+        ? 'https://expressviajes.online/?local=$slug'
+        : _authRedirectUrl();
   }
 
   Future<void> _openPolicy(String url) async {
@@ -363,7 +375,7 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
     setState(() => busy = true);
     try {
       if (register) {
-        final redirectTo = _authRedirectUrl();
+        final redirectTo = _emailRedirectUrl();
         final normalizedPhone = _normalizeRegistrationPhone();
         final normalizedDigits =
             normalizedPhone.replaceAll(RegExp('[^0-9]'), '');
@@ -467,7 +479,7 @@ class _ExpressAuthPageState extends State<ExpressAuthPage> {
 
     setState(() => busy = true);
     try {
-      final redirectTo = _authRedirectUrl();
+      final redirectTo = _emailRedirectUrl();
       await supabase.auth.resetPasswordForEmail(
         value,
         redirectTo: redirectTo,

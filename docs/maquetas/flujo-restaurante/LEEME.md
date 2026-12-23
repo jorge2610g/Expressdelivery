@@ -8,7 +8,7 @@ Todo el panel de comercios tal como está en el código al 23 de diciembre de 20
 
 - Abrir `proyecto/index.html` en un navegador. No necesita internet ni lienzo de diseño.
 - Arriba: **Web / Teléfono / Las dos**, «Simular pedido nuevo» y «Simular el otro lado» (hace lo que harían el cliente o el repartidor en el pedido abierto).
-- Al costado: las 74 pantallas y ventanas con su código (A1, C4, E5…). Se puede entrar directo con `index.html#c4`.
+- Al costado: las 75 pantallas y ventanas con su código (A1, C4, E5…). Se puede entrar directo con `index.html#c4`.
 - Abajo del índice, **Casos**: vacía, cargando, con error; solo menú, solo repartidor o ambos; dueño o personal; restaurante o supermercado; Pagos, Mercado Pago y efectivo encendidos o no; varios locales.
 - `capturas/`: una imagen por código, con las dos vistas.
 
@@ -37,9 +37,15 @@ Todo el panel de comercios tal como está en el código al 23 de diciembre de 20
 - **A1 y A4 · acceso** (pedido del propietario, 23 de diciembre): se entra con correo o con Google. Una cuenta sin comercio se rechaza, se cierra su sesión y el ingreso dice «Esta cuenta no tiene acceso de restaurante.».
 - **D8 a D11 · Compartir seguimiento** (pedido del propietario, 23 de diciembre): en «Mis solicitudes», con el repartidor ya asignado, el local manda a su cliente un enlace por WhatsApp. D9 a D11 es la página que abre el cliente (`lib/public_trip_share_page.dart`), con la invitación a descargar Express al final.
 
-## Propuesta, todavía NO está en el código
+## Menú propio del local (grupo H y «Compartir mi menú» en Perfil, G1)
 
-- **Grupo H · menú propio del local**, y el botón «Compartir mi menú» de Perfil (G1). El local comparte un enlace o QR; el cliente ve solo ese local, pide, paga y sigue su pedido en la web, y el pedido llega a este panel. Falta que el propietario la apruebe y decida cómo se identifica el cliente y el nombre de la dirección web.
+Pedido y aclarado por el propietario el 23 de diciembre. Es la **misma app mostrando un solo local** en `expressviajes.online/local/<nombre>` (`lib/local_store_page.dart`):
+
+- El menú se ve sin sesión. Para pedir se entra con Google o correo (cuenta de Express de siempre); el carrito no se pierde.
+- Carrito, dirección, pago y seguimiento son las pantallas de la app (`lib/express_delivery_v2_page.dart`), con los métodos de pago de ese local. H6 a H9 las resumen: para el detalle manda la maqueta de pasajero.
+- El pedido llega al panel del local y el repartidor se asigna automáticamente, como en la app.
+- Nunca se muestran otros locales, tampoco en «Mis pedidos».
+- El enlace no cambia aunque cambie el nombre del local. Si el local no está publicado, dice «Este local no está disponible por ahora».
 
 ## Qué no es igual al código
 

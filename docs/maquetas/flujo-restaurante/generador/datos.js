@@ -4,7 +4,7 @@ const LOCAL='La Brasa Iquique';
 const ped=(id,st,pay,ps,cli,min,items,o={})=>({id,st,pay,ps,cli,min,items,envio:2000,prio:0,serv:300,prop:0,dir:'Barros Arana 123, Iquique',km:2.1,...o});
 const it=(n,t,p,o={})=>({n,t,p,...o});
 const nuevoEstado=()=>({
- v:{},car:{},mio:null,mpg:'cash',cli:2,ses:'login',sec:'inicio',ped:null,filtro:'active',edit:null,dg:[],snk:null,caja:false,
+ v:{},car:{},cuentaC:false,mio:null,mpg:'cash',cli:2,ses:'login',sec:'inicio',ped:null,filtro:'active',edit:null,dg:[],snk:null,caja:false,
  modo:'both',rol:'owner',cat:'restaurants',pagos:true,admin:false,varios:false,est:'normal',mpdisp:true,zefe:true,dir:false,
  abierto:true,sonido:true,imp:'ask',papel:80,tildes:true,impr:null,kind:'bluetooth',hall:null,
  peds:[
