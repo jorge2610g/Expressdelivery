@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:expressdelivery/passenger_home_view.dart';
 import 'package:expressdelivery/passenger_in_progress.dart';
@@ -85,6 +86,19 @@ Future<void> close(WidgetTester tester) async {
 }
 
 void main() {
+  test('Mercado Pago sin pagar dice «Falta pagar», no «Esperando al local»', () {
+    final due = item(order('a', 'awaiting_payment'))!;
+    expect(due.title, 'Falta pagar tu pedido');
+    expect(due.end, 'Pagar');
+    final sql = File(
+      'supabase/migrations/20261224090000_en_curso_falta_pagar.sql',
+    ).readAsStringSync();
+    expect(sql, contains("o.status='pending' and o.payment_method='mercado_pago'"));
+    expect(sql, contains("in ('pending','rejected','expired') then 'awaiting_payment'"));
+    final page = File('lib/express_delivery_v2_page.dart').readAsStringSync();
+    expect(page, contains("_mpUnpaid(status, order)\n        ? 'Falta pagar tu pedido'"));
+  });
+
   test('estados de viaje, envío y pedido', () {
     expect(item(ride('a', 'driver_waiting'))!.title, 'Tu conductor llegó');
     expect(item(ride('a', 'driver_waiting'))!.end, 'Te espera');

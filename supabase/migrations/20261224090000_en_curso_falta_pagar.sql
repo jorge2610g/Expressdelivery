@@ -1,0 +1,76 @@
+-- «En curso»: un pedido de Mercado Pago sin pagar decía «Esperando al local».
+-- Se informa como «awaiting_payment» para que diga «Falta pagar tu pedido».
+-- Solo cambia lo que se muestra; el estado guardado del pedido es el mismo.
+create or replace function public.passenger_active_services_v1(p_channel text default 'production')
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path to 'public'
+as $function$
+declare
+  v_uid uuid:=auth.uid();
+  v_channel text:=public.normalize_runtime_channel(p_channel);
+begin
+  if v_uid is null or not public.is_account_active() then
+    raise exception 'No autorizado';
+  end if;
+  return coalesce((
+    select jsonb_agg(to_jsonb(x) order by x.created_at desc) from (
+      -- Viajes y envíos pedidos por la vía de viajes.
+      select 'ride' as kind, r.id,
+        case when r.service_mode='parcel' then 'delivery' else 'ride' end as service,
+        r.category, coalesce(t.status,'searching') as status, null::text as payment_status,
+        r.destination_address as label, r.scheduled_for,
+        case when t.id is null then (
+          select count(*) from public.driver_offers o
+          join public.driver_profiles od on od.id=o.driver_id and od.online_status='online'
+          where o.ride_request_id=r.id and o.channel=v_channel and o.status='pending'
+            and coalesce(o.expires_at,now()+interval '1 second')>now()
+        ) else 0 end as offers,
+        dp.latitude as driver_latitude, dp.longitude as driver_longitude,
+        dp.location_updated_at,
+        case when t.status in ('driver_assigned','driver_arriving') then r.pickup_latitude
+          else r.destination_latitude end as target_latitude,
+        case when t.status in ('driver_assigned','driver_arriving') then r.pickup_longitude
+          else r.destination_longitude end as target_longitude,
+        r.created_at
+      from public.ride_requests r
+      left join public.trips t on t.ride_request_id=r.id and t.passenger_id=v_uid
+        and t.channel=v_channel and t.status not in ('completed','cancelled')
+      left join public.driver_profiles dp on dp.id=t.driver_id
+      where r.passenger_id=v_uid and r.channel=v_channel and not r.merchant_courier
+        and (t.id is not null
+          or (r.status in ('searching','offers_received')
+            and r.expires_at>now()-interval '30 seconds'))
+      union all
+      -- Envíos de la vía anterior.
+      select 'delivery', d.id, 'delivery', null, d.status, null,
+        d.dropoff_address, null, 0,
+        dp.latitude, dp.longitude, dp.location_updated_at,
+        case when d.status='accepted' then d.pickup_latitude else d.dropoff_latitude end,
+        case when d.status='accepted' then d.pickup_longitude else d.dropoff_longitude end,
+        d.created_at
+      from public.delivery_requests d
+      left join public.driver_profiles dp on dp.id=d.courier_id
+      where d.customer_id=v_uid and d.channel=v_channel and d.marketplace_order_id is null
+        and d.status not in ('delivered','cancelled')
+      union all
+      -- Pedidos de Restaurante y Súper.
+      select 'order', o.id,
+        case when m.category_key='markets' then 'markets' else 'restaurants' end,
+        null, case when o.status='pending' and o.payment_method='mercado_pago'
+            and o.payment_status in ('pending','rejected','expired') then 'awaiting_payment'
+          else o.status end as status, o.payment_status, m.name, null, 0,
+        dp.latitude, dp.longitude, dp.location_updated_at,
+        o.dropoff_latitude, o.dropoff_longitude, o.created_at
+      from public.marketplace_orders o
+      join public.marketplace_merchants m on m.id=o.merchant_id
+      left join public.driver_profiles dp on dp.id=o.assigned_driver_id
+      where o.customer_id=v_uid and o.channel=v_channel
+        and o.status not in ('delivered','cancelled')
+    ) x),'[]'::jsonb);
+end;
+$function$;
+revoke all on function public.passenger_active_services_v1(text) from public,anon;
+grant execute on function public.passenger_active_services_v1(text) to authenticated,service_role;

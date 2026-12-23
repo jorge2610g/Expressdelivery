@@ -45,7 +45,7 @@ JS = r"""
     const ecSet = { mk: [ecP('o_wait', 'Sabores del Puerto')], uno: [ecT('assigned', 'Mall Zofri')], mix: [ecT('assigned', 'Mall Zofri'), ecE('ontrip', 'Tarapacá 1320'), ecP('o_prep', 'Sabores del Puerto')],
       varios: [ecT('arrived', 'Mall Zofri'), ecT('ontrip', 'Playa Cavancha'), ecT('assigned', 'Hospital Regional'), ecT('offers', 'Plaza Prat'), ecT('searching', 'Terminal Agropecuario'), ecP('o_way', 'Sabores del Puerto'), ecP('o_prep', 'Súper Central')] };
     // sin ejemplo elegido: lo que la persona dejó en marcha en esta misma maqueta
-    const ecOrd = st.ord && !['delivered', 'cancelled'].includes(st.ord.s) && st.ord.shop ? [ecP({ pending: 'o_wait', preparing: 'o_prep', searching_driver: 'o_find', driver_assigned: 'o_drv', delivering: 'o_way' }[st.ord.s] || 'o_trans', st.ord.shop, st.ord)] : [];
+    const ecOrd = st.ord && !['delivered', 'cancelled'].includes(st.ord.s) && st.ord.shop ? [ecP({ pending: st.ord.pay === 'Mercado Pago' && st.ord.ps !== 'Pagado' ? 'o_trans' : 'o_wait', preparing: 'o_prep', searching_driver: 'o_find', driver_assigned: 'o_drv', delivering: 'o_way' }[st.ord.s] || 'o_trans', st.ord.shop, st.ord)] : [];
     const ecLive = st.ecLive ? [(st.ecLive.e ? ecE : ecT)(st.ecLive.k, st.ecLive.to)] : [];
     // ciudad sin Viajes ni Envíos: la portada hace de inicio y muestra solo los pedidos
     const ecOn = st.screen === 'home' || (st.screen === 'market' && duo);
