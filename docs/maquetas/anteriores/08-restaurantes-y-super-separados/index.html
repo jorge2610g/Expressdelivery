@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Restaurantes y Supermercado por separado</title>
+<style>
+:root{--b:#0B3FA8;--b2:#1565FF;--bg:#F2F5FA;--card:#fff;--tx:#0F1B33;--mu:#66728A;--ok:#E3F6EA;--okt:#17803D;--ln:#E3E8F1}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+.top{background:var(--b);color:#fff;padding:18px 24px}
+.top h1{font-size:20px}.top p{opacity:.8;font-size:13px;margin-top:4px}
+.sw{display:flex;gap:8px;margin-top:14px}
+.sw button{border:0;border-radius:999px;padding:9px 18px;font-weight:700;cursor:pointer;background:rgba(255,255,255,.15);color:#fff}
+.sw button.on{background:#fff;color:var(--b)}
+.view{display:none;padding:22px 24px}.view.on{display:block}
+/* panel */
+.adm{background:#fff;border-radius:18px;max-width:1100px;margin:0 auto;overflow:hidden;border:1px solid var(--ln)}
+.ah{background:linear-gradient(90deg,#0B2E77,#1565FF);color:#fff;padding:16px 20px}
+.ah b{font-size:20px}.ah small{display:block;opacity:.8}
+.tabs{display:flex;gap:8px;padding:14px 20px;flex-wrap:wrap;border-bottom:1px solid var(--ln)}
+.tabs span{padding:10px 16px;border-radius:12px;background:var(--bg);font-weight:600;font-size:14px;color:var(--mu)}
+.tabs span.on{background:var(--b2);color:#fff}
+.seg{display:inline-flex;background:var(--bg);border-radius:14px;padding:4px;margin:18px 20px 4px}
+.seg button{border:0;background:transparent;padding:10px 20px;border-radius:10px;font-weight:700;font-size:14px;cursor:pointer;color:var(--mu)}
+.seg button.on{background:#fff;color:var(--b);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.note{margin:6px 20px 0;font-size:13px;color:var(--mu)}
+.sec{padding:16px 20px}
+.sec h3{font-size:17px;display:flex;justify-content:space-between;align-items:center}
+.sec h3 em{font-style:normal;font-size:13px;color:var(--b2);font-weight:700}
+.sec>p{font-size:13px;color:var(--mu);margin:3px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.it{border:1px solid var(--ln);border-radius:14px;padding:12px;display:flex;gap:12px;align-items:center}
+.it img{width:56px;height:56px;border-radius:12px;object-fit:cover;flex:none}
+.it b{font-size:14px;display:block}.it small{color:var(--mu);font-size:12px}
+.tg{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}
+.tg i{font-style:normal;font-size:11px;font-weight:700;background:var(--ok);color:var(--okt);padding:3px 8px;border-radius:999px}
+.tg i.o{background:#EAF0FF;color:var(--b)}
+/* app */
+.phones{display:flex;gap:28px;justify-content:center;flex-wrap:wrap}
+.ph{width:340px}
+.ph h2{text-align:center;font-size:15px;margin-bottom:10px}
+.scr{background:#F6F8FC;border-radius:34px;border:8px solid #111;height:700px;overflow:auto}
+.bar{background:#fff;padding:14px 14px 10px;position:sticky;top:0;z-index:2}
+.bar small{color:var(--mu);font-size:11px}.bar b{display:block;font-size:15px}
+.srch{margin-top:10px;background:var(--bg);border-radius:12px;padding:10px 12px;color:var(--mu);font-size:13px}
+.bn{margin:12px 14px 0;border-radius:18px;height:130px;position:relative;overflow:hidden;color:#fff}
+.bn img{width:100%;height:100%;object-fit:cover}
+.bn div{position:absolute;inset:0;background:linear-gradient(90deg,rgba(6,24,70,.85),rgba(6,24,70,.1));padding:16px}
+.bn b{font-size:18px;display:block;max-width:200px}.bn small{font-size:12px;opacity:.9}
+.bn span{display:inline-block;margin-top:10px;background:#fff;color:var(--b);font-weight:700;font-size:12px;padding:6px 12px;border-radius:999px}
+.dots{text-align:center;margin-top:6px}.dots i{display:inline-block;width:6px;height:6px;border-radius:9px;background:#C5CEDD;margin:0 2px}.dots i.on{background:var(--b2);width:16px}
+.cats{display:flex;gap:12px;overflow-x:auto;padding:14px}
+.cat{flex:none;width:68px;text-align:center;font-size:11px;font-weight:600}
+.cat img{width:62px;height:62px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 5px;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+.st{padding:4px 14px 0;display:flex;justify-content:space-between;align-items:baseline}
+.st b{font-size:15px}.st small{color:var(--b2);font-weight:700;font-size:12px}
+.sub{padding:0 14px;color:var(--mu);font-size:12px}
+.row{display:flex;gap:10px;overflow-x:auto;padding:10px 14px 14px}
+.lc{flex:none;width:150px;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.lc img{width:100%;height:92px;object-fit:cover;display:block}
+.lc div{padding:8px}.lc b{font-size:13px;display:block}.lc small{font-size:11px;color:var(--mu)}
+.lc .p{color:#D93025;font-weight:700;font-size:12px}
+.legend{max-width:1100px;margin:18px auto 0;background:#fff;border:1px solid var(--ln);border-radius:14px;padding:14px 18px;font-size:14px;line-height:1.5}
+.legend li{margin-left:18px}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>Restaurantes y Supermercado, cada uno con lo suyo</h1>
+  <p>Maqueta: banners, categorías y secciones del inicio por separado. Mira primero el panel y después la app.</p>
+  <div class="sw"><button class="on" data-v="adm">Panel de administración</button><button data-v="app">Aplicación</button></div>
+</div>
+
+<div class="view on" id="adm">
+  <div class="adm">
+    <div class="ah"><b>Delivery</b><small>Gestión unificada de comercios y repartos</small></div>
+    <div class="tabs"><span>Resumen</span><span>Restaurantes</span><span>Supermercado</span><span class="on">Banners y categorías</span><span>Tarifas y Plus</span><span>Pedidos</span><span>Liquidaciones</span></div>
+    <div class="seg"><button class="on" data-k="r">🍽 Restaurantes</button><button data-k="s">🛒 Supermercado</button></div>
+    <p class="note" id="note"></p>
+    <div id="admBody"></div>
+  </div>
+  <div class="legend"><b>Cómo funcionaría</b><ul>
+    <li>Arriba eliges <b>Restaurantes</b> o <b>Supermercado</b>. Todo lo de abajo (banners, categorías y secciones) es solo de ese servicio.</li>
+    <li>Los banners, las categorías con foto y las secciones del inicio se crean, ordenan, activan y desactivan igual que hoy, pero cada servicio tiene los suyos.</li>
+    <li>Las categorías sirven para filtrar locales: en Restaurantes, Pizza o Sushi; en Supermercado, Lácteos o Frutas.</li>
+    <li>Todo sigue siendo por zona y separado entre Prueba y Producción, como hoy.</li>
+  </ul></div>
+</div>
+
+<div class="view" id="app">
+  <div class="phones">
+    <div class="ph"><h2>Al tocar «Restaurante»</h2><div class="scr" id="pr"></div></div>
+    <div class="ph"><h2>Al tocar «Supermercado»</h2><div class="scr" id="ps"></div></div>
+  </div>
+  <div class="legend"><b>Qué cambia en la app</b><ul>
+    <li>Hoy, al entrar a Restaurante o a Supermercado desde la barra de servicios, se ve solo la lista de locales, sin banners ni secciones. Los banners y las secciones solo salen en el inicio general.</li>
+    <li>Con este cambio, cada servicio tiene su propio inicio con sus banners, sus categorías y sus secciones, todo configurado desde el panel.</li>
+    <li>En Restaurante ya no aparecerá el supermercado mezclado entre las categorías.</li>
+  </ul></div>
+</div>
+
+<script>
+const U=id=>`https://images.unsplash.com/photo-${id}?w=400&h=300&fit=crop`;
+const P={pizza:U('1565299624946-b28f40a0ae38'),burger:U('1568901346375-23c9450c58cd'),sushi:U('1579871494447-9811cf80d66c'),spread:U('1504674900247-0877df9cc836'),shelf:U('1542838132-92c53300491e'),milk:U('1563636619-e9143da7973b'),rice:U('1586201375761-83865001e31c'),groc:U('1606787366850-de6330128bfc'),fruit:U('1610832958506-aa56368176cf'),bread:U('1608198093002-ad4e005484ec')};
+const D={
+ r:{name:'Restaurantes',
+  banners:[['Pizza 2x1 los martes','Solo en locales adheridos',P.pizza,'Ver locales'],['Envío gratis en hamburguesas','Pedidos sobre $10.000',P.burger,'Pedir ahora']],
+  cats:[['Pizza',P.pizza],['Hamburguesas',P.burger],['Sushi',P.sushi],['Comida casera',P.spread],['Panadería',P.bread]],
+  secs:[['Los más pedidos esta semana','Lo que más piden cerca de ti','Locales · Más pedidos',[['Pizzería Napoli',P.pizza,'25-35 min'],['Burger House',P.burger,'20-30 min'],['Sushi Go',P.sushi,'30-40 min']]],
+        ['Promociones para ti','Descuentos disponibles ahora','Promociones · Con descuentos',[['Combo familiar',P.spread,'-20%'],['Pizza grande',P.pizza,'2x1']]]]},
+ s:{name:'Supermercado',
+  banners:[['Ofertas de la semana','Hasta 30% en abarrotes',P.shelf,'Ver ofertas'],['Frutas y verduras frescas','Llegan hoy a tu casa',P.fruit,'Comprar']],
+  cats:[['Abarrotes',P.rice],['Lácteos',P.milk],['Frutas',P.fruit],['Despensa',P.groc],['Panadería',P.bread]],
+  secs:[['Ofertas del día','Precios rebajados hoy','Productos · Con descuentos',[['Leche 1 L',P.milk,'-20%'],['Arroz 1 kg',P.rice,'-15%'],['Pan amasado',P.bread,'-10%']]],
+        ['Supermercados cerca de ti','Entrega rápida en tu zona','Locales · Locales de confianza',[['Supermercado Lider',P.shelf,'30-45 min'],['Minimarket Express',P.groc,'15-25 min']]]]}
+};
+function adm(k){const d=D[k];
+ document.getElementById('note').textContent=`Estás editando lo que se ve en ${d.name}.`;
+ const it=(img,t,s,tags)=>`<div class="it"><img src="${img}" alt=""><div><b>${t}</b><small>${s}</small><div class="tg">${tags}</div></div></div>`;
+ document.getElementById('admBody').innerHTML=
+ `<div class="sec"><h3>Banners y promociones <em>+ Nuevo banner</em></h3><p>Carrusel de arriba del inicio de ${d.name}.</p><div class="grid">${d.banners.map((b,i)=>it(b[2],b[0],b[1],`<i>Activo</i><i>Disponible</i><i class="o">Orden ${(i+1)*10}</i>`)).join('')}</div></div>
+  <div class="sec"><h3>Categorías <em>+ Nueva categoría</em></h3><p>Círculos con foto para filtrar locales de ${d.name}.</p><div class="grid">${d.cats.map((c,i)=>it(c[1],c[0],'Foto y orden editables',`<i>Activa</i><i class="o">Orden ${(i+1)*10}</i>`)).join('')}</div></div>
+  <div class="sec"><h3>Secciones del inicio <em>+ Nueva sección</em></h3><p>Carruseles del inicio de ${d.name}: título, orden y qué muestran.</p><div class="grid">${d.secs.map((s,i)=>it(s[3][0][1],s[0],s[1],`<i>Activa</i><i class="o">${s[2]}</i><i class="o">Orden ${(i+1)*10}</i>`)).join('')}</div></div>`;
+}
+function phone(k,el){const d=D[k],b=d.banners[0];
+ el.innerHTML=`<div class="bar"><small>Entregar en</small><b>📍 Casa</b><div class="srch">🔍 Buscar en ${d.name}</div></div>
+ <div class="bn"><img src="${b[2]}" alt=""><div><b>${b[0]}</b><small>${b[1]}</small><br><span>${b[3]}</span></div></div>
+ <div class="dots"><i class="on"></i><i></i></div>
+ <div class="cats">${d.cats.map(c=>`<div class="cat"><img src="${c[1]}" alt="">${c[0]}</div>`).join('')}</div>
+ ${d.secs.map(s=>`<div class="st"><b>${s[0]}</b><small>Ver todo</small></div><div class="sub">${s[1]}</div><div class="row">${s[3].map(x=>`<div class="lc"><img src="${x[1]}" alt=""><div><b>${x[0]}</b>${/[-x]/.test(x[2])&&!x[2].includes('min')?`<span class="p">${x[2]}</span>`:`<small>${x[2]}</small>`}</div></div>`).join('')}</div>`).join('')}`;
+}
+document.querySelectorAll('.sw button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.sw button').forEach(x=>x.classList.toggle('on',x===b));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id===b.dataset.v));});
+document.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('.seg button').forEach(x=>x.classList.toggle('on',x===b));adm(b.dataset.k);});
+adm('r');phone('r',document.getElementById('pr'));phone('s',document.getElementById('ps'));
+</script>
+</body>
+</html>

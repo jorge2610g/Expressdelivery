@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Inicio pasajero: antes y después</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0033B8}a:hover{color:#041E8B}
+</style>
+</helmet>
+<div style="width: 900px; height: 1000px; box-sizing: border-box; padding: 32px 40px; background: #F5F6F8; font-family: Inter, system-ui, sans-serif; display: flex; gap: 40px">
+
+  <div style="display: flex; flex-direction: column; gap: 14px">
+    <div style="font-size: 15px; font-weight: 700; color: #475467">ANTES · hoy</div>
+    <div style="width: 390px; height: 844px; border-radius: 36px; overflow: hidden; background: #FFF7ED; border: 1px solid #D0D5DD; box-sizing: border-box; display: flex; flex-direction: column">
+      <div style="background: linear-gradient(135deg, #1769E0, #7C3AED); padding: 28px 20px 24px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: center"><span style="color: #FFFFFF; font-size: 20px; font-weight: 800">¡Hola, Ana!</span><span style="background: #F59E0B; color: #FFFFFF; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 99px">PLUS</span></div>
+        <div style="background: #FFFFFF; border-radius: 12px; padding: 13px 14px; font-size: 15px; color: #0B57D0; font-weight: 600">¿A dónde vamos?</div>
+      </div>
+      <div style="padding: 18px 16px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+        <div style="background: #0B57D0; color: #FFFFFF; border-radius: 16px; height: 96px; padding: 14px; box-sizing: border-box; font-weight: 700">Viaje</div>
+        <div style="background: #EA580C; color: #FFFFFF; border-radius: 16px; height: 96px; padding: 14px; box-sizing: border-box; font-weight: 700">Restaurantes</div>
+        <div style="background: #16A34A; color: #FFFFFF; border-radius: 16px; height: 96px; padding: 14px; box-sizing: border-box; font-weight: 700">Supermercado</div>
+        <div style="background: #9333EA; color: #FFFFFF; border-radius: 16px; height: 96px; padding: 14px; box-sizing: border-box; font-weight: 700">Encomienda</div>
+      </div>
+      <div style="margin: 0 16px; background: #FEF08A; border: 2px dashed #F59E0B; border-radius: 14px; padding: 14px; font-size: 14px; color: #92400E; font-weight: 700">¡Cupón 20%! Úsalo hoy</div>
+      <div style="padding: 18px 16px 0; display: flex; flex-direction: column; gap: 10px">
+        <span style="font-size: 15px; font-weight: 800; color: #D92D20">Tus lugares</span>
+        <div style="background: #EAF2FF; border-radius: 12px; padding: 12px; font-size: 14px; color: #1769E0; font-weight: 600">Casa · Av. Arturo Prat 1200</div>
+        <div style="background: #ECFDF3; border-radius: 12px; padding: 12px; font-size: 14px; color: #16A34A; font-weight: 600">Trabajo · Zofri módulo 4</div>
+      </div>
+      <div style="margin-top: auto; padding: 16px; display: flex; gap: 10px">
+        <span style="flex: 1; background: #16A34A; color: #FFFFFF; border-radius: 12px; padding: 14px; text-align: center; font-weight: 700">Pedir viaje</span>
+        <span style="flex: 1; background: #EA580C; color: #FFFFFF; border-radius: 12px; padding: 14px; text-align: center; font-weight: 700">Billetera</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="display: flex; flex-direction: column; gap: 14px">
+    <div style="font-size: 15px; font-weight: 700; color: #0033B8">DESPUÉS · un solo azul</div>
+    <div style="width: 390px; height: 844px; border-radius: 36px; overflow: hidden; background: #FFFFFF; border: 1px solid #D0D5DD; box-sizing: border-box; display: flex; flex-direction: column">
+      <div style="padding: 28px 20px 18px; display: flex; flex-direction: column; gap: 14px">
+        <div style="display: flex; justify-content: space-between; align-items: center"><span style="color: #101828; font-size: 22px; font-weight: 800">Hola, Ana</span><span style="border: 1px solid #EAECF0; color: #101828; font-size: 12px; font-weight: 700; padding: 5px 10px; border-radius: 99px">Plus</span></div>
+        <div style="background: #F5F6F8; border-radius: 12px; padding: 14px; font-size: 15px; color: #475467; font-weight: 500; display: flex; gap: 10px; align-items: center">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#101828" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          ¿A dónde vamos?</div>
+      </div>
+      <div style="padding: 0 16px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px">
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 6px"><div style="width: 72px; height: 72px; border-radius: 18px; background: #F5F6F8; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#101828" stroke-width="1.8" aria-hidden="true"><circle cx="6" cy="17" r="3"/><circle cx="18" cy="17" r="3"/><path d="M9 17h6l-3-7h4M6 17l4-7"/></svg></div><span style="font-size: 12px; font-weight: 600; color: #101828">Viaje</span></div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 6px"><div style="width: 72px; height: 72px; border-radius: 18px; background: #F5F6F8; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#101828" stroke-width="1.8" aria-hidden="true"><path d="M7 3v8M5 3v5a2 2 0 004 0V3M7 11v10M17 3c-2 2-2 6 0 8v10"/></svg></div><span style="font-size: 12px; font-weight: 600; color: #101828">Comida</span></div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 6px"><div style="width: 72px; height: 72px; border-radius: 18px; background: #F5F6F8; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#101828" stroke-width="1.8" aria-hidden="true"><path d="M3 4h2l2 11h11l2-8H6"/><circle cx="9" cy="20" r="1.5"/><circle cx="17" cy="20" r="1.5"/></svg></div><span style="font-size: 12px; font-weight: 600; color: #101828">Súper</span></div>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 6px"><div style="width: 72px; height: 72px; border-radius: 18px; background: #F5F6F8; display: flex; align-items: center; justify-content: center"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="#101828" stroke-width="1.8" aria-hidden="true"><path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/></svg></div><span style="font-size: 12px; font-weight: 600; color: #101828">Envío</span></div>
+      </div>
+      <div style="margin: 20px 16px 0; height: 150px; border-radius: 18px; background: #0033B8; padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: space-between; position: relative; overflow: hidden">
+        <div style="position: absolute; right: -30px; top: -30px; width: 150px; height: 150px; border-radius: 50%; border: 18px solid #0AB7F7; opacity: 0.9"></div>
+        <span style="color: #FFFFFF; font-size: 13px; font-weight: 600; position: relative">Cupón</span>
+        <span style="color: #FFFFFF; font-size: 24px; font-weight: 800; line-height: 1.15; position: relative">20% en tu primer<br>pedido de comida</span>
+      </div>
+      <div style="padding: 22px 16px 0; display: flex; flex-direction: column">
+        <span style="font-size: 16px; font-weight: 700; color: #101828; padding-bottom: 6px">Tus lugares</span>
+        <div style="display: flex; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid #EAECF0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#475467" stroke-width="2" aria-hidden="true"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg><div style="display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600; color: #101828">Casa</span><span style="font-size: 13px; color: #475467">Av. Arturo Prat 1200</span></div></div>
+        <div style="display: flex; gap: 12px; align-items: center; padding: 12px 0"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#475467" stroke-width="2" aria-hidden="true"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V4h8v3"/></svg><div style="display: flex; flex-direction: column"><span style="font-size: 15px; font-weight: 600; color: #101828">Trabajo</span><span style="font-size: 13px; color: #475467">Zofri módulo 4</span></div></div>
+      </div>
+      <div style="margin-top: auto; padding: 16px">
+        <span style="display: block; background: #0033B8; color: #FFFFFF; border-radius: 14px; padding: 16px; text-align: center; font-weight: 700; font-size: 16px">Pedir viaje</span>
+      </div>
+      <div style="display: flex; justify-content: space-around; border-top: 1px solid #EAECF0; padding: 10px 0 18px">
+        <span style="font-size: 12px; font-weight: 700; color: #0033B8">Inicio</span><span style="font-size: 12px; font-weight: 500; color: #475467">Pedidos</span><span style="font-size: 12px; font-weight: 500; color: #475467">Billetera</span><span style="font-size: 12px; font-weight: 500; color: #475467">Cuenta</span>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":900,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

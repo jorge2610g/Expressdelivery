@@ -1,6 +1,6 @@
-import sys,re
+import os,sys,re
 sys.dont_write_bytecode=True
-sys.path.insert(0,'/home/user/expressdelivery/docs/maquetas/flujo-pasajero/generador')
+sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),'..'))
 import arranque as A
 from PIL import Image
 for k in('hat','balls'):

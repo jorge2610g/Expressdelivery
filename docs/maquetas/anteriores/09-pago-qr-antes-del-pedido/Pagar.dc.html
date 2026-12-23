@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Paga con QR</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#8FB0FF}a:hover{color:#C7D6FF}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0B1220; color: #E8EDF7; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column">
+<div style="display: flex; align-items: center; gap: 12px; padding: 20px 16px 8px">
+<a href="Main.dc.html" aria-label="Volver" style="width: 44px; height: 44px; border-radius: 22px; background: #131C2E; color: #E8EDF7; display: flex; align-items: center; justify-content: center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg></a>
+<h1 style="margin: 0; font-size: 22px; font-weight: 700">Paga con QR</h1>
+</div>
+<div style="padding: 0 16px 8px; display: flex; gap: 6px; align-items: center">
+<div style="flex: 1; height: 4px; border-radius: 2px; background: #3D6BF5"></div>
+<div style="flex: 1; height: 4px; border-radius: 2px; background: #3D6BF5"></div>
+<div style="flex: 1; height: 4px; border-radius: 2px; background: #24304A"></div>
+</div>
+<div style="padding: 0 16px; font-size: 13px; color: #9AA6BD">Paso 2 de 3 · Tu pedido aún no se envía al local</div>
+<div style="flex: 1; padding: 16px; display: flex; flex-direction: column; align-items: center; gap: 14px">
+<div style="background: #FFFFFF; border-radius: 20px; padding: 18px">
+<svg width="220" height="220" viewBox="0 0 25 25" role="img" aria-label="Código QR de pago" shape-rendering="crispEdges">
+<g fill="#0B1220">
+<path d="M0 0h7v7H0zM1 1v5h5V1zM2 2h3v3H2z" fill-rule="evenodd"/>
+<path d="M18 0h7v7h-7zM19 1v5h5V1zM20 2h3v3h-3z" fill-rule="evenodd"/>
+<path d="M0 18h7v7H0zM1 19v5h5v-5zM2 20h3v3H2z" fill-rule="evenodd"/>
+<path d="M8 0h1v2H8zM10 1h2v1h-2zM13 0h1v3h-1zM15 1h2v2h-2zM9 3h3v1H9zM8 5h2v2H8zM11 5h1v3h-1zM14 4h2v1h-2zM16 6h1v2h-1zM0 8h2v1H0zM3 8h3v1H3zM2 10h2v2H2zM5 10h1v3H5zM0 13h2v1H0zM3 14h2v2H3zM8 8h3v3H8zM12 9h2v1h-2zM15 8h3v2h-3zM19 8h2v1h-2zM22 8h3v2h-3zM9 12h1v2H9zM11 12h3v1h-3zM14 11h1v3h-1zM16 12h2v1h-2zM19 11h1v3h-1zM21 12h2v1h-2zM24 12h1v3h-1zM8 15h2v1H8zM11 15h1v2h-1zM13 16h3v1h-3zM17 15h2v2h-2zM20 16h3v1h-3zM8 18h1v3H8zM10 19h2v1h-2zM13 18h1v2h-1zM15 19h3v1h-3zM19 18h1v2h-1zM21 19h1v1h-1zM23 18h2v2h-2zM9 22h3v1H9zM13 21h2v2h-2zM16 22h1v3h-1zM18 21h3v1h-3zM22 22h1v3h-1zM10 24h2v1h-2zM18 23h2v2h-2zM24 23h1v2h-1z"/>
+</g>
+</svg>
+</div>
+<div style="background: #2A2410; border: 1px solid #5C4A12; border-radius: 12px; padding: 8px 12px; font-size: 13px; color: #F5D98A">Prueba real: este QR cobra 1 Bs con Veripagos.</div>
+<div style="text-align: center">
+<div style="font-size: 26px; font-weight: 800">CLP 2.990</div>
+<div style="display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 4px; font-size: 15px; color: #B8C4DC"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Vence en 14:32</div>
+</div>
+<div style="width: 100%; box-sizing: border-box; background: #131C2E; border: 1px solid #24304A; border-radius: 14px; padding: 12px 14px; display: flex; align-items: center; gap: 12px">
+<div style="width: 12px; height: 12px; border-radius: 6px; background: #F5B547"></div>
+<div style="flex: 1; font-size: 14px; line-height: 1.4">Esperando tu pago… <span style="color: #9AA6BD">Lo detectamos solo, no cierres esta pantalla.</span></div>
+</div>
+<div style="font-size: 13px; color: #9AA6BD; text-align: center; line-height: 1.4">Escanéalo desde la app de tu banco o descárgalo para pagarlo desde tu galería.</div>
+</div>
+<div style="padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 10px; border-top: 1px solid #1E2A42; background: #0E1628">
+<a href="Recibido.dc.html" style="display: flex; align-items: center; justify-content: center; height: 52px; border-radius: 16px; background: #3D6BF5; color: #FFFFFF; font-size: 16px; font-weight: 700; text-decoration: none">Ya pagué</a>
+<div style="display: flex; gap: 10px">
+<button style="flex: 1; height: 48px; border-radius: 14px; border: 1px solid #2E3B58; background: transparent; color: #E8EDF7; font: 600 15px Inter, sans-serif">Descargar QR</button>
+<a href="Vencido.dc.html" style="flex: 1; display: flex; align-items: center; justify-content: center; height: 48px; border-radius: 14px; border: 1px solid #2E3B58; color: #E8EDF7; font-size: 15px; font-weight: 600; text-decoration: none; box-sizing: border-box">Cancelar</a>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,6 +1,6 @@
 from PIL import Image
 import os
-G='/home/user/expressdelivery/docs/maquetas/flujo-pasajero/generador/img/'
+G=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','img','')
 ims={}
 for k in ('delivery','restaurants','markets'):
     for x in (1,0):
