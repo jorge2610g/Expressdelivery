@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Express · Pago</title>
+<style>
+body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F1F3F6;color:#111827;font-family:system-ui,-apple-system,Roboto,sans-serif}
+main{background:#fff;border-radius:20px;padding:28px 22px;margin:16px;max-width:360px;width:100%;box-sizing:border-box;text-align:center}
+h1{font-size:22px;margin:0 0 8px}
+p{color:#4B5563;font-size:16px;line-height:1.4;margin:0 0 20px}
+a{display:block;background:#0B57D0;color:#fff;text-decoration:none;font-weight:800;font-size:17px;border-radius:14px;padding:16px}
+</style>
+</head>
+<body>
+<main>
+<h1 id="t">Vuelve a Express</h1>
+<p id="p">Ahí verás el estado de tu pedido.</p>
+<a id="b" href="https://expressviajes.online/">Volver a Express</a>
+</main>
+<script>
+// Regreso de Mercado Pago. Aquí no se confirma nada: el pago lo verifica el
+// servidor. `o=app` viene del pedido hecho en la app de Android.
+(function () {
+  var q = new URLSearchParams(location.search);
+  var s = q.get('collection_status') || q.get('status') || '';
+  if (s === 'approved') {
+    document.getElementById('t').textContent = 'Pago recibido por Mercado Pago';
+    document.getElementById('p').textContent = 'Vuelve a Express para seguir tu pedido.';
+  } else if (s === 'pending' || s === 'in_process') {
+    document.getElementById('t').textContent = 'Tu pago está en proceso';
+    document.getElementById('p').textContent = 'Te avisaremos en Express cuando se confirme.';
+  } else if (s) {
+    document.getElementById('t').textContent = 'El pago no se completó';
+    document.getElementById('p').textContent = 'Vuelve a Express para intentarlo de nuevo.';
+  }
+  if (q.get('o') === 'app' && /Android/i.test(navigator.userAgent)) {
+    var app = 'intent://login-callback/pago#Intent;scheme=com.express.usuario1;' +
+      'package=com.express.usuario1;S.browser_fallback_url=' +
+      encodeURIComponent('https://expressviajes.online/') + ';end';
+    document.getElementById('b').href = app;
+    // Con la página ya dibujada: si el navegador no salta solo, queda el botón.
+    window.addEventListener('load', function () {
+      setTimeout(function () { location.href = app; }, 300);
+    });
+  }
+})();
+</script>
+</body>
+</html>

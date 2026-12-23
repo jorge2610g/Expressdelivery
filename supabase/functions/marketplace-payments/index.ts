@@ -77,6 +77,27 @@ async function orderMercadoPago(admin: any, order: any) {
   return {cfg, merchant: true};
 }
 
+// Busca el pago del pedido en Mercado Pago y, si está aprobado, lo registra.
+async function checkOrderPayment(admin: any, order: any) {
+  const {cfg,merchant:merchantPays} = await orderMercadoPago(admin, order);
+  const checked = await searchPayment(
+    cfg,
+    'marketplace_order:' + String(order.id),
+    Number(order.total_amount),
+    String(order.currency_code),
+    merchantPays ? String(cfg.mp_user_id) : null,
+  );
+  if (checked.approved) {
+    const {error} = await admin.rpc('marketplace_order_mark_paid', {
+      p_order_id: order.id,
+      p_provider_reference: checked.id,
+      p_provider_data: {mercado_pago_payment: checked.data},
+    });
+    if (error) throw error;
+  }
+  return checked;
+}
+
 async function createPreference(
   cfg: any,
   input: {
@@ -88,6 +109,7 @@ async function createPreference(
     metadata: Record<string, unknown>;
     email?: string | null;
     notificationUrl?: string | null;
+    returnUrl?: string | null;
   },
 ) {
   const body: any = {
@@ -105,6 +127,14 @@ async function createPreference(
   };
   if (input.email) body.payer = {email: input.email};
   if (input.notificationUrl) body.notification_url = input.notificationUrl;
+  if (input.returnUrl) {
+    body.back_urls = {
+      success: input.returnUrl,
+      pending: input.returnUrl,
+      failure: input.returnUrl,
+    };
+    body.auto_return = 'approved';
+  }
 
   const res = await fetch('https://api.mercadopago.com/checkout/preferences', {
     method: 'POST',
@@ -177,12 +207,16 @@ async function searchPayment(
   }
 
   const results = Array.isArray(data?.results) ? data.results : [];
-  const match = results.find((item: any) =>
+  const valid = results.filter((item: any) =>
     String(item?.currency_id || '') === expectedCurrency &&
     (!expectedCollectorId ||
       String(item?.collector_id ?? '') === String(expectedCollectorId)) &&
     Math.abs(Number(item?.transaction_amount || 0) - expectedAmount) < 0.001
   );
+  // Un intento rechazado después no tapa un pago ya aprobado.
+  const match = valid.find((item: any) =>
+    String(item?.status || '').toLowerCase() === 'approved'
+  ) ?? valid[0];
 
   if (!match) {
     return {approved:false,rejected:false,status:'pending',id:null,data:null};
@@ -739,11 +773,23 @@ Deno.serve(async (req: Request) => {
       if (order.payment_status === 'paid') {
         return json({
           ok:true,approved:true,status:'paid',order_id:order.id,
-          checkout_url:order.online_checkout_url,
+          checkout_url:null,
         });
       }
 
+      if (order.status === 'cancelled') {
+        return json({error:'Este pedido fue cancelado'},409);
+      }
+
       if (order.online_checkout_url && order.provider_reference) {
+        // Antes de volver a abrir el pago: si ya pagó, no se cobra dos veces.
+        const checked = await checkOrderPayment(admin, order);
+        if (checked.approved) {
+          return json({
+            ok:true,approved:true,status:'paid',order_id:order.id,
+            checkout_url:null,
+          });
+        }
         return json({
           ok:true,
           approved:false,
@@ -762,6 +808,9 @@ Deno.serve(async (req: Request) => {
             '/functions/v1/merchant-mercadopago-webhook?order_id=' +
             String(order.id)
           : null,
+        // Solo el navegador envía Origin; la app de Android no.
+        returnUrl: 'https://expressviajes.online/pago/?o=' +
+          (req.headers.get('origin') ? 'web' : 'app'),
         title: 'Express Delivery · Pedido',
         description: 'Pedido de Express Delivery',
         amount: Number(order.total_amount),
@@ -815,32 +864,13 @@ Deno.serve(async (req: Request) => {
         return json({ok:true,approved:true,status:'paid',order_id:order.id});
       }
 
-      const {cfg,merchant:merchantPays} = await orderMercadoPago(admin, order);
-      const externalReference = 'marketplace_order:' + String(order.id);
-      const checked = await searchPayment(
-        cfg,
-        externalReference,
-        Number(order.total_amount),
-        String(order.currency_code),
-        merchantPays ? String(cfg.mp_user_id) : null,
-      );
-
+      const checked = await checkOrderPayment(admin, order);
       if (checked.approved) {
-        const {data:detail,error:markError} = await admin.rpc(
-          'marketplace_order_mark_paid',
-          {
-            p_order_id:order.id,
-            p_provider_reference:checked.id,
-            p_provider_data:{mercado_pago_payment:checked.data},
-          },
-        );
-        if (markError) throw markError;
         return json({
           ok:true,
           approved:true,
           status:'paid',
           order_id:order.id,
-          detail,
         });
       }
 
