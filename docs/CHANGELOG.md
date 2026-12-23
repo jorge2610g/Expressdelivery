@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR #1136) **Maqueta del pasajero: «Paga con Mercado Pago».** Se dibujan la espera, la ventana de Mercado Pago, «¡Pago recibido!» y el error al abrir, como en la app. Solo maqueta.
 - (PR #1135) **Se retira el prototipo viejo de «pedir un viaje»** (21 de diciembre), a pedido del propietario. Quedan solo las maquetas del pasajero y del conductor. Solo documentación.
 - (PR #1134) **Maquetas: solo pasajero y conductor.** Se retiran, a pedido del propietario, las 12 maquetas antiguas de `docs/maquetas/anteriores/` que agregó el #1133. Solo documentación.
 - (PR #1133) **Maquetas completas en el repositorio.** Se guardan 12 maquetas antiguas en `docs/maquetas/anteriores/`, con sus imágenes dentro, y `docs/maquetas/LEEME.md` explica cuál es la vigente y cómo recrearla en otra sesión. Los generadores ya no dependen de rutas de una máquina. Solo documentación.
