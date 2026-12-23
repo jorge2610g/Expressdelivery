@@ -1,6 +1,6 @@
 # Maquetas
 
-Las maquetas de Express son dos: la del pasajero y la del conductor. Son diseño: no forman parte de la app ni se publican en la web.
+Las maquetas de Express son tres: la del pasajero, la del conductor y la del restaurante. Son diseño: no forman parte de la app ni se publican en la web.
 
 ## Cuál usar
 
@@ -8,9 +8,10 @@ Las maquetas de Express son dos: la del pasajero y la del conductor. Son diseño
 |---|---|---|
 | [`flujo-pasajero/`](flujo-pasajero/LEEME.md) | Toda la app del pasajero: viajes, envíos, restaurante, súper, billetera, perfil y registro. La acompaña `ESPECIFICACION.md` | **Sí, es la referencia** |
 | [`flujo-conductor/`](flujo-conductor/LEEME.md) | Toda la app del conductor. Las reglas de cada pantalla están en su `LEEME.md` | **Sí, es la referencia** |
+| [`flujo-restaurante/`](flujo-restaurante/LEEME.md) | Todo el panel de comercios, en web y teléfono, como está hoy en el código. Se abre directo en el navegador | **Sí**; aún sin cambios aprobados |
 | `icono-navidad/` | Ícono navideño: opciones y archivos finales | Sí |
 
-Si algo no coincide, mandan `flujo-pasajero/` y `flujo-conductor/`.
+Si algo no coincide, mandan `flujo-pasajero/`, `flujo-conductor/` y `flujo-restaurante/`.
 
 ## Para otra IA u otra sesión
 
@@ -23,12 +24,15 @@ Si algo no coincide, mandan `flujo-pasajero/` y `flujo-conductor/`.
 
 **Con otra IA, sin ese lienzo:** los `.dc.html` sueltos no se dibujan bien en el navegador. Usar las imágenes de `capturas/` (una por pantalla y estado) junto con la especificación, y leer el `.dc.html` para medidas, colores y textos exactos.
 
+**La del restaurante** es una página normal: basta abrir `flujo-restaurante/proyecto/index.html`, o subir ese archivo como artifact.
+
 **Generar** (desde la raíz del repositorio, solo pide Python 3):
 
 ```
 python3 -I docs/maquetas/flujo-pasajero/generador/proto.py
 python3 -I docs/maquetas/flujo-conductor/generador/proto.py
 python3 -I docs/maquetas/flujo-conductor/generador/flujos.py
+python3 -I docs/maquetas/flujo-restaurante/generador/armar.py
 ```
 
 No hace falta correr `flujo-pasajero/generador/gen.py` ni `flujo-conductor/generador/modelos.py`: rehacen tableros viejos que se guardan como quedaron. Los dibujos y el ícono (`generador/ilustraciones/`) ya están exportados en `generador/img/` e `icono-navidad/`.
