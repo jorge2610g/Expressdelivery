@@ -1,6 +1,6 @@
 # Maquetas
 
-Las maquetas de Express son tres: la del pasajero, la del conductor y la del restaurante. Son diseño: no forman parte de la app ni se publican en la web.
+Las maquetas de Express son cuatro: pasajero, conductor, restaurante y administrador. Las tres primeras están aquí; la del administrador está en el repositorio del panel, `jorge2610g/Adminexpress`. Son diseño: no forman parte de la app ni se publican en la web.
 
 ## Cuál usar
 
@@ -9,10 +9,11 @@ Las maquetas de Express son tres: la del pasajero, la del conductor y la del res
 | [`flujo-pasajero/`](flujo-pasajero/LEEME.md) | Toda la app del pasajero: viajes, envíos, restaurante, súper, billetera, perfil y registro. La acompaña `ESPECIFICACION.md` | **Sí, es la referencia** |
 | [`flujo-conductor/`](flujo-conductor/LEEME.md) | Toda la app del conductor. Las reglas de cada pantalla están en su `LEEME.md` | **Sí, es la referencia** |
 | [`flujo-restaurante/`](flujo-restaurante/LEEME.md) | Todo el panel de comercios, en web y teléfono, como está hoy en el código. Se abre directo en el navegador | **Sí**; los cambios pedidos se listan en su LEEME |
+| [`flujo-panel/` en Adminexpress](https://github.com/jorge2610g/Adminexpress/tree/main/docs/maquetas/flujo-panel) | Todo el panel de administración, en computadora y teléfono: como está hoy y la propuesta «P». Se abre directo en el navegador | **Sí, es la referencia** del panel |
 | `icono-navidad/` | Ícono navideño: opciones y archivos finales | Sí |
 | `logos-apps/` | Logos elegidos el 23 de diciembre: Restaurantes (R3, bolsa verde) y Admin (A2, tablero), con el archivo editable `logo.svg` | Sí |
 
-Si algo no coincide, mandan `flujo-pasajero/`, `flujo-conductor/` y `flujo-restaurante/`.
+Si algo no coincide, mandan `flujo-pasajero/`, `flujo-conductor/`, `flujo-restaurante/` y, para el panel, `flujo-panel/` de Adminexpress.
 
 ## Para otra IA u otra sesión
 
@@ -25,7 +26,7 @@ Si algo no coincide, mandan `flujo-pasajero/`, `flujo-conductor/` y `flujo-resta
 
 **Con otra IA, sin ese lienzo:** los `.dc.html` sueltos no se dibujan bien en el navegador. Usar las imágenes de `capturas/` (una por pantalla y estado) junto con la especificación, y leer el `.dc.html` para medidas, colores y textos exactos.
 
-**La del restaurante** es una página normal: basta abrir `flujo-restaurante/proyecto/index.html`, o subir ese archivo como artifact.
+**La del restaurante y la del administrador** son páginas normales: basta abrir su `proyecto/index.html`, o subir ese archivo como artifact.
 
 **Generar** (desde la raíz del repositorio, solo pide Python 3):
 
@@ -35,6 +36,8 @@ python3 -I docs/maquetas/flujo-conductor/generador/proto.py
 python3 -I docs/maquetas/flujo-conductor/generador/flujos.py
 python3 -I docs/maquetas/flujo-restaurante/generador/armar.py
 ```
+
+La del administrador, desde la raíz de Adminexpress: `cd docs/maquetas/flujo-panel/generador && python3 -I armar.py`.
 
 No hace falta correr `flujo-pasajero/generador/gen.py` ni `flujo-conductor/generador/modelos.py`: rehacen tableros viejos que se guardan como quedaron. Los dibujos y el ícono (`generador/ilustraciones/`) ya están exportados en `generador/img/` e `icono-navidad/`.
 

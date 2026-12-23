@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR #1158) **Guía de maquetas al día.** Suma la del administrador (en Adminexpress) y anota lo que espera el próximo APK del panel. Solo documentación.
 - (PR #1157) **El panel ve el PIN del cliente.** `admin_service_pin_v1` devuelve el PIN de abordaje o el código de entrega a quien ya puede iniciar o completar sin PIN, y crea el código si el cliente no abrió su pedido. Migración `20261225161000`. No cambia la app.
 - (PR #1156) **El panel del restaurante carga con su propia forma.** El esqueleto respeta la barra de la hora, calca Inicio (saludo, asignación, accesos, tarjetas y tablero) y sigue hasta que llegan los datos: antes quedaba pegado arriba y luego la pantalla vacía. Web y app Android.
 - (PR #1155) **Actualizaciones de la app del panel sin Google Play.** Cada APK de Express Admin queda en un archivo privado (`admin-app`) y se anuncia en `admin_app_releases`; `admin_app_latest_v1` se lo ofrece solo a quien entra al panel. Migración `20261225160000` y función `admin-build-worker`. No cambia la app ni la web de Express.
