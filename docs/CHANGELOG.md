@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR #1159) **En espera del APK del panel:** se suma la zona predeterminada (Adminexpress #370). Solo documentación.
 - (PR #1158) **Guía de maquetas al día.** Suma la del administrador (en Adminexpress) y anota lo que espera el próximo APK del panel. Solo documentación.
 - (PR #1157) **El panel ve el PIN del cliente.** `admin_service_pin_v1` devuelve el PIN de abordaje o el código de entrega a quien ya puede iniciar o completar sin PIN, y crea el código si el cliente no abrió su pedido. Migración `20261225161000`. No cambia la app.
 - (PR #1156) **El panel del restaurante carga con su propia forma.** El esqueleto respeta la barra de la hora, calca Inicio (saludo, asignación, accesos, tarjetas y tablero) y sigue hasta que llegan los datos: antes quedaba pegado arriba y luego la pantalla vacía. Web y app Android.
