@@ -1,0 +1,25 @@
+name: Consultar Express Restaurante en Google Play
+
+# Solo lectura: dice si la cuenta de publicación ve la app y qué versiones tiene.
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/play-restaurante-consulta.yml', 'scripts/play_restaurante_consulta.py']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  consulta:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          python3 -m venv .v
+          .v/bin/pip install --disable-pip-version-check --quiet 'google-auth==2.62.0' 'requests==2.34.2'
+          .v/bin/python scripts/play_restaurante_consulta.py
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
