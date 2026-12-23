@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Conductor: registro y cuenta</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B57D0}a:hover{color:#01339E}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 780px; height: 884px; box-sizing: border-box; padding: 20px; background: #E9EDF3; display: flex; gap: 20px; font-family: Roboto, system-ui, sans-serif">
+
+  <div style="width: 390px; height: 844px; flex: none; position: relative; overflow: hidden; border-radius: 40px; background: #F6F7F9; box-shadow: 0 10px 30px rgba(16,24,40,0.18); color: #101828">
+
+    <sc-if value="{{ s.registro }}" hint-placeholder-val="{{ true }}">
+      <div style="position: absolute; inset: 0; overflow-y: auto; padding: 44px 14px 100px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px">
+        <span style="font-size: 22px; font-weight: 900">Registro de conductor</span>
+        <div style="background: #FFFAEB; border: 1px solid #FEDF89; border-radius: 16px; padding: 12px; display: flex; flex-direction: column; gap: 6px"><b style="font-size: 14px; color: #B54708">{{ done }} de 4 secciones listas</b><div style="height: 7px; border-radius: 9px; background: #FEF0C7"><div style="width: {{ pct }}%; height: 7px; border-radius: 9px; background: #0B57D0"></div></div></div>
+        <sc-for list="{{ secs }}" as="x" hint-placeholder-count="4">
+          <div style="background: #FFFFFF; border: 1px solid #E8EBF0; border-radius: 18px; overflow: hidden">
+            <button onClick="{{ x.toggle }}" style="width: 100%; height: 60px; border: 0; background: #FFFFFF; display: flex; align-items: center; gap: 10px; padding: 0 14px; text-align: left"><span style="width: 28px; height: 28px; border-radius: 50%; background: {{ x.dotBg }}; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 900; font-size: 13px">{{ x.mark }}</span><span style="flex: 1; display: flex; flex-direction: column"><b style="font-size: 15px; color: #101828">{{ x.name }}</b><span style="font-size: 12px; color: #667085">{{ x.sub }}</span></span><span style="color: #98A2B3">{{ x.chev }}</span></button>
+            <sc-if value="{{ x.open }}" hint-placeholder-val="{{ false }}">
+              <div style="padding: 0 14px 14px; display: flex; flex-direction: column; gap: 8px">
+                <sc-if value="{{ x.isZona }}" hint-placeholder-val="{{ false }}">
+                  <div style="display: flex; gap: 8px"><span style="flex: 1; height: 44px; border: 1px solid #E8EBF0; border-radius: 12px; display: flex; align-items: center; padding: 0 10px; font-size: 14px">Bolivia</span><span style="flex: 1; height: 44px; border: 1px solid #E8EBF0; border-radius: 12px; display: flex; align-items: center; padding: 0 10px; font-size: 14px">Trinidad</span></div>
+                  <div style="display: flex; gap: 6px; flex-wrap: wrap; font-size: 13px; font-weight: 700"><span style="padding: 7px 12px; border-radius: 99px; background: #0B57D0; color: #FFFFFF">Taxi</span><span style="padding: 7px 12px; border-radius: 99px; border: 1px solid #E8EBF0">Paquetería</span><span style="padding: 7px 12px; border-radius: 99px; border: 1px solid #E8EBF0">Restaurantes</span></div>
+                </sc-if>
+                <sc-if value="{{ x.isId }}" hint-placeholder-val="{{ false }}">
+                  <span style="font-size: 13px; color: #344054">Se pide una sola vez y sirve también para Documentos.</span>
+                  <button onClick="{{ sh.identidad }}" style="height: 46px; border: 0; border-radius: 14px; background: #0B57D0; color: #FFFFFF; font-weight: 800">Cargar carnet y selfie</button>
+                </sc-if>
+                <sc-if value="{{ x.isVeh }}" hint-placeholder-val="{{ false }}">
+                  <div style="display: flex; gap: 6px; flex-wrap: wrap; font-size: 13px; font-weight: 700"><span style="padding: 7px 12px; border-radius: 99px; background: #0B57D0; color: #FFFFFF">Moto</span><span style="padding: 7px 12px; border-radius: 99px; border: 1px solid #E8EBF0">Automóvil</span><span style="padding: 7px 12px; border-radius: 99px; border: 1px solid #E8EBF0">SUV</span><span style="padding: 7px 12px; border-radius: 99px; border: 1px solid #E8EBF0">Van</span></div>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 6px; font-size: 13px; color: #667085"><span style="height: 42px; border: 1px solid #E8EBF0; border-radius: 12px; display: flex; align-items: center; padding: 0 10px">Marca</span><span style="height: 42px; border: 1px solid #E8EBF0; border-radius: 12px; display: flex; align-items: center; padding: 0 10px">Modelo</span><span style="height: 42px; border: 1px solid #E8EBF0; border-radius: 12px; display: flex; align-items: center; padding: 0 10px">Placa</span><span style="height: 42px; border: 1px solid #E8EBF0; border-radius: 12px; display: flex; align-items: center; padding: 0 10px">Año</span></div>
+                </sc-if>
+                <sc-if value="{{ x.isDoc }}" hint-placeholder-val="{{ false }}">
+                  <div style="border: 1px solid #E8EBF0; border-radius: 12px; padding: 10px; display: flex; align-items: center; gap: 8px; font-size: 14px"><span style="flex: 1">Licencia de conducir</span><button onClick="{{ sh.camara }}" style="height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid #0B57D0; background: #FFFFFF; color: #0B57D0; font-weight: 800">Subir</button></div>
+                  <div style="border: 1px solid #E8EBF0; border-radius: 12px; padding: 10px; display: flex; align-items: center; gap: 8px; font-size: 14px"><span style="flex: 1">RUAT / SOAT</span><button onClick="{{ sh.camara }}" style="height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid #0B57D0; background: #FFFFFF; color: #0B57D0; font-weight: 800">Subir</button></div>
+                </sc-if>
+                <button onClick="{{ x.save }}" style="height: 42px; border: 1px solid #E8EBF0; border-radius: 12px; background: #FFFFFF; font-weight: 800">Guardar sección</button>
+              </div>
+            </sc-if>
+          </div>
+        </sc-for>
+      </div>
+      <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px 22px; background: #FFFFFF; box-shadow: 0 -4px 16px rgba(0,0,0,0.08)"><button onClick="{{ go.cuenta }}" style="width: 100%; height: 52px; border: 0; border-radius: 14px; background: {{ sendBg }}; color: #FFFFFF; font-size: 16px; font-weight: 800">Enviar para aprobación</button></div>
+    </sc-if>
+
+    <sc-if value="{{ s.cuenta }}" hint-placeholder-val="{{ false }}">
+      <div style="position: absolute; inset: 0; overflow-y: auto; padding: 44px 14px 30px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px">
+        <span style="font-size: 25px; font-weight: 900; text-align: center">Perfil</span>
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 4px"><span style="width: 80px; height: 80px; border-radius: 50%; background: #0B57D0; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 28px; font-weight: 900">JP</span><b style="font-size: 20px">Juan Pérez</b><span style="font-size: 13px; color: #667085">Moto · 1234-ABC</span></div>
+        <div style="background: #FFFFFF; border: 1px solid #E8EBF0; border-radius: 18px; overflow: hidden">
+          <sc-for list="{{ cuentaMenu }}" as="m" hint-placeholder-count="5">
+            <button onClick="{{ m.pick }}" style="width: 100%; height: 56px; border: 0; border-bottom: 1px solid #F0F2F5; background: #FFFFFF; display: flex; align-items: center; gap: 10px; padding: 0 14px; text-align: left"><span style="flex: 1; display: flex; flex-direction: column"><b style="font-size: 15px; color: #101828">{{ m.name }}</b><span style="font-size: 12px; color: #667085">{{ m.sub }}</span></span><span style="color: #98A2B3">›</span></button>
+          </sc-for>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ s.progreso }}" hint-placeholder-val="{{ false }}">
+      <div style="position: absolute; inset: 0; overflow-y: auto; padding: 44px 14px 30px; box-sizing: border-box; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; gap: 10px; align-items: center"><button onClick="{{ go.cuenta }}" aria-label="Volver" style="width: 42px; height: 42px; border-radius: 12px; border: 0; background: #FFFFFF; font-size: 18px">‹</button><span style="font-size: 22px; font-weight: 900">Mi progreso</span></div>
+        <div style="display: flex; background: #FFFFFF; border: 1px solid #E8EBF0; border-radius: 14px; padding: 4px"><sc-for list="{{ tabsP }}" as="t" hint-placeholder-count="3"><button onClick="{{ t.pick }}" style="flex: 1; height: 38px; border: 0; border-radius: 10px; background: {{ t.bg }}; color: {{ t.color }}; font-weight: 800">{{ t.label }}</button></sc-for></div>
+        <sc-if value="{{ p.nivel }}" hint-placeholder-val="{{ true }}">
+          <div style="border-radius: 20px; background: linear-gradient(135deg, #2563EB, #0B57D0); color: #FFFFFF; padding: 18px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; opacity: 0.85">Tu nivel</span><b style="font-size: 28px">Pro</b><span style="font-size: 13px">Te faltan 30 viajes para Élite</span></div>
+          <div style="background: #FFFFFF; border: 1px solid #E8EBF0; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 8px; font-size: 13px"><span>Viajes completados · 70/100</span><div style="height: 8px; border-radius: 9px; background: #E8EBF0"><div style="width: 70%; height: 8px; border-radius: 9px; background: #0B57D0"></div></div><span>Calificación · 4.9/4.8</span><div style="height: 8px; border-radius: 9px; background: #E8EBF0"><div style="width: 100%; height: 8px; border-radius: 9px; background: #15803D"></div></div></div>
+        </sc-if>
+        <sc-if value="{{ p.prioridad }}" hint-placeholder-val="{{ false }}">
+          <div style="background: #FFFFFF; border: 1px solid #E8EBF0; border-radius: 18px; padding: 16px; display: flex; flex-direction: column; gap: 6px"><span style="font-size: 13px; color: #667085">Prioridad para recibir viajes</span><b style="font-size: 26px; color: #15803D">Alta · 86 pts</b><span style="font-size: 13px; color: #344054">Aceptación 92% · Cancelación 2% · En línea 5 h/día</span></div>
+        </sc-if>
+        <sc-if value="{{ p.campeonato }}" hint-placeholder-val="{{ false }}">
+          <div style="background: #FFFFFF; border: 1px solid #E8EBF0; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 8px"><b style="font-size: 16px">Campeonato de diciembre</b><span style="font-size: 13px; color: #667085">Vas 7.º de 120 · Top 10 gana premio</span><span style="font-size: 13px; color: #0B57D0; font-weight: 700">Ver premios y reglas</span></div>
+        </sc-if>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ anySheet }}" hint-placeholder-val="{{ false }}">
+      <button onClick="{{ sh.close }}" aria-label="Cerrar" style="position: absolute; inset: 0; border: 0; background: rgba(8,10,24,0.5)"></button>
+      <div style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 780px; overflow-y: auto; background: #FFFFFF; border-radius: 26px 26px 0 0; padding: 10px 20px 24px; display: flex; flex-direction: column; gap: 10px">
+        <span style="align-self: center; width: 38px; height: 4px; border-radius: 9px; background: #D0D5DD"></span>
+        <sc-if value="{{ is.identidad }}" hint-placeholder-val="{{ false }}">
+          <span style="font-size: 20px; font-weight: 900">Tu documento de identidad</span>
+          <span style="font-size: 13px; color: #667085">Tres fotos y el número. Cada ranura abre la cámara guiada.</span>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px"><sc-for list="{{ slots }}" as="sl" hint-placeholder-count="3"><button onClick="{{ sh.camara }}" style="height: 96px; border-radius: 14px; border: 2px dashed #0B57D0; background: #F5F8FF; color: #0B57D0; font-weight: 800; font-size: 13px">{{ sl }}</button></sc-for></div>
+          <input type="text" placeholder="Número de carnet" aria-label="Número de carnet" style="height: 46px; border: 1px solid #E8EBF0; border-radius: 14px; padding: 0 12px; font-size: 15px">
+          <button onClick="{{ sh.close }}" style="height: 48px; border: 0; border-radius: 14px; background: #0B57D0; color: #FFFFFF; font-weight: 800">Guardar</button>
+        </sc-if>
+        <sc-if value="{{ is.camara }}" hint-placeholder-val="{{ false }}">
+          <div style="height: 250px; border-radius: 18px; background: #101418; position: relative"><div style="position: absolute; left: 30px; right: 30px; top: 60px; bottom: 60px; border: 3px solid #FFFFFF; border-radius: 14px"></div></div>
+          <span style="font-size: 14px; color: #344054">Prepara tu documento: buena luz, sin reflejos, que se lea todo.</span>
+          <div style="display: flex; gap: 8px"><button onClick="{{ sh.identidad }}" style="flex: 1; height: 46px; border: 1px solid #E8EBF0; border-radius: 14px; background: #FFFFFF; font-weight: 800">Repetir</button><button onClick="{{ sh.identidad }}" style="flex: 1; height: 46px; border: 0; border-radius: 14px; background: #0B57D0; color: #FFFFFF; font-weight: 800">Usar esta foto</button></div>
+        </sc-if>
+        <sc-if value="{{ is.permisos }}" hint-placeholder-val="{{ false }}">
+          <span style="font-size: 20px; font-weight: 900">Permisos y servicios</span>
+          <sc-for list="{{ perms }}" as="pe" hint-placeholder-count="4"><div style="height: 50px; border-bottom: 1px solid #F0F2F5; display: flex; align-items: center; justify-content: space-between; font-size: 14px"><span>{{ pe.name }}</span><b style="color: {{ pe.c }}">{{ pe.v }}</b></div></sc-for>
+          <span style="font-size: 13px; font-weight: 800; color: #667085">SERVICIOS AUTORIZADOS</span>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap; font-size: 13px; font-weight: 700"><span style="padding: 7px 12px; border-radius: 99px; background: #ECFDF3; color: #15803D">Taxi · Aprobado</span><span style="padding: 7px 12px; border-radius: 99px; background: #FFFAEB; color: #B54708">Paquetería · En revisión</span><span style="padding: 7px 12px; border-radius: 99px; border: 1px solid #0B57D0; color: #0B57D0">+ Solicitar</span></div>
+          <button style="height: 46px; border: 1px solid #E8EBF0; border-radius: 14px; background: #FFFFFF; font-weight: 800">Probar mi teléfono</button>
+        </sc-if>
+        <sc-if value="{{ is.plan }}" hint-placeholder-val="{{ false }}">
+          <div style="border-radius: 18px; background: linear-gradient(135deg, #0B57D0, #073B8C); color: #FFFFFF; padding: 16px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; opacity: 0.85">Tu plan vence en</span><b style="font-size: 22px">3 días · 4 h · 12 min</b></div>
+          <span style="font-size: 16px; font-weight: 900">Elige tu plan</span>
+          <div style="display: flex; gap: 8px"><div style="flex: 1; border: 2px solid #0B57D0; border-radius: 14px; padding: 12px; display: flex; flex-direction: column"><b>Semanal</b><span style="font-size: 20px; font-weight: 900; color: #0B57D0">Bs 35</span></div><div style="flex: 1; border: 1px solid #E8EBF0; border-radius: 14px; padding: 12px; display: flex; flex-direction: column"><b>Mensual</b><span style="font-size: 20px; font-weight: 900; color: #0B57D0">Bs 120</span></div></div>
+          <button onClick="{{ sh.close }}" style="height: 48px; border: 0; border-radius: 14px; background: #0B57D0; color: #FFFFFF; font-weight: 800">Comprar plan</button>
+          <span style="font-size: 13px; color: #667085">Historial de pagos debajo, en la misma hoja.</span>
+        </sc-if>
+        <sc-if value="{{ is.qr }}" hint-placeholder-val="{{ false }}">
+          <span style="font-size: 20px; font-weight: 900">Mi QR de pago</span>
+          <div style="align-self: center; width: 170px; height: 170px; border-radius: 16px; border: 2px dashed #0B57D0; display: flex; align-items: center; justify-content: center; color: #0B57D0; font-weight: 800">Subir QR</div>
+          <span style="font-size: 13px; color: #667085; text-align: center">Los pasajeros lo verán al pagar con QR.</span>
+        </sc-if>
+      </div>
+    </sc-if>
+  </div>
+
+  <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; font-family: Inter, system-ui, sans-serif; color: #101828">
+    <span style="font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #475467">7 · CONDUCTOR: REGISTRO Y CUENTA</span>
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 17px; font-weight: 900">{{ info.title }}</span>
+      <span style="font-size: 12px; font-weight: 800; color: #B54708">ANTES ERAN</span>
+      <span style="font-size: 13px; line-height: 1.5; color: #344054; white-space: pre-line">{{ info.before }}</span>
+      <span style="font-size: 12px; font-weight: 800; color: #067647">AHORA</span>
+      <span style="font-size: 13px; line-height: 1.5; color: #344054">{{ info.now }}</span>
+    </div>
+    <span style="font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #475467">IR A</span>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <sc-for list="{{ steps }}" as="st" hint-placeholder-count="3">
+        <button onClick="{{ st.pick }}" style="height: 44px; border-radius: 12px; border: 1px solid {{ st.border }}; background: {{ st.bg }}; text-align: left; padding: 0 14px; font-size: 14px; font-weight: 700; color: #101828">{{ st.label }}</button>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":780,"height":884}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { s: 'registro', sheet: null, open: 1, ok: [true, false, false, false], tp: 0 }; }
+  renderVals() {
+    const st = this.state;
+    const names = ['registro', 'cuenta', 'progreso'];
+    const s = {}; const go = {};
+    names.forEach((x) => { s[x] = st.s === x; go[x] = () => this.setState({ s: x, sheet: null }); });
+    const sheets = ['identidad', 'camara', 'permisos', 'plan', 'qr'];
+    const is = {}; const sh = { close: () => this.setState({ sheet: null }) };
+    sheets.forEach((x) => { is[x] = st.sheet === x; sh[x] = () => this.setState({ sheet: x }); });
+    const SECS = [['País, ciudad y servicios', 'GPS, zona y qué harás'], ['Identidad', 'Carnet frente, reverso y selfie'], ['Vehículo', 'Tipo, datos y fotos'], ['Documentos', 'Licencia y papeles del vehículo']];
+    const done = st.ok.filter(Boolean).length;
+    const INFO = {
+      registro: { title: 'Registro en una página', before: '• Stepper de 5 pasos (5 vistas)\n• Carga de documento (pantalla)\n• Captura manual de 4 pasos (pantalla)\n• Captura guiada (pantalla por foto)\n• Visor de foto (pantalla negra)\n• El carnet se pedía en Perfil y otra vez en Documentos', now: 'Una página con 4 secciones que se abren y guardan por separado. El carnet se pide una vez, en una hoja con 3 ranuras que abren la cámara.' },
+      cuenta: { title: 'Perfil del conductor', before: '• Vehículo y documentos (pantalla) + editor enfocado (otra pantalla)\n• Permisos y servicios (pantalla)\n• Mis servicios autorizados (pantalla)\n• Plan / Suscripción (pantalla)\n• Mi QR de pago (pantalla)', now: 'Un menú: vehículo y documentos vuelven al mismo registro; Permisos con servicios, Plan y QR son hojas.' },
+      progreso: { title: 'Mi progreso', before: '• Mi nivel (pantalla)\n• Mi prioridad (pantalla)\n• Campeonato (pantalla con 3 pestañas + hoja de reglas)', now: 'Una pantalla con pestañas Nivel, Prioridad y Campeonato.' }
+    };
+    return {
+      s, go, is, sh, anySheet: st.sheet !== null,
+      done, pct: done * 25, sendBg: done === 4 ? '#0B57D0' : '#98A2B3',
+      secs: SECS.map((x, i) => ({
+        name: x[0], sub: st.ok[i] ? 'Listo' : x[1], open: st.open === i,
+        mark: st.ok[i] ? '✓' : String(i + 1), dotBg: st.ok[i] ? '#15803D' : '#98A2B3', chev: st.open === i ? '⌃' : '⌄',
+        isZona: i === 0, isId: i === 1, isVeh: i === 2, isDoc: i === 3,
+        toggle: () => this.setState({ open: st.open === i ? -1 : i }),
+        save: () => { const ok = st.ok.slice(); ok[i] = true; this.setState({ ok, open: i < 3 ? i + 1 : -1 }); }
+      })),
+      slots: ['Frente', 'Reverso', 'Selfie'],
+      cuentaMenu: [
+        ['Vehículo y documentos', 'Abre tu registro', go.registro],
+        ['Mi progreso', 'Nivel, prioridad y campeonato', go.progreso],
+        ['Permisos y servicios', 'GPS, avisos, llamadas y servicios', sh.permisos],
+        ['Plan / Suscripción', 'Vence en 3 días', sh.plan],
+        ['Mi QR de pago', 'Para cobrar con QR', sh.qr]
+      ].map((m) => ({ name: m[0], sub: m[1], pick: m[2] })),
+      perms: [['Ubicación (GPS)', 'Activo', '#15803D'], ['Notificaciones', 'Activo', '#15803D'], ['Llamadas', 'Activo', '#15803D'], ['Ventana flotante', 'Falta', '#B54708']].map((x) => ({ name: x[0], v: x[1], c: x[2] })),
+      tabsP: ['Nivel', 'Prioridad', 'Campeonato'].map((label, i) => ({ label, pick: () => this.setState({ tp: i }), bg: i === st.tp ? '#0B57D0' : 'transparent', color: i === st.tp ? '#FFFFFF' : '#344054' })),
+      p: { nivel: st.tp === 0, prioridad: st.tp === 1, campeonato: st.tp === 2 },
+      info: INFO[st.s],
+      steps: names.map((k) => ({ label: INFO[k].title, pick: go[k], bg: st.s === k ? '#E8EEFB' : '#FFFFFF', border: st.s === k ? '#0B57D0' : '#E8EBF0' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

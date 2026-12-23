@@ -1,4 +1,7 @@
 """Genera proyecto/Flujos.dc.html: los cuatro servicios lado a lado, paso a paso. Los textos son los de servicio.py."""
+import os, sys
+here = os.path.dirname(os.path.abspath(__file__))
+sys.path[:0] = [here, os.path.join(here, '..', '..', 'flujo-pasajero', 'generador')]
 import proto
 from pedidos import B, I
 MUT = '#4B5563'

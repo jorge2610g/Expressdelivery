@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Panel admin: orden de la barra</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button,select{font-family:inherit}
+a{color:#0B57D0}a:hover{color:#083f99}
+</style>
+</helmet>
+<div style="min-height: 900px; box-sizing: border-box; background: #F3F4F6; font-family: Inter, system-ui, sans-serif; color: #111827; display: flex; flex-wrap: wrap">
+  <aside style="flex: 1 1 220px; max-width: 240px; background: #111827; color: #E5E7EB; padding: 24px 16px; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px">
+    <p style="margin: 0 0 16px; font-size: 18px; font-weight: 800; color: #FFFFFF">Express Admin</p>
+    <p style="margin: 0; padding: 10px 12px; font-size: 14px; color: #D1D5DB">Zonas</p>
+    <p style="margin: 0; padding: 10px 12px; font-size: 14px; color: #D1D5DB">Servicios por zona</p>
+    <p style="margin: 0; padding: 10px 12px; font-size: 14px; font-weight: 700; color: #FFFFFF; background: #1F2937; border-radius: 8px">Barra de la app</p>
+    <p style="margin: 0; padding: 10px 12px; font-size: 14px; color: #D1D5DB">Conductores</p>
+  </aside>
+
+  <main style="flex: 999 1 560px; min-width: 0; padding: 32px 40px; box-sizing: border-box; display: flex; flex-direction: column; gap: 24px; max-width: 1040px">
+    <div style="display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end; justify-content: space-between">
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <h1 style="margin: 0; font-size: 26px; font-weight: 800">Barra de la app</h1>
+        <p style="margin: 0; font-size: 14px; color: #4B5563">Elige el orden de los botones. Solo se muestran los servicios activos en la zona.</p>
+      </div>
+      <div style="display: flex; flex-direction: column; gap: 6px">
+        <label for="zona" style="font-size: 13px; font-weight: 700; color: #374151">Zona</label>
+        <select id="zona" onChange="{{pickZone}}" style="min-height: 44px; min-width: 220px; padding: 0 12px; border-radius: 10px; border: 1px solid #D1D5DB; background: #FFFFFF; font-size: 14px">
+          <option value="iquique">Iquique (Chile)</option>
+          <option value="trinidad">Trinidad (Bolivia)</option>
+        </select>
+      </div>
+    </div>
+
+    <div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+      <section style="flex: 1 1 420px; min-width: 0; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 800">Orden de los botones</h2>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+          <div style="display: flex; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid #E5E7EB; border-radius: 12px; background: #FAFAFB">
+            <span style="width: 28px; height: 28px; flex: none; border-radius: 14px; background: #E6EEFC; color: #0B57D0; font-size: 13px; font-weight: 800; display: inline-flex; align-items: center; justify-content: center">{{r.pos}}</span>
+            <span style="flex: 1; min-width: 0; font-size: 15px; font-weight: 700">{{r.label}}</span>
+            <span style="{{r.badgeStyle}}">{{r.status}}</span>
+            <button type="button" onClick="{{r.up}}" disabled="{{r.first}}" aria-label="Subir {{r.label}}" style="width: 44px; height: 44px; border-radius: 10px; border: 1px solid #D1D5DB; background: #FFFFFF; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"></path></svg></button>
+            <button type="button" onClick="{{r.down}}" disabled="{{r.last}}" aria-label="Bajar {{r.label}}" style="width: 44px; height: 44px; border-radius: 10px; border: 1px solid #D1D5DB; background: #FFFFFF; cursor: pointer; display: inline-flex; align-items: center; justify-content: center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111827" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+          </div>
+        </sc-for>
+        <p style="margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: #4B5563">Los servicios apagados se encienden en «Servicios por zona». Aquí solo se elige el orden.</p>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap; align-items: center">
+          <button type="button" onClick="{{save}}" style="min-height: 44px; padding: 0 20px; border-radius: 10px; border: none; background: #0B57D0; color: #FFFFFF; font-size: 14px; font-weight: 700; cursor: pointer">Guardar orden</button>
+          <button type="button" onClick="{{reset}}" style="min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #D1D5DB; background: #FFFFFF; font-size: 14px; font-weight: 600; cursor: pointer">Volver al orden normal</button>
+          <span style="font-size: 13px; font-weight: 700; color: #047857">{{saved}}</span>
+        </div>
+      </section>
+
+      <section style="flex: 1 1 320px; min-width: 0; background: #FFFFFF; border: 1px solid #E5E7EB; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 14px">
+        <h2 style="margin: 0; font-size: 16px; font-weight: 800">Así se ve en la app</h2>
+        <p style="margin: 0; font-size: 13px; color: #4B5563">{{previewNote}}</p>
+        <div style="border: 1px solid #E5E7EB; border-radius: 18px; padding: 8px 6px; display: flex; gap: 4px; background: #FFFFFF">
+          <sc-for list="{{preview}}" as="p" hint-placeholder-count="4">
+            <div style="{{p.style}}">{{p.label}}</div>
+          </sc-for>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      zone: 'iquique',
+      order: { iquique: ['ride', 'restaurants', 'delivery', 'markets'], trinidad: ['ride', 'restaurants', 'delivery', 'markets'] },
+      saved: '',
+    };
+  }
+  renderVals() {
+    const LABEL = { ride: 'Viajes', restaurants: 'Restaurante', delivery: 'Envíos', markets: 'Supermercado' };
+    const ACTIVE = { iquique: { ride: true, restaurants: true, delivery: true, markets: false }, trinidad: { ride: true, restaurants: false, delivery: false, markets: false } };
+    const zone = this.state.zone;
+    const order = this.state.order[zone];
+    const on = ACTIVE[zone];
+    const move = (i, d) => () => {
+      const next = order.slice();
+      const j = i + d;
+      if (j < 0 || j >= next.length) return;
+      [next[i], next[j]] = [next[j], next[i]];
+      this.setState({ order: { ...this.state.order, [zone]: next }, saved: '' });
+    };
+    const rows = order.map((k, i) => ({
+      pos: String(i + 1), label: LABEL[k], status: on[k] ? 'Activo' : 'Apagado',
+      badgeStyle: 'font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 12px; ' + (on[k] ? 'background: #DCFCE7; color: #166534' : 'background: #F3F4F6; color: #4B5563'),
+      first: i === 0, last: i === order.length - 1, up: move(i, -1), down: move(i, 1),
+    }));
+    const active = order.filter((k) => on[k]);
+    const single = active.length <= 1;
+    const keys = single ? ['Inicio', 'Historial', 'Billetera', 'Perfil'] : active.map((k) => LABEL[k]);
+    const preview = keys.map((label, i) => ({
+      label,
+      style: 'flex: 1; min-width: 0; min-height: 48px; border-radius: 24px; display: flex; align-items: center; justify-content: center; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; ' + (i === 0 ? 'background: #E6EEFC; color: #0B57D0; font-weight: 800' : 'color: #4B5563; font-weight: 600'),
+    }));
+    const previewNote = single
+      ? 'Esta zona tiene un solo servicio activo, así que la barra muestra los accesos directos.'
+      : 'Se muestran ' + active.length + ' botones: los servicios activos, en tu orden.';
+    return {
+      rows, preview, previewNote, saved: this.state.saved,
+      pickZone: (e) => this.setState({ zone: e.target.value, saved: '' }),
+      save: () => this.setState({ saved: 'Orden guardado para ' + (zone === 'iquique' ? 'Iquique' : 'Trinidad') }),
+      reset: () => this.setState({ order: { ...this.state.order, [zone]: ['ride', 'restaurants', 'delivery', 'markets'] }, saved: '' }),
+    };
+  }
+}
+</script>
+</body>
+</html>

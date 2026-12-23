@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Conductor trabajando</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#0B57D0}a:hover{color:#01339E}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 780px; height: 884px; box-sizing: border-box; padding: 20px; background: #E9EDF3; display: flex; gap: 20px; font-family: Roboto, system-ui, sans-serif">
+
+  <div style="width: 390px; height: 844px; flex: none; position: relative; overflow: hidden; border-radius: 40px; background: #EEF1F6; box-shadow: 0 10px 30px rgba(16,24,40,0.18); color: #101828">
+    <svg width="390" height="844" viewBox="0 0 390 844" aria-hidden="true" style="position: absolute; inset: 0"><rect width="390" height="844" fill="#EEF1F6"/><path d="M0 180 H390 M0 420 H390 M0 640 H390 M90 0 V844 M260 0 V844" stroke="#FFFFFF" stroke-width="16"/><path d="M0 300 C120 280 220 330 390 260" stroke="#FFFFFF" stroke-width="10" fill="none"/><circle cx="195" cy="380" r="12" fill="#0B57D0" stroke="#FFFFFF" stroke-width="4"/></svg>
+
+    <div style="position: absolute; left: 14px; right: 14px; top: 44px; display: flex; align-items: center; gap: 8px">
+      <button onClick="{{ sh.menu }}" aria-label="Menú" style="width: 44px; height: 44px; border-radius: 50%; border: 0; background: #FFFFFF; box-shadow: 0 3px 8px rgba(0,0,0,0.2); font-size: 18px">≡</button>
+      <button onClick="{{ toggleHoy }}" style="flex: 1; height: 44px; border-radius: 22px; border: 0; background: #FFFFFF; box-shadow: 0 3px 8px rgba(0,0,0,0.2); font-weight: 900; font-size: 15px">Hoy · Bs 186 ▾</button>
+      <span style="height: 44px; padding: 0 12px; border-radius: 22px; background: #FFFFFF; box-shadow: 0 3px 8px rgba(0,0,0,0.2); display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 13px"><span style="width: 9px; height: 9px; border-radius: 50%; background: {{ dot }}"></span>{{ estado }}</span>
+    </div>
+    <sc-if value="{{ showHoy }}" hint-placeholder-val="{{ false }}">
+      <div style="position: absolute; left: 14px; right: 14px; top: 96px; background: #FFFFFF; border-radius: 18px; box-shadow: 0 6px 18px rgba(0,0,0,0.15); padding: 14px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); text-align: center">
+        <span style="display: flex; flex-direction: column"><b style="font-size: 17px">9</b><span style="font-size: 11.5px; color: #667085">Viajes completados</span></span>
+        <span style="display: flex; flex-direction: column"><b style="font-size: 17px">5 h 20</b><span style="font-size: 11.5px; color: #667085">En línea</span></span>
+        <span style="display: flex; flex-direction: column"><b style="font-size: 17px">4.9</b><span style="font-size: 11.5px; color: #667085">Calificación</span></span>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ s.offline }}" hint-placeholder-val="{{ true }}">
+      <div style="position: absolute; left: 0; right: 0; bottom: 84px; background: #FFFFFF; border-radius: 26px 26px 0 0; padding: 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 -6px 18px rgba(0,0,0,0.1)">
+        <div style="display: flex; gap: 12px; align-items: center"><span style="width: 48px; height: 48px; border-radius: 14px; background: #EAF2FF; color: #0B57D0; display: flex; align-items: center; justify-content: center; font-weight: 900">⏻</span><span style="display: flex; flex-direction: column"><b style="font-size: 18px">Estás fuera de línea</b><span style="font-size: 13px; color: #667085">Actívate para recibir solicitudes.</span></span></div>
+        <button onClick="{{ sh.conectar }}" style="height: 46px; border: 0; border-radius: 14px; background: #0B57D0; color: #FFFFFF; font-size: 16px; font-weight: 800">Ponerme en línea</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ s.online }}" hint-placeholder-val="{{ false }}">
+      <div style="position: absolute; left: 0; right: 0; bottom: 84px; background: #FFFFFF; border-radius: 26px 26px 0 0; padding: 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 -6px 18px rgba(0,0,0,0.1)">
+        <div style="display: flex; gap: 12px; align-items: center"><span style="width: 48px; height: 48px; border-radius: 14px; background: #ECFDF3; color: #12B76A; display: flex; align-items: center; justify-content: center; font-weight: 900">●</span><span style="flex: 1; display: flex; flex-direction: column"><b style="font-size: 17px">Esperando solicitudes…</b><span style="font-size: 13px; color: #667085">Cuando llegue un viaje o una entrega aparecerá aquí automáticamente.</span></span><span style="font-size: 12px; font-weight: 900; color: #FFFFFF; background: #DC2626; border-radius: 99px; padding: 3px 8px">{{ reqCount }}</span></div>
+        <div style="display: flex; gap: 8px"><button onClick="{{ go.solicitud }}" style="flex: 1; height: 46px; border: 0; border-radius: 14px; background: #0B57D0; color: #FFFFFF; font-weight: 800">Ver solicitud (simular)</button><button onClick="{{ go.offline }}" style="height: 46px; padding: 0 14px; border: 1px solid #E3E7EF; border-radius: 14px; background: #FFFFFF; font-weight: 700">Desconectarme</button></div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ s.solicitud }}" hint-placeholder-val="{{ false }}">
+      <div style="position: absolute; inset: 0; background: rgba(8,10,24,0.35)"></div>
+      <div style="position: absolute; left: 12px; right: 12px; top: 100px; display: flex; align-items: center; gap: 8px"><span style="height: 32px; padding: 0 12px; border-radius: 99px; background: #101828; color: #FFFFFF; display: flex; align-items: center; font-size: 13px; font-weight: 800">Solicitud de viaje</span><span style="flex: 1"></span><span style="height: 32px; padding: 0 12px; border-radius: 99px; background: #FFFFFF; display: flex; align-items: center; font-size: 13px; font-weight: 900">18 s</span></div>
+      <div style="position: absolute; left: 12px; right: 12px; bottom: 96px; background: #FFFFFF; border-radius: 24px; padding: 16px; display: flex; flex-direction: column; gap: 10px">
+        <div style="display: flex; align-items: center; gap: 10px"><span style="width: 52px; height: 52px; border-radius: 50%; border: 3px solid #F79009; background: #E6EEFC; display: flex; align-items: center; justify-content: center; font-weight: 900; color: #0B57D0">MR</span><span style="flex: 1; display: flex; flex-direction: column"><b style="font-size: 17px">María Rojas</b><span style="font-size: 12px; color: #667085">★ 4.9 · <b style="color: #15803D">VERIFICADO</b></span></span><span style="display: flex; flex-direction: column; align-items: flex-end"><span style="font-size: 11px; font-weight: 800; color: #667085">OFRECE</span><b style="font-size: 24px">Bs 15</b></span></div>
+        <div style="background: #F5F7FA; border-radius: 14px; padding: 10px 12px; font-size: 13.5px; display: flex; flex-direction: column; gap: 4px"><span><b>A ·</b> Calle Sucre 220</span><span><b>B ·</b> Plaza Prat</span></div>
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; text-align: center">
+          <span style="background: #F5F7FA; border-radius: 12px; padding: 8px 0; display: flex; flex-direction: column"><span style="font-size: 10.5px; font-weight: 800; color: #667085">VIAJE</span><b style="font-size: 14px">4,2 km</b></span>
+          <span style="background: #F5F7FA; border-radius: 12px; padding: 8px 0; display: flex; flex-direction: column"><span style="font-size: 10.5px; font-weight: 800; color: #667085">A RECOGER</span><b style="font-size: 14px">3 min</b></span>
+          <span style="background: #F5F7FA; border-radius: 12px; padding: 8px 0; display: flex; flex-direction: column"><span style="font-size: 10.5px; font-weight: 800; color: #667085">PAGO</span><b style="font-size: 14px">Efectivo</b></span>
+        </div>
+        <span style="font-size: 11px; font-weight: 800; color: #667085">PEDIR MÁS POR ESTE VIAJE</span>
+        <div style="display: flex; gap: 6px"><sc-for list="{{ ups }}" as="u" hint-placeholder-count="3"><button onClick="{{ u.pick }}" style="flex: 1; height: 36px; border-radius: 99px; border: 1px solid #F79009; background: {{ u.bg }}; color: #B54708; font-weight: 800">+ Bs {{ u.v }}</button></sc-for></div>
+        <div style="display: flex; gap: 8px"><button onClick="{{ go.online }}" aria-label="Rechazar" style="width: 56px; height: 56px; border-radius: 16px; border: 0; background: #DC2626; color: #FFFFFF; font-size: 22px; font-weight: 900">×</button><button onClick="{{ go.esperando }}" style="flex: 1; height: 56px; border-radius: 16px; border: 0; background: {{ acceptBg }}; color: #FFFFFF; font-size: 17px; font-weight: 900">{{ acceptLabel }}</button></div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ s.esperando }}" hint-placeholder-val="{{ false }}">
+      <div style="position: absolute; inset: 0; background: rgba(8,10,24,0.45); display: flex; align-items: center; justify-content: center">
+        <div style="width: 290px; background: #FFFFFF; border-radius: 28px; padding: 22px; display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center">
+          <span style="width: 72px; height: 72px; border-radius: 50%; border: 6px solid #E6EEFC; border-top-color: #0B57D0; box-sizing: border-box"></span>
+          <b style="font-size: 17px">Esperando confirmación del pasajero</b>
+          <span style="font-size: 13px; color: #667085">Tu oferta ya fue enviada. Mientras esperas no recibirás ni podrás aceptar otra solicitud.</span>
+          <button onClick="{{ toCamino }}" style="height: 44px; width: 100%; border: 0; border-radius: 14px; background: #0B57D0; color: #FFFFFF; font-weight: 800">Simular: aceptó</button>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ s.activo }}" hint-placeholder-val="{{ false }}">
+      <div style="position: absolute; left: 0; right: 0; bottom: 84px; background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 16px; display: flex; flex-direction: column; gap: 10px; box-shadow: 0 -6px 18px rgba(0,0,0,0.12)">
+        <div style="display: flex; align-items: center; gap: 10px"><span style="width: 48px; height: 48px; border-radius: 50%; background: #E6EEFC; color: #0B57D0; display: flex; align-items: center; justify-content: center; font-weight: 900">MR</span><span style="flex: 1; display: flex; flex-direction: column"><b style="font-size: 17px">{{ fase.title }}</b><span style="font-size: 13px; color: #667085">María Rojas · {{ fase.where }}</span></span><span style="font-size: 14px; font-weight: 900; color: #FFFFFF; background: #0B57D0; border-radius: 99px; padding: 5px 10px">Bs {{ precio }}</span></div>
+        <div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px"><sc-for list="{{ acts }}" as="a" hint-placeholder-count="4"><button onClick="{{ a.pick }}" style="height: 54px; border-radius: 14px; border: 1px solid #E3E7EF; background: #FFFFFF; font-weight: 800; font-size: 13px; color: {{ a.c }}">{{ a.label }}</button></sc-for></div>
+        <sc-if value="{{ fase.pin }}" hint-placeholder-val="{{ false }}">
+          <span style="font-size: 13px; color: #344054">Pide al pasajero el PIN de 4 dígitos antes de iniciar el viaje.</span>
+          <div style="display: flex; gap: 8px"><sc-for list="{{ pinBoxes }}" as="p" hint-placeholder-count="4"><span style="flex: 1; height: 50px; border-radius: 12px; border: 2px solid #0B57D0; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 900">{{ p }}</span></sc-for></div>
+        </sc-if>
+        <sc-if value="{{ fase.cobro }}" hint-placeholder-val="{{ false }}">
+          <div style="background: #F5F7FA; border-radius: 14px; padding: 10px 12px; display: flex; justify-content: space-between; font-size: 14px"><span>Cobra en efectivo</span><b>Bs {{ precio }}</b></div>
+          <span style="font-size: 12px; color: #667085">Asegúrate de que el pasajero llegó a su destino y te pagó.</span>
+        </sc-if>
+        <button onClick="{{ next }}" style="height: 48px; border: 0; border-radius: 16px; background: #0B57D0; color: #FFFFFF; font-size: 16px; font-weight: 800">{{ fase.btn }}</button>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ s.fin }}" hint-placeholder-val="{{ false }}">
+      <div style="position: absolute; left: 0; right: 0; bottom: 84px; background: #FFFFFF; border-radius: 24px 24px 0 0; padding: 18px; display: flex; flex-direction: column; gap: 10px; align-items: center; text-align: center">
+        <span style="width: 64px; height: 64px; border-radius: 50%; background: #16A34A; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 30px; font-weight: 900">✓</span>
+        <b style="font-size: 20px">Viaje completado · Bs {{ precio }}</b>
+        <span style="font-size: 13px; color: #667085">Califica a María</span>
+        <span style="font-size: 28px; color: #F79009; letter-spacing: 4px">★★★★★</span>
+        <button onClick="{{ go.online }}" style="height: 48px; width: 100%; border: 0; border-radius: 16px; background: #0B57D0; color: #FFFFFF; font-weight: 800">Listo · seguir recibiendo</button>
+      </div>
+    </sc-if>
+
+    <div style="position: absolute; left: 0; right: 0; bottom: 0; height: 84px; background: #FFFFFF; border-top: 1px solid #E3E7EF; display: flex; padding: 8px 6px 18px; box-sizing: border-box">
+      <sc-for list="{{ nav }}" as="n" hint-placeholder-count="5">
+        <button onClick="{{ n.pick }}" style="flex: 1; border: 0; background: transparent; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font-size: 11.5px; font-weight: 700; color: {{ n.c }}"><span style="width: 52px; height: 28px; border-radius: 14px; background: {{ n.bg }}"></span>{{ n.label }}</button>
+      </sc-for>
+    </div>
+
+    <sc-if value="{{ anySheet }}" hint-placeholder-val="{{ false }}">
+      <button onClick="{{ sh.close }}" aria-label="Cerrar" style="position: absolute; inset: 0; border: 0; background: rgba(8,10,24,0.5)"></button>
+      <div style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 760px; overflow-y: auto; background: #FFFFFF; border-radius: 26px 26px 0 0; padding: 10px 20px 24px; display: flex; flex-direction: column; gap: 10px">
+        <span style="align-self: center; width: 38px; height: 4px; border-radius: 9px; background: #D0D5DD"></span>
+        <sc-if value="{{ is.menu }}" hint-placeholder-val="{{ false }}">
+          <div style="display: flex; align-items: center; gap: 10px"><span style="width: 48px; height: 48px; border-radius: 50%; background: #0B57D0; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 900">JP</span><span style="display: flex; flex-direction: column"><b style="font-size: 17px">Modo Conductor</b><span style="font-size: 13px; color: #667085">Viajes</span></span></div>
+          <sc-for list="{{ menuItems }}" as="m" hint-placeholder-count="5">
+            <button onClick="{{ m.pick }}" style="height: 50px; border: 0; border-bottom: 1px solid #F0F2F5; background: #FFFFFF; text-align: left; display: flex; flex-direction: column; justify-content: center; padding: 0 4px"><span style="font-size: 15px; font-weight: 700; color: #101828">{{ m.label }}</span><span style="font-size: 12px; color: #667085">{{ m.sub }}</span></button>
+          </sc-for>
+          <a href="Entrada.dc.html" style="height: 46px; border-radius: 14px; border: 1px solid #E3E7EF; display: flex; align-items: center; justify-content: center; font-weight: 800; text-decoration: none; color: #101828">Cambiar de modo</a>
+        </sc-if>
+        <sc-if value="{{ is.conectar }}" hint-placeholder-val="{{ false }}">
+          <span style="font-size: 20px; font-weight: 900">¿Cómo quieres conectarte?</span>
+          <sc-for list="{{ modos }}" as="mo" hint-placeholder-count="2">
+            <button onClick="{{ mo.pick }}" style="border: 2px solid {{ mo.border }}; border-radius: 16px; background: #FFFFFF; padding: 12px; text-align: left; display: flex; flex-direction: column"><b style="font-size: 16px; color: #101828">{{ mo.name }}</b><span style="font-size: 12.5px; color: #667085">{{ mo.sub }}</span></button>
+          </sc-for>
+          <span style="font-size: 12px; color: #667085">Si tu plan venció, aquí mismo verás «Ver planes» en vez de abrir otra ventana.</span>
+          <button onClick="{{ goOnline }}" style="height: 48px; border: 0; border-radius: 14px; background: #0B57D0; color: #FFFFFF; font-weight: 800">Ponerme en línea</button>
+        </sc-if>
+        <sc-if value="{{ is.retos }}" hint-placeholder-val="{{ false }}">
+          <span style="font-size: 20px; font-weight: 900">Retos y referidos</span>
+          <div style="display: flex; gap: 6px"><span style="flex: 1; height: 36px; border-radius: 10px; background: #0B57D0; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-weight: 800">Retos</span><span style="flex: 1; height: 36px; border-radius: 10px; border: 1px solid #E3E7EF; display: flex; align-items: center; justify-content: center; font-weight: 800">Referidos</span><span style="flex: 1; height: 36px; border-radius: 10px; border: 1px solid #E3E7EF; display: flex; align-items: center; justify-content: center; font-weight: 800">Tutoriales</span></div>
+          <div style="border: 1px solid #E3E7EF; border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 6px"><b>Haz 20 viajes esta semana</b><span style="font-size: 12px; color: #667085">Premio Bs 50 · 12/20</span><div style="height: 8px; border-radius: 9px; background: #E3E7EF"><div style="width: 60%; height: 8px; border-radius: 9px; background: #0B57D0"></div></div></div>
+        </sc-if>
+        <sc-if value="{{ is.cancelar }}" hint-placeholder-val="{{ false }}">
+          <span style="font-size: 20px; font-weight: 900">¿Cancelar el viaje?</span>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap; font-size: 13px; font-weight: 700"><span style="padding: 8px 12px; border-radius: 99px; border: 1px solid #E3E7EF">El pasajero no llegó</span><span style="padding: 8px 12px; border-radius: 99px; border: 1px solid #E3E7EF">Dirección incorrecta</span><span style="padding: 8px 12px; border-radius: 99px; border: 1px solid #E3E7EF">Otro motivo</span></div>
+          <button onClick="{{ cancelTrip }}" style="height: 48px; border: 1px solid #D92D20; border-radius: 14px; background: #FFFFFF; color: #D92D20; font-weight: 800">Cancelar viaje</button>
+        </sc-if>
+      </div>
+    </sc-if>
+  </div>
+
+  <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; font-family: Inter, system-ui, sans-serif; color: #101828">
+    <span style="font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #475467">6 · CONDUCTOR TRABAJANDO</span>
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 17px; font-weight: 900">{{ info.title }}</span>
+      <span style="font-size: 12px; font-weight: 800; color: #B54708">ANTES ERAN</span>
+      <span style="font-size: 13px; line-height: 1.5; color: #344054; white-space: pre-line">{{ info.before }}</span>
+      <span style="font-size: 12px; font-weight: 800; color: #067647">AHORA</span>
+      <span style="font-size: 13px; line-height: 1.5; color: #344054">{{ info.now }}</span>
+    </div>
+    <span style="font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #475467">IR A</span>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <sc-for list="{{ steps }}" as="st" hint-placeholder-count="5">
+        <button onClick="{{ st.pick }}" style="height: 44px; border-radius: 12px; border: 1px solid {{ st.border }}; background: {{ st.bg }}; text-align: left; padding: 0 14px; font-size: 14px; font-weight: 700; color: #101828">{{ st.label }}</button>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":780,"height":884}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { s: 'offline', sheet: null, hoy: false, up: -1, fase: 0, modo: 0 }; }
+  renderVals() {
+    const st = this.state;
+    const names = ['offline', 'online', 'solicitud', 'esperando', 'activo', 'fin'];
+    const s = {}; const go = {};
+    names.forEach((x) => { s[x] = st.s === x; go[x] = () => this.setState({ s: x, sheet: null }); });
+    const sheets = ['menu', 'conectar', 'retos', 'cancelar'];
+    const is = {}; const sh = { close: () => this.setState({ sheet: null }) };
+    sheets.forEach((x) => { is[x] = st.sheet === x; sh[x] = () => this.setState({ sheet: x }); });
+    const UPS = [2, 3, 5];
+    const precio = 15 + (st.up >= 0 ? UPS[st.up] : 0);
+    const FASES = [
+      { title: 'En camino al pasajero', where: 'Calle Sucre 220', btn: 'Llegué', pin: false, cobro: false },
+      { title: 'Esperando al pasajero', where: 'Calle Sucre 220', btn: 'Iniciar viaje', pin: true, cobro: false },
+      { title: 'Viaje en curso', where: 'a Plaza Prat', btn: 'Cobrar y completar', pin: false, cobro: true }
+    ];
+    const fase = FASES[st.fase];
+    const online = st.s !== 'offline';
+    const INFO = {
+      offline: { title: 'Fuera de línea', before: '• Tarjeta «Fuera de línea»\n• Diálogo «¿Cómo quieres conectarte?» (Moto Express / Moto Plus)\n• Diálogo «Tu suscripción venció»\n• Resumen de hoy (otra capa) + pestaña Ganancias', now: 'Un botón. La elección de modo y el aviso de plan vencido van en la misma hoja. «Hoy · Bs» arriba abre el resumen sin salir.' },
+      online: { title: 'En línea', before: '• Botón «Solicitudes» con contador\n• Tarjeta «Esperando solicitudes…» (repite lo mismo)\n• Hoja «Solicitudes activas» (72%)', now: 'Una sola tarjeta con el contador. La solicitud aparece directo, sin pasar por la lista.' },
+      solicitud: { title: 'Solicitud entrante', before: '• Hoja «Solicitudes activas»\n• Pop-up de la solicitud (segundo nivel)', now: 'Directo el pop-up, con los mismos textos de hoy: OFRECE, VIAJE / A RECOGER / PAGO, PEDIR MÁS, X roja y ACEPTAR verde (ámbar si contraofertas).' },
+      esperando: { title: 'Esperando al pasajero', before: '• Modal «Esperando confirmación del pasajero»', now: 'Igual que hoy.' },
+      activo: { title: 'Viaje activo', before: '• Tarjeta del viaje\n• Diálogo del PIN\n• «Cancelar» en casilla + botón ancho «Cancelar viaje»\n• Diálogo «Confirmar cobro» + «¿Finalizar este viaje?»', now: 'Una tarjeta: el PIN se escribe dentro, Cancelar una sola vez (en las acciones) y el cobro aparece en la misma tarjeta con un solo botón.' },
+      fin: { title: 'Fin del viaje', before: '• Diálogo de cobro\n• Calificación pendiente (tarjeta aparte en el inicio)', now: 'Una tarjeta con el monto y las estrellas; al tocar «Listo» sigues en línea.' }
+    };
+    return {
+      s, go, is, sh, anySheet: st.sheet !== null,
+      showHoy: st.hoy, toggleHoy: () => this.setState({ hoy: !st.hoy }),
+      dot: online ? '#12B76A' : '#98A2B3', estado: online ? 'En línea' : 'Fuera de línea',
+      reqCount: 1, precio,
+      ups: UPS.map((v, i) => ({ v, bg: i === st.up ? '#FEF0C7' : '#FFFFFF', pick: () => this.setState({ up: i === st.up ? -1 : i }) })),
+      acceptBg: st.up >= 0 ? '#F79009' : '#16A34A',
+      acceptLabel: st.up >= 0 ? 'CONTRAOFERTAR · Bs ' + precio : 'ACEPTAR · Bs ' + precio,
+      toCamino: () => this.setState({ s: 'activo', fase: 0 }),
+      fase,
+      pinBoxes: ['4', '8', '2', '6'],
+      next: () => { if (st.fase < 2) this.setState({ fase: st.fase + 1 }); else this.setState({ s: 'fin' }); },
+      acts: [['Waze', '#101828', null], ['Chat', '#101828', null], ['Llamar', '#101828', null], [st.fase === 2 ? 'SOS' : 'Cancelar', '#D92D20', st.fase === 2 ? null : sh.cancelar]].map((a) => ({ label: a[0], c: a[1], pick: a[2] || (() => {}) })),
+      cancelTrip: () => this.setState({ s: 'online', sheet: null, fase: 0 }),
+      modos: [['Moto Express', 'Viajes normales'], ['Moto Plus', 'Con sombrilla · de 6 a 18 h']].map((m, i) => ({ name: m[0], sub: m[1], border: i === st.modo ? '#0B57D0' : '#E3E7EF', pick: () => this.setState({ modo: i }) })),
+      goOnline: () => this.setState({ s: 'online', sheet: null }),
+      menuItems: [
+        ['Retos, referidos y tutoriales', 'Antes 3 pantallas, ahora 3 pestañas', sh.retos],
+        ['Avisos', 'Novedades de Express', () => {}],
+        ['Permisos y servicios', 'Incluye la ventana flotante', () => {}],
+        ['Mi perfil y documentos', 'Registro, vehículo y plan', () => {}]
+      ].map((m) => ({ label: m[0], sub: m[1], pick: m[2] })),
+      nav: ['Inicio', 'Historial', 'Ganancias', 'Billetera', 'Perfil'].map((label, i) => ({ label, c: i === 0 ? '#0B57D0' : '#667085', bg: i === 0 ? '#E6EEFC' : 'transparent', pick: i === 4 ? (() => {}) : (() => {}) })),
+      info: INFO[st.s],
+      steps: names.map((k) => ({ label: INFO[k].title, pick: k === 'activo' ? (() => this.setState({ s: 'activo', fase: 0, sheet: null })) : go[k], bg: st.s === k ? '#E8EEFB' : '#FFFFFF', border: st.s === k ? '#0B57D0' : '#E3E7EF' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

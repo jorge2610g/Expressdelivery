@@ -1,6 +1,7 @@
+import os
 from PIL import Image,ImageDraw,ImageFont
 f=lambda s:ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf',s)
-I='/home/user/expressdelivery/docs/maquetas/icono-navidad/'
+I=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','..','icono-navidad','')
 s=Image.new('RGB',(1500,820),'#E5E7EB'); d=ImageDraw.Draw(s)
 def ma(n,r):
     k=Image.new('L',(n*4,n*4),0); ImageDraw.Draw(k).rounded_rectangle((0,0,n*4-1,n*4-1),r*4,fill=255); return k.resize((n,n),Image.LANCZOS)

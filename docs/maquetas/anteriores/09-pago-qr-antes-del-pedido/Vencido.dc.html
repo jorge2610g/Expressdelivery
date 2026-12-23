@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Si no paga</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#8FB0FF}a:hover{color:#C7D6FF}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; background: #0B1220; color: #E8EDF7; font-family: Inter, system-ui, sans-serif; display: flex; flex-direction: column">
+<div style="flex: 1; padding: 24px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 18px; text-align: center">
+<div style="width: 120px; height: 120px; border-radius: 60px; background: #33240E; display: flex; align-items: center; justify-content: center">
+<svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#F5B547" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+</div>
+<h1 style="margin: 0; font-size: 26px; font-weight: 800">El QR venció</h1>
+<div style="font-size: 16px; color: #B8C4DC; line-height: 1.5; max-width: 310px">No recibimos el pago, así que <b style="color: #E8EDF7">no enviamos tu pedido</b> al local. No se te cobró nada.</div>
+<div style="width: 100%; box-sizing: border-box; background: #131C2E; border: 1px solid #24304A; border-radius: 16px; padding: 14px 16px; font-size: 14px; color: #9AA6BD; line-height: 1.5; text-align: left">Tu carrito sigue guardado. Puedes generar un QR nuevo o elegir otra forma de pago.</div>
+<div style="font-size: 13px; color: #9AA6BD">Lo mismo pasa si tocas «Cancelar» en la pantalla de pago.</div>
+</div>
+<div style="padding: 16px; display: flex; flex-direction: column; gap: 10px">
+<a href="Pagar.dc.html" style="display: flex; align-items: center; justify-content: center; height: 56px; border-radius: 16px; background: #3D6BF5; color: #FFFFFF; font-size: 17px; font-weight: 700; text-decoration: none">Generar QR nuevo</a>
+<a href="Main.dc.html" style="display: flex; align-items: center; justify-content: center; height: 52px; border-radius: 16px; border: 1px solid #2E3B58; color: #E8EDF7; font-size: 16px; font-weight: 600; text-decoration: none">Cambiar forma de pago</a>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

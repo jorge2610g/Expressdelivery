@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Market: restaurantes y supermercado</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500;700;900&family=Inter:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#01339E}a:hover{color:#1769E0}
+button{font-family:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 780px; height: 884px; box-sizing: border-box; padding: 20px; background: #E9EDF3; display: flex; gap: 20px; font-family: Roboto, system-ui, sans-serif">
+
+  <div style="width: 390px; height: 844px; flex: none; position: relative; overflow: hidden; border-radius: 40px; background: #F5F7FB; box-shadow: 0 10px 30px rgba(16,24,40,0.18); color: #101828">
+
+    <sc-if value="{{ s.inicio }}" hint-placeholder-val="{{ true }}">
+      <div style="position: absolute; inset: 0; overflow-y: auto; padding-bottom: 110px">
+        <div style="background: #FFFFFF; padding: 44px 16px 12px; display: flex; align-items: center; gap: 10px">
+          <div style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 11px; color: #667085">Entregar en</span><span style="font-size: 15px; font-weight: 900">Av. 6 de Agosto 410 ▾</span></div>
+          <button aria-label="Carrito" style="width: 40px; height: 40px; border-radius: 12px; border: 0; background: #EAF2FF; color: #1769E0; font-weight: 900">{{ cartCount }}</button>
+          <button aria-label="Mi cuenta" style="width: 44px; height: 44px; border-radius: 50%; border: 0; background: #FFFFFF; box-shadow: 0 3px 8px rgba(0,0,0,0.2); color: #0B57D0; font-weight: 900">●</button>
+        </div>
+        <div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 14px">
+          <div style="height: 48px; border-radius: 14px; background: #FFFFFF; border: 1px solid #E3E7EF; display: flex; align-items: center; padding: 0 14px; color: #667085; font-size: 15px">⌕ Buscar en Supermercado</div>
+          <div style="height: 128px; border-radius: 18px; background: linear-gradient(135deg, #01339E, #1769E0); padding: 18px; box-sizing: border-box; display: flex; flex-direction: column; justify-content: flex-end; color: #FFFFFF"><span style="font-size: 20px; font-weight: 900">Ofertas de la semana</span><span style="font-size: 13px">Hasta 30% menos</span></div>
+          <div style="display: flex; gap: 12px; overflow: hidden">
+            <sc-for list="{{ cats }}" as="c" hint-placeholder-count="4">
+              <div style="display: flex; flex-direction: column; align-items: center; gap: 6px; width: 76px; flex: none"><span style="width: 64px; height: 64px; border-radius: 50%; background: {{ c.bg }}; display: flex; align-items: center; justify-content: center; font-weight: 900; color: #344054">{{ c.ini }}</span><span style="font-size: 12px; font-weight: 700; text-align: center">{{ c.name }}</span></div>
+            </sc-for>
+          </div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap"><span style="height: 34px; padding: 0 12px; border-radius: 99px; border: 1px solid #E3E7EF; background: #FFFFFF; display: flex; align-items: center; font-size: 13px; font-weight: 700">Filtrar ▾</span><span style="height: 34px; padding: 0 12px; border-radius: 99px; border: 1px solid #E3E7EF; background: #FFFFFF; display: flex; align-items: center; font-size: 13px; font-weight: 700">Descuentos</span><span style="height: 34px; padding: 0 12px; border-radius: 99px; border: 1px solid #E3E7EF; background: #FFFFFF; display: flex; align-items: center; font-size: 13px; font-weight: 700">Express Plus</span></div>
+          <span style="font-size: 18px; font-weight: 900">Locales</span>
+          <button onClick="{{ go.tienda }}" style="border: 1px solid #E3E7EF; border-radius: 18px; background: #FFFFFF; padding: 0; overflow: hidden; text-align: left; display: flex; flex-direction: column">
+            <span style="height: 110px; background: #D9E2D3; display: block"></span>
+            <span style="padding: 10px 12px; display: flex; flex-direction: column; gap: 2px"><span style="font-size: 16px; font-weight: 900; color: #101828">Súper Demo Iquique</span><span style="font-size: 13px; color: #667085">15-40 min · Envío Bs 8 · <b style="color: #14804A">Abierto</b></span></span>
+          </button>
+        </div>
+      </div>
+      <div style="position: absolute; left: 12px; right: 12px; bottom: 16px; height: 72px; border-radius: 36px; background: #FFFFFF; box-shadow: 0 6px 18px rgba(0,0,0,0.15); display: flex; padding: 6px; box-sizing: border-box; gap: 4px; font-size: 11px">
+        <a href="PedirViaje.dc.html" style="flex: 1; color: #6B7280; display: flex; align-items: center; justify-content: center; font-weight: 700; text-decoration: none">Viajes</a>
+        <span style="flex: 1; color: #6B7280; display: flex; align-items: center; justify-content: center; font-weight: 700">Restaurante</span>
+        <span style="flex: 1; color: #6B7280; display: flex; align-items: center; justify-content: center; font-weight: 700">Envíos</span>
+        <span style="flex: 1; border-radius: 30px; background: #E6EEFC; color: #0B57D0; display: flex; align-items: center; justify-content: center; font-weight: 900">Supermercado</span>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ s.tienda }}" hint-placeholder-val="{{ false }}">
+      <div style="position: absolute; inset: 0; overflow-y: auto; padding-bottom: 90px">
+        <div style="padding: 44px 12px 8px; display: flex; gap: 8px; align-items: center; background: #FFFFFF">
+          <button onClick="{{ go.inicio }}" aria-label="Volver" style="width: 42px; height: 42px; border-radius: 12px; border: 0; background: #F2F4F7; font-size: 18px">‹</button>
+          <div style="flex: 1; height: 42px; border-radius: 12px; background: #F2F4F7; display: flex; align-items: center; padding: 0 12px; color: #667085; font-size: 14px">⌕ Buscar en la tienda</div>
+        </div>
+        <div style="height: 150px; background: #D9E2D3"></div>
+        <div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 12px">
+          <div style="display: flex; align-items: center; justify-content: space-between"><span style="font-size: 22px; font-weight: 900">Súper Demo Iquique</span><span style="font-size: 12px; font-weight: 800; color: #14804A; background: #ECFDF3; padding: 4px 8px; border-radius: 99px">Abierto hasta 22:00</span></div>
+          <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); background: #FFFFFF; border: 1px solid #E3E7EF; border-radius: 16px; padding: 10px 0; text-align: center">
+            <span style="display: flex; flex-direction: column"><b style="font-size: 14px">15-40 min</b><span style="font-size: 11.5px; color: #667085">Tiempo</span></span>
+            <span style="display: flex; flex-direction: column"><b style="font-size: 14px">Bs 8</b><span style="font-size: 11.5px; color: #667085">Envío</span></span>
+            <span style="display: flex; flex-direction: column"><b style="font-size: 14px">Sin mínimo</b><span style="font-size: 11.5px; color: #667085">Compra mínima</span></span>
+          </div>
+          <div style="display: flex; justify-content: space-between; align-items: baseline"><span style="font-size: 18px; font-weight: 900">Ofertas del día</span><span style="font-size: 13px; font-weight: 700; color: #01339E">Ver todo</span></div>
+          <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px">
+            <sc-for list="{{ products }}" as="p" hint-placeholder-count="4">
+              <div style="background: #FFFFFF; border: 1px solid #E3E7EF; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column">
+                <button onClick="{{ sh.producto }}" style="height: 96px; border: 0; background: {{ p.bg }}; position: relative; padding: 0"><span style="position: absolute; left: 8px; top: 8px; background: #D92D20; color: #FFFFFF; font-size: 11px; font-weight: 700; padding: 2px 6px; border-radius: 6px">{{ p.promo }}</span></button>
+                <div style="padding: 8px 10px; display: flex; flex-direction: column; gap: 4px"><span style="font-size: 13px; font-weight: 600">{{ p.name }}</span><div style="display: flex; justify-content: space-between; align-items: center"><span style="font-size: 15px; font-weight: 900; color: #D92D20">Bs {{ p.price }}</span><button onClick="{{ add }}" aria-label="Agregar" style="width: 34px; height: 34px; border-radius: 50%; border: 0; background: #01339E; color: #FFFFFF; font-size: 18px; font-weight: 700">+</button></div></div>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </div>
+      <sc-if value="{{ hasCart }}" hint-placeholder-val="{{ true }}">
+        <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px 22px; background: #FFFFFF; box-shadow: 0 -4px 16px rgba(0,0,0,0.08)"><button onClick="{{ go.pedido }}" style="width: 100%; height: 52px; border: 0; border-radius: 14px; background: #01339E; color: #FFFFFF; font-size: 16px; font-weight: 800">Ver mi pedido · {{ cartCount }} · Bs {{ subtotal }}</button></div>
+      </sc-if>
+    </sc-if>
+
+    <sc-if value="{{ s.pedido }}" hint-placeholder-val="{{ false }}">
+      <div style="position: absolute; inset: 0; overflow-y: auto; padding-bottom: 96px">
+        <div style="padding: 44px 12px 10px; display: flex; gap: 10px; align-items: center; background: #FFFFFF"><button onClick="{{ go.tienda }}" aria-label="Volver" style="width: 42px; height: 42px; border-radius: 12px; border: 0; background: #F2F4F7; font-size: 18px">‹</button><span style="font-size: 20px; font-weight: 900">Tu pedido</span></div>
+        <div style="padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+          <div style="background: #FFFFFF; border: 1px solid #E3E7EF; border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+            <span style="font-size: 14px; font-weight: 900">Súper Demo Iquique · {{ cartCount }} productos</span>
+            <div style="display: flex; align-items: center; gap: 10px"><span style="width: 40px; height: 40px; border-radius: 10px; background: #F4E3C8"></span><span style="flex: 1; font-size: 14px">Leche entera 1 L</span><span style="display: flex; align-items: center; gap: 6px"><button onClick="{{ remove }}" aria-label="Quitar" style="width: 30px; height: 30px; border-radius: 50%; border: 1px solid #E3E7EF; background: #FFFFFF">−</button><b>{{ cartCount }}</b><button onClick="{{ add }}" aria-label="Agregar" style="width: 30px; height: 30px; border-radius: 50%; border: 1px solid #E3E7EF; background: #FFFFFF">+</button></span></div>
+            <button onClick="{{ go.tienda }}" style="height: 40px; border: 0; background: transparent; color: #01339E; font-weight: 700; text-align: left">+ Agregar más del local</button>
+          </div>
+          <div style="background: #FFFFFF; border: 1px solid #E3E7EF; border-radius: 18px; padding: 12px; display: flex; align-items: center; gap: 10px"><span style="flex: 1; display: flex; flex-direction: column"><span style="font-size: 12px; color: #667085">Entrega</span><span style="font-size: 14px; font-weight: 800">Av. 6 de Agosto 410 · En puerta</span></span><span style="font-size: 14px; font-weight: 700; color: #01339E">Cambiar</span></div>
+          <div style="background: #FFFFFF; border: 1px solid #E3E7EF; border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+            <span style="font-size: 14px; font-weight: 900">Método de pago</span>
+            <div style="display: flex; gap: 8px">
+              <sc-for list="{{ pays }}" as="py" hint-placeholder-count="2">
+                <button onClick="{{ py.pick }}" style="flex: 1; height: 64px; border-radius: 14px; border: 2px solid {{ py.border }}; background: #FFFFFF; display: flex; flex-direction: column; align-items: center; justify-content: center"><b style="font-size: 14px">{{ py.name }}</b><span style="font-size: 11px; color: #667085">{{ py.sub }}</span></button>
+              </sc-for>
+            </div>
+          </div>
+          <div style="display: flex; gap: 6px; flex-wrap: wrap"><span style="height: 34px; padding: 0 12px; border-radius: 99px; border: 1px solid #E3E7EF; background: #FFFFFF; display: flex; align-items: center; font-size: 13px; font-weight: 700">+ Propina</span><span style="height: 34px; padding: 0 12px; border-radius: 99px; border: 1px solid #E3E7EF; background: #FFFFFF; display: flex; align-items: center; font-size: 13px; font-weight: 700">+ Cupón</span><span style="height: 34px; padding: 0 12px; border-radius: 99px; border: 1px solid #E3E7EF; background: #FFFFFF; display: flex; align-items: center; font-size: 13px; font-weight: 700">+ Nota para el local</span><span style="height: 34px; padding: 0 12px; border-radius: 99px; border: 1px solid #E3E7EF; background: #FFFFFF; display: flex; align-items: center; font-size: 13px; font-weight: 700">Facturación</span></div>
+          <div style="background: #FFFFFF; border: 1px solid #E3E7EF; border-radius: 18px; padding: 12px; display: flex; flex-direction: column; gap: 6px; font-size: 14px"><span style="display: flex; justify-content: space-between"><span style="color: #667085">Productos</span><span>Bs {{ subtotal }}</span></span><span style="display: flex; justify-content: space-between"><span style="color: #667085">Envío</span><span>Bs 8</span></span><span style="display: flex; justify-content: space-between; font-weight: 900; font-size: 16px"><span>Total</span><span>Bs {{ total }}</span></span></div>
+        </div>
+      </div>
+      <div style="position: absolute; left: 0; right: 0; bottom: 0; padding: 12px 16px 22px; background: #FFFFFF; box-shadow: 0 -4px 16px rgba(0,0,0,0.08)"><button onClick="{{ payNow }}" style="width: 100%; height: 52px; border: 0; border-radius: 14px; background: #01339E; color: #FFFFFF; font-size: 16px; font-weight: 800">{{ payLabel }} · Bs {{ total }}</button></div>
+    </sc-if>
+
+    <sc-if value="{{ s.seguimiento }}" hint-placeholder-val="{{ false }}">
+      <div style="position: absolute; inset: 0; overflow-y: auto">
+        <div style="padding: 44px 12px 10px; display: flex; gap: 10px; align-items: center; background: #FFFFFF"><button onClick="{{ go.inicio }}" aria-label="Volver" style="width: 42px; height: 42px; border-radius: 12px; border: 0; background: #F2F4F7; font-size: 18px">‹</button><span style="font-size: 20px; font-weight: 900">Seguimiento del pedido</span></div>
+        <div style="padding: 12px 14px; display: flex; flex-direction: column; gap: 10px">
+          <div style="background: #FFFFFF; border: 1px solid #E3E7EF; border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px">
+            <span style="font-size: 18px; font-weight: 900">Pedido en preparación</span>
+            <div style="display: flex; gap: 4px"><span style="flex: 1; height: 6px; border-radius: 4px; background: #01339E"></span><span style="flex: 1; height: 6px; border-radius: 4px; background: #01339E"></span><span style="flex: 1; height: 6px; border-radius: 4px; background: #E3E7EF"></span><span style="flex: 1; height: 6px; border-radius: 4px; background: #E3E7EF"></span><span style="flex: 1; height: 6px; border-radius: 4px; background: #E3E7EF"></span></div>
+            <div style="display: flex; justify-content: space-between; font-size: 10.5px; color: #667085"><span>Pedido</span><span>Preparando</span><span>Repartidor</span><span>En camino</span><span>Entregado</span></div>
+            <div style="display: flex; gap: 8px"><button style="flex: 1; height: 44px; border-radius: 12px; border: 1px solid #E3E7EF; background: #FFFFFF; font-weight: 700">Chat</button><button style="flex: 1; height: 44px; border-radius: 12px; border: 1px solid #E3E7EF; background: #FFFFFF; font-weight: 700">Llamar</button><button onClick="{{ sh.codigo }}" style="flex: 1; height: 44px; border-radius: 12px; border: 1px solid #E3E7EF; background: #FFFFFF; font-weight: 700">Código</button></div>
+          </div>
+          <div style="height: 220px; border-radius: 18px; background: #EEF1F6; position: relative; overflow: hidden"><svg width="362" height="220" viewBox="0 0 362 220" aria-hidden="true"><path d="M0 70 H362 M0 160 H362 M110 0 V220 M250 0 V220" stroke="#FFFFFF" stroke-width="12"/><path d="M60 180 C120 150 200 110 300 40" stroke="#0B57D0" stroke-width="5" fill="none"/></svg></div>
+          <div style="background: #FFFFFF; border: 1px solid #E3E7EF; border-radius: 18px; padding: 12px; font-size: 14px; display: flex; flex-direction: column; gap: 6px"><span style="display: flex; justify-content: space-between"><span style="color: #667085">Pago</span><b>QR · Pagado</b></span><span style="display: flex; justify-content: space-between"><span style="color: #667085">Total</span><b>Bs {{ total }}</b></span></div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ anySheet }}" hint-placeholder-val="{{ false }}">
+      <button onClick="{{ sh.close }}" aria-label="Cerrar" style="position: absolute; inset: 0; border: 0; background: rgba(8,10,24,0.5)"></button>
+      <div style="position: absolute; left: 0; right: 0; bottom: 0; max-height: 780px; overflow-y: auto; background: #FFFFFF; border-radius: 26px 26px 0 0; padding: 10px 20px 24px; display: flex; flex-direction: column; gap: 12px">
+        <span style="align-self: center; width: 38px; height: 4px; border-radius: 9px; background: #D0D5DD"></span>
+        <sc-if value="{{ is.producto }}" hint-placeholder-val="{{ false }}">
+          <div style="height: 190px; border-radius: 18px; background: #F4E3C8"></div>
+          <span style="font-size: 21px; font-weight: 900">Leche entera 1 L</span>
+          <span style="font-size: 14px; color: #667085">Leche entera pasteurizada.</span>
+          <span style="font-size: 20px; font-weight: 900">Bs 9</span>
+          <input type="text" placeholder="Nota del producto · Ej. sin cebolla" aria-label="Nota del producto" style="height: 46px; border: 1px solid #E3E7EF; border-radius: 14px; padding: 0 12px; font-size: 14px">
+          <div style="display: flex; gap: 10px; align-items: center"><span style="display: flex; align-items: center; gap: 10px; border: 1px solid #E3E7EF; border-radius: 14px; padding: 4px 10px"><span>−</span><b>1</b><span>+</span></span><button onClick="{{ addClose }}" style="flex: 1; height: 50px; border: 0; border-radius: 14px; background: #01339E; color: #FFFFFF; font-size: 16px; font-weight: 800">Agregar · Bs 9</button></div>
+        </sc-if>
+        <sc-if value="{{ is.qr }}" hint-placeholder-val="{{ false }}">
+          <sc-if value="{{ q.esperando }}" hint-placeholder-val="{{ true }}">
+            <span style="font-size: 20px; font-weight: 900">Paga con QR</span>
+            <span style="font-size: 13px; color: #667085">Tu pedido aún no se envía al local.</span>
+            <div style="align-self: center; width: 200px; height: 200px; border-radius: 16px; border: 1px solid #D0D5DD; background: repeating-conic-gradient(#101828 0 25%, #FFFFFF 0 50%) 0 0 / 20px 20px"></div>
+            <span style="align-self: center; font-size: 26px; font-weight: 900">Bs {{ total }}</span>
+            <span style="align-self: center; font-size: 13px; color: #667085">Vence 09:41 · Esperando tu pago… lo detectamos solo.</span>
+            <button onClick="{{ qPaid }}" style="height: 50px; border: 0; border-radius: 14px; background: #01339E; color: #FFFFFF; font-size: 16px; font-weight: 800">Ya pagué</button>
+            <button onClick="{{ qFail }}" style="height: 46px; border: 1px solid #E3E7EF; border-radius: 14px; background: #FFFFFF; font-weight: 700">Cancelar</button>
+          </sc-if>
+          <sc-if value="{{ q.pagado }}" hint-placeholder-val="{{ false }}">
+            <span style="align-self: center; width: 72px; height: 72px; border-radius: 50%; background: #14804A; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 900">✓</span>
+            <span style="align-self: center; font-size: 24px; font-weight: 900">¡Pago recibido!</span>
+            <span style="text-align: center; font-size: 14px; color: #667085">Tu pedido ya se envió a Súper Demo Iquique. Te avisamos cuando lo empiecen a preparar.</span>
+            <button onClick="{{ go.seguimiento }}" style="height: 50px; border: 0; border-radius: 14px; background: #01339E; color: #FFFFFF; font-size: 16px; font-weight: 800">Ver mi pedido</button>
+          </sc-if>
+          <sc-if value="{{ q.fallo }}" hint-placeholder-val="{{ false }}">
+            <span style="align-self: center; font-size: 22px; font-weight: 900">Pago cancelado</span>
+            <span style="text-align: center; font-size: 14px; color: #667085">No recibimos el pago, así que no enviamos tu pedido al local. No se te cobró nada.</span>
+            <button onClick="{{ qRetry }}" style="height: 50px; border: 0; border-radius: 14px; background: #01339E; color: #FFFFFF; font-size: 16px; font-weight: 800">Volver a intentar</button>
+            <button onClick="{{ sh.close }}" style="height: 46px; border: 1px solid #E3E7EF; border-radius: 14px; background: #FFFFFF; font-weight: 700">Cambiar forma de pago</button>
+          </sc-if>
+        </sc-if>
+        <sc-if value="{{ is.codigo }}" hint-placeholder-val="{{ false }}">
+          <span style="font-size: 20px; font-weight: 900">Código de entrega</span>
+          <span style="align-self: center; font-size: 40px; font-weight: 900; letter-spacing: 6px; color: #01339E">7391</span>
+          <span style="text-align: center; font-size: 14px; color: #667085">Muéstrale este código únicamente al repartidor cuando recibas tu pedido.</span>
+          <button onClick="{{ sh.close }}" style="height: 50px; border: 0; border-radius: 14px; background: #01339E; color: #FFFFFF; font-weight: 800">Listo</button>
+        </sc-if>
+      </div>
+    </sc-if>
+  </div>
+
+  <div style="flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 14px; font-family: Inter, system-ui, sans-serif; color: #101828">
+    <span style="font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #475467">4 · MARKET</span>
+    <div style="background: #FFFFFF; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+      <span style="font-size: 17px; font-weight: 900">{{ info.title }}</span>
+      <span style="font-size: 12px; font-weight: 800; color: #B54708">ANTES ERAN</span>
+      <span style="font-size: 13px; line-height: 1.5; color: #344054; white-space: pre-line">{{ info.before }}</span>
+      <span style="font-size: 12px; font-weight: 800; color: #067647">AHORA</span>
+      <span style="font-size: 13px; line-height: 1.5; color: #344054">{{ info.now }}</span>
+    </div>
+    <span style="font-size: 12px; font-weight: 800; letter-spacing: 0.08em; color: #475467">IR A</span>
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <sc-for list="{{ steps }}" as="st" hint-placeholder-count="4">
+        <button onClick="{{ st.pick }}" style="height: 44px; border-radius: 12px; border: 1px solid {{ st.border }}; background: {{ st.bg }}; text-align: left; padding: 0 14px; font-size: 14px; font-weight: 700; color: #101828">{{ st.label }}</button>
+      </sc-for>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":780,"height":884}}'>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = { s: 'inicio', sheet: null, n: 2, pm: 1, qs: 'esperando' }; }
+  renderVals() {
+    const st = this.state;
+    const names = ['inicio', 'tienda', 'pedido', 'seguimiento'];
+    const s = {}; const go = {};
+    names.forEach((x) => { s[x] = st.s === x; go[x] = () => this.setState({ s: x, sheet: null }); });
+    const sheets = ['producto', 'qr', 'codigo'];
+    const is = {}; const sh = { close: () => this.setState({ sheet: null }) };
+    sheets.forEach((x) => { is[x] = st.sheet === x; sh[x] = () => this.setState({ sheet: x }); });
+    const subtotal = st.n * 9; const total = subtotal + 8;
+    const PAYS = [['Efectivo', 'Paga al recibir'], ['QR', 'Pago automático con QR']];
+    const INFO = {
+      inicio: { title: 'Inicio del servicio', before: '• Inicio del Market (pestaña)\n• Restaurantes (pantalla aparte, mismo listado)\n• Categoría (pantalla con filtros)\n• Promos (pestaña)\n• Hojas «Ordenar» y «Tiempo»', now: 'Un inicio por servicio con buscador, banners, categorías y locales. Ordenar y Tiempo en un solo «Filtrar». Las promos son una sección de este inicio.' },
+      tienda: { title: 'Local / tienda', before: '• Tienda del súper (igual que hoy)\n• Producto (ya es hoja)', now: 'Igual que hoy. El botón de abajo lleva directo a «Tu pedido».' },
+      pedido: { title: 'Tu pedido', before: '• Carrito (pantalla) → «Ir a pagar»\n• Último paso (pantalla) → «Pagar con QR»\nDos pantallas y dos botones seguidos.', now: 'Una pantalla: productos con + / −, entrega, pago, extras como chips y el total. Un solo botón.' },
+      seguimiento: { title: 'Pago y seguimiento', before: '• Paga con QR (pantalla)\n• ¡Pago recibido! (pantalla de 3 s)\n• El QR venció / Pago cancelado (pantalla)\n• Tarjeta «Paga con QR Global» dentro del seguimiento\n• Código de entrega (2 ventanas distintas)', now: 'El QR es una hoja que cambia a «¡Pago recibido!» o «Pago cancelado» sin salir. El seguimiento queda como pantalla, con el código en una hoja.' }
+    };
+    return {
+      s, go, is, sh,
+      anySheet: st.sheet !== null,
+      cartCount: st.n, subtotal, total, hasCart: st.n > 0,
+      add: () => this.setState({ n: st.n + 1 }), remove: () => this.setState({ n: Math.max(0, st.n - 1) }),
+      addClose: () => this.setState({ n: st.n + 1, sheet: null }),
+      cats: [['Abarrotes', '#F4E3C8'], ['Lácteos', '#E3EEF9'], ['Frutas y verduras', '#DCF0D9'], ['Bebidas', '#F9E0E0']].map((c) => ({ name: c[0], ini: c[0][0], bg: c[1] })),
+      products: [['Leche entera 1 L', 9, '-10%', '#F4E3C8'], ['Arroz 1 kg', 12, '2x1', '#EFE7DA'], ['Manzanas 1 kg', 15, '-15%', '#DCF0D9'], ['Agua 2 L', 6, 'Oferta', '#E3EEF9']].map((p) => ({ name: p[0], price: p[1], promo: p[2], bg: p[3] })),
+      pays: PAYS.map((p, i) => ({ name: p[0], sub: p[1], border: i === st.pm ? '#01339E' : '#E3E7EF', pick: () => this.setState({ pm: i }) })),
+      payLabel: st.pm === 1 ? 'Pagar con QR' : 'Confirmar',
+      payNow: () => { if (st.pm === 1) this.setState({ sheet: 'qr', qs: 'esperando' }); else this.setState({ s: 'seguimiento' }); },
+      q: { esperando: st.qs === 'esperando', pagado: st.qs === 'pagado', fallo: st.qs === 'fallo' },
+      qPaid: () => this.setState({ qs: 'pagado' }), qFail: () => this.setState({ qs: 'fallo' }), qRetry: () => this.setState({ qs: 'esperando' }),
+      info: INFO[st.s],
+      steps: [['inicio', 'Inicio del servicio'], ['tienda', 'Tienda'], ['pedido', 'Tu pedido (carrito + pago)'], ['seguimiento', 'Seguimiento']].map(([k, label]) => ({ label, pick: go[k], bg: st.s === k ? '#E8EEFB' : '#FFFFFF', border: st.s === k ? '#01339E' : '#E3E7EF' }))
+    };
+  }
+}
+</script>
+</body>
+</html>

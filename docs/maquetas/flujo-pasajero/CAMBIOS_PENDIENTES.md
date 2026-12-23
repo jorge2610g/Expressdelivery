@@ -24,6 +24,7 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 | 16 | 2026-12-22 | Portadas nuevas de Restaurante y Súper | ✅ (16 y 16a) | ✅ | ✅ `20261223030000` y panel |
 | 17 | 2026-12-22 | Restaurante y Súper «Muy pronto» en el inicio; Envíos solo con los vehículos activos | ✅ (1k) | ✅ | ✅ `20261224010000` |
 | 18 | 2026-12-23 | Selector Restaurante / Súper donde no hay Viajes ni Envíos | ✅ (1m) | ✅ | No aplica |
+| 19 | 2026-12-23 | Mercado Pago en Restaurante y Súper: pantalla «Paga con Mercado Pago» y «¡Pago recibido!» con Mercado Pago (`lib/market_mp_payment_page.dart`) | ⬜ falta dibujarla | ✅ | ✅ `20261224080000` |
 
 ## 1. Llegada y demanda sobre el mapa
 

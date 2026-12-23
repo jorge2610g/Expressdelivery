@@ -1,7 +1,7 @@
 # Archivos finales del ícono C y vista previa con los recortes de Android
 from PIL import Image,ImageDraw
 import math,os
-P='/home/user/expressdelivery/docs/maquetas/icono-navidad/'; I=P+'final/'; os.makedirs(I,exist_ok=True)
+P=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','..','icono-navidad',''); I=P+'final/'; os.makedirs(I,exist_ok=True)
 c=Image.open('icon_c.png').convert('RGB'); c.resize((512,512),Image.LANCZOS).save(I+'play-store-512.png'); c.resize((512,512),Image.LANCZOS).save(P+'opcion-c-512.png'); c.save(I+'icono-1024.png')
 b=Image.open('icon_fondo.png').convert('RGB'); f=Image.open('icon_frente.png').convert('RGBA'); b.save(I+'android-fondo.png'); f.save(I+'android-frente.png')
 px=f.split()[3].load(); print('radio en dp',round(max(math.hypot(x-512,y-512) for x in range(0,1024,2) for y in range(0,1024,2) if px[x,y]>40)/1024*108,1),'(seguro 33)')

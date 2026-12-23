@@ -1,0 +1,62 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-20T12:00:00Z"
+ },
+ "title": "Maqueta: inicio con pestañas por servicio",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Inicio · Viajes",
+   "is_interactive": true
+  },
+  "Comida.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Inicio · Comida",
+   "is_interactive": true
+  },
+  "Envios.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Inicio · Envíos",
+   "is_interactive": true
+  },
+  "Tiendas.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "Inicio · Tiendas",
+   "is_interactive": true
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Comida.dc.html",
+  "Envios.dc.html",
+  "Tiendas.dc.html"
+ ],
+ "notes": {
+  "n1": {
+   "x": 0,
+   "y": -300,
+   "text": "Inicio con pestañas: Viajes · Comida · Envíos · Tiendas",
+   "kind": "title1",
+   "maxW": 1780
+  }
+ },
+ "designSystems": []
+}

@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Cambiar método de pago</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:1100px;height:720px;box-sizing:border-box;font-family:Inter,sans-serif;color:#14181F;background:#F4F6FA;display:flex;flex-direction:column">
+  <div style="background:#fff;height:64px;padding:0 28px;display:flex;align-items:center;gap:14px;border-bottom:1px solid #E3E7ED">
+    <div style="font-weight:700;font-size:18px">Gestionar pedido</div>
+    <div style="flex:1"></div>
+    <div style="font-size:14px;font-weight:600;color:#0F7A3D">Abierto</div>
+  </div>
+  <div style="padding:24px 28px;display:flex;flex-direction:column;gap:18px">
+    <div style="background:#fff;border-radius:16px;padding:20px 24px;display:flex;flex-direction:column;gap:10px">
+      <div style="font-size:12px;font-weight:700;color:#B4530A;letter-spacing:.04em">PAGO CON TRANSFERENCIA · LISTO PARA RETIRAR</div>
+      <h1 style="margin:0;font-size:28px;font-weight:700">#FEAA5D</h1>
+      <div style="font-size:14px;color:#4A5463">1× Pizza margarita · 1× Pizza pepperoni · Entrega en Bolívar 471, Iquique</div>
+    </div>
+    <div style="background:#fff;border-radius:16px;padding:22px 24px;display:flex;flex-direction:column;gap:14px">
+      <div style="font-weight:700;font-size:18px">Método de pago</div>
+      <div style="font-size:14px;color:#4A5463">Puedes cambiarlo mientras el repartidor no haya retirado el pedido.</div>
+      <div style="display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:14px">
+        <button style="text-align:left;border:2px solid #0B63E5;background:#F2F7FF;border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:6px;font-family:Inter,sans-serif;color:#14181F">
+          <span style="font-weight:700;font-size:16px">Transferencia · actual</span>
+          <span style="font-size:14px;color:#3A4350;line-height:1.4">El cliente te paga a ti. Al retirar, confirmas que le pagaste el envío al repartidor.</span>
+        </button>
+        <button style="text-align:left;border:1px solid #C9CFD8;background:#fff;border-radius:14px;padding:16px 18px;display:flex;flex-direction:column;gap:6px;font-family:Inter,sans-serif;color:#14181F">
+          <span style="font-weight:700;font-size:16px">Efectivo</span>
+          <span style="font-size:14px;color:#3A4350;line-height:1.4">El repartidor te paga la comida al retirar y cobra el total al cliente.</span>
+        </button>
+      </div>
+      <div style="font-size:13px;color:#4A5463">Al cambiarlo, el cliente y el repartidor ven el nuevo método al instante.</div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1100,"height":720}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

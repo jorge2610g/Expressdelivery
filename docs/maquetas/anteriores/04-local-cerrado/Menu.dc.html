@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Menú del local cerrado</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<div style="width:390px;height:844px;box-sizing:border-box;background:#F4F6FA;font-family:Inter,sans-serif;color:#14181F;display:flex;flex-direction:column;position:relative">
+  <div style="height:150px;background:#C9CFD8;position:relative;flex-shrink:0">
+    <button aria-label="Volver" style="position:absolute;top:20px;left:16px;width:44px;height:44px;border-radius:22px;border:0;background:#fff;display:flex;align-items:center;justify-content:center">
+      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#14181F" stroke-width="2" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
+    </button>
+  </div>
+  <div style="padding:16px;display:flex;flex-direction:column;gap:14px">
+    <div style="display:flex;flex-direction:column;gap:4px">
+      <h1 style="margin:0;font-size:24px;font-weight:700">Pizza Tattu</h1>
+      <div style="font-size:13px;color:#4A5463">Pizzas · 30–40 min · ★ 5.0</div>
+    </div>
+    <div style="background:#FCE8E6;border-radius:14px;padding:14px;display:flex;gap:12px;align-items:flex-start">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B3261E" stroke-width="2" aria-hidden="true" style="flex-shrink:0;margin-top:1px"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <div style="display:flex;flex-direction:column;gap:3px">
+        <div style="font-weight:700;font-size:15px;color:#8C1D18">La tienda está cerrada por el momento</div>
+        <div style="font-size:13px;color:#5C1A16;line-height:1.4">Puedes ver el menú, pero no recibe pedidos ahora. Esta pantalla se actualiza sola cuando vuelva a abrir.</div>
+      </div>
+    </div>
+    <div style="font-weight:700;font-size:17px;padding-top:4px">Pizzas</div>
+    <div style="background:#fff;border-radius:16px;padding:14px;display:flex;gap:12px;align-items:center">
+      <div style="display:flex;flex-direction:column;gap:4px;flex:1">
+        <div style="font-weight:600;font-size:15px">Pizza margarita</div>
+        <div style="font-size:13px;color:#4A5463">Tomate, mozzarella y albahaca</div>
+        <div style="font-weight:600;font-size:15px">$[PRECIO]</div>
+      </div>
+      <button disabled style="height:44px;padding:0 16px;border-radius:22px;border:0;background:#E3E7ED;color:#5B6573;font:600 14px Inter,sans-serif">Cerrado</button>
+    </div>
+    <div style="background:#fff;border-radius:16px;padding:14px;display:flex;gap:12px;align-items:center">
+      <div style="display:flex;flex-direction:column;gap:4px;flex:1">
+        <div style="font-weight:600;font-size:15px">Pizza pepperoni</div>
+        <div style="font-size:13px;color:#4A5463">Pepperoni y mozzarella</div>
+        <div style="font-weight:600;font-size:15px">$[PRECIO]</div>
+      </div>
+      <button disabled style="height:44px;padding:0 16px;border-radius:22px;border:0;background:#E3E7ED;color:#5B6573;font:600 14px Inter,sans-serif">Cerrado</button>
+    </div>
+  </div>
+  <div style="position:absolute;left:16px;right:16px;bottom:24px">
+    <button disabled style="width:100%;height:54px;border-radius:27px;border:0;background:#D9DEE6;color:#4A5463;font:600 16px Inter,sans-serif">Tienda cerrada · no recibe pedidos</button>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>
