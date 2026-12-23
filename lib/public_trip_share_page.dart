@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'design/express_skeleton.dart';
 import 'core/supabase_client.dart';
@@ -12,9 +13,13 @@ import 'map_provider.dart';
 class PublicTripSharePage extends StatefulWidget {
   final String token;
 
+  /// Solo para pruebas: estado fijo, sin llamadas al servidor ni mapa.
+  final Map<String, dynamic>? debugState;
+
   const PublicTripSharePage({
     super.key,
     required this.token,
+    this.debugState,
   });
 
   @override
@@ -36,6 +41,11 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
   @override
   void initState() {
     super.initState();
+    if (widget.debugState != null) {
+      _state = widget.debugState;
+      _loading = false;
+      return;
+    }
     WidgetsBinding.instance.addObserver(this);
     _refresh();
     _timer = Timer.periodic(const Duration(seconds: 3), (_) {
@@ -138,9 +148,15 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
   }
 
   /// Texto "ya viene": distancia del conductor al punto de recogida.
+  /// En un pedido, con el repartidor ya en camino, mide hasta el punto de entrega.
   static String? _approachLabel(
-      String status, Map<String, dynamic> driver, Map<String, dynamic> pickup) {
-    if (status != 'driver_assigned' && status != 'driver_arriving') return null;
+      String status, Map<String, dynamic> driver, Map<String, dynamic> pickup,
+      {bool courier = false}) {
+    final delivering = courier && status == 'in_progress';
+    if (status != 'driver_assigned' && status != 'driver_arriving' && !delivering) {
+      return null;
+    }
+    final who = courier ? 'El repartidor' : 'El conductor';
     final dLat = _asDouble(driver['latitude']);
     final dLng = _asDouble(driver['longitude']);
     final pLat = _asDouble(pickup['latitude']);
@@ -150,12 +166,12 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
     }
     final meters = const Distance().as(
         LengthUnit.Meter, LatLng(dLat, dLng), LatLng(pLat, pLng));
-    if (meters < 60) return 'El conductor está llegando';
+    if (meters < 60) return '$who está llegando${courier && !delivering ? ' al local' : ''}';
     final dist = meters < 1000
         ? meters.round().toString() + ' m'
         : (meters / 1000).toStringAsFixed(1) + ' km';
     final minutes = (meters / 1000 / 25 * 60).ceil().clamp(1, 99);
-    return 'El conductor viene en camino · a ' + dist + ' · ~' +
+    return '$who ${courier && !delivering ? 'va al local' : 'viene en camino'} · a ' + dist + ' · ~' +
         minutes.toString() + ' min';
   }
 
@@ -169,7 +185,8 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
     return const <String, dynamic>{};
   }
 
-  static String _statusLabel(String status) {
+  static String _statusLabel(String status, {bool courier = false}) {
+    if (courier) return _courierSteps[_courierStep(status)].$2;
     switch (status) {
       case 'driver_assigned':
         return 'Conductor asignado';
@@ -186,9 +203,152 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
     }
   }
 
+  /// Pasos del pedido que ve el cliente del local: etiqueta corta y frase.
+  static const _courierSteps = [
+    ('Va al local', 'El repartidor va al local'),
+    ('En el local', 'El repartidor llegó al local'),
+    ('En camino', 'Tu pedido va en camino'),
+    ('Entregado', 'Tu pedido fue entregado'),
+  ];
+
+  static int _courierStep(String status) => switch (status) {
+        'driver_waiting' => 1,
+        'in_progress' || 'emergency' => 2,
+        'completed' => 3,
+        _ => 0,
+      };
+
+  Widget _courierBar(int step) => Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (var i = 0; i < _courierSteps.length; i++)
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.only(left: i == 0 ? 0 : 6),
+                child: Column(children: [
+                  Container(
+                    height: 6,
+                    decoration: BoxDecoration(
+                      color: i <= step
+                          ? const Color(0xFF16A34A)
+                          : const Color(0xFFE4E7EC),
+                      borderRadius: BorderRadius.circular(3),
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    _courierSteps[i].$1,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: i == step ? FontWeight.w800 : FontWeight.w500,
+                      color: i <= step
+                          ? const Color(0xFF101828)
+                          : const Color(0xFF667085),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+        ],
+      );
+
+  /// Invitación al final del seguimiento de un pedido.
+  Widget _downloadCard() => Card(
+        color: const Color(0xFF0B57D0),
+        child: Padding(
+          padding: const EdgeInsets.all(18),
+          child: Column(children: [
+            const Text(
+              'Tu pedido, más rápido en Express',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 19,
+                fontWeight: FontWeight.w900,
+              ),
+            ),
+            const SizedBox(height: 12),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: const Color(0xFF0B57D0),
+              ),
+              onPressed: () => launchUrl(
+                Uri.parse(
+                    'https://play.google.com/store/apps/details?id=com.express.usuario1'),
+                mode: LaunchMode.externalApplication,
+              ),
+              icon: const Icon(Icons.download_rounded),
+              label: const Text('Descarga Express'),
+            ),
+          ]),
+        ),
+      );
+
+  /// Pedido entregado o cancelado: el cliente ve cómo terminó, no un «viaje».
+  Widget _courierEnded(Map<String, dynamic> data) {
+    final delivered = data['status'] == 'completed';
+    final merchant = data['merchant_name']?.toString().trim() ?? '';
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.all(24),
+              children: [
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(28),
+                    child: Column(children: [
+                      Icon(
+                        delivered
+                            ? Icons.check_circle_rounded
+                            : Icons.cancel_outlined,
+                        size: 60,
+                        color: delivered
+                            ? const Color(0xFF16A34A)
+                            : const Color(0xFF667085),
+                      ),
+                      const SizedBox(height: 14),
+                      Text(
+                        delivered
+                            ? 'Tu pedido fue entregado'
+                            : 'El envío se canceló',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w900,
+                        ),
+                      ),
+                      if (!delivered || merchant.isNotEmpty) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          delivered
+                              ? 'Pedido de $merchant'
+                              : 'Consulta con ${merchant.isEmpty ? 'el local' : merchant}.',
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(color: Color(0xFF667085)),
+                        ),
+                      ],
+                    ]),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                _downloadCard(),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   static String _locationFreshness(Object? raw) {
     final updated = DateTime.tryParse(raw?.toString() ?? '')?.toUtc();
-    if (updated == null) return 'Ubicación del conductor aún no disponible';
+    if (updated == null) return 'Ubicación aún no disponible';
 
     final age = DateTime.now().toUtc().difference(updated);
     if (age.isNegative || age.inSeconds < 15) {
@@ -344,7 +504,9 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
 
     final data = _state ?? const <String, dynamic>{};
     if (data['ok'] != true) return _invalid();
+    final courier = data['kind'] == 'courier';
     if (data['active'] != true) {
+      if (courier) return _courierEnded(data);
       return _ended(data['reason']?.toString() ?? 'ended');
     }
 
@@ -354,6 +516,11 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
     final driverLocation = _map(data['driver_location']);
     final pickup = _map(data['pickup']);
     final destination = _map(data['destination']);
+
+    final merchant = data['merchant_name']?.toString().trim() ?? '';
+    final approach = _approachLabel(status, driverLocation,
+        courier && status == 'in_progress' ? destination : pickup,
+        courier: courier);
 
     final driverLat = _asDouble(driverLocation['latitude']);
     final driverLng = _asDouble(driverLocation['longitude']);
@@ -379,12 +546,19 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
 
     return Scaffold(
       appBar: AppBar(
-        title: const Row(
+        title: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            ExpressOfficialLogo(size: 32, radius: 9),
-            SizedBox(width: 10),
-            Text('Seguimiento compartido'),
+            const ExpressOfficialLogo(size: 32, radius: 9),
+            const SizedBox(width: 10),
+            Flexible(
+              child: Text(
+                courier
+                    ? (merchant.isEmpty ? 'Tu pedido' : 'Pedido de $merchant')
+                    : 'Seguimiento compartido',
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
         centerTitle: true,
@@ -401,27 +575,32 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      _statusLabel(status),
+                      _statusLabel(status, courier: courier),
                       style: const TextStyle(
                         fontSize: 22,
                         fontWeight: FontWeight.w900,
                       ),
                     ),
-                    if (_approachLabel(status, driverLocation, pickup) != null) ...[
+                    if (approach != null) ...[
                       const SizedBox(height: 4),
                       Text(
-                        _approachLabel(status, driverLocation, pickup)!,
+                        approach,
                         style: const TextStyle(
                           color: Color(0xFF0B57D0),
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                     ],
+                    if (courier) ...[
+                      const SizedBox(height: 14),
+                      _courierBar(_courierStep(status)),
+                      const SizedBox(height: 6),
+                    ],
                     const SizedBox(height: 8),
                     Text(
                       driver?.isNotEmpty == true
-                          ? 'Conductor: ' + driver!
-                          : 'Conductor Express',
+                          ? (courier ? 'Repartidor: ' : 'Conductor: ') + driver!
+                          : (courier ? 'Repartidor Express' : 'Conductor Express'),
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     if (vehicleParts.isNotEmpty || plate?.isNotEmpty == true) ...[
@@ -459,7 +638,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
               ),
             ),
             const SizedBox(height: 12),
-            if (mapCenter != null)
+            if (mapCenter != null && widget.debugState == null)
               ClipRRect(
                 borderRadius: BorderRadius.circular(22),
                 child: SizedBox(
@@ -499,8 +678,10 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
                                     ),
                                   ],
                                 ),
-                                child: const Icon(
-                                  Icons.directions_car_filled_rounded,
+                                child: Icon(
+                                  courier
+                                      ? Icons.delivery_dining_rounded
+                                      : Icons.directions_car_filled_rounded,
                                   color: Colors.white,
                                 ),
                               ),
@@ -540,22 +721,32 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
               ),
             const SizedBox(height: 12),
             _RouteCard(
-              icon: Icons.trip_origin_rounded,
-              label: 'Origen',
-              value: pickup['address']?.toString() ?? 'Origen del viaje',
+              icon: courier
+                  ? Icons.storefront_rounded
+                  : Icons.trip_origin_rounded,
+              label: courier ? 'Local' : 'Origen',
+              value: courier && merchant.isNotEmpty
+                  ? merchant
+                  : pickup['address']?.toString() ?? 'Origen del viaje',
             ),
             const SizedBox(height: 8),
             _RouteCard(
               icon: Icons.location_on_rounded,
-              label: 'Destino',
+              label: courier ? 'Entrega' : 'Destino',
               value:
                   destination['address']?.toString() ?? 'Destino del viaje',
             ),
+            if (courier) ...[
+              const SizedBox(height: 12),
+              _downloadCard(),
+            ],
             const SizedBox(height: 18),
-            const Text(
-              'Este enlace es seguro y temporal. No muestra teléfonos, datos de pago ni información privada del pasajero. Se desactiva cuando el viaje termina, se cancela o vence.',
+            Text(
+              courier
+                  ? 'Este enlace es temporal: deja de mostrar la ubicación cuando el pedido se entrega.'
+                  : 'Este enlace es seguro y temporal. No muestra teléfonos, datos de pago ni información privada del pasajero. Se desactiva cuando el viaje termina, se cancela o vence.',
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 color: Color(0xFF667085),
                 fontSize: 12,
                 height: 1.45,

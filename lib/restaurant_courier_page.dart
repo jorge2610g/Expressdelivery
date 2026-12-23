@@ -3,9 +3,11 @@ import 'dart:ui' show FontFeature;
 
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'design/express_skeleton.dart';
 import 'core/runtime_channel.dart';
@@ -1343,6 +1345,7 @@ class _CourierRequestsState extends State<_CourierRequests> {
   // Al abrir se muestran siempre las pendientes (en proceso).
   CourierRequestFilter _filter = CourierRequestFilter.active;
   bool _liveMapOn = false;
+  bool _sharing = false;
   List<Map<String, dynamic>>? _rows;
   String? _error;
   Timer? _timer;
@@ -1391,6 +1394,27 @@ class _CourierRequestsState extends State<_CourierRequests> {
     if (label == 'Entregado') return ExpressColors.mint;
     if (label.startsWith('Buscando')) return ExpressColors.amber;
     return ExpressColors.blue;
+  }
+
+  /// Crea el enlace temporal para el cliente y ofrece mandarlo por WhatsApp o copiarlo.
+  Future<void> _share(Map<String, dynamic> r) async {
+    setState(() => _sharing = true);
+    try {
+      final raw = await _rpc('marketplace_merchant_share_courier',
+          {'p_merchant_id': widget.merchantId, 'p_request_id': r['id']});
+      final token = raw is Map ? raw['token']?.toString() ?? '' : '';
+      if (token.isEmpty) throw StateError('No se pudo crear el enlace.');
+      if (!mounted) return;
+      setState(() => _sharing = false);
+      await showDialog<void>(
+          context: context,
+          builder: (_) => CourierShareDialog(row: r, token: token));
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _sharing = false);
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(_err(e))));
+      _load(quiet: true);
+    }
   }
 
   Future<void> _cancel(Map<String, dynamic> r) async {
@@ -1534,6 +1558,18 @@ class _CourierRequestsState extends State<_CourierRequests> {
                 if (courierTrackStep(r) != null) ...[
                   const SizedBox(height: 12),
                   _TrackBar(step: courierTrackStep(r)!, who: courierDriverName(r)),
+                  if (courierTrackStep(r)! < 3) ...[
+                    const SizedBox(height: 10),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                          onPressed: _sharing ? null : () => _share(r),
+                          icon: const Icon(Icons.share_outlined, size: 18),
+                          label: Text(_sharing
+                              ? 'Creando enlace…'
+                              : 'Compartir seguimiento')),
+                    ),
+                  ],
                 ],
                 if (_isSearching(r)) ...[
                   const SizedBox(height: 10),
@@ -1857,6 +1893,103 @@ class _TrackBarState extends State<_TrackBar> with SingleTickerProviderStateMixi
       decoration: BoxDecoration(
           shape: BoxShape.circle, color: done ? green : ExpressColors.raised),
       child: done ? const Icon(Icons.check, size: 13, color: Colors.white) : null,
+    );
+  }
+}
+
+/// Mensaje que recibe el cliente. El primer enlace es el del seguimiento: es el que
+/// WhatsApp muestra con vista previa.
+@visibleForTesting
+String courierShareText(Map<String, dynamic> r, String token) {
+  final name = r['customer_name']?.toString().trim() ?? '';
+  final url = Uri.https('expressviajes.online', '/', {'trip_share': token});
+  return '${name.isEmpty ? 'Hola' : 'Hola, $name'}. Sigue tu pedido en vivo: $url\n\n'
+      'Tu pedido, más rápido en Express. Descarga la app: $expressPlayStoreUrl';
+}
+
+const expressPlayStoreUrl =
+    'https://play.google.com/store/apps/details?id=com.express.usuario1';
+
+/// Dirección de WhatsApp con el mensaje escrito. Si el teléfono trae el código del país
+/// abre el chat del cliente; si no, WhatsApp deja elegir el contacto.
+@visibleForTesting
+Uri courierShareWhatsApp(Map<String, dynamic> r, String text) {
+  final phone = r['customer_phone']?.toString().trim() ?? '';
+  final digits = phone.startsWith('+') ? phone.replaceAll(RegExp(r'\D'), '') : '';
+  return Uri.https('wa.me', '/$digits', {'text': text});
+}
+
+class CourierShareDialog extends StatelessWidget {
+  const CourierShareDialog({super.key, required this.row, required this.token});
+  final Map<String, dynamic> row;
+  final String token;
+
+  Future<void> _copy(BuildContext context, String text) async {
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.of(context).pop();
+    await Clipboard.setData(ClipboardData(text: text));
+    messenger.showSnackBar(
+        const SnackBar(content: Text('Mensaje copiado. Pégalo en el chat del cliente.')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = courierShareText(row, token);
+    return AlertDialog(
+      title: const Text('Compartir seguimiento'),
+      content: SizedBox(
+        width: 420,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                  'Tu cliente verá en el mapa cuándo el repartidor llega al local y cuándo '
+                  'le entrega el pedido. El enlace dura 12 horas y no muestra teléfonos ni montos.',
+                  style: TextStyle(color: ExpressColors.textSoft)),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                    color: ExpressColors.raised, borderRadius: BorderRadius.circular(12)),
+                child: Text(text,
+                    maxLines: 9,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 13)),
+              ),
+              const SizedBox(height: 16),
+              FilledButton.icon(
+                onPressed: () async {
+                  var opened = false;
+                  try {
+                    opened = await launchUrl(courierShareWhatsApp(row, text),
+                        mode: LaunchMode.externalApplication);
+                  } catch (_) {}
+                  if (!context.mounted) return;
+                  if (opened) {
+                    Navigator.of(context).pop();
+                  } else {
+                    await _copy(context, text);
+                  }
+                },
+                icon: const Icon(Icons.send_rounded),
+                label: const Text('Enviar por WhatsApp'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton.icon(
+                onPressed: () => _copy(context, text),
+                icon: const Icon(Icons.copy_rounded),
+                label: const Text('Copiar mensaje'),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.of(context).pop(), child: const Text('Cerrar')),
+      ],
     );
   }
 }
