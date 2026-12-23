@@ -61,11 +61,14 @@ void main() {
   }
 
   testWidgets('portal · efectivo', (t) async {
-    await shot(t, MerchantSettlementCard(view: view('driver'), onReceived: () {}),
+    await shot(t, MerchantSettlementCard(view: view('driver'), changeTo: 'transfer', onChangePayment: (_) {}),
         'restaurante_cuenta_efectivo.png');
   });
   testWidgets('portal · cobra el local', (t) async {
-    await shot(t, MerchantSettlementCard(view: view('merchant'), onPaidDriver: () {}),
+    await shot(t, MerchantSettlementCard(view: {
+          ...view('merchant'),
+          'checks': {'merchant_paid_me': {'ok': true}}
+        }),
         'restaurante_cuenta_cobra_local.png');
   });
   testWidgets('repartidor · efectivo al retirar', (t) async {

@@ -23302,9 +23302,6 @@ class _DriverOrderTripCard extends StatefulWidget {
 class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
   Map<String, dynamic> _info = const {};
   Map<String, dynamic> _settlement = const {};
-
-  /// «El local libera el pedido» (interruptor por alcance). Vacío = como antes.
-  Map<String, dynamic> _release = const {};
   RealtimeChannel? _liveChannel;
   Timer? _poll;
   bool _busy = false;
@@ -23316,7 +23313,7 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
     _poll = Timer.periodic(const Duration(seconds: 10), (_) => _load());
     final orderId = widget.delivery['marketplace_order_id']?.toString();
     if (orderId != null && orderId.isNotEmpty) {
-      // Aviso en vivo: cuando el local libera, se habilita el botón de recogido.
+      // Aviso en vivo: el pedido pasó a listo, cambió el pago o el local lo canceló.
       _liveChannel = supabase
           .channel('driver-market-order-$orderId-${identityHashCode(this)}')
           .onPostgresChanges(
@@ -23354,14 +23351,11 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
       final orderId = widget.delivery['marketplace_order_id'].toString();
       final settle =
           await widget.service.marketplaceOrderSettlementView(orderId);
-      final release =
-          await widget.service.marketplaceOrderReleaseState(orderId);
       // Una respuesta vieja no pisa a una más reciente.
       if (!mounted || gen != _loadGen) return;
       setState(() {
         _info = info[id] ?? _info;
         _settlement = settle;
-        _release = release;
       });
     } catch (_) {
       // Se conserva lo último que se mostró; el sondeo reintenta.
@@ -23403,6 +23397,31 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
     } catch (_) {}
   }
 
+  /// ¿El repartidor ya respondió que sí a esta pregunta?
+  bool _confirmed(String kind) {
+    final checks = _settlement['checks'];
+    final check = checks is Map ? checks[kind] : null;
+    return check is Map && check['ok'] == true;
+  }
+
+  /// Guarda que el pago con el local ya se hizo. Falso solo si no hay conexión: lo que
+  /// el servidor no quiera registrar no detiene el retiro.
+  Future<bool> _confirmPayment(String kind) async {
+    try {
+      final checks = await widget.service.marketplaceDriverSettlementCheck(
+        orderId: widget.delivery['marketplace_order_id'].toString(),
+        kind: kind,
+        ok: true,
+      );
+      if (mounted) setState(() => _settlement = {..._settlement, 'checks': checks});
+      return true;
+    } on PostgrestException catch (_) {
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final d = widget.delivery;
@@ -23431,9 +23450,8 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
     final merchantNum = asDouble(payMerchant) ?? 0;
     final expressDue = cash ? math.max(0.0, totalNum - merchantNum - earn) : 0.0;
     final atLocal = step <= 2;
-    // Con el interruptor encendido, el local debe liberar el pedido antes del retiro.
-    final waitingRelease =
-        _release['applies'] == true && _release['released'] != true;
+    final payDriver = _settlement['merchant_pays_driver'];
+    final shopPaid = merchantPays && _confirmed('merchant_paid_me');
     final items = _info['items'] is List
         ? (_info['items'] as List).whereType<Map>().toList()
         : <Map>[];
@@ -23446,12 +23464,7 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
     };
     final primaryLabel = switch (step) {
       1 => 'Llegué al local',
-      2 when waitingRelease => 'Esperando al local',
-      2 => cash
-          ? 'Pedido recogido · pagué ${_rideMoney(payMerchant, currency)}'
-          : merchantPays
-              ? 'Pedido recogido · el local me pagó'
-              : 'Pedido recogido',
+      2 => 'Retirar pedido',
       3 => 'Llegué con el cliente',
       _ => cash
           ? 'Entregar pedido · cobré ${_rideMoney(total, currency)}'
@@ -23459,18 +23472,33 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
     };
     final VoidCallback? onPrimary = switch (step) {
       1 => widget.onArrivedLocal,
-      2 when waitingRelease => null,
       2 => () => _run(() async {
-            // Pregunta antes de retirar para no hacerlo por error.
-            final sure = await confirmRestaurantOrderStep(context,
-                orderLabel: restaurantOrderLabel(d));
-            if (!sure || !context.mounted) return;
-            final pickedUp = await widget.onPickedUp();
-            // La confirmación se registra solo si el retiro funcionó (el
-            // servidor puede rechazarlo, p. ej. si el local no liberó).
-            if (pickedUp && (cash || merchantPays)) {
-              await _settle(cash ? 'paid_merchant' : 'merchant_paid_me');
+            // El pago con el local lo confirma el repartidor, aquí, antes de retirar.
+            final kind = cash ? 'paid_merchant' : 'merchant_paid_me';
+            if ((cash || merchantPays) && !_confirmed(kind)) {
+              final paid = await confirmShopPayment(
+                context,
+                orderLabel: restaurantOrderLabel(d),
+                driverPays: cash,
+                amount: _rideMoney(cash ? payMerchant : payDriver, currency),
+                collect: _rideMoney(total, currency),
+              );
+              if (!paid) return;
+              if (!await _confirmPayment(kind)) {
+                if (context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+                      content: Text(
+                          'Sin conexión: no se guardó. Intenta retirar de nuevo.')));
+                }
+                return;
+              }
+            } else {
+              final sure = await confirmRestaurantOrderStep(context,
+                  orderLabel: restaurantOrderLabel(d));
+              if (!sure) return;
             }
+            if (!mounted) return;
+            await widget.onPickedUp();
           }),
       3 => widget.onArrivedCustomer,
       _ => () => _run(() async {
@@ -23495,13 +23523,8 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
     };
 
     final cashNote = switch (step) {
-      2 when waitingRelease =>
-        'Esperando que el local libere el pedido. Se habilita solo cuando lo libere.',
-      2 when _release['applies'] == true &&
-          _release['release_mode'] == 'paid_driver' =>
+      2 || 3 || 4 when shopPaid =>
         'El local ya te pagó el envío. No cobres al cliente.',
-      2 when _release['applies'] == true && cash =>
-        'Cobra ${_rideMoney(total, currency)} en efectivo al cliente y paga ${_rideMoney(payMerchant, currency)} al local.',
       2 when cash =>
         'Pago en efectivo: al recoger pagas ${_rideMoney(payMerchant, currency)} al local y cobras ${_rideMoney(total, currency)} al cliente.',
       2 when merchantPays =>
@@ -23515,13 +23538,12 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
       _ => null,
     };
 
-    final noCharge = !cash ||
-        (step == 2 && _release['release_mode'] == 'paid_driver');
+    final noCharge = !cash;
     // Solo lo de este paso. Lo que gana está en el precio y lo que cobra o paga,
     // en el aviso.
     final rows = <(String, String, bool)>[
       ('Pedido', restaurantOrderLabel(d), false),
-      if (atLocal && !waitingRelease)
+      if (atLocal)
         ('Estado del local', ready ? 'Pedido listo' : 'Preparando', false),
       if (step == 1 && cash && payMerchant != null)
         ('Al recoger pagas', _rideMoney(payMerchant, currency), false),
@@ -23601,14 +23623,10 @@ class _DriverOrderTripCardState extends State<_DriverOrderTripCard> {
       orderNotes: [
         if (cashNote != null)
           DriverRequestNote(
-            icon: step == 2 && waitingRelease
-                ? Icons.hourglass_top_rounded
-                : Icons.payments_rounded,
-            tone: step == 2 && waitingRelease
-                ? DriverRequestNoteTone.wait
-                : noCharge
-                    ? DriverRequestNoteTone.money
-                    : DriverRequestNoteTone.info,
+            icon: Icons.payments_rounded,
+            tone: noCharge
+                ? DriverRequestNoteTone.money
+                : DriverRequestNoteTone.info,
             text: cashNote,
           ),
       ],

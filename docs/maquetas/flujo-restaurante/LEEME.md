@@ -8,7 +8,7 @@ Todo el panel de comercios tal como está en el código al 23 de diciembre de 20
 
 - Abrir `proyecto/index.html` en un navegador. No necesita internet ni lienzo de diseño.
 - Arriba: **Web / Teléfono / Las dos**, «Simular pedido nuevo» y «Simular el otro lado» (hace lo que harían el cliente o el repartidor en el pedido abierto).
-- Al costado: las 75 pantallas y ventanas con su código (A1, C4, E5…). Se puede entrar directo con `index.html#c4`.
+- Al costado: las 85 pantallas y ventanas con su código (A1, C4, E5…). Se puede entrar directo con `index.html#c4`.
 - Abajo del índice, **Casos**: vacía, cargando, con error; solo menú, solo repartidor o ambos; dueño o personal; restaurante o supermercado; Pagos, Mercado Pago y efectivo encendidos o no; varios locales.
 - `capturas/`: una imagen por código, con las dos vistas.
 
@@ -18,7 +18,7 @@ Todo el panel de comercios tal como está en el código al 23 de diciembre de 20
 |---|---|---|
 | A | Ingreso, contraseña, cuenta sin comercio | `restaurant_portal_web.dart`, `restaurant_password.dart` |
 | B | Inicio, menú lateral, barra, aviso de administrador, impresión | `restaurant_shell.dart`, `restaurant_printer.dart` |
-| C | Pedidos, detalle, transferencia en 3 pasos, liberar, boleta | `marketplace_merchant_page.dart`, `marketplace_settlement_cards.dart`, `restaurant_receipt.dart` |
+| C | Pedidos, detalle, transferencia en 3 pasos, asignación, boleta | `marketplace_merchant_page.dart`, `marketplace_settlement_cards.dart`, `restaurant_receipt.dart` |
 | D | Solicitar repartidor, mis solicitudes, mapa en vivo | `restaurant_courier_page.dart`, `restaurant_courier_live_map.dart` |
 | E | Productos, editor, categorías, horarios | `marketplace_merchant_catalogue.dart`, `restaurant_product_editor.dart`, `restaurant_portal_pages.dart` |
 | F | Balance, pagos, reportes, reseñas | `marketplace_merchant_settlements.dart`, `restaurant_payments_page.dart`, `restaurant_portal_pages.dart` |
@@ -29,6 +29,18 @@ Todo el panel de comercios tal como está en el código al 23 de diciembre de 20
 1. Editar `generador/`: `estilos.css`, `piezas.js` (botones, tarjetas, campos), `datos.js` (ejemplos y estados), `pantallas_a.js` y `pantallas_b.js` (secciones), `ventanas.js` (diálogos), `marco.js` (índice y acciones; no es parte de la app).
 2. `python3 -I docs/maquetas/flujo-restaurante/generador/armar.py`. No se edita `proyecto/index.html` a mano.
 3. Solo si se usa un icono nuevo: `python3 generador/iconos.py /ruta/flutter` (pide `fonttools` y `brotli`).
+
+## Cambios de diseño por aprobar (23 de diciembre)
+
+- **El local ya no libera el pedido ni confirma pagos.** Se quitan la tarjeta «Liberar pedido al repartidor», «Ya le pagué» y «Recibí el pago». El repartidor confirma en su teléfono antes de retirar (maqueta de conductor, 3c a 3g) y el local solo ve el resultado (C16). «Cambiar a efectivo / transferencia» se conserva en la tarjeta del pago (C17).
+- **Asignación automática o manual** (B1 y B11; el pedido en C18 y C19). Un solo interruptor por local y un solo lugar: Inicio, encima de los accesos directos. No va en Pedidos ni en Perfil.
+  - *Automática:* lo ya pagado pasa solo a Preparando, incluidos los pagados que esperaban al encenderla. Efectivo y transferencia los acepta o revisa el local; al hacerlo pasan a Preparando. A los 15 minutos de entrar en Preparando se busca repartidor. «Pedido listo» lo adelanta.
+  - *Manual (así empieza):* todo pedido espera a que lo acepten y el repartidor se busca al tocar «Pedido listo». **Hoy los 15 minutos corren para todos los locales; con esto solo corren en automática.**
+- **Alarma de pedido nuevo** (B4, B7 a B10). Ventana sobre cualquier pantalla y sonido fuerte en bucle hasta «Aceptar pedido». «Ver pedido» silencia 1 minuto y queda una franja. En automática también suena, pero el pedido ya está en Preparando: aceptar solo confirma que lo vieron. No suena por un pago en línea que todavía no se confirma.
+  - Seis sonidos propios (`generador/sonidos.py`), guardados por equipo; el altavoz de la barra abre el selector. Con el navegador sin permiso de sonido sale la franja B10.
+  - Hoy la web hace dos pitidos suaves una sola vez. La boleta se pregunta después de aceptar.
+- **Cancelar pedido con motivo** (C20, C21): hasta que el repartidor lo retira. El cliente ve el motivo; si había repartidor, se le avisa y queda libre. Si ya pagó, se recuerda al local que debe devolver el dinero, porque está en su cuenta. Hoy solo existe «No puedo atender · cancelar» en el paso 1 de transferencia y no pide motivo.
+- **Datos del cliente en el pedido** (C3 a C22): nombre, teléfono y correo, con Llamar, WhatsApp, Chat y Correo. **El chat (C22) no existe hoy entre local y cliente en estas pantallas:** hay que hacerlo en el portal y en la app del pasajero.
 
 ## Cambios de diseño ya pasados al código
 

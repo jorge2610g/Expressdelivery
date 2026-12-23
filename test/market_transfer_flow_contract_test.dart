@@ -30,7 +30,8 @@ void main() {
     expect(src, isNot(contains('Chat con el cliente')));
     expect(src, isNot(contains('Adjuntar imagen al chat')));
     expect(src, contains('Estado del pedido'));
-    expect(src, contains('a los 15 min de empezar a preparar'));
+    expect(src, contains('Asignación automática: 15 min desde que empezó a prepararse.'));
+    expect(src, contains('Asignación manual: toca «Pedido listo»'));
     expect(src, contains("order['preparing_at']"));
   });
 

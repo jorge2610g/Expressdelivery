@@ -69,6 +69,7 @@ Detalle del módulo: `docs/modulos/MARKET_EXPRESS_DELIVERY.md`.
 El propietario confirmó como probado todo lo publicado hasta #978:
 
 - **Market, cliente:** pago con transferencia (datos, copiar, comprobante, rechazo, «Verificando tu pago») (#962, #963); estados en tiempo real (#963); al recargar vuelve al seguimiento (#966); seguimiento igual al taxi con mapa a pantalla completa y ruta por calles (#968); tarjeta arrastrable desde las etapas (#975); nombre y posición en vivo del repartidor (#970); llamada con el repartidor en ambos sentidos (#970); cupón automático del primer viaje (#959).
+- **Restaurante (23 de diciembre):** el repartidor confirma el pago al retirar (el local ya no libera); asignación automática o manual por local, desde Inicio (todos parten en manual); sonido de pedido en bucle hasta aceptar; cancelar con motivo; datos y chat del cliente. Migración `20261224140000` aplicada (#1149).
 - **Market, local:** «Enviar estos datos al cliente» con cuenta cliente y local (#967); pasos 1 a 3 en tiempo real, «Sí, recibí el pago» y «No llegó» (#963, #965); aviso y búsqueda automática de repartidor a los 15 min (#964, #965).
 - **Market, repartidor:** misma tarjeta del taxi (#972); «Navegar» en restaurante y envíos (#978); precio fijo uno a uno en Prueba (#977); sin «Pedir más» (#977); entrega de pedidos pagados con transferencia (#964).
 - **Mapa:** el mapa del conductor gira con la marcha (#974); el fondo de la web gira con la ruta (#976); portada por zona según el entorno (#960, Adminexpress #345).

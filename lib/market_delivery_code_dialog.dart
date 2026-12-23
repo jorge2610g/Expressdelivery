@@ -30,6 +30,43 @@ Future<bool> confirmRestaurantOrderStep(
   );
 }
 
+/// Pago con el local antes de retirar: el repartidor paga los productos ([driverPays]) o el
+/// local le paga su delivery. Verdadero = ya está pagado.
+Future<bool> confirmShopPayment(
+  BuildContext context, {
+  required String orderLabel,
+  required bool driverPays,
+  required String amount,
+  required String collect,
+}) async {
+  final pedido = orderLabel.isEmpty ? 'el pedido' : 'el pedido $orderLabel';
+  final paid = await showDriverConfirm(
+    context,
+    icon: Icons.payments_rounded,
+    title: driverPays ? '¿Ya le pagaste al local?' : '¿El local ya te pagó?',
+    message: driverPays
+        ? 'Antes de retirar $pedido, confirma que pagaste los productos.'
+        : 'Antes de retirar $pedido, confirma que el local te pagó tu delivery.',
+    body: DriverAmountBox(
+      label: driverPays ? 'Pagas al local' : 'Tu delivery',
+      value: amount,
+      detail: driverPays ? 'Al entregar cobras $collect al cliente.' : '',
+    ),
+    okLabel: driverPays ? 'Sí, ya le pagué' : 'Sí, ya me pagó',
+    noLabel: 'No, todavía no',
+    dismissible: false,
+  );
+  if (paid || driverPays || !context.mounted) return paid;
+  return showDriverConfirm(
+    context,
+    icon: Icons.storefront_rounded,
+    title: 'Pide tu pago al local',
+    message: 'Pídele $amount por tu delivery antes de retirar el pedido. '
+        'Cuando te pague, confírmalo aquí.',
+    okLabel: 'Ya me pagó',
+  );
+}
+
 /// Mensaje para el repartidor según la respuesta del servidor al código.
 /// `null` significa que el pedido quedó entregado.
 String? marketDeliveryCodeMessage(Map<String, dynamic> result) {

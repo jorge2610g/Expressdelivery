@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart'
     show PostgresChangeEvent, PostgresChangeFilter, PostgresChangeFilterType, RealtimeChannel;
+import 'package:url_launcher/url_launcher.dart';
 
 import 'design/express_skeleton.dart';
 import 'core/runtime_channel.dart';
@@ -11,7 +12,9 @@ import 'design/express_tokens.dart';
 import 'marketplace_chat_attachments.dart';
 import 'marketplace_merchant_settlements.dart';
 import 'marketplace_merchant_catalogue.dart';
+import 'marketplace_order_chat.dart';
 import 'marketplace_settlement_cards.dart';
+import 'restaurant_order_alarm.dart';
 import 'restaurant_printer.dart';
 import 'restaurant_receipt.dart';
 import 'restaurant_ui.dart';
@@ -551,6 +554,9 @@ class _MarketplaceMerchantPanelPageState
                               row['payment_method']?.toString() ?? '',
                             ),
                           ),
+                          if (row['chat_waiting'] == true)
+                            const RChip('Mensaje nuevo',
+                                color: RUi.blue, icon: Icons.forum_outlined),
                         ],
                       ),
                     ],
@@ -807,7 +813,7 @@ class _MarketplaceMerchantOrderPageState
   /// Cuenta con el local (comisión Express). Vacío = pedido con las reglas anteriores.
   Map<String, dynamic> _settlement = const {};
 
-  /// «Liberar pedido» (interruptor por alcance). Vacío = todo como antes.
+  /// ¿Se puede cambiar la forma de pago? Vacío = no.
   Map<String, dynamic> _release = const {};
 
   bool get _payOn => _pay['feature_enabled'] == true;
@@ -956,11 +962,182 @@ class _MarketplaceMerchantOrderPageState
     });
   }
 
-  String _autoSearchRemaining(Object? preparingAt) {
+  String _autoSearchTitle(Object? preparingAt) {
     final at = DateTime.tryParse(preparingAt?.toString() ?? '');
-    if (at == null) return '.';
-    final left = 15 - DateTime.now().difference(at).inMinutes;
-    return left > 0 ? ' · faltan $left min.' : ' · ya es momento de buscar.';
+    final left = at == null ? 15 : 15 - DateTime.now().difference(at).inMinutes;
+    return left > 0 ? 'Se busca repartidor en $left min' : 'Se busca repartidor ahora';
+  }
+
+  /// Datos del pedido abierto, para cancelar y escribir al cliente.
+  Map<String, dynamic> _data = const {};
+  Map<String, dynamic> get _order => _data['order'] is Map
+      ? Map<String, dynamic>.from(_data['order'] as Map)
+      : const <String, dynamic>{};
+  String get _customerName {
+    final c = _data['customer'];
+    final name = c is Map ? c['name']?.toString().trim() ?? '' : '';
+    return name.isNotEmpty ? name : widget.summary?['customer_name']?.toString().trim() ?? '';
+  }
+
+  Future<void> _cancel() async {
+    if (busy || _dialogOpen) return;
+    _dialogOpen = true;
+    try {
+      final done = await cancelRestaurantOrder(
+        context,
+        service: widget.service,
+        order: {..._order, 'id': widget.orderId},
+        code: restaurantOrderCode(widget.orderId),
+        customer: _customerName,
+      );
+      if (done && mounted) {
+        _refresh();
+        widget.onChanged?.call();
+      }
+    } finally {
+      _dialogOpen = false;
+    }
+  }
+
+  Future<void> _openChat() async {
+    await showOrderChat(
+      context,
+      service: widget.service,
+      orderId: widget.orderId,
+      title: 'Chat con ${_customerName.isEmpty ? 'el cliente' : _customerName}',
+      asCustomer: false,
+      messages: _data['messages'],
+    );
+    if (mounted) {
+      _refresh();
+      widget.onChanged?.call();
+    }
+  }
+
+  Future<void> _open(Uri uri) async {
+    var ok = false;
+    try {
+      ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } catch (_) {}
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('No se pudo abrir en este equipo.')));
+    }
+  }
+
+  /// Nombre, teléfono y correo del cliente, con las formas de hablarle.
+  Widget _customerCard(Map<String, dynamic> contact, int chats) {
+    final phone = contact['phone']?.toString().trim() ?? '';
+    final email = contact['email']?.toString().trim() ?? '';
+    final name = _customerName.isEmpty ? 'Cliente Express' : _customerName;
+    final initials = name
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .take(2)
+        .map((w) => w.characters.first.toUpperCase())
+        .join();
+    final digits = phone.replaceAll(RegExp(r'\D'), '');
+    Widget button(String label, IconData icon, VoidCallback onTap) => OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+              minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 8)),
+          onPressed: onTap,
+          icon: Icon(icon, size: 18),
+          label: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+        );
+    final buttons = [
+      if (digits.isNotEmpty) ...[
+        button('Llamar', Icons.call_rounded, () => _open(Uri(scheme: 'tel', path: phone.replaceAll(' ', '')))),
+        button('WhatsApp', Icons.chat_rounded, () => _open(Uri.https('wa.me', '/$digits'))),
+      ],
+      button(chats > 0 ? 'Chat · $chats' : 'Chat', Icons.forum_outlined, _openChat),
+      if (email.isNotEmpty)
+        button('Correo', Icons.mail_outline, () => _open(Uri(scheme: 'mailto', path: email))),
+    ];
+    return _section(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        _caption('Cliente'),
+        Row(children: [
+          CircleAvatar(
+            radius: 22,
+            backgroundColor: ExpressColors.blueInk,
+            child: Text(initials,
+                style: const TextStyle(color: ExpressColors.blue, fontWeight: FontWeight.w900)),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+              if (phone.isNotEmpty)
+                SelectableText(phone,
+                    style: const TextStyle(fontSize: 13, color: ExpressColors.textMuted)),
+              if (email.isNotEmpty)
+                SelectableText(email,
+                    style: const TextStyle(fontSize: 13, color: ExpressColors.textMuted)),
+            ]),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        LayoutBuilder(builder: (context, c) {
+          final cols = (c.maxWidth >= 520 ? 4 : 2).clamp(1, buttons.length);
+          final w = (c.maxWidth - 8 * (cols - 1)) / cols;
+          return Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final b in buttons) SizedBox(width: w, child: b),
+          ]);
+        }),
+      ]),
+    );
+  }
+
+  Widget _preparingCard(bool auto, Object? preparingAt) => _section(
+        child: Row(children: [
+          const Icon(Icons.schedule_rounded, color: RUi.blue),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(auto ? _autoSearchTitle(preparingAt) : 'Tú decides cuándo buscar repartidor',
+                  style: const TextStyle(fontWeight: FontWeight.w800)),
+              Text(
+                  auto
+                      ? 'Asignación automática: 15 min desde que empezó a prepararse. Si terminas antes, toca «Pedido listo».'
+                      : 'Asignación manual: toca «Pedido listo» cuando esté terminado.',
+                  style: const TextStyle(fontSize: 13, color: ExpressColors.textMuted)),
+            ]),
+          ),
+        ]),
+      );
+
+  /// Motivo de la cancelación y qué hacer con el dinero si ya estaba pagado.
+  Widget _cancelledCard(Map<String, dynamic> order) {
+    final currency = order['currency_code']?.toString() ?? 'CLP';
+    final who = _customerName.isEmpty ? 'al cliente' : 'a $_customerName';
+    final amount = _merchantMoney(order['total_amount'], currency);
+    return _section(
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        const Text('Cancelado por el local',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 4),
+        Text('Motivo: ${order['cancel_reason'] ?? 'Sin motivo'}'),
+        if (order['payment_status'] == 'paid')
+          Container(
+            margin: const EdgeInsets.only(top: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+                color: const Color(0xFFFEF0C7), borderRadius: BorderRadius.circular(12)),
+            child: Row(children: [
+              const Icon(Icons.payments_outlined, size: 20, color: RUi.amber),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                    order['collector'] == 'merchant'
+                        ? 'Devuelve $amount $who: el dinero está en tu cuenta.'
+                        : 'Hay que devolver $amount $who. ${restaurantRefundText(order)}',
+                    style: const TextStyle(
+                        fontWeight: FontWeight.w800, color: Color(0xFF93370D))),
+              ),
+            ]),
+          ),
+      ]),
+    );
   }
 
   /// Frases claras del sistema según el estado (sin mensajes crudos).
@@ -1013,7 +1190,6 @@ class _MarketplaceMerchantOrderPageState
     required Object? total,
     required String currency,
     required List<Map<String, dynamic>> messages,
-    Object? preparingAt,
   }) {
     Widget banner(String text, Color bg, Color fg) => Container(
           width: double.infinity,
@@ -1137,7 +1313,7 @@ class _MarketplaceMerchantOrderPageState
           label: 'No puedo atender · cancelar',
           icon: Icons.cancel_outlined,
           danger: true,
-          onPressed: busy ? null : () => _setStatus('cancelled'),
+          onPressed: busy ? null : _cancel,
         ),
       ]);
     } else if (paymentStatus == 'under_review') {
@@ -1217,12 +1393,6 @@ class _MarketplaceMerchantOrderPageState
         const SizedBox(height: 8),
         const Text('No cobres al repartidor ni al cliente.',
             style: TextStyle(fontWeight: FontWeight.w700)),
-        const SizedBox(height: 6),
-        Text(
-          'Se buscará repartidor automáticamente a los 15 min de empezar a preparar'
-          '${_autoSearchRemaining(preparingAt)}',
-          style: const TextStyle(color: ExpressColors.textMuted),
-        ),
       ]);
     } else {
       return const SizedBox.shrink();
@@ -1257,23 +1427,13 @@ class _MarketplaceMerchantOrderPageState
     });
   }
 
-  Future<void> _markDriverPaid() async {
-    await _action(() async {
-      await widget.service.marketplaceMarkDriverPaid(
-        widget.orderId,
-        note:
-            'El comercio confirmó el pago de tarifa y propina al repartidor.',
-      );
-    });
-  }
-
   static const String _cashWarning =
       ' Úsalo solo si el cliente no transfirió o si ya le devolviste la '
       'transferencia: el repartidor le cobrará el total en efectivo.';
 
   bool _dialogOpen = false;
 
-  Future<bool> _confirmRelease(String title, String body) async {
+  Future<bool> _confirmChange(String title, String body) async {
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1294,41 +1454,6 @@ class _MarketplaceMerchantOrderPageState
     return ok == true;
   }
 
-  /// [mode]: `paid_driver` o `cash`.
-  Future<void> _releaseOrder(String mode) async {
-    if (busy || _dialogOpen) return;
-    _dialogOpen = true;
-    try {
-      await _releaseOrderConfirmed(mode);
-    } finally {
-      _dialogOpen = false;
-    }
-  }
-
-  Future<void> _releaseOrderConfirmed(String mode) async {
-    final cur = _release['currency']?.toString() ?? 'CLP';
-    final owes = _merchantNumber(_release['owes_driver_amount']);
-    final cashFromTransfer = mode == 'cash' && _release['collector'] == 'merchant';
-    final sure = await _confirmRelease(
-      'Liberar pedido',
-      mode == 'paid_driver'
-          ? (owes > 0
-              ? '¿Ya le pagaste el envío al repartidor (${settlementMoney(owes, cur)})? '
-                  'Al confirmar, el repartidor podrá retirar el pedido.'
-              : 'Al confirmar, el repartidor podrá retirar el pedido.')
-          : (cashFromTransfer
-              ? 'El pedido pasará a efectivo: el repartidor te paga la comida y '
-                  'cobra el total al cliente.$_cashWarning ¿Liberar el pedido?'
-              : 'El repartidor te paga la comida y cobra el total al cliente. '
-                  '¿Liberar el pedido?'),
-    );
-    if (!sure || !mounted) return;
-    await _action(() async {
-      await widget.service
-          .marketplaceMerchantReleaseOrder(orderId: widget.orderId, mode: mode);
-    });
-  }
-
   Future<void> _changePayment(String method) async {
     if (busy || _dialogOpen) return;
     _dialogOpen = true;
@@ -1341,29 +1466,16 @@ class _MarketplaceMerchantOrderPageState
 
   Future<void> _changePaymentConfirmed(String method) async {
     final toCash = method == 'cash';
-    final sure = await _confirmRelease(
+    final sure = await _confirmChange(
       toCash ? 'Cambiar a efectivo' : 'Cambiar a transferencia',
       toCash
-          ? 'El cliente pagará en efectivo al repartidor. Tendrás que liberar el pedido de nuevo.$_cashWarning'
-          : 'El cliente pagará por transferencia al local. Tendrás que liberar el pedido de nuevo.',
+          ? 'El cliente pagará en efectivo al repartidor.$_cashWarning'
+          : 'El cliente pagará por transferencia al local.',
     );
     if (!sure || !mounted) return;
     await _action(() async {
       await widget.service.marketplaceMerchantChangePayment(
           orderId: widget.orderId, method: method);
-    });
-  }
-
-  Future<void> _settle(
-    String balanceKey,
-    String label,
-  ) async {
-    await _action(() async {
-      await widget.service.marketplaceSettleBalance(
-        orderId: widget.orderId,
-        balanceKey: balanceKey,
-        note: 'Liquidación confirmada: ' + label + '.',
-      );
     });
   }
 
@@ -1580,6 +1692,7 @@ class _MarketplaceMerchantOrderPageState
         }
 
         final data = snapshot.data ?? const <String, dynamic>{};
+        _data = data;
         final order = data['order'] is Map
             ? Map<String, dynamic>.from(data['order'] as Map)
             : <String, dynamic>{};
@@ -1611,46 +1724,30 @@ class _MarketplaceMerchantOrderPageState
                 (paymentMethod == 'global_qr' && paymentStatusKey == 'paid'));
         final canPrepare = status == 'confirmed';
         final canReady = status == 'preparing';
-        final owesDriver =
-            _merchantNumber(financials['merchant_owes_driver']) > 0 &&
-            order['assigned_driver_id'] != null;
-        final driverOwesMerchant =
-            _merchantNumber(financials['driver_owes_merchant']) > 0;
-
-        final settlementOn = _settlement['applies'] == true;
-        // Con la liberación activa solo se oculta el botón viejo si aún se puede
-        // liberar; un pedido ya retirado sin liberar conserva «Ya le pagué».
-        final releaseOn = _release['applies'] == true &&
-            (_release['can_release'] == true || _release['released'] == true);
-        final settlementCard = settlementOn
+        // El local no marca nada: el repartidor confirma el pago en su teléfono.
+        final settlementCard = _settlement['applies'] == true &&
+                !const {'pending', 'awaiting_payment', 'awaiting_merchant',
+                  'awaiting_transfer', 'payment_review', 'cancelled'}.contains(status)
             ? MerchantSettlementCard(
                 view: _settlement,
-                onReceived: driverOwesMerchant && !busy
-                    ? () => _settle(
-                          'driver_owes_merchant',
-                          'Repartidor → comercio',
-                        )
+                changeTo: _release['can_change_payment'] == true
+                    ? (paymentMethod == 'cash' ? 'transfer' : 'cash')
                     : null,
-                onPaidDriver:
-                    owesDriver && !busy && !releaseOn ? _markDriverPaid : null,
+                onChangePayment: busy ? null : _changePayment,
               )
             : null;
-        final releaseCard = releaseOn
-            ? MerchantReleaseCard(
-                state: _release,
-                busy: busy,
-                onPaidDriver: () => _releaseOrder('paid_driver'),
-                onCash: () => _releaseOrder('cash'),
-                onRelease: () => _releaseOrder('cash'),
-                onChangePayment: _changePayment,
-              )
-            : null;
+        final auto = data['merchant'] is Map &&
+            (data['merchant'] as Map)['auto_assign'] == true;
+        final contact = data['customer'] is Map
+            ? Map<String, dynamic>.from(data['customer'] as Map)
+            : const <String, dynamic>{};
+        final canCancel = !const {'picked_up', 'delivering', 'delivered', 'cancelled'}
+            .contains(status);
 
         final group = _orderGroup(status);
         final color = _groupColor(group);
         final code = restaurantOrderCode(widget.orderId);
-        final customer =
-            widget.summary?['customer_name']?.toString().trim() ?? '';
+        final customer = _customerName;
         final ago = _orderAgo(order['created_at']);
         final note = receiptOrderNote(order);
         final address = order['dropoff_address']?.toString().trim() ?? '';
@@ -1678,23 +1775,6 @@ class _MarketplaceMerchantOrderPageState
               icon: Icons.delivery_dining_rounded,
               primary: true,
               onPressed: busy ? null : () => _setStatus('ready'),
-            ),
-          if (owesDriver && !settlementOn && !releaseOn)
-            _actionButton(
-              label: 'Confirmar pago al repartidor',
-              icon: Icons.payments_outlined,
-              onPressed: busy ? null : _markDriverPaid,
-            ),
-          if (driverOwesMerchant && !settlementOn)
-            _actionButton(
-              label: 'Confirmar depósito del repartidor al comercio',
-              icon: Icons.storefront_rounded,
-              onPressed: busy
-                  ? null
-                  : () => _settle(
-                        'driver_owes_merchant',
-                        'Repartidor → comercio',
-                      ),
             ),
         ];
 
@@ -1791,21 +1871,36 @@ class _MarketplaceMerchantOrderPageState
                   else
                     _progress(status, color),
                   const SizedBox(height: 14),
-                  OutlinedButton.icon(
-                    onPressed: () => printReceiptsWithNotice(
-                      context,
-                      () async => [
-                        buildReceipt(
-                          data,
-                          orderId: widget.orderId,
-                          customerName: customer,
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: () => printReceiptsWithNotice(
+                          context,
+                          () async => [
+                            buildReceipt(
+                              data,
+                              orderId: widget.orderId,
+                              customerName: customer,
+                              merchantName: widget.merchantName,
+                            ),
+                          ],
                           merchantName: widget.merchantName,
                         ),
-                      ],
-                      merchantName: widget.merchantName,
-                    ),
-                    icon: const Icon(Icons.print_outlined, size: 19),
-                    label: const Text('Imprimir boleta'),
+                        icon: const Icon(Icons.print_outlined, size: 19),
+                        label: const Text('Imprimir boleta'),
+                      ),
+                      if (canCancel)
+                        TextButton(
+                          style: TextButton.styleFrom(
+                              foregroundColor: RUi.red, minimumSize: const Size(0, 48)),
+                          onPressed: busy ? null : _cancel,
+                          child: const Text('Cancelar pedido'),
+                        ),
+                    ],
                   ),
                 ],
               );
@@ -1992,7 +2087,6 @@ class _MarketplaceMerchantOrderPageState
                 total: total,
                 currency: currency,
                 messages: messages,
-                preparingAt: order['preparing_at'],
               )
             : const SizedBox.shrink();
 
@@ -2048,12 +2142,23 @@ class _MarketplaceMerchantOrderPageState
                       padding: const EdgeInsets.all(18),
                       children: [
                         headerCard,
+                        if (status == 'cancelled' &&
+                            order['cancelled_by'] == 'merchant') ...[
+                          const SizedBox(height: 12),
+                          _cancelledCard(order),
+                        ],
+                        if (status == 'preparing') ...[
+                          const SizedBox(height: 12),
+                          _preparingCard(auto, order['preparing_at']),
+                        ],
                         if (paymentMethod == 'transfer') ...[
                           const SizedBox(height: 12),
                           transferStepCard,
                         ],
                         const SizedBox(height: 12),
                         productsCard,
+                        const SizedBox(height: 12),
+                        _customerCard(contact, orderChatTexts(messages).length),
                         const SizedBox(height: 12),
                         if (twoCols)
                           Row(
@@ -2072,10 +2177,6 @@ class _MarketplaceMerchantOrderPageState
                         if (settlementCard != null) ...[
                           const SizedBox(height: 12),
                           settlementCard,
-                        ],
-                        if (releaseCard != null) ...[
-                          const SizedBox(height: 12),
-                          releaseCard,
                         ],
                         const SizedBox(height: 12),
                         statusCard,

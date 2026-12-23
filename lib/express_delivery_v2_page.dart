@@ -29,6 +29,7 @@ import 'core/supabase_client.dart' show supabase;
 import 'location_picker.dart';
 import 'map_provider.dart';
 import 'connected_center.dart' show ServiceChatPage;
+import 'marketplace_order_chat.dart';
 import 'driver_portrait.dart' show ExpressDriverPortrait;
 import 'driver_request_card.dart' show driverRouteFit, driverRequestCardMargin;
 import 'widgets/express_trip_card.dart';
@@ -6211,6 +6212,18 @@ class _DeliveryOrderTrackingPageState
               courierId: courierId,
             ),
           ),
+        if (status != 'delivered' && status != 'cancelled')
+          ExpressTripQuickAction(
+            icon: Icons.storefront_outlined,
+            label: 'Chat local',
+            onTap: () => showOrderChat(
+              context,
+              service: widget.service,
+              orderId: widget.orderId,
+              title: 'Chat con $merchantName',
+              asCustomer: true,
+            ),
+          ),
         if (codeStage)
           ExpressTripQuickAction(
             icon: Icons.pin_outlined,
@@ -6711,6 +6724,42 @@ class _DeliveryOrderTrackingPageState
             if (done) {
               final sheetChildren = <Widget>[
                 _trackingActiveCard(order, merchant, driver, status),
+                if (status == 'cancelled' && order['cancelled_by'] == 'merchant')
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(top: 10),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: _dSurface(context),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: _dBorderColor(context)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'El local canceló tu pedido',
+                          style: TextStyle(
+                            color: _dText(context),
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          'Motivo: ${order['cancel_reason'] ?? 'Sin motivo'}',
+                          style: TextStyle(color: _dText(context)),
+                        ),
+                        if (order['payment_status'] == 'paid')
+                          Padding(
+                            padding: const EdgeInsets.only(top: 6),
+                            child: Text(
+                              'Te devolverán ${_dMoney(order['total_amount'], currency)} que ya pagaste.',
+                              style: TextStyle(color: _dMutedText(context)),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 // «Calificar pedido» vive en el pedido entregado, hasta calificarlo.
                 if (marketOrderCanBeRated(order, reviewed: data['reviewed'])) ...[
                   const SizedBox(height: 10),

@@ -627,22 +627,6 @@ class ExpressService {
         : <String, dynamic>{};
   }
 
-  Future<Map<String, dynamic>> marketplaceMarkDriverPaid(
-    String orderId, {
-    String? note,
-  }) async {
-    final row = await supabase.rpc(
-      'marketplace_mark_driver_paid',
-      params: {
-        'p_order_id': orderId,
-        'p_note': note,
-      },
-    );
-    return row is Map
-        ? Map<String, dynamic>.from(row)
-        : <String, dynamic>{};
-  }
-
   /// Cuenta del pedido con el local. Falla en abierto: ante cualquier error
   /// (por ejemplo, migración aún sin aplicar) devuelve `applies: false`.
   Future<Map<String, dynamic>> marketplaceOrderSettlementView(
@@ -660,8 +644,7 @@ class ExpressService {
     }
   }
 
-  /// Estado de «el local libera el pedido» para el local o el repartidor
-  /// asignado. Falla en abierto: ante cualquier error devuelve `applies: false`
+  /// ¿El local puede cambiar cómo se paga este pedido? Falla en abierto: ante cualquier error devuelve `applies: false`
   /// (interruptor apagado o migración aún sin aplicar).
   Future<Map<String, dynamic>> marketplaceOrderReleaseState(
       String orderId) async {
@@ -699,19 +682,29 @@ class ExpressService {
     }
   }
 
-  /// El local libera el pedido. [mode]: `paid_driver` (ya pagó el envío) o
-  /// `cash` (el cliente paga en efectivo / liberar un pedido en efectivo).
-  Future<Map<String, dynamic>> marketplaceMerchantReleaseOrder({
+  /// El local acepta el pedido (apaga la alarma).
+  Future<void> marketplaceMerchantAcceptOrder(String orderId) async {
+    await supabase.rpc('marketplace_merchant_accept_order_v1',
+        params: {'p_order_id': orderId});
+  }
+
+  /// El local cancela el pedido; el cliente ve el motivo.
+  Future<void> marketplaceMerchantCancelOrder({
     required String orderId,
-    required String mode,
+    required String reason,
   }) async {
-    final row = await supabase.rpc(
-      'marketplace_merchant_release_order_v1',
-      params: {'p_order_id': orderId, 'p_mode': mode},
-    );
-    return row is Map
-        ? Map<String, dynamic>.from(row)
-        : <String, dynamic>{};
+    await supabase.rpc('marketplace_merchant_cancel_order_v1',
+        params: {'p_order_id': orderId, 'p_reason': reason});
+  }
+
+  /// Asignación automática (verdadero) o manual del local.
+  Future<void> marketplaceMerchantSetAutoAssign(
+      String merchantId, bool on) async {
+    await supabase.rpc('marketplace_merchant_set_auto_assign_v1', params: {
+      'p_merchant_id': merchantId,
+      'p_on': on,
+      'p_channel': runtimeChannel,
+    });
   }
 
   /// Cambia el pago del pedido antes del retiro: `cash` o `transfer`.
@@ -736,24 +729,6 @@ class ExpressService {
     final row = await supabase.rpc(
       'marketplace_driver_settlement_check',
       params: {'p_order_id': orderId, 'p_kind': kind, 'p_ok': ok},
-    );
-    return row is Map
-        ? Map<String, dynamic>.from(row)
-        : <String, dynamic>{};
-  }
-
-  Future<Map<String, dynamic>> marketplaceSettleBalance({
-    required String orderId,
-    required String balanceKey,
-    String? note,
-  }) async {
-    final row = await supabase.rpc(
-      'marketplace_settle_balance',
-      params: {
-        'p_order_id': orderId,
-        'p_balance_key': balanceKey,
-        'p_note': note,
-      },
     );
     return row is Map
         ? Map<String, dynamic>.from(row)

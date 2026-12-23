@@ -78,38 +78,29 @@ void main() {
     expect(mig, contains('marketplace_is_order_driver(order_id)'));
   });
 
-  test('la app llama a las tres RPC y muestra los textos', () {
+  test('desde el 23 de diciembre nadie libera: el repartidor confirma el pago', () {
+    final ahora = File(
+            'supabase/migrations/20261224140000_local_asignacion_alarma_cancelar_chat.sql')
+        .readAsStringSync();
+    expect(ahora, contains('function public.marketplace_pickup_release_guard()'));
     final svc = File('lib/services/express_service.dart').readAsStringSync();
-    for (final r in [
-      'marketplace_order_release_state_v1',
-      'marketplace_merchant_release_order_v1',
-      'marketplace_merchant_change_payment_v1',
-    ]) {
-      expect(svc, contains("'$r'"));
-    }
+    expect(svc, isNot(contains('marketplace_merchant_release_order_v1')));
+    expect(svc, contains("'marketplace_merchant_change_payment_v1'"));
     final cards = File('lib/marketplace_settlement_cards.dart').readAsStringSync();
-    expect(cards, contains('Liberar pedido al repartidor'));
-    expect(cards, contains('Ya le pagué el envío'));
-    expect(cards, contains('El cliente paga en efectivo'));
+    expect(cards, isNot(contains('Liberar pedido')));
     expect(cards, contains('Cambiar a efectivo'));
     expect(cards, contains('Cambiar a transferencia'));
     final page = File('lib/marketplace_merchant_page.dart').readAsStringSync();
-    expect(page, contains('MerchantReleaseCard('));
-    expect(page, contains('owesDriver && !busy && !releaseOn'));
-    expect(page, contains('if (owesDriver && !settlementOn && !releaseOn)'));
+    expect(page, isNot(contains('liberar')));
+    expect(page, contains('Úsalo solo si el cliente no transfirió'));
     final home = File('lib/video_style_home.dart').readAsStringSync();
-    expect(home, contains('Esperando que el local libere el pedido'));
-    expect(home, contains("2 when waitingRelease => 'Esperando al local'"));
-    expect(home, contains('final pickedUp = await widget.onPickedUp();'));
-    expect(home, contains('if (pickedUp && (cash || merchantPays))'));
+    expect(home, isNot(contains('waitingRelease')));
+    expect(home, contains("2 => 'Retirar pedido'"));
+    // Primero se guarda el pago y después se retira.
+    expect(home.indexOf('await _confirmPayment(kind)'),
+        lessThan(home.indexOf('await widget.onPickedUp();')));
     expect(home, contains('identityHashCode(this)'));
     expect(home, contains('gen != _loadGen'));
-    expect(page, contains('_dialogOpen'));
-    expect(page, contains('Úsalo solo si el cliente no transfirió'));
-    expect(page, contains("_release['can_release'] == true"));
-    expect(cards, contains("method == 'transfer'"));
-    expect(cards, contains('!released && !canRelease'));
-    expect(home, contains('2 when waitingRelease => null'));
     expect(home, contains("table: 'marketplace_order_live'"));
   });
 }
