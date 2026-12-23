@@ -48,8 +48,11 @@ const NUE=['pending','awaiting_payment','awaiting_merchant','awaiting_transfer',
 const grupo=s=>NUE.includes(s)?'new':PRE.includes(s)?'preparing':s==='ready'?'ready':['searching_driver','driver_assigned',...CAM].includes(s)?'delivery':s==='delivered'?'done':'cancelled';
 const COL={new:AM,preparing:AZ,ready:VE,delivery:MO,done:GR,cancelled:RO};
 const LST={awaiting_payment:'Esperando pago QR',pending:'Nuevo',awaiting_merchant:'Nuevo',awaiting_transfer:'Pago por revisar',payment_review:'Pago por revisar',confirmed:'Confirmado',preparing:'En preparación',ready:'Listo para recoger',searching_driver:'Buscando repartidor',driver_assigned:'Repartidor asignado',picked_up:'Pedido recogido',delivering:'En camino',delivered:'Entregado',cancelled:'Cancelado'};
-const LPS={pending:'Pendiente',paid:'Pagado',cancelled:'Cancelado',awaiting_receipt:'Esperando comprobante',under_review:'En revisión',rejected:'Rechazado',awaiting_merchant:'awaiting merchant'};
+const LPS={pending:'Pendiente',paid:'Pagado',cancelled:'Cancelado',refunded:'Reembolsado',awaiting_receipt:'Esperando comprobante',under_review:'En revisión',rejected:'Rechazado',awaiting_merchant:'awaiting merchant'};
 const LPA={cash:'Efectivo',transfer:'Transferencia',mercado_pago:'Mercado Pago'};
+// Reembolso: ok (hecho), pend (en proceso), falla (Mercado Pago no pudo) o no (se canceló sin reembolsar).
+const esMP=p=>p.pay==='mercado_pago'&&p.ps==='paid',conRep=p=>p.st==='driver_assigned';
+const REE={ok:['Reembolsado',VE],pend:['Reembolso en proceso',AZ],falla:['Reembolso con problema',RO],no:['Sin reembolso',AM]};
 const hace=m=>m<1?'recién':m<60?`hace ${m} min`:`hace ${Math.floor(m/60)} h`;
 const lista=()=>S.est==='vacio'?[]:S.peds;
 const nuevos=()=>lista().filter(p=>NUE.includes(p.st)).length;

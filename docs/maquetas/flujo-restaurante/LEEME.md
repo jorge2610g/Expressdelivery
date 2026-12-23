@@ -39,7 +39,14 @@ Todo el panel de comercios tal como está en el código al 23 de diciembre de 20
 - **Alarma de pedido nuevo** (B4, B7 a B10). Ventana sobre cualquier pantalla y sonido fuerte en bucle hasta «Aceptar pedido». «Ver pedido» silencia 1 minuto y queda una franja. En automática también suena, pero el pedido ya está en Preparando: aceptar solo confirma que lo vieron. No suena por un pago en línea que todavía no se confirma.
   - Seis sonidos propios (`generador/sonidos.py`), guardados por equipo; el altavoz de la barra abre el selector. Con el navegador sin permiso de sonido sale la franja B10.
   - Hoy la web hace dos pitidos suaves una sola vez. La boleta se pregunta después de aceptar.
-- **Cancelar pedido con motivo** (C20, C21): hasta que el repartidor lo retira. El cliente ve el motivo; si había repartidor, se le avisa y queda libre. Si ya pagó, se recuerda al local que debe devolver el dinero, porque está en su cuenta. Hoy solo existe «No puedo atender · cancelar» en el paso 1 de transferencia y no pide motivo.
+- **Cancelar pedido con motivo** (C20, C21): hasta que el repartidor lo retira. El cliente ve el motivo; si había repartidor, se le avisa y queda libre. El dinero se devuelve según «Reembolso», abajo. Hoy solo existe «No puedo atender · cancelar» en el paso 1 de transferencia y no pide motivo.
+- **Reembolso por Mercado Pago al cancelar** (C20, C21, C23 a C26, H13, H14, I1 a I5). Sale de la cuenta de Mercado Pago del local.
+  - *Local, sin repartidor asignado:* devuelve todo, automático. *Local, con repartidor asignado:* se le pregunta «¿Reembolsar al cliente?» con el monto. *Ya retirado:* el local no puede cancelar.
+  - *Admin:* puede cancelar en cualquier momento antes de la entrega, también si ya se retiró, y siempre elige si reembolsa el total. Escribe el motivo.
+  - *Sin reembolso:* queda quién lo decidió y cuándo; el cliente tiene «Chat con el local» y «Soporte de Express»; el local y el admin conservan «Reembolsar ahora»; **el admin recibe un aviso cada vez que lo decide un local** (I1).
+  - *Si Mercado Pago falla* (por ejemplo, sin saldo): se reintenta solo y lo ven el local y el admin con el motivo. Nunca se devuelve dos veces. Un pago que entra justo después de cancelar también se devuelve.
+  - Efectivo: nada que devolver. Transferencia: la devuelve el local a mano (C26).
+  - El grupo I resume solo lo que cambia en el panel (`jorge2610g/Adminexpress`); no es la maqueta completa del panel.
 - **Datos del cliente en el pedido** (C3 a C22): nombre, teléfono y correo, con Llamar, WhatsApp, Chat y Correo. **El chat (C22) no existe hoy entre local y cliente en estas pantallas:** hay que hacerlo en el portal y en la app del pasajero.
 
 ## Cambios de diseño ya pasados al código
