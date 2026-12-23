@@ -8,7 +8,7 @@ Todo el panel de comercios tal como está en el código al 23 de diciembre de 20
 
 - Abrir `proyecto/index.html` en un navegador. No necesita internet ni lienzo de diseño.
 - Arriba: **Web / Teléfono / Las dos**, «Simular pedido nuevo» y «Simular el otro lado» (hace lo que harían el cliente o el repartidor en el pedido abierto).
-- Al costado: las 59 pantallas y ventanas con su código (A1, C4, E5…). Se puede entrar directo con `index.html#c4`.
+- Al costado: las 74 pantallas y ventanas con su código (A1, C4, E5…). Se puede entrar directo con `index.html#c4`.
 - Abajo del índice, **Casos**: vacía, cargando, con error; solo menú, solo repartidor o ambos; dueño o personal; restaurante o supermercado; Pagos, Mercado Pago y efectivo encendidos o no; varios locales.
 - `capturas/`: una imagen por código, con las dos vistas.
 
@@ -35,6 +35,11 @@ Todo el panel de comercios tal como está en el código al 23 de diciembre de 20
 - **B1 · accesos rápidos arriba, en Web y Teléfono** (pedido del propietario, 23 de diciembre): los cinco accesos pasan de tarjetas al final de la página a una fila de iconos con su nombre debajo, justo bajo el saludo. Llevan a lo mismo y respetan qué secciones tiene el local. En Web la fila va dentro de una tarjeta blanca.
 
 - **A1 y A4 · acceso** (pedido del propietario, 23 de diciembre): se entra con correo o con Google. Una cuenta sin comercio se rechaza, se cierra su sesión y el ingreso dice «Esta cuenta no tiene acceso de restaurante.».
+- **D8 a D11 · Compartir seguimiento** (pedido del propietario, 23 de diciembre): en «Mis solicitudes», con el repartidor ya asignado, el local manda a su cliente un enlace por WhatsApp. D9 a D11 es la página que abre el cliente (`lib/public_trip_share_page.dart`), con la invitación a descargar Express al final.
+
+## Propuesta, todavía NO está en el código
+
+- **Grupo H · menú propio del local**, y el botón «Compartir mi menú» de Perfil (G1). El local comparte un enlace o QR; el cliente ve solo ese local, pide, paga y sigue su pedido en la web, y el pedido llega a este panel. Falta que el propietario la apruebe y decida cómo se identifica el cliente y el nombre de la dirección web.
 
 ## Qué no es igual al código
 
