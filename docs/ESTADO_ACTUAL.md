@@ -24,7 +24,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 | Android `com.express.usuario1` | 1.6.16+205 (`build_jobs` `b8cc393a…`) | En Play Producción según `sync-play-production`. Publicada en `app_releases` como **actualización obligatoria** el 2026-12-18 16:48 UTC; se avisó a 272 usuarios. El propietario aprobó la prueba en teléfono |
 
 - **Android en Producción: 1.6.19 (208)**, promovida por el propietario al 100 % el 2026-12-22, marcada crítica y avisada a los usuarios.
-- **Siguiente build Android: 209, sin generar.** En `main` ya están cargados sus cambios: #1118, #1119, #1120 y #NNC; se siguen sumando parches. Solo se genera cuando el propietario escribe «genera APK».
+- **Siguiente build Android: 209, sin generar.** En `main` ya están cargados sus cambios: #1118, #1119, #1120 y #1121; se siguen sumando parches. Solo se genera cuando el propietario escribe «genera APK».
 - Todo lo unido después de la 205 (#956 en adelante: Market, portada por entorno, cupón automático y conductores de Prueba sin bloqueo de zona) está **solo en la web**. Llegará a Android con el próximo APK.
 
 ## Base de datos (Supabase `zgpijrznvaskgcmauwxx`)
