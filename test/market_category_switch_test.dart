@@ -30,5 +30,6 @@ void main() {
     final src = File('lib/connected_experience.dart').readAsStringSync();
     expect(src, contains('switchCategories: _hasMapService\n            ? const []'));
     expect(src, contains('onSwitchCategory: _openMarketService,'));
+    expect(src, contains('showInProgress: !_hasMapService,'));
   });
 }

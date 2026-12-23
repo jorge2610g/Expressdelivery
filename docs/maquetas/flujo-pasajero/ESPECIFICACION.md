@@ -166,6 +166,7 @@ Pedido del propietario (2026-12-22): al volver al inicio con algo en marcha, ver
 Reemplaza a `ActiveRequestsCard` y `ActiveRequestsPage`, que ya no existen: eran una barra «N solicitudes activas», solo para mototaxis.
 
 - **Lugar:** entre «Express» y el buscador. Si no hay nada en curso, la sección no existe y no deja espacio.
+- **Ciudad sin Viajes ni Envíos (propietario, 2026-12-23):** la portada de Restaurante o Súper hace de inicio, así que la misma sección va ahí, sobre el buscador, y se desplaza con la portada (captura `01o-solo-restaurante-super-en-curso`). Muestra solo pedidos, de los dos servicios. Si la dirección no tiene locales, sigue a la vista. En una ciudad con Viajes o Envíos no se repite en las portadas: ya está en el inicio.
 - **Título** (15 px, peso 800) con punto verde: «1 viaje en curso», «5 viajes y 2 pedidos en curso», «1 viaje, 1 envío y 1 pedido en curso». Restaurante y Súper cuentan como «pedidos». A la derecha, «Ver todos», solo si hay 2 o más.
 - **Carrusel:** una tarjeta por servicio, de 302 px, y asoma la siguiente. Con uno solo, ocupa todo el ancho.
   - Ícono del servicio (los mismos de Historial), estado (15 px, peso 900) y debajo «Mototaxi · A Mall Zofri», «Envío · A …» o el nombre del local.

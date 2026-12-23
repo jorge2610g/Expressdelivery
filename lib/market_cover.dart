@@ -72,6 +72,9 @@ class _DeliveryCategoryPageV2 extends StatefulWidget {
 
   /// Dentro de la barra de servicios: sin barra superior propia.
   final bool embedded;
+
+  /// Va arriba del buscador y se desplaza con la portada.
+  final Widget? header;
   final DeliveryAddItem onAdd;
 
   /// Unidades del producto que ya están en el carrito.
@@ -82,6 +85,7 @@ class _DeliveryCategoryPageV2 extends StatefulWidget {
   const _DeliveryCategoryPageV2({
     super.key,
     this.embedded = false,
+    this.header,
     this.coupons = const [],
     this.onCoupons,
     required this.service,
@@ -270,10 +274,11 @@ class _DeliveryCategoryPageV2State extends State<_DeliveryCategoryPageV2> {
 
     return ListView(
       padding: EdgeInsets.only(
-        top: 12,
         bottom: widget.embedded ? passengerBarInset(context) + 70 : 28,
       ),
       children: [
+        if (widget.header != null) widget.header!,
+        const SizedBox(height: 12),
         _pad(
           _DeliverySearchBar(
             flat: true,

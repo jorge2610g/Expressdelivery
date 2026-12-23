@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR #1137) **Pedidos en curso a la vista con solo Restaurante y Súper.** Donde no hay Viajes ni Envíos, la portada muestra arriba «1 pedido en curso» con su estado; al tocarlo abre el seguimiento. Antes solo salía en el inicio con mapa.
 - (PR #1136) **Maqueta del pasajero: «Paga con Mercado Pago».** Se dibujan la espera, la ventana de Mercado Pago, «¡Pago recibido!» y el error al abrir, como en la app. Solo maqueta.
 - (PR #1135) **Se retira el prototipo viejo de «pedir un viaje»** (21 de diciembre), a pedido del propietario. Quedan solo las maquetas del pasajero y del conductor. Solo documentación.
 - (PR #1134) **Maquetas: solo pasajero y conductor.** Se retiran, a pedido del propietario, las 12 maquetas antiguas de `docs/maquetas/anteriores/` que agregó el #1133. Solo documentación.

@@ -1669,6 +1669,7 @@ class _CustomerShellState extends State<_CustomerShell> {
                   if (key == 'restaurants' || key == 'markets') key,
               ],
         onSwitchCategory: _openMarketService,
+        showInProgress: !_hasMapService,
         // Sin Viajes ni Envíos en la zona no hay inicio al que volver.
         onOpenServices: _hasMapService ? _closeMarketService : null,
       );

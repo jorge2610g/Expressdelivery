@@ -359,7 +359,7 @@ JS = r'''
     if (oOnMap) v.showMap = true;
     Object.assign(v, {
       ot: { ...ot, shopAddr: OSH[ot.shop][1] }, otLive: oOnMap, otEnd: oScr === 'order' && oEnd, otPanel: !st.otFu, otFull: () => set({ otFu: !st.otFu }), otFullIc: st.otFu ? 'fullscreen_exit' : 'fullscreen',
-      otBack: () => set({ screen: st.oFrom === 'history' ? 'history' : 'home', oFrom: '', tripOpen: false }), otNext: () => oTo(...oNx[oS]), otNo: () => oTo('cancelled'), otCanNo: oIn('pending', 'awaiting_merchant'),
+      otBack: () => set({ screen: st.oFrom === 'history' ? 'history' : duo ? 'market' : 'home', oFrom: '', tripOpen: false }), otNext: () => oTo(...oNx[oS]), otNo: () => oTo('cancelled'), otCanNo: oIn('pending', 'awaiting_merchant'),
       otTitle: { preparing: 'El local está preparando tu pedido', searching_driver: 'Buscando repartidor…', driver_assigned: 'Repartidor camino al local', delivering: 'Pedido en camino', delivered: 'Pedido entregado', cancelled: 'Pedido cancelado' }[oS] || 'Esperando al local',
       otText: { awaiting_merchant: 'Esperando datos bancarios', awaiting_transfer: 'Sube tu comprobante', payment_review: 'Verificando tu pago', preparing: 'Te avisaremos cuando salga', searching_driver: 'Buscando un repartidor cerca del local', cancelled: 'El pedido fue cancelado', delivered: 'Entrega completada' }[oS] || (oDv ? '' : 'Recibimos tu pedido'),
       otSub: oDv ? 'Honda CB 125 · ABCD-12' : ot.shop + (ot.pay === 'Transferencia' ? ' · ' + ot.ps : ''), otIcon: oDv ? 'person' : oS === 'delivered' ? 'check' : oS === 'cancelled' ? 'close' : 'storefront', otDrv: oDv,
