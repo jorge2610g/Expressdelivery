@@ -1118,13 +1118,13 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
       ('En camino', _wayStatuses, const Color(0xFF7C3AED), Icons.delivery_dining_rounded),
     ];
 
-    final quick = <(String, String, IconData, RestaurantSection)>[
-      ('Agregar producto', 'Sube un plato nuevo', Icons.add_circle_outline_rounded, RestaurantSection.products),
+    final quick = <(String, IconData, RestaurantSection)>[
+      ('Agregar producto', Icons.add_circle_outline_rounded, RestaurantSection.products),
       if (_sections.contains(RestaurantSection.courier))
-        ('Pedir repartidor', 'Para un pedido propio', Icons.delivery_dining_outlined, RestaurantSection.courier),
-      ('Horarios', 'Cuándo abres y cierras', Icons.schedule_rounded, RestaurantSection.hours),
-      ('Reportes', 'Ventas y productos', Icons.insights_rounded, RestaurantSection.reports),
-      ('Balance', 'Lo que te corresponde', Icons.account_balance_wallet_outlined, RestaurantSection.balance),
+        ('Pedir repartidor', Icons.delivery_dining_outlined, RestaurantSection.courier),
+      ('Horarios', Icons.schedule_rounded, RestaurantSection.hours),
+      ('Reportes', Icons.insights_rounded, RestaurantSection.reports),
+      ('Balance', Icons.account_balance_wallet_outlined, RestaurantSection.balance),
     ];
 
     return RefreshIndicator(
@@ -1137,7 +1137,12 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
               constraints: const BoxConstraints(maxWidth: 1180),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 _hero(todayOrders.length, todaySales),
-                const SizedBox(height: 18),
+                const SizedBox(height: 14),
+                _quickRow([
+                  for (final (title, icon, section) in quick)
+                    if (_sections.contains(section)) (title, icon, section),
+                ]),
+                const SizedBox(height: 14),
                 _grid(minWidth: 160, [
                   _card('Pedidos hoy', '${todayOrders.length}', Icons.receipt_long_rounded, ExpressColors.blue,
                       hint: '$_activeCount activo${_activeCount == 1 ? '' : 's'} ahora'),
@@ -1161,12 +1166,6 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
                   for (final (title, statuses, color, icon) in columns)
                     _boardColumn(title, color, icon,
                         _orders.where((o) => statuses.contains(_status(o))).toList()),
-                ]),
-                const SizedBox(height: 26),
-                _sectionTitle('Accesos rápidos'),
-                _grid(minWidth: 200, [
-                  for (final (title, sub, icon, section) in quick)
-                    if (_sections.contains(section)) _quickAction(title, sub, icon, section),
                 ]),
               ]),
             ),
@@ -1218,42 +1217,52 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
     );
   }
 
-  Widget _quickAction(String title, String sub, IconData icon, RestaurantSection s) => Material(
-        color: ExpressColors.surface,
-        shape: RoundedRectangleBorder(
-          side: const BorderSide(color: ExpressColors.border),
-          borderRadius: BorderRadius.circular(16),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onTap: () => _go(s),
-          child: Padding(
-            padding: const EdgeInsets.all(14),
-            child: Row(children: [
-              Container(
-                width: 42,
-                height: 42,
-                decoration: BoxDecoration(color: ExpressColors.blueInk, borderRadius: BorderRadius.circular(12)),
-                child: Icon(icon, color: ExpressColors.blue, size: 22),
+  /// Accesos rápidos: iconos con su nombre debajo, siempre en una fila bajo el saludo.
+  Widget _quickRow(List<(String, IconData, RestaurantSection)> items) =>
+      LayoutBuilder(builder: (context, c) {
+        final wide = c.maxWidth >= 600;
+        final row = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          for (final (title, icon, section) in items)
+            Expanded(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => _go(section),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                  child: Column(children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration:
+                          BoxDecoration(color: ExpressColors.blueInk, borderRadius: BorderRadius.circular(15)),
+                      child: Icon(icon, color: ExpressColors.blue, size: 24),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(title,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                            fontSize: wide ? 13.5 : 12,
+                            height: 1.2,
+                            fontWeight: FontWeight.w700,
+                            color: ExpressColors.text)),
+                  ]),
+                ),
               ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: ExpressColors.text)),
-                  Text(sub,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
-                ]),
-              ),
-              const Icon(Icons.chevron_right_rounded, color: ExpressColors.textFaint),
-            ]),
+            ),
+        ]);
+        return Material(
+          color: wide ? ExpressColors.surface : Colors.transparent,
+          shape: RoundedRectangleBorder(
+            side: wide ? const BorderSide(color: ExpressColors.border) : BorderSide.none,
+            borderRadius: BorderRadius.circular(16),
           ),
-        ),
-      );
+          child: wide
+              ? Padding(padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12), child: row)
+              : row,
+        );
+      });
 
   Widget _orderTile(Map<String, dynamic> o, Color color) {
     final id = o['id']?.toString() ?? '';

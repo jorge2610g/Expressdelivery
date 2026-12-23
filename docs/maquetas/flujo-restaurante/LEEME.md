@@ -30,13 +30,12 @@ Todo el panel de comercios tal como está en el código al 23 de diciembre de 20
 2. `python3 -I docs/maquetas/flujo-restaurante/generador/armar.py`. No se edita `proyecto/index.html` a mano.
 3. Solo si se usa un icono nuevo: `python3 generador/iconos.py /ruta/flutter` (pide `fonttools` y `brotli`).
 
-## Cambios de diseño (en la maqueta, aún no en la app)
+## Cambios de diseño ya pasados al código
 
 - **B1 · accesos rápidos arriba, en Web y Teléfono** (pedido del propietario, 23 de diciembre): los cinco accesos pasan de tarjetas al final de la página a una fila de iconos con su nombre debajo, justo bajo el saludo. Llevan a lo mismo y respetan qué secciones tiene el local. En Web la fila va dentro de una tarjeta blanca.
 
 ## Qué no es igual al código
 
-- Lo de «Cambios de diseño».
 
 - Los datos, el local y las direcciones son de ejemplo. El mapa está dibujado: en la app es Mapbox.
 - El selector de fecha y el de hora son un dibujo simple: en la app son los del sistema.
