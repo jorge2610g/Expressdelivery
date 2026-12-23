@@ -1014,6 +1014,7 @@ class _CustomerShellState extends State<_CustomerShell> {
 
   /// Servicios activos de la zona, en el orden del panel.
   List<String> homeServices = const ['ride'];
+  List<String> homeSoonServices = const [];
   bool get _hasMapService =>
       homeServices.contains('ride') || homeServices.contains('delivery');
 
@@ -1564,6 +1565,7 @@ class _CustomerShellState extends State<_CustomerShell> {
               ?.toString(),
       initialServiceType: module == 'delivery' ? 'delivery' : 'ride',
       homeServices: homeServices,
+      homeSoonServices: homeSoonServices,
       onOpenMarketService: _openMarketService,
       openDestinationPickerOnStart: quickDestinationOnEntry,
       initialRideCoupon: coupon,
@@ -1653,6 +1655,7 @@ class _CustomerShellState extends State<_CustomerShell> {
             marketModules: passengerMarketModulesOf(snapshot.data),
             order: passengerServiceBarOrderOf(snapshot.data),
           ).visible;
+          homeSoonServices = passengerSoonServicesOf(snapshot.data);
           // Historial y Perfil se arman fuera de este builder: se avisa al
           // cambiar para que solo muestren lo activo.
           if (!setEquals(before.toSet(), homeServices.toSet())) {

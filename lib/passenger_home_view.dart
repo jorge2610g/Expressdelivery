@@ -41,6 +41,9 @@ class PassengerHomeView extends StatelessWidget {
 
   /// Servicios activos de la zona, en el orden del panel.
   final List<String> services;
+
+  /// En «Muy pronto» en el panel: se ven después de los activos y no se abren.
+  final List<String> soonServices;
   final ValueChanged<String> onService;
   final Widget Function(String key) artBuilder;
   final NearbyCard? nearby;
@@ -61,6 +64,7 @@ class PassengerHomeView extends StatelessWidget {
     required this.onSearch,
     required this.places,
     required this.services,
+    this.soonServices = const [],
     required this.onService,
     required this.artBuilder,
     this.nearby,
@@ -242,23 +246,78 @@ class PassengerHomeView extends StatelessWidget {
     );
   }
 
-  Widget _services(BuildContext context) => Padding(
+  Widget _soonTile(BuildContext context, String key) {
+    final name = passengerServiceBarLabels[key] ?? key;
+    return Semantics(
+      key: ValueKey('passenger-soon-$key'),
+      enabled: false,
+      label: '$name, muy pronto',
+      excludeSemantics: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Stack(
+            alignment: Alignment.topRight,
+            children: [
+              Opacity(opacity: .45, child: artBuilder(key)),
+              Container(
+                margin: const EdgeInsets.all(4),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: PassengerPalette.accent(context),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Text(
+                  'Muy pronto',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: PassengerPalette.surface(context),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            name,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: PassengerPalette.muted(context),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _tiles(BuildContext context) => [
+        for (final key in services) _tile(context, key),
+        for (final key in soonServices)
+          if (!services.contains(key)) _soonTile(context, key),
+      ];
+
+  Widget _services(BuildContext context, List<Widget> tiles) => Padding(
         padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
         child: Column(
           key: const ValueKey('passenger-home-services'),
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _title(context, 'Servicios'),
-            for (var i = 0; i < services.length; i += 2) ...[
+            for (var i = 0; i < tiles.length; i += 2) ...[
               const SizedBox(height: 10),
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(child: _tile(context, services[i])),
+                  Expanded(child: tiles[i]),
                   const SizedBox(width: 10),
                   Expanded(
-                    child: i + 1 < services.length
-                        ? _tile(context, services[i + 1])
+                    child: i + 1 < tiles.length
+                        ? tiles[i + 1]
                         : const SizedBox.shrink(),
                   ),
                 ],
@@ -270,6 +329,7 @@ class PassengerHomeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tiles = _tiles(context);
     return Material(
       key: const ValueKey('passenger-home-view'),
       color: PassengerPalette.surface(context),
@@ -323,7 +383,7 @@ class PassengerHomeView extends StatelessWidget {
               ),
               for (final notice in notices) Padding(padding: _side, child: notice),
               // Con un solo servicio activo no hay nada que elegir.
-              if (services.length > 1) _services(context),
+              if (tiles.length > 1) _services(context, tiles),
               if (nearby != null) ...[
                 Padding(
                   padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),

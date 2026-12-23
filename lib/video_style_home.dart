@@ -1287,6 +1287,9 @@ class PassengerMapHome extends StatefulWidget {
   /// aparece con más de uno.
   final List<String> homeServices;
 
+  /// Servicios anunciados desde el panel: se ven en el inicio, sin abrirse.
+  final List<String> homeSoonServices;
+
   /// Restaurante y Súper: su portada la abre la estructura principal.
   final ValueChanged<String>? onOpenMarketService;
 
@@ -1323,6 +1326,7 @@ class PassengerMapHome extends StatefulWidget {
     this.backHandler,
     this.bell,
     this.homeServices = const ['ride'],
+    this.homeSoonServices = const [],
     this.onOpenMarketService,
   });
 
@@ -1420,6 +1424,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
   PickedLocation? destination;
   String serviceType = 'ride';
   bool parcelAvailable = false;
+  List<Map<String, dynamic>> parcelCards = expressParcelVehicleCards;
   // Posición inicial conocida al construir (aterrizaje), para no arrancar en
   // expressFallback y saltar después.
   LatLng? _bootCenter;
@@ -2052,6 +2057,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     if (!hasCoordinates && zoneResolvedByCoordinates) return;
     final requestEpoch = ++rideCatalogRequestEpoch;
     try {
+      Object? rawParcelVehicles;
       final config = await widget.service.runtimeConfig();
       final settings = config['settings'] is Map
           ? Map<String, dynamic>.from(config['settings'] as Map)
@@ -2082,6 +2088,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                 .toList()
             : <Map<String, dynamic>>[];
         final rawPaymentMethods = context['payment_methods'];
+        rawParcelVehicles = context['parcel_vehicles'];
         ridePaymentMethods = rawPaymentMethods is List
             ? rawPaymentMethods
                 .whereType<Map>()
@@ -2198,6 +2205,12 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         rideServices = [...usableServices];
         _nearby.setKinds(nearbyVehiclesFor(rideServices));
         parcelAvailable = canSendParcel;
+        if (rawParcelVehicles != null) {
+          parcelCards = expressParcelCardsFor(rawParcelVehicles);
+          if (!parcelCards.any((c) => c['service_key'] == parcelKind)) {
+            parcelKind = parcelCards.first['service_key']?.toString();
+          }
+        }
         if (hasCoordinates && !canSendParcel && serviceType == 'delivery') {
           serviceType = 'ride';
         }
@@ -4283,6 +4296,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       onSearch: () => _openService(_homeRideType),
       places: _homePlaces(data?.saved ?? const []),
       services: widget.homeServices,
+      soonServices: widget.homeSoonServices,
       onService: _openService,
       artBuilder: (key) => PassengerCategoryArt(
         serviceKey: key,
@@ -6482,7 +6496,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
         parcelRecipientName.clear();
         parcelRecipientPhone.clear();
         parcelDescription.clear();
-        parcelKind = 'moto';
+        parcelKind = parcelCards.first['service_key']?.toString();
       });
 
       mapController.move(
@@ -7272,6 +7286,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
                     serviceType: serviceType,
                     parcelAvailable: parcelAvailable,
                     parcelKind: parcelKind,
+                    parcelCards: parcelCards,
                     onParcelKind: (kind) {
                       final changed = parcelKind != kind;
                       setState(() {
@@ -8461,6 +8476,7 @@ class _PassengerBottomPanel extends StatelessWidget {
   final String serviceType;
   final bool parcelAvailable;
   final String? parcelKind;
+  final List<Map<String, dynamic>> parcelCards;
   final ValueChanged<String> onParcelKind;
   final TextEditingController parcelSenderName;
   final TextEditingController parcelSenderPhone;
@@ -8543,6 +8559,7 @@ class _PassengerBottomPanel extends StatelessWidget {
     required this.serviceType,
     required this.parcelAvailable,
     required this.parcelKind,
+    this.parcelCards = expressParcelVehicleCards,
     required this.onParcelKind,
     required this.parcelSenderName,
     required this.parcelSenderPhone,
@@ -8642,6 +8659,7 @@ class _PassengerBottomPanel extends StatelessWidget {
         serviceType: serviceType,
         parcelAvailable: parcelAvailable,
         parcelKind: parcelKind,
+        parcelCards: parcelCards,
         onParcelKind: onParcelKind,
         parcelSenderName: parcelSenderName,
         parcelSenderPhone: parcelSenderPhone,
@@ -17614,6 +17632,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
   final String serviceType;
   final bool parcelAvailable;
   final String? parcelKind;
+  final List<Map<String, dynamic>> parcelCards;
   final ValueChanged<String> onParcelKind;
   final TextEditingController parcelSenderName;
   final TextEditingController parcelSenderPhone;
@@ -17671,6 +17690,7 @@ class _RideServiceChooserPanel extends StatelessWidget {
     required this.serviceType,
     required this.parcelAvailable,
     required this.parcelKind,
+    this.parcelCards = expressParcelVehicleCards,
     required this.onParcelKind,
     required this.parcelSenderName,
     required this.parcelSenderPhone,

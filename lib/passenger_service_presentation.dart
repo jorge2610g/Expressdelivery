@@ -44,6 +44,18 @@ String expressDemandMultiplierBadge(num? rawMultiplier) {
 /// Presentation-only parcel services. Each renders through the EXACT same
 /// _RideServiceSlots and _RideServiceSlotButton as Taxi. Authorizing a driver
 /// for these categories remains strictly a backend responsibility.
+/// Vehículos de Envíos activos en la ciudad (`parcel_vehicles` del contexto).
+/// Sin ese dato (servidor anterior) se muestran todos; si llega vacío, solo Moto.
+List<Map<String, dynamic>> expressParcelCardsFor(Object? active) {
+  if (active is! List) return expressParcelVehicleCards;
+  final keys = active.map((e) => e.toString()).toSet();
+  final cards = [
+    for (final card in expressParcelVehicleCards)
+      if (keys.contains(card['service_key'])) card,
+  ];
+  return cards.isEmpty ? [expressParcelVehicleCards.first] : cards;
+}
+
 const List<Map<String, dynamic>> expressParcelVehicleCards = [
   {
     'service_key': 'moto',

@@ -114,6 +114,19 @@ Map<String, dynamic>? passengerMarketModulesOf(Map<String, dynamic>? data) {
   return raw is Map ? Map<String, dynamic>.from(raw) : null;
 }
 
+/// Restaurante y Súper que el panel puso en «Muy pronto» en esta ciudad. Solo
+/// ese estado: lo oculto o apagado no se nombra.
+List<String> passengerSoonServicesOf(Map<String, dynamic>? data) {
+  final states = passengerMarketModulesOf(data);
+  if (states == null) return const [];
+  return [
+    for (final key in passengerServiceBarOrderOf(data))
+      if ((key == 'restaurants' || key == 'markets') &&
+          states[key]?.toString() == 'coming_soon')
+        key,
+  ];
+}
+
 /// Módulo del shell (`ride`, `delivery`, `market`) que atiende cada servicio.
 String passengerServiceBarModule(String key) => switch (key) {
       'ride' => 'ride',
