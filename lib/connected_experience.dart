@@ -1494,6 +1494,13 @@ class _CustomerShellState extends State<_CustomerShell> {
         longitude: passengerLandingLongitude,
         onOpenRide: _closeMarketService,
         onOpenDriver: _switchMode,
+        switchCategories: _hasMapService
+            ? const []
+            : [
+                for (final key in homeServices)
+                  if (key == 'restaurants' || key == 'markets') key,
+              ],
+        onSwitchCategory: _openMarketService,
         // Sin Viajes ni Envíos en la zona no hay inicio al que volver.
         onOpenServices: _hasMapService ? _closeMarketService : null,
       );
