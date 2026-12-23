@@ -32,6 +32,7 @@ void main() {
     final page =
         File('lib/express_delivery_v2_page.dart').readAsStringSync();
     expect(page, contains('AppLifecycleListener(onResume: _checkOnResume)'));
-    expect(page, contains("pay['approved'] != true"));
+    expect(File('lib/market_mp_payment_page.dart').readAsStringSync(),
+        contains("pay['approved'] == true"));
   });
 }

@@ -25,6 +25,15 @@ LOCK_ACTIVITY = (
     ' android:taskAffinity="com.express.usuario1.lockoffer"'
     ' android:theme="@android:style/Theme.Black.NoTitleBar" />'
 )
+# Ventana de Mercado Pago: tarea propia y transparente, para poder cerrarla al confirmarse
+# el pago. Sin orientación fija: Android 8 no la admite en una Activity transparente.
+PAYMENT_ACTIVITY = (
+    '<activity android:name=".PaymentTabActivity" android:exported="false"'
+    ' android:excludeFromRecents="true"'
+    ' android:taskAffinity="com.express.usuario1.pago"'
+    ' android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"'
+    ' android:theme="@android:style/Theme.Translucent.NoTitleBar" />'
+)
 REGISTER = 'flutterEngine.plugins.add(FloatingOfferPlugin())'
 
 
@@ -73,6 +82,8 @@ def patch_manifest(manifest: Path) -> None:
         text = text.replace('</application>', '    ' + BUBBLE_SERVICE + '\n    </application>', 1)
     if 'LockOfferActivity' not in text:
         text = text.replace('</application>', '    ' + LOCK_ACTIVITY + '\n    </application>', 1)
+    if 'PaymentTabActivity' not in text:
+        text = text.replace('</application>', '    ' + PAYMENT_ACTIVITY + '\n    </application>', 1)
     if 'ExpressMessagingService' not in text:
         text = text.replace('</application>', '    ' + MESSAGING_SERVICE + '\n    </application>', 1)
     manifest.write_text(text)
