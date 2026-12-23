@@ -850,9 +850,11 @@ class _TutorialFullscreenPageState extends State<_TutorialFullscreenPage> {
     _hideTimer?.cancel();
     _c.removeListener(_onVideoTick);
     if (!kIsWeb) {
-      // La app no fija orientación al arrancar: lista vacía = valor del sistema.
+      // La app funciona solo en vertical.
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-      SystemChrome.setPreferredOrientations(<DeviceOrientation>[]);
+      SystemChrome.setPreferredOrientations(
+        <DeviceOrientation>[DeviceOrientation.portraitUp],
+      );
     }
     super.dispose();
   }

@@ -3,6 +3,7 @@
   "short_name": "Express",
   "start_url": ".",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#ffffff",
   "theme_color": "#1565C0",
   "description": "Aplicación Express."

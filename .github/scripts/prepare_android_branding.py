@@ -161,6 +161,18 @@ if f'android:scheme="{package_name}"' not in text:
         raise SystemExit("MainActivity intent-filter anchor not found")
     text = text.replace(marker, deep_link, 1)
 
+# Express funciona solo en vertical, también en la pantalla de arranque.
+if '<activity\n            android:screenOrientation="portrait"' not in text:
+    marker = '<activity\n            android:name=".MainActivity"'
+    if marker not in text:
+        raise SystemExit("MainActivity anchor not found for portrait lock")
+    text = text.replace(
+        marker,
+        '<activity\n            android:screenOrientation="portrait"\n'
+        '            android:name=".MainActivity"',
+        1,
+    )
+
 # Los enlaces los atiende app_links: Flutter no debe tratarlos como pantallas.
 if "flutter_deeplinking_enabled" not in text:
     marker = '        </activity>'

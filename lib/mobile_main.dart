@@ -3,6 +3,7 @@ import 'sales_advisor.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'design/express_tokens.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -79,6 +80,11 @@ void main() => runExpressMobile();
 void runExpressMobile() {
   runZonedGuarded(() async {
     WidgetsFlutterBinding.ensureInitialized();
+    // Solo vertical. El único que gira es el video de tutoriales a pantalla
+    // completa, y al cerrarlo vuelve a vertical.
+    unawaited(SystemChrome.setPreferredOrientations(
+      const <DeviceOrientation>[DeviceOrientation.portraitUp],
+    ));
     await AppErrorReporter.configure(previewMode: false);
 
 
