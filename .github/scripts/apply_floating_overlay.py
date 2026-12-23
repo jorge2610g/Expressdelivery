@@ -21,7 +21,7 @@ LOCK_ACTIVITY = (
     '<activity android:name=".LockOfferActivity" android:exported="false"'
     ' android:showWhenLocked="true" android:turnScreenOn="true"'
     ' android:excludeFromRecents="true" android:autoRemoveFromRecents="true"'
-    ' android:launchMode="singleInstance"'
+    ' android:launchMode="singleInstance" android:screenOrientation="portrait"'
     ' android:taskAffinity="com.express.usuario1.lockoffer"'
     ' android:theme="@android:style/Theme.Black.NoTitleBar" />'
 )
