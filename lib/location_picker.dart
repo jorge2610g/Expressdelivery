@@ -10,6 +10,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'design/passenger_palette.dart';
 import 'location_service.dart';
+import 'map_motion_fade.dart';
 import 'map_provider.dart';
 import 'map_vehicle_marker.dart' show mapMeDotMarker;
 import 'passenger_nearby.dart';
@@ -872,18 +873,22 @@ class _LocationPickerPageState extends State<LocationPickerPage> {
                 if (widget.nearby != null)
                   NearbyWatch(
                     controller: widget.nearby!,
-                    child: NearbyMarkersLayer(controller: widget.nearby!),
+                    child: MapMotionFade(
+                      child: NearbyMarkersLayer(controller: widget.nearby!),
+                    ),
                   )
                 else if (_planOrigin != null)
-                  MarkerLayer(
-                    markers: [
-                      mapMeDotMarker(
-                        point: LatLng(
-                          _planOrigin!.latitude,
-                          _planOrigin!.longitude,
+                  MapMotionFade(
+                    child: MarkerLayer(
+                      markers: [
+                        mapMeDotMarker(
+                          point: LatLng(
+                            _planOrigin!.latitude,
+                            _planOrigin!.longitude,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 const ExpressMapAttribution(),
               ],
