@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1175) **APK de Express Admin 1.1.6 y Express Restaurante 2.0.4.** Pedidos por el propietario: traen el rediseño igual a las maquetas y, en el Inicio del panel, los accesos de dos en dos (Adminexpress #389 y #390, Express_Restaurante #20). Sin probar en teléfono. Solo documentación.
 - (PR #1174) **Estado actual al día.** El panel de administración ya sigue su maqueta (Adminexpress #386). Solo documentación.
 - (PR #1173) **Panel de restaurantes igual a su maqueta.** Colores, letra, botones, campos, ventanas, estados vacíos y tamaños, en computadora y teléfono. No cambia consultas, cobros ni permisos. Comparador en `docs/maquetas/flujo-restaurante/comparar/`. En la app Android llega con el próximo APK de restaurantes.
 - (PR #1172) **Estado actual al día.** El rediseño del panel está terminado (Adminexpress #385). Solo documentación.
