@@ -107,6 +107,16 @@ Pedido del propietario: la solicitud de restaurante es de precio fijo, sin «Ped
 - La tarjeta de restaurante nunca muestra «Pedir más» (con o sin interruptor) y conserva «TARIFA DEL PEDIDO». Los pedidos uno a uno no se listan en «Solicitudes».
 - «Solicitar repartidor» del portal del local ya era precio fijo uno a uno (va por `ride_requests`) y no cambia.
 
+## Empresas de envíos (2026-12-24)
+
+Una empresa de paquetes usa el mismo portal, sin menú ni pedidos:
+
+- **Panel:** crear el local con el tipo «Empresas de envíos» (`companies`) y su ubicación. En «Servicios y tarifas», «Solo solicitar repartidor», por distancia o con tarifa fija. En «Accesos», crear la cuenta.
+- **Precio por distancia:** `marketplace_courier_fee_internal` cotiza Envíos a precio fijo de la ciudad.
+- **Textos:** `courierWording` y `merchantNoun` (`lib/merchant_noun.dart`) dicen «empresa», «paquete» y «destinatario». No pasar por ahí lo que escribe una persona.
+- **Conductor:** `lib/merchant_courier_cash.dart` arma el aviso de dinero, la hora en que está listo y la nota del local. Los dos últimos se leen de `parcel_details`: si cambia ese texto en `marketplace_merchant_request_courier`, cambiarlo también ahí.
+- **No tiene todavía:** varias entregas en un recorrido, cuenta mensual, tamaños de paquete ni foto o código de entrega.
+
 ## Local: aceptar, asignar, cancelar y cobrar (2026-12-23 y 24)
 
 - **Alarma:** un pedido nuevo tapa el portal y suena en bucle hasta aceptarlo (`lib/restaurant_order_alarm.dart`). Con la app cerrada avisa `merchant-push`.

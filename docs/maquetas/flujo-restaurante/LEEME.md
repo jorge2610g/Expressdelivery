@@ -56,6 +56,8 @@ Todo el panel de comercios tal como está en el código al 24 de diciembre de 20
 - **A1 y A4 · acceso** (pedido del propietario, 23 de diciembre): se entra con correo o con Google. Una cuenta sin comercio se rechaza, se cierra su sesión y el ingreso dice «Esta cuenta no tiene acceso de restaurante.».
 - **D8 a D11 · Compartir seguimiento** (pedido del propietario, 23 de diciembre): en «Mis solicitudes», con el repartidor ya asignado, el local manda a su cliente un enlace por WhatsApp. D9 a D11 es la página que abre el cliente (`lib/public_trip_share_page.dart`), con la invitación a descargar Express al final.
 
+- **D12 y D13 · Empresa de envíos** (pedido del propietario, 24 de diciembre): el mismo portal «solo repartidor» para una empresa que manda paquetes. Solo cambian las palabras: «empresa», «paquete» y «destinatario» (`courierWording` en `lib/merchant_noun.dart`). El tipo de local es «Empresas de envíos» y nunca lo ven los clientes.
+
 ## Balance por país (F1 a F3)
 
 Pedido por el propietario el 23 de diciembre. El país del local decide cómo se liquida:

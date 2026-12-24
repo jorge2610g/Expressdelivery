@@ -891,7 +891,7 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
       for (final r in rows) {
         final id = r['id']?.toString();
         if (id == null) continue;
-        final label = courierRequestStatusLabel(r);
+        final label = courierRequestStatusLabel(r, categoryKey: _categoryKey);
         final before = _courierStatus[id];
         _courierStatus[id] = label;
         if (!_courierFirstLoad && before != null && before != label) {
@@ -970,7 +970,7 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
       setState(() {
         if (!quiet) {
           _error = ExpressRuntimeChannel.userSafeError(e,
-              fallback: 'No se pudo cargar el ${merchantNoun(_categoryKey)}.');
+              fallback: 'No se pudo cargar ${merchantNounThe(_categoryKey)}.');
         }
         _loading = false;
       });
@@ -1466,7 +1466,8 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
           merchantId: _merchantId,
           onSent: () => _go(RestaurantSection.requests)),
       RestaurantSection.requests =>
-        RestaurantCourierRequestsPage(key: key, merchantId: _merchantId),
+        RestaurantCourierRequestsPage(
+            key: key, merchantId: _merchantId, categoryKey: _categoryKey),
       RestaurantSection.categories =>
         RestaurantCategoriesPage(key: key, merchantId: _merchantId),
       RestaurantSection.hours =>

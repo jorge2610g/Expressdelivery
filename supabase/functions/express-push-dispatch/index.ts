@@ -353,6 +353,26 @@ function offerMoneyNote(o: {
   return lines.join("\n");
 }
 
+// Envío pedido por un local: cuánto adelanta el conductor o quién le paga. Mismo texto que
+// merchantCourierOfferText de la app.
+function offerShopNote(o: {
+  shop: boolean;
+  type: string;
+  fare: number;
+  order: number;
+  currency: string;
+}): string {
+  if (!o.shop || !Number.isFinite(o.fare) || o.fare <= 0) return "";
+  if (o.type !== "collect") {
+    return "El local te paga " + formatOfferPrice(o.fare, o.currency) +
+      " al recoger. No cobres al cliente.";
+  }
+  if (!Number.isFinite(o.order) || o.order <= 0) return "";
+  return "Adelantas " + formatOfferPrice(o.order, o.currency) +
+    " al local al recoger. Al entregar cobras " +
+    formatOfferPrice(o.order + o.fare, o.currency) + ".";
+}
+
 // Distancia en línea recta (km) entre dos puntos.
 function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const rad = (v: number) => (v * Math.PI) / 180;
@@ -854,7 +874,7 @@ Deno.serve(async (req: Request) => {
       try {
         const { data: extraRow } = await supabase
           .from("ride_requests")
-          .select("route_distance_km,payment_method,pricing_mode,benefit_discount_amount,benefit_user_coupon_id,benefit_coupon_program_id,wallet_apply_amount,zone_id,category,channel,pickup_latitude,pickup_longitude,passenger_id")
+          .select("route_distance_km,payment_method,pricing_mode,benefit_discount_amount,benefit_user_coupon_id,benefit_coupon_program_id,wallet_apply_amount,zone_id,category,channel,pickup_latitude,pickup_longitude,passenger_id,merchant_courier,merchant_service_type,merchant_order_amount")
           .eq("id", rideRequestId)
           .maybeSingle();
         const extra = extraRow as Record<string, unknown> | null;
@@ -992,14 +1012,23 @@ Deno.serve(async (req: Request) => {
             : sequential
             ? "Precio fijo"
             : "Ofrece";
-          const note = offerMoneyNote({
-            fare,
-            discount: fixedCoupon ? discount : 0,
-            free: couponFree,
-            method: payment,
-            wallet: Number(extra.wallet_apply_amount ?? 0) || 0,
-            currency,
-          });
+          const note = [
+            offerMoneyNote({
+              fare,
+              discount: fixedCoupon ? discount : 0,
+              free: couponFree,
+              method: payment,
+              wallet: Number(extra.wallet_apply_amount ?? 0) || 0,
+              currency,
+            }),
+            offerShopNote({
+              shop: extra.merchant_courier === true,
+              type: String(extra.merchant_service_type ?? ""),
+              fare,
+              order: Number(extra.merchant_order_amount ?? 0),
+              currency,
+            }),
+          ].filter(Boolean).join("\n");
           if (note) cardFields.note = note;
           let counterLabels: string[] = [];
           if (priceOk && !sequential && !fixedCoupon && !couponFree) {

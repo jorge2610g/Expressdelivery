@@ -16,6 +16,18 @@ void main() {
     expect(merchantNounCap('burgers'), 'Restaurante');
     expect(merchantNounThe('markets'), 'el supermercado');
     expect(merchantNounThe(null, neutral: true), 'el comercio');
+    expect(merchantNounOf('markets'), 'del supermercado');
+  });
+
+  test('una empresa de envíos: «empresa», «paquete» y «destinatario»', () {
+    expect(merchantNoun('companies'), 'empresa');
+    expect(merchantNounThe('companies'), 'la empresa');
+    expect(merchantNounOf('companies'), 'de la empresa');
+    expect(courierWording('Datos del cliente', 'companies'), 'Datos del destinatario');
+    expect(courierWording('Pedido contra entrega: cobra el pedido', 'companies'),
+        'Paquete contra entrega: cobra el paquete');
+    expect(courierWording('Datos del cliente', 'restaurants'), 'Datos del cliente');
+    expect(courierWording('Datos del cliente', null), 'Datos del cliente');
   });
 
   test('registro apagado; Google solo para entrar', () {

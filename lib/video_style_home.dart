@@ -16062,6 +16062,9 @@ class _DriverRequestPopup extends StatelessWidget {
         scheduledAt == null ? null : _driverScheduleLabel(scheduledAt);
     final walletNote = _driverWalletNote(ride, fare);
     final couponNote = _driverCouponNote(ride);
+    // Envío pedido por un local: cuánto adelanta o quién le paga, antes de aceptar.
+    final shopNote = merchantCourierOfferText(
+        ride, (amount) => _rideMoney(amount, currency));
     final window = automatic && windowDeadline != null;
 
     return DriverRequestView(
@@ -16141,6 +16144,13 @@ class _DriverRequestPopup extends StatelessWidget {
             icon: Icons.account_balance_wallet_rounded,
             tone: DriverRequestNoteTone.money,
             text: walletNote,
+          ),
+        if (shopNote != null)
+          DriverRequestNote(
+            key: const ValueKey('merchant-courier-offer-line'),
+            icon: Icons.payments_rounded,
+            tone: DriverRequestNoteTone.money,
+            text: shopNote,
           ),
         if (couponFree)
           DriverRequestNote(
@@ -20750,6 +20760,18 @@ class _DriverActiveTripCard extends StatelessWidget {
             (isParcel || promotionCredit > 0
                 ? null
                 : _driverWalletNote(ride, fare ?? 0, walletPaid: walletPaid));
+    // Envío pedido por un local: dinero, hora en que está listo y su nota.
+    final shopMoney = isParcel
+        ? merchantCourierTripText(
+            ride,
+            (amount) => _rideMoney(amount, currency),
+            toPickup: goesToPickup,
+            fee: fare,
+          )
+        : null;
+    final shopReady =
+        isParcel && goesToPickup ? merchantCourierReadyAt(ride) : null;
+    final shopNote = isParcel ? merchantCourierNote(ride) : null;
 
     return DriverServiceCard(
       avatar: TripTappablePhoto(
@@ -20809,6 +20831,26 @@ class _DriverActiveTripCard extends StatelessWidget {
             icon: Icons.account_balance_wallet_rounded,
             tone: DriverRequestNoteTone.money,
             text: moneyNote,
+          ),
+        if (shopMoney != null)
+          DriverRequestNote(
+            key: const ValueKey('merchant-courier-money-line'),
+            icon: Icons.payments_rounded,
+            tone: DriverRequestNoteTone.money,
+            text: shopMoney,
+          ),
+        if (shopReady != null)
+          DriverRequestNote(
+            key: const ValueKey('merchant-courier-ready-line'),
+            icon: Icons.schedule_rounded,
+            text: 'El paquete está listo a las '
+                '${_driverScheduleLabel(shopReady)}.',
+          ),
+        if (shopNote != null)
+          DriverRequestNote(
+            key: const ValueKey('merchant-courier-note-line'),
+            icon: Icons.sticky_note_2_outlined,
+            text: 'Nota del local: $shopNote',
           ),
         ...orderNotes,
       ],
@@ -23231,6 +23273,8 @@ String? _driverOfferNoteText(Map<String, dynamic> ride) {
     if (rain > 0) 'Incluye adicional por lluvia: ${_rideMoney(rain, ride['currency'])}.',
     ?_driverWalletNote(ride, asDouble(ride['proposed_fare']) ?? 0),
     ?_driverCouponNote(ride),
+    ?merchantCourierOfferText(
+        ride, (amount) => _rideMoney(amount, ride['currency'])),
   ];
   return lines.isEmpty ? null : lines.join('\n');
 }

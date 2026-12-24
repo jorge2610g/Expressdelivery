@@ -89,6 +89,7 @@ JS = r"""
       if (sv === 'ride' && isWal) N('account_balance_wallet', 'No cobres: pagó con su billetera Express. ' + M(qf) + ' van a tu billetera.', 1);
       if (sv === 'ride' && vr === 'coupon') N('account_balance_wallet', 'Cobra ' + M(qf) + ' en efectivo. ' + M(500) + ' del cupón van a tu billetera.', 1);
       if (sv === 'ride' && isFree) N('card_giftcard', 'No cobres. ' + M(qf) + ' del cupón van a tu billetera.', 1);
+      if (sv === 'parcel' && vr === 'shop') { N('payments', atA ? 'Paga ' + M(collect.order) + ' al local al recoger. Al entregar cobras ' + M(collect.sum) + '.' : 'Cobra ' + M(collect.sum) + ' al cliente.', 1); if (atA) N('schedule', 'El paquete está listo a las 18:45.', 0); N('sticky_note_2', 'Nota del local: portón verde, segundo piso.', 0); }
       if (shopSv && n === 2) cash ? N('payments', 'Paga ' + M(G.buy) + ' al local. Al entregar cobras ' + M(total) + ' al cliente.', 0) : N('payments', 'El local te paga ' + M(qf) + ' por el delivery. No cobres al cliente.', 1);
       if (shopSv && n === 3 && cash) N('payments', 'Cobra al cliente ' + M(total) + ' en efectivo.', 0);
       if (shopSv && n === 4 && cash) N('payments', 'Confirma que cobraste ' + M(total) + ' antes de entregar.', 0);

@@ -70,4 +70,53 @@ void main() {
     expect(none.change, isNull);
     expect(none.total, 17500);
   });
+
+  String money(double v) => 'Bs ${v.toStringAsFixed(0)}';
+  Map<String, dynamic> ride(String type, {Object? order, Object? paysWith, String extra = ''}) => {
+        'merchant_courier': true,
+        'merchant_service_type': type,
+        'merchant_order_amount': order,
+        'merchant_change_for': paysWith,
+        'proposed_fare': 12,
+        'created_at': '2026-12-24T20:00:00Z',
+        'parcel_details': 'SOLO ENTREGAR\nCliente: Ana · +591 70000000\n'
+            'Pedido de: Envíos Beni · 71111111\n'
+            'El pedido estará listo en 15 min$extra',
+      };
+
+  test('antes de aceptar: cuánto adelanta o quién le paga', () {
+    expect(merchantCourierOfferText(ride('collect', order: 50), money),
+        'Adelantas Bs 50 al local al recoger. Al entregar cobras Bs 62.');
+    expect(merchantCourierOfferText(ride('deliver_only'), money),
+        'El local te paga Bs 12 al recoger. No cobres al cliente.');
+    expect(merchantCourierOfferText({'proposed_fare': 12}, money), isNull);
+  });
+
+  test('en curso: el dinero de cada tramo', () {
+    final cobra = ride('collect', order: 50, paysWith: 100);
+    expect(merchantCourierTripText(cobra, money, toPickup: true),
+        'Paga Bs 50 al local al recoger. Al entregar cobras Bs 62.');
+    expect(merchantCourierTripText(cobra, money, toPickup: false),
+        'Cobra Bs 62 al cliente. Paga con Bs 100: devuélvele Bs 38.');
+    expect(merchantCourierTripText(ride('deliver_only'), money, toPickup: false),
+        'El local ya te pagó el envío. No cobres al cliente.');
+    expect(merchantCourierTripText({'proposed_fare': 12}, money, toPickup: true), isNull);
+  });
+
+  test('nota y hora que escribió el local', () {
+    final r = ride('deliver_only', extra: '\nNota: Portón verde.\nNota: tocar dos veces');
+    expect(merchantCourierNote(r), 'Portón verde.\nNota: tocar dos veces');
+    expect(merchantCourierReadyAt(r)!.toUtc(), DateTime.utc(2026, 12, 24, 20, 15));
+    expect(merchantCourierNote(ride('deliver_only')), isNull);
+    // Un envío normal no muestra nada de esto, aunque el paquete tenga descripción.
+    final normal = {...r, 'merchant_courier': false};
+    expect(merchantCourierNote(normal), isNull);
+    expect(merchantCourierReadyAt(normal), isNull);
+  });
+
+  test('sin hora si ya estaba listo', () {
+    final r = ride('deliver_only');
+    r['parcel_details'] = (r['parcel_details'] as String).replaceAll('15 min', '0 min');
+    expect(merchantCourierReadyAt(r), isNull);
+  });
 }

@@ -38,7 +38,12 @@ const nuevoEstado=()=>({
 let S=nuevoEstado();
 const DE=2500; // tarifa fija de ejemplo del repartidor
 const edita=()=>S.rol==='owner';
-const noun=()=>S.cat==='markets'?'supermercado':'restaurante';
+const emp=()=>S.cat==='companies';
+const noun=()=>emp()?'empresa':S.cat==='markets'?'supermercado':'restaurante';
+const nounDe=()=>emp()?'de la empresa':'del '+noun();
+// Una empresa manda un paquete a un destinatario (courierWording en lib/merchant_noun.dart). Solo toca el texto, no los atributos.
+const PAL={pedido:'paquete',pedidos:'paquetes',cliente:'destinatario',clientes:'destinatarios'};
+const habla=x=>!emp()?x:x.replace(/>[^<]+/g,t=>t.replace(/\b(pedidos?|clientes?)\b/gi,w=>{const p=PAL[w.toLowerCase()];return w[0]===w[0].toUpperCase()?p[0].toUpperCase()+p.slice(1):p}));
 const sub=p=>p.items.reduce((a,i)=>a+i.p,0);
 const total=p=>sub(p)+p.envio+p.prio+p.serv+p.prop;
 const SEC={inicio:['Inicio','dashboard_outlined'],pedidos:['Pedidos','receipt_long_outlined'],solicitar:['Solicitar repartidor','delivery_dining_outlined'],solicitudes:['Mis solicitudes','history_rounded'],productos:['Productos','restaurant_menu_outlined'],categorias:['Categorías','category_outlined'],horarios:['Horarios','schedule_outlined'],balance:['Balance','account_balance_wallet_outlined'],pagos:['Pagos','account_balance_outlined'],reportes:['Reportes','bar_chart_rounded'],resenas:['Reseñas','star_outline_rounded'],perfil:['Perfil','storefront_outlined'],soporte:['Soporte','support_agent_outlined']};
