@@ -1,5 +1,4 @@
 import 'zone_services_live.dart';
-import 'design/express_skeleton.dart';
 import 'coupon_payment_policy.dart';
 import 'tracked_market_order.dart';
 import 'driver_offer_wait_policy.dart';
@@ -15800,10 +15799,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
                           if (snapshot.connectionState ==
                                   ConnectionState.waiting &&
                               data == null) {
-                            return _DriverFloatPanel(
-                              children: const [
-                                ExpressSkeleton.inline(ExpressSkeletonKind.list, count: 3),
-                              ],
+                            return Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                  12, 0, 12, passengerBarInset(context) - 4),
+                              child: const DriverHomeCardSkeleton(),
                             );
                           }
                           if (snapshot.hasError || data == null) {

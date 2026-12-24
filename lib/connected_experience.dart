@@ -884,13 +884,11 @@ class _ConnectedExperienceState extends State<ConnectedExperience> {
     if (loading) {
       return Theme(
         data: theme,
-        child: Scaffold(
-          body: SafeArea(
-            child: ExpressSkeleton(mode == 'driver'
-                ? ExpressSkeletonKind.map
-                : ExpressSkeletonKind.home),
-          ),
-        ),
+        child: mode == 'driver'
+            ? const DriverHomeSkeleton()
+            : const Scaffold(
+                body: SafeArea(child: ExpressSkeleton(ExpressSkeletonKind.home)),
+              ),
       );
     }
 
