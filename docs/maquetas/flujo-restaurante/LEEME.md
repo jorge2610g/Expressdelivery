@@ -1,6 +1,6 @@
 # Maqueta del restaurante (web y teléfono en una sola)
 
-Todo el panel de comercios tal como está en el código al 23 de diciembre de 2026 (PR #1139 incluido). Es el punto de partida para decidir qué cambia: no trae ideas nuevas.
+Todo el panel de comercios tal como está en el código al 24 de diciembre de 2026 (PR #1166 incluido). Es el punto de partida para decidir qué cambia: no trae ideas nuevas.
 
 **Una sola maqueta, dos vistas.** Cada pantalla se escribe una vez y se dibuja a 1280 px (Web) y a 360 px (Teléfono) con los mismos datos. Lo que se cambia en una cambia en la otra, igual que en el portal real.
 
@@ -8,7 +8,7 @@ Todo el panel de comercios tal como está en el código al 23 de diciembre de 20
 
 - Abrir `proyecto/index.html` en un navegador. No necesita internet ni lienzo de diseño.
 - Arriba: **Web / Teléfono / Las dos**, «Simular pedido nuevo» y «Simular el otro lado» (hace lo que harían el cliente o el repartidor en el pedido abierto).
-- Al costado: las 85 pantallas y ventanas con su código (A1, C4, E5…). Se puede entrar directo con `index.html#c4`.
+- Al costado: las 99 pantallas y ventanas con su código (A1, C4, E5…). Se puede entrar directo con `index.html#c4`.
 - Abajo del índice, **Casos**: vacía, cargando, con error; solo menú, solo repartidor o ambos; dueño o personal; restaurante o supermercado; Pagos, Mercado Pago y efectivo encendidos o no; varios locales.
 - `capturas/`: una imagen por código, con las dos vistas.
 
@@ -79,7 +79,7 @@ Pedido y aclarado por el propietario el 23 de diciembre. Es la **misma app mostr
 - Los datos, el local y las direcciones son de ejemplo. El mapa está dibujado: en la app es Mapbox.
 - El selector de fecha y el de hora son un dibujo simple: en la app son los del sistema.
 - «Imprimir boleta» enseña el papel; en la app lo manda a imprimir.
-- La vista Teléfono lleva la impresión directa (Bluetooth, red, USB), que es de la app Android `Express_Restaurante`. Esa app todavía tiene pantallas anteriores a estas y debe igualarse.
+- La vista Teléfono lleva la impresión directa (Bluetooth, red, USB), que es de la app Android `Express_Restaurante`. Esa app usa estas mismas pantallas desde la 2.0.3.
 - El registro del comercio (`restaurant_application_page.dart`) no se dibuja: está cerrado por el propietario, también en el servidor. Las cuentas se crean en el panel de administración.
 
 ## Detalles del código actual que se copiaron tal cual
