@@ -56,6 +56,7 @@ class _ExpressMapboxNativeBasemapState
   bool _failedReported = false;
   bool _styleLoaded = false;
   Timer? _watchdog;
+  Timer? _repaint;
 
   void _fail() {
     if (_loadedReported || _styleLoaded || _failedReported || !mounted) return;
@@ -66,6 +67,9 @@ class _ExpressMapboxNativeBasemapState
   @override
   void dispose() {
     _watchdog?.cancel();
+    _repaint?.cancel();
+    // Nada le habla al mapa nativo después de quitarlo de la pantalla.
+    _map = null;
     super.dispose();
   }
 
@@ -160,7 +164,28 @@ class _ExpressMapboxNativeBasemapState
     }
   }
 
+  /// Mueve el mapa nativo. Con TextureView, un mapa quieto muestra el cuadro
+  /// anterior al último hasta que vuelve a dibujar (mapbox-maps-flutter #1154):
+  /// al terminar el movimiento se pide un cuadro más para que las calles
+  /// coincidan con los marcadores.
+  Future<void> _moveNativeCamera() async {
+    final map = _map;
+    if (map == null) return;
+    _repaint?.cancel();
+    _repaint = Timer(const Duration(milliseconds: 120), () async {
+      try {
+        await _map?.triggerRepaint();
+      } catch (_) {}
+    });
+    try {
+      await map.setCamera(_camera());
+    } catch (_) {
+      // El mapa se quitó mientras se movía.
+    }
+  }
+
   Future<void> _onCreated(MapboxMap map) async {
+    if (!mounted) return;
     _map = map;
     // flutter_map es quien atiende los dedos; este mapa solo se deja mover.
     try {
@@ -179,7 +204,7 @@ class _ExpressMapboxNativeBasemapState
       // La atribución de Mapbox la muestra la propia app (igual que en web).
       await map.logo.updateSettings(LogoSettings(enabled: false));
       await map.attribution.updateSettings(AttributionSettings(enabled: false));
-      await map.setCamera(_camera());
+      if (mounted) await _moveNativeCamera();
     } catch (_) {
       // El mapa sigue visible aunque un ajuste no se pueda aplicar.
     }
@@ -194,13 +219,15 @@ class _ExpressMapboxNativeBasemapState
       MapboxOptions.setAccessToken(widget.token);
     }
     if (oldWidget.dark != widget.dark) {
-      map.loadStyleURI(widget.dark ? _darkStyle : _lightStyle);
+      unawaited(map
+          .loadStyleURI(widget.dark ? _darkStyle : _lightStyle)
+          .catchError((_) {}));
     }
     if (oldWidget.latitude != widget.latitude ||
         oldWidget.longitude != widget.longitude ||
         oldWidget.zoom != widget.zoom ||
         oldWidget.rotation != widget.rotation) {
-      map.setCamera(_camera());
+      unawaited(_moveNativeCamera());
     }
   }
 
@@ -211,6 +238,12 @@ class _ExpressMapboxNativeBasemapState
         // Cambiar de token rehace el mapa; claro/oscuro solo cambia el estilo.
         key: ValueKey<String>(widget.token),
         styleUri: widget.dark ? _darkStyle : _lightStyle,
+        // Obligatorio con TLHC_VD. Sin esto, Android 14 o superior usa
+        // SurfaceView, Flutter lo mete en una pantalla virtual y la app se
+        // cierra si el mapa cambia de tamaño justo antes de quitarse (al elegir
+        // el destino: se cierra el teclado y se van el buscador y la tarjeta
+        // «Cerca de ti»). Ver mapbox-maps-flutter #887.
+        textureView: true,
         // ignore: experimental_member_use
         androidHostingMode: AndroidPlatformViewHostingMode.TLHC_VD,
         // Sin reconocedores: el mapa nativo no se queda con los gestos.
