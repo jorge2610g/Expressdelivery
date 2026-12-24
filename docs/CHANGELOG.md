@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1174) **Estado actual al día.** El panel de administración ya sigue su maqueta (Adminexpress #386). Solo documentación.
 - (PR #1173) **Panel de restaurantes igual a su maqueta.** Colores, letra, botones, campos, ventanas, estados vacíos y tamaños, en computadora y teléfono. No cambia consultas, cobros ni permisos. Comparador en `docs/maquetas/flujo-restaurante/comparar/`. En la app Android llega con el próximo APK de restaurantes.
 - (PR #1172) **Estado actual al día.** El rediseño del panel está terminado (Adminexpress #385). Solo documentación.
 - (PR #1171) **Regla fija de modelos para los agentes.** Opus coordina, `programador` usa Sonnet y `explorador` usa Haiku; no se lanzan agentes que hereden Opus. Solo documentación.
