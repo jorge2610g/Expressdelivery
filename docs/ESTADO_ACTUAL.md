@@ -18,7 +18,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 ## En espera del próximo APK
 
 - **Express 209, sin generar.** En la web y en `main` ya están: #1118 a #1121, #1124 a #1129, #1131, #1132, #1137 y #1138, el ícono navideño, #1161 (la app se cerraba al elegir el destino en Android 14 o superior; arreglo probable, falta confirmarlo en un teléfono) y #1162 (esqueleto del Inicio del conductor). Solo se genera con «genera APK».
-- **Panel:** nada en espera después de la 1.1.4. Las mejoras nuevas van a la web y se anotan aquí hasta que el propietario pida el APK.
+- **Panel:** en la web y no en la 1.1.4: «hoy» con la hora de cada ciudad y el rediseño (menú, Inicio, Conductores y Solicitudes). El APK sale cuando esté todo el rediseño; el propietario ya lo pidió.
 - **Restaurantes:** nada en espera después de la 2.0.3. Su código se trae del portal con `tool/sincronizar_portal.py`.
 
 ## Servicios por ciudad
@@ -34,7 +34,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## Base de datos (Supabase `zgpijrznvaskgcmauwxx`)
 
-- **813 migraciones registradas.** Las últimas son `20261225163000_admin_conductor_de_cada_revision` y `20261225164000_operador_de_zona_puede_trabajar`.
+- **Últimas migraciones:** `20261225165000_dia_con_hora_de_la_ciudad` y `20261225166000_admin_conductores_y_clientes_resumen`, aplicadas.
 - **Interruptores por alcance:** 42 claves en `feature_switch_scoped_keys_v1()`. `marketplace_fixed_dispatch_enabled` está encendido solo en Prueba. `whatsapp_verification_enabled`, solo en Producción. `zego_calls_enabled`, en los dos. La verificación de carnet del pasajero la pide solo Iquique Producción.
 - **Tareas programadas activas: 22.**
 - **Funciones de los últimos días:** `admin-restaurant-access` v85 (acceso temporal por entorno), `admin-order-refund`, `admin-build-worker`, `merchant-build-worker`, `merchant-push` y `express-push-dispatch` v129.
@@ -55,23 +55,23 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## Maquetas
 
-Las cuatro están completas en el repositorio: pasajero, conductor y restaurante en `docs/maquetas/`, y administrador en `Adminexpress/docs/maquetas/flujo-panel/`. Enlaces y forma de usarlas en `docs/maquetas/LEEME.md`. El **rediseño completo del panel** (grupo R) espera la opinión del propietario; no está en el panel.
+Las cuatro están completas en el repositorio: pasajero, conductor y restaurante en `docs/maquetas/`, y administrador en `Adminexpress/docs/maquetas/flujo-panel/`. Enlaces y forma de usarlas en `docs/maquetas/LEEME.md`. El **rediseño completo del panel** (grupo R) está aprobado y se pasa por partes: van dos. Lo que falta está en `Adminexpress/docs/REDISENO_PANEL_PENDIENTE.md`.
 
 ## Pendientes
 
 1. **Decisiones del propietario:**
-   - Rediseño del panel (grupo R).
    - Demanda: hoy casi nunca sube el precio (pide 3 solicitudes en 0,75 km y 5 minutos). Se recomendó 2 km y 10 minutos por ciudad, y decidir si se mantiene el −10 %.
    - Reembolso automático de Mercado Pago cuando cancela el local: en pausa. Hoy está solo en la maqueta.
    - Textos del restaurante copiados tal cual del código (al final de `docs/maquetas/flujo-restaurante/LEEME.md`).
    - Si el servidor bloquea las acciones de conductor de cuentas de Producción desde la web, la prioridad de conductores en Prueba, y qué pasa con las ofertas pendientes al desconectarse.
-2. **Restaurantes en Google Play:** falta que Google acepte la clave de subida nueva y dar acceso a la cuenta que publica. También permitir `online.expressviajes.express_restaurante://login-callback/` en Supabase Auth para entrar con Google desde la app.
-3. **Falta en el servidor:** verificación automática de la foto y los documentos renovados del conductor. Hoy van a revisión.
-4. **Falta probar en teléfono:** avisos de Express Admin y de Restaurantes con la app cerrada, impresión con una impresora real, PIN del cliente en un pedido real, y la app 208 en Android 14 o superior.
-5. **PRs abiertos antiguos,** no tocarlos sin el propietario: Expressdelivery #1003, #909, #880 y #879; Adminexpress #356 (mapa a Mapbox, pospuesto) y #353 (superado).
-6. **Edge Functions temporales todavía desplegadas:** `didit-id-test`, `tmp-tutorial-upload` y `whatsapp-check`. Borrarlas solo con orden del propietario.
-7. **Avisos de seguridad de Supabase (revisados el 2026-12-19):** ningún error; quedan advertencias de funciones `SECURITY DEFINER` ejecutables, `search_path` mutable y protección de contraseñas filtradas apagada.
-8. **CI:** «Express Runtime Monitor» falla desde antes de diciembre. No bloquea los PRs.
+2. **Terminar el rediseño del panel** y generar el APK de Express Admin: `Adminexpress/docs/REDISENO_PANEL_PENDIENTE.md`.
+3. **Restaurantes en Google Play:** falta que Google acepte la clave de subida nueva y dar acceso a la cuenta que publica. También permitir `online.expressviajes.express_restaurante://login-callback/` en Supabase Auth para entrar con Google desde la app.
+4. **Falta en el servidor:** verificación automática de la foto y los documentos renovados del conductor. Hoy van a revisión.
+5. **Falta probar en teléfono:** avisos de Express Admin y de Restaurantes con la app cerrada, impresión con una impresora real, PIN del cliente en un pedido real, y la app 208 en Android 14 o superior.
+6. **PRs abiertos antiguos,** no tocarlos sin el propietario: Expressdelivery #1003, #909, #880 y #879; Adminexpress #356 (mapa a Mapbox, pospuesto) y #353 (superado).
+7. **Edge Functions temporales todavía desplegadas:** `didit-id-test`, `tmp-tutorial-upload` y `whatsapp-check`. Borrarlas solo con orden del propietario.
+8. **Avisos de seguridad de Supabase (revisados el 2026-12-19):** ningún error; quedan advertencias de funciones `SECURITY DEFINER` ejecutables, `search_path` mutable y protección de contraseñas filtradas apagada.
+9. **CI:** «Express Runtime Monitor» falla desde antes de diciembre. No bloquea los PRs.
 
 ## Cuentas de Prueba conocidas
 
