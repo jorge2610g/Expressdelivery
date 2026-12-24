@@ -63,7 +63,7 @@ JS = r"""
       wallet: { ...F, pay: 'Billetera', note: ['account_balance_wallet', 'No cobres: pagó con su billetera Express. $ 1.500 van a tu billetera.', 1] },
       sched: { ...P, r: 'c', name: 'Luis M.', ini: 'LM', sub: '★ 4.7 (12)', kind: 'Económico', fare: 2800, at: '18:30', note: ['event', 'Viaje programado: sale a las 18:30.', 0] },
       wet: { ...P, extra: 200, note: ['water_drop', 'Adicional por lluvia + $ 200', 0] },
-      adi: { ...P, fare: 5, plus: 2, note: ['add_circle', 'Adicional de la zona: + Bs 2 a tu billetera. Ganas Bs 7 en total.', 1] },
+      adi: { ...F, fare: 5, plus: 2, note: ['add_circle', 'Adicional de la zona: + Bs 2 a tu billetera. Ganas Bs 7 en total.', 1] },
       queued: { ...P, title: 'Viaje en espera', r: 'c', name: 'Rosa T.', ok: false, sub: 'Sin calificaciones aún', note: ['hourglass_top', 'Empieza cuando dejes a tu pasajero actual. Si rechazas, sigues con tu viaje.', 2] },
       parcel: { ...P, r: 'b', title: 'Solicitud de envío', name: 'Envíos', ok: false, sub: 'Llevar un paquete', kind: 'Envíos', drop: true, fare: 1200, priceL: 'Tarifa del envío' },
       market: { ...F, r: 'd', title: 'Solicitud de restaurante', name: 'La Caleta', ok: false, sub: 'Recoger un pedido', kind: 'Restaurante', fare: 1800, priceL: 'Tarifa del pedido', shop: true } };

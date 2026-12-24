@@ -155,6 +155,7 @@ Los montos cuadran entre pantallas: hoy $ 18.400 en Inicio, Historial y Ganancia
 ## Pantalla 12: adicionales por zona y hora (propuesta)
 
 - El Inicio cambia entre «Calor» y «Adicionales». Cada zona es un polígono relleno de cuadritos de panal (propietario, 2026-12-24) y toda la zona paga un solo extra (Bs 1, 2 o 3) por viaje recogido ahí; la barra de horas muestra cómo cambia.
+- **Solo viajes a precio fijo; los ofertados no suman adicional** (propietario, 2026-12-24).
 - Propuesto y sin confirmar: lo paga Express (el pasajero paga lo mismo), cuenta la zona de recogida, se acredita al completar el viaje y no se puede retirar.
 - El conductor lo ve en la solicitud, en el viaje, al cobrar y en la Billetera. Los montos se ponen en el panel (R35 de su maqueta).
 
