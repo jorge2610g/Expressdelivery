@@ -8,11 +8,11 @@ const ACC={
  fin:()=>centro(`<div style="text-align:center">${ic('lock_clock_outlined',44)}<h3 style="font-size:18px;font-weight:800;margin:12px 0 16px">El acceso temporal terminó</h3>${btn('Volver al panel','ses:dentro')}</div>`)};
 
 // MARCO DEL PORTAL — lib/restaurant_shell.dart
-const logo=z=>`<span class="logo" style="width:${z}px;height:${z}px;font-size:${z*.42}px">L</span>`;
-const lado=tel=>`<aside class="lado"${tel?' style="width:304px"':''}><div class="top">${logo(44)}<div><b>${LOCAL}</b><span class="est" style="background:${S.abierto?'#22c55e33;color:#86efac':'#ef444433;color:#fca5a5'}">${ic('circle',8)}${S.abierto?'Abierto':'Cerrado'}</span></div></div>
-${S.varios?`<div style="padding:14px 14px 4px">${sel('comercio','Comercio',[['1',LOCAL],['2','La Brasa Express Sur']],'1')}</div>`:''}
+const logo=z=>`<span class="logo" style="width:${z}px;height:${z}px;font-size:${z*.42}px">${emp()?'E':'L'}</span>`;
+const lado=tel=>`<aside class="lado"${tel?' style="width:304px"':''}><div class="top">${logo(44)}<div><b>${LOCAL}</b>${emp()?'':`<span class="est" style="background:${S.abierto?'#22c55e33;color:#86efac':'#ef444433;color:#fca5a5'}">${ic('circle',8)}${S.abierto?'Abierto':'Cerrado'}</span>`}</div></div>
+${S.varios&&!emp()?`<div style="padding:14px 14px 4px">${sel('comercio','Comercio',[['1',LOCAL],['2','La Brasa Express Sur']],'1')}</div>`:''}
 ${tel&&S.modo!=='courier'?`<div class="fila" style="padding:8px 18px"><span class="x b7">${S.abierto?'Recibiendo pedidos':'Local cerrado'}</span>${sw(S.abierto,'abrir',{t:'Recibir pedidos',d:!edita()})}</div>`:''}
-<nav>${GRU.map(([g,ss])=>{const v=ss.filter(hay);return v.length?`<h4>${g}</h4>${v.map(s=>`<button class="nv ${S.sec===s?'on':''}"${act('ir:'+s)}>${ic(SEC[s][1],20)}${SEC[s][0]}${s==='pedidos'&&nuevos()?`<em>${nuevos()}</em>`:''}</button>`).join('')}`:''}).join('')}</nav>
+<nav>${(emp()?GRUE:GRU).map(([g,ss])=>{const v=ss.filter(hay);return v.length?`<h4>${g}</h4>${v.map(s=>`<button class="nv ${S.sec===s?'on':''}"${act('ir:'+s)}>${ic(SEC[s][1],20)}${SEC[s][0]}${s==='pedidos'&&nuevos()?`<em>${nuevos()}</em>`:''}</button>`).join('')}`:''}).join('')}</nav>
 <div class="pie"><button${act('dg:clave')}>${ic('key_rounded')}Cambiar contraseña</button><button${act('salir')}>${ic('logout_rounded')}Cerrar sesión</button></div></aside>`;
 const bSon=()=>ib(S.sonido?'volume_up_outlined':'volume_off_outlined','dg:sonidos','Sonido de pedidos: '+(S.sonido?'encendido':'apagado'));
 const bImp=()=>ib(S.imp==='off'?'print_disabled_outlined':'print_outlined','dg:impresion','Impresión de boletas');
@@ -86,7 +86,7 @@ const detalle=p=>{const g=grupo(p.st),c=COL[g],T=total(p),ll=p.envio+p.prop,ex=M
  ${A.length?`<div style="background:#fff;border-top:1px solid #e3e7ef;padding:12px 18px 14px;flex:none">${A.map(([t,i,s])=>btn(t,`estado:${p.id}:${s}`,{k:'v',i,c:'big '+(W?'':'w')})).join('')}</div>`:''}</div>`};
 
 // SOLICITAR REPARTIDOR — lib/restaurant_courier_page.dart
-const dir=()=>S.dest?val('dest','Av. Arturo Prat 1450, Iquique'):'';
+const dir=()=>S.dest?val('dest',emp()?'Av. Panamericana 850, Trinidad':'Av. Arturo Prat 1450, Iquique'):'';
 const paso=(n,t,x)=>card(`<div class="fila" style="margin-bottom:14px"><span style="width:28px;height:28px;border-radius:50%;background:#e8eefb;color:${AZ};font-weight:900;display:grid;place-items:center;font-size:14px">${n}</span><b class="x b9" style="font-size:17px">${t}</b></div>${x}`);
 const mapaEnt=a=>mapa(a,{ruta:S.dest,a:'punto',s:'cursor:pointer',pts:[[46.5,49,'storefront_rounded',AZ],...(S.dest?[[82.5,78,'location_pin','#22a350']]:[])],x:`<button class="pl" style="position:absolute;right:8px;top:8px;border:2px solid #0f172a;color:#0f172a;display:flex;gap:6px;align-items:center"${act('dg:mapa')}>${ic('fullscreen',18)}Ver mapa grande</button>`});
 PAN.solicitar=()=>{const mon=+String(val('monto')).replace(/\D/g,''),con=+String(val('con')).replace(/\D/g,''),T=mon+DE;
@@ -104,7 +104,7 @@ PAN.solicitar=()=>{const mon=+String(val('monto')).replace(/\D/g,''),con=+String
 const RF=[['all','Todas'],['active','En proceso'],['done','Completadas'],['cancelled','Canceladas'],['noDriver','Sin repartidor']];
 const cubo=r=>({completed:'done',cancelled:'cancelled',expired:'noDriver'}[r.st]||'active');
 const rep=r=>r.rep||'El repartidor';
-const ruta4=n=>`<div style="display:flex;margin:14px 0 10px">${['Va al local','Llegó al local','En camino','Entregó'].map((t,i)=>{const d=i<n||n===3,a=i===n&&!d;return `<div style="flex:1;text-align:center;position:relative;font-size:12px;font-weight:${a?800:600};color:${d||a?'#0f172a':'#94a3b8'}">${i?`<i style="position:absolute;height:3px;top:10px;right:50%;width:100%;background:${i<=n?'#2e9e5b':'#edf0f7'}"></i>`:''}<span style="position:relative;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;margin:0 auto 5px;background:${d?'#2e9e5b':a?AZ:'#edf0f7'};${a?'box-shadow:0 0 0 4px #c6d6f8':''}">${d?ic('check',13,'#fff'):''}</span>${t}</div>`}).join('')}</div>`;
+const ruta4=(n,L=['Va al local','Llegó al local','En camino','Entregó'])=>`<div style="display:flex;margin:14px 0 10px">${L.map((t,i)=>{const d=i<n||n===3,a=i===n&&!d;return `<div style="flex:1;text-align:center;position:relative;font-size:12px;font-weight:${a?800:600};color:${d||a?'#0f172a':'#94a3b8'}">${i?`<i style="position:absolute;height:3px;top:10px;right:50%;width:100%;background:${i<=n?'#2e9e5b':'#edf0f7'}"></i>`:''}<span style="position:relative;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;margin:0 auto 5px;background:${d?'#2e9e5b':a?AZ:'#edf0f7'};${a?'box-shadow:0 0 0 4px #c6d6f8':''}">${d?ic('check',13,'#fff'):''}</span>${t}</div>`}).join('')}</div>`;
 PAN.solicitudes=()=>{const L=S.est==='vacio'?[]:S.sols;if(!L.length)return pag(vacio('delivery_dining_rounded','Todavía no has solicitado repartidores.'),1180);
  const f=L.filter(r=>S.rf==='all'||cubo(r)===S.rf);
  const c=r=>{const b=cubo(r),n={in_progress:2,driver_waiting:1,completed:3,accepted:0}[r.st],lab={searching:'Buscando repartidor…',accepted:`${rep(r)} va hacia el local`,driver_waiting:`${rep(r)} llegó al local`,in_progress:`${rep(r)} va en camino al cliente`,completed:'Entregado',cancelled:'Cancelada',expired:'Sin repartidor'}[r.st],co=r.st==='searching'?AM:b==='done'?VE:b==='active'?AZ:RO,m=`${Math.floor((r.seg||0)/60)}:${String((r.seg||0)%60).padStart(2,'0')}`;
