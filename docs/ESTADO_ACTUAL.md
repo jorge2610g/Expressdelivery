@@ -15,6 +15,13 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 | Android del panel `com.expressdelivery.admin` | 1.1.4 (52) | Se ofrece dentro de la app. No está en Google Play |
 | Android de restaurantes `com.expressdelivery.restaurante` | 2.0.3 (2003) | Se instala a mano hasta que Google acepte la clave nueva |
 
+## En curso: los dos paneles iguales a su maqueta
+
+Trabajo sin terminar y **sin publicar**, en la rama `claude/upbeat-brahmagupta-bjo6oh` de los dos repositorios (PR en borrador: Adminexpress #386 y Expressdelivery #1173). Qué está hecho, qué falta y cómo comprobarlo:
+
+- Panel de administración: [`Adminexpress/docs/CONTINUAR_MAQUETA_PANEL.md`](https://github.com/jorge2610g/Adminexpress/blob/claude/upbeat-brahmagupta-bjo6oh/docs/CONTINUAR_MAQUETA_PANEL.md)
+- Panel de restaurantes: [`CONTINUAR_MAQUETA_RESTAURANTES.md`](CONTINUAR_MAQUETA_RESTAURANTES.md)
+
 ## En espera del próximo APK
 
 - **Express 209, sin generar.** En la web y en `main` ya están: #1118 a #1121, #1124 a #1129, #1131, #1132, #1137 y #1138, el ícono navideño, #1161 (la app se cerraba al elegir el destino en Android 14 o superior; arreglo probable, falta confirmarlo en un teléfono) y #1162 (esqueleto del Inicio del conductor). Solo se genera con «genera APK».

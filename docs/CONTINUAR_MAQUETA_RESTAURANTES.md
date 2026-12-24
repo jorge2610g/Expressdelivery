@@ -12,6 +12,9 @@ Que el panel de restaurantes (web `https://expressviajes.online/restaurantes/` y
 - Rama `claude/upbeat-brahmagupta-bjo6oh`. **`main` y la web publicada NO tienen nada de esto.** Si trabajas en otra rama, créala desde ella: `git fetch origin claude/upbeat-brahmagupta-bjo6oh && git checkout -B <tu-rama> FETCH_HEAD`.
 - Leer antes `CLAUDE.md` y `AGENTS.md`. Hablar siempre en español. Modelos de los agentes: los de `CLAUDE.md`.
 
+- PR en borrador: #1173 (y Adminexpress #386). Seguir en ellos o, con otra rama, abrir uno nuevo y cerrar el borrador al unir.
+- Artefactos: los enlaces de `docs/maquetas/LEEME.md` son de otra cuenta; en la sesión que escribió esto las maquetas están en `2aEM3r7DbyAVcMZM4skCLd` (restaurante) y `XrTeaaN21vdmWVZLYQYVcg` (administrador). Actualizar el que abra tu cuenta. Los archivos del repositorio son los que mandan.
+
 ## Cómo comparar
 
 ```bash
