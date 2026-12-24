@@ -33,7 +33,8 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## Base de datos (Supabase `zgpijrznvaskgcmauwxx`)
 
-- **Últimas migraciones:** `20261225166000_admin_conductores_y_clientes_resumen` y `20261225167000_panel_demanda_reportes_y_permisos` (registrada como `20261224045619`), aplicadas.
+- **Últimas migraciones, aplicadas el 2026-12-24:** `20261226005000` (Market por zona en el panel), `20261226010000` (cancelar viaje: 5 minutos gratis), `20261226020000` (compra mínima), `20261226030000` (el cliente cancela su pedido), `20261226040000` (punto de recogida cerca) y `20261226050000` (renovaciones del conductor verificadas solas). Función `document-review-run` v85.
+- **Lluvia de Trinidad: apagada por decisión del propietario (2026-12-24).** No hay medición programada ni aviso. La corrección para medir solo lluvia moderada o fuerte está en el commit `a678a8ae`, retirada del PR #1177; no aplicarla sin su orden.
 - **Interruptores por alcance:** 42 claves en `feature_switch_scoped_keys_v1()`. `marketplace_fixed_dispatch_enabled` está encendido solo en Prueba. `whatsapp_verification_enabled`, solo en Producción. `zego_calls_enabled`, en los dos. La verificación de carnet del pasajero la pide solo Iquique Producción.
 - **Tareas programadas activas: 22.**
 - **Funciones de los últimos días:** `admin-restaurant-access` v85 (acceso temporal por entorno), `admin-order-refund`, `admin-build-worker`, `merchant-build-worker`, `merchant-push` y `express-push-dispatch` v129.
@@ -44,6 +45,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## Lo último
 
+- **Fase 3 de pasajeros y conductores (24 de diciembre, #1177):** compra mínima, cancelar pedido, cobro por cancelar solo después de 5 minutos, contactos de confianza, punto de recogida comprobado, renovaciones del conductor sin salir de línea y llamadas que conectan solo con un servicio en curso. Las renovaciones automáticas funcionan donde la aprobación automática real está encendida (Prueba y Trinidad Producción); en Iquique Producción siguen manuales. Sin probar en teléfono.
 - **Acceso temporal del panel a un local (24 de diciembre, #1166 y Adminexpress #378):** abre el entorno elegido en el panel con una cuenta temporal de Express y se cierra siempre a los 30 minutos. Las dos cuentas (Producción y Prueba) se crean solas la primera vez; están marcadas `restaurant_panel_access` en `account_runtime_bindings.source`. No borrarlas.
 - **Operador de ciudad (#1165, Adminexpress #377):** el servidor ya respeta sus permisos en su ciudad. Falta la prueba con la sesión real del operador. 10 de 21 módulos todavía no dan acceso y el panel lo dice.
 - **Avisos de administrador (#1164):** van solo a Express Admin si esa cuenta tiene ahí la sesión abierta.
