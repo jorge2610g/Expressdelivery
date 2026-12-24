@@ -19,9 +19,16 @@ bool driverAutoVerification(dynamic rpcResult) =>
     rpcResult is Map && rpcResult['auto_verification'] == true;
 
 /// Mensaje del servidor que hay que mostrar tal cual, también en Producción.
-String? driverActiveServiceMessage(Object error) => RegExp(
-      r'Termina tu servicio antes de cambiar tu[^.]*\.',
+String? driverRenewalRejection(Object error) => RegExp(
+      r'(Termina tu servicio antes de cambiar tu|Ya estamos verificando tu cambio anterior)[^.]*\.(?: Espera un momento\.)?',
     ).firstMatch(error.toString())?.group(0);
+
+/// Lo que un conductor aprobado renueva sin salir de línea.
+enum DriverRenewalKind { photo, documents }
+
+/// `true` cuando sigue aprobado y lo nuevo se verifica aparte.
+bool driverKeepsOnline(dynamic rpcResult) =>
+    rpcResult is Map && rpcResult['renewal'] == true;
 
 Future<String?> _loadApprovalStatus(String userId) async {
   final row = await supabase
@@ -32,10 +39,18 @@ Future<String?> _loadApprovalStatus(String userId) async {
   return row?['approval_status']?.toString();
 }
 
+Future<String?> _loadRenewalStatus() async {
+  final row = await supabase.rpc('my_driver_renewal_v1');
+  return row is Map ? row['status']?.toString() : null;
+}
+
+/// [renewal] es nulo cuando el conductor quedó pendiente y se mira su
+/// aprobación; si no, se mira la renovación.
 Future<void> showDriverVerification(
   BuildContext context, {
-  required String userId,
   required String message,
+  String? userId,
+  DriverRenewalKind? renewal,
   Future<String?> Function()? loadStatus,
 }) =>
     showDriverSheet<void>(
@@ -43,7 +58,11 @@ Future<void> showDriverVerification(
       builder: (_) => [
         DriverVerificationStatus(
           message: message,
-          loadStatus: loadStatus ?? () => _loadApprovalStatus(userId),
+          renewal: renewal,
+          loadStatus: loadStatus ??
+              (renewal == null
+                  ? () => _loadApprovalStatus(userId!)
+                  : _loadRenewalStatus),
         ),
       ],
     );
@@ -53,12 +72,16 @@ class DriverVerificationStatus extends StatefulWidget {
     super.key,
     required this.message,
     required this.loadStatus,
+    this.renewal,
     this.every = const Duration(seconds: 3),
     this.limit = const Duration(seconds: 90),
   });
 
   final String message;
+
+  /// `approved`, o en una renovación también `retry` y `manual`.
   final Future<String?> Function() loadStatus;
+  final DriverRenewalKind? renewal;
   final Duration every;
   final Duration limit;
 
@@ -70,7 +93,7 @@ class DriverVerificationStatus extends StatefulWidget {
 class _DriverVerificationStatusState extends State<DriverVerificationStatus> {
   Timer? _timer;
   Duration _waited = Duration.zero;
-  bool _approved = false;
+  String? _result;
   bool _slow = false;
   bool _loading = false;
 
@@ -92,9 +115,9 @@ class _DriverVerificationStatusState extends State<DriverVerificationStatus> {
     }
     _loading = false;
     if (!mounted) return;
-    if (status == 'approved') {
+    if (status == 'approved' || status == 'retry' || status == 'manual') {
       _timer?.cancel();
-      setState(() => _approved = true);
+      setState(() => _result = status);
     } else if (_waited >= widget.limit) {
       _timer?.cancel();
       setState(() => _slow = true);
@@ -107,32 +130,62 @@ class _DriverVerificationStatusState extends State<DriverVerificationStatus> {
     super.dispose();
   }
 
+  (IconData, DriverTone, String, String) _view() {
+    final renewal = widget.renewal;
+    final photo = renewal == DriverRenewalKind.photo;
+    final keep = photo
+        ? 'Puedes seguir trabajando con tu foto actual.'
+        : 'Puedes seguir trabajando con tus documentos actuales.';
+    switch (_result) {
+      case 'approved':
+        return (
+          Icons.verified_rounded,
+          DriverTone.blue,
+          renewal == null ? 'Aprobado' : 'Aprobada',
+          renewal == null
+              ? 'Ya puedes ponerte en línea.'
+              : photo
+                  ? 'Tu foto nueva fue aprobada.'
+                  : 'Tus documentos nuevos fueron aprobados.',
+        );
+      case 'retry':
+        return (
+          Icons.refresh_rounded,
+          DriverTone.wait,
+          'Súbela de nuevo',
+          'No pudimos verificarlo. $keep',
+        );
+      case 'manual':
+        return (
+          Icons.hourglass_top_rounded,
+          DriverTone.wait,
+          'En revisión',
+          'Una persona va a revisar tu cambio. Te avisaremos cuando termine.',
+        );
+    }
+    final wait = _slow ? 'Te avisaremos cuando termine.' : widget.message;
+    return (
+      Icons.hourglass_top_rounded,
+      DriverTone.wait,
+      _slow ? 'Sigue en revisión' : 'Verificando',
+      renewal == null ? wait : '$wait $keep',
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          DriverBadgeMessage(
-            icon: _approved
-                ? Icons.verified_rounded
-                : Icons.hourglass_top_rounded,
-            tone: _approved ? DriverTone.blue : DriverTone.wait,
-            title: _approved
-                ? 'Aprobado'
-                : _slow
-                    ? 'Sigue en revisión'
-                    : 'Verificando',
-            text: _approved
-                ? 'Ya puedes ponerte en línea.'
-                : _slow
-                    ? 'Te avisaremos cuando termine.'
-                    : widget.message,
-          ),
-          const SizedBox(height: 8),
-          DriverSheetButton(
-            label: 'Entendido',
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-        ],
-      );
+  Widget build(BuildContext context) {
+    final (icon, tone, title, text) = _view();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        DriverBadgeMessage(icon: icon, tone: tone, title: title, text: text),
+        const SizedBox(height: 8),
+        DriverSheetButton(
+          label: 'Entendido',
+          onPressed: () => Navigator.of(context).pop(),
+        ),
+      ],
+    );
+  }
 }

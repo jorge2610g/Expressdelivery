@@ -1423,13 +1423,16 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         if (driverAutoVerification(sent)) {
           await showDriverVerification(context,
               userId: widget.service.userId,
-              message: driverDocumentsVerifyingText);
+              message: driverDocumentsVerifyingText,
+              renewal: driverKeepsOnline(sent)
+                  ? DriverRenewalKind.documents
+                  : null);
           if (!mounted) return;
         }
         Navigator.of(context).pop(true);
       } catch (e) {
         if (mounted) {
-          _snack(driverActiveServiceMessage(e) ??
+          _snack(driverRenewalRejection(e) ??
               ExpressRuntimeChannel.userSafeError(
                 e,
                 fallback:
@@ -2356,16 +2359,19 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       );
       kickDocumentReview();
       if (!mounted) return;
-      setState(() => approval = 'pending');
+      final keeps = driverKeepsOnline(result);
+      if (!keeps) setState(() => approval = 'pending');
       if (driverAutoVerification(result)) {
         await showDriverVerification(context,
-            userId: widget.service.userId, message: driverPhotoVerifyingText);
+            userId: widget.service.userId,
+            message: driverPhotoVerifyingText,
+            renewal: keeps ? DriverRenewalKind.photo : null);
         if (!mounted) return;
       }
       Navigator.pop(context, result);
     } catch (e) {
       _snack(
-        driverActiveServiceMessage(e) ??
+        driverRenewalRejection(e) ??
             ExpressRuntimeChannel.userSafeError(
               e,
               fallback: 'No se pudo guardar la foto de perfil.',
@@ -2489,17 +2495,19 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       kickDocumentReview();
       await _clearDraft();
       if (!mounted) return;
-      setState(() => approval = 'pending');
+      final keeps = driverKeepsOnline(result);
+      if (!keeps) setState(() => approval = 'pending');
       if (driverAutoVerification(result)) {
         await showDriverVerification(context,
             userId: widget.service.userId,
-            message: driverDocumentsVerifyingText);
+            message: driverDocumentsVerifyingText,
+            renewal: keeps ? DriverRenewalKind.documents : null);
         if (!mounted) return;
       }
       Navigator.pop(context, result);
     } catch (e) {
       _snack(
-        driverActiveServiceMessage(e) ??
+        driverRenewalRejection(e) ??
             ExpressRuntimeChannel.userSafeError(
               e,
               fallback: 'No se pudieron guardar los documentos.',
