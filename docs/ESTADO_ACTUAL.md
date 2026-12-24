@@ -18,7 +18,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 ## En espera del próximo APK
 
 - **Express 209, sin generar.** En la web y en `main` ya están: #1118 a #1121, #1124 a #1129, #1131, #1132, #1137 y #1138, el ícono navideño, #1161 (la app se cerraba al elegir el destino en Android 14 o superior; arreglo probable, falta confirmarlo en un teléfono) y #1162 (esqueleto del Inicio del conductor). Solo se genera con «genera APK».
-- **Panel:** en la web y no en la 1.1.4: «hoy» con la hora de cada ciudad y el rediseño (menú, Inicio, Conductores y Solicitudes). El APK sale cuando esté todo el rediseño; el propietario ya lo pidió.
+- **Panel:** en la web y no en la 1.1.4: «hoy» con la hora de cada ciudad y el rediseño completo (los 18 módulos, Adminexpress #385). Falta que el propietario lo revise en la web y confirme el APK de Express Admin.
 - **Restaurantes:** nada en espera después de la 2.0.3. Su código se trae del portal con `tool/sincronizar_portal.py`.
 
 ## Servicios por ciudad
@@ -55,16 +55,18 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## Maquetas
 
-Las cuatro están completas en el repositorio: pasajero, conductor y restaurante en `docs/maquetas/`, y administrador en `Adminexpress/docs/maquetas/flujo-panel/`. Enlaces y forma de usarlas en `docs/maquetas/LEEME.md`. El **rediseño completo del panel** (grupo R) está aprobado y se pasa por partes: van dos. Lo que falta está en `Adminexpress/docs/REDISENO_PANEL_PENDIENTE.md`.
+Las cuatro están completas en el repositorio: pasajero, conductor y restaurante en `docs/maquetas/`, y administrador en `Adminexpress/docs/maquetas/flujo-panel/`. Enlaces y forma de usarlas en `docs/maquetas/LEEME.md`. El **rediseño completo del panel** (grupo R) está terminado y en la web (Adminexpress #382, #383 y #385).
 
 ## Pendientes
 
 1. **Decisiones del propietario:**
    - Demanda: hoy casi nunca sube el precio (pide 3 solicitudes en 0,75 km y 5 minutos). Se recomendó 2 km y 10 minutos por ciudad, y decidir si se mantiene el −10 %.
+   - Cobro al pasajero por cancelar: el servidor cobra solo si cancela en los primeros 5 minutos, la app avisa del cobro siempre y la maqueta dice «pasados 5 minutos». Falta decidir cuál vale.
+   - Lluvia: la medición del clima de Trinidad está apagada desde el 2026-12-16; el recargo no funciona hasta reactivarla.
    - Reembolso automático de Mercado Pago cuando cancela el local: en pausa. Hoy está solo en la maqueta.
    - Textos del restaurante copiados tal cual del código (al final de `docs/maquetas/flujo-restaurante/LEEME.md`).
    - Si el servidor bloquea las acciones de conductor de cuentas de Producción desde la web, la prioridad de conductores en Prueba, y qué pasa con las ofertas pendientes al desconectarse.
-2. **Terminar el rediseño del panel** y generar el APK de Express Admin: `Adminexpress/docs/REDISENO_PANEL_PENDIENTE.md`.
+2. **Panel nuevo:** probarlo con sesiones reales (super administrador y operador de ciudad) y, cuando el propietario lo confirme, generar el APK de Express Admin.
 3. **Restaurantes en Google Play:** falta que Google acepte la clave de subida nueva y dar acceso a la cuenta que publica. También permitir `online.expressviajes.express_restaurante://login-callback/` en Supabase Auth para entrar con Google desde la app.
 4. **Falta en el servidor:** verificación automática de la foto y los documentos renovados del conductor. Hoy van a revisión.
 5. **Falta probar en teléfono:** avisos de Express Admin y de Restaurantes con la app cerrada, impresión con una impresora real, PIN del cliente en un pedido real, y la app 208 en Android 14 o superior.
