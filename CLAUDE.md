@@ -14,6 +14,7 @@ Punto de partida: `docs/START_HERE.md`. Estado publicado, trabajo en curso y pen
 
 ## Maquetas (2026-12-21)
 
+- **Las cuatro maquetas son la guía (propietario, 2026-12-24).** Todo cambio de pantalla o de flujo se hace a la vez en la maqueta (repositorio y artefacto) y en el código. Las cuatro, con sus enlaces, están en `docs/maquetas/LEEME.md`; la del administrador vive en `Adminexpress/docs/maquetas/flujo-panel/`.
 - La maqueta del flujo del pasajero vive en `docs/maquetas/flujo-pasajero/` (ver su `LEEME.md`); para pasarla a la app se sigue `ESPECIFICACION.md` al 100 %, sin inventar. La del conductor va aparte, en `docs/maquetas/flujo-conductor/`, y la del panel de comercios (web y teléfono en una) en `docs/maquetas/flujo-restaurante/`. Cada cambio que se haga en la maqueta se guarda también en el repositorio. Antes de recrear una pantalla, hacer el inventario completo de lo que tiene en el código.
 
 ## WhatsApp verificado (2026-12-06, actualizado 2026-12-18)
