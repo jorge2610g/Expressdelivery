@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #NNNN) **App igual a la maqueta:** banner azul de viaje gratis, textos de Historial, ayuda y «Lugares guardados», aviso de envío programado y la Billetera de la maqueta sin «próximamente».
 - (PR #NNNN) **Cancelar viaje: 5 minutos gratis.** La cotización y el cobro usan la misma regla desde que se asigna el conductor, y la app avisa cuánto se cobrará después. Migración `20261226010000` (sin aplicar).
 - (PR #NNNN) **Compra mínima obligatoria en Restaurante y Súper.** La app dice cuánto falta y el servidor rechaza el pedido. Migración `20261226020000` (sin aplicar).
 - (PR #NNNN) **El cliente puede cancelar su pedido** antes de que el local lo acepte, salvo si ya está pagado. Migración `20261226030000` (sin aplicar).

@@ -288,7 +288,7 @@ En la app hoy: `_RideServiceChooserPanel` (≈ línea 18908) y `_PassengerBottom
      - **el precio ofertado nunca lleva cupón.** Si el servicio solo tiene precio ofertado, la barra no se muestra (captura `04j-solo-ofertado`);
      - sin cupón y precio fijo elegido: «Disfruta los cupones disponibles», en azul sobre `#E6EEFC`;
      - sin cupón y oferta elegida: «Cupones solo con precio fijo», con los mismos colores;
-     - con cupón y precio fijo elegido: «Cupón aplicado · −$ 1.000» en verde sobre `#ECFDF3` y, al lado, **«Cambiar»** en azul;
+     - con cupón y precio fijo elegido: el nombre del cupón («Cupón de primer viaje · −$ 1.000» o «Cupón BIENVENIDA · −$ 1.000») en verde sobre `#ECFDF3` y, al lado, **«Cambiar»** en azul;
      - con cupón y oferta elegida: «Tu cupón se aplica al precio fijo».
      - Al tocar, abre la hoja de cupones (4.4.3).
    - Solo con la oferta elegida: el texto «{Servicio} · mínimo $ 2.000» (11,5 px, peso 700, gris).
@@ -620,7 +620,7 @@ Solo conductor (no está en la maqueta): Recargar, Ingresos y Comisiones, retiro
 5. **Relación con el viaje**: el preferido sale elegido en «Tu ruta y pedir». Cambiarlo en la hoja de un viaje vale solo para ese viaje y no cambia el preferido. Si el preferido no existe en la zona, se usa el primero disponible. La hoja del viaje solo muestra los métodos de la zona.
 6. Solo conductor (no está en la maqueta): «Métodos de cobro», donde puede aceptar varios.
 
-Detalles de hoy que conviene decidir en D10: el texto «Efectivo activo · tarjeta y billetera próximamente» sale de una columna global (`app_settings.allow_wallet`) y es falso en Trinidad; las recargas muestran un código interno; los movimientos con referencia no muestran la fecha; los movimientos no cargan por partes.
+Detalles de hoy que conviene decidir en D10: la tarjeta «Métodos de pago» dice «Efectivo» o «Métodos disponibles configurados por Express», y depende de una columna global (`app_settings.allow_wallet`); las recargas muestran un código interno; los movimientos con referencia no muestran la fecha; los movimientos no cargan por partes.
 
 En la maqueta no abren nada los botones de pago y de revisión.
 
@@ -797,7 +797,7 @@ El grupo «Soporte y seguridad» del Perfil queda: Avisos (contador rojo de sin 
 
 ### 4.20 Lugares guardados (capturas `26` a `26d`)
 
-Fuente en la maqueta: `generador/lugares.py`. En la app hoy: `SavedAddressesPage` (`lib/saved_addresses_page.dart`, tabla `saved_addresses`), con título «Mis direcciones» o «Elige tu destino», una lista simple y solo agregar y eliminar.
+Fuente en la maqueta: `generador/lugares.py`. En la app hoy: `SavedAddressesPage` (`lib/saved_addresses_page.dart`, tabla `saved_addresses`), con título «Lugares guardados» o «Elige tu destino», una lista simple y solo agregar y eliminar.
 
 1. **Lista** (`26-lugares`, `26d-lugares-vacio`): **Casa** y **Trabajo** siempre arriba, con «Agregar» si faltan; debajo, **Otros lugares**. Casa y Trabajo se reconocen por el nombre, como hoy en el Inicio.
 2. **Tocar un lugar** lleva a «Tu ruta y pedir» con ese destino (hoy, desde el Perfil no pasa nada; desde el Inicio sí).

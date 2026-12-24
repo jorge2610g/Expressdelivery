@@ -18223,6 +18223,7 @@ class _ScheduledRideCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheduled =
         DateTime.tryParse(ride['scheduled_for']?.toString() ?? '')?.toLocal();
+    final parcel = ride['service_mode'] == 'parcel';
 
     return Column(
       children: [
@@ -18237,17 +18238,17 @@ class _ScheduledRideCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
-                  CircleAvatar(
+                  const CircleAvatar(
                     backgroundColor: PassengerPalette.blue,
                     child: Icon(Icons.event_available_rounded, color: Colors.white),
                   ),
-                  SizedBox(width: 12),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Viaje programado',
-                      style: TextStyle(
+                      parcel ? 'Envío programado' : 'Viaje programado',
+                      style: const TextStyle(
                         color: PassengerPalette.ink,
                         fontSize: 19,
                         fontWeight: FontWeight.w900,
@@ -18277,7 +18278,9 @@ class _ScheduledRideCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Los conductores recibirán tu viaje ' +
+                (parcel
+                        ? 'Los repartidores recibirán tu envío '
+                        : 'Los conductores recibirán tu viaje ') +
                     expressScheduledPublishLeadMinutes.toString() +
                     ' minutos antes de la hora programada.',
                 style: const TextStyle(color: PassengerPalette.inkSoft),

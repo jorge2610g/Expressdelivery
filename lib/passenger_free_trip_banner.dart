@@ -94,7 +94,7 @@ class PassengerFreeTripBanner extends StatelessWidget {
                 ),
               ],
               Container(
-                constraints: BoxConstraints(minHeight: decorated ? 112 : 96),
+                constraints: const BoxConstraints(minHeight: 112),
                 padding: decorated
                     ? EdgeInsets.fromLTRB(
                         16, 22, background.christmas ? 90 : 16, 14)
@@ -106,14 +106,14 @@ class PassengerFreeTripBanner extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          FittedBox(
+                          const FittedBox(
                             fit: BoxFit.scaleDown,
                             alignment: Alignment.centerLeft,
                             child: Text(
                               'Tu próximo viaje es gratis',
                               maxLines: 1,
                               style: TextStyle(
-                                fontSize: decorated ? 16 : 17,
+                                fontSize: 16,
                                 fontWeight: FontWeight.w800,
                                 color: Colors.white,
                               ),

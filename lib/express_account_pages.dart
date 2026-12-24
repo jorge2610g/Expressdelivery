@@ -3146,7 +3146,7 @@ class ExpressHelpPage extends StatelessWidget {
       },
       {
         'q': '¿Dónde veo mis viajes anteriores?',
-        'a': 'Abre Perfil → Historial de viajes o la pestaña Historial. Puedes abrir cada viaje para revisar ruta, tarifa, pago y estado.'
+        'a': 'Abre Perfil → Historial o la pestaña Historial. Puedes abrir cada viaje para revisar ruta, tarifa, pago y estado.'
       },
     ];
   }

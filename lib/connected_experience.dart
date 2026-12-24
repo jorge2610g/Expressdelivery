@@ -3049,7 +3049,7 @@ class _ProfilePageState extends State<_ProfilePage> {
                 ),
               ListTile(
                 leading: const Icon(Icons.location_on_outlined),
-                title: const Text('Mis direcciones'),
+                title: const Text('Lugares guardados'),
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => SavedAddressesPage(service: widget.service))),
               ),
               ListTile(
