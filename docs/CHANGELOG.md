@@ -1,4 +1,5 @@
 # Registro de cambios de Express
+- (PR #1161) **Android: la app se cerraba al elegir el destino.** En Android 14 o superior el mapa nativo se dibujaba en un modo que no admite el alojamiento que usa Express (`TLHC_VD` sin `textureView`): si el mapa cambiaba de tamaño y se quitaba en el mismo momento (se cierra el teclado, se van el buscador y «Cerca de ti»), Android cerraba la app. Ahora usa siempre `textureView`, suelta el mapa al salir y pide un cuadro más al terminar de moverse. Sin probar en un teléfono; llega con la build 209. La web no cambia.
 - (PR #1160) **APK del panel 1.1.3** disponible dentro de la app. Solo documentación.
 - (PR #1159) **En espera del APK del panel:** se suma la zona predeterminada (Adminexpress #370). Solo documentación.
 - (PR #1158) **Guía de maquetas al día.** Suma la del administrador (en Adminexpress) y anota lo que espera el próximo APK del panel. Solo documentación.
