@@ -30,6 +30,7 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 | 22 | 2026-12-24 | El cliente cancela su pedido antes de que el local lo acepte | ✅ | ✅ | ✅ `20261226030000` aplicada |
 | 23 | 2026-12-24 | Confirmar antes de cerrar sesión (pasajero y conductor) | ✅ | ✅ | No aplica |
 | 24 | 2026-12-24 | Cambiar y borrar contactos de confianza | ✅ | ✅ | No aplica |
+| 25 | 2026-12-24 | Inicio con los 4 servicios: secciones debajo del mapa, editables en «General» del panel (`ESPECIFICACION.md` 4.1.0a) | ✅ falta visto bueno | ⬜ | ⬜ |
 
 ## 1. Llegada y demanda sobre el mapa
 
