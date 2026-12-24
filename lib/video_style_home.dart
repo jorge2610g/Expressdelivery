@@ -119,6 +119,8 @@ import 'widgets/express_active_card.dart';
 import 'widgets/express_trip_card.dart';
 import 'marketplace_settlement_cards.dart';
 import 'driver_heat_layer.dart';
+import 'driver_zone_extras.dart';
+import 'driver_zone_extras_ui.dart';
 import 'driver_home_pieces.dart';
 import 'driver_notice_sheet.dart';
 import 'driver_page_kit.dart' show DriverSheetTitle;
@@ -10616,6 +10618,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
   bool driverHomeAdHidden = false;
   List<DriverHeatCell> driverHeatCells = const [];
   Timer? driverHeatTimer;
+  late final DriverZoneExtrasController zoneExtras =
+      DriverZoneExtrasController(widget.service);
   DateTime? driverLastLocationSyncAt;
   LatLng? driverLastSyncedPoint;
   double? driverLastSyncedHeading;
@@ -10628,7 +10632,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
 
   // One scoped backend aggregation every ~90s, never per GPS point.
   Future<void> _refreshDriverMapContext() async {
-    if (driverMapContextLoading || !mounted) return;
+    if (!mounted) return;
+    unawaited(zoneExtras.refresh());
+    if (driverMapContextLoading) return;
     driverMapContextLoading = true;
     try {
       final glow = await widget.service.driverHeatGlow();
@@ -11357,7 +11363,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
                             '${_rideMoney(walletPaid, currency)} ya los pagó con su billetera Express '
                             'y se acreditan en la tuya. Cobra solo ${_rideMoney(passengerDue, currency)}.'
                         : isCash
-                        ? 'Verifica que recibiste el efectivo antes de continuar.'
+                        ? (isParcel ? null : zoneExtras.cashDetail(trip, fareLabel)) ??
+                            'Verifica que recibiste el efectivo antes de continuar.'
                         : isDriverQr
                             ? 'Comprueba la transferencia en tu cuenta.'
                             : 'Medio de pago: ${_paymentLabel(payment)}.'),
@@ -12597,6 +12604,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
       }
     }
 
+    unawaited(zoneExtras.ensureRequests(rides));
+    if (activeTrip != null) {
+      unawaited(zoneExtras.ensureTrip(
+          activeTrip['id'].toString(), activeTrip['status']?.toString()));
+    }
+
     Map<String, dynamic>? counterpart;
     if (counterpartFuture != null) counterpart = await counterpartFuture;
 
@@ -12703,6 +12716,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
         context: {'status': status},
       ),
     );
+  }
+
+  Future<void> _showZoneExtraPaid(Future<ZoneExtraTrip?> pending) async {
+    final extra = await pending;
+    if (!mounted || extra == null || !extra.paid) return;
+    showDriverZoneExtraPaid(context, extra);
   }
 
   Future<void> _ratePending(Map<String, dynamic> pending) async {
@@ -13632,6 +13651,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
       try {
         await widget.service.advanceTrip(trip['id'].toString(), 'completed');
         if (!mounted) return;
+        final zoneExtra =
+            zoneExtras.ensureTrip(trip['id'].toString(), 'completed');
 
         // Antes se conservaba hasta 30 s el pendingRating=null leído mientras
         // el viaje seguía activo. Al completar forzamos una lectura fresca para
@@ -13672,10 +13693,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
             }
             unawaited(() async {
               await _ratePending(currentPending!);
+              await _showZoneExtraPaid(zoneExtra);
               await _noticeSubscriptionAfterTrip();
             }());
           });
         } else {
+          unawaited(_showZoneExtraPaid(zoneExtra));
           unawaited(_noticeSubscriptionAfterTrip());
         }
       } catch (e) {
@@ -15082,6 +15105,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
     driverDeliveryPopupTimer?.cancel();
     driverOfferPendingTimer?.cancel();
     driverHeatTimer?.cancel();
+    zoneExtras.dispose();
     positionSubscription?.cancel();
     driverForegroundPushSubscription?.cancel();
     driverCompassSubscription?.cancel();
@@ -15144,6 +15168,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
         }
         final markers = <Marker>[];
         final showHeat = data?.activeTrip == null && data?.activeDelivery == null;
+        final approved = data?.profile['approval_status'] == 'approved';
 
 
 
@@ -15159,6 +15184,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
               queuedOfferRide != null &&
               queuedOfferRide!['id']?.toString() == driverRequestPopupId) {
             driverPopupRide = queuedOfferRide;
+            // El viaje en espera no viene en el lote de la carga.
+            unawaited(zoneExtras.ensureRequests([queuedOfferRide!]));
           }
         }
 
@@ -15353,6 +15380,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
                             _riderHomeDark(context)),
                     initialCenter: current ?? expressFallback,
                     initialZoom: current == null ? 13 : 15,
+                    onTap: (_, point) {
+                      if (approved && showHeat && driverPopupJob == null) {
+                        zoneExtras.tapAt(point);
+                      }
+                    },
                     onPositionChanged: (camera, hasGesture) {
                       if (driverVectorMapTest) {
                         driverVectorMap.move(camera.center.latitude,
@@ -15372,10 +15404,26 @@ class _DriverMapHomeState extends State<DriverMapHome>
                   ),
                   children: [
                     if (!driverVectorMapTest) _expressMapTileLayer(context),
-                    if (driverPopupJob == null &&
-                        showHeat &&
-                        driverHeatCells.isNotEmpty)
-                      DriverHeatLayer(cells: driverHeatCells),
+                    if (driverPopupJob == null && showHeat)
+                      ListenableBuilder(
+                        listenable:
+                            Listenable.merge([zoneExtras, driverPosition]),
+                        builder: (context, _) {
+                          final slot = zoneExtras.slot;
+                          if (approved && zoneExtras.showing && slot != null) {
+                            return DriverZoneExtrasLayer(
+                              extras: zoneExtras.data,
+                              slot: slot,
+                              selectedZoneId: zoneExtras.selectedZoneId,
+                              driver: driverPosition.value ?? current,
+                              onZone: zoneExtras.toggleZone,
+                            );
+                          }
+                          return driverHeatCells.isEmpty
+                              ? const SizedBox.shrink()
+                              : DriverHeatLayer(cells: driverHeatCells);
+                        },
+                      ),
                     if (driverPopupJob != null)
                       PolylineLayer(
                         polylines: [
@@ -15639,8 +15687,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
                 ),
               if (driverPopupRide != null)
                 Positioned.fill(
-                  child: _DriverRequestPopup(
-                    key: ValueKey('request-${driverPopupRide['id']}'),
+                  child: ListenableBuilder(
+                    listenable: zoneExtras,
+                    builder: (context, _) => _DriverRequestPopup(
+                    key: ValueKey('request-${driverPopupRide!['id']}'),
+                    zoneExtraNote: zoneExtras.requestNote(driverPopupRide),
                     onHeight: _onRequestCardResized,
                     ride: driverPopupRide,
                     current: current,
@@ -15679,6 +15730,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                             _closeDriverRequestPopup(showNext: true);
                           }
                         : null,
+                  ),
                   ),
                 ),
               if (driverPopupDelivery != null)
@@ -15758,10 +15810,38 @@ class _DriverMapHomeState extends State<DriverMapHome>
                                 Expanded(
                                   child: Align(
                                     alignment: Alignment.bottomLeft,
-                                    child: RainNoticeBanner(
-                                      position: current,
-                                      driver: true,
-                                      margin: const EdgeInsets.only(right: 10),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        RainNoticeBanner(
+                                          position: current,
+                                          driver: true,
+                                          margin:
+                                              const EdgeInsets.only(right: 10),
+                                        ),
+                                        if (approved &&
+                                            showHeat &&
+                                            driverPopupJob == null)
+                                          ListenableBuilder(
+                                            listenable: zoneExtras,
+                                            builder: (context, _) => !zoneExtras
+                                                    .data.visible
+                                                ? const SizedBox.shrink()
+                                                : Padding(
+                                                    padding:
+                                                        const EdgeInsets.only(
+                                                            top: 10, right: 10),
+                                                    child:
+                                                        DriverZoneExtrasSwitch(
+                                                      extras: zoneExtras.showing,
+                                                      onChanged: zoneExtras
+                                                          .setPreference,
+                                                    ),
+                                                  ),
+                                          ),
+                                      ],
                                     ),
                                   ),
                                 ),
@@ -15823,6 +15903,21 @@ class _DriverMapHomeState extends State<DriverMapHome>
                           },
                         ),
                       ),
+                      if (approved && showHeat && driverPopupJob == null)
+                        ListenableBuilder(
+                          listenable:
+                              Listenable.merge([zoneExtras, driverPosition]),
+                          builder: (context, _) => !zoneExtras.showing
+                              ? const SizedBox.shrink()
+                              : Padding(
+                                  padding:
+                                      const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                                  child: DriverZoneExtrasCard(
+                                    controller: zoneExtras,
+                                    driver: driverPosition.value ?? current,
+                                  ),
+                                ),
+                        ),
                       AnimatedSize(
                     duration: const Duration(milliseconds: 220),
                     curve: Curves.easeOutCubic,
@@ -15880,7 +15975,10 @@ class _DriverMapHomeState extends State<DriverMapHome>
                             enabled: true,
                             onChange: (size) =>
                                 _onServiceCardResized(size.height),
-                            child: _DriverBottomPanel(
+                            child: ListenableBuilder(
+                              listenable: zoneExtras,
+                              builder: (context, _) => _DriverBottomPanel(
+                            zoneExtraNote: zoneExtras.tripNote(data.activeTrip),
                             contactSwitches: contactSwitches,
                             controller: null,
                             data: data,
@@ -15899,6 +15997,7 @@ class _DriverMapHomeState extends State<DriverMapHome>
                             onRestaurantDelivered: _restaurantDelivered,
                             onCancelTrip: _cancelDriverTrip,
                             onCancelDelivery: _cancelDriverDelivery,
+                          ),
                           ),
                           );
                         },
@@ -16006,9 +16105,11 @@ class _DriverRequestPopup extends StatelessWidget {
   final DateTime? windowDeadline;
   final VoidCallback? onExpired;
   final ValueChanged<double>? onHeight;
+  final String? zoneExtraNote;
 
   const _DriverRequestPopup({
     super.key,
+    this.zoneExtraNote,
     required this.ride,
     required this.current,
     required this.remainingSeconds,
@@ -16166,6 +16267,13 @@ class _DriverRequestPopup extends StatelessWidget {
             tone: DriverRequestNoteTone.money,
             text: couponNote!,
           ),
+        if (zoneExtraNote != null)
+          DriverRequestNote(
+            key: const ValueKey('driver-zone-extra-offer-line'),
+            icon: Icons.add_circle_rounded,
+            tone: DriverRequestNoteTone.money,
+            text: zoneExtraNote!,
+          ),
       ],
       fromLabel: marketplaceOrder ? 'Recoger en el local' : 'Recogida',
       from: _expressDriverRouteLabel(
@@ -16247,8 +16355,10 @@ class _DriverBottomPanel extends StatelessWidget {
   final Future<void> Function(Map<String, dynamic>)? onRestaurantDelivered;
   final ValueChanged<Map<String, dynamic>> onCancelTrip;
   final ValueChanged<Map<String, dynamic>> onCancelDelivery;
+  final String? zoneExtraNote;
 
   const _DriverBottomPanel({
+    this.zoneExtraNote,
     this.contactSwitches = TripContactSwitches.beforeLoad,
     required this.controller,
     required this.data,
@@ -16287,6 +16397,15 @@ class _DriverBottomPanel extends StatelessWidget {
       children: [
         if (data.activeTrip != null)
           Flexible(child: _DriverActiveTripCard(
+            orderNotes: [
+              if (zoneExtraNote != null)
+                DriverRequestNote(
+                  key: const ValueKey('driver-zone-extra-trip-line'),
+                  icon: Icons.add_circle_rounded,
+                  tone: DriverRequestNoteTone.money,
+                  text: zoneExtraNote!,
+                ),
+            ],
             queued: !_expressIsParcelTrip(data.activeTrip!) &&
                     data.activeTrip!['status']?.toString() == 'in_progress'
                 ? DriverQueuedTripPanel(service: data.service)

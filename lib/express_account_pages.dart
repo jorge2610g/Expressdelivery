@@ -42,6 +42,7 @@ import 'money_format.dart';
 import 'trip_receipt.dart';
 import 'map_provider.dart';
 import 'map_vehicle_marker.dart';
+import 'driver_zone_extras_ui.dart';
 import 'services/express_service.dart';
 import 'design/passenger_palette.dart';
 import 'social_links.dart';
@@ -943,7 +944,11 @@ class _WalletBundle {
   /// Retiros del conductor; `enabled: false` si están apagados.
   final Map<String, dynamic> withdrawal;
 
+  /// Ganado en adicionales por zona; null si no hay nada que mostrar.
+  final ({double today, double week, String currency})? zoneExtras;
+
   const _WalletBundle({
+    this.zoneExtras,
     required this.wallet,
     required this.movements,
     required this.payments,
@@ -1012,7 +1017,11 @@ class _ExpressWalletPageState extends State<ExpressWalletPage> {
     final withdrawalFuture = widget.driver
         ? widget.service.driverWithdrawalStatus().catchError((_) => off)
         : Future.value(off);
+    final zoneExtrasFuture = widget.driver
+        ? loadZoneExtrasEarned(widget.service)
+        : Future.value(null);
     return _WalletBundle(
+      zoneExtras: await zoneExtrasFuture,
       withdrawal: await withdrawalFuture,
       wallet: await walletFuture,
       movements: await movementFuture,
@@ -1585,8 +1594,9 @@ class _WalletMovement extends StatelessWidget {
     final challengeBonus = reference.startsWith('benefit:challenge:');
     if (couponCredit) label = 'Cupón Express acreditado';
     if (challengeBonus) label = 'Bono de reto';
-    final subtitle =
-        (couponCredit || challengeBonus) ? _hubDate(row['created_at']) : (reference.isNotEmpty ? reference : _hubDate(row['created_at']));
+    // La referencia interna de un adicional de conductor no se muestra aquí.
+    final subtitle = reference.startsWith('zone_extra:') ||
+            (couponCredit || challengeBonus) ? _hubDate(row['created_at']) : (reference.isNotEmpty ? reference : _hubDate(row['created_at']));
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
       child: _HubCard(

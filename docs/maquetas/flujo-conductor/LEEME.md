@@ -19,7 +19,7 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 | 9 | Trabajo: vehículo y documentos, servicios, nivel, campeonato y suscripción (se abren desde Perfil) | `lib/driver_setup.dart`, `lib/driver_work_permissions_page.dart`, `lib/driver_level_page.dart`, `lib/driver_championship_page.dart`, `lib/driver_subscription_page.dart` | **En la app** desde el 2026-12-22 (también `lib/driver_documents_view.dart` y `lib/driver_priority_page.dart`). Renovar carnet o licencia usa la misma verificación automática (`lib/driver_setup.dart`). Con la aprobación automática apagada en la ciudad va a revisión. Sin probar en teléfono |
 | 10 | Menú: retos, referidos, tutoriales, Centro Express, permisos y ventana flotante | `lib/driver_benefits_pages.dart` (retos y referidos), `lib/driver_tutorials_page.dart`, `lib/connected_center.dart`, `lib/avisos_page.dart`, `lib/driver_permissions_page.dart` | **En la app** desde el 2026-12-22 |
 | 11 | Avisos al conectarse: documentos, suscripción, deuda, videos, Moto Plus, WhatsApp, GPS, zona, revisión y suspensión | `_toggleOnline`, `_chooseMotoMode`, `_checkIntegrityStatus`, `_showSubscriptionExpiredDialog` (`lib/video_style_home.dart`), `lib/driver_blocker_actions.dart`, `lib/whatsapp_verification_gate.dart` | **En la app** desde el 2026-12-22 (`lib/driver_notice_sheet.dart`) |
-| 12 | Adicionales por zona y hora («panal») | No existe | **PROPUESTA** (2026-12-24): falta que el propietario la apruebe. En `generador/adicionales.py` |
+| 12 | Adicionales por zona y hora («panal») | `lib/driver_zone_extras.dart`, `lib/driver_zone_extras_ui.dart` | **Aprobada y aplicada** (2026-12-24). En `generador/adicionales.py` |
 
 ## Pantalla 1: Inicio, modelo A
 
@@ -153,11 +153,11 @@ La barra inferior ya navega entre las cinco pantallas y se oculta al bajar, como
 
 Los montos cuadran entre pantallas: hoy $ 18.400 en Inicio, Historial y Ganancias.
 
-## Pantalla 12: adicionales por zona y hora (propuesta)
+## Pantalla 12: adicionales por zona y hora (aprobada y aplicada)
 
 - El Inicio cambia entre «Calor» y «Adicionales». Cada zona es un polígono relleno de cuadritos de panal (propietario, 2026-12-24) y toda la zona paga un solo extra (Bs 1, 2 o 3) por viaje recogido ahí; la barra de horas muestra cómo cambia.
 - **Solo viajes a precio fijo; los ofertados no suman adicional** (propietario, 2026-12-24).
-- Propuesto y sin confirmar: lo paga Express (el pasajero paga lo mismo), cuenta la zona de recogida, se acredita al completar el viaje y no se puede retirar.
+- Aprobado: lo paga Express (el pasajero paga lo mismo), cuenta la zona de recogida, se acredita al completar el viaje y no se puede retirar.
 - El conductor lo ve en la solicitud, en el viaje, al cobrar y en la Billetera. Los montos se ponen en el panel (R35 de su maqueta).
 
 ## Pantalla 1: lo que tiene hoy la app (`capturas/hoy/`)

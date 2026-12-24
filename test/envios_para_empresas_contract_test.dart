@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  final sql = File('supabase/migrations/20261226070000_envios_para_empresas.sql')
+  final sql = File('supabase/migrations/20261226080000_envios_para_empresas.sql')
       .readAsStringSync();
 
   test('el precio por distancia cotiza Envíos a precio fijo, no auto', () {

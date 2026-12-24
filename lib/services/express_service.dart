@@ -1700,6 +1700,50 @@ class ExpressService {
         : const <String, dynamic>{};
   }
 
+  /// Adicionales por zona y hora de hoy, del entorno de la cuenta.
+  Future<Map<String, dynamic>> driverZoneExtras() async {
+    final result = await supabase.rpc(
+      'my_driver_zone_extras_v1',
+      params: {'p_channel': runtimeChannel},
+    );
+    return result is Map
+        ? Map<String, dynamic>.from(result)
+        : const <String, dynamic>{};
+  }
+
+  /// `{id de solicitud: monto}` solo con las que pagan adicional.
+  Future<Map<String, dynamic>> driverZoneExtrasForRequests(
+      List<String> ids) async {
+    final result = await supabase.rpc(
+      'my_driver_zone_extras_for_requests_v1',
+      params: {'p_channel': runtimeChannel, 'p_ids': ids},
+    );
+    return result is Map
+        ? Map<String, dynamic>.from(result)
+        : const <String, dynamic>{};
+  }
+
+  Future<Object?> driverZoneExtraTrip(String tripId) async =>
+      await supabase.rpc(
+        'my_driver_zone_extra_trip_v1',
+        params: {'p_trip_id': tripId},
+      );
+
+  Future<Map<String, dynamic>> driverZoneExtrasEarned(
+      DateTime from, DateTime to) async {
+    final result = await supabase.rpc(
+      'my_driver_zone_extras_earned_v1',
+      params: {
+        'p_channel': runtimeChannel,
+        'p_start': from.toUtc().toIso8601String(),
+        'p_end': to.toUtc().toIso8601String(),
+      },
+    );
+    return result is Map
+        ? Map<String, dynamic>.from(result)
+        : const <String, dynamic>{};
+  }
+
   /// One small aggregate for the map, without a full trip-history download.
   /// Both explicit timestamps represent local midnights on the driver device.
   Future<Map<String, dynamic>> driverDailyIncome({
