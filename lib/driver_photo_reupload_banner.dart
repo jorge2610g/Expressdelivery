@@ -1,94 +1,400 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'driver_notice_sheet.dart';
+import 'driver_page_kit.dart';
+import 'driver_photo_upload.dart';
+import 'driver_registration_status_watcher.dart';
 import 'driver_setup.dart';
 import 'services/express_service.dart';
 
-/// Aviso para conductores cuya foto de perfil se reemplazó por error. Solo se
-/// muestra si la base marca al conductor (`my_driver_profile_photo_reupload_required`).
-/// Abre directamente el paso de «Foto de perfil» del registro de conductor.
-class DriverPhotoReuploadBanner extends StatefulWidget {
-  const DriverPhotoReuploadBanner({super.key, required this.service});
+/// Foto que el panel rechazó o pidió otra vez (`my_pending_photo_requests_v1`).
+/// Mientras haya una, el conductor no puede recibir solicitudes.
+class DriverPhotoRequest {
+  const DriverPhotoRequest({
+    required this.kind,
+    required this.label,
+    this.slot = '',
+    this.reason = '',
+    this.requirementId,
+    this.requirementCode = '',
+  });
 
-  final ExpressService service;
+  /// profile, document o vehicle.
+  final String kind;
+  final String label;
+  final String slot;
+  final String reason;
+  final String? requirementId;
+  final String requirementCode;
+
+  static List<DriverPhotoRequest> listFrom(Object? raw) => [
+        if (raw is List)
+          for (final item in raw)
+            if (item is Map)
+              DriverPhotoRequest(
+                kind: item['kind']?.toString() ?? '',
+                label: item['label']?.toString() ?? 'Foto',
+                slot: item['slot']?.toString() ?? '',
+                reason: item['reason']?.toString().trim() ?? '',
+                requirementId: item['requirement_id']?.toString(),
+                requirementCode: item['requirement_code']?.toString() ?? '',
+              ),
+      ];
+
+  /// El documento de identidad se sube en su propio paso.
+  bool get identity => const {
+        'identity_card',
+        'national_id',
+        'id_card',
+        'identity',
+        'carnet',
+        'cedula',
+        'cédula',
+      }.contains(requirementCode.toLowerCase());
+}
+
+/// Sin red o sin la función en la base: no se muestra nada (el servidor igual
+/// no deja conectar mientras haya algo pendiente).
+Future<List<DriverPhotoRequest>> fetchDriverPhotoRequests() async {
+  try {
+    return DriverPhotoRequest.listFrom(
+        await Supabase.instance.client.rpc('my_pending_photo_requests_v1'));
+  } catch (error) {
+    debugPrint('Express pending photo requests failed: $error');
+    return const [];
+  }
+}
+
+const String driverPhotoBlockedText =
+    'Mientras tanto no puedes recibir solicitudes.';
+const String driverPhotoSentText = 'Foto enviada. Ya puedes conectarte.';
+
+String driverPhotoRequestText(List<DriverPhotoRequest> items) => [
+      'Necesitamos que vuelvas a subir: '
+          '${items.length == 1 ? items.first.label : ''}',
+      if (items.length == 1 && items.first.reason.isNotEmpty)
+        'Motivo: ${items.first.reason}',
+      if (items.length > 1)
+        for (final item in items)
+          '• ${item.label}${item.reason.isEmpty ? '' : ' (${item.reason})'}',
+      driverPhotoBlockedText,
+    ].join('\n');
+
+/// Va directo a la pantalla donde se sube esa foto.
+Future<void> openDriverPhotoRequest(
+  BuildContext context,
+  ExpressService service,
+  DriverPhotoRequest item,
+) =>
+    Navigator.push<void>(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => item.kind == 'vehicle'
+            ? DriverVehiclePhotoPage(reason: item.reason)
+            : DriverSetupPage(
+                service: service,
+                editExisting: true,
+                focusSection: item.kind == 'profile'
+                    ? 'profile'
+                    : item.identity
+                        ? 'identity'
+                        : 'documents',
+                focusRequirementId:
+                    item.kind == 'document' ? item.requirementId : null,
+              ),
+      ),
+    );
+
+bool _windowOpen = false;
+
+/// Ventana «Tienes algo pendiente».
+Future<void> showDriverPhotoRequestWindow(
+  BuildContext context,
+  List<DriverPhotoRequest> items,
+  Future<void> Function(DriverPhotoRequest item) open,
+) async {
+  if (_windowOpen || items.isEmpty) return;
+  _windowOpen = true;
+  bool upload;
+  try {
+    upload = await showDriverNotice(
+      context,
+      icon: Icons.photo_camera_outlined,
+      title: 'Tienes algo pendiente',
+      message: driverPhotoRequestText(items),
+      primaryLabel: 'Subir foto',
+    );
+  } finally {
+    _windowOpen = false;
+  }
+  if (upload) await open(items.first);
+}
+
+/// Tarjeta fija del conductor con TODO lo que se le pide volver a subir: foto de
+/// perfil, de documento o del vehículo. Abre la ventana la primera vez.
+class DriverPhotoReuploadBanner extends StatefulWidget {
+  const DriverPhotoReuploadBanner({
+    super.key,
+    this.service,
+    this.load,
+    this.open,
+    this.approved,
+  });
+
+  final ExpressService? service;
+
+  /// Para pruebas; nulo = las llamadas reales.
+  final Future<List<DriverPhotoRequest>> Function()? load;
+  final Future<void> Function(DriverPhotoRequest item)? open;
+  final Future<bool> Function()? approved;
+
+  /// Lo último que se mostró: hay varias tarjetas vivas a la vez (Inicio,
+  /// Perfil, Documentos) y la ventana y el «enviada» salen una sola vez.
+  static String _shown = '';
+
+  @visibleForTesting
+  static void reset() => _shown = '';
 
   @override
-  State<DriverPhotoReuploadBanner> createState() => _DriverPhotoReuploadBannerState();
+  State<DriverPhotoReuploadBanner> createState() =>
+      _DriverPhotoReuploadBannerState();
 }
 
 class _DriverPhotoReuploadBannerState extends State<DriverPhotoReuploadBanner> {
-  bool _required = false;
+  List<DriverPhotoRequest> _items = const [];
+  DriverRegistrationStatusWatcher? _watcher;
 
   @override
   void initState() {
     super.initState();
+    final service = widget.service;
+    if (widget.load == null && service != null) {
+      try {
+        _watcher = DriverRegistrationStatusWatcher(
+          userId: service.userId,
+          onChanged: _check,
+        )..start();
+      } catch (error) {
+        debugPrint('Express pending photo watcher failed: $error');
+      }
+    }
     _check();
   }
 
-  Future<void> _check() async {
+  @override
+  void dispose() {
+    _watcher?.dispose();
+    super.dispose();
+  }
+
+  Future<bool> _isApproved() async {
+    if (widget.approved != null) return widget.approved!();
     try {
-      final raw = await Supabase.instance.client.rpc(
-        'my_driver_profile_photo_reupload_required',
-      );
-      if (mounted) setState(() => _required = raw == true);
-    } catch (error, stack) {
-      // Si no se puede leer, no se muestra el aviso y la cuenta sigue normal.
-      debugPrint('Express driver photo reupload check failed: $error\n$stack');
+      final row = await Supabase.instance.client
+          .from('driver_profiles')
+          .select('approval_status')
+          .eq('id', widget.service!.userId)
+          .maybeSingle();
+      return row?['approval_status'] == 'approved';
+    } catch (_) {
+      return false;
     }
   }
 
-  Future<void> _open() async {
-    await Navigator.push(
-      context,
-      MaterialPageRoute(
-        builder: (_) => DriverSetupPage(
-          service: widget.service,
-          editExisting: true,
-          focusSection: 'profile',
-        ),
-      ),
-    );
+  Future<void> _check() async {
+    final items = await (widget.load ?? fetchDriverPhotoRequests)();
+    if (!mounted) return;
+    setState(() => _items = items);
+    final signature =
+        items.map((e) => '${e.kind}|${e.label}|${e.reason}').join('~');
+    final before = DriverPhotoReuploadBanner._shown;
+    if (signature == before) return;
+    if (items.isEmpty) {
+      // Si la foto quedó en revisión de una persona, no se promete conectar.
+      if (!await _isApproved() || !mounted) return;
+      if (DriverPhotoReuploadBanner._shown.isEmpty) return;
+      DriverPhotoReuploadBanner._shown = '';
+      ScaffoldMessenger.maybeOf(context)
+          ?.showSnackBar(const SnackBar(content: Text(driverPhotoSentText)));
+      return;
+    }
+    DriverPhotoReuploadBanner._shown = signature;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(showDriverPhotoRequestWindow(context, items, _open));
+    });
+  }
+
+  Future<void> _open(DriverPhotoRequest item) async {
+    if (widget.open != null) {
+      await widget.open!(item);
+    } else {
+      await openDriverPhotoRequest(context, widget.service!, item);
+    }
     if (mounted) await _check();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (!_required) return const SizedBox.shrink();
-    return Card(
-      margin: const EdgeInsets.only(bottom: 14),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Row(
-              children: [
-                Icon(Icons.account_circle_outlined),
-                SizedBox(width: 10),
-                Expanded(
-                  child: Text(
-                    'Tu foto de perfil fue rechazada',
-                    style: TextStyle(fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Vuelve a subir tu foto de perfil. El administrador la revisará antes de que puedas volver a ponerte en línea.',
-            ),
-            const SizedBox(height: 12),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton(
-                onPressed: _open,
-                child: const Text('Subir foto'),
-              ),
-            ),
-          ],
+    if (_items.isEmpty) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 14),
+      child: DriverBanner(
+        tone: DriverTone.wait,
+        icon: Icons.photo_camera_outlined,
+        title: 'Tienes algo pendiente',
+        text: driverPhotoRequestText(_items),
+        action: 'Subir foto',
+        onAction: () => _open(_items.first),
+      ),
+    );
+  }
+}
+
+/// Solo la foto del vehículo: los datos se ven pero no se pueden cambiar.
+class DriverVehiclePhotoPage extends StatefulWidget {
+  const DriverVehiclePhotoPage({
+    super.key,
+    this.reason = '',
+    this.load,
+    this.pick,
+    this.send,
+  });
+
+  final String reason;
+
+  /// Para pruebas; nulo = las llamadas reales.
+  final Future<Map<String, dynamic>?> Function()? load;
+  final Future<XFile?> Function()? pick;
+  final Future<void> Function(XFile photo)? send;
+
+  @override
+  State<DriverVehiclePhotoPage> createState() => _DriverVehiclePhotoPageState();
+}
+
+class _DriverVehiclePhotoPageState extends State<DriverVehiclePhotoPage> {
+  Map<String, dynamic>? _vehicle;
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final row = await (widget.load ?? _fetch)();
+      if (mounted) setState(() => _vehicle = row);
+    } catch (error) {
+      debugPrint('Express vehicle data failed: $error');
+    }
+  }
+
+  static Future<Map<String, dynamic>?> _fetch() async {
+    final client = Supabase.instance.client;
+    return client
+        .from('driver_vehicles')
+        .select('brand,model,color,plate,year')
+        .eq('driver_id', client.auth.currentUser!.id)
+        .order('is_active', ascending: false)
+        .order('updated_at', ascending: false)
+        .limit(1)
+        .maybeSingle();
+  }
+
+  static Future<void> _upload(XFile photo) async {
+    final client = Supabase.instance.client;
+    final format = driverPhotoFormat(photo.name);
+    final Uint8List bytes = await photo.readAsBytes();
+    if (driverPhotoTooLarge(bytes.length)) {
+      throw const FormatException('La imagen es demasiado grande.');
+    }
+    final path = '${client.auth.currentUser!.id}/vehicle/'
+        'vehicle-${DateTime.now().millisecondsSinceEpoch}.${format.ext}';
+    await client.storage.from('driver-onboarding').uploadBinary(
+          path,
+          bytes,
+          fileOptions: FileOptions(
+            contentType: format.contentType,
+            cacheControl: '3600',
+          ),
+        );
+    await client.rpc('submit_my_vehicle_photo_v1', params: {'p_path': path});
+  }
+
+  Future<void> _take() async {
+    if (_busy) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    setState(() => _busy = true);
+    try {
+      // La misma cámara que al registrar el vehículo: la foto se toma en el momento.
+      final photo = await (widget.pick?.call() ??
+          pickDriverPhoto(ImagePicker(), source: ImageSource.camera));
+      if (photo == null) return;
+      await (widget.send ?? _upload)(photo);
+      if (navigator.canPop()) {
+        navigator.pop();
+      } else {
+        messenger.showSnackBar(const SnackBar(content: Text('Foto enviada.')));
+      }
+    } catch (error) {
+      debugPrint('Express vehicle photo upload failed: $error');
+      messenger.showSnackBar(const SnackBar(
+          content: Text('No se pudo subir la foto. Intenta nuevamente.')));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final vehicle = _vehicle ?? const {};
+    return DriverPage(
+      title: 'Foto del vehículo',
+      tabBar: false,
+      bottom: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 14),
+          child: DriverSheetButton(
+            icon: Icons.photo_camera_outlined,
+            label: _busy ? 'Enviando…' : 'Tomar foto',
+            onPressed: _busy ? null : _take,
+          ),
         ),
       ),
+      children: [
+        DriverBanner(
+          tone: DriverTone.wait,
+          icon: Icons.photo_camera_outlined,
+          title: 'Necesitamos otra foto de tu vehículo',
+          text: widget.reason.isEmpty ? null : 'Motivo: ${widget.reason}',
+        ),
+        const SizedBox(height: 14),
+        DriverSheetCard(
+          children: [
+            for (final (label, key) in const [
+              ('Marca', 'brand'),
+              ('Modelo', 'model'),
+              ('Color', 'color'),
+              ('Placa', 'plate'),
+              ('Año', 'year'),
+            ])
+              DriverRow(
+                icon: Icons.lock_outline_rounded,
+                plain: true,
+                title: label,
+                value: vehicle[key]?.toString() ?? '—',
+              ),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -56,6 +56,10 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 - Solo en la maqueta: el contador vuelve a empezar para poder mirar la pantalla; en la app, al llegar a 0 se cierra. Los botones punteados «Simular: …» no van en la app.
 - El botón «Ofertar otro monto» de `_DriverRequestsInbox` (`lib/connected_experience.dart`) no se dibujó porque esa pantalla no la abre nadie hoy.
 
+## Foto pedida otra vez (propietario, 2026-12-24; pantallas 9 y 11)
+
+Si el panel rechaza o pide de nuevo una foto (perfil, documento o vehículo), el conductor queda desconectado hasta mandarla; con un servicio en curso lo termina primero. Sale la ventana «Tienes algo pendiente» («Necesitamos que vuelvas a subir: …», el motivo y «Mientras tanto no puedes recibir solicitudes.») con «Subir foto», que lleva directo a la pantalla de esa foto, y la misma tarjeta queda fija en Inicio, Perfil y Vehículo y documentos. Con varias pendientes las lista todas. Para la del vehículo solo se toma la foto: los datos están bloqueados. Al enviarla: «Foto enviada. Ya puedes conectarte.» (no se conecta sola). En la app: `lib/driver_photo_reupload_banner.dart`.
+
 ## Pantalla 3: el servicio, de principio a fin
 
 **Envíos: datos, dinero y fotos (propietario, 2026-12-24).** En «Envío» hay además: los cuatro casos de dinero de un envío de empresa (avisos, «Confirmar recogida» y la ventana final), lo que se ve del envío (de quién recoge y su teléfono, qué es y tamaño, referencia, nota) y las dos fotos, al recoger y al entregar, en TODO envío (de empresa o pedido en la app; no en viajes, fletes ni pedidos de restaurante). Solo cámara. Si no puede, «No puedo tomar la foto» y elige un motivo. En la app: `lib/merchant_courier_cash.dart` y `lib/driver_shipment_proof.dart`.

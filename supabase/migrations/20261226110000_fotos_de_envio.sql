@@ -106,6 +106,8 @@ begin
   if r.id is null or not public.shipment_photo_admin_ok_internal(v_channel, r.zone_id) then
     raise exception 'No autorizado';
   end if;
+  -- El repartidor que pide un restaurante también es «parcel», pero no lleva fotos.
+  if coalesce(r.merchant_courier, false) and r.merchant_shipment is null then return null; end if;
   select * into sp from public.shipment_photos x where x.ride_request_id = r.id;
   return jsonb_build_object(
     'pickup', jsonb_build_object('path', sp.pickup_path, 'at', sp.pickup_at,
