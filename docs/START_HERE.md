@@ -1,6 +1,6 @@
 # Empieza aquí: guía para trabajar en Express
 
-Punto de partida para cualquier persona o IA que llegue al proyecto. Léela entera antes de cambiar nada. Actualizada el 2026-12-19.
+Punto de partida para cualquier persona o IA que llegue al proyecto. Léela entera antes de cambiar nada. Actualizada el 2026-12-24.
 
 ## 1. Orden de lectura
 
@@ -26,11 +26,11 @@ Plataforma de movilidad y reparto en **Trinidad (Bolivia, BOB)** e **Iquique (Ch
 | Producto | Repositorio | Dónde corre |
 |---|---|---|
 | App y web de pasajeros y conductores | `jorge2610g/Expressdelivery` (este) | Android `com.express.usuario1` (entrypoint `lib/mobile_main.dart`) y web `https://expressviajes.online/` (`lib/web_main.dart`) |
-| Panel de administración | `jorge2610g/Adminexpress` | `https://admin.expressviajes.online/` |
-| App del restaurante | `jorge2610g/Express_Restaurante` | Android aparte, basada en el portal `/restaurantes/` |
+| Panel de administración | `jorge2610g/Adminexpress` | `https://admin.expressviajes.online/` y app Android `com.expressdelivery.admin` (mismo código; se actualiza desde la propia app) |
+| App del restaurante | `jorge2610g/Express_Restaurante` | Android `com.expressdelivery.restaurante`, con las pantallas del portal `https://expressviajes.online/restaurantes/` (se traen con `tool/sincronizar_portal.py`) |
 | Backend | Supabase `zgpijrznvaskgcmauwxx` | Postgres, RLS, RPC, Edge Functions y cron |
 
-**Hay una sola app y una sola web.** No crear APKs, dominios ni pipelines de «Preview» o «QA».
+**Hay una sola app y una sola web de pasajeros y conductores.** El panel y el restaurante son productos aparte. No crear APKs, dominios ni pipelines de «Preview» o «QA».
 
 ## 4. Prueba y Producción
 
@@ -39,7 +39,11 @@ Plataforma de movilidad y reparto en **Trinidad (Bolivia, BOB)** e **Iquique (Ch
 - Para probar, usar cuentas de Prueba (ver `docs/ESTADO_ACTUAL.md`). Nunca tocar datos reales.
 - En el panel, el rol, las zonas y los módulos salen de `admin_access_context()`.
 
-## 5. Interruptores de funciones
+## 5. Maquetas
+
+Cuatro maquetas son la guía de las pantallas: pasajero, conductor, restaurante y administrador. **Todo cambio de pantalla o de flujo se hace a la vez en la maqueta y en el código.** Cómo abrirlas, cambiarlas y copiarlas a otra sesión: `docs/maquetas/LEEME.md`.
+
+## 6. Interruptores de funciones
 
 - **Ninguno es global.** Se resuelven por entorno, país y zona con `feature_switch_enabled_v1`; la regla más específica gana y, si no hay regla, el interruptor está apagado.
 - **Una función nueva se crea apagada en Producción y encendida en Prueba.**
@@ -47,11 +51,11 @@ Plataforma de movilidad y reparto en **Trinidad (Bolivia, BOB)** e **Iquique (Ch
 - **Solo se crea un interruptor para funciones grandes, y solo si el propietario lo pide.** Son grandes: un servicio o modo nuevo, algo con dinero, un cambio en cómo se asignan o pagan los viajes, o una prueba para el equipo. Un botón, un texto o un diseño se publican directo.
 - Para añadir uno, se suma la clave a `feature_switch_scoped_keys_v1()`.
 
-## 6. Mapa del código
+## 7. Mapa del código
 
 | Ruta | Contenido |
 |---|---|
-| `lib/video_style_home.dart` (~29 000 líneas) | Inicio de pasajero y conductor: mapa, pedir viaje, ofertas, viaje activo (`_PassengerActiveTripCard`) y modo conductor |
+| `lib/video_style_home.dart` (~23 600 líneas) | Inicio de pasajero y conductor: mapa, pedir viaje, ofertas, viaje activo (`_PassengerActiveTripCard`) y modo conductor |
 | `lib/connected_experience.dart` | Contenedor de servicios (Taxi, Envíos, Delivery) y restauración de pantallas |
 | `lib/express_delivery_v2_page.dart` | Market: inicio, locales, carrito y seguimiento del pedido |
 | `lib/marketplace_*.dart`, `lib/restaurant_*.dart` | Pago del Market, panel del local y portal del restaurante |
@@ -62,13 +66,13 @@ Plataforma de movilidad y reparto en **Trinidad (Bolivia, BOB)** e **Iquique (Ch
 | `lib/core/` | Arranque de Supabase, entorno de la cuenta, caché |
 | `lib/widgets/` | Tarjetas compartidas: `ExpressTripCard`, `ExpressActiveCard` |
 | `lib/design/` | Tokens y componentes de diseño |
-| `supabase/migrations/` | Migraciones (más de 550 archivos; hay 734 registradas en Supabase) |
+| `supabase/migrations/` | Migraciones (más de 620 archivos; hay 813 registradas en Supabase) |
 | `supabase/functions/` | Edge Functions, por ejemplo `zego-call`, `whatsapp-verify`, `marketplace-payments`, `merchant-mercadopago` y `driver-wallet-gateway` |
-| `test/` | Más de 250 archivos de prueba. Muchos son «pruebas de contrato» que leen el código fuente |
+| `test/` | Más de 330 archivos de prueba. Muchos son «pruebas de contrato» que leen el código fuente |
 | `.github/workflows/` | CI, `deploy-web.yml` y `build-android.yml` |
 | `docs/ci/`, `docs/pending_migrations/` | Los usan el CI y algunas pruebas. **No moverlos** |
 
-## 7. Cómo se trabaja
+## 8. Cómo se trabaja
 
 **Agentes:** Opus coordina. `programador` (`.claude/agents/programador.md`) escribe el código. `explorador` (Haiku, `.claude/agents/explorador.md`) lee el código antes del cambio y revisa el diff después.
 
@@ -100,9 +104,10 @@ Plataforma de movilidad y reparto en **Trinidad (Bolivia, BOB)** e **Iquique (Ch
 
 - Solo cuando el propietario escribe «genera APK».
 - Se suben juntos la versión de `pubspec.yaml` y `.github/build-requests/android-internal.json` (`version_name` y `build_number`). El workflow oficial compila y sube a Prueba interna.
+- Las apps del panel y de restaurantes se compilan en su repositorio, al cambiar `.github/release-request.json` en `main` y subir la versión. También solo por orden del propietario.
 - Pasar a Producción o Play, marcar la actualización como obligatoria o enviar avisos requiere **otra orden explícita**.
 
-## 8. Prohibido
+## 9. Prohibido
 
 - Editar o borrar una migración ya aplicada.
 - Crear interruptores por iniciativa propia o borrar los que existen.
@@ -113,7 +118,7 @@ Plataforma de movilidad y reparto en **Trinidad (Bolivia, BOB)** e **Iquique (Ch
 - Afectar el servicio real de Taxi o Envíos en Producción para facilitar pruebas.
 - Poner identificadores de modelos de IA en commits o PRs.
 
-## 9. Guías de módulo vigentes (`docs/modulos/`)
+## 10. Guías de módulo vigentes (`docs/modulos/`)
 
 | Archivo | Tema |
 |---|---|

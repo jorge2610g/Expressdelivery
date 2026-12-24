@@ -58,7 +58,7 @@ Cada local configura sus métodos y sus cuentas bancarias (`marketplace_merchant
 5. **A los 15 min en `preparing`**, la tarea cron `market-auto-dispatch-prepared` (función `marketplace_auto_dispatch_prepared()`) lo pasa a `searching_driver` y crea su `delivery_request`. El local también puede marcarlo listo antes.
 6. El repartidor acepta, recoge y entrega. Al entregar se inserta un `payment_transactions` con `method = 'transfer'`.
 
-El local **no tiene chat con el cliente**: se quitó en el PR #965. Solo ve el comprobante, «Sí, recibí el pago» / «No llegó» y la tarjeta «Estado del pedido».
+Desde #1149 el local vuelve a tener **chat con el cliente** en cada pedido, además de su nombre, teléfono y correo. En la transferencia ve el comprobante, «Sí, recibí el pago» / «No llegó» y la tarjeta «Estado del pedido».
 
 ## Tiempo real
 
@@ -107,6 +107,17 @@ Pedido del propietario: la solicitud de restaurante es de precio fijo, sin «Ped
 - La tarjeta de restaurante nunca muestra «Pedir más» (con o sin interruptor) y conserva «TARIFA DEL PEDIDO». Los pedidos uno a uno no se listan en «Solicitudes».
 - «Solicitar repartidor» del portal del local ya era precio fijo uno a uno (va por `ride_requests`) y no cambia.
 
+## Local: aceptar, asignar, cancelar y cobrar (2026-12-23 y 24)
+
+- **Alarma:** un pedido nuevo tapa el portal y suena en bucle hasta aceptarlo (`lib/restaurant_order_alarm.dart`). Con la app cerrada avisa `merchant-push`.
+- **Asignación automática o manual** por local, desde Inicio. Todos parten en manual.
+- **Pago al retirar:** el repartidor confirma que pagó; el local ya no libera el pedido.
+- **Cancelar con motivo:** el cliente recibe el aviso. El reembolso de Mercado Pago al cancelar el local **no es automático**; lo hace el administrador principal desde el panel (`admin-order-refund`).
+- **Balance por país:** en Chile el local transfiere a la cuenta de Express (`express_settlement_accounts`) y sube comprobante. En Bolivia sube su QR y Express le paga cada lunes, descontando la comisión del efectivo.
+- **Cuentas:** solo se crean en el panel. Entrada con correo o Google.
+- **Menú propio:** `expressviajes.online/local/<nombre>` (`marketplace_merchants.share_slug`, `lib/local_store_page.dart`).
+- **Acceso del administrador:** «Ir al panel del restaurante» entra 30 minutos con una cuenta temporal del entorno elegido (`admin-restaurant-access`). Al vencer se cierra la sesión, también si la página estaba cerrada o dormida.
+
 ## Diseños aprobados
 
 - Lienzo «Métodos de pago Express Delivery»: https://claude.ai/artifact/75Xk2g47TACfqdpkBrerQv
@@ -130,3 +141,7 @@ Pedido del propietario: la solicitud de restaurante es de precio fijo, sin «Ped
 | #966 | Volver al pedido al recargar |
 | #967 | Datos bancarios con cuenta cliente y local |
 | #968 | Seguimiento igual al taxi |
+| #1129, #1131, #1137, #1138 | Pago con Mercado Pago dentro de la app y pedidos en curso a la vista |
+| #1139, #1144–#1146 | Boleta, cuentas solo desde el panel, compartir seguimiento y menú propio |
+| #1149–#1153 | Alarma, asignación, cancelar, avisos, balance por país y «Pedidos y viajes» |
+| #1156, #1166 | Carga con la forma de Inicio y acceso temporal del administrador |

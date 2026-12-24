@@ -425,7 +425,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
       final until = DateTime.fromMillisecondsSinceEpoch(ms);
       if (!mounted) return;
       // Venció con la página cerrada o dormida: también se cierra la sesión.
-      if (!until.isAfter(DateTime.now())) return _endAdminAccess();
+      if (!until.isAfter(DateTime.now())) return await _endAdminAccess();
       setState(() => _adminUntil = until);
       _adminTimer = Timer.periodic(const Duration(seconds: 20), (_) async {
         final u = _adminUntil;
