@@ -310,6 +310,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
   bool _asking = false;
   DateTime? _adminUntil;
   Timer? _adminTimer;
+  bool _adminEnding = false;
   Timer? _courierTimer;
   final Map<String, String> _courierStatus = {};
   bool _courierFirstLoad = true;
@@ -320,6 +321,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
   void initState() {
     super.initState();
     _merchantId = widget.access.first['merchant_id'].toString();
+    _checkAdminAccess();
     if (widget.debugState != null) {
       _state = widget.debugState!;
       _profileData = widget.debugProfile ?? {};
@@ -334,7 +336,6 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
     _loadPrefs();
     _printer.load();
     _printer.addListener(_onPrinter);
-    _checkAdminAccess();
     // Sin esto el portal se queda sin rutas de Mapbox (cuota por defecto = apagada).
     unawaited(ExpressMapProvider.initializeQuotaGuard().catchError((_) {}));
     _loadPaymentsFeature();
@@ -422,11 +423,9 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
       final ms = prefs.getInt(restaurantAdminAccessPrefsKey);
       if (ms == null) return;
       final until = DateTime.fromMillisecondsSinceEpoch(ms);
-      if (until.isBefore(DateTime.now())) {
-        await prefs.remove(restaurantAdminAccessPrefsKey);
-        return;
-      }
       if (!mounted) return;
+      // Venció con la página cerrada o dormida: también se cierra la sesión.
+      if (!until.isAfter(DateTime.now())) return _endAdminAccess();
       setState(() => _adminUntil = until);
       _adminTimer = Timer.periodic(const Duration(seconds: 20), (_) async {
         final u = _adminUntil;
@@ -441,16 +440,43 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
   }
 
   Future<void> _endAdminAccess() async {
+    if (_adminEnding) return;
     _adminTimer?.cancel();
+    if (mounted) {
+      // Nada abierto encima (un producto, un pedido) puede quedar en pantalla.
+      Navigator.of(context).popUntil((route) => route.isFirst);
+      setState(() => _adminEnding = true);
+    }
+    SharedPreferences? prefs;
     try {
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(restaurantAdminAccessPrefsKey);
+      prefs = await SharedPreferences.getInstance();
+      // Vencido desde ya: si el cierre falla, al recargar se vuelve a intentar.
+      await prefs.setInt(restaurantAdminAccessPrefsKey, 0);
     } catch (_) {}
-    if (mounted) setState(() => _adminUntil = null);
-    await widget.onLogout();
+    try {
+      await widget.onLogout().timeout(const Duration(seconds: 8));
+      await prefs?.remove(restaurantAdminAccessPrefsKey);
+    } catch (_) {}
     // Quien entró con acceso temporal vuelve a su panel de administración, no a la pantalla de acceso.
     restaurantReturnToAdmin(restaurantAdminPanelUrl);
   }
+
+  Widget _adminEnded() => Scaffold(
+        backgroundColor: ExpressColors.ground,
+        body: Center(
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            const Icon(Icons.lock_clock_outlined, size: 44),
+            const SizedBox(height: 12),
+            const Text('El acceso temporal terminó',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 16),
+            FilledButton(
+                onPressed: () =>
+                    restaurantReturnToAdmin(restaurantAdminPanelUrl),
+                child: const Text('Volver al panel')),
+          ]),
+        ),
+      );
 
   Widget _adminBanner() {
     final until = _adminUntil;
@@ -466,7 +492,8 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
           const SizedBox(width: 8),
           Expanded(
             child: Text(
-                'Acceso temporal de administrador · se cierra en $left min',
+                'Acceso temporal · ${ExpressRuntimeChannel.previewMode ? 'Prueba' : 'Producción'}'
+                ' · se cierra en $left min',
                 style: const TextStyle(
                     fontSize: 13, fontWeight: FontWeight.w700)),
           ),
@@ -987,6 +1014,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
   @override
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
+    if (_adminEnding) return _adminEnded();
     if (widget.debugState == null &&
         !restaurantShellReady(state: _state, profile: _profileData)) {
       // Aún no se sabe qué ofrece el local: nada de menú genérico que luego cambia.
