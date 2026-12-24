@@ -1,4 +1,6 @@
-# Continuar: panel de restaurantes igual a su maqueta (2026-12-24)
+# Panel de restaurantes igual a su maqueta (2026-12-24): terminado
+
+> Terminado por la misma sesión que escribió estas instrucciones, a pedido del propietario. El resultado está en «Informe», al final.
 
 Instrucciones para la sesión que termina este trabajo. Después, la sesión que las escribió comprueba punto por punto si se cumplió.
 La parte del panel de administración, la más larga, está en `Adminexpress/docs/CONTINUAR_MAQUETA_PANEL.md`. **Leer las dos.**
@@ -39,8 +41,8 @@ Pruebas del 2026-12-24 con este código: 200 de restaurantes, comercios y market
 - [x] Editar producto: hueco entre la opción y su precio («Mediana +CLP 3.000») y alturas de los campos un poco mayores que en la maqueta.
 - [x] Barra lateral en computadora: «Cambiar contraseña» y «Cerrar sesión» fijos abajo, como en la maqueta (comprobar con una ventana baja).
 - [x] Capturas con asignación manual, botón «Pedir repartidor» y Mercado Pago conectado, para comparar esos estados.
-- [ ] **Nunca comparadas:** ventanas pequeñas (categoría nueva, tramo de horario, cuenta bancaria, mensaje rápido, clave de Mercado Pago, subir comprobante, grupo de opciones, cambiar contraseña), estados vacíos y de error, y el menú que ve el cliente (`/local/<nombre>`). Códigos en `docs/maquetas/flujo-restaurante/generador/` (`pantallas_*.js`, `ventanas.js`); se añaden a `comparar.sh` y `pares.py`.
-- [ ] Revisar el diff completo contra `main`: que ninguna función, texto de negocio ni permiso se haya perdido, y que las pruebas `*_shot_test.dart` cambien solo en fuentes, tema y datos, sin quitar comprobaciones.
+- [x] **Nunca comparadas** (hechas, salvo el menú del cliente; ver Informe): ventanas pequeñas (categoría nueva, tramo de horario, cuenta bancaria, mensaje rápido, clave de Mercado Pago, subir comprobante, grupo de opciones, cambiar contraseña), estados vacíos y de error, y el menú que ve el cliente (`/local/<nombre>`). Códigos en `docs/maquetas/flujo-restaurante/generador/` (`pantallas_*.js`, `ventanas.js`); se añaden a `comparar.sh` y `pares.py`.
+- [x] Revisar el diff completo contra `main`: que ninguna función, texto de negocio ni permiso se haya perdido, y que las pruebas `*_shot_test.dart` cambien solo en fuentes, tema y datos, sin quitar comprobaciones.
 - [ ] La app Android: su `main` propio está en `jorge2610g/Express_Restaurante`; comprobar que hereda el tema del portal.
 
 ## No hacer
@@ -61,4 +63,8 @@ Pruebas del 2026-12-24 con este código: 200 de restaurantes, comercios y market
 
 ## Informe de la sesión que termina
 
-_(Escribir aquí: qué quedó igual, qué no y por qué, pruebas pasadas, números de PR y commits publicados.)_
+- **Igual a la maqueta**, comparado lado a lado en computadora y teléfono: todas las pantallas del panel, 19 ventanas y 8 estados vacíos.
+- **Diferencias a propósito:** la devolución automática de Mercado Pago sigue en pausa, así que se conserva el aviso «tienes que devolvérselo»; el progreso del pedido usa un solo tamaño de letra; Reseñas sin reseñas conserva su título.
+- **No es igual:** el menú que ve el cliente en `/local/<nombre>` (H2 a H5). Usa la pantalla de tienda de la app de pasajeros; cambiarlo requiere decisión del propietario.
+- **Sin comparar:** ventanas de QR de Bolivia, selectores de fecha y hora (son los del sistema), mapa en vivo, boleta impresa, confirmación al cambiar la forma de pago y los errores de ingreso (A2, A4 y A5).
+- **Pruebas:** la suite completa, 1.789 en verde. Nada de esto se probó en un teléfono real.

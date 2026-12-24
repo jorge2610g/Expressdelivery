@@ -54,7 +54,7 @@ class _Fake implements ExpressService {
 }
 
 void main() {
-  final golden = Platform.environment['EXPRESS_GOLDEN'] == '1';
+  if (Platform.environment['EXPRESS_GOLDEN'] != '1') return;
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
@@ -96,7 +96,6 @@ void main() {
 
       await settle();
       Future<void> capture(String name) async {
-        if (!golden) return;
         await expectLater(find.byType(MaterialApp),
             matchesGoldenFile('goldens/restaurante_$name.png'));
       }

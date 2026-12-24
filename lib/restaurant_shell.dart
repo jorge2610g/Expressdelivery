@@ -1116,21 +1116,15 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
   /// Fila del menú en el teléfono: el interruptor que en escritorio va en la barra superior.
   Widget _openSwitchRow() {
     final enabled = _canEdit && !_saving;
-    return Material(
-      color: _navy,
-      child: InkWell(
-        onTap: enabled ? () => _setOpen(!_open) : null,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
-          child: Row(children: [
-            Expanded(
-              child: Text(_open ? 'Recibiendo pedidos' : 'Local cerrado',
-                  style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
-            ),
-            RSwitch(value: _open, onChanged: enabled ? _setOpen : null),
-          ]),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
+      child: Row(children: [
+        Expanded(
+          child: Text(_open ? 'Recibiendo pedidos' : 'Local cerrado',
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
         ),
-      ),
+        RSwitch(value: _open, onChanged: enabled ? _setOpen : null),
+      ]),
     );
   }
 

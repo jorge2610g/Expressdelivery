@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1173) **Panel de restaurantes igual a su maqueta.** Colores, letra, botones, campos, ventanas, estados vacíos y tamaños, en computadora y teléfono. No cambia consultas, cobros ni permisos. Comparador en `docs/maquetas/flujo-restaurante/comparar/`. En la app Android llega con el próximo APK de restaurantes.
 - (PR #1172) **Estado actual al día.** El rediseño del panel está terminado (Adminexpress #385). Solo documentación.
 - (PR #1171) **Regla fija de modelos para los agentes.** Opus coordina, `programador` usa Sonnet y `explorador` usa Haiku; no se lanzan agentes que hereden Opus. Solo documentación.
 - (PR #1170) **Servidor del panel: Demanda, Reportes y permisos de operadores.** Conteo de subidas y bajadas de precio, pedidos por día y por qué no se concretan (solo lectura). Un operador con «Ver» ya no puede pagar retiros, programar avisos, responder soporte ni editar banners, y el historial de acciones es solo del administrador central. Migración `20261225167000`, aplicada. No necesita APK.
