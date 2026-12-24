@@ -1,5 +1,5 @@
 {
-  "version_name": "1.6.19",
-  "build_number": 208,
-  "changelog": "Express 1.6.19 build 208 para Prueba interna. Aceptar una oferta en la pantalla de bloqueo abre Express y envía la oferta al desbloquear; la burbuja también abre la app. El aviso «Aceptando tarifa…» usa la letra de Express. QA manual en Android pendiente."
+  "version_name": "1.6.20",
+  "build_number": 209,
+  "changelog": "Express 1.6.20 build 209 para Prueba interna. Cancelar un viaje es gratis los primeros 5 minutos. Compra mínima del local, cancelar un pedido antes de que lo acepten, cambiar y borrar contactos de confianza y confirmación al cerrar sesión. Los conductores renuevan foto, carnet y licencia sin salir de línea. Las llamadas se conectan solo con un servicio en curso. Arreglo del cierre al elegir destino en Android 14 o superior. QA manual en Android pendiente."
 }
