@@ -34,7 +34,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## Base de datos (Supabase `zgpijrznvaskgcmauwxx`)
 
-- **Últimas migraciones:** `20261225165000_dia_con_hora_de_la_ciudad` y `20261225166000_admin_conductores_y_clientes_resumen`, aplicadas.
+- **Últimas migraciones:** `20261225166000_admin_conductores_y_clientes_resumen` y `20261225167000_panel_demanda_reportes_y_permisos` (registrada como `20261224045619`), aplicadas.
 - **Interruptores por alcance:** 42 claves en `feature_switch_scoped_keys_v1()`. `marketplace_fixed_dispatch_enabled` está encendido solo en Prueba. `whatsapp_verification_enabled`, solo en Producción. `zego_calls_enabled`, en los dos. La verificación de carnet del pasajero la pide solo Iquique Producción.
 - **Tareas programadas activas: 22.**
 - **Funciones de los últimos días:** `admin-restaurant-access` v85 (acceso temporal por entorno), `admin-order-refund`, `admin-build-worker`, `merchant-build-worker`, `merchant-push` y `express-push-dispatch` v129.
