@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #NNNN) **Vuelve el aviso de lluvia en Trinidad, solo con lluvia moderada o fuerte.** La llovizna y la lluvia débil del aeropuerto ya no avisan. No cambia el recargo (sigue apagado). Migración `20261226021000`.
 - (PR #NNNN) **Foto, carnet y licencia se verifican solos al renovarlos.** Con la aprobación automática encendida en la ciudad, si todo coincide queda aprobado sin administrador; queda fuera de línea hasta entonces, no se puede cambiar con un servicio en curso y un suspendido o rechazado sigue en manos de una persona. Migración `20261226020000`. Sin probar en teléfono.
 - (PR #NNNN) **Llamadas por internet: solo se conecta quien tiene un servicio en curso.** Antes toda cuenta se conectaba a ZEGO al abrir la app y agotaba el cupo mensual de usuarios. Ahora conecta con viaje, envío o pedido con repartidor, o al tocar «Llamar»; con el cupo agotado no reintenta solo en 6 horas y ofrece la llamada normal. Sin probar en teléfono.
 - (PR #1175) **APK de Express Admin 1.1.6 y Express Restaurante 2.0.4.** Pedidos por el propietario: traen el rediseño igual a las maquetas y, en el Inicio del panel, los accesos de dos en dos (Adminexpress #389 y #390, Express_Restaurante #20). Sin probar en teléfono. Solo documentación.
