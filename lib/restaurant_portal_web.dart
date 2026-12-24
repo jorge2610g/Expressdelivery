@@ -13,6 +13,7 @@ import 'restaurant_web_tools.dart';
 import 'core/supabase_client.dart';
 import 'services/express_service.dart';
 import 'restaurant_shell.dart';
+import 'restaurant_ui.dart';
 import 'restaurant_application_page.dart';
 import 'restaurant_password.dart';
 import 'restaurant_portal_flags.dart';
@@ -109,7 +110,7 @@ class _RestaurantPortalState extends State<ExpressRestaurantPortal> {
     debugShowCheckedModeBanner: false,
     title: 'Comercios Express',
     // Misma paleta que la app (azul de marca sobre blanco); sin modo oscuro.
-    theme: ExpressTheme.light(),
+    theme: RUi.theme(),
     themeMode: ThemeMode.light,
     home: _loggedIn
         ? const _RestaurantDashboardGate()
@@ -256,12 +257,12 @@ class _RestaurantLoginState extends State<RestaurantPortalLogin> {
   Widget build(BuildContext context) => Scaffold(
     body: Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
           child: Card(
             child: Padding(
-              padding: const EdgeInsets.all(25),
+              padding: const EdgeInsets.all(26),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -276,32 +277,33 @@ class _RestaurantLoginState extends State<RestaurantPortalLogin> {
                     'Panel de comercios Express',
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                      fontSize: 23,
                       fontWeight: FontWeight.w900,
                     ),
                   ),
-                  const SizedBox(height: 5),
+                  const SizedBox(height: 6),
                   const Text(
                     'Pedidos, transferencias, productos y liquidaciones',
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: 22),
+                  const SizedBox(height: 20),
                   TextField(
                     controller: email,
                     keyboardType: TextInputType.emailAddress,
                     autofillHints: const [AutofillHints.email],
                     decoration: const InputDecoration(
                       labelText: 'Correo electrónico',
-                      prefixIcon: Icon(Icons.mail_outline),
+                      prefixIcon: Icon(Icons.mail_outline, size: 20),
                     ),
                   ),
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   TextField(
                     controller: password,
                     obscureText: hidePassword,
                     onSubmitted: (_) => _submit(),
                     decoration: InputDecoration(
                       labelText: 'Contraseña',
-                      prefixIcon: const Icon(Icons.lock_outline),
+                      prefixIcon: const Icon(Icons.lock_outline, size: 20),
                       suffixIcon: IconButton(
                         onPressed: () =>
                             setState(() => hidePassword = !hidePassword),
@@ -313,8 +315,13 @@ class _RestaurantLoginState extends State<RestaurantPortalLogin> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(52),
+                      textStyle: TextStyle(
+                          fontFamily: ExpressType.family, fontSize: 16, fontWeight: FontWeight.w700),
+                    ),
                     onPressed: busy ? null : _submit,
                     icon: Icon(register ? Icons.person_add_alt : Icons.login),
                     label: Text(
@@ -325,6 +332,7 @@ class _RestaurantLoginState extends State<RestaurantPortalLogin> {
                           : 'Ingresar',
                     ),
                   ),
+                  const SizedBox(height: 6),
                   TextButton(
                     onPressed: busy ? null : _forgotPassword,
                     child: const Text('¿Olvidaste tu contraseña?'),

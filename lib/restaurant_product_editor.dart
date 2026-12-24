@@ -231,17 +231,17 @@ class _RestaurantProductEditorPageState
             _topBar(wide),
             Expanded(
               child: SingleChildScrollView(
-                padding: EdgeInsets.all(wide ? 24 : 14),
+                padding: RUi.pagePadding(context),
                 child: Center(
                   child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 1240),
+                    constraints: const BoxConstraints(maxWidth: 1192),
                     child: wide
                         ? Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Expanded(child: main),
-                              const SizedBox(width: 24),
-                              SizedBox(width: 340, child: _preview()),
+                              const SizedBox(width: 20),
+                              SizedBox(width: 330, child: _preview()),
                             ],
                           )
                         : main,
@@ -259,9 +259,11 @@ class _RestaurantProductEditorPageState
     final title = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text('Editar producto',
+        Text('Editar producto',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
-                fontSize: 22, fontWeight: FontWeight.w900, color: ExpressColors.text)),
+                fontSize: wide ? 20 : 17, fontWeight: FontWeight.w900, color: ExpressColors.text)),
         Text(
           'Productos › ${widget.categoryName ?? _categoryName() ?? 'Sin categoría'} › ${_name.text}',
           maxLines: 1,
@@ -270,21 +272,29 @@ class _RestaurantProductEditorPageState
         ),
       ],
     );
+    final compact = wide
+        ? null
+        : const ButtonStyle(padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: 12)));
     final buttons = Row(mainAxisSize: MainAxisSize.min, children: [
       OutlinedButton(
+          style: compact,
           onPressed: _saving ? null : () => Navigator.pop(context, false),
           child: const Text('Cancelar')),
-      const SizedBox(width: 10),
+      const SizedBox(width: 8),
       FilledButton(
+          style: compact,
           onPressed: _saving ? null : _save,
           child: Text(wide ? 'Guardar producto' : 'Guardar')),
     ]);
     return Container(
-      color: ExpressColors.surface,
-      padding: EdgeInsets.symmetric(horizontal: wide ? 24 : 14, vertical: 12),
+      padding: EdgeInsets.symmetric(horizontal: wide ? 20 : 12, vertical: 10),
+      decoration: const BoxDecoration(
+        color: ExpressColors.surface,
+        border: Border(bottom: BorderSide(color: ExpressColors.border)),
+      ),
       child: Row(children: [
         Expanded(child: title),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
         buttons,
       ]),
     );
@@ -298,7 +308,7 @@ class _RestaurantProductEditorPageState
   }
 
   Widget _section(String title, Widget child, {Widget? trailing}) => Container(
-        margin: const EdgeInsets.only(bottom: 16),
+        margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.all(18),
         decoration: RUi.card(),
         child: Material(
@@ -307,7 +317,7 @@ class _RestaurantProductEditorPageState
           LayoutBuilder(builder: (context, c) {
             final titleText = Text(title,
                 style: const TextStyle(
-                    fontSize: 17,
+                    fontSize: 16,
                     fontWeight: FontWeight.w900,
                     color: ExpressColors.text));
             if (trailing == null) return titleText;
@@ -353,12 +363,12 @@ class _RestaurantProductEditorPageState
         Column(children: [
           if (wide)
             Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Expanded(flex: 3, child: nameField),
+              Expanded(child: nameField),
               const SizedBox(width: 12),
-              Expanded(flex: 2, child: catField),
+              Expanded(child: catField),
             ])
           else ...[nameField, const SizedBox(height: 12), catField],
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           TextField(
               controller: _desc,
               maxLines: 2,
@@ -372,16 +382,22 @@ class _RestaurantProductEditorPageState
       _section(
         '2 · Precio y descuento',
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          // Dos columnas en computadora y una en el teléfono.
           if (wide)
-            Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              for (var i = 0; i < priceRow.length; i++) ...[
-                if (i > 0) const SizedBox(width: 12),
+            for (var i = 0; i < priceRow.length; i += 2) ...[
+              if (i > 0) const SizedBox(height: 16),
+              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Expanded(child: priceRow[i]),
-              ]
-            ])
+                const SizedBox(width: 12),
+                Expanded(child: priceRow[i + 1]),
+              ]),
+            ]
           else
-            for (final w in priceRow) ...[w, const SizedBox(height: 12)],
-          const SizedBox(height: 6),
+            for (var i = 0; i < priceRow.length; i++) ...[
+              if (i > 0) const SizedBox(height: 16),
+              priceRow[i],
+            ],
+          const SizedBox(height: 12),
           Text(
             _percent > 0
                 ? 'El cliente verá ${expressMoney(_priceValue, _currency)} tachado y '
@@ -403,10 +419,10 @@ class _RestaurantProductEditorPageState
       if (wide)
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(child: _availability()),
-          const SizedBox(width: 16),
+          const SizedBox(width: 14),
           Expanded(child: _recommendations()),
         ])
-      else ...[_availability(), _recommendations(), _preview()],
+      else ...[_availability(), _recommendations(), const SizedBox(height: 4), _preview()],
     ]);
   }
 
@@ -444,7 +460,9 @@ class _RestaurantProductEditorPageState
       );
 
   Widget _validityField() => InputDecorator(
-        decoration: const InputDecoration(labelText: 'Vigencia'),
+        decoration: const InputDecoration(
+            labelText: 'Vigencia',
+            contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
         child: Wrap(spacing: 8, runSpacing: 4, children: [
           TextButton(
               onPressed: () => _pickDate(true),
@@ -479,7 +497,7 @@ class _RestaurantProductEditorPageState
           Container(
             key: ValueKey(_groups[i]['id']),
             margin: const EdgeInsets.only(bottom: 10),
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
               border: Border.all(color: ExpressColors.border),
               borderRadius: BorderRadius.circular(14),
@@ -499,7 +517,7 @@ class _RestaurantProductEditorPageState
       Row(children: [
         ReorderableDragStartListener(
             index: index,
-            child: const Icon(Icons.drag_indicator, color: ExpressColors.textFaint)),
+            child: const Icon(Icons.drag_indicator, size: 20, color: ExpressColors.textFaint)),
         const SizedBox(width: 8),
         Expanded(
           child: Wrap(
@@ -507,9 +525,7 @@ class _RestaurantProductEditorPageState
               runSpacing: 4,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Text('${g['name']}',
-                    style: const TextStyle(
-                        fontSize: 16, fontWeight: FontWeight.w800)),
+                Text('${g['name']}', style: const TextStyle(fontWeight: FontWeight.w700)),
                 RChip(req ? 'Obligatorio' : 'Opcional',
                     color: req ? RUi.red : null),
                 RChip(rule, color: RUi.blue),
@@ -517,7 +533,7 @@ class _RestaurantProductEditorPageState
         ),
         TextButton(onPressed: () => _editGroup(g), child: const Text('Editar ›')),
       ]),
-      const SizedBox(height: 8),
+      const SizedBox(height: 6),
       Wrap(spacing: 8, runSpacing: 8, children: [
         for (final o in options) _optionChip(o),
       ]),
@@ -528,13 +544,13 @@ class _RestaurantProductEditorPageState
     final off = o['active'] == false;
     final delta = _n(o['price_delta']);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
       decoration: BoxDecoration(
         color: off ? ExpressColors.raised : ExpressColors.surface,
         border: Border.all(color: ExpressColors.border),
-        borderRadius: BorderRadius.circular(10),
+        borderRadius: BorderRadius.circular(9),
       ),
-      child: Text.rich(TextSpan(children: [
+      child: Text.rich(style: const TextStyle(fontSize: 13), TextSpan(children: [
         TextSpan(
             text: off ? '${o['name']} (agotado)' : '${o['name']}',
             style: TextStyle(
@@ -549,22 +565,29 @@ class _RestaurantProductEditorPageState
     );
   }
 
+  Widget _switchRow(String title, bool value, ValueChanged<bool> onChanged, [String? sub]) =>
+      InkWell(
+        onTap: () => onChanged(!value),
+        child: Row(children: [
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(title),
+              if (sub != null)
+                Text(sub, style: const TextStyle(fontSize: 13, color: ExpressColors.textMuted)),
+            ]),
+          ),
+          const SizedBox(width: 12),
+          RSwitch(value: value, onChanged: onChanged),
+        ]),
+      );
+
   Widget _availability() => _section(
         '4 · Disponibilidad',
         Column(children: [
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _active,
-            onChanged: (v) => setState(() => _active = v),
-            title: const Text('Disponible ahora'),
-          ),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            value: _featured,
-            onChanged: (v) => setState(() => _featured = v),
-            title: const Text('Recomendado'),
-            subtitle: const Text('Aparece primero en el menú del cliente.'),
-          ),
+          _switchRow('Disponible ahora', _active, (v) => setState(() => _active = v)),
+          const SizedBox(height: 16),
+          _switchRow('Recomendado', _featured, (v) => setState(() => _featured = v),
+              'Aparece primero en el menú del cliente.'),
         ]),
       );
 
@@ -608,8 +631,9 @@ class _RestaurantProductEditorPageState
         padding: EdgeInsets.only(bottom: 8),
         child: Text('ASÍ LO VE EL CLIENTE',
             style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
+                fontSize: 11.5,
+                letterSpacing: .5,
+                fontWeight: FontWeight.w700,
                 color: ExpressColors.textMuted)),
       ),
       Container(
@@ -617,7 +641,7 @@ class _RestaurantProductEditorPageState
         clipBehavior: Clip.antiAlias,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Container(
-            height: 150,
+            height: 140,
             width: double.infinity,
             decoration: const BoxDecoration(gradient: RUi.foodGradient),
             child: _image.text.trim().isEmpty
@@ -650,7 +674,7 @@ class _RestaurantProductEditorPageState
               Row(crossAxisAlignment: CrossAxisAlignment.end, children: [
                 Text(expressMoney(price, _currency),
                     style: const TextStyle(
-                        fontSize: 20, fontWeight: FontWeight.w900)),
+                        fontSize: 19, fontWeight: FontWeight.w900)),
                 if (promo) ...[
                   const SizedBox(width: 8),
                   Text(expressMoney(_priceValue, _currency),
@@ -683,11 +707,11 @@ class _RestaurantProductEditorPageState
       Container(
         width: double.infinity,
         color: ExpressColors.raised,
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
         child: Row(children: [
           Expanded(
               child: Text('${g['name']}',
-                  style: const TextStyle(fontWeight: FontWeight.w800))),
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))),
           g['required'] == true
               ? const RChip('Obligatorio', color: RUi.red)
               : Text('Hasta ${_n(g['max_select']).toInt()}',
@@ -697,13 +721,15 @@ class _RestaurantProductEditorPageState
       ),
       for (final entry in _l(g['options']).asMap().entries)
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
-          child: Row(children: [
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(fontSize: 13),
+            child: Row(children: [
             Icon(
                 single
                     ? Icons.radio_button_unchecked
                     : Icons.check_box_outline_blank,
-                size: 20,
+                size: 18,
                 color: ExpressColors.textFaint),
             const SizedBox(width: 8),
             Expanded(
@@ -721,7 +747,7 @@ class _RestaurantProductEditorPageState
                   ? ''
                   : '+${expressMoney(entry.value['price_delta'], _currency)}',
             ),
-          ]),
+          ])),
         ),
     ]);
   }
@@ -836,7 +862,6 @@ class _RestaurantOptionGroupDialogState
     final help = StringBuffer(
         'El cliente podrá elegir hasta $max ${max == 1 ? 'opción' : 'opciones'}.');
     return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
         child: SingleChildScrollView(
@@ -848,7 +873,7 @@ class _RestaurantOptionGroupDialogState
               Row(children: [
                 const Expanded(
                   child: Text('Grupo de opciones',
-                      style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900)),
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
                 ),
                 IconButton(
                     onPressed: () => Navigator.pop(context),
@@ -953,7 +978,7 @@ class _RestaurantOptionGroupDialogState
           ),
           Tooltip(
             message: r.active ? 'Disponible' : 'Agotado',
-            child: Switch(
+            child: RSwitch(
                 value: r.active,
                 onChanged: (v) => setState(() => r.active = v)),
           ),

@@ -1,29 +1,17 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:expressdelivery/design/express_tokens.dart';
 import 'package:expressdelivery/restaurant_courier_page.dart';
 import 'package:expressdelivery/restaurant_courier_profile.dart';
 import 'package:expressdelivery/restaurant_shell.dart';
 import 'package:expressdelivery/services/express_service.dart';
+import 'package:expressdelivery/restaurant_ui.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-Future<void> _fonts() async {
-  const root = '/root/flutter-sdk-new/bin/cache/artifacts/material_fonts';
-  Future<ByteData> r(String n) async =>
-      ByteData.view(Uint8List.fromList(await File('$root/$n').readAsBytes()).buffer);
-  final f = FontLoader('Roboto')
-    ..addFont(r('Roboto-Regular.ttf'))
-    ..addFont(r('Roboto-Medium.ttf'))
-    ..addFont(r('Roboto-Bold.ttf'));
-  await f.load();
-  final i = FontLoader('MaterialIcons')..addFont(r('MaterialIcons-Regular.otf'));
-  await i.load();
-}
+import 'restaurant_shot_fonts.dart';
 
 /// Capturas del portal de restaurantes; solo con EXPRESS_GOLDEN=1.
 final bool _skipShots = Platform.environment['EXPRESS_GOLDEN'] != '1';
@@ -31,11 +19,14 @@ final bool _skipShots = Platform.environment['EXPRESS_GOLDEN'] != '1';
 void main() {
   if (_skipShots) return;
   setUpAll(() async {
-    await _fonts();
+    await loadPortalShotFonts();
     ExpressType.family = 'Roboto';
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
-    await Supabase.initialize(url: 'http://127.0.0.1:1', anonKey: 'x');
+    await Supabase.initialize(
+        url: 'http://127.0.0.1:1',
+        anonKey: 'x',
+        authOptions: const FlutterAuthClientOptions(detectSessionInUri: false));
   });
   final access = <Map<String, dynamic>>[
     {'merchant_id': 'm1', 'merchant_name': 'Go Pollos Rhosse'}
@@ -78,7 +69,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: ExpressTheme.light(),
+        theme: RUi.theme(),
         home: RestaurantPortalShell(
           service: ExpressService(),
           access: access,
@@ -102,7 +93,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ExpressTheme.light(),
+      theme: RUi.theme(),
       home: Scaffold(
         body: RestaurantCourierPage(
           merchantId: 'm1',
@@ -130,7 +121,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ExpressTheme.light(),
+      theme: RUi.theme(),
       home: Scaffold(
         body: RestaurantCourierPage(
           merchantId: 'm1',
@@ -167,7 +158,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ExpressTheme.light(),
+      theme: RUi.theme(),
       home: RestaurantPortalShell(
         service: ExpressService(),
         access: access,
@@ -191,7 +182,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ExpressTheme.light(),
+      theme: RUi.theme(),
       home: const Scaffold(
         body: RestaurantCourierProfilePage(
           merchantId: 'm1',
@@ -226,7 +217,7 @@ void main() {
         };
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ExpressTheme.light(),
+      theme: RUi.theme(),
       home: Scaffold(
         body: RestaurantCourierRequestsPage(merchantId: 'm1', debugRows: [
           row('JOSE', 'searching'),
@@ -247,7 +238,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ExpressTheme.light(),
+      theme: RUi.theme(),
       home: Scaffold(
         body: RestaurantCourierPage(
           merchantId: 'm1',
@@ -281,7 +272,7 @@ void main() {
         };
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ExpressTheme.light(),
+      theme: RUi.theme(),
       home: Scaffold(
         body: RestaurantCourierRequestsPage(merchantId: 'm1', debugRows: [
           row('JOSE', 'searching'),
@@ -300,7 +291,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ExpressTheme.light(),
+      theme: RUi.theme(),
       home: const Scaffold(
         body: RestaurantCourierProfilePage(
           merchantId: 'm1',

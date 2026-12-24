@@ -3,24 +3,13 @@ import 'dart:io';
 import 'package:expressdelivery/design/express_tokens.dart';
 import 'package:expressdelivery/restaurant_portal_pages.dart';
 import 'package:expressdelivery/services/express_service.dart';
+import 'package:expressdelivery/restaurant_ui.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-Future<void> _fonts() async {
-  const root = '/root/flutter-sdk-new/bin/cache/artifacts/material_fonts';
-  Future<ByteData> r(String n) async =>
-      ByteData.view(Uint8List.fromList(await File('$root/$n').readAsBytes()).buffer);
-  final f = FontLoader('Roboto')
-    ..addFont(r('Roboto-Regular.ttf'))
-    ..addFont(r('Roboto-Medium.ttf'))
-    ..addFont(r('Roboto-Bold.ttf'));
-  await f.load();
-  final i = FontLoader('MaterialIcons')..addFont(r('MaterialIcons-Regular.otf'));
-  await i.load();
-}
+import 'restaurant_shot_fonts.dart';
 
 /// Capturas de las secciones del portal de restaurantes; solo con EXPRESS_GOLDEN=1.
 final bool _skipShots = Platform.environment['EXPRESS_GOLDEN'] != '1';
@@ -28,11 +17,14 @@ final bool _skipShots = Platform.environment['EXPRESS_GOLDEN'] != '1';
 void main() {
   if (_skipShots) return;
   setUpAll(() async {
-    await _fonts();
+    await loadPortalShotFonts();
     ExpressType.family = 'Roboto';
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
-    await Supabase.initialize(url: 'http://127.0.0.1:1', anonKey: 'x');
+    await Supabase.initialize(
+        url: 'http://127.0.0.1:1',
+        anonKey: 'x',
+        authOptions: const FlutterAuthClientOptions(detectSessionInUri: false));
   });
 
   final profile = <String, dynamic>{
@@ -130,6 +122,10 @@ void main() {
     ('reportes_escritorio', const Size(1280, 1000), () => RestaurantReportsPage(merchantId: 'm1', debugData: report, debugCurrency: 'BOB')),
     ('resenas_escritorio', const Size(1280, 800), () => RestaurantReviewsPage(merchantId: 'm1', debugData: reviews)),
     ('soporte_escritorio', const Size(1280, 800), () => RestaurantSupportPage(service: ExpressService(), debugMessages: messages)),
+    ('perfil_movil', const Size(390, 2300), () => RestaurantProfilePage(merchantId: 'm1', debugProfile: profile)),
+    ('soporte_movil', const Size(390, 844), () => RestaurantSupportPage(service: ExpressService(), debugMessages: messages)),
+    ('categorias_movil', const Size(390, 900), () => RestaurantCategoriesPage(merchantId: 'm1', debugCategories: cats, debugProfile: profile)),
+    ('resenas_movil', const Size(390, 1100), () => RestaurantReviewsPage(merchantId: 'm1', debugData: reviews)),
     ('horarios_movil', const Size(390, 1000), () => RestaurantHoursPage(merchantId: 'm1', debugProfile: profile)),
     ('reportes_movil', const Size(390, 1500), () => RestaurantReportsPage(merchantId: 'm1', debugData: report, debugCurrency: 'BOB')),
   ];
@@ -141,7 +137,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: ExpressTheme.light(),
+        theme: RUi.theme(),
         home: Scaffold(backgroundColor: ExpressColors.ground, body: build()),
       ));
       await tester.pump(const Duration(milliseconds: 500));

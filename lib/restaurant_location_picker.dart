@@ -8,7 +8,6 @@ import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'design/express_tokens.dart';
 import 'map_provider.dart';
-import 'restaurant_ui.dart';
 
 typedef RestaurantLocationSaved = void Function(
     String address, double latitude, double longitude);
@@ -180,7 +179,7 @@ class _RestaurantLocationPickerState extends State<RestaurantLocationPicker> {
         enabled: widget.canEdit,
         onChanged: _onAddressChanged,
         decoration: const InputDecoration(
-            labelText: 'Dirección del local', prefixIcon: Icon(Icons.search)),
+            labelText: 'Dirección del local', prefixIcon: Icon(Icons.search, size: 20)),
       ),
       if (_searching || _searchNote != null)
         Padding(
@@ -208,9 +207,9 @@ class _RestaurantLocationPickerState extends State<RestaurantLocationPicker> {
         ),
       const SizedBox(height: 10),
       SizedBox(
-        height: 300,
+        height: 260,
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(RUi.radius),
+          borderRadius: BorderRadius.circular(14),
           child: widget.placeholderMap
               ? Container(
                   color: ExpressColors.raised,

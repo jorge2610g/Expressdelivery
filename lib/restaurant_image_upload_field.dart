@@ -60,23 +60,23 @@ class _RestaurantImageUploadFieldState extends State<RestaurantImageUploadField>
   Widget build(BuildContext context) {
     final url = widget.controller.text.trim();
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(widget.label, style: const TextStyle(fontWeight: FontWeight.w600)),
-      const SizedBox(height: 8),
+      Text(widget.label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 7),
       Row(children: [
         ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: Container(
-            width: 84,
-            height: 84,
+            width: 70,
+            height: 70,
             color: ExpressColors.raised,
             child: url.isEmpty
-                ? const Icon(Icons.image_outlined, color: ExpressColors.textFaint, size: 32)
+                ? const Icon(Icons.image_outlined, color: ExpressColors.textFaint, size: 30)
                 : Image.network(url,
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_outlined)),
           ),
         ),
-        const SizedBox(width: 14),
+        const SizedBox(width: 12),
         if (widget.enabled)
           Expanded(
             child: Wrap(spacing: 8, runSpacing: 6, children: [

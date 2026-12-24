@@ -1,5 +1,4 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:expressdelivery/design/express_tokens.dart';
 import 'package:expressdelivery/marketplace_merchant_page.dart';
@@ -7,30 +6,26 @@ import 'package:expressdelivery/marketplace_order_chat.dart';
 import 'package:expressdelivery/restaurant_order_alarm.dart';
 import 'package:expressdelivery/restaurant_shell.dart';
 import 'package:expressdelivery/services/express_service.dart';
+import 'package:expressdelivery/restaurant_ui.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+
+import 'restaurant_shot_fonts.dart';
 
 /// Capturas de alarma, cancelar, cliente y chat; solo con EXPRESS_GOLDEN=1.
 void main() {
   if (Platform.environment['EXPRESS_GOLDEN'] != '1') return;
   setUpAll(() async {
-    final root =
-        '${File(Platform.resolvedExecutable).parent.parent.parent.path}/material_fonts';
-    Future<ByteData> r(String n) async =>
-        ByteData.view(Uint8List.fromList(await File('$root/$n').readAsBytes()).buffer);
-    final f = FontLoader('Roboto');
-    for (final n in ['Regular', 'Medium', 'Bold', 'Black']) {
-      f.addFont(r('Roboto-$n.ttf'));
-    }
-    await f.load();
-    await (FontLoader('MaterialIcons')..addFont(r('MaterialIcons-Regular.otf'))).load();
+    await loadPortalShotFonts();
     ExpressType.family = 'Roboto';
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
-    await Supabase.initialize(url: 'http://127.0.0.1:1', anonKey: 'x');
+    await Supabase.initialize(
+        url: 'http://127.0.0.1:1',
+        anonKey: 'x',
+        authOptions: const FlutterAuthClientOptions(detectSessionInUri: false));
   });
   final created = DateTime.now().toUtc().subtract(const Duration(minutes: 2)).toIso8601String();
   final order = <String, dynamic>{
@@ -72,7 +67,7 @@ void main() {
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
     await t.pumpWidget(
-        MaterialApp(debugShowCheckedModeBanner: false, theme: ExpressTheme.light(), home: child));
+        MaterialApp(debugShowCheckedModeBanner: false, theme: RUi.theme(), home: child));
     await t.pump(const Duration(milliseconds: 500));
     await t.pump(const Duration(milliseconds: 500));
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/restaurante_$name.png'));
@@ -114,6 +109,13 @@ void main() {
             'cancel_reason': 'Producto no disponible'
           }))));
   testWidgets('cancelar', (t) => shot(t, 'cancelar', phone,
+      RestaurantCancelDialog(
+          service: ExpressService(),
+          order: order,
+          code: 'A1B2C3',
+          customer: 'Camila Reyes',
+          debugReason: 'Producto no disponible')));
+  testWidgets('cancelar web', (t) => shot(t, 'cancelar_web', desk,
       RestaurantCancelDialog(
           service: ExpressService(),
           order: order,

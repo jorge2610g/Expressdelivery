@@ -2,24 +2,13 @@ import 'dart:io';
 
 import 'package:expressdelivery/design/express_tokens.dart';
 import 'package:expressdelivery/restaurant_product_editor.dart';
+import 'package:expressdelivery/restaurant_ui.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-Future<void> _fonts() async {
-  const root = '/root/flutter-sdk-new/bin/cache/artifacts/material_fonts';
-  Future<ByteData> r(String n) async =>
-      ByteData.view(Uint8List.fromList(await File('$root/$n').readAsBytes()).buffer);
-  final f = FontLoader('Roboto')
-    ..addFont(r('Roboto-Regular.ttf'))
-    ..addFont(r('Roboto-Medium.ttf'))
-    ..addFont(r('Roboto-Bold.ttf'));
-  await f.load();
-  final i = FontLoader('MaterialIcons')..addFont(r('MaterialIcons-Regular.otf'));
-  await i.load();
-}
+import 'restaurant_shot_fonts.dart';
 
 /// Capturas del editor de producto y del diálogo de grupo; solo con EXPRESS_GOLDEN=1.
 final bool _skipShots = Platform.environment['EXPRESS_GOLDEN'] != '1';
@@ -105,11 +94,14 @@ Map<String, dynamic> _editorData() => {
 void main() {
   if (_skipShots) return;
   setUpAll(() async {
-    await _fonts();
+    await loadPortalShotFonts();
     ExpressType.family = 'Roboto';
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
-    await Supabase.initialize(url: 'http://127.0.0.1:1', anonKey: 'x');
+    await Supabase.initialize(
+        url: 'http://127.0.0.1:1',
+        anonKey: 'x',
+        authOptions: const FlutterAuthClientOptions(detectSessionInUri: false));
   });
 
   final editors = <(String, Size)>[
@@ -124,7 +116,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: ExpressTheme.light(),
+        theme: RUi.theme(),
         home: RestaurantProductEditorPage(merchantId: 'm1', data: _editorData()),
       ));
       await tester.pump(const Duration(milliseconds: 300));
@@ -140,7 +132,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ExpressTheme.light(),
+      theme: RUi.theme(),
       home: Scaffold(
         backgroundColor: const Color(0xFF6B7280),
         body: RestaurantOptionGroupDialog(group: _toppings, currency: 'CLP', canDelete: true),

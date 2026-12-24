@@ -2,22 +2,11 @@ import 'dart:io';
 
 import 'package:expressdelivery/design/express_tokens.dart';
 import 'package:expressdelivery/marketplace_settlement_cards.dart';
+import 'package:expressdelivery/restaurant_ui.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-Future<void> _fonts() async {
-  const root = '/root/flutter-sdk-new/bin/cache/artifacts/material_fonts';
-  Future<ByteData> r(String n) async =>
-      ByteData.view(Uint8List.fromList(await File('$root/$n').readAsBytes()).buffer);
-  final f = FontLoader('Roboto')
-    ..addFont(r('Roboto-Regular.ttf'))
-    ..addFont(r('Roboto-Medium.ttf'))
-    ..addFont(r('Roboto-Bold.ttf'));
-  await f.load();
-  final i = FontLoader('MaterialIcons')..addFont(r('MaterialIcons-Regular.otf'));
-  await i.load();
-}
+import 'restaurant_shot_fonts.dart';
 
 /// Capturas de la cuenta con el local; solo con EXPRESS_GOLDEN=1.
 final bool _skipShots = Platform.environment['EXPRESS_GOLDEN'] != '1';
@@ -25,7 +14,7 @@ final bool _skipShots = Platform.environment['EXPRESS_GOLDEN'] != '1';
 void main() {
   if (_skipShots) return;
   setUpAll(() async {
-    await _fonts();
+    await loadPortalShotFonts();
     ExpressType.family = 'Roboto';
   });
   Map<String, dynamic> view(String collector) => {
@@ -48,7 +37,8 @@ void main() {
     addTearDown(t.view.resetDevicePixelRatio);
     await t.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ExpressTheme.light(),
+      // La tarjeta del repartidor va con el tema de la app, no con el del portal.
+      theme: file.startsWith('repartidor') ? ExpressTheme.light() : RUi.theme(),
       home: Scaffold(
         backgroundColor: ExpressColors.ground,
         body: Align(
