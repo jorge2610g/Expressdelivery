@@ -574,7 +574,7 @@ class _MarketplaceMerchantPanelPageState
     icon: Icons.restaurant_menu_rounded,
     title: filtered ? 'No hay pedidos en esta sección' : 'Aún no hay pedidos',
     sub: 'Los nuevos pedidos aparecerán aquí para que puedas aceptarlos y prepararlos.',
-    action: OutlinedButton.icon(
+    action: FilledButton.icon(
       onPressed: _refresh,
       icon: const Icon(Icons.refresh_rounded),
       label: const Text('Actualizar pedidos'),

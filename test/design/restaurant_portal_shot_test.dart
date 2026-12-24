@@ -28,7 +28,7 @@ void main() {
     ('escritorio', const Size(1280, 800)),
     ('movil', const Size(390, 800)),
   ]) {
-    testWidgets('portal restaurantes · acceso $name', (tester) async {
+    shotWidgets('portal restaurantes · acceso $name', (tester) async {
       tester.view.physicalSize = size * 2;
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.resetPhysicalSize);

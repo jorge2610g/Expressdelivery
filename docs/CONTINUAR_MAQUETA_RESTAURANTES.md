@@ -32,13 +32,13 @@ Pruebas del 2026-12-24 con este código: 200 de restaurantes, comercios y market
 
 ## Qué falta
 
-- [ ] Sombra inferior de las tarjetas y del bloque azul (Inicio, Balance, Productos y Reportes en teléfono): se ve como una franja dura; en la maqueta es suave.
-- [ ] Productos, teléfono: el nombre largo se corta («Combo familiar con papas y bebida gran…»); en la maqueta cabe entero en dos líneas.
-- [ ] Solicitar repartidor, teléfono: «Con cuánto paga el cliente (…, opcional)» se corta; en la maqueta cabe.
-- [ ] Horarios, teléfono: las horas de arriba no quedan sobre sus marcas (6h y 10h muy juntas) y el tramo 18:00 – 23:59 lleva texto dentro; en la maqueta ese tramo corto no lo lleva. Separación «11:00 – 15:00 · 18:00» con espacios simples.
-- [ ] Editar producto: hueco entre la opción y su precio («Mediana +CLP 3.000») y alturas de los campos un poco mayores que en la maqueta.
-- [ ] Barra lateral en computadora: «Cambiar contraseña» y «Cerrar sesión» fijos abajo, como en la maqueta (comprobar con una ventana baja).
-- [ ] Capturas con asignación manual, botón «Pedir repartidor» y Mercado Pago conectado, para comparar esos estados.
+- [x] Sombra inferior de las tarjetas y del bloque azul (Inicio, Balance, Productos y Reportes en teléfono): se ve como una franja dura; en la maqueta es suave.
+- [x] Productos, teléfono: el nombre largo se corta («Combo familiar con papas y bebida gran…»); en la maqueta cabe entero en dos líneas.
+- [x] Solicitar repartidor, teléfono: «Con cuánto paga el cliente (…, opcional)» se corta; en la maqueta cabe.
+- [x] Horarios, teléfono: las horas de arriba no quedan sobre sus marcas (6h y 10h muy juntas) y el tramo 18:00 – 23:59 lleva texto dentro; en la maqueta ese tramo corto no lo lleva. Separación «11:00 – 15:00 · 18:00» con espacios simples.
+- [x] Editar producto: hueco entre la opción y su precio («Mediana +CLP 3.000») y alturas de los campos un poco mayores que en la maqueta.
+- [x] Barra lateral en computadora: «Cambiar contraseña» y «Cerrar sesión» fijos abajo, como en la maqueta (comprobar con una ventana baja).
+- [x] Capturas con asignación manual, botón «Pedir repartidor» y Mercado Pago conectado, para comparar esos estados.
 - [ ] **Nunca comparadas:** ventanas pequeñas (categoría nueva, tramo de horario, cuenta bancaria, mensaje rápido, clave de Mercado Pago, subir comprobante, grupo de opciones, cambiar contraseña), estados vacíos y de error, y el menú que ve el cliente (`/local/<nombre>`). Códigos en `docs/maquetas/flujo-restaurante/generador/` (`pantallas_*.js`, `ventanas.js`); se añaden a `comparar.sh` y `pares.py`.
 - [ ] Revisar el diff completo contra `main`: que ninguna función, texto de negocio ni permiso se haya perdido, y que las pruebas `*_shot_test.dart` cambien solo en fuentes, tema y datos, sin quitar comprobaciones.
 - [ ] La app Android: su `main` propio está en `jorge2610g/Express_Restaurante`; comprobar que hereda el tema del portal.

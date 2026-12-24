@@ -63,7 +63,7 @@ void main() {
   ];
   for (final (name, size) in [('escritorio', const Size(1280, 1500)), ('movil', const Size(390, 1900))]) {
     for (final (page, widget) in pages) {
-      testWidgets('$page · $name', (tester) async {
+      shotWidgets('$page · $name', (tester) async {
         tester.view.physicalSize = size * 2;
         tester.view.devicePixelRatio = 2;
         addTearDown(tester.view.resetPhysicalSize);
@@ -80,7 +80,7 @@ void main() {
       });
     }
   }
-  testWidgets('productos · un producto · escritorio', (tester) async {
+  shotWidgets('productos · un producto · escritorio', (tester) async {
     tester.view.physicalSize = const Size(1280, 900) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);

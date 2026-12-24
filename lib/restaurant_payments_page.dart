@@ -183,7 +183,7 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
                   Row(children: [
                     const Expanded(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                        Text('Activa', style: TextStyle(fontWeight: FontWeight.w700)),
+                        Text('Activa'),
                         Text('Solo las activas se pueden enviar en el chat.',
                             style: TextStyle(fontSize: 13, color: ExpressColors.textMuted)),
                       ]),
@@ -284,6 +284,7 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
             maxLines: 5,
             minLines: 3,
             decoration: const InputDecoration(
+                counterText: '',
                 hintText: 'Ej. Recibimos tu comprobante, lo revisamos en un momento.'),
           ),
         ),

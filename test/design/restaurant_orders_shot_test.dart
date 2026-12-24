@@ -68,7 +68,7 @@ void main() {
     ('movil', const Size(390, 844), true),
     ('sin_embeber_escritorio', const Size(1280, 800), false),
   ]) {
-    testWidgets('pedidos · $name', (tester) async {
+    shotWidgets('pedidos · $name', (tester) async {
       tester.view.physicalSize = size * 2;
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.resetPhysicalSize);
@@ -89,7 +89,7 @@ void main() {
       await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/restaurante_pedidos_$name.png'));
     });
   }
-  testWidgets('pedidos · detalle móvil', (tester) async {
+  shotWidgets('pedidos · detalle móvil', (tester) async {
     tester.view.physicalSize = const Size(390, 1500) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);

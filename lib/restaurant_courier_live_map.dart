@@ -555,6 +555,7 @@ class _CourierLiveMapDialogState extends State<CourierLiveMapDialog> {
       ]);
     }
     return Dialog(
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 480),
       insetPadding: const EdgeInsets.all(16),
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(RUi.radius)),

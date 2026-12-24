@@ -92,14 +92,14 @@ void main() {
         debugAlarm: alarm,
       );
   const phone = Size(390, 844), desk = Size(1280, 860);
-  testWidgets('alarma', (t) => shot(t, 'alarma_movil', phone, shell(alarm: true, auto: true)));
-  testWidgets('alarma web', (t) => shot(t, 'alarma_web', desk, shell(alarm: true, auto: false)));
-  testWidgets('asignación', (t) => shot(t, 'asignacion_movil', phone, shell(alarm: false, auto: false)));
-  testWidgets('asignación web', (t) => shot(t, 'asignacion_web', desk, shell(alarm: false, auto: true)));
-  testWidgets('pedido', (t) => shot(t, 'pedido_cliente', const Size(390, 1500),
+  shotWidgets('alarma', (t) => shot(t, 'alarma_movil', phone, shell(alarm: true, auto: true)));
+  shotWidgets('alarma web', (t) => shot(t, 'alarma_web', desk, shell(alarm: true, auto: false)));
+  shotWidgets('asignación', (t) => shot(t, 'asignacion_movil', phone, shell(alarm: false, auto: false)));
+  shotWidgets('asignación web', (t) => shot(t, 'asignacion_web', desk, shell(alarm: false, auto: true)));
+  shotWidgets('pedido', (t) => shot(t, 'pedido_cliente', const Size(390, 1500),
       MarketplaceMerchantOrderPage(
           service: ExpressService(), orderId: 'a1b2c3d4-0000', debugDetail: detail({}))));
-  testWidgets('cancelado', (t) => shot(t, 'pedido_cancelado', const Size(390, 1300),
+  shotWidgets('cancelado', (t) => shot(t, 'pedido_cancelado', const Size(390, 1300),
       MarketplaceMerchantOrderPage(
           service: ExpressService(),
           orderId: 'a1b2c3d4-0000',
@@ -108,26 +108,26 @@ void main() {
             'cancelled_by': 'merchant',
             'cancel_reason': 'Producto no disponible'
           }))));
-  testWidgets('cancelar', (t) => shot(t, 'cancelar', phone,
+  shotWidgets('cancelar', (t) => shot(t, 'cancelar', phone,
       RestaurantCancelDialog(
           service: ExpressService(),
           order: order,
           code: 'A1B2C3',
           customer: 'Camila Reyes',
           debugReason: 'Producto no disponible')));
-  testWidgets('cancelar web', (t) => shot(t, 'cancelar_web', desk,
+  shotWidgets('cancelar web', (t) => shot(t, 'cancelar_web', desk,
       RestaurantCancelDialog(
           service: ExpressService(),
           order: order,
           code: 'A1B2C3',
           customer: 'Camila Reyes',
           debugReason: 'Producto no disponible')));
-  testWidgets('sonidos', (t) => shot(t, 'sonidos', phone, Builder(builder: (context) {
+  shotWidgets('sonidos', (t) => shot(t, 'sonidos', phone, Builder(builder: (context) {
         WidgetsBinding.instance.addPostFrameCallback((_) => showRestaurantSoundDialog(context,
             on: true, sound: 'campanas', onChanged: (_, __) {}));
         return const Scaffold();
       })));
-  testWidgets('chat', (t) => shot(t, 'chat', phone,
+  shotWidgets('chat', (t) => shot(t, 'chat', phone,
       OrderChatDialog(
           service: ExpressService(),
           orderId: 'x',

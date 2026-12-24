@@ -109,7 +109,7 @@ void main() {
     ('movil', const Size(390, 3300)),
   ];
   for (final (name, size) in editors) {
-    testWidgets('portal restaurantes · editor de producto · $name', (tester) async {
+    shotWidgets('portal restaurantes · editor de producto · $name', (tester) async {
       tester.view.physicalSize = size * 2;
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.resetPhysicalSize);
@@ -125,7 +125,7 @@ void main() {
     });
   }
 
-  testWidgets('portal restaurantes · diálogo de grupo de opciones', (tester) async {
+  shotWidgets('portal restaurantes · diálogo de grupo de opciones', (tester) async {
     tester.view.physicalSize = const Size(1100, 900) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);

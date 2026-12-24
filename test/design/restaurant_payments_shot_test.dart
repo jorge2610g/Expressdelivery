@@ -70,9 +70,10 @@ void main() {
         data(role: 'staff', zoneCash: false), null),
     ('mp_desconectado', const Size(1100, 1200), data(), mpOff),
     ('mp_conectado', const Size(1100, 1200), data(), mpOn),
+    ('movil_mp_conectado', const Size(390, 1500), data(), mpOn),
   ];
   for (final (name, size, d, mp) in cases) {
-    testWidgets('portal restaurantes · pagos · $name', (tester) async {
+    shotWidgets('portal restaurantes · pagos · $name', (tester) async {
       tester.view.physicalSize = size * 2;
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.resetPhysicalSize);

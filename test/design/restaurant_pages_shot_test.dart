@@ -130,7 +130,7 @@ void main() {
     ('reportes_movil', const Size(390, 1500), () => RestaurantReportsPage(merchantId: 'm1', debugData: report, debugCurrency: 'BOB')),
   ];
   for (final (name, size, build) in pages) {
-    testWidgets('portal restaurantes · páginas · $name', (tester) async {
+    shotWidgets('portal restaurantes · páginas · $name', (tester) async {
       tester.view.physicalSize = size * 2;
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.resetPhysicalSize);

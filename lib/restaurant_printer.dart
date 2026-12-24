@@ -146,7 +146,9 @@ Future<void> showPrinterSettings(BuildContext context, {String merchantName = ''
     return showDialog<void>(
       context: context,
       builder: (_) => Dialog(
+        backgroundColor: ExpressColors.ground,
         clipBehavior: Clip.antiAlias,
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 520),
         child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: panel),
       ),
     );
@@ -155,7 +157,9 @@ Future<void> showPrinterSettings(BuildContext context, {String merchantName = ''
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    showDragHandle: true,
+    showDragHandle: false,
+    backgroundColor: ExpressColors.ground,
+    clipBehavior: Clip.antiAlias,
     builder: (_) => panel,
   );
 }

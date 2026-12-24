@@ -117,6 +117,7 @@ class _OrderChatDialogState extends State<OrderChatDialog> {
     final local = !widget.asCustomer;
     return Dialog(
       clipBehavior: Clip.antiAlias,
+      constraints: BoxConstraints(minWidth: 280, maxWidth: local ? 460 : 480),
       child: ConstrainedBox(
         constraints: BoxConstraints(maxWidth: local ? 460 : 480, maxHeight: 520),
         child: Padding(

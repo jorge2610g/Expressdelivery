@@ -50,11 +50,11 @@ void main() {
     await expectLater(find.byType(MaterialApp), matchesGoldenFile('goldens/$file'));
   }
 
-  testWidgets('portal · efectivo', (t) async {
+  shotWidgets('portal · efectivo', (t) async {
     await shot(t, MerchantSettlementCard(view: view('driver'), changeTo: 'transfer', onChangePayment: (_) {}),
         'restaurante_cuenta_efectivo.png');
   });
-  testWidgets('portal · cobra el local', (t) async {
+  shotWidgets('portal · cobra el local', (t) async {
     await shot(t, MerchantSettlementCard(view: {
           ...view('merchant'),
           'checks': {'merchant_paid_me': {'ok': true}}

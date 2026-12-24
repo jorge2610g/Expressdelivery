@@ -101,7 +101,8 @@ class RUi {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: ExpressColors.surface,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        // Campos de 50 de alto, como en la maqueta.
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13.5),
         border: field(ExpressColors.border),
         enabledBorder: field(ExpressColors.border),
         disabledBorder: field(ExpressColors.border),
@@ -124,6 +125,8 @@ class RUi {
             s.contains(WidgetState.selected) ? Colors.transparent : const Color(0xFF777777)),
       ),
       dialogTheme: base.dialogTheme.copyWith(
+        // Ancho de la maqueta: 460, o toda la pantalla menos 16 por lado.
+        constraints: const BoxConstraints(minWidth: 460, maxWidth: 460),
         insetPadding: const EdgeInsets.all(16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
         titleTextStyle: font(20, FontWeight.w800).copyWith(color: ExpressColors.text),

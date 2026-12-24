@@ -352,6 +352,7 @@ class _CourierFormState extends State<_CourierForm> {
     final res = await showDialog<({LatLng point, String label})>(
       context: context,
       builder: (ctx) => Dialog(
+        constraints: const BoxConstraints(),
         insetPadding: full ? EdgeInsets.zero : const EdgeInsets.all(28),
         shape: full
             ? const RoundedRectangleBorder()
@@ -507,8 +508,9 @@ class _CourierFormState extends State<_CourierForm> {
             right: 8,
             child: Material(
               color: Colors.white,
-              elevation: 2,
-              borderRadius: BorderRadius.circular(20),
+              shape: RoundedRectangleBorder(
+                  side: const BorderSide(color: ExpressColors.text, width: 2),
+                  borderRadius: BorderRadius.circular(20)),
               child: InkWell(
                 borderRadius: BorderRadius.circular(20),
                 onTap: _openBigMap,
@@ -800,6 +802,8 @@ class _CourierFormState extends State<_CourierForm> {
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                     labelText: 'Con cuánto paga el cliente ($_currency, opcional)',
+                    // Menos relleno: la etiqueta entra entera en el teléfono.
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
                     helperText:
                         'Debe cubrir pedido + delivery. Para que el repartidor lleve el vuelto.'),
               ),
@@ -1997,12 +2001,11 @@ class CourierDetailsDialog extends StatelessWidget {
     Widget line(String k, String v) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Text(k, style: const TextStyle(color: ExpressColors.textMuted))),
+            SizedBox(
+                width: 130,
+                child: Text(k, style: const TextStyle(color: ExpressColors.textMuted))),
             const SizedBox(width: 12),
-            Flexible(
-                child: Text(v,
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(fontWeight: FontWeight.w800))),
+            Expanded(child: Text(v, style: const TextStyle(fontWeight: FontWeight.w800))),
           ]),
         );
     return AlertDialog(

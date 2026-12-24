@@ -656,11 +656,11 @@ class _RestaurantHoursPageState extends State<RestaurantHoursPage> {
       child: LayoutBuilder(builder: (context, c) {
         return SizedBox(
           height: 20,
-          child: Stack(children: [
+          // Cada hora centrada sobre su marca, aunque sobresalga del carril.
+          child: Stack(clipBehavior: Clip.none, children: [
             for (final h in ticks)
               Positioned(
-                left: (c.maxWidth * (h - _axisStart) / (_axisEnd - _axisStart) - 14)
-                    .clamp(0.0, c.maxWidth - 28),
+                left: c.maxWidth * (h - _axisStart) / (_axisEnd - _axisStart) - 14,
                 width: 28,
                 child: Text('${h}h',
                     textAlign: TextAlign.center,
@@ -673,7 +673,7 @@ class _RestaurantHoursPageState extends State<RestaurantHoursPage> {
     );
   }
 
-  Widget _timeline(List<({String from, String to})> ranges) {
+  Widget _timeline(List<({String from, String to})> ranges, bool narrow) {
     return LayoutBuilder(builder: (context, c) {
       final w = c.maxWidth;
       double x(double h) =>
@@ -713,7 +713,10 @@ class _RestaurantHoursPageState extends State<RestaurantHoursPage> {
                         colors: [Color(0xFF2F6BFF), ExpressColors.blue]),
                     borderRadius: BorderRadius.circular(8),
                   ),
-                  child: x(_h(r.to)) - x(_h(r.from)) < 64
+                  // En el teléfono solo lleva texto el tramo que ocupa casi medio día.
+                  child: (narrow
+                          ? x(_h(r.to)) - x(_h(r.from)) <= w * .45
+                          : x(_h(r.to)) - x(_h(r.from)) < 64)
                       ? null
                       : FittedBox(
                           fit: BoxFit.scaleDown,
@@ -820,7 +823,7 @@ class _RestaurantHoursPageState extends State<RestaurantHoursPage> {
               onTap: _canEdit
                   ? () => setState(() => _editing = open ? null : day)
                   : null,
-              child: _timeline(list),
+              child: _timeline(list, narrow),
             ),
           ),
           SizedBox(
@@ -840,7 +843,7 @@ class _RestaurantHoursPageState extends State<RestaurantHoursPage> {
         if (narrow && list.isNotEmpty)
           Padding(
             padding: EdgeInsets.only(left: labelW, top: 5),
-            child: Text(list.map((r) => '${r.from} – ${r.to}').join('  ·  '),
+            child: Text(list.map((r) => '${r.from} – ${r.to}').join(' · '),
                 style: const TextStyle(
                     fontSize: 13, color: ExpressColors.textMuted)),
           ),
@@ -907,7 +910,7 @@ class _RestaurantHoursPageState extends State<RestaurantHoursPage> {
         Text(
             todayRanges.isEmpty
                 ? 'No atiendes hoy según tu horario.'
-                : todayRanges.map((r) => '${r.from} – ${r.to}').join('  ·  '),
+                : todayRanges.map((r) => '${r.from} – ${r.to}').join(' · '),
             style: const TextStyle(color: ExpressColors.text)),
       ]),
     );
@@ -1009,7 +1012,7 @@ class _RestaurantCategoriesPageState extends State<RestaurantCategoriesPage> {
                 controller: controller,
                 autofocus: true,
                 maxLength: 60,
-                decoration: const InputDecoration(labelText: 'Nombre')),
+                decoration: const InputDecoration(labelText: 'Nombre', counterText: '')),
             const SizedBox(height: 10),
             // La foto se ve en la cuadrícula de categorías de la tienda estilo
             // supermercado; sin foto se muestra la inicial.
@@ -1766,7 +1769,10 @@ class _RestaurantReviewsPageState extends State<RestaurantReviewsPage> {
     return RPage(maxWidth: 1100, children: [
       RSectionTitle('Reseñas',
           sub: 'Lo que tus clientes dicen de tu ${merchantNoun(widget.categoryKey)}. El promedio se calcula solo con reseñas reales.'),
-      if (_wide(context))
+      // Sin ninguna reseña, solo el aviso (maqueta).
+      if (count == 0 && reviews.isEmpty)
+        list
+      else if (_wide(context))
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(width: 320, child: _summary(summary, reviews, count)),
           const SizedBox(width: 16),

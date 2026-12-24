@@ -74,6 +74,7 @@ class _MarketplaceMerchantCataloguePageState
    var active=item?['active']!=false;
    final ok=await showDialog<bool>(context:context,builder:(context)=>
      StatefulBuilder(builder:(context,setLocal)=>AlertDialog(
+       constraints:const BoxConstraints(minWidth:550,maxWidth:550),
        title:Text(item==null?'Nuevo producto':'Editar producto'),
        content:ConstrainedBox(constraints:const BoxConstraints(maxWidth:550),
          child:SingleChildScrollView(child:Column(
@@ -81,7 +82,7 @@ class _MarketplaceMerchantCataloguePageState
              TextField(controller:name,
                decoration:const InputDecoration(labelText:'Nombre del producto')),
              const SizedBox(height:10),
-             TextField(controller:description,maxLines:2,
+             TextField(controller:description,minLines:1,maxLines:2,
                decoration:const InputDecoration(labelText:'Descripción')),
              const SizedBox(height:10),
              TextField(controller:price,keyboardType:TextInputType.number,
@@ -305,12 +306,12 @@ class _MarketplaceMerchantCataloguePageState
              child:const Icon(Icons.edit_outlined,size:17,
                color:ExpressColors.textSoft))),
          ])),
-         dim(Padding(padding:const EdgeInsets.fromLTRB(12,11,12,0),
+         dim(Padding(padding:const EdgeInsets.fromLTRB(12,11,8,0),
            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
              SizedBox(height:42,child:Text(item['name']?.toString()??'Producto',
                maxLines:2,overflow:TextOverflow.ellipsis,
                style:const TextStyle(fontWeight:FontWeight.w700,
-                 height:1.45,color:ExpressColors.text))),
+                 letterSpacing:0,height:1.45,color:ExpressColors.text))),
              const SizedBox(height:3),
              Text(sold>0?'$sold vendidos':(active?'Disponible':'No disponible'),
                style:const TextStyle(fontSize:12,color:ExpressColors.textMuted)),

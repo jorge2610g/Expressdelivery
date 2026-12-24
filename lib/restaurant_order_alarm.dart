@@ -307,6 +307,7 @@ Future<void> showRestaurantSoundDialog(
         }
 
         return AlertDialog(
+          constraints: const BoxConstraints(minWidth: 280, maxWidth: 520),
           titlePadding: const EdgeInsets.fromLTRB(22, 14, 14, 6),
           contentPadding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
           title: Row(children: [

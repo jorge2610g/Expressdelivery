@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'core/runtime_channel.dart';
+import 'design/express_tokens.dart';
 import 'friendly_app_error.dart';
 import 'local_store_link.dart';
 import 'restaurant_web_tools.dart';
@@ -125,8 +126,10 @@ class StoreShareDialog extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const Text(
-                'Quien abra este enlace ve solo tu local. Tus clientes entran con '
-                'su cuenta de Express, piden aquí mismo y el pedido llega a este panel.',
+                'Quien abra este enlace ve solo tu local: tu menú, tu información y '
+                'tu carrito. Tus clientes entran con su cuenta de Express y los '
+                'pedidos llegan a este panel.',
+                style: TextStyle(color: ExpressColors.textMuted),
               ),
               if (!open) ...[
                 const SizedBox(height: 10),
@@ -139,7 +142,7 @@ class StoreShareDialog extends StatelessWidget {
               const SizedBox(height: 12),
               DecoratedBox(
                 decoration: BoxDecoration(
-                  color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                  color: ExpressColors.raised,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Padding(
@@ -153,7 +156,7 @@ class StoreShareDialog extends StatelessWidget {
               const SizedBox(height: 14),
               Center(
                 child: SizedBox.square(
-                  dimension: 180,
+                  dimension: 150,
                   child: QrImageView(
                     data: url,
                     backgroundColor: Colors.white,
@@ -161,6 +164,10 @@ class StoreShareDialog extends StatelessWidget {
                   ),
                 ),
               ),
+              const SizedBox(height: 4),
+              const Text('QR para tu mesa, bolsa o vitrina',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
               const SizedBox(height: 14),
               FilledButton.icon(
                 onPressed: () => _launch(context,
@@ -169,20 +176,20 @@ class StoreShareDialog extends StatelessWidget {
                 label: const Text('Enviar por WhatsApp'),
               ),
               const SizedBox(height: 8),
-              OutlinedButton.icon(
-                onPressed: () => _copy(context, url, 'Enlace copiado.'),
-                icon: const Icon(Icons.copy_rounded),
-                label: const Text('Copiar enlace'),
-              ),
-              if (restaurantCanDownload) ...[
-                const SizedBox(height: 8),
+              Wrap(spacing: 8, runSpacing: 8, children: [
                 OutlinedButton.icon(
-                  onPressed: () async => restaurantDownloadBytes(
-                      'menu-$slug.png', await storeQrPng(url), 'image/png'),
-                  icon: const Icon(Icons.download_rounded),
-                  label: const Text('Descargar QR'),
+                  onPressed: () => _copy(context, url, 'Enlace copiado.'),
+                  icon: const Icon(Icons.copy_rounded),
+                  label: const Text('Copiar enlace'),
                 ),
-              ],
+                if (restaurantCanDownload)
+                  OutlinedButton.icon(
+                    onPressed: () async => restaurantDownloadBytes(
+                        'menu-$slug.png', await storeQrPng(url), 'image/png'),
+                    icon: const Icon(Icons.download_rounded),
+                    label: const Text('Descargar QR'),
+                  ),
+              ]),
             ],
           ),
         ),
@@ -191,7 +198,7 @@ class StoreShareDialog extends StatelessWidget {
         TextButton(
             onPressed: () => Navigator.of(context).pop(),
             child: const Text('Cerrar')),
-        TextButton(
+        FilledButton(
             onPressed: () => _launch(context, Uri.parse(url)),
             child: const Text('Ver mi menú')),
       ],

@@ -372,8 +372,11 @@ class _RestaurantProductEditorPageState
           TextField(
               controller: _desc,
               maxLines: 2,
+              style: const TextStyle(fontSize: 15, height: 1.4),
               onChanged: (_) => setState(() {}),
-              decoration: const InputDecoration(labelText: 'Descripción')),
+              decoration: const InputDecoration(
+                  labelText: 'Descripción',
+                  contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 13))),
           const SizedBox(height: 12),
           RestaurantImageUploadField(
               controller: _image, label: 'Foto del producto', enabled: true),
@@ -558,7 +561,7 @@ class _RestaurantProductEditorPageState
                 decoration: off ? TextDecoration.lineThrough : null)),
         if (!off && delta > 0)
           TextSpan(
-              text: '  +${expressMoney(delta, _currency)}',
+              text: ' +${expressMoney(delta, _currency)}',
               style: const TextStyle(
                   color: RUi.green, fontWeight: FontWeight.w800)),
       ])),
@@ -862,6 +865,7 @@ class _RestaurantOptionGroupDialogState
     final help = StringBuffer(
         'El cliente podrá elegir hasta $max ${max == 1 ? 'opción' : 'opciones'}.');
     return Dialog(
+      constraints: const BoxConstraints(minWidth: 280, maxWidth: 640),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 640),
         child: SingleChildScrollView(
@@ -889,6 +893,13 @@ class _RestaurantOptionGroupDialogState
               const SizedBox(height: 14),
               Wrap(spacing: 12, runSpacing: 10, crossAxisAlignment: WrapCrossAlignment.end, children: [
                 SegmentedButton<bool>(
+                  showSelectedIcon: false,
+                  style: ButtonStyle(
+                    backgroundColor: WidgetStateProperty.resolveWith(
+                        (s) => s.contains(WidgetState.selected) ? RUi.navy : ExpressColors.surface),
+                    foregroundColor: WidgetStateProperty.resolveWith(
+                        (s) => s.contains(WidgetState.selected) ? Colors.white : ExpressColors.text),
+                  ),
                   segments: const [
                     ButtonSegment(value: true, label: Text('Obligatorio')),
                     ButtonSegment(value: false, label: Text('Opcional')),
@@ -908,9 +919,9 @@ class _RestaurantOptionGroupDialogState
               const SizedBox(height: 16),
               const Text('OPCIONES',
                   style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w800,
-                      color: ExpressColors.textMuted)),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w900,
+                      color: ExpressColors.text)),
               const SizedBox(height: 8),
               for (final r in _rows) _optionRow(r),
               const SizedBox(height: 6),
@@ -924,19 +935,7 @@ class _RestaurantOptionGroupDialogState
                   child: Text(_error!, style: const TextStyle(color: RUi.red)),
                 ),
               const SizedBox(height: 16),
-              Row(children: [
-                if (widget.canDelete)
-                  TextButton(
-                      onPressed: () => Navigator.pop(context, {'delete': true}),
-                      child: const Text('Eliminar grupo',
-                          style: TextStyle(color: RUi.red))),
-                const Spacer(),
-                OutlinedButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Cancelar')),
-                const SizedBox(width: 10),
-                FilledButton(onPressed: _submit, child: const Text('Guardar grupo')),
-              ]),
+              _groupActions(),
             ],
           ),
         ),
@@ -944,8 +943,30 @@ class _RestaurantOptionGroupDialogState
     );
   }
 
+  /// En el teléfono «Guardar grupo» baja a la línea siguiente.
+  Widget _groupActions() => LayoutBuilder(builder: (context, c) {
+        final first = [
+          if (widget.canDelete)
+            TextButton(
+                onPressed: () => Navigator.pop(context, {'delete': true}),
+                child: const Text('Eliminar grupo', style: TextStyle(color: RUi.red))),
+          const Spacer(),
+          OutlinedButton(
+              onPressed: () => Navigator.pop(context), child: const Text('Cancelar')),
+        ];
+        final save = FilledButton(onPressed: _submit, child: const Text('Guardar grupo'));
+        if (c.maxWidth >= 440) {
+          return Row(children: [...first, const SizedBox(width: 8), save]);
+        }
+        return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: first),
+          const SizedBox(height: 8),
+          save,
+        ]);
+      });
+
   Widget _num(TextEditingController c, String label) => SizedBox(
-        width: 120,
+        width: 92,
         child: TextField(
           controller: c,
           keyboardType: TextInputType.number,
@@ -958,7 +979,6 @@ class _RestaurantOptionGroupDialogState
         padding: const EdgeInsets.only(bottom: 8),
         child: Row(children: [
           Expanded(
-            flex: 3,
             child: TextField(
               controller: r.name,
               enabled: r.active,
@@ -967,15 +987,16 @@ class _RestaurantOptionGroupDialogState
             ),
           ),
           const SizedBox(width: 8),
-          Expanded(
-            flex: 2,
+          SizedBox(
+            width: RUi.wide(context) ? 120 : 84,
             child: TextField(
               controller: r.price,
               enabled: r.active,
               keyboardType: TextInputType.number,
-              decoration: const InputDecoration(prefixText: '+ '),
+              decoration: const InputDecoration(hintText: '+ 0'),
             ),
           ),
+          const SizedBox(width: 8),
           Tooltip(
             message: r.active ? 'Disponible' : 'Agotado',
             child: RSwitch(

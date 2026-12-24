@@ -47,6 +47,10 @@ void main() {
     },
     'stats': {'orders': 42, 'sales_products': 1860},
   };
+  final homeState = <String, dynamic>{
+    ...state,
+    'merchant': {...state['merchant'] as Map<String, dynamic>, 'auto_assign': false},
+  };
   final now = DateTime.now().toUtc();
   String ago(int m) => now.subtract(Duration(minutes: m)).toIso8601String();
   final orders = <Map<String, dynamic>>[
@@ -61,8 +65,10 @@ void main() {
     ('inicio_escritorio', const Size(1280, 980), RestaurantSection.home),
     ('perfil_escritorio', const Size(1280, 800), RestaurantSection.profile),
     ('inicio_movil', const Size(390, 1700), RestaurantSection.home),
+    // Ventana baja: las acciones de la barra lateral siguen abajo.
+    ('inicio_bajo', const Size(1280, 560), RestaurantSection.home),
   ]) {
-    testWidgets('portal restaurantes · $name', (tester) async {
+    shotWidgets('portal restaurantes · $name', (tester) async {
       tester.view.physicalSize = size * 2;
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.resetPhysicalSize);
@@ -74,7 +80,11 @@ void main() {
           service: ExpressService(),
           access: access,
           onLogout: () async {},
-          debugState: state,
+          // Inicio con la asignación manual y «Pedir repartidor», como la maqueta.
+          debugState: section == RestaurantSection.home ? homeState : state,
+          debugProfile: section == RestaurantSection.home
+              ? const {'courier_mode': 'both'}
+              : null,
           debugOrders: orders,
           debugSection: section,
         ),
@@ -86,7 +96,7 @@ void main() {
       await tester.pump(const Duration(seconds: 30));
     });
   }
-  testWidgets('portal restaurantes · solicitar repartidor', (tester) async {
+  shotWidgets('portal restaurantes · solicitar repartidor', (tester) async {
     tester.view.physicalSize = const Size(1280, 1500) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
@@ -114,7 +124,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
   });
-  testWidgets('portal restaurantes · solicitar repartidor · mapa grande', (tester) async {
+  shotWidgets('portal restaurantes · solicitar repartidor · mapa grande', (tester) async {
     tester.view.physicalSize = const Size(1280, 800) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
@@ -151,7 +161,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
   });
-  testWidgets('portal restaurantes · solo repartidor · menú lateral', (tester) async {
+  shotWidgets('portal restaurantes · solo repartidor · menú lateral', (tester) async {
     tester.view.physicalSize = const Size(1280, 800) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
@@ -175,7 +185,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
   });
-  testWidgets('portal restaurantes · solo repartidor · perfil', (tester) async {
+  shotWidgets('portal restaurantes · solo repartidor · perfil', (tester) async {
     tester.view.physicalSize = const Size(1280, 1100) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
@@ -205,7 +215,7 @@ void main() {
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('goldens/restaurante_solo_repartidor_perfil.png'));
   });
-  testWidgets('portal restaurantes · mis solicitudes', (tester) async {
+  shotWidgets('portal restaurantes · mis solicitudes', (tester) async {
     tester.view.physicalSize = const Size(1280, 900) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
@@ -231,7 +241,7 @@ void main() {
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('goldens/restaurante_mis_solicitudes.png'));
   });
-  testWidgets('portal restaurantes · solicitar repartidor · móvil', (tester) async {
+  shotWidgets('portal restaurantes · solicitar repartidor · móvil', (tester) async {
     tester.view.physicalSize = const Size(390, 2400) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
@@ -259,7 +269,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
   });
-  testWidgets('portal restaurantes · mis solicitudes · móvil', (tester) async {
+  shotWidgets('portal restaurantes · mis solicitudes · móvil', (tester) async {
     tester.view.physicalSize = const Size(390, 844) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
@@ -284,7 +294,7 @@ void main() {
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('goldens/restaurante_mis_solicitudes_movil.png'));
   });
-  testWidgets('portal restaurantes · solo repartidor · perfil · móvil', (tester) async {
+  shotWidgets('portal restaurantes · solo repartidor · perfil · móvil', (tester) async {
     tester.view.physicalSize = const Size(390, 1300) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
