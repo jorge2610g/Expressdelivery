@@ -10,16 +10,15 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 |---|---|---|
 | Web de pasajeros y conductores `https://expressviajes.online/` | 1.6.19+208, con todo lo de `main` | Sola, al unir en `main` |
 | Portal de comercios `https://expressviajes.online/restaurantes/` y menú propio `/local/<nombre>` | El mismo despliegue de la web | Sola, al unir en `main` |
-| Panel `https://admin.expressviajes.online/` | 1.1.4+52 | Al unir en Adminexpress con `[deploy-admin-central]` |
+| Panel `https://admin.expressviajes.online/` | 1.1.6+54 | Al unir en Adminexpress con `[deploy-admin-central]` |
 | Android Express `com.express.usuario1` | 1.6.19 (208), en Google Play Producción al 100 % desde el 2026-12-22, marcada crítica y avisada | Solo si el propietario escribe «genera APK» |
-| Android del panel `com.expressdelivery.admin` | 1.1.4 (52) | Se ofrece dentro de la app. No está en Google Play |
-| Android de restaurantes `com.expressdelivery.restaurante` | 2.0.3 (2003) | Se instala a mano hasta que Google acepte la clave nueva |
+| Android del panel `com.expressdelivery.admin` | 1.1.6 (54) | Se ofrece dentro de la app. No está en Google Play |
+| Android de restaurantes `com.expressdelivery.restaurante` | 2.0.4 (2004) | Se instala a mano hasta que Google acepte la clave nueva |
 
 ## En espera del próximo APK
 
 - **Express 209, sin generar.** En la web y en `main` ya están: #1118 a #1121, #1124 a #1129, #1131, #1132, #1137 y #1138, el ícono navideño, #1161 (la app se cerraba al elegir el destino en Android 14 o superior; arreglo probable, falta confirmarlo en un teléfono) y #1162 (esqueleto del Inicio del conductor). Solo se genera con «genera APK».
-- **Panel:** en la web y no en la 1.1.4: «hoy» con la hora de cada ciudad y el rediseño completo, igual a su maqueta (los 18 módulos, Adminexpress #385 y #386; qué quedó distinto y por qué: `Adminexpress/docs/CONTINUAR_MAQUETA_PANEL.md`). Falta que el propietario lo revise en la web y confirme el APK de Express Admin.
-- **Restaurantes:** el panel igual a la maqueta (#1173), ya en la web; falta en la app después de la 2.0.3. Su código ya está en `main` de Express_Restaurante (#19), a la espera de «genera APK».
+- **Panel y Restaurantes:** nada pendiente. El rediseño igual a la maqueta va en Express Admin 1.1.6 (54) y en Express Restaurante 2.0.4 (2004), generados el 2026-12-24. Qué quedó distinto en el panel y por qué: `Adminexpress/docs/CONTINUAR_MAQUETA_PANEL.md`.
 
 ## Servicios por ciudad
 
@@ -66,7 +65,7 @@ Las cuatro están completas en el repositorio: pasajero, conductor y restaurante
    - Reembolso automático de Mercado Pago cuando cancela el local: en pausa. Hoy está solo en la maqueta.
    - Textos del restaurante copiados tal cual del código (al final de `docs/maquetas/flujo-restaurante/LEEME.md`).
    - Si el servidor bloquea las acciones de conductor de cuentas de Producción desde la web, la prioridad de conductores en Prueba, y qué pasa con las ofertas pendientes al desconectarse.
-2. **Panel nuevo:** probarlo con sesiones reales (super administrador y operador de ciudad) y, cuando el propietario lo confirme, generar el APK de Express Admin.
+2. **Panel nuevo:** probarlo con sesiones reales (super administrador y operador de ciudad), en la web y en Express Admin 1.1.6.
 3. **Restaurantes en Google Play:** falta que Google acepte la clave de subida nueva y dar acceso a la cuenta que publica. También permitir `online.expressviajes.express_restaurante://login-callback/` en Supabase Auth para entrar con Google desde la app.
 4. **Falta en el servidor:** verificación automática de la foto y los documentos renovados del conductor. Hoy van a revisión.
 5. **Falta probar en teléfono:** avisos de Express Admin y de Restaurantes con la app cerrada, impresión con una impresora real, PIN del cliente en un pedido real, y la app 208 en Android 14 o superior.
