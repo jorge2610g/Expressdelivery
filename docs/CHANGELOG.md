@@ -1,6 +1,6 @@
 # Registro de cambios de Express
 
-- (PR #PENDIENTE) **Adicionales por zona y hora en el modo conductor** (maqueta, pantalla 12). Selector «Calor / Adicionales» en el Inicio, barra de horas y ayuda; aviso en la solicitud a precio fijo, el viaje y el cobro; «Adicional de zona» en la Billetera. Solo se ve con el interruptor `driver_zone_extras_enabled` encendido y horarios hoy. Sin probar en teléfono.
+- (PR #1182) **Adicionales por zona y hora en el modo conductor** (maqueta, pantalla 12). Selector «Calor / Adicionales» en el Inicio, barra de horas y ayuda; aviso en la solicitud a precio fijo, el viaje y el cobro; «Adicional de zona» en la Billetera. Solo se ve con el interruptor `driver_zone_extras_enabled` encendido y horarios hoy. Sin probar en teléfono.
 - (PR #1180) **Las motos ya no parecen moverse con el mapa en «Fija tu destino».** En Android el mapa va un instante detrás del dedo; las motos y el punto azul se esconden al arrastrar y vuelven a su calle al soltar. Llega con el próximo build de Android. Sin probar en teléfono.
 - (PR #1180) **Maqueta del conductor, pantalla 12: adicionales por zona y hora.** Propuesta sin aprobar; no existe en la app. Solo documentación.
 - (PR #1179) **Inicio con los 4 servicios.** Con Viajes, Envíos, Restaurante y Súper activos, el inicio sigue debajo del mapa con banners, categorías, locales, descuentos y ofertas, y el buscador queda fijo arriba. Se edita en «Portada y categorías › General» del panel. Con menos servicios, el inicio no cambia. Migración `20261226060000` (aplicada).
