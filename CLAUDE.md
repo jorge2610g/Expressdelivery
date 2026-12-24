@@ -38,6 +38,9 @@ Punto de partida: `docs/START_HERE.md`. Estado publicado, trabajo en curso y pen
 
 El listado de pendientes, QA en teléfono, builds y migraciones vive en `docs/ESTADO_ACTUAL.md`; cada PR unido suma una línea a `docs/CHANGELOG.md` (política en `docs/DOCUMENTATION_POLICY.md`). Mantenerlos sincronizados con lo verificado y separar lo comprobado en CI de lo comprobado en teléfonos. El detalle histórico (hashes y `build_jobs` antiguos) está en `docs/historico/CURRENT_STATE_HANDOFF_20261027.md`.
 
-## Flujo de agentes (2026-12-12)
+## Flujo de agentes: modelos fijos (propietario, 2026-12-24)
 
-Opus piensa y coordina; `programador` (Sonnet 5.6, `.claude/agents/programador.md`) escribe el código; `explorador` (Haiku, `.claude/agents/explorador.md`) lee el código antes de cambiar y revisa el diff después. El coordinador abre el PR, espera CI y publica según las reglas de arriba.
+- **Opus 5.6** piensa, coordina y revisa. **`programador` = Sonnet 5.6** escribe el código. **`explorador` = Haiku** lee, busca y revisa el diff.
+- Todo agente se lanza con uno de esos dos tipos, que ya tienen el modelo fijado en `.claude/agents/`. Prohibido usar Opus en un agente o lanzar los tipos incluidos (`Explore`, `general-purpose`, `Plan`, copias de la sesión) para leer o revisar: heredan Opus y gastan muchos más tokens. Si alguna vez no hay otra opción, se indica `model: haiku` (leer) o `model: sonnet` (programar).
+- No se lanzan varios exploradores para lo que puede hacer uno o una búsqueda directa.
+- El coordinador abre el PR, espera CI y publica según las reglas de arriba.
