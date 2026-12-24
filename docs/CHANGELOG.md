@@ -1,4 +1,6 @@
 # Registro de cambios de Express
+
+- **2026-12-24 (#1168):** los retos de conductores y las cifras del panel cambian de día a la medianoche de su ciudad (antes a las 00:00 UTC, 20:00 en Trinidad). Migración `dia_con_hora_de_la_ciudad`, aplicada. El campeonato de diciembre y el cupón MIPRIMERVIAJE de Trinidad terminan a la medianoche de Bolivia.
 - (PR #1167) **Documentación y maquetas al día.** Estado actual reescrito (el anterior pasa a `docs/historico/`), guía de inicio, guía del Market y enlaces de las cuatro maquetas corregidos. APK del panel 1.1.4 y de restaurantes 2.0.3.
 - (PR #1166) **Acceso temporal del administrador al panel de un local.** Abre el entorno elegido en el panel (Producción o Prueba) con una cuenta temporal de Express, y la franja dice en cuál está. Al terminar los 30 minutos siempre cierra la sesión: antes, si la página estaba cerrada o dormida, quedaba abierta sin cargar datos. Función `admin-restaurant-access` desplegada (código en Adminexpress). Solo web, no necesita APK.
 - (PR #1165) **El operador de ciudad puede usar lo que tiene marcado.** El servidor le cortaba subir fotos y documentos, guardar la ficha, cambiar tamaños de paquete, ver los datos leídos, resolver documentos y resolver SOS. Ahora puede, solo en su ciudad y con su permiso. Migraciones `20261225163000` y `20261225164000`, aplicadas. No necesita APK.
