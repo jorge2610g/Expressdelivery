@@ -15,6 +15,17 @@ Las maquetas de Express son cuatro: pasajero, conductor, restaurante y administr
 
 Si algo no coincide, mandan `flujo-pasajero/`, `flujo-conductor/`, `flujo-restaurante/` y, para el panel, `flujo-panel/` de Adminexpress.
 
+## Artefactos (privados, del propietario)
+
+| Maqueta | Enlace |
+|---|---|
+| Pasajero | https://claude.ai/artifact/PATx5rGfZU7jFY8GEcZ2Wa |
+| Conductor | https://claude.ai/artifact/TV7zWYKz48vUEp2UJtUSA8 |
+| Restaurante | https://claude.ai/artifact/2aEM3r7DbyAVcMZM4skCLd |
+| Administrador | https://claude.ai/artifact/XrTeaaN21vdmWVZLYQYVcg |
+
+**Regla (2026-12-24):** cada cambio de pantalla o de flujo va a la vez en la maqueta y en el código. Orden: editar `generador/`, volver a generar, actualizar el mismo artefacto (no crear otro) y cambiar el código en el mismo pedido.
+
 ## Para otra IA u otra sesión
 
 **Con Claude (se ve y se toca igual que la original):**
