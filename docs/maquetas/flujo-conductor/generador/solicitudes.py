@@ -50,7 +50,7 @@ STEPS = [('list', '2. Solicitudes activas (solo ofertados)'), ('empty', '2b. No 
 
 JS = r"""
     // ---- Solicitudes ---- metros en el mapa; go: del conductor a la recogida, trip: de A a B
-    const M = (n) => '$ ' + String(n).replace(/\B(?=(\d{3})+$)/g, '.');
+    const M = (n) => (st.bs ? 'Bs ' : '$ ') + String(n).replace(/\B(?=(\d{3})+$)/g, '.');
     const R = { a: { go: [[0, 0], [0, -45], [-310, -45], [-310, -165]], trip: [[-310, -165], [290, -165], [290, -525]], from: '18 de Septiembre con Sotomayor', to: 'Vivar con Serrano', pick: '350 m', km: '1,0 km', min: '3 min' },
       b: { go: [[0, 0], [0, -45], [50, -45], [50, 315]], trip: [[50, 315], [-430, 315], [-430, 75]], from: 'Obispo Labbé con O’Higgins', to: 'Juan Martínez con Zegers', pick: '320 m', km: '0,7 km', min: '2 min' },
       c: { go: [[0, 0], [0, -45], [170, -45], [170, 195]], trip: [[170, 195], [530, 195], [530, -285]], from: 'Ramírez con Orella', to: 'Amunátegui con Bolívar', pick: '260 m', km: '0,8 km', min: '3 min' },
@@ -63,6 +63,7 @@ JS = r"""
       wallet: { ...F, pay: 'Billetera', note: ['account_balance_wallet', 'No cobres: pagó con su billetera Express. $ 1.500 van a tu billetera.', 1] },
       sched: { ...P, r: 'c', name: 'Luis M.', ini: 'LM', sub: '★ 4.7 (12)', kind: 'Económico', fare: 2800, at: '18:30', note: ['event', 'Viaje programado: sale a las 18:30.', 0] },
       wet: { ...P, extra: 200, note: ['water_drop', 'Adicional por lluvia + $ 200', 0] },
+      adi: { ...F, fare: 5, plus: 2, note: ['add_circle', 'Adicional de la zona: + Bs 2 a tu billetera. Ganas Bs 7 en total.', 1] },
       queued: { ...P, title: 'Viaje en espera', r: 'c', name: 'Rosa T.', ok: false, sub: 'Sin calificaciones aún', note: ['hourglass_top', 'Empieza cuando dejes a tu pasajero actual. Si rechazas, sigues con tu viaje.', 2] },
       parcel: { ...P, r: 'b', title: 'Solicitud de envío', name: 'Envíos', ok: false, sub: 'Llevar un paquete', kind: 'Envíos', drop: true, fare: 1200, priceL: 'Tarifa del envío' },
       market: { ...F, r: 'd', title: 'Solicitud de restaurante', name: 'La Caleta', ok: false, sub: 'Recoger un pedido', kind: 'Restaurante', fare: 1800, priceL: 'Tarifa del pedido', shop: true } };
@@ -70,7 +71,7 @@ JS = r"""
     J.parcelfix = { ...J.parcel, free: false, fixed: true };
     J.offer2 = { ...P, r: 'c', name: 'Rosa T.', ok: false, sub: 'Sin calificaciones aún', kind: 'Confort', fare: 3200 };
     J.sched.r = 'd';
-    const job = J[st.job], r = job && R[job.r], tot = job ? job.fare + (job.extra || 0) : 0, up = [250, 500, 750], ask = st.ask == null ? tot : tot + up[st.ask];
+    const job = J[st.job], r = job && R[job.r], tot = job ? job.fare + (job.extra || 0) : 0, up = st.bs ? [1, 2, 3] : [250, 500, 750], ask = st.ask == null ? tot : tot + up[st.ask];
     const green = '#16A34A', full = st.wait ? 30 : job ? job.secs : 30, sec = st.sec == null ? full : st.sec, red = sec <= 5 || (job && job.fixed && !st.wait);
     // desde la lista no hay aviso de segundos: se ve lo que le queda a la solicitud. Un programado a más de una hora dice «Abierta»
     const open = job && job.at, slow = !st.wait && st.manual && !open, mm = 180 + sec;
@@ -78,7 +79,7 @@ JS = r"""
     const tag = (t, hot) => ({ t, st: 'min-height:26px;padding:1px 11px;border-radius:14px;display:flex;align-items:center;font-size:' + px(12.5) + ';font-weight:800;' + (hot ? 'background:#0B3E91;color:#FFFFFF' : 'background:#E6EEFC;color:#0B3E91') });
     const D = (p) => 'M' + p.map(([x, y]) => (x * .36).toFixed(1) + ' ' + (y * .36).toFixed(1)).join('L'), at = ([x, y]) => 'position:absolute;width:0;height:0;left:' + x * .36 + 'px;top:' + y * .36 + 'px';
     // el servicio aceptado sigue en servicio.py con el mismo pasajero, ruta y precio
-    const enter = (fare) => set({ ...base, on: true, sv: job.shop ? (job.kind === 'Restaurante' ? 'food' : 'market') : job.drop ? 'parcel' : 'ride', n: 1, jb: st.job, fare, vr: { gratis: 'free', wallet: 'wallet', coupon: 'coupon' }[st.job] || null, toast: job.shop ? null : ['¡Viaje confirmado!', ''] });
+    const enter = (fare) => set({ ...base, bs: st.bs, adi: st.adi, on: true, sv: job.shop ? (job.kind === 'Restaurante' ? 'food' : 'market') : job.drop ? 'parcel' : 'ride', n: 1, jb: st.job, fare, vr: { gratis: 'free', wallet: 'wallet', coupon: 'coupon' }[st.job] || null, toast: job.shop ? null : ['¡Viaje confirmado!', ''] });
     Object.assign(v, { letra: '--f:' + f, cardMax: '644px', nameW: st.big ? '120px' : '0', priceBox: st.big ? 'width:100%;display:flex;align-items:baseline;justify-content:space-between' : 'flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:1px', fade: st.more ? '-webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent)' : '', w9: '9', w5: '5', w4: '4', wd: '1 8', isJob: !!job && !st.wait, isWait: !!job && st.wait, isList: st.list, onRoute: !!job, dGo: '', dTrip: '', rA: '', rB: '', tA: 'A', tB: 'B', unturn: 'transform:rotate(' + (st.north ? 0 : 8) + 'deg)',
       j: { tags: [], notes: [] }, steps: [], left: slow ? Math.floor(mm / 60) + ':' + String(mm % 60).padStart(2, '0') : open && !st.wait ? 'Abierta' : String(sec), ringTx: 'color:#111827;font-size:' + (st.wait ? 24 : slow ? 15 : open ? 12 : 20) + 'px',
       ring: 'flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;width:' + (st.wait ? 72 : 56) + 'px;height:' + (st.wait ? 72 : 56) + 'px;background:conic-gradient(' + (slow || (open && !st.wait) ? '#0B57D0 100%' : (red ? '#D92D20 ' : '#0B57D0 ') + (sec / full * 100).toFixed(1) + '%') + ',#E5E7EB 0)',
@@ -106,5 +107,5 @@ JS = r"""
     for (const [k, b] of [['n', false], ['g', true]]) { v['big_' + k] = () => set({ big: b }); v['bigSt_' + k] = 'min-height:36px;border:none;border-radius:10px;padding:0 12px;font-size:13px;font-weight:700;cursor:pointer;background:' + (!!st.big === b ? '#0B57D0' : 'transparent') + ';color:' + (!!st.big === b ? '#FFFFFF' : '#111827'); }
     v.count = String(v.reqs.length); v.isHome = !job;
     Object.assign(jumps, { list: { on: true, req: 4, list: true }, empty: { on: true, list: true }, counter: { on: true, req: 4, job: 'counter', ask: 1 }, wait: { on: true, req: 4, job: 'offer', wait: true, ask: 1 } });
-    for (const k of Object.keys(J)) if (k !== 'offer2' && !jumps[k]) jumps[k] = { on: true, req: 4, job: k };
+    for (const k of Object.keys(J)) if (k !== 'offer2' && k !== 'adi' && !jumps[k]) jumps[k] = { on: true, req: 4, job: k };
 """

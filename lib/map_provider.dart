@@ -894,6 +894,27 @@ class ExpressMapProvider {
     if (vectorMapFailed.value) vectorMapFailed.value = false;
   }
 
+  /// Cambia cuando puede cambiar qué mapa base se ve en Android.
+  static final Listenable basemapChanges = Listenable.merge([
+    vectorMapEnabled,
+    useMapboxTiles,
+    vectorMapFailed,
+  ]);
+
+  /// En Android: se dibuja el vectorial. Si la cuota o el cortacircuitos de
+  /// Mapbox quitan Mapbox, se vuelve a las teselas de siempre.
+  static bool get androidVectorActive =>
+      vectorMapEnabled.value &&
+      !vectorMapFailed.value &&
+      useMapboxTiles.value &&
+      publicTokenForVectorMap.isNotEmpty;
+
+  /// El mapa base visible es el del SDK nativo de Mapbox.
+  static bool get nativeBasemapVisible =>
+      expressNativeVectorSupported &&
+      expressMapboxNativeSupported &&
+      androidVectorActive;
+
   /// Color de fondo del estilo vigente (claro, oscuro raster u oscuro vectorial).
   static Color mapBackground(bool dark) {
     if (!dark) return const Color(0xFFF2EFE9);
@@ -1614,20 +1635,11 @@ class ExpressBaseTileLayer extends StatelessWidget {
       final dark = tileBuilder != null ||
           Theme.of(context).brightness == Brightness.dark;
       return ListenableBuilder(
-        listenable: Listenable.merge([
-          ExpressMapProvider.vectorMapEnabled,
-          ExpressMapProvider.useMapboxTiles,
-          ExpressMapProvider.vectorMapFailed,
-        ]),
+        listenable: ExpressMapProvider.basemapChanges,
         builder: (context, _) {
           final raster = _RasterTileLayer(tileBuilder: tileBuilder);
-          // Si la cuota o el cortacircuitos de Mapbox quitan Mapbox, se
-          // vuelve a las teselas de siempre (que caen a OpenStreetMap).
-          final vector = ExpressMapProvider.vectorMapEnabled.value &&
-              !ExpressMapProvider.vectorMapFailed.value &&
-              ExpressMapProvider.useMapboxTiles.value &&
-              ExpressMapProvider.publicTokenForVectorMap.isNotEmpty;
-          if (!vector) return raster;
+          // Sin vectorial: teselas de siempre (que caen a OpenStreetMap).
+          if (!ExpressMapProvider.androidVectorActive) return raster;
           // Android: SDK oficial de Mapbox, igual que la web. Otros destinos
           // nativos siguen con el paquete de teselas vectoriales.
           if (expressMapboxNativeSupported) {
