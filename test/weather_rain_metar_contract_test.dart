@@ -32,4 +32,16 @@ void main() {
       contains('revoke all on function public.weather_metar_tick_v1() from public, anon, authenticated'),
     );
   });
+
+  test('solo la lluvia moderada o fuerte marca «está lloviendo»', () {
+    final again = File(
+      'supabase/migrations/20261226060000_weather_rain_metar_on_moderate.sql',
+    ).readAsStringSync();
+    expect(again, contains("if not v_light and t ~ '(RA|GR|GS|PL|UP)' then"));
+    expect(again, contains("('-RA', false, false), ('-DZ', false, false)"));
+    expect(again, contains("('RA', true, true)"));
+    expect(again, contains("cron.schedule('weather-metar-trinidad', '*/5 * * * *'"));
+    expect(again, isNot(contains('rain_surcharge')));
+    expect(again, isNot(contains('app_settings')));
+  });
 }

@@ -33,7 +33,9 @@ import 'driver_subscription_page.dart';
 import 'driver_wallet_gateway_dialog.dart';
 import 'driver_withdrawal_card.dart';
 import 'driver_portrait.dart';
+import 'document_review_service.dart';
 import 'driver_notice_sheet.dart';
+import 'driver_photo_verification.dart';
 import 'driver_page_kit.dart';
 import 'driver_edit_profile_sheet.dart';
 import 'money_format.dart';
@@ -2569,17 +2571,27 @@ class _ExpressProfileHubPageState extends State<ExpressProfileHubPage> {
     final ext = name.endsWith('.png') ? 'png' : name.endsWith('.webp') ? 'webp' : 'jpg';
     final type = ext == 'png' ? 'image/png' : ext == 'webp' ? 'image/webp' : 'image/jpeg';
     try {
-      await widget.service.requestDriverPhotoChange(bytes, ext, type);
+      final verifying = await widget.service
+          .requestDriverPhotoChange(bytes, ext, type);
       if (!mounted) return;
+      if (verifying) {
+        kickDocumentReview();
+        await showDriverVerification(context,
+            message: driverPhotoVerifyingText,
+            renewal: DriverRenewalKind.photo);
+        if (!mounted) return;
+        setState(() => refresh++);
+        return;
+      }
       setState(() => refresh++);
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('Foto enviada a revisión. Te avisaremos cuando la revisen.'),
       ));
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('No se pudo enviar la foto. Inténtalo de nuevo.')),
-        );
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text(driverRenewalRejection(e) ??
+                'No se pudo enviar la foto. Inténtalo de nuevo.')));
       }
     }
   }

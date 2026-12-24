@@ -1373,8 +1373,7 @@ class ExpressService {
         phone = null;
       }
       if (fullName != null && fullName != (current?['full_name'] ?? '')) {
-        await requestDriverProfileChange('name', value: fullName);
-        sent = true;
+        if (!await requestDriverNameChange(fullName)) sent = true;
       }
       if (phone != null && phone != (current?['phone'] ?? '')) {
         await requestDriverProfileChange('phone', value: phone);
@@ -1405,6 +1404,29 @@ class ExpressService {
     return row?['approval_status']?.toString() == 'approved';
   }
 
+  /// Pide el cambio de nombre. Devuelve `true` si coincidió con el carnet y ya
+  /// quedó aplicado; si no, lo revisa la administración.
+  Future<bool> requestDriverNameChange(String name) async {
+    final row = await supabase.rpc('driver_request_profile_change_v1', params: {
+      'p_kind': 'name',
+      'p_value': name,
+      'p_photo_path': null,
+    });
+    try {
+      final response = await supabase.functions.invoke(
+        'document-review-run',
+        body: {'name_change': (row as Map)['id']},
+      ).timeout(const Duration(seconds: 10));
+      final data = response.data;
+      if (data is! Map || data['approved'] != true) return false;
+    } catch (_) {
+      return false;
+    }
+    _myUserMemory = null;
+    _myUserMemoryAt = null;
+    return true;
+  }
+
   Future<void> requestDriverProfileChange(
     String kind, {
     String? value,
@@ -1417,8 +1439,10 @@ class ExpressService {
     });
   }
 
-  /// Sube la foto nueva a la carpeta privada del conductor y la envía a revisión.
-  Future<void> requestDriverPhotoChange(
+  /// Sube la foto nueva a la carpeta privada del conductor. Devuelve `true` si
+  /// se está verificando sola (sigue trabajando con la actual); si no, queda
+  /// enviada a revisión.
+  Future<bool> requestDriverPhotoChange(
     Uint8List bytes,
     String ext,
     String contentType,
@@ -1430,7 +1454,13 @@ class ExpressService {
           bytes,
           fileOptions: FileOptions(contentType: contentType, cacheControl: '0'),
         );
+    final renewal = await supabase.rpc(
+      'start_my_driver_photo_renewal_v1',
+      params: {'p_profile_photo_path': path},
+    );
+    if (renewal is Map && renewal['auto_verification'] == true) return true;
     await requestDriverProfileChange('photo', photoPath: path);
+    return false;
   }
 
   Future<List<Map<String, dynamic>>> myProfileChangeRequests() async {

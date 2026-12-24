@@ -16,6 +16,7 @@ import 'design/passenger_palette.dart';
 import 'driver_document_cards.dart';
 import 'driver_documents_view.dart';
 import 'driver_notice_sheet.dart';
+import 'driver_photo_verification.dart';
 import 'driver_page_kit.dart';
 import 'driver_photo_upload.dart';
 import 'driver_registration_status_watcher.dart';
@@ -1401,7 +1402,8 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
     if (widget.editExisting && widget.focusSection == 'identity') {
       setState(() => saving = true);
       try {
-        await supabase.rpc('update_my_driver_documents_for_review', params: {
+        final sent = await supabase
+            .rpc('update_my_driver_documents_for_review', params: {
           'p_documents': [
             {
               'requirement_id': id,
@@ -1418,13 +1420,24 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         kickDocumentReview();
         await _clearDraft();
         if (!mounted) return;
+        if (driverAutoVerification(sent)) {
+          await showDriverVerification(context,
+              userId: widget.service.userId,
+              message: driverDocumentsVerifyingText,
+              renewal: driverKeepsOnline(sent)
+                  ? DriverRenewalKind.documents
+                  : null);
+          if (!mounted) return;
+        }
         Navigator.of(context).pop(true);
       } catch (e) {
         if (mounted) {
-          _snack(ExpressRuntimeChannel.userSafeError(
-            e,
-            fallback: 'No se pudo enviar el carné a revisión. Intenta nuevamente.',
-          ));
+          _snack(driverRenewalRejection(e) ??
+              ExpressRuntimeChannel.userSafeError(
+                e,
+                fallback:
+                    'No se pudo enviar el carné a revisión. Intenta nuevamente.',
+              ));
         }
       } finally {
         if (mounted) setState(() => saving = false);
@@ -2344,15 +2357,25 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
         'update_my_driver_profile_photo_for_review',
         params: {'p_profile_photo_path': profilePhotoPath},
       );
+      kickDocumentReview();
       if (!mounted) return;
-      setState(() => approval = 'pending');
+      final keeps = driverKeepsOnline(result);
+      if (!keeps) setState(() => approval = 'pending');
+      if (driverAutoVerification(result)) {
+        await showDriverVerification(context,
+            userId: widget.service.userId,
+            message: driverPhotoVerifyingText,
+            renewal: keeps ? DriverRenewalKind.photo : null);
+        if (!mounted) return;
+      }
       Navigator.pop(context, result);
     } catch (e) {
       _snack(
-        ExpressRuntimeChannel.userSafeError(
-          e,
-          fallback: 'No se pudo guardar la foto de perfil.',
-        ),
+        driverRenewalRejection(e) ??
+            ExpressRuntimeChannel.userSafeError(
+              e,
+              fallback: 'No se pudo guardar la foto de perfil.',
+            ),
       );
     } finally {
       if (mounted) setState(() => saving = false);
@@ -2472,14 +2495,23 @@ class _DriverSetupPageState extends State<DriverSetupPage> with WidgetsBindingOb
       kickDocumentReview();
       await _clearDraft();
       if (!mounted) return;
-      setState(() => approval = 'pending');
+      final keeps = driverKeepsOnline(result);
+      if (!keeps) setState(() => approval = 'pending');
+      if (driverAutoVerification(result)) {
+        await showDriverVerification(context,
+            userId: widget.service.userId,
+            message: driverDocumentsVerifyingText,
+            renewal: keeps ? DriverRenewalKind.documents : null);
+        if (!mounted) return;
+      }
       Navigator.pop(context, result);
     } catch (e) {
       _snack(
-        ExpressRuntimeChannel.userSafeError(
-          e,
-          fallback: 'No se pudieron guardar los documentos.',
-        ),
+        driverRenewalRejection(e) ??
+            ExpressRuntimeChannel.userSafeError(
+              e,
+              fallback: 'No se pudieron guardar los documentos.',
+            ),
       );
     } finally {
       if (mounted) setState(() => saving = false);

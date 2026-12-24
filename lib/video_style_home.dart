@@ -8,6 +8,8 @@ import 'whatsapp_verification_gate.dart';
 import 'express_offline_banner.dart';
 import 'express_delivery_v2_page.dart' show marketOrderTrackingPage;
 import 'extra_moto_trips.dart';
+import 'voice_call_policy.dart';
+import 'private_voice_call.dart';
 import 'friendly_app_error.dart';
 import 'offline_status.dart';
 import 'passenger_ads.dart';
@@ -1652,6 +1654,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       if (!mounted) return;
       final data = cachedData;
       if (data != null) _maybePromptOverlayOnTripStart(data);
+      if (data != null) {
+        ExpressPrivateVoiceCall.instance.noteActiveService(
+            voiceServiceKey(data.activeTrip, data.activeDelivery));
+      }
       if (data != null) _maybePromptSearchRenewal(data);
     });
 
@@ -12119,6 +12125,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
     _closeDriverRequestPopup(showNext: false);
     unawaited(_syncFloatingOffer());
     _maybePromptOverlayOnDriverTrip(next.activeTrip);
+    ExpressPrivateVoiceCall.instance.noteActiveService(
+        voiceServiceKey(next.activeTrip, next.activeDelivery));
     _observeDriverTripTransition(next);
     _syncDriverFocusNavigation();
     _startTracking(highFrequency: true);
@@ -12609,6 +12617,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
     );
     cachedData = next;
     _maybePromptOverlayOnDriverTrip(next.activeTrip);
+    ExpressPrivateVoiceCall.instance.noteActiveService(
+        voiceServiceKey(next.activeTrip, next.activeDelivery));
     if (_pendingFloatingFocusId != null && _appInForeground) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _consumePendingFloatingFocus();
