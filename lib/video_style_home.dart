@@ -8,6 +8,8 @@ import 'whatsapp_verification_gate.dart';
 import 'express_offline_banner.dart';
 import 'express_delivery_v2_page.dart' show marketOrderTrackingPage;
 import 'extra_moto_trips.dart';
+import 'voice_call_policy.dart';
+import 'private_voice_call.dart';
 import 'friendly_app_error.dart';
 import 'offline_status.dart';
 import 'passenger_ads.dart';
@@ -1652,6 +1654,10 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
       if (!mounted) return;
       final data = cachedData;
       if (data != null) _maybePromptOverlayOnTripStart(data);
+      if (data != null) {
+        ExpressPrivateVoiceCall.instance.noteActiveService(
+            voiceServiceKey(data.activeTrip, data.activeDelivery));
+      }
       if (data != null) _maybePromptSearchRenewal(data);
     });
 
@@ -6025,12 +6031,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     // Envíos: sin esto el teclado se reabre al volver, justo cuando su campo
     // desaparece y el mapa cambia de tamaño.
     FocusManager.instance.primaryFocus?.unfocus();
-    final confirmedPickup = await Navigator.push<PickedLocation>(
+    final confirmedPickup = await Navigator.push<ConfirmedPickup>(
       context,
       MaterialPageRoute(
         builder: (_) => PickupConfirmationPage(
           initial: originalPickup,
           parcel: serviceType == 'delivery',
+          fromDevice: _pickupFromGps,
           beforeConfirm: ensurePassengerVerified,
         ),
       ),
@@ -6239,6 +6246,16 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           routeDistanceKm: routeDistanceKm,
           routeDurationMinutes: routeDurationMinutes,
           scheduledFor: scheduledFor,
+          // Envíos y programados no se comprueban: no se manda nada.
+          pickupPointKind: serviceType == 'delivery' || scheduledFor != null
+              ? null
+              : from.pointKind,
+          deviceLatitude: serviceType == 'delivery' || scheduledFor != null
+              ? null
+              : from.deviceLatitude,
+          deviceLongitude: serviceType == 'delivery' || scheduledFor != null
+              ? null
+              : from.deviceLongitude,
           baseFare: fareQuote['base_amount'] as num?,
           demandMultiplier: fareQuote['demand_multiplier'] as num?,
           demandLevel: fareQuote['demand_level']?.toString(),
@@ -12108,6 +12125,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
     _closeDriverRequestPopup(showNext: false);
     unawaited(_syncFloatingOffer());
     _maybePromptOverlayOnDriverTrip(next.activeTrip);
+    ExpressPrivateVoiceCall.instance.noteActiveService(
+        voiceServiceKey(next.activeTrip, next.activeDelivery));
     _observeDriverTripTransition(next);
     _syncDriverFocusNavigation();
     _startTracking(highFrequency: true);
@@ -12598,6 +12617,8 @@ class _DriverMapHomeState extends State<DriverMapHome>
     );
     cachedData = next;
     _maybePromptOverlayOnDriverTrip(next.activeTrip);
+    ExpressPrivateVoiceCall.instance.noteActiveService(
+        voiceServiceKey(next.activeTrip, next.activeDelivery));
     if (_pendingFloatingFocusId != null && _appInForeground) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _consumePendingFloatingFocus();
@@ -18212,6 +18233,7 @@ class _ScheduledRideCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheduled =
         DateTime.tryParse(ride['scheduled_for']?.toString() ?? '')?.toLocal();
+    final parcel = ride['service_mode'] == 'parcel';
 
     return Column(
       children: [
@@ -18226,17 +18248,17 @@ class _ScheduledRideCard extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
-                  CircleAvatar(
+                  const CircleAvatar(
                     backgroundColor: PassengerPalette.blue,
                     child: Icon(Icons.event_available_rounded, color: Colors.white),
                   ),
-                  SizedBox(width: 12),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
-                      'Viaje programado',
-                      style: TextStyle(
+                      parcel ? 'Envío programado' : 'Viaje programado',
+                      style: const TextStyle(
                         color: PassengerPalette.ink,
                         fontSize: 19,
                         fontWeight: FontWeight.w900,
@@ -18266,7 +18288,9 @@ class _ScheduledRideCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                'Los conductores recibirán tu viaje ' +
+                (parcel
+                        ? 'Los repartidores recibirán tu envío '
+                        : 'Los conductores recibirán tu viaje ') +
                     expressScheduledPublishLeadMinutes.toString() +
                     ' minutos antes de la hora programada.',
                 style: const TextStyle(color: PassengerPalette.inkSoft),

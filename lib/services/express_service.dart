@@ -688,6 +688,12 @@ class ExpressService {
         params: {'p_order_id': orderId});
   }
 
+  /// El cliente cancela su pedido mientras el local no lo acepte.
+  Future<void> marketplaceCustomerCancelOrder(String orderId) async {
+    await supabase.rpc('marketplace_customer_cancel_order_v1',
+        params: {'p_order_id': orderId});
+  }
+
   /// El local cancela el pedido; el cliente ve el motivo.
   Future<void> marketplaceMerchantCancelOrder({
     required String orderId,
@@ -1367,8 +1373,7 @@ class ExpressService {
         phone = null;
       }
       if (fullName != null && fullName != (current?['full_name'] ?? '')) {
-        await requestDriverProfileChange('name', value: fullName);
-        sent = true;
+        if (!await requestDriverNameChange(fullName)) sent = true;
       }
       if (phone != null && phone != (current?['phone'] ?? '')) {
         await requestDriverProfileChange('phone', value: phone);
@@ -1399,6 +1404,29 @@ class ExpressService {
     return row?['approval_status']?.toString() == 'approved';
   }
 
+  /// Pide el cambio de nombre. Devuelve `true` si coincidió con el carnet y ya
+  /// quedó aplicado; si no, lo revisa la administración.
+  Future<bool> requestDriverNameChange(String name) async {
+    final row = await supabase.rpc('driver_request_profile_change_v1', params: {
+      'p_kind': 'name',
+      'p_value': name,
+      'p_photo_path': null,
+    });
+    try {
+      final response = await supabase.functions.invoke(
+        'document-review-run',
+        body: {'name_change': (row as Map)['id']},
+      ).timeout(const Duration(seconds: 10));
+      final data = response.data;
+      if (data is! Map || data['approved'] != true) return false;
+    } catch (_) {
+      return false;
+    }
+    _myUserMemory = null;
+    _myUserMemoryAt = null;
+    return true;
+  }
+
   Future<void> requestDriverProfileChange(
     String kind, {
     String? value,
@@ -1411,8 +1439,10 @@ class ExpressService {
     });
   }
 
-  /// Sube la foto nueva a la carpeta privada del conductor y la envía a revisión.
-  Future<void> requestDriverPhotoChange(
+  /// Sube la foto nueva a la carpeta privada del conductor. Devuelve `true` si
+  /// se está verificando sola (sigue trabajando con la actual); si no, queda
+  /// enviada a revisión.
+  Future<bool> requestDriverPhotoChange(
     Uint8List bytes,
     String ext,
     String contentType,
@@ -1424,7 +1454,13 @@ class ExpressService {
           bytes,
           fileOptions: FileOptions(contentType: contentType, cacheControl: '0'),
         );
+    final renewal = await supabase.rpc(
+      'start_my_driver_photo_renewal_v1',
+      params: {'p_profile_photo_path': path},
+    );
+    if (renewal is Map && renewal['auto_verification'] == true) return true;
     await requestDriverProfileChange('photo', photoPath: path);
+    return false;
   }
 
   Future<List<Map<String, dynamic>>> myProfileChangeRequests() async {
@@ -1785,6 +1821,9 @@ class ExpressService {
     String? pricingMode,
     bool useWallet = false,
     String? previewWhatsAppRequestId,
+    String? pickupPointKind,
+    double? deviceLatitude,
+    double? deviceLongitude,
   }) async {
     final passenger = userId;
     if (previewWhatsAppRequestId != null &&
@@ -1960,6 +1999,14 @@ class ExpressService {
       'pickup_address': routeAddresses[0],
       'pickup_latitude': pickupLatitude,
       'pickup_longitude': pickupLongitude,
+      // El servidor comprueba la distancia y borra la ubicación del teléfono.
+      if (pickupPointKind != null) 'pickup_point_kind': pickupPointKind,
+      if (pickupPointKind != null &&
+          deviceLatitude != null &&
+          deviceLongitude != null) ...{
+        'pickup_device_latitude': deviceLatitude,
+        'pickup_device_longitude': deviceLongitude,
+      },
       'destination_address': routeAddresses[1],
       'destination_latitude': destinationLatitude,
       'destination_longitude': destinationLongitude,
@@ -3654,6 +3701,26 @@ class ExpressService {
       'name': name,
       'phone': phone,
     });
+  }
+
+  Future<void> updateTrustedContact({
+    required String id,
+    required String name,
+    required String phone,
+  }) async {
+    await supabase
+        .from('trusted_contacts')
+        .update({'name': name, 'phone': phone})
+        .eq('id', id)
+        .eq('user_id', userId);
+  }
+
+  Future<void> deleteTrustedContact(String id) async {
+    await supabase
+        .from('trusted_contacts')
+        .delete()
+        .eq('id', id)
+        .eq('user_id', userId);
   }
 
   Future<void> createEmergency({

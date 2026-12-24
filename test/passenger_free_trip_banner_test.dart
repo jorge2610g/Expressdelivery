@@ -64,4 +64,16 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Tu próximo viaje es gratis'), findsOneWidget);
   });
+
+  testWidgets('la variante azul mide igual que las otras', (tester) async {
+    await _pump(tester, FreeTripBackground.blue);
+    expect(
+      tester
+          .getSize(find.byKey(const ValueKey('passenger-home-free-trip')))
+          .height,
+      greaterThanOrEqualTo(112),
+    );
+    final title = tester.widget<Text>(find.text('Tu próximo viaje es gratis'));
+    expect(title.style?.fontSize, 16);
+  });
 }

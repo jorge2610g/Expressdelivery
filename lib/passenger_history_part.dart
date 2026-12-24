@@ -788,7 +788,7 @@ class _PassengerHistoryViewState extends State<_PassengerHistoryView> {
       children.add(const _HubInfo(
         icon: Icons.history_rounded,
         title: 'Todavía no hay nada aquí',
-        text: 'Tus viajes, envíos y pedidos aparecerán aquí.',
+        text: 'Lo que pidas aparecerá aquí.',
       ));
     }
     if (_pending.isNotEmpty) {

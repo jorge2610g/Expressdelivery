@@ -5,6 +5,26 @@ part of 'express_account_pages.dart';
 // Historial único ya los incluye y abre su seguimiento. El conductor sigue con
 // su Perfil de siempre.
 
+/// «¿Cerrar sesión?» antes de salir desde el Perfil.
+Future<bool> confirmPassengerSignOut(BuildContext context) async =>
+    await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Cerrar sesión?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Volver'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Cerrar sesión'),
+          ),
+        ],
+      ),
+    ) ??
+    false;
+
 class _PassengerProfileBody extends StatelessWidget {
   final ExpressService service;
   final String displayName;
@@ -282,7 +302,9 @@ class _PassengerProfileBody extends StatelessWidget {
                 icon: Icons.logout_rounded,
                 title: 'Cerrar sesión',
                 danger: true,
-                onTap: onExit,
+                onTap: () async {
+                  if (await confirmPassengerSignOut(context)) onExit();
+                },
               ),
             ],
           ),

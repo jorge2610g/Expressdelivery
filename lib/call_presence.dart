@@ -26,7 +26,11 @@ class ExpressCallPresence {
       _service = service;
       _heartbeat ??= Timer.periodic(
         const Duration(seconds: 60),
-        (_) => _report(true),
+        (_) {
+          _report(true);
+          // Quien recibe queda conectado desde que hay un servicio asignado.
+          unawaited(ExpressPrivateVoiceCall.instance.ensureConnectedForService());
+        },
       );
       _report(true);
       // Web: conectarse a ZEGO para poder recibir llamadas.

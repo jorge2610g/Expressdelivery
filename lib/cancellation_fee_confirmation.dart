@@ -58,10 +58,36 @@ Future<num?> _confirmQuotedCancellationFee(
   Map<String, dynamic> quote,
 ) async {
   final fee = num.tryParse(quote['fee']?.toString() ?? '') ?? 0;
-  if (fee <= 0) return 0;
-  if (!context.mounted) return null;
   final seconds = int.tryParse(quote['grace_seconds']?.toString() ?? '') ?? 0;
   final isPassenger = quote['role']?.toString() == 'passenger';
+  if (fee <= 0) {
+    // En los 5 minutos gratis el pasajero ve cuánto se cobrará después.
+    final later =
+        num.tryParse(quote['fee_after_grace']?.toString() ?? '') ?? 0;
+    if (!isPassenger || seconds <= 0 || later <= 0) return 0;
+    if (!context.mounted) return null;
+    return await showDialog<num>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Cancelar viaje'),
+        content: Text(
+          'Cancelar ahora es gratis. Después de 5 minutos se cobran '
+          '${quote['currency'] ?? ''} ${_amount(later)}.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('Seguir esperando'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(dialogContext, 0),
+            child: const Text('Cancelar viaje'),
+          ),
+        ],
+      ),
+    );
+  }
+  if (!context.mounted) return null;
   final remaining = !isPassenger && seconds > 0
       ? ' Quedan ${(seconds ~/ 60)}:${(seconds % 60).toString().padLeft(2, '0')} para que termine el plazo de espera.'
       : '';

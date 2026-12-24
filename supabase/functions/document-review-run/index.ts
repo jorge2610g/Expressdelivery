@@ -322,6 +322,20 @@ Deno.serve(async (request) => {
 
   let body: any = null;
   try { body = await request.json(); } catch { body = null; }
+  // Cambio de nombre de un conductor: si coincide con la lectura de su carnet se aprueba solo; si no, o si
+  // algo falla, la solicitud queda para el administrador. El nombre sale de la solicitud guardada, no del cliente.
+  if (!trusted && typeof body?.name_change === 'string') {
+    if (!UUID.test(body.name_change)) return json({ ok: false, error: 'bad_request' }, 400);
+    const db = createClient(url, service);
+    const args = { p_request: body.name_change, p_driver: userId };
+    const { data: name } = await db.rpc('driver_name_change_candidate_v1', args);
+    if (typeof name !== 'string') return json({ ok: true, approved: false });
+    const hashes = await nameFingerprints(nameTokens(name, ''), Deno.env.get('DOCUMENT_HASH_PEPPER') ?? '');
+    if (hashes.length === 0) return json({ ok: true, approved: false });
+    const { data: approved } = await db.rpc('driver_name_change_auto_v1', { ...args, p_hashes: hashes });
+    return json({ ok: true, approved: approved === true });
+  }
+
   const wantsAdmin = trusted || body?.drain === true || (body?.driver_id && body.driver_id !== userId);
 
   let claimDriver: string | null = userId;

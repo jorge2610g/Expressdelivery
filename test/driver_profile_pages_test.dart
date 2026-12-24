@@ -127,12 +127,14 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  Widget profile(FakeProfile service, {VoidCallback? onSafety}) => Scaffold(
+  Widget profile(FakeProfile service,
+          {VoidCallback? onSafety, VoidCallback? onExit}) =>
+      Scaffold(
         body: ExpressProfileHubPage(
           service: service,
           driver: true,
           onSwitchMode: () {},
-          onExit: () {},
+          onExit: onExit ?? () {},
           onSavedAddresses: () {},
           onSafety: onSafety ?? () {},
         ),
@@ -328,5 +330,23 @@ void main() {
     await tester.tap(find.text('Términos y condiciones'));
     await tester.pumpAndSettle();
     expect(find.textContaining('El uso de Express implica'), findsOneWidget);
+  });
+
+  testWidgets('Cerrar sesión pide confirmación al conductor', (tester) async {
+    var exits = 0;
+    await open(
+        tester, profile(FakeProfile(country: 'BO'), onExit: () => exits++));
+    await tester.tap(find.text('Cerrar sesión'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Cerrar sesión?'), findsOneWidget);
+    await tester.tap(find.text('Volver'));
+    await tester.pumpAndSettle();
+    expect(exits, 0);
+    await tester.tap(find.text('Cerrar sesión'));
+    await tester.pumpAndSettle();
+    // El último es el botón de la ventana; el primero, la fila del Perfil.
+    await tester.tap(find.text('Cerrar sesión').last);
+    await tester.pumpAndSettle();
+    expect(exits, 1);
   });
 }

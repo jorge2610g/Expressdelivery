@@ -17,6 +17,7 @@ import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'services/express_service.dart';
 import 'voice_call_error_message.dart';
+import 'voice_call_policy.dart';
 import 'voice_call_browser_stub.dart'
     if (dart.library.js_interop) 'voice_call_browser.dart' as browser_voice;
 
@@ -72,6 +73,12 @@ class ExpressPrivateVoiceCall {
   static const Duration _tripCallStepTimeout = Duration(seconds: 20);
   static const Duration _connectingCallUiTimeout = Duration(seconds: 20);
 
+  final VoiceConnectionMemory _memory = VoiceConnectionMemory();
+
+  /// Último error de conexión que informó ZEGO en el intento en curso.
+  String? _signalingError;
+  String? _lastServiceKey;
+
   bool get initialized => _initialized;
 
   // Call Kit init() can complete before ZIM actually logs in.  Treat the
@@ -80,13 +87,96 @@ class ExpressPrivateVoiceCall {
       _signalingPlugin.getConnectionState().toString() ==
       'ZegoSignalingPluginConnectionState.connected';
 
+  /// Espera la conexión real (12 s; 4 s si ya se sabe del cupo agotado) y
+  /// corta en cuanto ZEGO rechaza el ingreso.
   Future<bool> _waitForNativeSignalingConnected() async {
     if (kIsWeb) return true;
-    for (var check = 0; check < 12; check++) {
+    final checks = _memory.monthlyLimitActive ? 10 : 30;
+    for (var check = 0; check < checks; check++) {
       if (_nativeSignalingConnected) return true;
+      if (classifyVoiceFailure(_signalingError) != VoiceFailureKind.other) {
+        break;
+      }
       await Future<void>.delayed(const Duration(milliseconds: 400));
     }
     return _nativeSignalingConnected;
+  }
+
+  void _noteMonthlyLimit(Object? error) {
+    if (!_memory.noteMonthlyLimit()) return;
+    unawaited(AppErrorReporter.warning(
+      'ZEGO monthly active users limit reached',
+      source: 'private_voice_call',
+      eventName: 'zego_monthly_limit_reached',
+      context: {'code': voiceFailureCode(error)},
+    ));
+  }
+
+  /// Un solo error de conexión por arranque, con estado y código.
+  Future<void> _reportConnectionFailure(Object error, StackTrace stack) async {
+    final cause = _signalingError ?? error;
+    if (classifyVoiceFailure(cause) == VoiceFailureKind.monthlyLimit) {
+      _noteMonthlyLimit(cause);
+      return;
+    }
+    if (!_memory.noteConnectionFailure()) return;
+    await AppErrorReporter.capture(
+      error,
+      stack,
+      source: 'private_voice_call',
+      eventName: 'zego_session_sync_failed',
+      fatal: false,
+      context: {
+        'connection_state':
+            kIsWeb ? 'web' : _signalingPlugin.getConnectionState().toString(),
+        'code': voiceFailureCode(cause),
+      },
+    );
+  }
+
+  /// ¿Hay un viaje, envío o pedido con repartidor en curso (como cliente o como
+  /// conductor)? Es lo que decide si vale la pena conectarse.
+  Future<bool> _hasActiveCallableService(String userId) async {
+    final channel = ExpressRuntimeChannel.name;
+    final trips = await supabase
+        .from('trips')
+        .select('id')
+        .eq('channel', channel)
+        .inFilter('status', voiceActiveTripStatuses)
+        .or('passenger_id.eq.$userId,driver_id.eq.$userId')
+        .limit(1);
+    if (trips.isNotEmpty) return true;
+    final deliveries = await supabase
+        .from('delivery_requests')
+        .select('id')
+        .eq('channel', channel)
+        .inFilter('status', voiceActiveDeliveryStatuses)
+        .not('courier_id', 'is', null)
+        .or('customer_id.eq.$userId,courier_id.eq.$userId')
+        .limit(1);
+    return deliveries.isNotEmpty;
+  }
+
+  /// Aviso de las pantallas: apareció un servicio con las dos partes asignadas.
+  /// Se conecta una vez por servicio, para que quien recibe pueda sonar.
+  void noteActiveService(String? serviceKey) {
+    if (serviceKey == null || serviceKey == _lastServiceKey) return;
+    _lastServiceKey = serviceKey;
+    _memory.newService();
+    unawaited(ensureConnectedForService());
+  }
+
+  /// Reintento automático (latido): no hace nada si ya está conectado, si el
+  /// cupo está agotado o si un intento reciente falló.
+  Future<void> ensureConnectedForService() async {
+    final session = supabase.auth.currentSession;
+    if (session == null || _memory.automaticRetryBlocked) return;
+    if (_initialized &&
+        _initializedSupabaseUserId == session.user.id &&
+        (kIsWeb || _nativeSignalingConnected)) {
+      return;
+    }
+    await syncForSession();
   }
 
   void attachNavigator(GlobalKey<NavigatorState> navigatorKey) {
@@ -234,6 +324,16 @@ class ExpressPrivateVoiceCall {
   ZegoUIKitPrebuiltCallInvitationEvents get _invitationEvents =>
       ZegoUIKitPrebuiltCallInvitationEvents(
         onError: (error) {
+          // El rechazo del ingreso lo registra la conexión (una sola vez).
+          final detail = '${error.method} ${error.message}';
+          if (error.method == 'connectUser' ||
+              classifyVoiceFailure(detail) != VoiceFailureKind.other) {
+            _signalingError = detail;
+            if (classifyVoiceFailure(detail) == VoiceFailureKind.monthlyLimit) {
+              _noteMonthlyLimit(detail);
+            }
+            return;
+          }
           unawaited(
             AppErrorReporter.capture(
               StateError('ZEGOCLOUD invitation error: $error'),
@@ -402,15 +502,21 @@ class ExpressPrivateVoiceCall {
     }
   }
 
-  Future<void> syncForSession() {
+  /// Conecta solo si hay un servicio en curso; con [force] (la persona tocó
+  /// «Llamar») conecta siempre.
+  Future<void> syncForSession({bool force = false}) {
     final pending = _syncing;
-    if (pending != null) return pending;
+    if (pending != null) {
+      if (!force) return pending;
+      return pending.then((_) => syncForSession(force: true));
+    }
     final completer = Completer<void>();
     _syncing = completer.future;
     () async {
       try {
         final session = supabase.auth.currentSession;
         if (session == null) {
+          _lastServiceKey = null;
           await uninitialize();
           return;
         }
@@ -428,121 +534,26 @@ class ExpressPrivateVoiceCall {
           return;
         }
 
-        await prepareSystemCallingUI();
-        final result = await _invoke(const {'action': 'bootstrap'});
-        final configured = result['configured'] == true;
-        final appID = int.tryParse(result['appID']?.toString() ?? '');
-        final token = result['token']?.toString() ?? '';
-        final userID = result['userID']?.toString() ?? '';
-        final userName = callerDisplayName(result['userName']?.toString());
-
-        if (!configured ||
-            appID == null ||
-            token.isEmpty ||
-            userID.isEmpty) {
+        // La sesión de otra cuenta nunca se conserva.
+        if (_initialized && _initializedSupabaseUserId != session.user.id) {
           await uninitialize();
+        }
+
+        await prepareSystemCallingUI();
+
+        // Sin servicio en curso no se pide token ni se conecta (cupo mensual
+        // de ZEGO). Lo ya conectado se deja como está.
+        if (!force &&
+            (_memory.monthlyLimitActive ||
+                !await _hasActiveCallableService(session.user.id))) {
           return;
         }
 
-        if (kIsWeb) {
-          // Separate Web SDK, with the same signed Token04 identity from the
-          // zego-call server. Never call the native Flutter ZEGO engine.
-          browser_voice.setExpressBrowserVoiceEventHandler(_onWebCallEvent);
-        browser_voice.setExpressBrowserVoiceNameResolver(_resolveWebPeerName);
-        browser_voice.setExpressBrowserVoiceEndedChecker(_webCallEnded);
-        final ready = await browser_voice.initializeExpressBrowserVoice(
-            appID: appID,
-            token: token,
-            userID: userID,
-            userName: userName,
-          );
-          if (!ready) throw StateError('Web voice SDK not ready');
-          _initialized = true;
-          _initializedSupabaseUserId = session.user.id;
-          _appID = appID;
-          _zegoUserID = userID;
-          _scheduleTokenRefresh(result);
-          return;
-        }
-
-        if (_initialized &&
-            _initializedSupabaseUserId == session.user.id &&
-            _appID == appID &&
-            _zegoUserID == userID) {
-          if (await _waitForNativeSignalingConnected()) {
-            await ZegoUIKitPrebuiltCallController().room.renewToken(token);
-            _scheduleTokenRefresh(result);
-            return;
-          }
-          // ZIM can silently disconnect (e.g. 50131 / 6000121).
-          // Never pretend that renewing a disconnected session logged in.
-          await AppErrorReporter.warning(
-            'ZEGO signaling disconnected; reinitializing invitation service',
-            source: 'private_voice_call',
-            eventName: 'zego_signaling_reconnect_attempt',
-          );
-        }
-
-        await uninitialize();
-
-        final navigatorKey = _navigatorKey;
-        if (navigatorKey != null) {
-          ZegoUIKitPrebuiltCallInvitationService().setNavigatorKey(navigatorKey);
-        }
-
-        await ZegoUIKitPrebuiltCallInvitationService().init(
-          appID: appID,
-          token: token,
-          userID: userID,
-          userName: userName,
-          plugins: [_signalingPlugin],
-          // Android call notifications must be eligible to show over the
-          // lock screen while Express is backgrounded. ZEGO owns the UI.
-          notificationConfig: ZegoCallInvitationNotificationConfig(
-            androidNotificationConfig: ZegoCallAndroidNotificationConfig(
-              // Sin pantalla completa: Android abriría sus ajustes y Google Play lo restringe a llamadas.
-              showOnLockedScreen: false,
-              showOnFullScreen: false,
-            ),
-          ),
-          config: ZegoCallInvitationConfig(
-            // ZEGO shows background calls only while "display over other apps"
-            // (SYSTEM_ALERT_WINDOW) is granted; init() asks the user for it.
-            // Session sync must not request microphone during app startup.
-            // startTripCall checks and requests it before sending an invite.
-            // An empty list overrides the SDK default (camera + microphone).
-            permissions: const <ZegoCallInvitationPermission>[],
-          ),
-          requireConfig: _voiceCallConfig,
-          uiConfig: expressInvitationUIConfig(),
-          ringtoneConfig: ZegoCallRingtoneConfig(
-            incomingCallPath: 'assets/sounds/express_llamada_entrante.wav',
-            outgoingCallPath: 'assets/sounds/express_llamada_saliente.wav',
-          ),
-          innerText: _spanishInvitationText(),
-          invitationEvents: _invitationEvents,
-        );
-
-        if (!await _waitForNativeSignalingConnected()) {
-          throw StateError(
-            'No se pudo conectar la sesión de llamadas ZEGO del usuario.',
-          );
-        }
-        _initialized = true;
-        _initializedSupabaseUserId = session.user.id;
-        _appID = appID;
-        _zegoUserID = userID;
-        _scheduleTokenRefresh(result);
+        await _connect(session.user.id);
       } catch (error, stack) {
         // Calls are additive. A provider/configuration problem must never block
         // the main Express ride experience.
-        await AppErrorReporter.capture(
-          error,
-          stack,
-          source: 'private_voice_call',
-          eventName: 'zego_session_sync_failed',
-          fatal: false,
-        );
+        await _reportConnectionFailure(error, stack);
         await uninitialize();
       } finally {
         completer.complete();
@@ -550,6 +561,123 @@ class ExpressPrivateVoiceCall {
       }
     }();
     return completer.future;
+  }
+
+  /// Pide el token y conecta. Un token rechazado (6000105) se renueva una vez.
+  Future<void> _connect(String supabaseUserId, {bool retried = false}) async {
+    _signalingError = null;
+    final result = await _invoke(const {'action': 'bootstrap'});
+    final configured = result['configured'] == true;
+    final appID = int.tryParse(result['appID']?.toString() ?? '');
+    final token = result['token']?.toString() ?? '';
+    final userID = result['userID']?.toString() ?? '';
+    final userName = callerDisplayName(result['userName']?.toString());
+
+    if (!configured ||
+        appID == null ||
+        token.isEmpty ||
+        userID.isEmpty) {
+      await uninitialize();
+      return;
+    }
+
+    if (kIsWeb) {
+      // Separate Web SDK, with the same signed Token04 identity from the
+      // zego-call server. Never call the native Flutter ZEGO engine.
+      browser_voice.setExpressBrowserVoiceEventHandler(_onWebCallEvent);
+    browser_voice.setExpressBrowserVoiceNameResolver(_resolveWebPeerName);
+    browser_voice.setExpressBrowserVoiceEndedChecker(_webCallEnded);
+    final ready = await browser_voice.initializeExpressBrowserVoice(
+        appID: appID,
+        token: token,
+        userID: userID,
+        userName: userName,
+      );
+      if (!ready) throw StateError('Web voice SDK not ready');
+      _initialized = true;
+      _initializedSupabaseUserId = supabaseUserId;
+      _appID = appID;
+      _zegoUserID = userID;
+      _scheduleTokenRefresh(result);
+      _memory.connected();
+      return;
+    }
+
+    if (_initialized &&
+        _initializedSupabaseUserId == supabaseUserId &&
+        _appID == appID &&
+        _zegoUserID == userID) {
+      if (await _waitForNativeSignalingConnected()) {
+        await ZegoUIKitPrebuiltCallController().room.renewToken(token);
+        _scheduleTokenRefresh(result);
+        return;
+      }
+      // ZIM can silently disconnect (e.g. 50131 / 6000121).
+      // Never pretend that renewing a disconnected session logged in.
+      await AppErrorReporter.warning(
+        'ZEGO signaling disconnected; reinitializing invitation service',
+        source: 'private_voice_call',
+        eventName: 'zego_signaling_reconnect_attempt',
+      );
+    }
+
+    await uninitialize();
+
+    final navigatorKey = _navigatorKey;
+    if (navigatorKey != null) {
+      ZegoUIKitPrebuiltCallInvitationService().setNavigatorKey(navigatorKey);
+    }
+
+    await ZegoUIKitPrebuiltCallInvitationService().init(
+      appID: appID,
+      token: token,
+      userID: userID,
+      userName: userName,
+      plugins: [_signalingPlugin],
+      // Android call notifications must be eligible to show over the
+      // lock screen while Express is backgrounded. ZEGO owns the UI.
+      notificationConfig: ZegoCallInvitationNotificationConfig(
+        androidNotificationConfig: ZegoCallAndroidNotificationConfig(
+          // Sin pantalla completa: Android abriría sus ajustes y Google Play lo restringe a llamadas.
+          showOnLockedScreen: false,
+          showOnFullScreen: false,
+        ),
+      ),
+      config: ZegoCallInvitationConfig(
+        // ZEGO shows background calls only while "display over other apps"
+        // (SYSTEM_ALERT_WINDOW) is granted; init() asks the user for it.
+        // Session sync must not request microphone during app startup.
+        // startTripCall checks and requests it before sending an invite.
+        // An empty list overrides the SDK default (camera + microphone).
+        permissions: const <ZegoCallInvitationPermission>[],
+      ),
+      requireConfig: _voiceCallConfig,
+      uiConfig: expressInvitationUIConfig(),
+      ringtoneConfig: ZegoCallRingtoneConfig(
+        incomingCallPath: 'assets/sounds/express_llamada_entrante.wav',
+        outgoingCallPath: 'assets/sounds/express_llamada_saliente.wav',
+      ),
+      innerText: _spanishInvitationText(),
+      invitationEvents: _invitationEvents,
+    );
+
+    if (!await _waitForNativeSignalingConnected()) {
+      if (!retried &&
+          classifyVoiceFailure(_signalingError) ==
+              VoiceFailureKind.invalidToken) {
+        await uninitialize();
+        return _connect(supabaseUserId, retried: true);
+      }
+      throw StateError(
+        'No se pudo conectar la sesión de llamadas ZEGO del usuario.',
+      );
+    }
+    _memory.connected();
+    _initialized = true;
+    _initializedSupabaseUserId = supabaseUserId;
+    _appID = appID;
+    _zegoUserID = userID;
+    _scheduleTokenRefresh(result);
   }
 
   void _scheduleTokenRefresh(Map<String, dynamic> result) {
@@ -593,6 +721,7 @@ class ExpressPrivateVoiceCall {
     BuildContext context, {
     required int attempt,
     required String tripID,
+    Future<void> Function()? onTimedOut,
   }) {
     _hideConnectingCallOverlay();
     if (!context.mounted) return;
@@ -621,6 +750,7 @@ class ExpressPrivateVoiceCall {
         tripID: tripID,
         timedOut: true,
       );
+      if (onTimedOut != null) unawaited(onTimedOut());
     });
   }
 
@@ -998,6 +1128,23 @@ class ExpressPrivateVoiceCall {
       if (!context.mounted) return;
     }
 
+    // Plan B: con el cupo agotado o sin conexión, la llamada normal de siempre.
+    Future<void> phonePlanB() async {
+      if (!context.mounted) return;
+      if (!allowPhoneFallback) {
+        _message(context,
+            'La llamada por internet no está disponible ahora. Escríbele por el chat.');
+        return;
+      }
+      await _offerPhoneCall(context, counterpart: counterpart);
+    }
+
+    // En la web el cupo agotado solo se sabe al enviar: ya se sabe, no se espera.
+    if (kIsWeb && _memory.monthlyLimitActive) {
+      await phonePlanB();
+      return;
+    }
+
     final attempt = ++_tripCallAttempt;
     _startingTripCall = true;
     _activeCallLogID = null;
@@ -1005,6 +1152,7 @@ class ExpressPrivateVoiceCall {
       context,
       attempt: attempt,
       tripID: tripID,
+      onTimedOut: phonePlanB,
     );
     unawaited(
       AppErrorReporter.event(
@@ -1016,8 +1164,15 @@ class ExpressPrivateVoiceCall {
     );
 
     try {
-      await syncForSession().timeout(_tripCallStepTimeout);
+      await syncForSession(force: true).timeout(_tripCallStepTimeout);
       if (!_isTripCallAttemptActive(attempt)) return;
+      if (!kIsWeb && !_nativeSignalingConnected) {
+        // Ya se intentó y no conectó: no se registra otra llamada ni se espera.
+        _hideConnectingCallOverlay();
+        _startingTripCall = false;
+        await phonePlanB();
+        return;
+      }
 
       final result = await _invoke({
         'action': 'prepare',
@@ -1244,19 +1399,33 @@ class ExpressPrivateVoiceCall {
         );
       }
 
-      unawaited(
-        AppErrorReporter.capture(
-          error,
-          stack,
-          source: 'private_voice_call',
-          eventName: error is TimeoutException
-              ? 'zego_trip_call_timeout'
-              : 'zego_trip_call_failed',
-          fatal: false,
-          context: {'trip_id': tripID},
-        ),
-      );
+      final limit =
+          classifyVoiceFailure(error) == VoiceFailureKind.monthlyLimit;
+      if (limit) {
+        _noteMonthlyLimit(error);
+      } else {
+        unawaited(
+          AppErrorReporter.capture(
+            error,
+            stack,
+            source: 'private_voice_call',
+            eventName: error is TimeoutException
+                ? 'zego_trip_call_timeout'
+                : 'zego_trip_call_failed',
+            fatal: false,
+            context: {'trip_id': tripID},
+          ),
+        );
+      }
       if (!context.mounted) return;
+      if (allowPhoneFallback &&
+          (limit ||
+              error is TimeoutException ||
+              error.toString().contains('voice_zim_not_connected') ||
+              error.toString().contains('No hay conexión para llamadas'))) {
+        await phonePlanB();
+        return;
+      }
       final message = error is TimeoutException
           ? 'La conexión de llamada tardó demasiado. Intenta nuevamente.'
           : expressVoiceCallMessage(error);

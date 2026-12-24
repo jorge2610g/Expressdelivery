@@ -9,7 +9,7 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 | 1 | 2026-12-22 | Llegada y demanda sobre el mapa: sin fondo y en una sola línea | ✅ | ✅ | No aplica |
 | 2 | 2026-12-22 | Los cupones son solo para precio fijo; el precio ofertado nunca lleva cupón | ✅ | ✅ | ✅ `20261222220000` |
 | 3 | 2026-12-22 | Activar precio fijo en Iquique, solo en Pruebas | ✅ | No aplica | ✅ misma migración |
-| 4 | 2026-12-22 | Puntos fijos de recogida en las calles (esquinas y mitad de cuadra) | ✅ (paso 5) | ✅ | ⬜ comprobación del origen |
+| 4 | 2026-12-22 | Puntos fijos de recogida en las calles (esquinas y mitad de cuadra) | ✅ (paso 5) | ✅ | ✅ `20261226040000` (distancia al teléfono) aplicada |
 | 5 | 2026-12-22 | Precio fijo en Trinidad (Producción) junto con el ofertado; cupones solo en el fijo | ✅ (4 y 4d) | ✅ | ✅ misma migración |
 | 6 | 2026-12-22 | El cupón de primer viaje se pone solo, en el precio fijo | ✅ (4d) | ✅ | ✅ misma migración |
 | 7 | 2026-12-22 | La billetera respeta el cupón: si no queda nada por pagar, no se ofrece | ✅ (4d y 4e) | ✅ | Probado: no hizo falta cambiarlo |
@@ -25,6 +25,11 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 | 17 | 2026-12-22 | Restaurante y Súper «Muy pronto» en el inicio; Envíos solo con los vehículos activos | ✅ (1k) | ✅ | ✅ `20261224010000` |
 | 18 | 2026-12-23 | Selector Restaurante / Súper donde no hay Viajes ni Envíos | ✅ (1m) | ✅ | No aplica |
 | 19 | 2026-12-23 | Mercado Pago en Restaurante y Súper: pantalla «Paga con Mercado Pago» y «¡Pago recibido!» con Mercado Pago (`lib/market_mp_payment_page.dart`) | ✅ (paso 2d) | ✅ | ✅ `20261224080000` |
+| 20 | 2026-12-24 | Cancelar viaje: 5 minutos gratis desde la asignación y aviso del cobro | ✅ | ✅ | ✅ `20261226010000` aplicada |
+| 21 | 2026-12-24 | Compra mínima: impide continuar y pedir | ✅ | ✅ | ✅ `20261226020000` aplicada |
+| 22 | 2026-12-24 | El cliente cancela su pedido antes de que el local lo acepte | ✅ | ✅ | ✅ `20261226030000` aplicada |
+| 23 | 2026-12-24 | Confirmar antes de cerrar sesión (pasajero y conductor) | ✅ | ✅ | No aplica |
+| 24 | 2026-12-24 | Cambiar y borrar contactos de confianza | ✅ | ✅ | No aplica |
 
 ## 1. Llegada y demanda sobre el mapa
 
@@ -66,7 +71,7 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
   1. Sacar las calles de Mapbox, con sus nombres, en lugar de Overpass. No encender OpenStreetMap.
   2. Confirmar en los términos de Mapbox si se calculan en el momento o si se pueden guardar.
   3. Calcular la mitad de cada tramo; hoy solo se calculan cruces.
-  4. El servidor comprueba que el origen sea un punto válido, sin romper las versiones instaladas de la app.
+  4. El servidor rechaza un punto a más de 250 m del teléfono (viaje inmediato, esquina, mitad de cuadra o a mano), sin romper las versiones instaladas: `20261226040000`, aplicada.
 - **Sin calles cerca** (D11), decidido por el propietario el 2026-12-22: si Mapbox no tiene calles en ese lugar, la persona pone el punto a mano, como hoy. El servidor también lo acepta en ese caso.
 
 ## 5. Trinidad: precio fijo y ofertado a la vez

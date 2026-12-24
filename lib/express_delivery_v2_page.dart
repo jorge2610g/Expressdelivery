@@ -208,6 +208,28 @@ List<DeliveryCartItem> deliveryCartFromJson(String raw) {
 /// Agrega una línea al carrito; devuelve false si el cliente no quiso vaciarlo.
 typedef DeliveryAddItem = Future<bool> Function(DeliveryCartItem item);
 
+/// «Te faltan X para la compra mínima», o null si ya se puede pedir.
+/// [subtotal] es el total de productos del carrito (sin envío ni cupón).
+String? marketMinimumMissing(
+  double subtotal,
+  Object? minimum,
+  Object? currency,
+) {
+  final min = _dNumber(minimum);
+  if (min <= 0 || subtotal >= min - 0.001) return null;
+  return 'Te faltan ${_dMoney(min - subtotal, currency)} para la compra mínima';
+}
+
+/// El cliente puede cancelar hasta que el local acepte y sin nada pagado.
+bool marketOrderCustomerCanCancel(Map<String, dynamic> order) =>
+    const {'pending', 'awaiting_payment', 'awaiting_merchant'}
+        .contains(order['status']?.toString()) &&
+    order.containsKey('accepted_at') &&
+    order['accepted_at'] == null &&
+    !const {'paid', 'under_review'}
+        .contains(order['payment_status']?.toString()) &&
+    order['transfer_submitted_at'] == null;
+
 /// Id de «Ubicación actual» en la hoja de direcciones.
 const String kMarketCurrentPlace = 'current';
 
@@ -4156,6 +4178,7 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
   Future<Map<String, dynamic>>? recommendationsFuture;
   String? _merchantId;
   Object? _detailOpenOverride;
+  Object? _minimumOrder;
 
   @override
   void initState() {
@@ -4169,7 +4192,10 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
           .then((detail) {
             final m = detail['merchant'];
             if (mounted && m is Map) {
-              setState(() => _detailOpenOverride = m['open_override']);
+              setState(() {
+                _detailOpenOverride = m['open_override'];
+                _minimumOrder = m['minimum_order'];
+              });
             }
           })
           .catchError((_) {});
@@ -4231,12 +4257,20 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
                     live,
                     openOverride: _detailOpenOverride,
                   );
+                  final missing = marketMinimumMissing(
+                    subtotal,
+                    _minimumOrder,
+                    currency,
+                  );
                   return Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       if (closed) const MarketClosedNotice(),
+                      if (!closed && missing != null)
+                        _MinimumOrderNotice(missing),
                       FilledButton(
-                        onPressed: closed ? null : _checkout,
+                        onPressed:
+                            closed || missing != null ? null : _checkout,
                         style: FilledButton.styleFrom(
                           minimumSize: const Size.fromHeight(50),
                         ),
@@ -4617,6 +4651,25 @@ class _DeliveryCartPageState extends State<_DeliveryCartPage> {
   }
 }
 
+class _MinimumOrderNotice extends StatelessWidget {
+  const _MinimumOrderNotice(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: _dText(context),
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      );
+}
+
 class _DeliveryCheckoutV2Page extends StatefulWidget {
   final ExpressService service;
   final List<DeliveryCartItem> items;
@@ -4922,12 +4975,23 @@ class _DeliveryCheckoutV2PageState extends State<_DeliveryCheckoutV2Page> {
               live,
               openOverride: merchantDetail['open_override'],
             );
+            final missing = widget.items.isEmpty
+                ? null
+                : marketMinimumMissing(
+                    widget.items.fold<double>(0, (sum, i) => sum + i.total),
+                    merchantDetail['minimum_order'],
+                    currency,
+                  );
             return Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (closed) const MarketClosedNotice(),
+                if (!closed && missing != null) _MinimumOrderNotice(missing),
                 FilledButton(
-                  onPressed: placing || closed || paymentMethod.isEmpty
+                  onPressed: placing ||
+                          closed ||
+                          missing != null ||
+                          paymentMethod.isEmpty
                       ? null
                       : _placeOrder,
                   style: FilledButton.styleFrom(
@@ -5661,6 +5725,7 @@ class _DeliveryOrderTrackingPageState
   RealtimeChannel? _liveChannel;
   bool _reloading = false;
   bool _uploadingReceipt = false;
+  bool _cancelling = false;
   bool _mapFullscreen = false;
 
   /// Alto real de la tarjeta: el mapa encuadra la ruta en lo que deja libre.
@@ -5741,6 +5806,46 @@ class _DeliveryOrderTrackingPageState
     } finally {
       _driverPolling = false;
     }
+  }
+
+  Future<void> _cancelOrder(Map<String, dynamic> order) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Cancelar pedido?'),
+        content: const Text('El local todavía no lo aceptó.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Volver'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Cancelar pedido'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _cancelling = true);
+    try {
+      if (order['payment_method'] == 'mercado_pago') {
+        // Si ya pagó y aún no se registró, se registra antes de cancelar.
+        try {
+          await widget.service.marketplaceVerifyOnlinePayment(widget.orderId);
+        } catch (_) {}
+      }
+      await widget.service.marketplaceCustomerCancelOrder(widget.orderId);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(friendlyAppError(e))));
+      }
+    } finally {
+      if (mounted) setState(() => _cancelling = false);
+    }
+    _reload();
   }
 
   /// Elige la foto del comprobante, la sube y la envía como 'receipt'.
@@ -6531,7 +6636,8 @@ class _DeliveryOrderTrackingPageState
                   currency,
                 ),
               if (order['payment_method'] == 'mercado_pago' &&
-                  order['payment_status'] != 'paid') ...[
+                  order['payment_status'] != 'paid' &&
+                  status != 'cancelled') ...[
                 const SizedBox(height: 10),
                 FilledButton.icon(
                   onPressed: () async {
@@ -6724,6 +6830,24 @@ class _DeliveryOrderTrackingPageState
             if (done) {
               final sheetChildren = <Widget>[
                 _trackingActiveCard(order, merchant, driver, status),
+                if (status == 'cancelled' && order['cancelled_by'] == 'customer')
+                  Container(
+                    width: double.infinity,
+                    margin: const EdgeInsets.only(top: 10),
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: _dSurface(context),
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: _dBorderColor(context)),
+                    ),
+                    child: Text(
+                      'Cancelaste el pedido',
+                      style: TextStyle(
+                        color: _dText(context),
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
                 if (status == 'cancelled' && order['cancelled_by'] == 'merchant')
                   Container(
                     width: double.infinity,
@@ -6855,6 +6979,26 @@ class _DeliveryOrderTrackingPageState
                             scrollController: scroll,
                           ),
                           ...paymentActions,
+                          if (marketOrderCustomerCanCancel(order)) ...[
+                            const SizedBox(height: 10),
+                            SizedBox(
+                              width: double.infinity,
+                              child: OutlinedButton(
+                                onPressed: _cancelling
+                                    ? null
+                                    : () => _cancelOrder(order),
+                                style: OutlinedButton.styleFrom(
+                                  foregroundColor: PassengerPalette.red,
+                                  side: const BorderSide(
+                                    color: PassengerPalette.red,
+                                  ),
+                                  minimumSize: const Size.fromHeight(48),
+                                  shape: const StadiumBorder(),
+                                ),
+                                child: const Text('Cancelar pedido'),
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                   ],

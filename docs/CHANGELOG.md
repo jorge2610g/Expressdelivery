@@ -1,5 +1,14 @@
 # Registro de cambios de Express
 
+- (PR #1177) **App igual a la maqueta:** banner azul de viaje gratis, textos de Historial, ayuda y «Lugares guardados», aviso de envío programado y la Billetera de la maqueta sin «próximamente».
+- (PR #1177) **Cancelar viaje: 5 minutos gratis.** La cotización y el cobro usan la misma regla desde que se asigna el conductor, y la app avisa cuánto se cobrará después. Migración `20261226010000`.
+- (PR #1177) **Compra mínima obligatoria en Restaurante y Súper.** La app dice cuánto falta y el servidor rechaza el pedido. Migración `20261226020000`.
+- (PR #1177) **El cliente puede cancelar su pedido** antes de que el local lo acepte, salvo si ya está pagado. Migración `20261226030000`.
+- (PR #1177) **Cerrar sesión pide confirmación** en el Perfil del pasajero y del conductor.
+- (PR #1177) **Contactos de confianza:** se pueden cambiar y borrar.
+- (PR #1177) **Punto de recogida comprobado:** el servidor rechaza uno a más de 250 m del teléfono en viajes inmediatos. Migración `20261226040000`.
+- (PR #1177) **Foto, carnet, licencia y nombre se verifican solos.** Con la aprobación automática real en la ciudad, el conductor aprobado sigue en línea con lo vigente mientras se verifica lo nuevo; si no se puede verificar se queda lo anterior y si es sospechoso o pasan 15 minutos va a revisión manual. El nombre que coincide con el carnet se aprueba solo. No se puede cambiar con un servicio en curso y un suspendido o rechazado sigue en manos de una persona. Migración `20261226050000` y función `document-review-run`. Sin probar en teléfono.
+- (PR #1177) **Llamadas por internet: solo se conecta quien tiene un servicio en curso.** Antes toda cuenta se conectaba a ZEGO al abrir la app y agotaba el cupo mensual de usuarios. Ahora conecta con viaje, envío o pedido con repartidor, o al tocar «Llamar»; con el cupo agotado no reintenta solo en 6 horas y ofrece la llamada normal. Sin probar en teléfono.
 - (PR #1175) **APK de Express Admin 1.1.6 y Express Restaurante 2.0.4.** Pedidos por el propietario: traen el rediseño igual a las maquetas y, en el Inicio del panel, los accesos de dos en dos (Adminexpress #389 y #390, Express_Restaurante #20). Sin probar en teléfono. Solo documentación.
 - (PR #1174) **Estado actual al día.** El panel de administración ya sigue su maqueta (Adminexpress #386). Solo documentación.
 - (PR #1173) **Panel de restaurantes igual a su maqueta.** Colores, letra, botones, campos, ventanas, estados vacíos y tamaños, en computadora y teléfono. No cambia consultas, cobros ni permisos. Comparador en `docs/maquetas/flujo-restaurante/comparar/`. En la app Android llega con el próximo APK de restaurantes.

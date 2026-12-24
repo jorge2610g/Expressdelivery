@@ -95,11 +95,14 @@ void main() {
           page,
           contains(
             RegExp(
-              r'placing \|\| closed \|\| paymentMethod\.isEmpty\s*\? null\s*: _placeOrder',
+              r'placing \|\|\s*closed \|\|\s*missing != null \|\|\s*paymentMethod\.isEmpty\s*\? null\s*: _placeOrder',
             ),
           ),
         );
-        expect(page, contains('closed ? null : _checkout'));
+        expect(
+          page,
+          contains(RegExp(r'closed \|\| missing != null \? null : _checkout')),
+        );
       },
     );
   });

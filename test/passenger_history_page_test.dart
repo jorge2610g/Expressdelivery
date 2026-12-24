@@ -108,7 +108,7 @@ void main() {
   testWidgets('vacío y hoja «¿Qué quieres ver?»', (tester) async {
     await _pump(tester, _FakeService());
     expect(find.text('Todavía no hay nada aquí'), findsOneWidget);
-    expect(find.text('Tus viajes, envíos y pedidos aparecerán aquí.'),
+    expect(find.text('Lo que pidas aparecerá aquí.'),
         findsOneWidget);
     await tester.tap(find.byTooltip('Elegir servicio'));
     await tester.pumpAndSettle();

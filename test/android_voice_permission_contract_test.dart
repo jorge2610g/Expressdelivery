@@ -48,7 +48,7 @@ void main() {
         lessThan(voice.indexOf("final result = await _invoke({\n        'action': 'prepare'")));
 
     final sessionSync = voice.substring(
-      voice.indexOf('Future<void> syncForSession()'),
+      voice.indexOf('Future<void> syncForSession('),
       voice.indexOf('Future<void> startTripCall('),
     );
     expect(
