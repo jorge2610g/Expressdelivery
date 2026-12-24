@@ -2,12 +2,21 @@ part of 'express_account_pages.dart';
 
 // Billetera del conductor (docs/maquetas/flujo-conductor, pantalla 7).
 
+const _zoneExtraReference = 'zone_extra:';
+
 /// Texto e icono de un movimiento de la billetera del conductor.
 ({IconData icon, String label, String? note}) driverMovementText(
   Map<String, dynamic> row, {
   bool plan = false,
 }) {
   final reference = row['reference']?.toString().trim() ?? '';
+  if (reference.startsWith(_zoneExtraReference)) {
+    return (
+      icon: Icons.add_circle_rounded,
+      label: 'Adicional de zona',
+      note: reference.substring(_zoneExtraReference.length),
+    );
+  }
   final (icon, label) = switch (row['type']?.toString()) {
     _ when reference.startsWith('benefit:coupon:') => (
         Icons.local_offer_rounded,
@@ -199,10 +208,12 @@ class _DriverWalletView extends StatelessWidget {
             ('Puedes retirar', m(w['retirable'], w['currency'])),
             ('Solo para usar en la app', m(w['non_retirable'], w['currency'])),
           ]),
-          const DriverText(
-            'Puedes retirar lo que Express te pagó por cupones y viajes '
-            'gratis. Tus recargas y bonos se usan dentro de la app.',
-          ),
+          DriverText(data.zoneExtras == null
+              ? 'Puedes retirar lo que Express te pagó por cupones y viajes '
+                  'gratis. Tus recargas y bonos se usan dentro de la app.'
+              : 'Los adicionales por zona, las recargas y los bonos no se '
+                  'retiran: úsalos en tu suscripción, comisiones y compras en '
+                  'Express.'),
         ],
         if (withdrawals && reserved > 0)
           DriverBanner(
@@ -238,6 +249,13 @@ class _DriverWalletView extends StatelessWidget {
               ).then((_) => onRefresh()),
             ),
           ]),
+        if (data.zoneExtras case final extras?) ...[
+          const DriverHeading('Adicionales'),
+          DriverTiles([
+            ('Hoy', m(extras.today, extras.currency)),
+            ('Esta semana', m(extras.week, extras.currency)),
+          ]),
+        ],
         const DriverHeading('Movimientos'),
         if (data.movements.isEmpty)
           const DriverBadgeMessage(
@@ -252,12 +270,15 @@ class _DriverWalletView extends StatelessWidget {
               Builder(builder: (context) {
                 final t = driverMovementText(row, plan: plan);
                 final amount = _money(row['amount']);
+                final zone = '${row['reference']}'
+                    .startsWith(_zoneExtraReference);
+                final when = driverHistoryWhen(_hDate(row['created_at']), now);
                 return DriverRow(
                   icon: t.icon,
                   tone: amount > 0 ? DriverTone.ok : DriverTone.off,
                   title: t.label,
-                  subtitle: driverHistoryWhen(_hDate(row['created_at']), now),
-                  subtitle2: t.note,
+                  subtitle: zone ? '$when · ${t.note}' : when,
+                  subtitle2: zone ? null : t.note,
                   value: '${amount > 0 ? '+ ' : ''}${m(amount)}',
                   valueGreen: amount > 0,
                 );
