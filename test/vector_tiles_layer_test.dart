@@ -99,10 +99,21 @@ void main() {
       provider.indexOf('class ExpressBaseTileLayer'),
       provider.indexOf('class _ExpressNativeVectorScope '),
     );
-    expect(layer, contains('ExpressMapProvider.vectorMapEnabled'));
-    expect(layer, contains('ExpressMapProvider.useMapboxTiles'));
-    expect(layer, contains('publicTokenForVectorMap.isNotEmpty'));
-    expect(layer, contains('if (!vector) return raster;'));
+    expect(layer, contains('ExpressMapProvider.basemapChanges'));
+    expect(
+      layer,
+      contains('if (!ExpressMapProvider.androidVectorActive) return raster;'),
+    );
+    // La condición vive en un solo sitio (la comparte MapMotionFade).
+    final start = provider.indexOf('static bool get androidVectorActive');
+    final condition = provider.substring(
+      start,
+      provider.indexOf('static bool get nativeBasemapVisible'),
+    );
+    expect(condition, contains('vectorMapEnabled.value'));
+    expect(condition, contains('!vectorMapFailed.value'));
+    expect(condition, contains('useMapboxTiles.value'));
+    expect(condition, contains('publicTokenForVectorMap.isNotEmpty'));
     expect(provider, contains('noteMapboxTileFailure'));
     // El inicio del conductor sigue usando la superposición solo en web.
     final home = File('lib/video_style_home.dart').readAsStringSync();
