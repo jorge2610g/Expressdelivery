@@ -1,5 +1,11 @@
 # Registro de cambios de Express
 
+- (PR #NNNN) **Cancelar viaje: 5 minutos gratis.** La cotización y el cobro usan la misma regla desde que se asigna el conductor, y la app avisa cuánto se cobrará después. Migración `20261226010000` (sin aplicar).
+- (PR #NNNN) **Compra mínima obligatoria en Restaurante y Súper.** La app dice cuánto falta y el servidor rechaza el pedido. Migración `20261226020000` (sin aplicar).
+- (PR #NNNN) **El cliente puede cancelar su pedido** antes de que el local lo acepte, salvo si ya está pagado. Migración `20261226030000` (sin aplicar).
+- (PR #NNNN) **Cerrar sesión pide confirmación** en el Perfil del pasajero y del conductor.
+- (PR #NNNN) **Contactos de confianza:** se pueden cambiar y borrar.
+- (PR #NNNN) **Punto de recogida comprobado:** el servidor rechaza uno a más de 250 m del teléfono en viajes inmediatos. Migración `20261226040000` (sin aplicar; aplicarla antes de publicar la app).
 - (PR #1175) **APK de Express Admin 1.1.6 y Express Restaurante 2.0.4.** Pedidos por el propietario: traen el rediseño igual a las maquetas y, en el Inicio del panel, los accesos de dos en dos (Adminexpress #389 y #390, Express_Restaurante #20). Sin probar en teléfono. Solo documentación.
 - (PR #1174) **Estado actual al día.** El panel de administración ya sigue su maqueta (Adminexpress #386). Solo documentación.
 - (PR #1173) **Panel de restaurantes igual a su maqueta.** Colores, letra, botones, campos, ventanas, estados vacíos y tamaños, en computadora y teléfono. No cambia consultas, cobros ni permisos. Comparador en `docs/maquetas/flujo-restaurante/comparar/`. En la app Android llega con el próximo APK de restaurantes.

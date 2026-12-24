@@ -475,6 +475,7 @@ Partes de la tarjeta:
     - solo si es Moto Plus: «⛱ Moto Plus · con sombrilla» en azul;
     - a la derecha, el botón **Waze** (`navigation`, azul de marca sobre `#E6EEFC`).
   - En camino y llegó: el botón **«Cancelar viaje»** con borde rojo `#D92D20`, 48 px, en forma de píldora. En viaje no se muestra.
+    - Al tocarlo se confirma (propietario, 2026-12-24). Gratis los primeros 5 minutos desde que se asignó el conductor: «Cancelar ahora es gratis. Después de 5 minutos se cobran {monto}.» con «Seguir esperando» y «Cancelar viaje». Pasados los 5 minutos: «Cancelar con cobro», con el monto. Vale igual en camino y al llegar; el monto y el tiempo los calcula el servidor (`cancellation_fee_quote_v1`).
 - **En el mapa**:
   - la moto del conductor;
   - la ruta;
@@ -710,6 +711,7 @@ Seguimiento: Pedido ▶ Preparando ▶ Repartidor ▶ En camino ▶ Entregado �
 3. **Producto** (`18a-producto`; `_DeliveryProductPage`): hoja al 92 %. Foto, promoción, precio y precio anterior, grupos de opciones («Elige 1», «Opcional»; «Incluido» o «+ $»), nota, «Otras personas lo combinaron con», cantidad y «Agregar · total». Si falta una opción: «Completa la opción: …». Al agregar: «Producto agregado al carrito.».
 4. **Carrito** (`19-carrito`; `_DeliveryCartPage`): local, productos con opciones y nota, + y −, productos sugeridos del mismo local, «Volver al local y agregar más», subtotal e «Ir a pagar · total». Vacío: «Tu carrito está vacío». El carrito es de un solo local: al agregar de otro, se reemplaza (así funciona hoy).
 5. **Último paso** (`20-ultimo-paso`, `20a-factura`, `20b-resumen`, `20j-direccion`; `_DeliveryCheckoutV2Page`), en este orden:
+   - Compra mínima (propietario, 2026-12-24): si los productos no llegan al mínimo del local, en el carrito y aquí sale «Te faltan {monto} para la compra mínima» y el botón de continuar o pedir queda deshabilitado. El servidor también lo rechaza. No cuentan el envío, la propina ni la prioridad.
    - Entrega: mapa pequeño de 150 px con la ruta real por calles, siempre completa y centrada, e íconos de 26 px (local azul, casa verde) que no la tapan; sin ruta, una línea de puntos (`lib/delivery_route_mini_map.dart`). Debajo, dirección y «Cambiar» (direcciones guardadas o «Agregar nueva dirección», que abre el mapa).
    - Cómo entregar: En puerta, Llamarme, Conserjería, Dejar afuera; e indicaciones al repartidor.
    - Nota para el local, propina, entrega prioritaria y cupón.
@@ -725,6 +727,7 @@ Seguimiento: Pedido ▶ Preparando ▶ Repartidor ▶ En camino ▶ Entregado �
    - La maqueta no dibuja la página de Mercado Pago: solo marca su lugar. Los botones punteados «Simular: …» no van en la app.
 7. **Transferencia** (`20f` a `20i`; `_transferCard`): «Todavía no transfieras» → datos del banco y «Subir foto del comprobante» → «Verificando tu pago» → aprobado o rechazado.
 8. **Seguimiento** (`21` a `21e`; `_DeliveryOrderTrackingPage`): mapa con local, casa y repartidor, y la misma tarjeta del viaje, que sube y baja:
+   - **Cancelar pedido** (propietario, 2026-12-24): botón de borde rojo mientras el local no lo acepte y el pedido no esté pagado ni tenga comprobante enviado. Confirma «¿Cancelar pedido?» («Volver» / «Cancelar pedido») y la pantalla de cancelado dice «Cancelaste el pedido». Si ya está pagado, el servidor responde «Este pedido ya está pagado. Escríbele al local para cancelarlo.».
 
 | Estado | Título | Texto |
 |---|---|---|
@@ -789,7 +792,7 @@ El grupo «Soporte y seguridad» del Perfil queda: Avisos (contador rojo de sin 
    - La nota del pasajero se muestra en el Perfil (hoy sale «—» aunque el dato existe).
 6. **Calificar** (`24a-calificar`): una sola ventana. Viaje o envío: texto de privacidad, 5 estrellas ya marcadas y comentario privado opcional. Pedido: elegir comercio o producto, estrellas y opinión (no es privada; sale en Opiniones). «Después» o «Enviar».
 7. **Inicio no pide calificar** (2026-12-23, orden del propietario): se quitaron la barra «Califica al conductor» y la ventana suelta de la sombrilla. Las dos cosas salen solo en «Llegaste a …»; lo que quede sin calificar está en Perfil → Calificaciones.
-8. **Contactos de confianza** (`25-contactos`; `_SafetyPage`): lista, vacío y «Agregar contacto» (nombre y teléfono con el código del país). El SOS sigue solo dentro del viaje.
+8. **Contactos de confianza** (`25-contactos`; `_SafetyPage`): lista, vacío y «Agregar contacto» (nombre y teléfono con el código del país). Cada contacto se puede cambiar (lápiz, la misma ventana) y borrar (papelera, con la confirmación «¿Borrar contacto?») (propietario, 2026-12-24). El SOS sigue solo dentro del viaje.
 9. **Privacidad y datos** (`25a-privacidad`; `ExpressPrivacyDataPage`): mismos textos, enlaces, correo y las dos confirmaciones para eliminar la cuenta (escribir ELIMINAR).
 
 ### 4.20 Lugares guardados (capturas `26` a `26d`)
@@ -847,7 +850,7 @@ Fuente en la maqueta: `generador/cuenta.py`. Copiado como está hoy, con la pale
 
 En la app: `_logout` (`lib/mobile_main.dart`) y `ExpressAuthPage` (`lib/auth_entry.dart`). Copiado como está hoy.
 
-1. **Cerrar sesión** sale al instante, sin preguntar, y muestra la pantalla de entrada (D19).
+1. **Cerrar sesión** pregunta «¿Cerrar sesión?» con «Volver» y «Cerrar sesión», en el Perfil del pasajero y del conductor; al confirmar muestra la pantalla de entrada (D19 resuelto, 2026-12-24). En las pantallas de bloqueo o verificación sale sin preguntar.
 2. **Entrar** (`29-entrar`, `29b-entrar-error`): correo, contraseña con ojo, «¿Olvidaste tu contraseña?», Ingresar, Continuar con Google (y con Apple solo en iPhone), Crear una cuenta, Privacidad y Términos. Los mensajes son los exactos de la app.
 3. **Crear cuenta** (`29a-crear-cuenta`): nombre, país y teléfono, código de asesor (opcional), correo y contraseña de 8 caracteres o más. Google no aparece aquí, salvo si se llegó por el QR de un asesor. Al terminar vuelve a Entrar con «Cuenta Express creada. Confirma tu correo para ingresar. Tu número quedará registrado sin código SMS.»
 4. No están en la maqueta: la corrección de correos mal escritos («¿Quisiste decir…?»), la revisión del código de asesor y la pantalla de contraseña nueva que abre el enlace del correo.
@@ -1019,13 +1022,13 @@ Los botones «Simular» no pasan a la app.
 - **D11 – Puntos de recogida.** Resuelto (2026-12-22): si no hay calles cerca, el punto se pone a mano. Pendiente: ¿El panel podrá agregar, mover o quitar puntos (terminal, hospital, mall)? ¿El destino también usa puntos fijos? Al ser un cambio grande, ¿lleva interruptor por zona?
 - **D12 – Precio y punto de partida.** El precio se ve antes de elegir el punto exacto, que puede moverse hasta 200 m. ¿Se mantiene el precio mostrado (sugerido) o se recalcula?
 - **D13 – Envíos.** (a) En la app hay que elegir el vehículo; la maqueta entra con Moto ya elegida. (b) ¿Llenar solo el remitente con el nombre y teléfono de la cuenta? (c) ¿Pedir un código al destinatario para confirmar la entrega? Hoy los envíos no tienen PIN. (d) ¿Qué métodos de pago admite un envío y puede pagar el destinatario?
-- **D14 – Pedidos.** (a) Hoy el cliente no puede cancelar un pedido desde el seguimiento: ¿se permite hasta que el local lo acepte (sugerido)? (b) Al agregar de otro local el carrito se vacía sin avisar: ¿se pregunta antes (sugerido)? (c) Un cupón que no sirve no muestra ningún aviso: ¿se agrega (sugerido)? (d) La compra mínima solo se muestra: ¿debe impedir pagar?
+- **D14 – Pedidos.** (a) Resuelto (propietario, 2026-12-24): el cliente cancela hasta que el local lo acepte, salvo pedido ya pagado. (b) Al agregar de otro local el carrito se vacía sin avisar: ¿se pregunta antes (sugerido)? (c) Un cupón que no sirve no muestra ningún aviso: ¿se agrega (sugerido)? (d) Resuelto (2026-12-24): la compra mínima impide pedir.
 
-- **D15 – Avisos, soporte y calificaciones.** (a) Resuelto: Avisos es solo para lo que envía Express; las notificaciones de viajes y pedidos no se guardan ahí. (b) ¿El pasajero ve su nota en el Perfil (sugerido)? (c) ¿El chat abierto desde un viaje le dice a soporte de qué viaje se trata (sugerido)? Hoy no lo dice. (d) ¿Se avisa cuando soporte responde, con un contador? (e) ¿Poder eliminar o cambiar un contacto de confianza? Hoy solo se agregan.
+- **D15 – Avisos, soporte y calificaciones.** (a) Resuelto: Avisos es solo para lo que envía Express; las notificaciones de viajes y pedidos no se guardan ahí. (b) ¿El pasajero ve su nota en el Perfil (sugerido)? (c) ¿El chat abierto desde un viaje le dice a soporte de qué viaje se trata (sugerido)? Hoy no lo dice. (d) ¿Se avisa cuando soporte responde, con un contador? (e) Resuelto (2026-12-24): se pueden cambiar y borrar.
 - **D16 – Lugares guardados.** ¿Se agregan «Cambiar nombre» y «Cambiar ubicación» (sugerido)?
 - **D17 – Editar perfil.** Resuelto (propietario, 2026-12-21): errores dentro de la ventana, «Perfil actualizado», guardar el nombre aunque se cierre la verificación, y foto del pasajero solo con la cámara y con verificación de persona real. Desde el 2026-12-22 se compara con la anterior (4.21).
 - **D18 – Métodos de pago.** Resuelto (propietario, 2026-12-21): saldo en Billetera Express, botón «Reintentar» y sin la etiqueta «Preferido / Seleccionar» (4.15).
-- **D19 – Cuenta.** (a) ¿Preguntar antes de cerrar sesión (sugerido)? (b) Iquique: ¿activar un servicio para conductores o cerrar el registro ahí hasta que lo haya (hoy se quedan trabados en el paso 1)?
+- **D19 – Cuenta.** (a) Resuelto (propietario, 2026-12-24): se pregunta antes de cerrar sesión. (b) Iquique: ¿activar un servicio para conductores o cerrar el registro ahí hasta que lo haya (hoy se quedan trabados en el paso 1)?
 - **D20 – Navidad y arranque.** (a) Animación de arranque: resuelto, «Logo que se dibuja». (b) Ícono: resuelto, C. (c) ¿Desde y hasta qué fecha se ven los dibujos navideños?
 - **D21 – Registro de conductor.** (a) ¿Se aprueba el rediseño? (b) Bolivia no pide licencia de conducir: ¿es a propósito? (c) «Vehículo y documentos»: rediseñado, ver 4.26.
 - **D23 – Precisión en «Cerca de ti»: DECIDIDO (2026-12-21).** De unos 110 m a unos 11 m. Ya aplicado en la base.

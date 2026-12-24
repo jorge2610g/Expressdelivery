@@ -704,7 +704,7 @@ class Component extends DCLogic {{
       motoStyle: 'position: absolute; z-index: 2; ' + ({{ assigned: 'left: 150px; top: 280px;', arrived: 'left: 95px; top: 370px;', ontrip: 'left: 225px; top: 300px;' }}[st.screen] || 'display: none;'),
       tripActions: [['chat_bubble_outline', 'Chat'], ['phone', 'Llamar'], ['share', 'Compartir'], ['warning_amber', 'SOS']].map(([ic, l]) => ({{ icon: ic, label: l, style: 'height: 46px; border: none; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; cursor: pointer; padding: 0; ' + (l === 'SOS' ? 'background: #FEF2F2; color: #D92D20;' : 'background: #F1F3F6; color: #111827;') }})),
       nextStep: () => set({{ qrOpen: false, screen: {{ assigned: 'arrived', arrived: 'ontrip', ontrip: 'done' }}[st.screen] || 'done' }}),
-      cancelTrip: () => set({{ screen: 'route' }}),
+      cancelTrip: () => set({{ cxO: true, cxPaid: false }}),
       stars: [1, 2, 3, 4, 5].map((n) => ({{ label: n + ' estrellas', fill: n <= (st.rating || 0) ? '#F59E0B' : 'none', pick: () => set({{ rating: n }}) }})),
       tips: ['Sin propina', '$500', '$1.000', '$2.000'].map((t) => ({{ label: t, pick: () => set({{ tip: t }}), style: 'min-height: 48px; border-radius: 12px; font-size: 13px; font-weight: 700; cursor: pointer; border: 2px solid ' + ((st.tip || 'Sin propina') === t ? '{BLUE}' : '#E5E7EB') + '; background: ' + ((st.tip || 'Sin propina') === t ? '#E6EEFC' : '#FFFFFF') }})),
       finish: () => (!(st.rating > 0) || (st.plus !== false && !st.umb)) ? null : set({{ screen: 'home', dest: '', rating: 0, tip: 'Sin propina', umb: null }}),

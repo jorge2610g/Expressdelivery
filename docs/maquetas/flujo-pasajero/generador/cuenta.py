@@ -4,7 +4,7 @@ proto.py inserta HTML y JS en la maqueta. Aquí las llaves van normales, sin dob
 Las imágenes de img/ son copias reducidas de assets/modo/ y assets/branding/ de la app.
 """
 import base64, os
-from pedidos import B, I, IF, FOR, BT, SIM, PAGE, bar
+from pedidos import B, I, IF, FOR, BT, SIM, PAGE, bar, dialog, TX, OK
 from soporte import prow
 
 def img(n):
@@ -43,7 +43,11 @@ AUTH = IF('auIs', f"""<div style="{PAGE};overflow-y:auto"><div style="flex:none;
 {IF('auLog', '<div style="display:flex;align-items:center;gap:12px;margin:16px 0;font-size:14px;color:#6B7280"><span style="flex:1;height:1px;background:#E5E7EB"></span>o<span style="flex:1;height:1px;background:#E5E7EB"></span></div>' + BT('auIn', OUT + 'height:52px;color:#111827', f'<span style="font-size:21px;font-weight:900;color:{B}">G</span>Continuar con Google'), 'true')}
 <div style="height:14px;flex:none"></div>{BT('auTog', OUT + f'height:50px;color:{B}', '{{auTogTx}}')}
 <div style="margin-top:18px;display:flex;justify-content:center;align-items:center;font-size:14px;color:#4B5563">{BT('auWeb', LINK, 'Privacidad')}·{BT('auWeb', LINK, 'Términos')}</div></div></div></div>""")
-HTML = MODE + '\n' + AUTH
+# ---- Confirmaciones: cerrar sesión y cancelar el viaje ----
+TXT = '<span style="font-size:14px;line-height:1.4;color:#4B5563">'
+OUTASK = dialog('cuAsk', '¿Cerrar sesión?', '', TX('cuNo', 'Volver') + OK('cuYes', 'Cerrar sesión'))
+CXASK = dialog('cxIs', '{{cxTitle}}', TXT + '{{cxText}}</span>' + BT('cxSim', SIM + 'align-self:flex-start;', '{{cxSimLabel}}'), TX('cxNo', 'Seguir esperando') + OK('cxYes', '{{cxOk}}'))
+HTML = MODE + '\n' + AUTH + '\n' + OUTASK + '\n' + CXASK
 STEPS = [('cumode','Conducir con Express: elegir modo'),('culogin','Cerrar sesión: pantalla de entrada'),('cusignup','Crear cuenta')]
 
 JS = r"""
@@ -57,7 +61,12 @@ JS = r"""
       cuMode: st.screen === 'mode', cuBack: () => set(cuLeave), cuPass: () => set(cuLeave),
       cuDrvText: cuS ? 'Entra a conducir con Express' : 'Regístrate para conducir con Express',
       cuDrv: () => set(cuS === 4 ? { ...cuLeave, ...cuNote('Aquí se abre el modo Conductor.') } : { screen: 'drvreg', vdEd: false, drS: 'intro', drCam: '', drEdit: false, oToast: '' }),
-      cuOut: () => set({ screen: 'login', auR: false, auE: '', auW: '', auN: '', auP: '', auC: '', auSee: false, auS: 0, oToast: '' }),
+      cuOut: () => set({ cuQ: true }), cuAsk: st.screen === 'profile' && !!st.cuQ, cuNo: () => set({ cuQ: false }),
+      cuYes: () => set({ cuQ: false, screen: 'login', auR: false, auE: '', auW: '', auN: '', auP: '', auC: '', auSee: false, auS: 0, oToast: '' }),
+      cxIs: !!st.cxO, cxNo: () => set({ cxO: false }), cxYes: () => set({ cxO: false, screen: 'route' }),
+      cxTitle: st.cxPaid ? 'Cancelar con cobro' : 'Cancelar viaje',
+      cxText: st.cxPaid ? 'El conductor ya aceptó el viaje. Se registrará una deuda de $ 1.000. ¿Quieres continuar?' : 'Cancelar ahora es gratis. Después de 5 minutos se cobran $ 1.000.',
+      cxOk: st.cxPaid ? 'Cancelar y aceptar el cobro' : 'Cancelar viaje', cxSim: () => set({ cxPaid: !st.cxPaid }), cxSimLabel: st.cxPaid ? 'Simular: dentro de los 5 minutos ›' : 'Simular: pasaron 5 minutos ›',
     });
     const auR = !!st.auR, auS = st.auS || 0, auMail = (st.auE || '').trim(), auType = (k) => (e) => set({ [k]: e.target.value }), auCl = st.auCo !== 'BO';
     const auHome = { screen: 'home', auW: '', oToast: '' };
