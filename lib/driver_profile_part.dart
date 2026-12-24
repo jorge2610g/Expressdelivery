@@ -229,7 +229,17 @@ class _DriverProfileBody extends StatelessWidget {
                 plain: true,
                 title: 'Cerrar sesión',
                 danger: true,
-                onTap: onExit,
+                onTap: () async {
+                  final ok = await showDriverConfirm(
+                    context,
+                    icon: Icons.logout_rounded,
+                    title: '¿Cerrar sesión?',
+                    message: '',
+                    okLabel: 'Cerrar sesión',
+                    danger: true,
+                  );
+                  if (ok) onExit();
+                },
               ),
             ]),
             FutureBuilder<PackageInfo>(

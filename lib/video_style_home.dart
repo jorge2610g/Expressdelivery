@@ -6025,12 +6025,13 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     // Envíos: sin esto el teclado se reabre al volver, justo cuando su campo
     // desaparece y el mapa cambia de tamaño.
     FocusManager.instance.primaryFocus?.unfocus();
-    final confirmedPickup = await Navigator.push<PickedLocation>(
+    final confirmedPickup = await Navigator.push<ConfirmedPickup>(
       context,
       MaterialPageRoute(
         builder: (_) => PickupConfirmationPage(
           initial: originalPickup,
           parcel: serviceType == 'delivery',
+          fromDevice: _pickupFromGps,
           beforeConfirm: ensurePassengerVerified,
         ),
       ),
@@ -6239,6 +6240,16 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
           routeDistanceKm: routeDistanceKm,
           routeDurationMinutes: routeDurationMinutes,
           scheduledFor: scheduledFor,
+          // Envíos y programados no se comprueban: no se manda nada.
+          pickupPointKind: serviceType == 'delivery' || scheduledFor != null
+              ? null
+              : from.pointKind,
+          deviceLatitude: serviceType == 'delivery' || scheduledFor != null
+              ? null
+              : from.deviceLatitude,
+          deviceLongitude: serviceType == 'delivery' || scheduledFor != null
+              ? null
+              : from.deviceLongitude,
           baseFare: fareQuote['base_amount'] as num?,
           demandMultiplier: fareQuote['demand_multiplier'] as num?,
           demandLevel: fareQuote['demand_level']?.toString(),

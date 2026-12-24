@@ -2177,7 +2177,8 @@ class _PassengerContactsPageState extends State<PassengerContactsPage> {
     _future = widget.service.trustedContacts();
   });
 
-  Future<void> _add() async {
+  /// Agregar, o cambiar [contact].
+  Future<void> _add([Map<String, dynamic>? contact]) async {
     // El contacto suele estar en el mismo país que el usuario.
     Map<String, dynamic>? me;
     try {
@@ -2192,9 +2193,46 @@ class _PassengerContactsPageState extends State<PassengerContactsPage> {
     if (!mounted) return;
     final saved = await showDialog<bool>(
       context: context,
-      builder: (_) => _ContactDialog(service: widget.service, dial: dial),
+      builder: (_) => _ContactDialog(
+        service: widget.service,
+        dial: dial,
+        contact: contact,
+      ),
     );
     if (saved == true && mounted) _reload();
+  }
+
+  Future<void> _delete(Map<String, dynamic> contact) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialog) => _PassengerDialog(
+        title: '¿Borrar contacto?',
+        actions: [
+          _textAction(dialog, 'Cancelar', () => Navigator.pop(dialog, false)),
+          _pillAction(
+            'Borrar',
+            () => Navigator.pop(dialog, true),
+            color: PassengerPalette.red,
+          ),
+        ],
+        children: [
+          Text(
+            '${contact['name']} dejará de ser un contacto de confianza.',
+            style: TextStyle(fontSize: 14, color: _P.text(dialog)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    try {
+      await widget.service.deleteTrustedContact(contact['id'].toString());
+      if (mounted) _reload();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(friendlyActionError('No se pudo borrar', e))),
+      );
+    }
   }
 
   @override
@@ -2267,6 +2305,22 @@ class _PassengerContactsPageState extends State<PassengerContactsPage> {
                                   ],
                                 ),
                               ),
+                              IconButton(
+                                tooltip: 'Cambiar contacto',
+                                icon: Icon(
+                                  Icons.edit_outlined,
+                                  color: _P.accent(context),
+                                ),
+                                onPressed: () => _add(rows[i]),
+                              ),
+                              IconButton(
+                                tooltip: 'Borrar contacto',
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  color: PassengerPalette.red,
+                                ),
+                                onPressed: () => _delete(rows[i]),
+                              ),
                             ],
                           ),
                         ),
@@ -2279,7 +2333,7 @@ class _PassengerContactsPageState extends State<PassengerContactsPage> {
                 context,
                 label: 'Agregar contacto',
                 icon: Icons.person_add_alt,
-                onPressed: _add,
+                onPressed: () => _add(),
               ),
             ],
           );
@@ -2292,16 +2346,32 @@ class _PassengerContactsPageState extends State<PassengerContactsPage> {
 class _ContactDialog extends StatefulWidget {
   final ExpressService service;
   final String dial;
-  const _ContactDialog({required this.service, required this.dial});
+
+  /// El contacto que se cambia; null al agregar.
+  final Map<String, dynamic>? contact;
+  const _ContactDialog({
+    required this.service,
+    required this.dial,
+    this.contact,
+  });
 
   @override
   State<_ContactDialog> createState() => _ContactDialogState();
 }
 
 class _ContactDialogState extends State<_ContactDialog> {
-  final _name = TextEditingController();
-  final _phone = TextEditingController();
+  late final _name = TextEditingController(
+    text: widget.contact?['name']?.toString(),
+  );
+  late final _phone = TextEditingController(text: _localPhone());
   bool _saving = false;
+
+  String _localPhone() {
+    final phone = widget.contact?['phone']?.toString() ?? '';
+    return phone.startsWith(widget.dial)
+        ? phone.substring(widget.dial.length).trim()
+        : phone;
+  }
 
   @override
   void dispose() {
@@ -2316,10 +2386,18 @@ class _ContactDialogState extends State<_ContactDialog> {
     }
     setState(() => _saving = true);
     try {
-      await widget.service.addTrustedContact(
-        name: _name.text.trim(),
-        phone: expressNormalizeWithDial(widget.dial, _phone.text),
-      );
+      final name = _name.text.trim();
+      final phone = expressNormalizeWithDial(widget.dial, _phone.text);
+      final id = widget.contact?['id']?.toString();
+      if (id == null) {
+        await widget.service.addTrustedContact(name: name, phone: phone);
+      } else {
+        await widget.service.updateTrustedContact(
+          id: id,
+          name: name,
+          phone: phone,
+        );
+      }
       if (mounted) Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;

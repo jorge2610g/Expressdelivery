@@ -5,6 +5,8 @@ import 'package:expressdelivery/saved_addresses_page.dart';
 import 'package:expressdelivery/services/express_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 class _Fake implements ExpressService {
   _Fake({
@@ -39,6 +41,24 @@ class _Fake implements ExpressService {
   Future<void> markAnnouncementRead(String id) async => read.add(id);
   @override
   Future<List<Map<String, dynamic>>> savedAddresses() async => places;
+  List<Map<String, dynamic>> contacts = [
+    {'id': 'c1', 'name': 'Ana', 'phone': '+56911112222'},
+  ];
+  @override
+  Future<List<Map<String, dynamic>>> trustedContacts() async => contacts;
+  @override
+  Future<Map<String, dynamic>?> myUser({bool forceRefresh = false}) async =>
+      {'phone': '+56900000000'};
+  @override
+  Future<void> updateTrustedContact({
+    required String id,
+    required String name,
+    required String phone,
+  }) async => contacts = [
+    {'id': id, 'name': name, 'phone': phone},
+  ];
+  @override
+  Future<void> deleteTrustedContact(String id) async => contacts = [];
   @override
   Future<bool> phoneIsRegistered(String phone) async => phoneTaken;
   @override
@@ -93,6 +113,18 @@ Future<void> _pump(
 }
 
 void main() {
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    await Supabase.initialize(
+      url: 'https://example.supabase.co',
+      publishableKey: 'anon',
+      authOptions: const FlutterAuthClientOptions(
+        localStorage: EmptyLocalStorage(),
+      ),
+    );
+  });
+
   testWidgets('campana: contador rojo y onTap propio', (t) async {
     var taps = 0;
     await _pump(
@@ -531,5 +563,30 @@ void main() {
       );
       expect(out.notice, 'Tu número sigue siendo el mismo.');
     });
+  });
+
+  testWidgets('Contactos de confianza: cambiar y borrar', (t) async {
+    final svc = _Fake();
+    await _pump(t, PassengerContactsPage(service: svc));
+    await t.tap(find.byTooltip('Cambiar contacto'));
+    await t.pumpAndSettle();
+    expect(find.text('Ana'), findsNWidgets(2));
+    await t.enterText(find.byType(TextField).first, 'Ana María');
+    await t.tap(find.text('Guardar'));
+    await t.pumpAndSettle();
+    expect(svc.contacts.single['name'], 'Ana María');
+    expect(svc.contacts.single['phone'], '+56911112222');
+
+    await t.tap(find.byTooltip('Borrar contacto'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Cancelar'));
+    await t.pumpAndSettle();
+    expect(svc.contacts, hasLength(1));
+    await t.tap(find.byTooltip('Borrar contacto'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Borrar'));
+    await t.pumpAndSettle();
+    expect(svc.contacts, isEmpty);
+    expect(find.text('Todavía no tienes contactos guardados.'), findsOneWidget);
   });
 }

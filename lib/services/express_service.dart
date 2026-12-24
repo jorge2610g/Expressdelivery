@@ -688,6 +688,12 @@ class ExpressService {
         params: {'p_order_id': orderId});
   }
 
+  /// El cliente cancela su pedido mientras el local no lo acepte.
+  Future<void> marketplaceCustomerCancelOrder(String orderId) async {
+    await supabase.rpc('marketplace_customer_cancel_order_v1',
+        params: {'p_order_id': orderId});
+  }
+
   /// El local cancela el pedido; el cliente ve el motivo.
   Future<void> marketplaceMerchantCancelOrder({
     required String orderId,
@@ -1785,6 +1791,9 @@ class ExpressService {
     String? pricingMode,
     bool useWallet = false,
     String? previewWhatsAppRequestId,
+    String? pickupPointKind,
+    double? deviceLatitude,
+    double? deviceLongitude,
   }) async {
     final passenger = userId;
     if (previewWhatsAppRequestId != null &&
@@ -1960,6 +1969,14 @@ class ExpressService {
       'pickup_address': routeAddresses[0],
       'pickup_latitude': pickupLatitude,
       'pickup_longitude': pickupLongitude,
+      // El servidor comprueba la distancia y borra la ubicación del teléfono.
+      if (pickupPointKind != null) 'pickup_point_kind': pickupPointKind,
+      if (pickupPointKind != null &&
+          deviceLatitude != null &&
+          deviceLongitude != null) ...{
+        'pickup_device_latitude': deviceLatitude,
+        'pickup_device_longitude': deviceLongitude,
+      },
       'destination_address': routeAddresses[1],
       'destination_latitude': destinationLatitude,
       'destination_longitude': destinationLongitude,
@@ -3654,6 +3671,26 @@ class ExpressService {
       'name': name,
       'phone': phone,
     });
+  }
+
+  Future<void> updateTrustedContact({
+    required String id,
+    required String name,
+    required String phone,
+  }) async {
+    await supabase
+        .from('trusted_contacts')
+        .update({'name': name, 'phone': phone})
+        .eq('id', id)
+        .eq('user_id', userId);
+  }
+
+  Future<void> deleteTrustedContact(String id) async {
+    await supabase
+        .from('trusted_contacts')
+        .delete()
+        .eq('id', id)
+        .eq('user_id', userId);
   }
 
   Future<void> createEmergency({

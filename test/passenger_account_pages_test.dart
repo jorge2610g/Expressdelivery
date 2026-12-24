@@ -113,6 +113,7 @@ void main() {
     VoidCallback? onRatings,
     VoidCallback? onSupport,
     VoidCallback? onPrivacy,
+    VoidCallback? onExit,
     bool driver = false,
   }) =>
       MaterialApp(
@@ -121,7 +122,7 @@ void main() {
             service: service,
             driver: driver,
             onSwitchMode: () {},
-            onExit: () {},
+            onExit: onExit ?? () {},
             onSavedAddresses: () {},
             onSafety: () {},
             onAvisos: onAvisos,
@@ -275,5 +276,27 @@ void main() {
         .first);
     final gradient = (card.decoration as BoxDecoration).gradient as LinearGradient;
     expect(gradient.colors, [PassengerPalette.blueDark, PassengerPalette.blue]);
+  });
+
+  testWidgets('Cerrar sesión pide confirmación', (tester) async {
+    await _size(tester);
+    var exits = 0;
+    await tester.pumpWidget(profile(_FakeService(), onExit: () => exits++));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Cerrar sesión'), 300,
+        scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('Cerrar sesión'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Cerrar sesión'));
+    await tester.pumpAndSettle();
+    expect(find.text('¿Cerrar sesión?'), findsOneWidget);
+    await tester.tap(find.text('Volver'));
+    await tester.pumpAndSettle();
+    expect(exits, 0);
+    await tester.tap(find.text('Cerrar sesión'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Cerrar sesión'));
+    await tester.pumpAndSettle();
+    expect(exits, 1);
   });
 }

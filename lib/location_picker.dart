@@ -36,6 +36,25 @@ class PickedLocation {
   });
 }
 
+/// Punto de recogida confirmado, con lo que el servidor usa para comprobarlo.
+class ConfirmedPickup extends PickedLocation {
+  /// corner, mid_block, manual o place (origen elegido por dirección).
+  final String pointKind;
+
+  /// Ubicación del teléfono; solo si el origen salió del GPS.
+  final double? deviceLatitude;
+  final double? deviceLongitude;
+
+  const ConfirmedPickup({
+    required super.label,
+    required super.latitude,
+    required super.longitude,
+    required this.pointKind,
+    this.deviceLatitude,
+    this.deviceLongitude,
+  });
+}
+
 /// Campo activo de la hoja «Planifica tu viaje».
 enum LocationPlanField { origin, destination }
 
@@ -1269,11 +1288,15 @@ class PickupConfirmationPage extends StatefulWidget {
   /// Envío: textos de recogida del paquete.
   final bool parcel;
 
+  /// El punto inicial es la ubicación del teléfono (no una dirección elegida).
+  final bool fromDevice;
+
   const PickupConfirmationPage({
     super.key,
     required this.initial,
     this.beforeConfirm,
     this.parcel = false,
+    this.fromDevice = false,
   });
 
   @override
@@ -1289,6 +1312,8 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
   // El punto de abordaje solo puede estar a 200 m de tu ubicación.
   static const double _pickupLimitMeters = 200;
   late LatLng limitCenter;
+  /// [limitCenter] es la ubicación del teléfono.
+  late bool limitFromDevice = widget.fromDevice;
   /// Puntos fijos de recogida sobre la calle; vacío si no hay calles cerca.
   List<StreetPoint> streetPoints = const [];
   StreetPoint? selectedPoint;
@@ -1307,6 +1332,14 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
     pickup = widget.initial;
     pickupAnchor = LatLng(pickup.latitude, pickup.longitude);
     limitCenter = pickupAnchor;
+    // Al reintentar, el punto ya confirmado trae la ubicación del teléfono.
+    final previous = widget.initial;
+    if (previous is ConfirmedPickup) {
+      final lat = previous.deviceLatitude;
+      final lng = previous.deviceLongitude;
+      limitFromDevice = lat != null && lng != null;
+      if (lat != null && lng != null) limitCenter = LatLng(lat, lng);
+    }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _snapToNearest(pickupAnchor);
     });
@@ -1489,6 +1522,21 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
     }
   }
 
+  ConfirmedPickup _confirmed() => ConfirmedPickup(
+        label: pickup.label,
+        latitude: pickup.latitude,
+        longitude: pickup.longitude,
+        pointKind: !limitFromDevice
+            ? 'place'
+            : selectedPoint == null
+                ? 'manual'
+                : selectedPoint!.corner
+                    ? 'corner'
+                    : 'mid_block',
+        deviceLatitude: limitFromDevice ? limitCenter.latitude : null,
+        deviceLongitude: limitFromDevice ? limitCenter.longitude : null,
+      );
+
   @override
   void dispose() {
     pickupSettleDebounce?.cancel();
@@ -1541,6 +1589,7 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
         );
         pickupAnchor = point;
         limitCenter = point;
+        limitFromDevice = true;
         streetPoints = const [];
         selectedPoint = null;
         pickupMapMoving = false;
@@ -1873,7 +1922,7 @@ class _PickupConfirmationPageState extends State<PickupConfirmationPage> {
                                       if (check != null &&
                                           !await check(context)) return;
                                       if (!context.mounted) return;
-                                      Navigator.pop(context, pickup);
+                                      Navigator.pop(context, _confirmed());
                                     },
                               style: FilledButton.styleFrom(
                                 backgroundColor: _expressBlue,
