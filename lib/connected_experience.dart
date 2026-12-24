@@ -1130,9 +1130,13 @@ class _CustomerShellState extends State<_CustomerShell> {
     return state.initial == null ? null : modules;
   }
 
+  /// Con qué se abrió la portada desde el inicio; se usa una sola vez.
+  MarketEntry? _marketEntry;
+
   /// Restaurante o Súper desde el inicio.
-  void _openMarketService(String key) {
+  void _openMarketService(String key, [MarketEntry? entry]) {
     setState(() {
+      _marketEntry = entry;
       index = 0;
       quickDestinationOnEntry = false;
       marketCategoryKey = key;
@@ -1674,6 +1678,7 @@ class _CustomerShellState extends State<_CustomerShell> {
       final marketPage = ExpressDeliveryV2Page(
         key: ValueKey('market-$marketCategoryKey'),
         service: widget.service,
+        entry: _marketEntry,
         bell: PassengerBellButton(service: widget.service),
         restoreOrderId: restoreId,
         initialCategoryKey: marketCategoryKey,

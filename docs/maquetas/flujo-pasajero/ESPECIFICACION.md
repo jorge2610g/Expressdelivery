@@ -161,7 +161,7 @@ En la app hoy: `PassengerMapHome` y `_PassengerInitialPanel` (`lib/video_style_h
 
 #### 4.1.0a Inicio con los 4 servicios: sigue hacia abajo (captura `01p-inicio-4-servicios-abajo`)
 
-**Pedido del propietario (2026-12-24, con video). Falta su visto bueno y pasarlo a la app.**
+**Pedido del propietario (2026-12-24, con video). Visto bueno dado el mismo día; en la app desde #1179.**
 
 - Solo con Viajes, Envíos, Restaurante y Súper **activos**. Si falta uno, o está en «Muy pronto», el inicio queda como en 4.1.
 - El buscador «¿A dónde vas?» queda fijo arriba al bajar.

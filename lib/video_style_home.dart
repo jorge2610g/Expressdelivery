@@ -6,7 +6,12 @@ import 'driver_refresh.dart';
 import 'document_review_service.dart';
 import 'whatsapp_verification_gate.dart';
 import 'express_offline_banner.dart';
-import 'express_delivery_v2_page.dart' show marketOrderTrackingPage;
+import 'express_delivery_v2_page.dart'
+    show
+        MarketEntry,
+        PassengerHomeFeed,
+        PassengerHomeFeedStore,
+        marketOrderTrackingPage;
 import 'extra_moto_trips.dart';
 import 'voice_call_policy.dart';
 import 'private_voice_call.dart';
@@ -1172,7 +1177,7 @@ class PassengerMapHome extends StatefulWidget {
   final List<String> homeSoonServices;
 
   /// Restaurante y Súper: su portada la abre la estructura principal.
-  final ValueChanged<String>? onOpenMarketService;
+  final void Function(String key, [MarketEntry? entry])? onOpenMarketService;
 
   const PassengerMapHome({
     super.key,
@@ -4154,6 +4159,8 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     ];
   }
 
+  final _homeFeed = PassengerHomeFeedStore();
+
   Widget _buildHome(_PassengerStateData? data, {required bool serviceActive}) {
     final zoneId = activeZone?['id']?.toString();
     final motos = rideServices.any((s) =>
@@ -4163,6 +4170,15 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     final pending = data?.pendingRating;
     return PassengerHomeView(
       bell: widget.bell,
+      sectionsShown: _homeFeed,
+      sections: PassengerHomeFeed(
+        service: widget.service,
+        store: _homeFeed,
+        zoneId: zoneId,
+        latitude: current?.latitude,
+        longitude: current?.longitude,
+        onOpen: (key, [entry]) => widget.onOpenMarketService?.call(key, entry),
+      ),
       inProgress: PassengerInProgressSection(
         controller: _inProgress,
         onOpen: (item) => unawaited(_openInProgress(item)),
@@ -6910,6 +6926,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
     _nearby.dispose();
     widget.backHandler?._detach(this);
     _inProgress.dispose();
+    _homeFeed.dispose();
     ExpressConnectivityMonitor.instance.removeListener(_onConnectivityChanged);
     benefitCoupon.dispose();
     if (renewalDecisionOpen && renewalDecisionRideId != null) {

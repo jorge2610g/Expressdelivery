@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1179) **Inicio con los 4 servicios.** Con Viajes, Envíos, Restaurante y Súper activos, el inicio sigue debajo del mapa con banners, categorías, locales, descuentos y ofertas, y el buscador queda fijo arriba. Se edita en «Portada y categorías › General» del panel. Con menos servicios, el inicio no cambia. Migración `20261226060000` (aplicada).
 - (PR #1178) **Android 1.6.20+209 para Prueba interna.** Lleva la fase 3 (#1177) y lo acumulado desde la 208. Sin promover a Producción ni probar en teléfono.
 - (PR #1177) **App igual a la maqueta:** banner azul de viaje gratis, textos de Historial, ayuda y «Lugares guardados», aviso de envío programado y la Billetera de la maqueta sin «próximamente».
 - (PR #1177) **Cancelar viaje: 5 minutos gratis.** La cotización y el cobro usan la misma regla desde que se asigna el conductor, y la app avisa cuánto se cobrará después. Migración `20261226010000`.
