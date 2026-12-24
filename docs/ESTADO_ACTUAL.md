@@ -39,7 +39,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 - **Tareas programadas activas: 22.**
 - **Funciones de los últimos días:** `admin-restaurant-access` v85 (acceso temporal por entorno), `admin-order-refund`, `admin-build-worker`, `merchant-build-worker`, `merchant-push` y `express-push-dispatch` v129.
 - **Migración B de WhatsApp:** `20261206141000` está aplicada (registrada como `20261210004232`). No volver a aplicarla.
-- **Sin aplicar:** `20261226070000_envios_para_empresas` (PR #NUM; aplicarla al unir, junto con `express-push-dispatch`). También `20261023120000_driver_web_registration_approval_email`. Necesita el secreto de Vault `driver_approval_service_role_key`; sin él bloquearía las aprobaciones de conductores.
+- **Sin aplicar:** `20261226070000_envios_para_empresas` (PR #1181; aplicarla al unir, junto con `express-push-dispatch`). También `20261023120000_driver_web_registration_approval_email`. Necesita el secreto de Vault `driver_approval_service_role_key`; sin él bloquearía las aprobaciones de conductores.
 - **No aplicar nunca:** las de `docs/modulos/MIGRACIONES_CERRADAS.md`.
 - Algunos archivos de `supabase/migrations/` tienen en Supabase otra versión que la de su nombre. Es solo de registro; no se renombran.
 

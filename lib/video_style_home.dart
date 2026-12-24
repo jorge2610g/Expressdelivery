@@ -20844,7 +20844,7 @@ class _DriverActiveTripCard extends StatelessWidget {
             key: const ValueKey('merchant-courier-ready-line'),
             icon: Icons.schedule_rounded,
             text: 'El paquete está listo a las '
-                '${_driverScheduleLabel(shopReady)}.',
+                '${_driverScheduleLabel(shopReady).replaceFirst('mañana ', '')}.',
           ),
         if (shopNote != null)
           DriverRequestNote(
