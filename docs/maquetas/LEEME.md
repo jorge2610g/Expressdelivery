@@ -9,7 +9,7 @@ Las maquetas de Express son cuatro: pasajero, conductor, restaurante y administr
 | [`flujo-pasajero/`](flujo-pasajero/LEEME.md) | Toda la app del pasajero: viajes, envíos, restaurante, súper, billetera, perfil y registro. La acompaña `ESPECIFICACION.md` | **Sí, es la referencia** |
 | [`flujo-conductor/`](flujo-conductor/LEEME.md) | Toda la app del conductor. Las reglas de cada pantalla están en su `LEEME.md` | **Sí, es la referencia** |
 | [`flujo-restaurante/`](flujo-restaurante/LEEME.md) | Todo el panel de comercios, en web y teléfono, como está hoy en el código. Se abre directo en el navegador | **Sí**; los cambios pedidos se listan en su LEEME |
-| [`flujo-panel/` en Adminexpress](https://github.com/jorge2610g/Adminexpress/tree/main/docs/maquetas/flujo-panel) | Todo el panel de administración, en computadora y teléfono: como está hoy, lo ya aprobado (P y Q) y el rediseño completo por aprobar (R). Se abre directo en el navegador | **Sí, es la referencia** del panel |
+| [`flujo-panel/` en Adminexpress](https://github.com/jorge2610g/Adminexpress/tree/main/docs/maquetas/flujo-panel) | Todo el panel de administración, en computadora y teléfono: como está hoy, lo ya aprobado (P y Q) y el rediseño completo, aprobado (R). Se abre directo en el navegador | **Sí, es la referencia** del panel |
 | `icono-navidad/` | Ícono navideño: opciones y archivos finales | Sí |
 | `logos-apps/` | Logos elegidos el 23 de diciembre: Restaurantes (R3, bolsa verde) y Admin (A2, tablero), con el archivo editable `logo.svg` | Sí |
 
