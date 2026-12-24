@@ -69,9 +69,8 @@ class RestaurantAlarmView extends StatelessWidget {
     final started = !const {'pending', 'confirmed', 'awaiting_merchant'}.contains(status);
     final paid = order['payment_status']?.toString() == 'paid';
     final customer = order['customer_name']?.toString().trim() ?? '';
-    return Material(
-      color: const Color(0xB80B1A3A),
-      child: SafeArea(
+    return _Pulse(
+      builder: (context, bell) => SafeArea(
         child: Center(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(16),
@@ -79,17 +78,17 @@ class RestaurantAlarmView extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 480),
               padding: const EdgeInsets.all(22),
               decoration:
-                  BoxDecoration(color: ExpressColors.surface, borderRadius: BorderRadius.circular(24)),
+                  BoxDecoration(color: ExpressColors.surface, borderRadius: BorderRadius.circular(18)),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Container(
+                bell(Container(
                   width: 72,
                   height: 72,
                   decoration: const BoxDecoration(color: Color(0xFFFFF1C2), shape: BoxShape.circle),
                   child: const Icon(Icons.notifications_active_rounded, size: 42, color: RUi.amber),
-                ),
+                )),
                 const SizedBox(height: 10),
                 const Text('¡Pedido nuevo!',
-                    style: TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: ExpressColors.text)),
+                    style: TextStyle(fontSize: 26, height: 1.15, fontWeight: FontWeight.w900, color: ExpressColors.text)),
                 if (waiting > 1) ...[
                   const SizedBox(height: 6),
                   RChip('$waiting pedidos esperando', color: RUi.red),
@@ -99,7 +98,8 @@ class RestaurantAlarmView extends StatelessWidget {
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: ExpressColors.textMuted)),
                 Text(expressMoney(num.tryParse('${order['total_amount']}') ?? 0, currency),
-                    style: const TextStyle(fontSize: 34, fontWeight: FontWeight.w900, color: ExpressColors.text)),
+                    style: const TextStyle(
+                        fontSize: 34, height: 1.2, fontWeight: FontWeight.w900, color: ExpressColors.text)),
                 const SizedBox(height: 4),
                 RChip(
                     '${receiptPaymentLabel(order['payment_method']?.toString())} · ${paid ? 'Pagado' : 'Pendiente'}',
@@ -150,9 +150,9 @@ class RestaurantAlarmView extends StatelessWidget {
                     key: const ValueKey('alarm-accept'),
                     style: FilledButton.styleFrom(
                       backgroundColor: RUi.green,
-                      minimumSize: const Size.fromHeight(60),
+                      minimumSize: const Size.fromHeight(52),
                       textStyle: TextStyle(
-                          fontFamily: ExpressType.family, fontSize: 18, fontWeight: FontWeight.w900),
+                          fontFamily: ExpressType.family, fontSize: 16, fontWeight: FontWeight.w700),
                     ),
                     onPressed: busy ? null : onAccept,
                     icon: const Icon(Icons.check_rounded),
@@ -161,12 +161,10 @@ class RestaurantAlarmView extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 TextButton(
-                    style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
                     onPressed: busy ? null : onView,
                     child: const Text('Ver pedido (silencia 1 minuto)')),
                 TextButton(
-                    style: TextButton.styleFrom(
-                        foregroundColor: RUi.red, minimumSize: const Size(0, 48)),
+                    style: TextButton.styleFrom(foregroundColor: RUi.red),
                     onPressed: busy ? null : onReject,
                     child: const Text('No puedo atenderlo')),
               ]),
@@ -178,24 +176,86 @@ class RestaurantAlarmView extends StatelessWidget {
   }
 }
 
+/// Fondo que late y campana que se balancea. Con las animaciones apagadas en el
+/// equipo queda fijo.
+class _Pulse extends StatefulWidget {
+  const _Pulse({required this.builder});
+  final Widget Function(BuildContext context, Widget Function(Widget) bell) builder;
+
+  @override
+  State<_Pulse> createState() => _PulseState();
+}
+
+class _PulseState extends State<_Pulse> with SingleTickerProviderStateMixin {
+  late final _beat = AnimationController(vsync: this, duration: const Duration(seconds: 1));
+  bool _still = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _still = MediaQuery.disableAnimationsOf(context);
+    if (_still) {
+      _beat.stop();
+    } else if (!_beat.isAnimating) {
+      _beat.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _beat.dispose();
+    super.dispose();
+  }
+
+  /// Ida y vuelta de 0 a 1 en cada segundo.
+  double get _wave => Curves.ease.transform(1 - (2 * _beat.value - 1).abs());
+
+  @override
+  Widget build(BuildContext context) {
+    Widget bell(Widget child) => _still
+        ? child
+        : AnimatedBuilder(
+            animation: _beat,
+            child: child,
+            builder: (_, child) =>
+                Transform.rotate(angle: (2 * _wave - 1) * 14 * 3.14159265 / 180, child: child),
+          );
+    final body = widget.builder(context, bell);
+    return AnimatedBuilder(
+      animation: _beat,
+      child: body,
+      builder: (_, child) => Material(
+        color: _still
+            ? const Color(0xCC991B1B)
+            : Color.lerp(const Color(0xB8B45309), const Color(0xDBB91C1C), _wave),
+        child: child,
+      ),
+    );
+  }
+}
+
 /// Opción con círculo de selección, usada en el sonido y en el motivo.
 class _Option extends StatelessWidget {
-  const _Option({required this.label, this.sub, required this.selected, required this.onTap, this.trailing});
+  const _Option(
+      {required this.label, this.sub, required this.selected, required this.onTap, this.trailing, this.reason = false});
   final String label;
   final String? sub;
   final bool selected;
   final VoidCallback onTap;
   final Widget? trailing;
 
+  /// Fila de motivo de cancelación: algo más baja y con radio 12.
+  final bool reason;
+
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
+        padding: EdgeInsets.only(bottom: reason ? 7 : 8),
         child: Material(
           color: selected ? ExpressColors.blueInk : ExpressColors.surface,
           shape: RoundedRectangleBorder(
             side: BorderSide(
                 color: selected ? ExpressColors.blue : ExpressColors.border, width: selected ? 2 : 1),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(reason ? 12 : 14),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -203,10 +263,12 @@ class _Option extends StatelessWidget {
             child: ConstrainedBox(
               constraints: const BoxConstraints(minHeight: 48),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                padding: reason
+                    ? const EdgeInsets.symmetric(horizontal: 12, vertical: 8)
+                    : const EdgeInsets.fromLTRB(14, 6, 8, 6),
                 child: Row(children: [
                   Icon(selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
-                      size: 22, color: selected ? ExpressColors.blue : ExpressColors.textMuted),
+                      size: reason ? 21 : 22, color: selected ? ExpressColors.blue : ExpressColors.textMuted),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -245,23 +307,38 @@ Future<void> showRestaurantSoundDialog(
         }
 
         return AlertDialog(
-          title: const Text('Sonido de pedidos', style: TextStyle(fontWeight: FontWeight.w900)),
+          constraints: const BoxConstraints(minWidth: 280, maxWidth: 520),
+          titlePadding: const EdgeInsets.fromLTRB(22, 14, 14, 6),
+          contentPadding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
+          title: Row(children: [
+            const Expanded(child: Text('Sonido de pedidos')),
+            IconButton(
+                tooltip: 'Cerrar',
+                onPressed: () => Navigator.pop(context),
+                icon: const Icon(Icons.close_rounded)),
+          ]),
           content: SizedBox(
-            width: 480,
+            width: 476,
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Sonar cuando llega un pedido',
-                      style: TextStyle(fontWeight: FontWeight.w800)),
-                  subtitle: const Text('Suena fuerte y sin parar hasta que lo aceptes.'),
-                  value: on,
-                  onChanged: (v) {
-                    if (!v) restaurantAlarmStop();
-                    change(v, sound);
-                  },
-                ),
-                const SizedBox(height: 8),
+                Row(children: [
+                  const Expanded(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('Sonar cuando llega un pedido', style: TextStyle(fontWeight: FontWeight.w700)),
+                      Text('Suena fuerte y sin parar hasta que lo aceptes.',
+                          style: TextStyle(fontSize: 13, color: ExpressColors.textMuted)),
+                    ]),
+                  ),
+                  const SizedBox(width: 12),
+                  RSwitch(
+                    value: on,
+                    onChanged: (v) {
+                      if (!v) restaurantAlarmStop();
+                      change(v, sound);
+                    },
+                  ),
+                ]),
+                const SizedBox(height: 14),
                 for (final (key, name, hint) in restaurantAlarmSounds)
                   _Option(
                     label: name,
@@ -271,7 +348,7 @@ Future<void> showRestaurantSoundDialog(
                       restaurantAlarmPlay(key);
                       change(on, key);
                     },
-                    trailing: TextButton.icon(
+                    trailing: OutlinedButton.icon(
                       onPressed: () => restaurantAlarmPlay(key),
                       icon: const Icon(Icons.play_arrow_rounded),
                       label: const Text('Oír'),
@@ -391,10 +468,11 @@ class _RestaurantCancelDialogState extends State<RestaurantCancelDialog> {
     final total = expressMoney(
         num.tryParse('${o['total_amount']}') ?? 0, o['currency_code']?.toString() ?? 'CLP');
     return AlertDialog(
-      title: Text('Cancelar pedido #${widget.code}',
-          style: const TextStyle(fontWeight: FontWeight.w900)),
+      titlePadding: const EdgeInsets.fromLTRB(22, 22, 22, 12),
+      contentPadding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
+      title: Text('Cancelar pedido #${widget.code}'),
       content: SizedBox(
-        width: 460,
+        width: 416,
         child: SingleChildScrollView(
           child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Elige el motivo. El cliente lo verá.',
@@ -402,6 +480,7 @@ class _RestaurantCancelDialogState extends State<RestaurantCancelDialog> {
             const SizedBox(height: 12),
             for (final r in restaurantCancelReasons)
               _Option(
+                  reason: true,
                   label: r,
                   selected: _reason == r,
                   onTap: () => setState(() {

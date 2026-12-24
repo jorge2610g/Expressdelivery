@@ -15,11 +15,15 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 | Android del panel `com.expressdelivery.admin` | 1.1.4 (52) | Se ofrece dentro de la app. No está en Google Play |
 | Android de restaurantes `com.expressdelivery.restaurante` | 2.0.3 (2003) | Se instala a mano hasta que Google acepte la clave nueva |
 
+## En curso: el panel de administración igual a su maqueta
+
+Sin publicar, en la rama `claude/upbeat-brahmagupta-bjo6oh` de Adminexpress (PR #386). Lista y forma de comprobarlo: `Adminexpress/docs/CONTINUAR_MAQUETA_PANEL.md`. El de restaurantes ya está terminado: [`CONTINUAR_MAQUETA_RESTAURANTES.md`](CONTINUAR_MAQUETA_RESTAURANTES.md).
+
 ## En espera del próximo APK
 
 - **Express 209, sin generar.** En la web y en `main` ya están: #1118 a #1121, #1124 a #1129, #1131, #1132, #1137 y #1138, el ícono navideño, #1161 (la app se cerraba al elegir el destino en Android 14 o superior; arreglo probable, falta confirmarlo en un teléfono) y #1162 (esqueleto del Inicio del conductor). Solo se genera con «genera APK».
 - **Panel:** en la web y no en la 1.1.4: «hoy» con la hora de cada ciudad y el rediseño completo (los 18 módulos, Adminexpress #385). Falta que el propietario lo revise en la web y confirme el APK de Express Admin.
-- **Restaurantes:** nada en espera después de la 2.0.3. Su código se trae del portal con `tool/sincronizar_portal.py`.
+- **Restaurantes:** el panel igual a la maqueta (#1173), ya en la web; falta en la app después de la 2.0.3. Su código se trae del portal con `tool/sincronizar_portal.py`.
 
 ## Servicios por ciudad
 

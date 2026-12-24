@@ -82,16 +82,16 @@ class _MarketplaceMerchantSettlementsPageState
     ].where((x)=>(x.$2?.toString().trim()??'').isNotEmpty);
     return Column(children:[
       for(final (label,raw) in rows)Row(children:[
-        Expanded(child:Padding(padding:const EdgeInsets.symmetric(vertical:5),
+        Expanded(child:Padding(padding:const EdgeInsets.symmetric(vertical:3),
           child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text(label,style:const TextStyle(fontSize:12,
               color:ExpressColors.textMuted)),
             Text(raw.toString(),style:const TextStyle(fontSize:14.5,
-              fontWeight:FontWeight.w800,color:ExpressColors.text)),
+              fontWeight:FontWeight.w700,color:ExpressColors.text)),
           ]))),
         IconButton(tooltip:'Copiar $label',
           onPressed:()=>_copy(label,raw.toString()),
-          icon:const Icon(Icons.copy_rounded,size:18)),
+          icon:const Icon(Icons.copy_rounded,size:22)),
       ]),
     ]);
   }
@@ -108,11 +108,12 @@ class _MarketplaceMerchantSettlementsPageState
             mainAxisSize:MainAxisSize.min,crossAxisAlignment:CrossAxisAlignment.start,
             children:[
               Text('Servicio Express · cobrado por adelantado',
-                style:Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height:8),
+                style:const TextStyle(color:ExpressColors.textMuted)),
+              const SizedBox(height:4),
               Text(_money(cut['amount'],cut['currency_code']),
-                style:Theme.of(context).textTheme.headlineSmall),
-              const SizedBox(height:12),
+                style:const TextStyle(fontSize:26,fontWeight:FontWeight.w900,
+                  color:ExpressColors.text)),
+              const SizedBox(height:14),
               const Text('1. Transfiere a esta cuenta',
                 style:TextStyle(fontWeight:FontWeight.w900)),
               const SizedBox(height:4),
@@ -230,28 +231,26 @@ class _MarketplaceMerchantSettlementsPageState
     final last=cuts.first;
     final upToDate=due.isEmpty;
     return [
-      RHero(padding:const EdgeInsets.all(24),child:Column(
+      RHero(child:Column(
         crossAxisAlignment:CrossAxisAlignment.start,children:[
           Text(upToDate?'ESTÁS AL DÍA CON EXPRESS':'POR PAGAR A EXPRESS',
-            style:const TextStyle(fontSize:13,fontWeight:FontWeight.w800,
+            style:const TextStyle(fontSize:12,fontWeight:FontWeight.w700,
               letterSpacing:.6,color:Color(0xCCFFFFFF))),
-          const SizedBox(height:6),
           FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,
             child:Text(_money(upToDate?last['amount']:_sum(due),currency),
-              style:const TextStyle(fontSize:44,fontWeight:FontWeight.w900,
+              style:const TextStyle(fontSize:36,height:1.25,fontWeight:FontWeight.w900,
                 color:Colors.white))),
-          const SizedBox(height:4),
           Text(upToDate
             ?'Último corte: ${last['week_start']} – ${last['week_end']}'
             :'${due.length} ${due.length==1?'corte pendiente':'cortes pendientes'}',
-            style:const TextStyle(fontSize:15,color:Color(0xE6FFFFFF))),
-          const SizedBox(height:14),
+            style:const TextStyle(color:Colors.white)),
+          const SizedBox(height:12),
           Wrap(spacing:8,runSpacing:8,children:[
             _heroChip('${_orders(upToDate?[last]:due)} pedidos entregados'),
             _heroChip('Servicio Express cobrado por adelantado'),
           ]),
         ])),
-      const SizedBox(height:16),
+      const SizedBox(height:14),
       RGrid(minWidth:160,children:[
         RStat(label:'Pagado',value:_money(_sum(paid),currency),
           icon:Icons.check_circle_outline,color:RUi.green,
@@ -261,7 +260,7 @@ class _MarketplaceMerchantSettlementsPageState
           hint:'${review.length} ${review.length==1?'corte':'cortes'}'),
       ]),
       if(!upToDate)...[
-        const SizedBox(height:16),
+        const SizedBox(height:20),
         RCard(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
           const Text('Paga a esta cuenta de Express',style:TextStyle(
             fontSize:15,fontWeight:FontWeight.w900,color:ExpressColors.text)),
@@ -269,19 +268,19 @@ class _MarketplaceMerchantSettlementsPageState
           _accountData(),
         ])),
       ],
-      const SizedBox(height:22),
+      SizedBox(height:upToDate?20:8),
       const RSectionTitle('Cortes semanales',
         sub:'Solo ves el importe de Servicio Express a liquidar. '
           'La entrega de efectivo al repartidor se controla por pedido.'),
-      for(final cut in cuts)Padding(padding:const EdgeInsets.only(bottom:12),
+      for(final cut in cuts)Padding(padding:const EdgeInsets.only(bottom:14),
         child:_cutCard(cut)),
     ];
   }
   Widget _heroChip(String t)=>Container(
-    padding:const EdgeInsets.symmetric(horizontal:11,vertical:5),
+    padding:const EdgeInsets.symmetric(horizontal:9,vertical:3),
     decoration:BoxDecoration(color:Colors.white.withValues(alpha:.16),
       borderRadius:BorderRadius.circular(ExpressRadii.pill)),
-    child:Text(t,style:const TextStyle(fontSize:12.5,fontWeight:FontWeight.w800,
+    child:Text(t,style:const TextStyle(fontSize:11.5,fontWeight:FontWeight.w800,
       color:Colors.white)));
   Widget _cutCard(Map<String,dynamic> cut){
     final status=cut['status']?.toString()??'';
@@ -295,7 +294,7 @@ class _MarketplaceMerchantSettlementsPageState
     final canReport=status=='pending'||status=='rejected';
     final amount=FittedBox(fit:BoxFit.scaleDown,alignment:Alignment.centerLeft,
       child:Text(_money(cut['amount'],cut['currency_code']),
-        style:const TextStyle(fontSize:26,fontWeight:FontWeight.w900,
+        style:const TextStyle(fontSize:22,fontWeight:FontWeight.w900,
           color:ExpressColors.text)));
     final button=canReport?FilledButton.icon(
       onPressed:busy?null:()=>_report(cut),
@@ -304,33 +303,33 @@ class _MarketplaceMerchantSettlementsPageState
     return RCard(child:LayoutBuilder(builder:(context,c){
       final wide=c.maxWidth>560;
       return Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Row(children:[
-          Container(width:40,height:40,
+        Row(crossAxisAlignment:CrossAxisAlignment.start,children:[
+          Container(width:34,height:34,
             decoration:BoxDecoration(color:color.withValues(alpha:.12),
-              borderRadius:BorderRadius.circular(12)),
-            child:Icon(icon,color:color,size:22)),
+              borderRadius:BorderRadius.circular(10)),
+            child:Icon(icon,color:color,size:19)),
           const SizedBox(width:12),
           Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
             Text('${cut['week_start']} – ${cut['week_end']}',
-              style:const TextStyle(fontSize:15,fontWeight:FontWeight.w900,
+              style:const TextStyle(fontWeight:FontWeight.w900,
                 color:ExpressColors.text)),
             Text('${cut['orders']??0} pedidos entregados',
-              style:const TextStyle(fontSize:12.5,color:ExpressColors.textMuted)),
+              style:const TextStyle(fontSize:12,color:ExpressColors.textMuted)),
           ])),
           RChip(_status(status),color:color),
         ]),
-        const SizedBox(height:12),
+        const SizedBox(height:8),
         if(wide)Row(children:[
           Expanded(child:amount),
           if(button!=null)button,
         ])else...[
           amount,
-          if(button!=null)...[const SizedBox(height:10),
+          if(button!=null)...[const SizedBox(height:8),
             SizedBox(width:double.infinity,child:button)],
         ],
-        if(note!=null)Padding(padding:const EdgeInsets.only(top:8),
-          child:Text(note,style:TextStyle(fontSize:12.5,
-            fontWeight:FontWeight.w600,color:color))),
+        if(note!=null)Padding(padding:const EdgeInsets.only(top:6),
+          child:Text(note,style:TextStyle(fontSize:13,
+            fontWeight:FontWeight.w700,color:color))),
       ]);
     }));
   }

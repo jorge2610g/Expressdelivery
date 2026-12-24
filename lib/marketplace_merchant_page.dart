@@ -276,13 +276,13 @@ class _MarketplaceMerchantPanelPageState
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => MarketplaceMerchantOrderPage(
+        builder: (_) => RUi.themed(MarketplaceMerchantOrderPage(
           service: widget.service,
           orderId: orderId,
           summary: row,
           merchantName: _merchantName,
           debugDetail: widget.debugOrderDetails?[orderId],
-        ),
+        )),
       ),
     );
     if (mounted) _refresh();
@@ -294,10 +294,10 @@ class _MarketplaceMerchantPanelPageState
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => MarketplaceMerchantCataloguePage(
+        builder: (_) => RUi.themed(MarketplaceMerchantCataloguePage(
           merchantId: id,
           merchantName: _restaurantName(),
-        ),
+        )),
       ),
     );
     if (mounted) _refresh();
@@ -309,10 +309,10 @@ class _MarketplaceMerchantPanelPageState
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => MarketplaceMerchantSettlementsPage(
+        builder: (_) => RUi.themed(MarketplaceMerchantSettlementsPage(
           merchantId: id,
           merchantName: _restaurantName(),
-        ),
+        )),
       ),
     );
     if (mounted) _refresh();
@@ -442,17 +442,7 @@ class _MarketplaceMerchantPanelPageState
         ],
       );
     }
-    return SingleChildScrollView(
-      scrollDirection: Axis.horizontal,
-      child: Row(
-        children: [
-          for (final p in pills) Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: p,
-          ),
-        ],
-      ),
-    );
+    return RPills(children: pills);
   }
 
   Widget _orderCard(Map<String, dynamic> row, {bool selected = false}) {
@@ -584,7 +574,7 @@ class _MarketplaceMerchantPanelPageState
     icon: Icons.restaurant_menu_rounded,
     title: filtered ? 'No hay pedidos en esta sección' : 'Aún no hay pedidos',
     sub: 'Los nuevos pedidos aparecerán aquí para que puedas aceptarlos y prepararlos.',
-    action: OutlinedButton.icon(
+    action: FilledButton.icon(
       onPressed: _refresh,
       icon: const Icon(Icons.refresh_rounded),
       label: const Text('Actualizar pedidos'),
@@ -675,11 +665,11 @@ class _MarketplaceMerchantPanelPageState
       onRefresh: _refresh,
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
         children: [
           if (!widget.embedded) _header(),
           _pills(rows, wide: false),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           if (filtered.isEmpty)
             _emptyState(filtered: _filter != 'all')
           else
@@ -1038,8 +1028,7 @@ class _MarketplaceMerchantOrderPageState
         .join();
     final digits = phone.replaceAll(RegExp(r'\D'), '');
     Widget button(String label, IconData icon, VoidCallback onTap) => OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 48), padding: const EdgeInsets.symmetric(horizontal: 8)),
+          style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 8)),
           onPressed: onTap,
           icon: Icon(icon, size: 18),
           label: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
@@ -1193,10 +1182,10 @@ class _MarketplaceMerchantOrderPageState
   }) {
     Widget banner(String text, Color bg, Color fg) => Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(12),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
           decoration: BoxDecoration(
             color: bg,
-            borderRadius: BorderRadius.circular(10),
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Text(
             text,
@@ -1219,7 +1208,7 @@ class _MarketplaceMerchantOrderPageState
               style: TextStyle(color: ExpressColors.textMuted)),
         ),
         Text(_merchantMoney(total, currency),
-            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 17)),
+            style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 22)),
       ]),
     );
     final children = <Widget>[];
@@ -1337,7 +1326,7 @@ class _MarketplaceMerchantOrderPageState
         FilledButton.icon(
           style: FilledButton.styleFrom(
             backgroundColor: const Color(0xFF16A34A),
-            minimumSize: const Size(0, 56),
+            minimumSize: const Size(0, 52),
           ),
           onPressed: busy ? null : () => _review(true),
           icon: const Icon(Icons.check_rounded),
@@ -1349,7 +1338,7 @@ class _MarketplaceMerchantOrderPageState
           style: OutlinedButton.styleFrom(
             foregroundColor: const Color(0xFFDC2626),
             side: const BorderSide(color: Color(0xFFDC2626), width: 2),
-            minimumSize: const Size(0, 56),
+            minimumSize: const Size(0, 52),
           ),
           onPressed: busy ? null : () => _review(false),
           icon: const Icon(Icons.close_rounded),
@@ -1486,7 +1475,7 @@ class _MarketplaceMerchantOrderPageState
     bool strong = false,
   }) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+      padding: const EdgeInsets.only(top: 7),
       child: Row(
         children: [
           Expanded(
@@ -1514,12 +1503,8 @@ class _MarketplaceMerchantOrderPageState
   Widget _section({required Widget child, Color? color, Color? border}) =>
       Container(
         width: double.infinity,
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: color ?? ExpressColors.surface,
-          border: Border.all(color: border ?? ExpressColors.border),
-          borderRadius: BorderRadius.circular(14),
-        ),
+        padding: const EdgeInsets.all(18),
+        decoration: RUi.card(color: color, border: border),
         child: child,
       );
 
@@ -1546,12 +1531,14 @@ class _MarketplaceMerchantOrderPageState
       'Entregado',
     ];
     final current = _orderStageIndex(status);
+    // Los seis nombres van del mismo tamaño; en el teléfono, más chicos para que quepan.
+    final size = RUi.wide(context) ? 11.5 : 8.5;
     return Row(
       children: [
         for (var i = 0; i < labels.length; i++)
           Expanded(
             child: Padding(
-              padding: EdgeInsets.only(right: i == labels.length - 1 ? 0 : 6),
+              padding: EdgeInsets.only(right: i == labels.length - 1 ? 0 : 5),
               child: Column(
                 children: [
                   Container(
@@ -1568,9 +1555,8 @@ class _MarketplaceMerchantOrderPageState
                       labels[i],
                       maxLines: 1,
                       style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight:
-                            i == current ? FontWeight.w800 : FontWeight.w600,
+                        fontSize: size,
+                        fontWeight: FontWeight.w800,
                         color: i == current
                             ? color
                             : ExpressColors.textFaint,
@@ -1597,14 +1583,11 @@ class _MarketplaceMerchantOrderPageState
       padding: const WidgetStatePropertyAll(
         EdgeInsets.symmetric(horizontal: 20),
       ),
-      shape: WidgetStatePropertyAll(
-        RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-      ),
       textStyle: WidgetStatePropertyAll(
         TextStyle(
           fontFamily: ExpressType.family,
-          fontSize: 15,
-          fontWeight: FontWeight.w800,
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
         ),
       ),
     );
@@ -1625,9 +1608,7 @@ class _MarketplaceMerchantOrderPageState
       style: style.merge(
         OutlinedButton.styleFrom(
           foregroundColor: danger ? RUi.red : RUi.blue,
-          side: BorderSide(
-            color: danger ? ExpressColors.coralLine : ExpressColors.borderStrong,
-          ),
+          side: BorderSide(color: danger ? ExpressColors.coralLine : RUi.line),
         ),
       ),
     );
@@ -1641,7 +1622,7 @@ class _MarketplaceMerchantOrderPageState
         Widget framed(Widget body) {
           if (widget.embedded) {
             return Container(
-              decoration: RUi.card(),
+              decoration: RUi.card(color: ExpressColors.ground),
               clipBehavior: Clip.antiAlias,
               child: body,
             );
@@ -1805,6 +1786,7 @@ class _MarketplaceMerchantOrderPageState
                         '#$code',
                         style: const TextStyle(
                           fontSize: 28,
+                          height: 1.2,
                           fontWeight: FontWeight.w900,
                           color: ExpressColors.text,
                         ),
@@ -1823,7 +1805,6 @@ class _MarketplaceMerchantOrderPageState
                       child: Text(
                         customer,
                         style: const TextStyle(
-                          fontSize: 15,
                           color: ExpressColors.textSoft,
                         ),
                       ),
@@ -1845,6 +1826,7 @@ class _MarketplaceMerchantOrderPageState
                     _merchantMoney(total, currency),
                     style: const TextStyle(
                       fontSize: 28,
+                      height: 1.25,
                       fontWeight: FontWeight.w900,
                       color: ExpressColors.text,
                     ),
@@ -1871,7 +1853,9 @@ class _MarketplaceMerchantOrderPageState
                   else
                     _progress(status, color),
                   const SizedBox(height: 14),
-                  Wrap(
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
                     alignment: WrapAlignment.spaceBetween,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     spacing: 8,
@@ -1895,13 +1879,12 @@ class _MarketplaceMerchantOrderPageState
                       ),
                       if (canCancel)
                         TextButton(
-                          style: TextButton.styleFrom(
-                              foregroundColor: RUi.red, minimumSize: const Size(0, 48)),
+                          style: TextButton.styleFrom(foregroundColor: RUi.red),
                           onPressed: busy ? null : _cancel,
                           child: const Text('Cancelar pedido'),
                         ),
                     ],
-                  ),
+                  )),
                 ],
               );
             },
@@ -1936,10 +1919,7 @@ class _MarketplaceMerchantOrderPageState
                             Text(
                               '${items[i]['quantity'] ?? 1}× '
                               '${items[i]['product_name'] ?? 'Producto'}',
-                              style: const TextStyle(
-                                fontSize: 15,
-                                fontWeight: FontWeight.w600,
-                              ),
+                              style: const TextStyle(fontWeight: FontWeight.w700),
                             ),
                             for (final (g, names) in receiptModifiers(
                               items[i]['selected_modifiers'],
@@ -2133,7 +2113,6 @@ class _MarketplaceMerchantOrderPageState
         return framed(
           LayoutBuilder(
             builder: (context, c) {
-              final twoCols = c.maxWidth >= 640;
               final footerNarrow = c.maxWidth < 560;
               return Column(
                 children: [
@@ -2144,41 +2123,30 @@ class _MarketplaceMerchantOrderPageState
                         headerCard,
                         if (status == 'cancelled' &&
                             order['cancelled_by'] == 'merchant') ...[
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 14),
                           _cancelledCard(order),
                         ],
                         if (status == 'preparing') ...[
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 14),
                           _preparingCard(auto, order['preparing_at']),
                         ],
                         if (paymentMethod == 'transfer') ...[
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 14),
                           transferStepCard,
                         ],
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 14),
                         productsCard,
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 14),
                         _customerCard(contact, orderChatTexts(messages).length),
-                        const SizedBox(height: 12),
-                        if (twoCols)
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Expanded(child: deliveryCard),
-                              const SizedBox(width: 12),
-                              Expanded(child: moneyCard),
-                            ],
-                          )
-                        else ...[
-                          deliveryCard,
-                          const SizedBox(height: 12),
-                          moneyCard,
-                        ],
+                        const SizedBox(height: 14),
+                        deliveryCard,
+                        const SizedBox(height: 14),
+                        moneyCard,
                         if (settlementCard != null) ...[
-                          const SizedBox(height: 12),
+                          const SizedBox(height: 14),
                           settlementCard,
                         ],
-                        const SizedBox(height: 12),
+                        const SizedBox(height: 14),
                         statusCard,
                       ],
                     ),

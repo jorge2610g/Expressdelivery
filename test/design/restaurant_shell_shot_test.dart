@@ -1,29 +1,17 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:expressdelivery/design/express_tokens.dart';
 import 'package:expressdelivery/restaurant_courier_page.dart';
 import 'package:expressdelivery/restaurant_courier_profile.dart';
 import 'package:expressdelivery/restaurant_shell.dart';
 import 'package:expressdelivery/services/express_service.dart';
+import 'package:expressdelivery/restaurant_ui.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-Future<void> _fonts() async {
-  const root = '/root/flutter-sdk-new/bin/cache/artifacts/material_fonts';
-  Future<ByteData> r(String n) async =>
-      ByteData.view(Uint8List.fromList(await File('$root/$n').readAsBytes()).buffer);
-  final f = FontLoader('Roboto')
-    ..addFont(r('Roboto-Regular.ttf'))
-    ..addFont(r('Roboto-Medium.ttf'))
-    ..addFont(r('Roboto-Bold.ttf'));
-  await f.load();
-  final i = FontLoader('MaterialIcons')..addFont(r('MaterialIcons-Regular.otf'));
-  await i.load();
-}
+import 'restaurant_shot_fonts.dart';
 
 /// Capturas del portal de restaurantes; solo con EXPRESS_GOLDEN=1.
 final bool _skipShots = Platform.environment['EXPRESS_GOLDEN'] != '1';
@@ -31,11 +19,14 @@ final bool _skipShots = Platform.environment['EXPRESS_GOLDEN'] != '1';
 void main() {
   if (_skipShots) return;
   setUpAll(() async {
-    await _fonts();
+    await loadPortalShotFonts();
     ExpressType.family = 'Roboto';
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
-    await Supabase.initialize(url: 'http://127.0.0.1:1', anonKey: 'x');
+    await Supabase.initialize(
+        url: 'http://127.0.0.1:1',
+        anonKey: 'x',
+        authOptions: const FlutterAuthClientOptions(detectSessionInUri: false));
   });
   final access = <Map<String, dynamic>>[
     {'merchant_id': 'm1', 'merchant_name': 'Go Pollos Rhosse'}
@@ -56,6 +47,10 @@ void main() {
     },
     'stats': {'orders': 42, 'sales_products': 1860},
   };
+  final homeState = <String, dynamic>{
+    ...state,
+    'merchant': {...state['merchant'] as Map<String, dynamic>, 'auto_assign': false},
+  };
   final now = DateTime.now().toUtc();
   String ago(int m) => now.subtract(Duration(minutes: m)).toIso8601String();
   final orders = <Map<String, dynamic>>[
@@ -70,20 +65,26 @@ void main() {
     ('inicio_escritorio', const Size(1280, 980), RestaurantSection.home),
     ('perfil_escritorio', const Size(1280, 800), RestaurantSection.profile),
     ('inicio_movil', const Size(390, 1700), RestaurantSection.home),
+    // Ventana baja: las acciones de la barra lateral siguen abajo.
+    ('inicio_bajo', const Size(1280, 560), RestaurantSection.home),
   ]) {
-    testWidgets('portal restaurantes · $name', (tester) async {
+    shotWidgets('portal restaurantes · $name', (tester) async {
       tester.view.physicalSize = size * 2;
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       await tester.pumpWidget(MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: ExpressTheme.light(),
+        theme: RUi.theme(),
         home: RestaurantPortalShell(
           service: ExpressService(),
           access: access,
           onLogout: () async {},
-          debugState: state,
+          // Inicio con la asignación manual y «Pedir repartidor», como la maqueta.
+          debugState: section == RestaurantSection.home ? homeState : state,
+          debugProfile: section == RestaurantSection.home
+              ? const {'courier_mode': 'both'}
+              : null,
           debugOrders: orders,
           debugSection: section,
         ),
@@ -95,14 +96,14 @@ void main() {
       await tester.pump(const Duration(seconds: 30));
     });
   }
-  testWidgets('portal restaurantes · solicitar repartidor', (tester) async {
+  shotWidgets('portal restaurantes · solicitar repartidor', (tester) async {
     tester.view.physicalSize = const Size(1280, 1500) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ExpressTheme.light(),
+      theme: RUi.theme(),
       home: Scaffold(
         body: RestaurantCourierPage(
           merchantId: 'm1',
@@ -123,14 +124,14 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
   });
-  testWidgets('portal restaurantes · solicitar repartidor · mapa grande', (tester) async {
+  shotWidgets('portal restaurantes · solicitar repartidor · mapa grande', (tester) async {
     tester.view.physicalSize = const Size(1280, 800) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ExpressTheme.light(),
+      theme: RUi.theme(),
       home: Scaffold(
         body: RestaurantCourierPage(
           merchantId: 'm1',
@@ -160,14 +161,14 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
   });
-  testWidgets('portal restaurantes · solo repartidor · menú lateral', (tester) async {
+  shotWidgets('portal restaurantes · solo repartidor · menú lateral', (tester) async {
     tester.view.physicalSize = const Size(1280, 800) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ExpressTheme.light(),
+      theme: RUi.theme(),
       home: RestaurantPortalShell(
         service: ExpressService(),
         access: access,
@@ -184,14 +185,14 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
   });
-  testWidgets('portal restaurantes · solo repartidor · perfil', (tester) async {
+  shotWidgets('portal restaurantes · solo repartidor · perfil', (tester) async {
     tester.view.physicalSize = const Size(1280, 1100) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ExpressTheme.light(),
+      theme: RUi.theme(),
       home: const Scaffold(
         body: RestaurantCourierProfilePage(
           merchantId: 'm1',
@@ -214,7 +215,7 @@ void main() {
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('goldens/restaurante_solo_repartidor_perfil.png'));
   });
-  testWidgets('portal restaurantes · mis solicitudes', (tester) async {
+  shotWidgets('portal restaurantes · mis solicitudes', (tester) async {
     tester.view.physicalSize = const Size(1280, 900) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
@@ -226,7 +227,7 @@ void main() {
         };
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ExpressTheme.light(),
+      theme: RUi.theme(),
       home: Scaffold(
         body: RestaurantCourierRequestsPage(merchantId: 'm1', debugRows: [
           row('JOSE', 'searching'),
@@ -240,14 +241,14 @@ void main() {
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('goldens/restaurante_mis_solicitudes.png'));
   });
-  testWidgets('portal restaurantes · solicitar repartidor · móvil', (tester) async {
+  shotWidgets('portal restaurantes · solicitar repartidor · móvil', (tester) async {
     tester.view.physicalSize = const Size(390, 2400) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ExpressTheme.light(),
+      theme: RUi.theme(),
       home: Scaffold(
         body: RestaurantCourierPage(
           merchantId: 'm1',
@@ -268,7 +269,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 30));
   });
-  testWidgets('portal restaurantes · mis solicitudes · móvil', (tester) async {
+  shotWidgets('portal restaurantes · mis solicitudes · móvil', (tester) async {
     tester.view.physicalSize = const Size(390, 844) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
@@ -281,7 +282,7 @@ void main() {
         };
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ExpressTheme.light(),
+      theme: RUi.theme(),
       home: Scaffold(
         body: RestaurantCourierRequestsPage(merchantId: 'm1', debugRows: [
           row('JOSE', 'searching'),
@@ -293,14 +294,14 @@ void main() {
     await expectLater(find.byType(MaterialApp),
         matchesGoldenFile('goldens/restaurante_mis_solicitudes_movil.png'));
   });
-  testWidgets('portal restaurantes · solo repartidor · perfil · móvil', (tester) async {
+  shotWidgets('portal restaurantes · solo repartidor · perfil · móvil', (tester) async {
     tester.view.physicalSize = const Size(390, 1300) * 2;
     tester.view.devicePixelRatio = 2;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: ExpressTheme.light(),
+      theme: RUi.theme(),
       home: const Scaffold(
         body: RestaurantCourierProfilePage(
           merchantId: 'm1',

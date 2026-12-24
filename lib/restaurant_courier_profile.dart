@@ -95,23 +95,21 @@ class _RestaurantCourierProfilePageState
   }
 
   Widget _info(IconData icon, String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.only(top: 14),
         child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
           Container(
-            width: 38,
-            height: 38,
+            width: 34,
+            height: 34,
             decoration: BoxDecoration(
-                color: ExpressColors.blueInk, borderRadius: BorderRadius.circular(11)),
-            child: Icon(icon, size: 20, color: RUi.blue),
+                color: ExpressColors.blueInk, borderRadius: BorderRadius.circular(10)),
+            child: Icon(icon, size: 19, color: RUi.blue),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(label,
-                  style: const TextStyle(fontSize: 12.5, color: ExpressColors.textMuted)),
-              const SizedBox(height: 1),
-              Text(value,
-                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                  style: const TextStyle(fontSize: 13, color: ExpressColors.textMuted)),
+              Text(value, style: const TextStyle(fontWeight: FontWeight.w700)),
             ]),
           ),
         ]),
@@ -145,25 +143,24 @@ class _RestaurantCourierProfilePageState
     return LayoutBuilder(builder: (context, c) {
       final wide = c.maxWidth >= 900;
       final data = RCard(
-        margin: EdgeInsets.only(bottom: wide ? 0 : 16),
+        margin: EdgeInsets.only(bottom: wide ? 0 : 14),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Datos del local',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 6),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
           _info(Icons.storefront_outlined, 'Nombre del local', p['name']?.toString() ?? '—'),
           _info(Icons.mail_outline, 'Correo', _email),
           _info(Icons.delivery_dining_rounded, 'Costo del delivery', _deliveryCost(p)),
-          const SizedBox(height: 6),
+          const SizedBox(height: 14),
           const Text(
               'El nombre y el costo del delivery los define Express. Si necesitas cambiarlos, escríbenos desde Soporte.',
-              style: TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
+              style: TextStyle(fontSize: 13, color: ExpressColors.textMuted)),
         ]),
       );
       final location = RCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Ubicación predeterminada del local',
-              style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
-          const SizedBox(height: 4),
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+          const SizedBox(height: 3),
           Text(
               _canEdit
                   ? 'Desde aquí sale el repartidor. Busca la dirección o toca el mapa para marcar el punto.'
@@ -187,9 +184,9 @@ class _RestaurantCourierProfilePageState
         const RSectionTitle('Mi local', sub: 'Datos con los que solicitas repartidores.'),
         if (wide)
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            SizedBox(width: 380, child: data),
-            const SizedBox(width: 18),
-            Expanded(child: location),
+            Expanded(flex: 2, child: data),
+            const SizedBox(width: 16),
+            Expanded(flex: 3, child: location),
           ])
         else ...[data, location],
       ]);

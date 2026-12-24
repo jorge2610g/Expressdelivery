@@ -59,8 +59,8 @@ class _MarketplaceMerchantCataloguePageState
      .marketplaceProductEditorGet(widget.merchantId,item['id']?.toString());
    if(data['feature_enabled']!=true||!mounted)return false;
    final saved=await Navigator.push<bool>(context,MaterialPageRoute(
-     builder:(_)=>RestaurantProductEditorPage(
-       merchantId:widget.merchantId,data:data,service:widget.service)));
+     builder:(_)=>RUi.themed(RestaurantProductEditorPage(
+       merchantId:widget.merchantId,data:data,service:widget.service))));
    if(saved==true&&mounted)setState(_refresh);
    return true;
  }
@@ -74,6 +74,7 @@ class _MarketplaceMerchantCataloguePageState
    var active=item?['active']!=false;
    final ok=await showDialog<bool>(context:context,builder:(context)=>
      StatefulBuilder(builder:(context,setLocal)=>AlertDialog(
+       constraints:const BoxConstraints(minWidth:550,maxWidth:550),
        title:Text(item==null?'Nuevo producto':'Editar producto'),
        content:ConstrainedBox(constraints:const BoxConstraints(maxWidth:550),
          child:SingleChildScrollView(child:Column(
@@ -81,7 +82,7 @@ class _MarketplaceMerchantCataloguePageState
              TextField(controller:name,
                decoration:const InputDecoration(labelText:'Nombre del producto')),
              const SizedBox(height:10),
-             TextField(controller:description,maxLines:2,
+             TextField(controller:description,minLines:1,maxLines:2,
                decoration:const InputDecoration(labelText:'Descripción')),
              const SizedBox(height:10),
              TextField(controller:price,keyboardType:TextInputType.number,
@@ -89,8 +90,11 @@ class _MarketplaceMerchantCataloguePageState
              const SizedBox(height:10),
              RestaurantImageUploadField(
                controller:image,label:'Foto del producto (opcional)',enabled:true),
-             SwitchListTile(value:active,onChanged:(v)=>setLocal(()=>active=v),
-               title:const Text('Producto disponible')),
+             const SizedBox(height:10),
+             Row(children:[
+               const Expanded(child:Text('Producto disponible')),
+               RSwitch(value:active,onChanged:(v)=>setLocal(()=>active=v)),
+             ]),
            ]))),
        actions:[
          TextButton(onPressed:()=>Navigator.pop(context,false),
@@ -176,15 +180,14 @@ class _MarketplaceMerchantCataloguePageState
            if(q.isNotEmpty&&!(p['name']?.toString().toLowerCase().contains(q)??false))return false;
            return true;
          }).toList();
-         return RPage(onRefresh:()async{setState(_refresh);},children:[
+         return RPage(maxWidth:1100,onRefresh:()async{setState(_refresh);},children:[
            _header(canEdit,currency),
-           const SizedBox(height:16),
            if(!widget.embedded)...[
              _statusCard(open,canEdit),
              const SizedBox(height:12),
            ],
            _statsGrid(stats,currency),
-           const SizedBox(height:16),
+           const SizedBox(height:14),
            _toolbar(products.length,products.length-soldOut,soldOut),
            const SizedBox(height:14),
            if(products.isEmpty)REmpty(
@@ -197,16 +200,17 @@ class _MarketplaceMerchantCataloguePageState
              icon:Icons.search_off,title:'Sin resultados',
              sub:'Prueba con otro nombre o cambia el filtro.')
            else LayoutBuilder(builder:(context,c){
-             // Ancho fijo por tarjeta: igual con 1 o con 20 productos.
+             // Mismas columnas con 1 o con 20 productos, a todo el ancho.
              final narrow=c.maxWidth<600;
-             final w=narrow?(c.maxWidth-12)/2:280.0;
+             final cols=narrow?2:c.maxWidth<900?3:4;
+             final w=(c.maxWidth-12*(cols-1))/cols;
              return Wrap(spacing:12,runSpacing:12,
                alignment:WrapAlignment.start,children:[
                  for(final item in shown)SizedBox(width:w,
-                   child:_card(item,currency,canEdit,narrow?120:160)),
+                   child:_card(item,currency,canEdit,narrow)),
                ]);
            }),
-           const SizedBox(height:16),
+           const SizedBox(height:14),
            const Text('Desactivar un producto lo retira del catálogo sin '
              'borrar sus ventas ni el historial de pedidos.',
              style:TextStyle(fontSize:12,color:ExpressColors.textMuted)),
@@ -246,7 +250,7 @@ class _MarketplaceMerchantCataloguePageState
          const SizedBox(height:2),
          RChip(open?'Abierto':'Cerrado',color:color),
        ])),
-       if(canEdit)Switch(value:open,onChanged:saving?null:_setOpen),
+       if(canEdit)RSwitch(value:open,onChanged:saving?null:_setOpen),
      ]),
      if(canEdit)const Padding(padding:EdgeInsets.only(top:8),
        child:Text('Recibir nuevos pedidos. Los recibirás cuando el servicio esté disponible.',
@@ -256,75 +260,73 @@ class _MarketplaceMerchantCataloguePageState
  Widget _toolbar(int all,int available,int soldOut){
    final search=TextField(
      onChanged:(v)=>setState(()=>_query=v),
-     decoration:InputDecoration(
+     decoration:const InputDecoration(
        hintText:'Buscar producto…',
-       prefixIcon:const Icon(Icons.search),
-       filled:true,fillColor:ExpressColors.surface,
-       contentPadding:const EdgeInsets.symmetric(vertical:0,horizontal:14),
-       border:OutlineInputBorder(borderRadius:BorderRadius.circular(ExpressRadii.pill),
-         borderSide:const BorderSide(color:ExpressColors.border)),
-       enabledBorder:OutlineInputBorder(borderRadius:BorderRadius.circular(ExpressRadii.pill),
-         borderSide:const BorderSide(color:ExpressColors.border)),
+       prefixIcon:Icon(Icons.search,size:20),
      ));
-   final pills=Wrap(spacing:8,runSpacing:8,children:[
+   final pills=[
      RFilterPill('Todos · $all',selected:_filter=='all',
        onTap:()=>setState(()=>_filter='all')),
      RFilterPill('Disponibles · $available',selected:_filter=='available',
        onTap:()=>setState(()=>_filter='available')),
      RFilterPill('Agotados · $soldOut',selected:_filter=='soldout',
        onTap:()=>setState(()=>_filter='soldout')),
-   ]);
+   ];
    return LayoutBuilder(builder:(context,c){
      if(c.maxWidth<700)return Column(crossAxisAlignment:CrossAxisAlignment.start,
-       children:[search,const SizedBox(height:10),pills]);
-     return Row(children:[Expanded(child:search),const SizedBox(width:14),pills]);
+       children:[search,const SizedBox(height:10),RPills(children:pills)]);
+     return Row(children:[Expanded(child:search),const SizedBox(width:14),
+       Wrap(spacing:8,runSpacing:8,children:pills)]);
    });
  }
- Widget _card(Map<String,dynamic> item,String currency,bool canEdit,double photoH){
+ Widget _card(Map<String,dynamic> item,String currency,bool canEdit,bool narrow){
    final active=item['active']!=false;
    final img=item['image_url']?.toString().trim()??'';
    final sold=(item['sold_count'] is num)?(item['sold_count'] as num).toInt():0;
    final placeholder=Container(
      decoration:const BoxDecoration(gradient:RUi.foodGradient),
      child:const Center(child:Icon(Icons.restaurant,size:40,color:Color(0xFFC2763A))));
-   return Opacity(opacity:active?1:.6,child:Container(
+   // Lo agotado se atenúa en foto y nombre; la etiqueta, el lápiz y el
+   // interruptor se ven enteros.
+   Widget dim(Widget child)=>active?child:Opacity(opacity:.55,child:child);
+   return Container(
      decoration:RUi.card(),
      clipBehavior:Clip.antiAlias,
-     child:InkWell(
+     child:Material(type:MaterialType.transparency,child:InkWell(
        onTap:canEdit?()=>_edit(item,currency):null,
        child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-         SizedBox(height:photoH,width:double.infinity,child:Stack(fit:StackFit.expand,children:[
-           img.isEmpty?placeholder:Image.network(img,fit:BoxFit.cover,
-             errorBuilder:(_,__,___)=>placeholder),
-           if(!active)const Positioned(left:10,top:10,
+         SizedBox(height:narrow?104:130,width:double.infinity,child:Stack(fit:StackFit.expand,children:[
+           dim(img.isEmpty?placeholder:Image.network(img,fit:BoxFit.cover,
+             errorBuilder:(_,__,___)=>placeholder)),
+           if(!active)const Positioned(left:8,top:8,
              child:RChip('Agotado',color:RUi.red,solid:true)),
            if(canEdit)Positioned(right:8,top:8,child:Container(
-             width:32,height:32,
-             decoration:BoxDecoration(color:Colors.white.withValues(alpha:.92),
-               shape:BoxShape.circle),
+             width:30,height:30,
+             decoration:const BoxDecoration(color:Colors.white,shape:BoxShape.circle),
              child:const Icon(Icons.edit_outlined,size:17,
                color:ExpressColors.textSoft))),
          ])),
-         Padding(padding:const EdgeInsets.fromLTRB(12,10,12,10),
+         dim(Padding(padding:const EdgeInsets.fromLTRB(12,11,8,0),
            child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-             SizedBox(height:40,child:Text(item['name']?.toString()??'Producto',
+             SizedBox(height:42,child:Text(item['name']?.toString()??'Producto',
                maxLines:2,overflow:TextOverflow.ellipsis,
-               style:const TextStyle(fontSize:15,fontWeight:FontWeight.w800,
-                 height:1.3,color:ExpressColors.text))),
+               style:const TextStyle(fontWeight:FontWeight.w700,
+                 letterSpacing:0,height:1.45,color:ExpressColors.text))),
+             const SizedBox(height:3),
              Text(sold>0?'$sold vendidos':(active?'Disponible':'No disponible'),
                style:const TextStyle(fontSize:12,color:ExpressColors.textMuted)),
-             const SizedBox(height:6),
-             Row(children:[
-               Expanded(child:FittedBox(fit:BoxFit.scaleDown,
-                 alignment:Alignment.centerLeft,
-                 child:Text(expressMoney(item['price']??0,currency),
-                   style:const TextStyle(fontSize:20,fontWeight:FontWeight.w900,
-                     color:ExpressColors.text)))),
-               if(canEdit)Switch(value:active,
-                 activeThumbColor:Colors.white,activeTrackColor:RUi.green,
-                 onChanged:saving?null:(v)=>_toggleActive(item,v)),
-             ]),
-           ])),
+           ]))),
+         Padding(padding:const EdgeInsets.fromLTRB(12,4,10,10),
+           child:SizedBox(height:36,child:Row(children:[
+             Expanded(child:FittedBox(fit:BoxFit.scaleDown,
+               alignment:Alignment.centerLeft,
+               child:Text(expressMoney(item['price']??0,currency),
+                 style:TextStyle(fontSize:narrow?14:16,fontWeight:FontWeight.w900,
+                   color:ExpressColors.text)))),
+             const SizedBox(width:4),
+             if(canEdit)RSwitch(value:active,activeColor:RUi.green,
+               onChanged:saving?null:(v)=>_toggleActive(item,v)),
+           ]))),
        ]))));
  }
 }

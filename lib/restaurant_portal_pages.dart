@@ -194,10 +194,10 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
       );
 
   Widget _info(String label, String value) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 7),
+        padding: const EdgeInsets.only(top: 9),
         child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(
-              width: 112,
+              width: 104,
               child: Text(label,
                   style: const TextStyle(
                       fontSize: 13, color: ExpressColors.textMuted))),
@@ -215,21 +215,21 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
       alignment: Alignment.center,
       child: Text(initial,
           style: const TextStyle(
-              fontSize: 40, fontWeight: FontWeight.w900, color: Colors.white)),
+              fontSize: 32, fontWeight: FontWeight.w900, color: Colors.white)),
     );
     return Container(
-      width: 92,
-      height: 92,
+      width: 84,
+      height: 84,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: ExpressColors.surface,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(22),
         boxShadow: const [
           BoxShadow(color: Color(0x1A0F172A), blurRadius: 12, offset: Offset(0, 4))
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         child: url.isEmpty
             ? fallback
             : Image.network(url,
@@ -276,7 +276,7 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
             borderRadius: const BorderRadius.vertical(
                 top: Radius.circular(RUi.radius)),
             child: SizedBox(
-              height: 150,
+              height: RUi.wide(context) ? 150 : 110,
               width: double.infinity,
               child: cover.isEmpty
                   ? gradient
@@ -285,15 +285,15 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
                       errorBuilder: (_, __, ___) => gradient),
             ),
           ),
-          Positioned(left: 22, bottom: -40, child: _logo(name, logo)),
+          Positioned(left: 20, bottom: -40, child: _logo(name, logo)),
         ]),
-        const SizedBox(height: 50),
+        const SizedBox(height: 48),
         Padding(
-          padding: const EdgeInsets.fromLTRB(22, 0, 22, 20),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 18),
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(name.isEmpty ? 'Tu ${merchantNoun(p['category_key']?.toString())}' : name,
                 style: const TextStyle(
-                    fontSize: 24,
+                    fontSize: 22,
                     fontWeight: FontWeight.w900,
                     color: ExpressColors.text)),
             if (desc.isNotEmpty)
@@ -302,8 +302,7 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
                 child: Text(desc,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        fontSize: 14, color: ExpressColors.textMuted)),
+                    style: const TextStyle(color: ExpressColors.textMuted)),
               ),
             const SizedBox(height: 12),
             StoreShareButton(merchantId: widget.merchantId),
@@ -318,12 +317,11 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
   }
 
   Widget _form(String currency) => RCard(
-        padding: const EdgeInsets.all(20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const RSectionTitle('Información'),
+          const RSectionTitle('Información', size: 16),
           _field('Descripción', _description, lines: 3),
-          const SizedBox(height: 14),
-          RGrid(minWidth: 180, gap: 14, children: [
+          const SizedBox(height: 16),
+          RGrid(minWidth: 180, children: [
             _field('Pedido mínimo ($currency)', _minimum,
                 type: TextInputType.number, hint: '0'),
             _field('Preparación mín. (min)', _etaMin,
@@ -331,8 +329,8 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
             _field('Preparación máx. (min)', _etaMax,
                 type: TextInputType.number),
           ]),
-          const SizedBox(height: 14),
-          RGrid(minWidth: 260, gap: 14, children: [
+          const SizedBox(height: 16),
+          RGrid(minWidth: 240, children: [
             RestaurantImageUploadField(
                 controller: _image, label: 'Logo', enabled: _canEdit),
             RestaurantImageUploadField(
@@ -342,7 +340,7 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
           _field('Instrucciones de pago por transferencia', _transfer,
               lines: 3, hint: 'Banco, cuenta, titular…'),
           if (_canEdit) ...[
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             Align(alignment: Alignment.centerRight, child: _saveButton()),
           ],
         ]),
@@ -353,20 +351,20 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
 
   /// Banner de ofertas que el cliente ve en la tienda estilo supermercado.
   Widget _bannerCard() => RCard(
-        padding: const EdgeInsets.all(20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const RSectionTitle('Banner de ofertas de la tienda'),
+          const RSectionTitle('Banner de ofertas de la tienda', size: 16),
           const Text(
               'Se muestra entre las categorías y las filas de productos. Al tocarlo el cliente ve las ofertas del día.',
               style: TextStyle(color: ExpressColors.textMuted, fontSize: 13)),
           const SizedBox(height: 10),
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Mostrar banner'),
-            value: _bannerActive,
-            onChanged:
-                _canEdit ? (v) => setState(() => _bannerActive = v) : null,
-          ),
+          Row(children: [
+            const Expanded(child: Text('Mostrar banner')),
+            RSwitch(
+              value: _bannerActive,
+              onChanged:
+                  _canEdit ? (v) => setState(() => _bannerActive = v) : null,
+            ),
+          ]),
           const SizedBox(height: 8),
           _field('Título', _bannerTitle, hint: 'Ej. Ofertas de la semana'),
           const SizedBox(height: 14),
@@ -384,9 +382,8 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
       );
 
   Widget _locationCard(Map<String, dynamic> p) => RCard(
-        padding: const EdgeInsets.all(20),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          RSectionTitle('Ubicación del ${merchantNoun(p['category_key']?.toString())}'),
+          RSectionTitle('Ubicación del ${merchantNoun(p['category_key']?.toString())}', size: 16),
           Text(
               _canEdit
                   ? 'Busca la dirección y elige una sugerencia, o toca el mapa para ajustar el punto. Esta es la ubicación que se usa para distancia, envío y ruta.'
@@ -427,7 +424,7 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       RCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const RSectionTitle('Ubicación'),
+          const RSectionTitle('Ubicación', size: 16),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(14),
@@ -447,10 +444,10 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
           ),
         ]),
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 14),
       RCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const RSectionTitle('Datos de Express'),
+          const RSectionTitle('Datos de Express', size: 16),
           _info('Nombre', p['name']?.toString() ?? '—'),
           _info('Categoría', p['category_key']?.toString() ?? '—'),
           _info(
@@ -464,7 +461,7 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
                   ? (p['rating'] == null ? 'Sin reseñas' : '${p['rating']}')
                   : '${p['rating']} (${p['review_count']} reseñas)'),
           _info('Horario', hours.isEmpty ? 'Sin horario configurado' : hours),
-          const SizedBox(height: 6),
+          const SizedBox(height: 12),
           Text(
               'El nombre, la categoría y el costo de envío los define Express.',
               style: TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
@@ -489,7 +486,7 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
               : 'Solo el dueño o el encargado pueden editar el perfil.',
           trailing: wide && _canEdit ? _saveButton() : null),
       _header(p, currency),
-      const SizedBox(height: 16),
+      const SizedBox(height: 14),
       if (wide)
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(
@@ -497,10 +494,10 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
               child: Column(children: [
                 _form(currency),
                 if (_isMarket(p)) ...[
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   _bannerCard(),
                 ],
-                const SizedBox(height: 16),
+                const SizedBox(height: 14),
                 _locationCard(p),
               ])),
           const SizedBox(width: 16),
@@ -509,12 +506,12 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
       else ...[
         _form(currency),
         if (_isMarket(p)) ...[
-          const SizedBox(height: 16),
+          const SizedBox(height: 14),
           _bannerCard(),
         ],
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         _locationCard(p),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         _side(p, currency),
       ],
     ]);
@@ -655,20 +652,20 @@ class _RestaurantHoursPageState extends State<RestaurantHoursPage> {
   Widget _axis(double labelW, double switchW, bool narrow) {
     final ticks = narrow ? [6, 10, 14, 18, 22] : [6, 8, 10, 12, 14, 16, 18, 20, 22];
     return Padding(
-      padding: EdgeInsets.only(left: labelW, right: switchW, bottom: 6),
+      padding: EdgeInsets.only(left: labelW, right: switchW),
       child: LayoutBuilder(builder: (context, c) {
         return SizedBox(
-          height: 16,
-          child: Stack(children: [
+          height: 20,
+          // Cada hora centrada sobre su marca, aunque sobresalga del carril.
+          child: Stack(clipBehavior: Clip.none, children: [
             for (final h in ticks)
               Positioned(
-                left: (c.maxWidth * (h - _axisStart) / (_axisEnd - _axisStart) - 14)
-                    .clamp(0.0, c.maxWidth - 28),
+                left: c.maxWidth * (h - _axisStart) / (_axisEnd - _axisStart) - 14,
                 width: 28,
                 child: Text('${h}h',
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                        fontSize: 11, color: ExpressColors.textFaint)),
+                        fontSize: 12, color: ExpressColors.textFaint)),
               ),
           ]),
         );
@@ -676,16 +673,16 @@ class _RestaurantHoursPageState extends State<RestaurantHoursPage> {
     );
   }
 
-  Widget _timeline(List<({String from, String to})> ranges) {
+  Widget _timeline(List<({String from, String to})> ranges, bool narrow) {
     return LayoutBuilder(builder: (context, c) {
       final w = c.maxWidth;
       double x(double h) =>
           w * (h.clamp(_axisStart, _axisEnd) - _axisStart) / (_axisEnd - _axisStart);
       return Container(
-        height: 44,
+        height: 36,
         decoration: BoxDecoration(
           color: ExpressColors.raised,
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(9),
         ),
         child: Stack(children: [
           for (var i = 1; i < 9; i++)
@@ -699,31 +696,34 @@ class _RestaurantHoursPageState extends State<RestaurantHoursPage> {
             const Center(
                 child: Text('Cerrado',
                     style: TextStyle(
-                        fontWeight: FontWeight.w800,
+                        fontWeight: FontWeight.w600,
                         color: ExpressColors.textFaint))),
           for (final r in ranges)
             if (x(_h(r.to)) - x(_h(r.from)) > 2)
               Positioned(
                 left: x(_h(r.from)),
                 width: x(_h(r.to)) - x(_h(r.from)),
-                top: 5,
-                bottom: 5,
+                top: 3,
+                bottom: 3,
                 child: Container(
                   alignment: Alignment.center,
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   decoration: BoxDecoration(
                     gradient: const LinearGradient(
                         colors: [Color(0xFF2F6BFF), ExpressColors.blue]),
-                    borderRadius: BorderRadius.circular(9),
+                    borderRadius: BorderRadius.circular(8),
                   ),
-                  child: x(_h(r.to)) - x(_h(r.from)) < 64
+                  // En el teléfono solo lleva texto el tramo que ocupa casi medio día.
+                  child: (narrow
+                          ? x(_h(r.to)) - x(_h(r.from)) <= w * .45
+                          : x(_h(r.to)) - x(_h(r.from)) < 64)
                       ? null
                       : FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text('${r.from} – ${r.to}',
                               style: const TextStyle(
                                   fontSize: 12,
-                                  fontWeight: FontWeight.w800,
+                                  fontWeight: FontWeight.w700,
                                   color: Colors.white)),
                         ),
                 ),
@@ -794,33 +794,28 @@ class _RestaurantHoursPageState extends State<RestaurantHoursPage> {
     final list = hours[day]!;
     final open = _editing == day;
     return Container(
-      margin: const EdgeInsets.only(bottom: 6),
-      padding: const EdgeInsets.symmetric(vertical: 6),
+      padding: EdgeInsets.symmetric(vertical: 7, horizontal: narrow ? 6 : 10),
       decoration: BoxDecoration(
         color: today ? ExpressColors.blueInk : null,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           SizedBox(
             width: labelW,
-            child: Padding(
-              padding: const EdgeInsets.only(left: 6),
-              child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                        narrow
-                            ? _dayShort[day]!
-                            : businessHourDayNames[day]!,
-                        style: const TextStyle(
-                            fontSize: 15, fontWeight: FontWeight.w900)),
-                    if (today)
-                      const Padding(
-                          padding: EdgeInsets.only(top: 3),
-                          child: RChip('Hoy', color: RUi.blue)),
-                  ]),
-            ),
+            child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                      narrow
+                          ? _dayShort[day]!
+                          : businessHourDayNames[day]!,
+                      style: const TextStyle(fontWeight: FontWeight.w700)),
+                  if (today)
+                    const Padding(
+                        padding: EdgeInsets.only(top: 3),
+                        child: RChip('Hoy', color: RUi.blue)),
+                ]),
           ),
           Expanded(
             child: GestureDetector(
@@ -828,7 +823,7 @@ class _RestaurantHoursPageState extends State<RestaurantHoursPage> {
               onTap: _canEdit
                   ? () => setState(() => _editing = open ? null : day)
                   : null,
-              child: _timeline(list),
+              child: _timeline(list, narrow),
             ),
           ),
           SizedBox(
@@ -836,7 +831,7 @@ class _RestaurantHoursPageState extends State<RestaurantHoursPage> {
             child: _canEdit
                 ? Align(
                     alignment: Alignment.centerRight,
-                    child: Switch(
+                    child: RSwitch(
                       value: list.isNotEmpty,
                       onChanged: (on) => setState(() => hours[day] = on
                           ? [(from: '09:00', to: '22:00')]
@@ -847,15 +842,13 @@ class _RestaurantHoursPageState extends State<RestaurantHoursPage> {
         ]),
         if (narrow && list.isNotEmpty)
           Padding(
-            padding: EdgeInsets.only(left: labelW, top: 4),
-            child: Text(list.map((r) => '${r.from} – ${r.to}').join('  ·  '),
+            padding: EdgeInsets.only(left: labelW, top: 5),
+            child: Text(list.map((r) => '${r.from} – ${r.to}').join(' · '),
                 style: const TextStyle(
-                    fontSize: 12, color: ExpressColors.textMuted)),
+                    fontSize: 13, color: ExpressColors.textMuted)),
           ),
         if (open && _canEdit)
-          Padding(
-              padding: EdgeInsets.only(left: narrow ? 6 : 6, right: 6),
-              child: _editor(day, hours)),
+          _editor(day, hours),
       ]),
     );
   }
@@ -868,8 +861,8 @@ class _RestaurantHoursPageState extends State<RestaurantHoursPage> {
           loading: _error == null, error: _error, retry: _load);
     }
     final narrow = MediaQuery.sizeOf(context).width < 600;
-    final labelW = narrow ? 52.0 : 104.0;
-    const switchW = 60.0;
+    final labelW = narrow ? 52.0 : 100.0;
+    const switchW = 54.0;
     final todayKey = businessHourDayKeys[DateTime.now().weekday - 1];
     final todayRanges = hours[todayKey]!;
     final save = _canEdit
@@ -880,16 +873,18 @@ class _RestaurantHoursPageState extends State<RestaurantHoursPage> {
           )
         : null;
     final weekly = RCard(
-      padding: EdgeInsets.fromLTRB(narrow ? 10 : 18, 18, narrow ? 10 : 18, 12),
+      padding: narrow
+          ? const EdgeInsets.symmetric(horizontal: 8, vertical: 14)
+          : const EdgeInsets.all(18),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 6),
+          padding: EdgeInsets.symmetric(horizontal: narrow ? 6 : 0),
           child: RSectionTitle('Horario semanal',
               sub: _canEdit
                   ? 'Toca un día para editar sus tramos.'
                   : 'Solo el dueño o el encargado pueden editar los horarios.'),
         ),
-        _axis(labelW, switchW, narrow),
+        _axis(labelW + (narrow ? 6 : 10), switchW + (narrow ? 6 : 10), narrow),
         for (final day in businessHourDayKeys)
           _dayRow(day, hours, narrow, labelW, switchW, day == todayKey),
       ]),
@@ -901,21 +896,22 @@ class _RestaurantHoursPageState extends State<RestaurantHoursPage> {
         Text('HOY · ${businessHourDayNames[todayKey]!.toUpperCase()}',
             style: const TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w800,
-                color: ExpressColors.textMuted)),
-        const SizedBox(height: 4),
+                letterSpacing: .5,
+                fontWeight: FontWeight.w700,
+                color: ExpressColors.textSoft)),
+        const SizedBox(height: 3),
         Text(todayRanges.isEmpty ? 'Cerrado' : 'Atiendes hoy',
             style: TextStyle(
-                fontSize: 26,
+                fontSize: 22,
                 fontWeight: FontWeight.w900,
                 color:
                     todayRanges.isEmpty ? ExpressColors.textSoft : RUi.green)),
-        const SizedBox(height: 2),
+        const SizedBox(height: 3),
         Text(
             todayRanges.isEmpty
                 ? 'No atiendes hoy según tu horario.'
-                : todayRanges.map((r) => '${r.from} – ${r.to}').join('  ·  '),
-            style: const TextStyle(color: ExpressColors.textSoft)),
+                : todayRanges.map((r) => '${r.from} – ${r.to}').join(' · '),
+            style: const TextStyle(color: ExpressColors.text)),
       ]),
     );
     return RPage(maxWidth: 1100, children: [
@@ -1016,7 +1012,7 @@ class _RestaurantCategoriesPageState extends State<RestaurantCategoriesPage> {
                 controller: controller,
                 autofocus: true,
                 maxLength: 60,
-                decoration: const InputDecoration(labelText: 'Nombre')),
+                decoration: const InputDecoration(labelText: 'Nombre', counterText: '')),
             const SizedBox(height: 10),
             // La foto se ve en la cuadrícula de categorías de la tienda estilo
             // supermercado; sin foto se muestra la inicial.
@@ -1093,14 +1089,14 @@ class _RestaurantCategoriesPageState extends State<RestaurantCategoriesPage> {
       opacity: active ? 1 : .6,
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.fromLTRB(8, 10, 8, 10),
+        padding: const EdgeInsets.all(12),
         decoration: RUi.card(),
         child: Row(children: [
           if (_canEdit)
             ReorderableDragStartListener(
               index: index,
               child: const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                padding: EdgeInsets.fromLTRB(0, 8, 8, 8),
                 child: Icon(Icons.drag_indicator_rounded,
                     color: ExpressColors.textFaint),
               ),
@@ -1108,16 +1104,16 @@ class _RestaurantCategoriesPageState extends State<RestaurantCategoriesPage> {
           else
             const SizedBox(width: 8),
           Container(
-            width: 46,
-            height: 46,
+            width: 44,
+            height: 44,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
               gradient: RUi.foodGradient,
-              borderRadius: BorderRadius.circular(13),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: (c['image_url']?.toString() ?? '').isEmpty
                 ? const Icon(Icons.restaurant_menu_rounded,
-                    color: RUi.amber, size: 24)
+                    color: RUi.amber, size: 22)
                 : Image.network(c['image_url'].toString(),
                     fit: BoxFit.cover,
                     errorBuilder: (_, __, ___) => const Icon(
@@ -1125,14 +1121,13 @@ class _RestaurantCategoriesPageState extends State<RestaurantCategoriesPage> {
                         color: RUi.amber,
                         size: 24)),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: RUi.wide(context) ? 12 : 8),
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(c['name']?.toString() ?? '',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      fontSize: 16, fontWeight: FontWeight.w900)),
+                  style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 2),
               Text('$count producto${count == 1 ? '' : 's'}',
                   style: const TextStyle(
@@ -1142,8 +1137,8 @@ class _RestaurantCategoriesPageState extends State<RestaurantCategoriesPage> {
           RChip(active ? 'Visible' : 'Oculta',
               color: active ? RUi.green : ExpressColors.textMuted),
           if (_canEdit) ...[
-            const SizedBox(width: 4),
-            Switch(value: active, onChanged: (v) => _toggle(c, v)),
+            SizedBox(width: RUi.wide(context) ? 12 : 8),
+            RSwitch(value: active, onChanged: (v) => _toggle(c, v)),
             IconButton(
                 tooltip: 'Editar',
                 onPressed: () => _edit(c),
@@ -1172,25 +1167,26 @@ class _RestaurantCategoriesPageState extends State<RestaurantCategoriesPage> {
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const Text('ASÍ LO VE EL CLIENTE',
             style: TextStyle(
-                fontSize: 12,
+                fontSize: 11.5,
+                letterSpacing: .6,
                 fontWeight: FontWeight.w800,
                 color: ExpressColors.textMuted)),
-        const SizedBox(height: 12),
+        const SizedBox(height: 8),
         Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(5),
+          padding: const EdgeInsets.all(4),
           decoration: BoxDecoration(
-              color: RUi.navy, borderRadius: BorderRadius.circular(26)),
+              color: RUi.navy, borderRadius: BorderRadius.circular(20)),
           child: Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
                 color: ExpressColors.surface,
-                borderRadius: BorderRadius.circular(21)),
+                borderRadius: BorderRadius.circular(16)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(name.isEmpty ? 'Tu ${merchantNoun(_profile['category_key']?.toString())}' : name,
                   style: const TextStyle(
-                      fontSize: 19, fontWeight: FontWeight.w900)),
+                      fontSize: 17, fontWeight: FontWeight.w900)),
               if (facts.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(top: 3),
@@ -1243,21 +1239,28 @@ class _RestaurantCategoriesPageState extends State<RestaurantCategoriesPage> {
               for (var i = 0; i < cats.length; i++) _row(cats[i], i),
             ],
           );
+    final add = _canEdit
+        ? FilledButton.icon(
+            onPressed: () => _edit(null),
+            icon: const Icon(Icons.add),
+            label: const Text('Nueva categoría'))
+        : null;
+    // En el teléfono el botón baja a la línea siguiente, a la derecha.
+    final below = !RUi.wide(context) && add != null;
     return RPage(maxWidth: 1100, children: [
       RSectionTitle('Categorías de productos',
           sub: _canEdit
               ? 'Organiza tu menú. Arrastra para cambiar el orden en que el cliente lo ve.'
               : 'Solo el dueño o el encargado pueden editar las categorías.',
-          trailing: _canEdit
-              ? FilledButton.icon(
-                  onPressed: () => _edit(null),
-                  icon: const Icon(Icons.add),
-                  label: const Text('Nueva categoría'))
-              : null),
+          trailing: below ? null : add),
+      if (below) ...[
+        Align(alignment: Alignment.centerRight, child: add),
+        const SizedBox(height: 12),
+      ],
       if (wide && cats.isNotEmpty && _profile.isNotEmpty)
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Expanded(flex: 3, child: list),
-          const SizedBox(width: 16),
+          const SizedBox(width: 18),
           Expanded(flex: 2, child: _preview(cats)),
         ])
       else
@@ -1394,8 +1397,9 @@ class _RestaurantReportsPageState extends State<RestaurantReportsPage> {
         if (series.isEmpty)
           _empty()
         else ...[
-          SizedBox(
-            height: 200,
+          // La misma proporción que el gráfico de la maqueta (612 × 180).
+          AspectRatio(
+            aspectRatio: 612 / 180,
             child: CustomPaint(
               size: Size.infinite,
               painter: _SalesChartPainter(values),
@@ -1406,15 +1410,15 @@ class _RestaurantReportsPageState extends State<RestaurantReportsPage> {
             for (final i in {0, labels.length ~/ 2, labels.length - 1})
               Text(labels[i],
                   style: const TextStyle(
-                      fontSize: 11, color: ExpressColors.textFaint)),
+                      fontSize: 12, color: ExpressColors.textFaint)),
           ]),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           Text(
               'Mejor periodo: ${expressMoney(values.reduce((a, b) => b > a ? b : a), _currency)}',
               style: const TextStyle(
-                  fontSize: 12,
+                  fontSize: 13,
                   fontWeight: FontWeight.w700,
-                  color: ExpressColors.textMuted)),
+                  color: ExpressColors.textSoft)),
         ],
       ]),
     );
@@ -1490,14 +1494,14 @@ class _RestaurantReportsPageState extends State<RestaurantReportsPage> {
             _days = days;
             _load();
           }),
-        const SizedBox(width: 10),
+        const SizedBox(width: 8),
         for (final g in const [('day', 'Por día'), ('week', 'Por semana'), ('month', 'Por mes')])
           RFilterPill(g.$2, selected: _group == g.$1, onTap: () {
             _group = g.$1;
             _load();
           }),
       ]),
-      const SizedBox(height: 16),
+      const SizedBox(height: 14),
       RGrid(minWidth: wide ? 330 : 170, children: [
         RStat(
             label: 'Pedidos',
@@ -1530,18 +1534,18 @@ class _RestaurantReportsPageState extends State<RestaurantReportsPage> {
             icon: Icons.task_alt_rounded,
             color: RUi.green),
       ]),
-      const SizedBox(height: 16),
+      const SizedBox(height: 14),
       if (wide)
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Expanded(flex: 3, child: Column(children: [sales, const SizedBox(height: 16), hours])),
-          const SizedBox(width: 16),
+          Expanded(flex: 3, child: Column(children: [sales, const SizedBox(height: 14), hours])),
+          const SizedBox(width: 14),
           Expanded(flex: 2, child: products),
         ])
       else ...[
         sales,
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         products,
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         hours,
       ],
     ]);
@@ -1555,51 +1559,46 @@ class _SalesChartPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    const top = 12.0;
-    final h = size.height - top;
+    // Coordenadas de la maqueta: 612 × 180, máximo en 20 y cero en 170.
+    final k = size.width / 612;
+    final left = 6 * k, width = size.width - 12 * k;
+    final base = 170 * k, h = 150 * k;
     final grid = Paint()
       ..color = ExpressColors.border
       ..strokeWidth = 1;
     for (var i = 0; i <= 3; i++) {
-      final y = top + h * i / 3;
-      canvas.drawLine(Offset(0, y), Offset(size.width, y), grid);
+      final y = base - h * i / 3;
+      canvas.drawLine(Offset(left, y), Offset(left + width, y), grid);
     }
     if (values.isEmpty) return;
     final maxV = values.fold<double>(0, (a, b) => b > a ? b : a);
     final n = values.length;
     Offset pt(int i) => Offset(
-          n == 1 ? size.width / 2 : size.width * i / (n - 1),
-          top + h - (maxV <= 0 ? 0 : h * values[i] / maxV),
+          n == 1 ? size.width / 2 : left + width * i / (n - 1),
+          base - (maxV <= 0 ? 0 : h * values[i] / maxV),
         );
     final line = Path()..moveTo(pt(0).dx, pt(0).dy);
     for (var i = 1; i < n; i++) {
       line.lineTo(pt(i).dx, pt(i).dy);
     }
     final fill = Path.from(line)
-      ..lineTo(pt(n - 1).dx, size.height)
-      ..lineTo(pt(0).dx, size.height)
+      ..lineTo(pt(n - 1).dx, base)
+      ..lineTo(pt(0).dx, base)
       ..close();
-    canvas.drawPath(
-        fill,
-        Paint()
-          ..shader = LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [RUi.blue.withValues(alpha: .25), RUi.blue.withValues(alpha: 0)],
-          ).createShader(Offset.zero & size));
+    canvas.drawPath(fill, Paint()..color = RUi.blue.withValues(alpha: .13));
     canvas.drawPath(
         line,
         Paint()
           ..color = RUi.blue
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 3
+          ..strokeWidth = 3 * k
           ..strokeJoin = StrokeJoin.round);
     if (n <= 31) {
       final dot = Paint()..color = RUi.blue;
       final ring = Paint()..color = Colors.white;
       for (var i = 0; i < n; i++) {
-        canvas.drawCircle(pt(i), 4.5, ring);
-        canvas.drawCircle(pt(i), 3, dot);
+        canvas.drawCircle(pt(i), 4.75 * k, ring);
+        canvas.drawCircle(pt(i), 3.25 * k, dot);
       }
     }
   }
@@ -1685,7 +1684,7 @@ class _RestaurantReviewsPageState extends State<RestaurantReviewsPage> {
       child: Column(children: [
         Text(count == 0 ? '—' : avg.toStringAsFixed(1),
             style: const TextStyle(
-                fontSize: 56,
+                fontSize: 46,
                 height: 1.1,
                 fontWeight: FontWeight.w900,
                 color: ExpressColors.text)),
@@ -1721,19 +1720,18 @@ class _RestaurantReviewsPageState extends State<RestaurantReviewsPage> {
     final rating = int.tryParse('${r['rating']}') ?? 0;
     final comment = r['comment']?.toString() ?? '';
     return RCard(
-      margin: const EdgeInsets.only(bottom: 12),
+      margin: const EdgeInsets.only(bottom: 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
           Container(
-            width: 42,
-            height: 42,
+            width: 36,
+            height: 36,
             alignment: Alignment.center,
             decoration: const BoxDecoration(
                 color: ExpressColors.blueInk, shape: BoxShape.circle),
             child: Text('$rating',
                 style: const TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.w900,
+                    fontWeight: FontWeight.w700,
                     color: ExpressColors.blue)),
           ),
           const SizedBox(width: 12),
@@ -1741,13 +1739,12 @@ class _RestaurantReviewsPageState extends State<RestaurantReviewsPage> {
           const Spacer(),
           Text(_ago(r['created_at']),
               style: const TextStyle(
-                  fontSize: 12, color: ExpressColors.textMuted)),
+                  fontSize: 12, color: ExpressColors.textFaint)),
         ]),
         if (comment.isNotEmpty) ...[
           const SizedBox(height: 10),
           Text(comment,
-              style: const TextStyle(
-                  fontSize: 15, height: 1.4, color: ExpressColors.text)),
+              style: const TextStyle(color: ExpressColors.text)),
         ],
       ]),
     );
@@ -1772,7 +1769,10 @@ class _RestaurantReviewsPageState extends State<RestaurantReviewsPage> {
     return RPage(maxWidth: 1100, children: [
       RSectionTitle('Reseñas',
           sub: 'Lo que tus clientes dicen de tu ${merchantNoun(widget.categoryKey)}. El promedio se calcula solo con reseñas reales.'),
-      if (_wide(context))
+      // Sin ninguna reseña, solo el aviso (maqueta).
+      if (count == 0 && reviews.isEmpty)
+        list
+      else if (_wide(context))
         Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
           SizedBox(width: 320, child: _summary(summary, reviews, count)),
           const SizedBox(width: 16),
@@ -1816,6 +1816,7 @@ class _RestaurantSupportPageState extends State<RestaurantSupportPage> {
     if (widget.debugMessages != null) {
       _messages = widget.debugMessages!;
       _loaded = true;
+      _toEnd();
       return;
     }
     _load();
@@ -1830,6 +1831,10 @@ class _RestaurantSupportPageState extends State<RestaurantSupportPage> {
     super.dispose();
   }
 
+  void _toEnd() => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_scroll.hasClients) _scroll.jumpTo(_scroll.position.maxScrollExtent);
+      });
+
   Future<void> _load({bool quiet = false}) async {
     try {
       final rows = await widget.service.supportMessages();
@@ -1840,13 +1845,7 @@ class _RestaurantSupportPageState extends State<RestaurantSupportPage> {
         _loaded = true;
         _error = null;
       });
-      if (grew) {
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (_scroll.hasClients) {
-            _scroll.jumpTo(_scroll.position.maxScrollExtent);
-          }
-        });
-      }
+      if (grew) _toEnd();
     } catch (e) {
       if (mounted && !quiet) {
         setState(() {
@@ -1876,21 +1875,16 @@ class _RestaurantSupportPageState extends State<RestaurantSupportPage> {
     final mine = m['sender_role'] == 'user';
     final bubble = Flexible(
       child: Container(
-        constraints: const BoxConstraints(maxWidth: 520),
+        constraints: BoxConstraints(
+            maxWidth: (MediaQuery.sizeOf(context).width * .78).clamp(0, 520).toDouble()),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         decoration: BoxDecoration(
           color: mine ? RUi.blue : ExpressColors.surface,
           border: mine ? null : Border.all(color: ExpressColors.border),
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(mine ? 16 : 4),
-            bottomRight: Radius.circular(mine ? 4 : 16),
-          ),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: Text(m['body']?.toString() ?? '',
             style: TextStyle(
-                fontSize: 14.5,
                 height: 1.35,
                 color: mine ? Colors.white : ExpressColors.text)),
       ),
@@ -1903,10 +1897,10 @@ class _RestaurantSupportPageState extends State<RestaurantSupportPage> {
         children: [
           if (!mine) ...[
             const CircleAvatar(
-                radius: 15,
+                radius: 14,
                 backgroundColor: ExpressColors.blueInk,
                 child: Icon(Icons.support_agent_rounded,
-                    size: 17, color: ExpressColors.blue)),
+                    size: 16, color: ExpressColors.blue)),
             const SizedBox(width: 8),
           ],
           bubble,
@@ -1923,13 +1917,13 @@ class _RestaurantSupportPageState extends State<RestaurantSupportPage> {
         constraints: const BoxConstraints(maxWidth: 860),
         child: Column(children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             child: RCard(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(14),
               child: Row(children: [
                 Container(
-                  width: 46,
-                  height: 46,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
                       gradient: RUi.heroGradient,
                       borderRadius: BorderRadius.circular(14)),
@@ -1943,7 +1937,7 @@ class _RestaurantSupportPageState extends State<RestaurantSupportPage> {
                       children: [
                         Text('Soporte',
                             style: TextStyle(
-                                fontSize: 18, fontWeight: FontWeight.w900)),
+                                fontSize: 17, fontWeight: FontWeight.w900)),
                         Text('Escribe al equipo de Express. Te respondemos aquí.',
                             style: TextStyle(
                                 fontSize: 13,
@@ -1959,18 +1953,21 @@ class _RestaurantSupportPageState extends State<RestaurantSupportPage> {
                 child: Text(_error!, textAlign: TextAlign.center)),
           Expanded(
             child: _messages.isEmpty
-                ? const Center(
-                    child: _EmptyText(
-                        'Aún no hay mensajes. Cuéntanos en qué te ayudamos.'))
+                ? const Align(
+                    alignment: Alignment.topCenter,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(26, 48, 26, 40),
+                      child: _EmptyText(
+                          'Aún no hay mensajes. Cuéntanos en qué te ayudamos.'),
+                    ))
                 : ListView.builder(
                     controller: _scroll,
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                    padding: const EdgeInsets.fromLTRB(16, 18, 16, 14),
                     itemCount: _messages.length,
                     itemBuilder: (context, i) => _bubble(_messages[i])),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 4, 20, 16),
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
             child: Row(children: [
               Expanded(
                 child: TextField(
@@ -1984,7 +1981,11 @@ class _RestaurantSupportPageState extends State<RestaurantSupportPage> {
               const SizedBox(width: 10),
               IconButton.filled(
                   onPressed: _sending ? null : _send,
-                  icon: const Icon(Icons.send_rounded)),
+                  style: IconButton.styleFrom(
+                      backgroundColor: RUi.blue,
+                      foregroundColor: Colors.white,
+                      fixedSize: const Size(46, 46)),
+                  icon: const Icon(Icons.send_rounded, size: 20)),
             ]),
           ),
         ]),

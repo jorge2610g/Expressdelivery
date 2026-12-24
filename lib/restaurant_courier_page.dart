@@ -352,7 +352,8 @@ class _CourierFormState extends State<_CourierForm> {
     final res = await showDialog<({LatLng point, String label})>(
       context: context,
       builder: (ctx) => Dialog(
-        insetPadding: full ? EdgeInsets.zero : const EdgeInsets.all(24),
+        constraints: const BoxConstraints(),
+        insetPadding: full ? EdgeInsets.zero : const EdgeInsets.all(28),
         shape: full
             ? const RoundedRectangleBorder()
             : RoundedRectangleBorder(borderRadius: BorderRadius.circular(RUi.radius)),
@@ -507,8 +508,9 @@ class _CourierFormState extends State<_CourierForm> {
             right: 8,
             child: Material(
               color: Colors.white,
-              elevation: 2,
-              borderRadius: BorderRadius.circular(20),
+              shape: RoundedRectangleBorder(
+                  side: const BorderSide(color: ExpressColors.text, width: 2),
+                  borderRadius: BorderRadius.circular(20)),
               child: InkWell(
                 borderRadius: BorderRadius.circular(20),
                 onTap: _openBigMap,
@@ -531,7 +533,7 @@ class _CourierFormState extends State<_CourierForm> {
       );
 
   Widget _mapInner() => ClipRRect(
-          borderRadius: BorderRadius.circular(RUi.radius),
+          borderRadius: BorderRadius.circular(14),
           child: widget.placeholderMap
               ? Container(
                   color: ExpressColors.raised,
@@ -575,14 +577,12 @@ class _CourierFormState extends State<_CourierForm> {
       );
 
   Widget _kv(String k, String v, {bool big = false}) => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
+        padding: const EdgeInsets.only(top: 7),
         child: Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
-          Expanded(
-              child: Text(k,
-                  style: const TextStyle(fontSize: 14, color: ExpressColors.textMuted))),
+          Expanded(child: Text(k, style: const TextStyle(color: ExpressColors.textMuted))),
           Text(v,
               style: TextStyle(
-                  fontSize: big ? 24 : 15,
+                  fontSize: big ? 22 : 14.5,
                   fontWeight: FontWeight.w900,
                   color: ExpressColors.text)),
         ]),
@@ -625,12 +625,12 @@ class _CourierFormState extends State<_CourierForm> {
         _kv('Costo del envío', expressMoney(fee, _currency), big: true),
         if (_flat)
           Text('Tarifa fija de tu ${merchantNoun(_categoryKey)}',
-              style: const TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
+              style: const TextStyle(fontSize: 13, color: ExpressColors.textMuted)),
         if (notes.isNotEmpty) ...[
-          const SizedBox(height: 10),
+          const SizedBox(height: 14),
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.all(12),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
                 color: ExpressColors.raised, borderRadius: BorderRadius.circular(12)),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -638,41 +638,33 @@ class _CourierFormState extends State<_CourierForm> {
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 2),
                   child: Text(l,
-                      style: const TextStyle(fontSize: 12.5, color: ExpressColors.textSoft)),
+                      style: const TextStyle(fontSize: 13, color: ExpressColors.textSoft)),
                 ),
             ]),
           ),
         ],
       ]);
     }
+    // El mapa va dentro de la tarjeta, con su mismo margen.
     return RCard(
-      padding: EdgeInsets.zero,
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        if (withMap) _mapBox(230),
-        Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            const Text('Resumen',
-                style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
-            const SizedBox(height: 10),
-            body,
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: FilledButton.icon(
-                onPressed: (_sending || _routing) ? null : _submit,
-                icon: _sending
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(strokeWidth: 2))
-                    : const Icon(Icons.delivery_dining_rounded),
-                label: const Text('Pedir repartidor',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-              ),
-            ),
-          ]),
+        if (withMap) ...[_mapBox(230), const SizedBox(height: 16)],
+        const Text('Resumen', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900)),
+        const SizedBox(height: 8),
+        body,
+        const SizedBox(height: 14),
+        SizedBox(
+          width: double.infinity,
+          height: 52,
+          child: FilledButton.icon(
+            onPressed: (_sending || _routing) ? null : _submit,
+            icon: _sending
+                ? const SizedBox(
+                    width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                : const Icon(Icons.delivery_dining_rounded),
+            label: const Text('Pedir repartidor',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+          ),
         ),
       ]),
     );
@@ -686,7 +678,7 @@ class _CourierFormState extends State<_CourierForm> {
             onChanged: _onAddressChanged,
             decoration: const InputDecoration(
                 labelText: 'Dirección de entrega *',
-                prefixIcon: Icon(Icons.place_outlined),
+                prefixIcon: Icon(Icons.place_outlined, size: 20),
                 helperText: 'Escribe la dirección o toca el mapa para marcar el punto.'),
           ),
           const SizedBox(height: 10),
@@ -721,7 +713,7 @@ class _CourierFormState extends State<_CourierForm> {
             ),
           if (!withMap) ...[
             const SizedBox(height: 10),
-            _mapBox(260),
+            _mapBox(230),
           ],
         ]),
         _step(2, 'Datos del cliente', [
@@ -731,14 +723,14 @@ class _CourierFormState extends State<_CourierForm> {
               keyboardType: TextInputType.phone,
               decoration: const InputDecoration(
                   labelText: 'Teléfono del cliente',
-                  prefixIcon: Icon(Icons.phone_outlined)),
+                  prefixIcon: Icon(Icons.phone_outlined, size: 20)),
             );
             final name = TextField(
               controller: _customerName,
               textCapitalization: TextCapitalization.words,
               decoration: const InputDecoration(
                   labelText: 'Nombre del cliente *',
-                  prefixIcon: Icon(Icons.person_outline)),
+                  prefixIcon: Icon(Icons.person_outline, size: 20)),
             );
             if (c.maxWidth < 460) {
               return Column(children: [name, const SizedBox(height: 12), phone]);
@@ -775,12 +767,12 @@ class _CourierFormState extends State<_CourierForm> {
               Expanded(child: no),
             ]);
           }),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Text(
               _serviceType == 'collect'
                   ? 'Pedido contra entrega: escribe el monto del pedido. El repartidor cobra al cliente el pedido más el delivery, te paga el pedido al retirar y se queda con el delivery.'
                   : 'El cliente ya pagó al local. Tú le pagas el delivery al repartidor cuando retire el pedido; no se cobra nada al cliente.',
-              style: const TextStyle(color: ExpressColors.textMuted, fontSize: 13)),
+              style: const TextStyle(color: ExpressColors.textMuted)),
           if (_serviceType == 'collect') ...[
             const SizedBox(height: 14),
             TextField(
@@ -810,6 +802,8 @@ class _CourierFormState extends State<_CourierForm> {
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
                     labelText: 'Con cuánto paga el cliente ($_currency, opcional)',
+                    // Menos relleno: la etiqueta entra entera en el teléfono.
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
                     helperText:
                         'Debe cubrir pedido + delivery. Para que el repartidor lleve el vuelto.'),
               ),
@@ -829,7 +823,7 @@ class _CourierFormState extends State<_CourierForm> {
             keyboardType: TextInputType.phone,
             decoration: InputDecoration(
                 labelText: 'Teléfono del ${merchantNoun(_categoryKey)} *',
-                prefixIcon: const Icon(Icons.storefront_outlined),
+                prefixIcon: const Icon(Icons.storefront_outlined, size: 20),
                 helperText: 'El repartidor lo usa para contactarte.'),
           ),
           const SizedBox(height: 12),
@@ -856,7 +850,7 @@ class _CourierFormState extends State<_CourierForm> {
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: _formSteps(withMap: true)),
             const SizedBox(width: 18),
-            SizedBox(width: 360, child: _summaryCard(withMap: true)),
+            SizedBox(width: 340, child: _summaryCard(withMap: true)),
           ])
         else ...[
           _formSteps(withMap: false),
@@ -1211,23 +1205,22 @@ class _Choice extends StatelessWidget {
         shape: RoundedRectangleBorder(
           side: BorderSide(
               color: selected ? RUi.blue : ExpressColors.border, width: selected ? 2 : 1),
-          borderRadius: BorderRadius.circular(RUi.radius),
+          borderRadius: BorderRadius.circular(14),
         ),
         child: InkWell(
-          borderRadius: BorderRadius.circular(RUi.radius),
+          borderRadius: BorderRadius.circular(14),
           onTap: onTap,
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             child: Row(children: [
-              Icon(icon, color: selected ? RUi.blue : ExpressColors.textMuted),
+              Icon(icon, size: 20, color: selected ? RUi.blue : ExpressColors.textMuted),
               const SizedBox(width: 10),
               Expanded(
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Text(title,
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                  Text(title, style: const TextStyle(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 2),
                   Text(sub,
-                      style: const TextStyle(fontSize: 12.5, color: ExpressColors.textMuted)),
+                      style: const TextStyle(fontSize: 13, color: ExpressColors.textMuted)),
                 ]),
               ),
             ]),
@@ -1495,7 +1488,7 @@ class _CourierRequestsState extends State<_CourierRequests> {
           constraints: const BoxConstraints(maxWidth: 760),
           child: Column(children: [
             for (var i = 0; i < shown.length; i++) ...[
-              if (i > 0) const SizedBox(height: 12),
+              if (i > 0) const SizedBox(height: 14),
               _card(shown[i]),
             ],
           ]),
@@ -1521,7 +1514,7 @@ class _CourierRequestsState extends State<_CourierRequests> {
           Container(width: 5, color: color),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.all(18),
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Row(children: [
                   Expanded(
@@ -1544,8 +1537,8 @@ class _CourierRequestsState extends State<_CourierRequests> {
                         style: const TextStyle(color: ExpressColors.textSoft)),
                   ),
                 ]),
-                const SizedBox(height: 10),
-                Wrap(spacing: 8, runSpacing: 6, children: [
+                const SizedBox(height: 9),
+                Wrap(spacing: 6, runSpacing: 8, children: [
                   _Pill(
                       collects
                           ? 'Entregar y cobrar ${expressMoney(total, r['currency'])}'
@@ -1556,7 +1549,7 @@ class _CourierRequestsState extends State<_CourierRequests> {
                       icon: Icons.delivery_dining_rounded),
                 ]),
                 if (courierTrackStep(r) != null) ...[
-                  const SizedBox(height: 12),
+                  const SizedBox(height: 14),
                   _TrackBar(step: courierTrackStep(r)!, who: courierDriverName(r)),
                   if (courierTrackStep(r)! < 3) ...[
                     const SizedBox(height: 10),
@@ -1592,7 +1585,7 @@ class _CourierRequestsState extends State<_CourierRequests> {
                   Expanded(
                     child: Text(when,
                         style: const TextStyle(
-                            fontSize: 12, color: ExpressColors.textMuted)),
+                            fontSize: 13, color: ExpressColors.textMuted)),
                   ),
                   if (_isSearching(r))
                     TextButton(
@@ -1730,7 +1723,7 @@ class _SearchCountdownState extends State<_SearchCountdown> {
         if (!over)
           Text(courierCountdownText(left),
               style: TextStyle(
-                  fontSize: 20,
+                  fontSize: 13,
                   fontWeight: FontWeight.w800,
                   color: color,
                   fontFeatures: const [FontFeature.tabularFigures()])),
@@ -1841,27 +1834,26 @@ class _TrackBarState extends State<_TrackBar> with SingleTickerProviderStateMixi
                             ? Colors.transparent
                             : (i < widget.step ? green : ExpressColors.raised))),
               ]),
-              const SizedBox(height: 4),
+              const SizedBox(height: 5),
               Text(_labels[i],
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                      fontSize: 10.5,
-                      fontWeight: i == widget.step ? FontWeight.w800 : FontWeight.w500,
+                      fontSize: 12,
+                      fontWeight: i == widget.step && !finished ? FontWeight.w800 : FontWeight.w600,
                       color: i <= widget.step
-                          ? ExpressColors.textSoft
+                          ? ExpressColors.text
                           : ExpressColors.textFaint)),
             ]),
           ),
       ]),
-      const SizedBox(height: 8),
+      const SizedBox(height: 10),
       Container(
         width: double.infinity,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
-            color: (finished ? green : RUi.blue).withValues(alpha: .10),
-            borderRadius: BorderRadius.circular(10)),
+            color: ExpressColors.raised, borderRadius: BorderRadius.circular(12)),
         child: Text(courierTrackMessage(widget.step, widget.who),
-            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+            style: const TextStyle(fontWeight: FontWeight.w700)),
       ),
     ]);
   }
@@ -1872,8 +1864,8 @@ class _TrackBarState extends State<_TrackBar> with SingleTickerProviderStateMixi
       return AnimatedBuilder(
         animation: _pulse,
         builder: (_, __) => Container(
-          width: 20,
-          height: 20,
+          width: 22,
+          height: 22,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: RUi.blue,
@@ -1888,8 +1880,8 @@ class _TrackBarState extends State<_TrackBar> with SingleTickerProviderStateMixi
       );
     }
     return Container(
-      width: 20,
-      height: 20,
+      width: 22,
+      height: 22,
       decoration: BoxDecoration(
           shape: BoxShape.circle, color: done ? green : ExpressColors.raised),
       child: done ? const Icon(Icons.check, size: 13, color: Colors.white) : null,
@@ -2009,12 +2001,11 @@ class CourierDetailsDialog extends StatelessWidget {
     Widget line(String k, String v) => Padding(
           padding: const EdgeInsets.symmetric(vertical: 6),
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Expanded(child: Text(k, style: const TextStyle(color: ExpressColors.textMuted))),
+            SizedBox(
+                width: 130,
+                child: Text(k, style: const TextStyle(color: ExpressColors.textMuted))),
             const SizedBox(width: 12),
-            Flexible(
-                child: Text(v,
-                    textAlign: TextAlign.right,
-                    style: const TextStyle(fontWeight: FontWeight.w800))),
+            Expanded(child: Text(v, style: const TextStyle(fontWeight: FontWeight.w800))),
           ]),
         );
     return AlertDialog(

@@ -108,7 +108,7 @@ class RestaurantPanelSkeleton extends StatelessWidget {
       );
 
   static Widget _stat() => _box(
-        height: 132,
+        height: 124,
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
@@ -117,7 +117,7 @@ class RestaurantPanelSkeleton extends StatelessWidget {
             const SizedBox(width: 8),
             const SkeletonBone(width: 34, height: 34, radius: 10),
           ]),
-          const SizedBox(height: 10),
+          const SizedBox(height: 8),
           _line(72, 22),
           const SizedBox(height: 9),
           _line(100, 10),
@@ -144,17 +144,20 @@ class RestaurantPanelSkeleton extends StatelessWidget {
 
   Widget _home(bool wide) => SingleChildScrollView(
         physics: const NeverScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(20),
+        padding: wide
+            ? const EdgeInsets.fromLTRB(24, 20, 24, 40)
+            : const EdgeInsets.fromLTRB(16, 16, 16, 32),
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 1180),
             child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SkeletonBone(height: wide ? 123 : 151, radius: 20),
+                  SkeletonBone(height: wide ? 119 : 151, radius: 20),
                   const SizedBox(height: 14),
                   _box(
-                    height: wide ? 73 : 86,
+                    height: wide ? 66 : 82,
+                    padding: wide ? 12 : 16,
                     child: Row(children: [
                       const SkeletonBone(width: 38, height: 38, radius: 10),
                       const SizedBox(width: 12),
@@ -176,7 +179,7 @@ class RestaurantPanelSkeleton extends StatelessWidget {
                     const SizedBox(height: 12),
                     _row([_stat(), _stat()]),
                   ],
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 36),
                   Align(alignment: Alignment.centerLeft, child: _line(170, 18)),
                   const SizedBox(height: 28),
                   if (wide)
@@ -247,7 +250,7 @@ class RestaurantPanelSkeleton extends StatelessWidget {
 
 /// Estructura del portal: menú lateral, barra superior con el estado Abierto/Cerrado
 /// y las secciones. Reutiliza las pantallas de pedidos, catálogo y liquidaciones.
-class RestaurantPortalShell extends StatefulWidget {
+class RestaurantPortalShell extends StatelessWidget {
   const RestaurantPortalShell({
     super.key,
     required this.service,
@@ -273,11 +276,23 @@ class RestaurantPortalShell extends StatefulWidget {
   final List<Map<String, dynamic>> access;
   final Future<void> Function() onLogout;
 
+  // El tema va aquí para que lo hereden también las ventanas y la app Android,
+  // que abre el portal desde su propio `MaterialApp`.
   @override
-  State<RestaurantPortalShell> createState() => _RestaurantPortalShellState();
+  Widget build(BuildContext context) => RUi.themed(_PortalShellBody(this));
 }
 
-class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
+class _PortalShellBody extends StatefulWidget {
+  const _PortalShellBody(this.shell);
+  final RestaurantPortalShell shell;
+
+  @override
+  State<_PortalShellBody> createState() => _RestaurantPortalShellState();
+}
+
+class _RestaurantPortalShellState extends State<_PortalShellBody> {
+  RestaurantPortalShell get _shell => widget.shell;
+
   RestaurantSection _section = RestaurantSection.home;
   late String _merchantId;
   Map<String, dynamic> _state = {};
@@ -320,15 +335,15 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
   @override
   void initState() {
     super.initState();
-    _merchantId = widget.access.first['merchant_id'].toString();
+    _merchantId = _shell.access.first['merchant_id'].toString();
     _checkAdminAccess();
-    if (widget.debugState != null) {
-      _state = widget.debugState!;
-      _profileData = widget.debugProfile ?? {};
-      _orders = widget.debugOrders ?? const [];
+    if (_shell.debugState != null) {
+      _state = _shell.debugState!;
+      _profileData = _shell.debugProfile ?? {};
+      _orders = _shell.debugOrders ?? const [];
       _loading = false;
-      _section = widget.debugSection ?? RestaurantSection.home;
-      if (widget.debugAlarm) {
+      _section = _shell.debugSection ?? RestaurantSection.home;
+      if (_shell.debugAlarm) {
         WidgetsBinding.instance.addPostFrameCallback((_) => _syncAlarm());
       }
       return;
@@ -363,9 +378,9 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
     super.dispose();
   }
 
-  Map<String, dynamic> get _row => widget.access.firstWhere(
+  Map<String, dynamic> get _row => _shell.access.firstWhere(
         (r) => r['merchant_id'].toString() == _merchantId,
-        orElse: () => widget.access.first,
+        orElse: () => _shell.access.first,
       );
   String get _name => _row['merchant_name']?.toString().trim().isNotEmpty == true
       ? _row['merchant_name'].toString()
@@ -454,7 +469,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
       await prefs.setInt(restaurantAdminAccessPrefsKey, 0);
     } catch (_) {}
     try {
-      await widget.onLogout().timeout(const Duration(seconds: 8));
+      await _shell.onLogout().timeout(const Duration(seconds: 8));
       await prefs?.remove(restaurantAdminAccessPrefsKey);
     } catch (_) {}
     // Quien entró con acceso temporal vuelve a su panel de administración, no a la pantalla de acceso.
@@ -580,7 +595,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
         context,
         () => Future.wait([
           for (final o in orders)
-            widget.service.marketplaceOrderDetail(o['id'].toString()).then((detail) => buildReceipt(
+            _shell.service.marketplaceOrderDetail(o['id'].toString()).then((detail) => buildReceipt(
                   detail,
                   orderId: o['id'].toString(),
                   customerName: o['customer_name']?.toString() ?? '',
@@ -662,7 +677,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
     _loadAlarmItems(waiting.first['id'].toString());
     final entry = _alarm;
     if (entry != null) return entry.markNeedsBuild();
-    _alarm = OverlayEntry(builder: (_) => _alarmView());
+    _alarm = OverlayEntry(builder: (_) => RUi.themed(_alarmView()));
     // Encima de todo: también de un pedido abierto o de una ventana.
     Overlay.of(context, rootOverlay: true).insert(_alarm!);
   }
@@ -675,10 +690,10 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
   }
 
   Future<void> _loadAlarmItems(String id) async {
-    if (widget.debugState != null || _alarmItems.containsKey(id)) return;
+    if (_shell.debugState != null || _alarmItems.containsKey(id)) return;
     _alarmItems[id] = const [];
     try {
-      final d = await widget.service.marketplaceOrderDetail(id);
+      final d = await _shell.service.marketplaceOrderDetail(id);
       _alarmItems[id] = restaurantOrdersFrom(d['items']);
       _alarm?.markNeedsBuild();
     } catch (_) {
@@ -722,7 +737,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
     _accepting = true;
     _alarm?.markNeedsBuild();
     try {
-      await widget.service.marketplaceMerchantAcceptOrder(id);
+      await _shell.service.marketplaceMerchantAcceptOrder(id);
       _accepted.add(id);
     } catch (e) {
       if (mounted) {
@@ -745,8 +760,8 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
     await Navigator.push(
         context,
         MaterialPageRoute(
-            builder: (_) => MarketplaceMerchantOrderPage(
-                service: widget.service, orderId: id, summary: o, merchantName: _name)));
+            builder: (_) => RUi.themed(MarketplaceMerchantOrderPage(
+                service: _shell.service, orderId: id, summary: o, merchantName: _name))));
     if (mounted) _load(quiet: true);
   }
 
@@ -755,12 +770,12 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
     final id = o['id'].toString();
     var order = o;
     try {
-      final d = await widget.service.marketplaceOrderDetail(id);
+      final d = await _shell.service.marketplaceOrderDetail(id);
       if (d['order'] is Map) order = Map<String, dynamic>.from(d['order'] as Map);
     } catch (_) {}
     if (!mounted) return;
     final done = await cancelRestaurantOrder(context,
-        service: widget.service,
+        service: _shell.service,
         order: order,
         code: restaurantOrderCode(id),
         customer: o['customer_name']?.toString().trim() ?? '');
@@ -817,7 +832,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
     setState(() => _saving = true);
     String text;
     try {
-      await widget.service.marketplaceMerchantSetAutoAssign(_merchantId, on);
+      await _shell.service.marketplaceMerchantSetAutoAssign(_merchantId, on);
       await _load(quiet: true);
       text = on
           ? 'Asignación automática encendida.'
@@ -833,16 +848,16 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
 
   /// Único lugar donde se cambia: Inicio, encima de los accesos directos.
   Widget _assignCard() => RCard(
-        padding: const EdgeInsets.fromLTRB(14, 12, 8, 12),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         child: Row(children: [
           Container(
-            width: 40,
-            height: 40,
+            width: 34,
+            height: 34,
             decoration: BoxDecoration(
                 color: (_autoAssign ? RUi.green : ExpressColors.textMuted).withValues(alpha: .12),
-                borderRadius: BorderRadius.circular(12)),
+                borderRadius: BorderRadius.circular(10)),
             child: Icon(Icons.bolt_rounded,
-                color: _autoAssign ? RUi.green : ExpressColors.textMuted, size: 22),
+                color: _autoAssign ? RUi.green : ExpressColors.textMuted, size: 19),
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -857,7 +872,11 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
                   style: const TextStyle(fontSize: 13, color: ExpressColors.textMuted)),
             ]),
           ),
-          Switch(value: _autoAssign, onChanged: _saving ? null : _setAutoAssign),
+          const SizedBox(width: 12),
+          RSwitch(
+              value: _autoAssign,
+              activeColor: RUi.green,
+              onChanged: _saving ? null : _setAutoAssign),
         ]),
       );
 
@@ -919,7 +938,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
         'p_merchant_id': id,
         'p_channel': ExpressRuntimeChannel.name,
       });
-      final ordersFuture = widget.service.marketplaceMerchantOrders(id);
+      final ordersFuture = _shell.service.marketplaceMerchantOrders(id);
       // El perfil define el menú (courier_mode) y la foto: se pide a la vez y el
       // panel no se dibuja hasta tenerlo, para no mostrar el menú equivocado.
       final profileFuture = _profileData.isEmpty
@@ -985,7 +1004,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
 
   Future<void> _loadPaymentsFeature() async {
     final id = _merchantId;
-    final d = await widget.service.marketplaceMerchantPaymentsGet(id);
+    final d = await _shell.service.marketplaceMerchantPaymentsGet(id);
     if (!mounted || id != _merchantId) return;
     setState(() => _paymentsFeature = d['feature_enabled'] == true);
   }
@@ -1015,7 +1034,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
   Widget build(BuildContext context) {
     final wide = MediaQuery.sizeOf(context).width >= 900;
     if (_adminEnding) return _adminEnded();
-    if (widget.debugState == null &&
+    if (_shell.debugState == null &&
         !restaurantShellReady(state: _state, profile: _profileData)) {
       // Aún no se sabe qué ofrece el local: nada de menú genérico que luego cambia.
       if (_error == null) return const RestaurantPanelSkeleton();
@@ -1056,6 +1075,12 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
       appBar: AppBar(
         title: Text(_current.label),
         titleSpacing: 0,
+        titleTextStyle: TextStyle(
+            fontFamily: ExpressType.family,
+            fontSize: 18,
+            fontWeight: FontWeight.w800,
+            color: ExpressColors.text),
+        shape: const Border(bottom: BorderSide(color: ExpressColors.border)),
         actions: [
           if (_menuOn) ...[_soundButton(), _printButton(), _openChip()],
           const SizedBox(width: 8),
@@ -1089,20 +1114,22 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
           : Icons.print_outlined));
 
   /// Fila del menú en el teléfono: el interruptor que en escritorio va en la barra superior.
-  Widget _openSwitchRow() => Material(
-        color: _navy,
-        child: SwitchListTile(
-        dense: true,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 18),
-        title: Text(_open ? 'Recibiendo pedidos' : 'Local cerrado',
-            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
-        value: _open,
-        onChanged: (_canEdit && !_saving) ? _setOpen : null,
+  Widget _openSwitchRow() {
+    final enabled = _canEdit && !_saving;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
+      child: Row(children: [
+        Expanded(
+          child: Text(_open ? 'Recibiendo pedidos' : 'Local cerrado',
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 14)),
         ),
-      );
+        RSwitch(value: _open, onChanged: enabled ? _setOpen : null),
+      ]),
+    );
+  }
 
   Widget _openChip() => Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.symmetric(vertical: 13),
         child: Container(
           padding: const EdgeInsets.symmetric(horizontal: 10),
           decoration: BoxDecoration(
@@ -1163,17 +1190,17 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(size * .3),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Text(initial,
           style: TextStyle(
               color: Colors.white,
-              fontSize: size * .45,
+              fontSize: size * .42,
               fontWeight: FontWeight.w900)),
     );
     if (url == null) return fallback;
     return ClipRRect(
-      borderRadius: BorderRadius.circular(size * .3),
+      borderRadius: BorderRadius.circular(12),
       child: Image.network(url,
           width: size,
           height: size,
@@ -1186,7 +1213,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
         color: _navy,
         child: Column(children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
+            padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
             child: Row(children: [
               _logo(44),
               const SizedBox(width: 12),
@@ -1200,11 +1227,12 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
                           style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 15,
+                              height: 1.2,
                               color: Colors.white)),
-                      const SizedBox(height: 4),
+                      const SizedBox(height: 5),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 8, vertical: 2),
+                            horizontal: 9, vertical: 3),
                         decoration: BoxDecoration(
                           color: (_open
                                   ? const Color(0xFF22C55E)
@@ -1222,8 +1250,8 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
                           const SizedBox(width: 5),
                           Text(_open ? 'Abierto' : 'Cerrado',
                               style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w800,
                                   color: _open
                                       ? const Color(0xFF86EFAC)
                                       : const Color(0xFFFCA5A5))),
@@ -1233,7 +1261,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
               ),
             ]),
           ),
-          if (widget.access.length > 1)
+          if (_shell.access.length > 1)
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 0, 14, 12),
               child: Theme(
@@ -1244,7 +1272,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
                   dropdownColor: _navy,
                   decoration: const InputDecoration(labelText: 'Comercio'),
                   items: [
-                    for (final r in widget.access)
+                    for (final r in _shell.access)
                       DropdownMenuItem(
                           value: r['merchant_id'].toString(),
                           child: Text(
@@ -1261,17 +1289,17 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
           const Divider(height: 1, color: _navyLine),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+              padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
               children: [
                 for (final (title, members) in _groups)
                   if (_sections.any(members.contains)) ...[
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(12, 14, 12, 6),
+                      padding: const EdgeInsets.fromLTRB(12, 16, 12, 6),
                       child: Text(title,
                           style: const TextStyle(
-                              fontSize: 10.5,
-                              letterSpacing: 1.2,
-                              fontWeight: FontWeight.w800,
+                              fontSize: 11,
+                              letterSpacing: .9,
+                              fontWeight: FontWeight.w700,
                               color: _navyMuted)),
                     ),
                     for (final s in _sections)
@@ -1286,38 +1314,33 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
           ),
           const Divider(height: 1, color: _navyLine),
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
-            child: TextButton.icon(
-              onPressed: () => showMerchantPasswordDialog(context),
-              style: TextButton.styleFrom(
-                  foregroundColor: Colors.white70,
-                  minimumSize: const Size.fromHeight(44)),
-              icon: const Icon(Icons.key_rounded),
-              label: const Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text('Cambiar contraseña')),
-            ),
+            padding: const EdgeInsets.fromLTRB(12, 8, 12, 14),
+            child: Column(children: [
+              _sideAction(Icons.key_rounded, 'Cambiar contraseña', _navyMuted,
+                  () => showMerchantPasswordDialog(context)),
+              _sideAction(Icons.logout_rounded, 'Cerrar sesión', const Color(0xFFFCA5A5), _shell.onLogout),
+            ]),
           ),
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: TextButton.icon(
-              onPressed: widget.onLogout,
-              style: TextButton.styleFrom(
-                  foregroundColor: const Color(0xFFFCA5A5),
-                  minimumSize: const Size.fromHeight(44)),
-              icon: const Icon(Icons.logout_rounded),
-              label: const Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text('Cerrar sesión')),
-            ),
-          ),
+        ]),
+      );
+
+  Widget _sideAction(IconData icon, String label, Color color, VoidCallback onTap) => TextButton(
+        onPressed: onTap,
+        style: TextButton.styleFrom(
+            foregroundColor: color,
+            minimumSize: const Size.fromHeight(46),
+            padding: const EdgeInsets.symmetric(horizontal: 12)),
+        child: Row(children: [
+          Icon(icon, size: 20),
+          const SizedBox(width: 11),
+          Expanded(child: Text(label)),
         ]),
       );
 
   Widget _navItem(RestaurantSection s, {int badge = 0}) {
     final selected = _current == s;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 2),
+      padding: EdgeInsets.zero,
       child: Material(
         color: selected ? const Color(0xFF1E3A8A) : Colors.transparent,
         borderRadius: BorderRadius.circular(ExpressRadii.control),
@@ -1325,12 +1348,13 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
           borderRadius: BorderRadius.circular(ExpressRadii.control),
           hoverColor: Colors.white.withValues(alpha: .06),
           onTap: () => _go(s),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 42),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Row(children: [
               Icon(s.icon,
                   size: 20, color: selected ? Colors.white : _navyMuted),
-              const SizedBox(width: 12),
+              const SizedBox(width: 13),
               Expanded(
                 child: Text(s.label,
                     style: TextStyle(
@@ -1344,14 +1368,14 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
               if (badge > 0)
                 Container(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
                       color: const Color(0xFFF59E0B),
                       borderRadius: BorderRadius.circular(ExpressRadii.pill)),
                   child: Text('$badge',
                       style: const TextStyle(
                           color: Color(0xFF1F1300),
-                          fontSize: 11,
+                          fontSize: 11.5,
                           fontWeight: FontWeight.w900)),
                 ),
             ]),
@@ -1363,7 +1387,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
 
   Widget _topBar({required bool wide}) => Container(
         height: 64,
-        padding: const EdgeInsets.symmetric(horizontal: 24),
+        padding: const EdgeInsets.fromLTRB(24, 0, 20, 0),
         decoration: const BoxDecoration(
           color: ExpressColors.surface,
           border: Border(bottom: BorderSide(color: ExpressColors.border)),
@@ -1373,17 +1397,22 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
             child: Text(_current.label,
                 style: const TextStyle(
                     fontSize: 20,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: ExpressColors.text)),
           ),
           if (_menuOn) ...[
           if (_newCount > 0)
             Padding(
-              padding: const EdgeInsets.only(right: 14),
+              padding: const EdgeInsets.only(right: 8),
               child: ActionChip(
                 avatar: const Icon(Icons.notifications_active_outlined,
                     size: 18, color: ExpressColors.amber),
                 label: Text('$_newCount pedido${_newCount == 1 ? '' : 's'} nuevo${_newCount == 1 ? '' : 's'}'),
+                labelStyle: TextStyle(
+                    fontFamily: ExpressType.family,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: ExpressColors.text),
                 onPressed: () => _go(RestaurantSection.orders),
               ),
             ),
@@ -1394,10 +1423,9 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
               style: TextStyle(
                   fontWeight: FontWeight.w700,
                   color: _open ? ExpressColors.mint : ExpressColors.coral)),
+          const SizedBox(width: 8),
+          RSwitch(value: _open, onChanged: (_canEdit && !_saving) ? _setOpen : null),
           const SizedBox(width: 6),
-          Switch(
-              value: _open,
-              onChanged: (_canEdit && !_saving) ? _setOpen : null),
           ],
           IconButton(
               tooltip: 'Actualizar',
@@ -1427,7 +1455,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
       RestaurantSection.home => _home(),
       RestaurantSection.orders => MarketplaceMerchantPanelPage(
           key: key,
-          service: widget.service,
+          service: _shell.service,
           access: [_row],
           embedded: true,
         ),
@@ -1446,7 +1474,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
       RestaurantSection.balance => MarketplaceMerchantSettlementsPage(
           key: key, merchantId: _merchantId, merchantName: _name),
       RestaurantSection.payments => RestaurantPaymentsPage(
-          key: key, merchantId: _merchantId, service: widget.service),
+          key: key, merchantId: _merchantId, service: _shell.service),
       RestaurantSection.reports =>
         RestaurantReportsPage(
             key: key, merchantId: _merchantId, categoryKey: _categoryKey),
@@ -1457,7 +1485,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
           ? RestaurantCourierProfilePage(key: key, merchantId: _merchantId)
           : RestaurantProfilePage(key: key, merchantId: _merchantId),
       RestaurantSection.support =>
-        RestaurantSupportPage(key: key, service: widget.service),
+        RestaurantSupportPage(key: key, service: _shell.service),
     };
   }
 
@@ -1499,83 +1527,28 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
   }
 
   Widget _hero(int todayCount, num todaySales) {
-    final wide = MediaQuery.sizeOf(context).width >= 700;
+    final wide = RUi.wide(context);
     final info = Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text(_today,
-          style: TextStyle(color: Colors.white.withValues(alpha: .75), fontSize: 13, fontWeight: FontWeight.w600)),
-      const SizedBox(height: 4),
+          style: TextStyle(color: Colors.white.withValues(alpha: .85), fontSize: 13, fontWeight: FontWeight.w700)),
+      const SizedBox(height: 3),
       Text('$_greeting, $_name',
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900, height: 1.15)),
-      const SizedBox(height: 8),
+          style: TextStyle(
+              color: Colors.white, fontSize: wide ? 24 : 20, fontWeight: FontWeight.w900, height: 1.2)),
+      const SizedBox(height: 5),
       Text(
           todayCount == 0
               ? 'Todavía no hay pedidos hoy.'
               : 'Hoy llevas $todayCount pedido${todayCount == 1 ? '' : 's'} · ${expressMoney(todaySales, _currency)} en ventas',
-          style: TextStyle(color: Colors.white.withValues(alpha: .9), fontSize: 14)),
+          style: const TextStyle(color: Colors.white)),
     ]);
-    return Container(
-      padding: const EdgeInsets.all(22),
-      decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF0B2A7A), ExpressColors.blue, Color(0xFF2F6BFF)],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(color: ExpressColors.blue.withValues(alpha: .18), blurRadius: 18, offset: const Offset(0, 6)),
-        ],
-      ),
-      child: wide
-          ? Row(children: [
-              _logo(64),
-              const SizedBox(width: 18),
-              Expanded(child: info),
-            ])
-          : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [_logo(48), const SizedBox(width: 14), Expanded(child: info)]),
-            ]),
-    );
-  }
-
-  Widget _card(String title, String value, IconData icon, Color color, {String? hint}) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: ExpressColors.surface,
-        border: Border.all(color: ExpressColors.border),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: const [BoxShadow(color: Color(0x0A0F172A), blurRadius: 12, offset: Offset(0, 4))],
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: Text(title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: ExpressColors.textMuted)),
-          ),
-          Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(color: color.withValues(alpha: .12), borderRadius: BorderRadius.circular(10)),
-            child: Icon(icon, color: color, size: 19),
-          ),
-        ]),
-        const SizedBox(height: 8),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(value,
-              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: ExpressColors.text)),
-        ),
-        const SizedBox(height: 2),
-        Text(hint ?? ' ',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(fontSize: 12, color: ExpressColors.textFaint)),
+    return RHero(
+      child: Row(children: [
+        _logo(wide ? 64 : 46),
+        const SizedBox(width: 16),
+        Expanded(child: info),
       ]),
     );
   }
@@ -1590,7 +1563,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
       });
 
   Widget _sectionTitle(String text, {Widget? trailing}) => Padding(
-        padding: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.only(bottom: 10),
         child: Row(children: [
           Expanded(
             child: Text(text,
@@ -1634,7 +1607,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
     return RefreshIndicator(
       onRefresh: _load,
       child: ListView(
-        padding: const EdgeInsets.all(20),
+        padding: RUi.pagePadding(context),
         children: [
           Center(
             child: ConstrainedBox(
@@ -1652,18 +1625,18 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
                 ]),
                 const SizedBox(height: 14),
                 _grid(minWidth: 160, [
-                  _card('Pedidos hoy', '${todayOrders.length}', Icons.receipt_long_rounded, ExpressColors.blue,
+                  RStat(label: 'Pedidos hoy', value: '${todayOrders.length}', icon: Icons.receipt_long_rounded, color: ExpressColors.blue,
                       hint: '$_activeCount activo${_activeCount == 1 ? '' : 's'} ahora'),
-                  _card('Ventas hoy', expressMoney(todaySales, _currency), Icons.payments_rounded, ExpressColors.mint,
+                  RStat(label: 'Ventas hoy', value: expressMoney(todaySales, _currency), icon: Icons.payments_rounded, color: ExpressColors.mint,
                       hint: '${expressMoney(sales30, _currency)} en 30 días'),
-                  _card('Ticket promedio', expressMoney(avg.round(), _currency), Icons.shopping_bag_rounded,
-                      const Color(0xFF7C3AED),
+                  RStat(label: 'Ticket promedio', value: expressMoney(avg.round(), _currency), icon: Icons.shopping_bag_rounded,
+                      color: const Color(0xFF7C3AED),
                       hint: '${orders30.toInt()} pedidos en 30 días'),
-                  _card('Calificación', ratingNum == null ? '—' : ratingNum.toStringAsFixed(1), Icons.star_rounded,
-                      const Color(0xFFD97706),
+                  RStat(label: 'Calificación', value: ratingNum == null ? '—' : ratingNum.toStringAsFixed(1), icon: Icons.star_rounded,
+                      color: const Color(0xFFD97706),
                       hint: ratingNum == null ? 'Aún sin reseñas' : 'de 5 estrellas'),
                 ]),
-                const SizedBox(height: 26),
+                const SizedBox(height: 22),
                 _sectionTitle('Tablero de pedidos',
                     trailing: TextButton.icon(
                       onPressed: () => _go(RestaurantSection.orders),
@@ -1706,13 +1679,12 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
                 style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 12)),
           ),
         ]),
-        const SizedBox(height: 10),
         if (list.isEmpty)
           Container(
-            padding: const EdgeInsets.symmetric(vertical: 18),
+            padding: const EdgeInsets.fromLTRB(0, 14, 0, 6),
             alignment: Alignment.center,
             child: const Text('Sin pedidos',
-                style: TextStyle(color: ExpressColors.textFaint, fontWeight: FontWeight.w600)),
+                style: TextStyle(fontSize: 13, color: ExpressColors.textFaint)),
           )
         else
           for (final o in list.take(4)) _orderTile(o, color),
@@ -1729,14 +1701,14 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
   Widget _quickRow(List<(String, IconData, RestaurantSection)> items) =>
       LayoutBuilder(builder: (context, c) {
         final wide = c.maxWidth >= 600;
-        final row = Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        final row = Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: wide ? 8 : 4, children: [
           for (final (title, icon, section) in items)
             Expanded(
               child: InkWell(
                 borderRadius: BorderRadius.circular(14),
                 onTap: () => _go(section),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 2),
+                  padding: const EdgeInsets.symmetric(vertical: 4),
                   child: Column(children: [
                     Container(
                       width: 46,
@@ -1780,7 +1752,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
     final ago = _ago(_createdAt(o));
     final priority = o['is_priority'] == true;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.only(top: 8),
       child: Material(
         color: ExpressColors.surface,
         elevation: 0,
@@ -1796,8 +1768,8 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
                   await Navigator.push(
                       context,
                       MaterialPageRoute(
-                          builder: (_) => MarketplaceMerchantOrderPage(
-                              service: widget.service, orderId: id, summary: o, merchantName: _name)));
+                          builder: (_) => RUi.themed(MarketplaceMerchantOrderPage(
+                              service: _shell.service, orderId: id, summary: o, merchantName: _name))));
                   if (mounted) _load(quiet: true);
                 },
           child: Container(
@@ -1828,15 +1800,15 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
                 Text(customer,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 13, color: ExpressColors.textSoft, fontWeight: FontWeight.w600)),
+                    style: const TextStyle(fontSize: 14.5, color: ExpressColors.textSoft)),
               ],
               if (ago.isNotEmpty || pay.isNotEmpty) ...[
-                const SizedBox(height: 6),
+                const SizedBox(height: 5),
                 Row(children: [
                   if (ago.isNotEmpty) ...[
                     const Icon(Icons.schedule_rounded, size: 13, color: ExpressColors.textFaint),
                     const SizedBox(width: 3),
-                    Text(ago, style: const TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
+                    Text(ago, style: const TextStyle(fontSize: 13, color: ExpressColors.textMuted)),
                   ],
                   const SizedBox(width: 6),
                   Expanded(
@@ -1852,7 +1824,7 @@ class _RestaurantPortalShellState extends State<RestaurantPortalShell> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                      fontSize: 11, fontWeight: FontWeight.w700, color: ExpressColors.textSoft)),
+                                      fontSize: 11.5, fontWeight: FontWeight.w800, color: ExpressColors.textSoft)),
                             ),
                           ),
                   ),

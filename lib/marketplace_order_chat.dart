@@ -113,33 +113,39 @@ class _OrderChatDialogState extends State<OrderChatDialog> {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    // El portal del local sigue su maqueta: mensajes desde arriba y ventana de 460.
+    final local = !widget.asCustomer;
     return Dialog(
       clipBehavior: Clip.antiAlias,
+      constraints: BoxConstraints(minWidth: 280, maxWidth: local ? 460 : 480),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 480, maxHeight: 520),
+        constraints: BoxConstraints(maxWidth: local ? 460 : 480, maxHeight: 520),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 12, 12, 16),
+          padding: local ? const EdgeInsets.all(22) : const EdgeInsets.fromLTRB(20, 12, 12, 16),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Row(children: [
               Expanded(
                 child: Text(widget.title,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+                    style: TextStyle(
+                        fontSize: local ? 20 : 19, fontWeight: local ? FontWeight.w800 : FontWeight.w900)),
               ),
               IconButton(
                   tooltip: 'Cerrar',
                   onPressed: () => Navigator.pop(context),
                   icon: const Icon(Icons.close_rounded)),
             ]),
-            const SizedBox(height: 8),
+            SizedBox(height: local ? 14 : 8),
             Flexible(
               child: Container(
-                height: 300,
+                height: local ? 260 : 300,
                 width: double.infinity,
-                margin: const EdgeInsets.only(right: 8),
+                margin: EdgeInsets.only(right: local ? 0 : 8),
                 decoration: BoxDecoration(
-                    color: colors.surfaceContainerHighest.withValues(alpha: .5),
+                    color: local
+                        ? Theme.of(context).scaffoldBackgroundColor
+                        : colors.surfaceContainerHighest.withValues(alpha: .5),
                     borderRadius: BorderRadius.circular(12)),
                 child: _rows.isEmpty
                     ? Center(
@@ -153,10 +159,16 @@ class _OrderChatDialogState extends State<OrderChatDialog> {
                               style: TextStyle(color: colors.onSurfaceVariant)),
                         ),
                       )
-                    : ListView(
-                        reverse: true,
-                        padding: const EdgeInsets.all(12),
-                        children: [for (final m in _rows.reversed) _bubble(m, colors)],
+                    // Invertida abre en el último mensaje; en el local, si caben
+                    // todos, quedan arriba.
+                    : Align(
+                        alignment: local ? Alignment.topCenter : Alignment.bottomCenter,
+                        child: ListView(
+                          reverse: true,
+                          shrinkWrap: local,
+                          padding: const EdgeInsets.all(12),
+                          children: [for (final m in _rows.reversed) _bubble(m, colors)],
+                        ),
                       ),
               ),
             ),
@@ -175,8 +187,10 @@ class _OrderChatDialogState extends State<OrderChatDialog> {
                   maxLength: 500,
                   textInputAction: TextInputAction.send,
                   onSubmitted: (_) => _send(),
-                  decoration: const InputDecoration(
-                      hintText: 'Escribe un mensaje', counterText: '', border: OutlineInputBorder()),
+                  decoration: InputDecoration(
+                      hintText: 'Escribe un mensaje',
+                      counterText: '',
+                      border: local ? null : const OutlineInputBorder()),
                 ),
               ),
               IconButton(

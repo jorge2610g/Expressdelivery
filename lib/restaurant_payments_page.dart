@@ -180,13 +180,17 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
                   field('Titular', holder, max: 120),
                   field('RUT / NIT del titular', taxId, max: 30),
                   field('Correo', email, max: 120, kb: TextInputType.emailAddress),
-                  SwitchListTile(
-                    contentPadding: EdgeInsets.zero,
-                    title: const Text('Activa'),
-                    subtitle: const Text('Solo las activas se pueden enviar en el chat.'),
-                    value: active,
-                    onChanged: (v) => setD(() => active = v),
-                  ),
+                  Row(children: [
+                    const Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text('Activa'),
+                        Text('Solo las activas se pueden enviar en el chat.',
+                            style: TextStyle(fontSize: 13, color: ExpressColors.textMuted)),
+                      ]),
+                    ),
+                    const SizedBox(width: 12),
+                    RSwitch(value: active, onChanged: (v) => setD(() => active = v)),
+                  ]),
                 ]),
               ),
             ),
@@ -280,6 +284,7 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
             maxLines: 5,
             minLines: 3,
             decoration: const InputDecoration(
+                counterText: '',
                 hintText: 'Ej. Recibimos tu comprobante, lo revisamos en un momento.'),
           ),
         ),
@@ -372,9 +377,9 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
             ]),
           ),
         _methodsCard(settings, cashZone, transferZone),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         _accountsCard(accounts),
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
         _repliesCard(replies),
       ],
     );
@@ -386,6 +391,8 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
     return RCard(
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         const RSectionTitle('Métodos de pago'),
+        const Divider(height: 1),
+        const SizedBox(height: 12),
         _method(
           icon: Icons.account_balance_outlined,
           title: 'Transferencia bancaria',
@@ -396,7 +403,7 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
               ? (v) => _setMethods(transfer: v)
               : null,
         ),
-        const Divider(height: 24),
+        const Divider(height: 25),
         _method(
           icon: Icons.payments_outlined,
           title: 'Efectivo',
@@ -407,7 +414,7 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
               canToggle && cashZone ? (v) => _setMethods(cash: v) : null,
         ),
         if (_mp['available'] == true) ...[
-          const Divider(height: 24),
+          const Divider(height: 25),
           _mpSection(),
         ],
       ]),
@@ -461,26 +468,25 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Row(children: [
         Container(
-          width: 40,
-          height: 40,
+          width: 34,
+          height: 34,
           decoration: BoxDecoration(
-              color: ExpressColors.raised,
-              borderRadius: BorderRadius.circular(12)),
-          child: const Icon(Icons.credit_card_rounded,
-              color: ExpressColors.textSoft),
+              color: ExpressColors.blueInk,
+              borderRadius: BorderRadius.circular(10)),
+          child: const Icon(Icons.credit_card_rounded, color: RUi.blue, size: 19),
         ),
         const SizedBox(width: 12),
         Expanded(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             const Text('Mercado Pago',
-                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                style: TextStyle(fontWeight: FontWeight.w700)),
             const SizedBox(height: 2),
             Text(
               connected
                   ? 'Cuenta conectada · ****$last4${nickname.isEmpty ? '' : ' · $nickname'}'
                   : 'Cobra con tu propia cuenta: el cliente te paga directo a ti.',
               style: const TextStyle(
-                  fontSize: 12.5, color: ExpressColors.textMuted),
+                  fontSize: 13, color: ExpressColors.textMuted),
             ),
           ]),
         ),
@@ -542,20 +548,20 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
   }) {
     return Row(crossAxisAlignment: CrossAxisAlignment.center, children: [
       Container(
-        width: 40,
-        height: 40,
+        width: 34,
+        height: 34,
         decoration: BoxDecoration(
-            color: ExpressColors.raised, borderRadius: BorderRadius.circular(12)),
-        child: Icon(icon, color: ExpressColors.textSoft),
+            color: ExpressColors.blueInk, borderRadius: BorderRadius.circular(10)),
+        child: Icon(icon, color: RUi.blue, size: 19),
       ),
       const SizedBox(width: 12),
       Expanded(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(title,
-              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+              style: const TextStyle(fontWeight: FontWeight.w700)),
           const SizedBox(height: 2),
           Text(sub,
-              style: const TextStyle(fontSize: 12.5, color: ExpressColors.textMuted)),
+              style: const TextStyle(fontSize: 13, color: ExpressColors.textMuted)),
           if (blocked || chip != null)
             Padding(
               padding: const EdgeInsets.only(top: 6),
@@ -570,7 +576,8 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
             ),
         ]),
       ),
-      Switch(value: value, onChanged: onChanged),
+      const SizedBox(width: 12),
+      RSwitch(value: value, onChanged: onChanged),
     ]);
   }
 
@@ -619,7 +626,7 @@ class _RestaurantPaymentsPageState extends State<RestaurantPaymentsPage> {
                       a['holder_name'],
                     ].where((e) => e != null && e.toString().isNotEmpty).join(' · '),
                     style: const TextStyle(
-                        fontSize: 12.5, color: ExpressColors.textMuted),
+                        fontSize: 13, color: ExpressColors.textMuted),
                   ),
                 ]),
               ),

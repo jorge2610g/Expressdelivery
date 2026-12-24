@@ -28,6 +28,121 @@ class RUi {
     end: Alignment.bottomRight,
   );
 
+  /// Borde de los botones con contorno y colores de lo desactivado (maqueta).
+  static const line = ExpressColors.textMuted;
+  static const offBg = Color(0xFFDFE2E8);
+  static const offFg = Color(0xFF8B93A1);
+
+  /// Pantalla ancha: la maqueta cambia márgenes y tamaños en el teléfono.
+  static bool wide(BuildContext context) => MediaQuery.sizeOf(context).width >= 700;
+
+  /// Margen de una página: 20/24/40 en computadora y 16/16/32 en teléfono.
+  static EdgeInsets pagePadding(BuildContext context) => wide(context)
+      ? const EdgeInsets.fromLTRB(24, 20, 24, 40)
+      : const EdgeInsets.fromLTRB(16, 16, 16, 32);
+
+  /// Tema solo del portal de restaurantes (web y app Express Restaurante), con
+  /// las medidas de `docs/maquetas/flujo-restaurante/generador/estilos.css`.
+  /// Parte del tema claro de Express sin cambiarlo para pasajeros ni conductores.
+  static ThemeData theme() {
+    final base = ExpressTheme.light();
+    TextStyle font(double size, FontWeight weight) => TextStyle(
+        fontFamily: ExpressType.family, fontSize: size, fontWeight: weight, letterSpacing: .1);
+    TextStyle? tight(TextStyle? style, [double? size]) =>
+        style?.copyWith(fontSize: size, letterSpacing: .1);
+    final t = base.textTheme;
+    final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(12));
+    ButtonStyle button(Size min, double pad, TextStyle text) => ButtonStyle(
+          minimumSize: WidgetStatePropertyAll(min),
+          padding: WidgetStatePropertyAll(EdgeInsets.symmetric(horizontal: pad)),
+          textStyle: WidgetStatePropertyAll(text),
+          shape: WidgetStatePropertyAll(shape),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: VisualDensity.standard,
+          iconSize: const WidgetStatePropertyAll(19),
+        );
+    OutlineInputBorder field(Color color, [double width = 1]) => OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: color, width: width));
+    return base.copyWith(
+      visualDensity: VisualDensity.standard,
+      textTheme: t.copyWith(
+        bodyLarge: tight(t.bodyLarge, 15),
+        bodyMedium: tight(t.bodyMedium, 14.5),
+        bodySmall: tight(t.bodySmall),
+        labelLarge: tight(t.labelLarge),
+        labelMedium: tight(t.labelMedium),
+        labelSmall: tight(t.labelSmall),
+        titleMedium: tight(t.titleMedium, 15),
+        titleSmall: tight(t.titleSmall),
+      ),
+      filledButtonTheme: FilledButtonThemeData(
+        style: button(const Size(64, 46), 18, font(15, FontWeight.w700)).copyWith(
+          backgroundColor: WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.disabled) ? offBg : blue),
+          foregroundColor: WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.disabled) ? offFg : Colors.white),
+        ),
+      ),
+      outlinedButtonTheme: OutlinedButtonThemeData(
+        style: button(const Size(64, 46), 18, font(15, FontWeight.w700)).copyWith(
+          backgroundColor: const WidgetStatePropertyAll(ExpressColors.surface),
+          foregroundColor: WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.disabled) ? offFg : blue),
+          side: WidgetStateProperty.resolveWith((s) =>
+              BorderSide(color: s.contains(WidgetState.disabled) ? offBg : line)),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: button(const Size(48, 44), 10, font(14, FontWeight.w700)).copyWith(
+          foregroundColor: WidgetStateProperty.resolveWith(
+              (s) => s.contains(WidgetState.disabled) ? offFg : blue),
+        ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: ExpressColors.surface,
+        // Campos de 50 de alto, como en la maqueta.
+        contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13.5),
+        border: field(ExpressColors.border),
+        enabledBorder: field(ExpressColors.border),
+        disabledBorder: field(ExpressColors.border),
+        focusedBorder: field(blue, 1.5),
+        labelStyle: font(15, FontWeight.w400).copyWith(color: ExpressColors.textSoft),
+        // La etiqueta flotante se dibuja al 75 %: queda en 11.5.
+        floatingLabelStyle: font(15.33, FontWeight.w400).copyWith(color: ExpressColors.textSoft),
+        hintStyle: font(15, FontWeight.w400).copyWith(color: ExpressColors.textFaint),
+        helperStyle: font(12, FontWeight.w400).copyWith(color: ExpressColors.textSoft),
+        helperMaxLines: 2,
+        prefixIconColor: const Color(0xFF334155),
+        suffixIconColor: const Color(0xFF334155),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((s) =>
+            s.contains(WidgetState.selected) ? Colors.white : const Color(0xFF777777)),
+        trackColor: WidgetStateProperty.resolveWith(
+            (s) => s.contains(WidgetState.selected) ? blue : const Color(0xFFDFE0E8)),
+        trackOutlineColor: WidgetStateProperty.resolveWith((s) =>
+            s.contains(WidgetState.selected) ? Colors.transparent : const Color(0xFF777777)),
+      ),
+      dialogTheme: base.dialogTheme.copyWith(
+        // Ancho de la maqueta: 460, o toda la pantalla menos 16 por lado.
+        constraints: const BoxConstraints(minWidth: 460, maxWidth: 460),
+        insetPadding: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        titleTextStyle: font(20, FontWeight.w800).copyWith(color: ExpressColors.text),
+        actionsPadding: const EdgeInsets.fromLTRB(22, 0, 22, 22),
+      ),
+    );
+  }
+
+  /// Envuelve una pantalla del portal que no cuelga de su `MaterialApp` (app
+  /// Android, pantallas apiladas y capa de aviso).
+  static Widget themed(Widget child) => Theme(
+      data: theme(),
+      child: Builder(
+          builder: (context) => DefaultTextStyle(
+              style: Theme.of(context).textTheme.bodyMedium!, child: child)));
+
   static BoxDecoration card({Color? color, Color? border}) => BoxDecoration(
         color: color ?? ExpressColors.surface,
         border: Border.all(color: border ?? ExpressColors.border),
@@ -38,7 +153,73 @@ class RUi {
       );
 }
 
-/// Contenedor de página: ancho máximo centrado y margen de 20.
+/// Interruptor del portal: 46 × 27 (el de Material mide 52 × 32).
+class RSwitch extends StatelessWidget {
+  const RSwitch({super.key, required this.value, required this.onChanged, this.activeColor});
+  final bool value;
+  final ValueChanged<bool>? onChanged;
+  final Color? activeColor;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+        width: 46,
+        height: 27,
+        child: FittedBox(
+          fit: BoxFit.fill,
+          child: SizedBox(
+            width: 52,
+            height: 32,
+            child: OverflowBox(
+              maxWidth: 60,
+              maxHeight: 48,
+              child: Switch(
+                value: value,
+                onChanged: onChanged,
+                activeTrackColor: activeColor,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+            ),
+          ),
+        ),
+      );
+}
+
+/// Fila de píldoras: en el teléfono se desliza hasta el borde de la pantalla
+/// (`.des` de la maqueta) y en computadora pasa a la línea siguiente.
+class RPills extends StatelessWidget {
+  const RPills({super.key, required this.children, this.edge = 16});
+  final List<Widget> children;
+
+  /// Margen derecho de la página que la fila puede invadir.
+  final double edge;
+
+  @override
+  Widget build(BuildContext context) {
+    if (RUi.wide(context)) return Wrap(spacing: 8, runSpacing: 8, children: children);
+    return LayoutBuilder(
+      builder: (context, c) => SizedBox(
+        height: 36,
+        child: OverflowBox(
+          alignment: Alignment.centerLeft,
+          minWidth: c.maxWidth + edge,
+          maxWidth: c.maxWidth + edge,
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.only(right: edge),
+            child: Row(children: [
+              for (final (i, child) in children.indexed) ...[
+                if (i > 0) const SizedBox(width: 8),
+                child,
+              ],
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Contenedor de página: ancho máximo centrado y márgenes de la maqueta.
 class RPage extends StatelessWidget {
   const RPage({super.key, required this.children, this.maxWidth = 1180, this.onRefresh});
   final List<Widget> children;
@@ -47,12 +228,14 @@ class RPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final padding = RUi.pagePadding(context);
     final list = ListView(
-      padding: const EdgeInsets.all(20),
+      padding: padding,
       children: [
         Center(
           child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: maxWidth),
+            // Como en la maqueta, el ancho máximo incluye el relleno de la página.
+            constraints: BoxConstraints(maxWidth: maxWidth - padding.horizontal),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: children),
           ),
         ),
@@ -83,7 +266,8 @@ class RCard extends StatelessWidget {
 
 /// Encabezado de sección: título, subtítulo opcional y acción a la derecha.
 class RSectionTitle extends StatelessWidget {
-  const RSectionTitle(this.text, {super.key, this.sub, this.trailing});
+  const RSectionTitle(this.text, {super.key, this.sub, this.trailing, this.size = 18});
+  final double size;
   final String text;
   final String? sub;
   final Widget? trailing;
@@ -95,7 +279,7 @@ class RSectionTitle extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(text,
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900, color: ExpressColors.text)),
+                  style: TextStyle(fontSize: size, fontWeight: FontWeight.w900, color: ExpressColors.text)),
               if (sub != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 3),
@@ -137,16 +321,28 @@ class RStat extends StatelessWidget {
             ),
           ]),
           const SizedBox(height: 8),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(value, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, color: ExpressColors.text)),
+          SizedBox(
+            height: RUi.wide(context) ? 31 : 25,
+            width: double.infinity,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(value,
+                  style: TextStyle(
+                      fontSize: RUi.wide(context) ? 26 : 21,
+                      height: 1.2,
+                      fontWeight: FontWeight.w900,
+                      color: ExpressColors.text)),
+            ),
           ),
-          const SizedBox(height: 2),
-          Text(hint ?? ' ',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: hintColor ?? ExpressColors.textFaint)),
+          SizedBox(
+            height: 17,
+            child: Text(hint ?? ' ',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                    fontSize: 12, height: 1.4, fontWeight: FontWeight.w600, color: hintColor ?? ExpressColors.textFaint)),
+          ),
         ]),
       );
 }
@@ -196,11 +392,17 @@ class RFilterPill extends StatelessWidget {
         child: InkWell(
           borderRadius: BorderRadius.circular(ExpressRadii.pill),
           onTap: onTap,
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            child: Text(text,
-                style: TextStyle(
-                    fontSize: 13, fontWeight: FontWeight.w700, color: selected ? Colors.white : ExpressColors.textSoft)),
+          child: Container(
+            height: 34,
+            padding: const EdgeInsets.symmetric(horizontal: 14),
+            child: Center(
+              widthFactor: 1,
+              child: Text(text,
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? Colors.white : ExpressColors.textSoft)),
+            ),
           ),
         ),
       );
@@ -274,13 +476,16 @@ class RBar extends StatelessWidget {
             Text(value, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
           ]),
           const SizedBox(height: 5),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(9),
-            child: LinearProgressIndicator(
-              value: fraction.clamp(0, 1).toDouble(),
-              minHeight: 8,
-              backgroundColor: ExpressColors.raised,
-              valueColor: AlwaysStoppedAnimation(color),
+          Container(
+            height: 8,
+            width: double.infinity,
+            decoration: BoxDecoration(color: ExpressColors.raised, borderRadius: BorderRadius.circular(9)),
+            alignment: Alignment.centerLeft,
+            child: FractionallySizedBox(
+              widthFactor: fraction.clamp(0, 1).toDouble(),
+              heightFactor: 1,
+              child: DecoratedBox(
+                  decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(9))),
             ),
           ),
         ]),

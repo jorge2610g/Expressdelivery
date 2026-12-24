@@ -146,7 +146,9 @@ Future<void> showPrinterSettings(BuildContext context, {String merchantName = ''
     return showDialog<void>(
       context: context,
       builder: (_) => Dialog(
+        backgroundColor: ExpressColors.ground,
         clipBehavior: Clip.antiAlias,
+        constraints: const BoxConstraints(minWidth: 280, maxWidth: 520),
         child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 520), child: panel),
       ),
     );
@@ -155,7 +157,9 @@ Future<void> showPrinterSettings(BuildContext context, {String merchantName = ''
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    showDragHandle: true,
+    showDragHandle: false,
+    backgroundColor: ExpressColors.ground,
+    clipBehavior: Clip.antiAlias,
     builder: (_) => panel,
   );
 }
@@ -431,14 +435,23 @@ class _RestaurantPrinterSettingsState extends State<RestaurantPrinterSettings> {
           for (final w in const [80, 58])
             _chip('$w mm', _printer.paperMm == w, () => _printer.update(paperMm: w)),
         ]),
-        if (_direct)
-          SwitchListTile(
-            contentPadding: EdgeInsets.zero,
-            title: const Text('Imprimir tildes y eñes'),
-            subtitle: const Text('Apágalo si salen símbolos raros.'),
-            value: _printer.accents,
-            onChanged: (v) => _printer.update(accents: v),
+        if (_direct) ...[
+          const SizedBox(height: 12),
+          InkWell(
+            onTap: () => _printer.update(accents: !_printer.accents),
+            child: Row(children: [
+              const Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text('Imprimir tildes y eñes'),
+                  Text('Apágalo si salen símbolos raros.',
+                      style: TextStyle(fontSize: 13, color: ExpressColors.textMuted)),
+                ]),
+              ),
+              const SizedBox(width: 12),
+              RSwitch(value: _printer.accents, onChanged: (v) => _printer.update(accents: v)),
+            ]),
           ),
+        ],
         const SizedBox(height: 14),
         OutlinedButton.icon(
           onPressed: _testing || (_direct && _printer.target == null) ? null : _test,
