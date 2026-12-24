@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1171) **Regla fija de modelos para los agentes.** Opus coordina, `programador` usa Sonnet y `explorador` usa Haiku; no se lanzan agentes que hereden Opus. Solo documentación.
 - (PR #1170) **Servidor del panel: Demanda, Reportes y permisos de operadores.** Conteo de subidas y bajadas de precio, pedidos por día y por qué no se concretan (solo lectura). Un operador con «Ver» ya no puede pagar retiros, programar avisos, responder soporte ni editar banners, y el historial de acciones es solo del administrador central. Migración `20261225167000`, aplicada. No necesita APK.
 - (PR #1169) **Consultas del panel para Conductores y Clientes.** Lista y resumen de cada persona, solo lectura; los operadores ven su ciudad y sin dinero. Migración `20261225166000`, aplicada. No necesita APK.
 - **2026-12-24 (#1168):** los retos de conductores y las cifras del panel cambian de día a la medianoche de su ciudad (antes a las 00:00 UTC, 20:00 en Trinidad). Migración `dia_con_hora_de_la_ciudad`, aplicada. El campeonato de diciembre y el cupón MIPRIMERVIAJE de Trinidad terminan a la medianoche de Bolivia.
