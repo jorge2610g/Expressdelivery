@@ -123,6 +123,7 @@ import 'driver_zone_extras.dart';
 import 'driver_zone_extras_ui.dart';
 import 'driver_home_pieces.dart';
 import 'driver_notice_sheet.dart';
+import 'driver_photo_reupload_banner.dart';
 import 'driver_page_kit.dart' show DriverSheetTitle;
 
 // Official Flutter panels reused by the public, backend-free presentation.
@@ -12894,6 +12895,19 @@ class _DriverMapHomeState extends State<DriverMapHome>
         await positionSubscription?.cancel();
         positionSubscription = null;
       } else {
+        // Con una foto pedida otra vez no se puede conectar: se dice cuál.
+        final requested = await fetchDriverPhotoRequests();
+        if (requested.isNotEmpty) {
+          if (!mounted) return;
+          setState(() => busy = false);
+          await showDriverPhotoRequestWindow(
+            context,
+            requested,
+            (item) => openDriverPhotoRequest(context, widget.service, item),
+          );
+          return;
+        }
+
         // Compuerta de registro: documentos/vehículo siempre según onboarding.
         // La suscripción solo bloquea si la zona tiene enforce_access=true.
         final List<String> missing;
@@ -13036,6 +13050,18 @@ class _DriverMapHomeState extends State<DriverMapHome>
         return;
       }
       if (!mounted) return;
+      if (e is PostgrestException && e.hint == 'driver_photo_requested') {
+        final requested = await fetchDriverPhotoRequests();
+        if (!mounted) return;
+        if (requested.isNotEmpty) {
+          await showDriverPhotoRequestWindow(
+            context,
+            requested,
+            (item) => openDriverPhotoRequest(context, widget.service, item),
+          );
+          return;
+        }
+      }
       final rawMessage = e is PostgrestException
           ? e.message.trim()
           : e.toString().replaceFirst('Bad state: ', '').trim();
@@ -15672,6 +15698,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
                       plusEnded: motoModeEndedBannerUntil != null &&
                           DateTime.now().isBefore(motoModeEndedBannerUntil!),
                       tutorials: DriverTutorialsFab(service: widget.service),
+                      notice: hasActiveDriverService
+                          ? null
+                          : DriverPhotoReuploadBanner(service: widget.service),
                     ),
                   ),
                 ),
@@ -16579,6 +16608,9 @@ class _DriverHomeHeader extends StatelessWidget {
   final bool plusEnded;
   final Widget tutorials;
 
+  /// Algo que el conductor tiene pendiente (fotos por volver a subir).
+  final Widget? notice;
+
   const _DriverHomeHeader({
     required this.idle,
     required this.menuEnabled,
@@ -16588,6 +16620,7 @@ class _DriverHomeHeader extends StatelessWidget {
     required this.motoMode,
     required this.plusEnded,
     required this.tutorials,
+    this.notice,
   });
 
   @override
@@ -16636,6 +16669,7 @@ class _DriverHomeHeader extends StatelessWidget {
                 ],
               ),
             ],
+            if (notice != null) ...[const SizedBox(height: 12), notice!],
             if (motoMode != null && plusEnded) ...[
               const SizedBox(height: 12),
               Container(

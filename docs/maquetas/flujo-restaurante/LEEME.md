@@ -8,7 +8,7 @@ Todo el panel de comercios tal como está en el código al 24 de diciembre de 20
 
 - Abrir `proyecto/index.html` en un navegador. No necesita internet ni lienzo de diseño.
 - Arriba: **Web / Teléfono / Las dos**, «Simular pedido nuevo» y «Simular el otro lado» (hace lo que harían el cliente o el repartidor en el pedido abierto).
-- Al costado: las 99 pantallas y ventanas con su código (A1, C4, E5…). Se puede entrar directo con `index.html#c4`.
+- Al costado: las 120 pantallas y ventanas con su código (A1, C4, E5…). Se puede entrar directo con `index.html#c4`.
 - Abajo del índice, **Casos**: vacía, cargando, con error; solo menú, solo repartidor o ambos; dueño o personal; restaurante o supermercado; Pagos, Mercado Pago y efectivo encendidos o no; varios locales.
 - `capturas/`: una imagen por código, con las dos vistas.
 
@@ -23,6 +23,7 @@ Todo el panel de comercios tal como está en el código al 24 de diciembre de 20
 | E | Productos, editor, categorías, horarios | `marketplace_merchant_catalogue.dart`, `restaurant_product_editor.dart`, `restaurant_portal_pages.dart` |
 | F | Balance, pagos, reportes, reseñas | `marketplace_merchant_settlements.dart`, `restaurant_payments_page.dart`, `restaurant_portal_pages.dart` |
 | G | Perfil, perfil solo repartidor, soporte | `restaurant_portal_pages.dart`, `restaurant_courier_profile.dart` |
+| J | Empresa de envíos (propuesta) | todavía no está en el código |
 
 ## Para cambiar algo
 
@@ -56,7 +57,10 @@ Todo el panel de comercios tal como está en el código al 24 de diciembre de 20
 - **A1 y A4 · acceso** (pedido del propietario, 23 de diciembre): se entra con correo o con Google. Una cuenta sin comercio se rechaza, se cierra su sesión y el ingreso dice «Esta cuenta no tiene acceso de restaurante.».
 - **D8 a D11 · Compartir seguimiento** (pedido del propietario, 23 de diciembre): en «Mis solicitudes», con el repartidor ya asignado, el local manda a su cliente un enlace por WhatsApp. D9 a D11 es la página que abre el cliente (`lib/public_trip_share_page.dart`), con la invitación a descargar Express al final.
 
-- **D12 y D13 · Empresa de envíos** (pedido del propietario, 24 de diciembre): el mismo portal «solo repartidor» para una empresa que manda paquetes. Solo cambian las palabras: «empresa», «paquete» y «destinatario» (`courierWording` en `lib/merchant_noun.dart`). El tipo de local es «Empresas de envíos» y nunca lo ven los clientes.
+- **J · Empresa de envíos (J1 a J20)** (pedido del propietario, 24 de diciembre). **PROPUESTA pendiente de aprobación:** en el código (PR #1181) hoy solo cambian las palabras («empresa», «paquete», «destinatario»).
+  - El panel pasa a ser un módulo de envíos: Inicio con tablero de envíos, Nuevo envío, Mis envíos con la forma de Pedidos (buscador, filtros y el seguimiento de cada envío con mapa en vivo, repartidor, recorrido con horas, foto de entrega y «Repetir envío»), compartir el recorrido, Direcciones de recogida, Reportes, Perfil, Soporte y la página del destinatario. Sin menú, horarios, impresora, sonido ni «Abierto/Cerrado».
+  - Datos de ejemplo de Trinidad, en Bs. El envío cuesta Bs 10 + Bs 1 por km, redondeado; lo paga la empresa (al recoger) o el destinatario (al recibir), y se puede cobrar además el valor del paquete.
+  - Se elige en «Casos» → «Empresa de envíos». El código está en `generador/envios.js`.
 
 ## Balance por país (F1 a F3)
 

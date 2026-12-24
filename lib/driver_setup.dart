@@ -15,6 +15,7 @@ import 'driver_manual_identity_capture.dart';
 import 'design/passenger_palette.dart';
 import 'driver_document_cards.dart';
 import 'driver_documents_view.dart';
+import 'driver_photo_reupload_banner.dart';
 import 'driver_notice_sheet.dart';
 import 'driver_photo_verification.dart';
 import 'driver_page_kit.dart';
@@ -2931,8 +2932,10 @@ class _DriverVehicleDocumentsPageState
         onReload: _reload,
         skeleton: ExpressSkeletonKind.list,
         errorTitle: 'No pudimos cargar tus datos de conductor',
-        builder: (context, data) =>
-            driverDocumentsContent(data, onOpen: _openSection),
+        builder: (context, data) => [
+          DriverPhotoReuploadBanner(key: ObjectKey(data), service: widget.service),
+          ...driverDocumentsContent(data, onOpen: _openSection),
+        ],
       );
 }
 
