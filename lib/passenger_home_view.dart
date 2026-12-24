@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 import 'design/passenger_palette.dart';
@@ -56,6 +57,11 @@ class PassengerHomeView extends StatelessWidget {
   final List<Widget> notices;
   final List<Widget> footer;
 
+  /// Portada general bajo el pie, solo con los 4 servicios activos.
+  /// [sectionsShown] dice si trae algo: entonces el buscador queda fijo arriba.
+  final Widget? sections;
+  final ValueListenable<bool>? sectionsShown;
+
   const PassengerHomeView({
     super.key,
     this.bell,
@@ -71,7 +77,11 @@ class PassengerHomeView extends StatelessWidget {
     this.inProgress,
     this.notices = const [],
     this.footer = const [],
+    this.sections,
+    this.sectionsShown,
   });
+
+  bool get _allServices => passengerServiceBarOrder.every(services.contains);
 
   static const EdgeInsets _side = EdgeInsets.symmetric(horizontal: 18);
 
@@ -329,71 +339,105 @@ class PassengerHomeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final shown = sectionsShown;
+    if (!_allServices || sections == null || shown == null) {
+      return _page(context, pinned: false);
+    }
+    return ValueListenableBuilder<bool>(
+      valueListenable: shown,
+      builder: (context, pinned, _) => _page(context, pinned: pinned),
+    );
+  }
+
+  Widget _page(BuildContext context, {required bool pinned}) {
     final tiles = _tiles(context);
     return Material(
       key: const ValueKey('passenger-home-view'),
       color: PassengerPalette.surface(context),
       child: SafeArea(
         bottom: false,
-        child: SingleChildScrollView(
-          padding: EdgeInsets.only(
-            bottom: passengerBarInset(context),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
-                child: SizedBox(
-                  height: 44,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Semantics(
-                          header: true,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              'Express',
-                              style: TextStyle(
-                                fontSize: 26,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: -.52,
-                                color: PassengerPalette.text(context),
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
+                    child: SizedBox(
+                      height: 44,
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Semantics(
+                              header: true,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  'Express',
+                                  style: TextStyle(
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.w800,
+                                    letterSpacing: -.52,
+                                    color: PassengerPalette.text(context),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
+                          if (bell != null) bell!,
+                        ],
                       ),
-                      if (bell != null) bell!,
-                    ],
+                    ),
+                  ),
+                  if (inProgress != null) inProgress!,
+                ],
+              ),
+            ),
+            if (pinned)
+              PinnedHeaderSliver(
+                child: ColoredBox(
+                  color: PassengerPalette.surface(context),
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: _search(context),
                   ),
                 ),
-              ),
-              if (inProgress != null) inProgress!,
-              _search(context),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 4, 18, 0),
-                child: Column(
-                  children: [
-                    for (final place in places) _place(context, place),
+              )
+            else
+              SliverToBoxAdapter(child: _search(context)),
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 4, 18, 0),
+                    child: Column(
+                      children: [
+                        for (final place in places) _place(context, place),
+                      ],
+                    ),
+                  ),
+                  for (final notice in notices)
+                    Padding(padding: _side, child: notice),
+                  // Con un solo servicio activo no hay nada que elegir.
+                  if (tiles.length > 1) _services(context, tiles),
+                  if (nearby != null) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
+                      child: _title(context, 'Cerca de ti'),
+                    ),
+                    Padding(padding: _side, child: nearby!),
                   ],
-                ),
+                  for (final item in footer)
+                    Padding(padding: _side, child: item),
+                  if (_allServices && sections != null) sections!,
+                  SizedBox(height: passengerBarInset(context)),
+                ],
               ),
-              for (final notice in notices) Padding(padding: _side, child: notice),
-              // Con un solo servicio activo no hay nada que elegir.
-              if (tiles.length > 1) _services(context, tiles),
-              if (nearby != null) ...[
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
-                  child: _title(context, 'Cerca de ti'),
-                ),
-                Padding(padding: _side, child: nearby!),
-              ],
-              for (final item in footer) Padding(padding: _side, child: item),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

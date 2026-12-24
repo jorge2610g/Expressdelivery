@@ -78,6 +78,24 @@ class ExpressService {
 
   String get runtimeChannel => ExpressRuntimeChannel.name;
 
+  /// Secciones del inicio con los 4 servicios activos.
+  Future<Map<String, dynamic>> passengerHomeFeedV1({
+    String? zoneId,
+    double? lat,
+    double? lng,
+  }) async {
+    final row = await supabase.rpc(
+      'passenger_home_feed_v1',
+      params: {
+        'p_channel': runtimeChannel,
+        'p_zone_id': zoneId,
+        'p_lat': lat,
+        'p_lng': lng,
+      },
+    );
+    return row is Map ? Map<String, dynamic>.from(row) : <String, dynamic>{};
+  }
+
   Future<Map<String, dynamic>> marketplaceHome({
     double? latitude,
     double? longitude,

@@ -81,6 +81,7 @@ class _DeliveryCategoryPageV2 extends StatefulWidget {
   final int Function(String productId) quantityOf;
   final List<Map<String, dynamic>> coupons;
   final VoidCallback? onCoupons;
+  final MarketEntry? entry;
 
   const _DeliveryCategoryPageV2({
     super.key,
@@ -88,6 +89,7 @@ class _DeliveryCategoryPageV2 extends StatefulWidget {
     this.header,
     this.coupons = const [],
     this.onCoupons,
+    this.entry,
     required this.service,
     required this.category,
     required this.zoneId,
@@ -126,6 +128,39 @@ class _DeliveryCategoryPageV2State extends State<_DeliveryCategoryPageV2> {
     _servicesLive = ZoneServicesLive.changes.listen((_) {
       if (mounted) setState(() => _future = _load());
     });
+    _applyEntry();
+  }
+
+  /// Llegada desde el inicio: filtro puesto, o local o producto encima.
+  void _applyEntry() {
+    final entry = widget.entry?.claim();
+    if (entry == null) return;
+    _tag = entry.tag;
+    _deals = entry.deals;
+    _sort = entry.sort ?? 'recommended';
+    final merchant = entry.merchant, product = entry.product;
+    if (merchant == null && product == null) return;
+    void open(List<Map<String, dynamic>> merchants) {
+      if (!mounted) return;
+      if (product != null) {
+        widget.onProduct(product);
+      } else {
+        // La fila completa de la portada, si está.
+        widget.onMerchant(
+          merchants
+                  .where((m) => m['id'] == merchant!['id'])
+                  .firstOrNull ??
+              merchant!,
+        );
+      }
+    }
+
+    unawaited(
+      _future.then(
+        (data) => open(_dRows(data['merchants'])),
+        onError: (Object _) => open(const []),
+      ),
+    );
   }
 
   StreamSubscription<String>? _servicesLive;
@@ -1353,14 +1388,16 @@ class _CoverProductCard extends StatelessWidget {
   final bool showShop;
   final int quantity;
   final VoidCallback onTap;
-  final VoidCallback onAdd;
+
+  /// Sin «+»: en el inicio se agrega desde la ficha del producto.
+  final VoidCallback? onAdd;
   const _CoverProductCard({
     required this.product,
     required this.imageHeight,
     required this.showShop,
     required this.quantity,
     required this.onTap,
-    required this.onAdd,
+    this.onAdd,
   });
 
   @override
@@ -1416,11 +1453,16 @@ class _CoverProductCard extends StatelessWidget {
               color: Colors.white,
             ),
           ),
-        Positioned(
-          right: 2,
-          top: imageHeight - 42,
-          child: _CoverAddButton(name: name, quantity: quantity, onAdd: onAdd),
-        ),
+        if (onAdd != null)
+          Positioned(
+            right: 2,
+            top: imageHeight - 42,
+            child: _CoverAddButton(
+              name: name,
+              quantity: quantity,
+              onAdd: onAdd!,
+            ),
+          ),
       ],
     );
   }

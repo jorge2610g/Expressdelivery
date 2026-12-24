@@ -51,6 +51,7 @@ import 'trip_contact_options.dart' show openDeliveryContact;
 part 'market_store_page.dart';
 part 'market_service_home.dart';
 part 'market_cover.dart';
+part 'passenger_home_feed.dart';
 
 /// Colores del pedido: todos salen de la paleta única del pasajero
 /// (lib/design/passenger_palette.dart); el modo oscuro se conserva.
@@ -334,9 +335,13 @@ class ExpressDeliveryV2Page extends StatefulWidget {
   /// Si viene, la página es la web propia de ese local.
   final OnlyStore? onlyStore;
 
+  /// Filtro, local o producto con que se llega desde el inicio.
+  final MarketEntry? entry;
+
   const ExpressDeliveryV2Page({
     super.key,
     this.onlyStore,
+    this.entry,
     this.showInProgress = false,
     this.switchCategories = const [],
     this.onSwitchCategory,
@@ -863,6 +868,8 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
         }
 
         if (!loading && home['enabled'] == false) {
+          // Sin portada no hay dónde abrirlo; no debe saltar más tarde.
+          widget.entry?.claim();
           return Scaffold(
             appBar: AppBar(title: Text('Express Delivery')),
             body: _belowInProgress(_DeliveryEmpty(
@@ -1269,6 +1276,7 @@ class _ExpressDeliveryV2PageState extends State<ExpressDeliveryV2Page> {
         zoneId: zone,
         embedded: true,
         header: _inProgressSection,
+        entry: widget.entry,
         onMerchant: (merchant) => _openMerchant(merchant, home),
         onProduct: (product) => _openProduct(product, home),
         onAdd: _addCartItem,

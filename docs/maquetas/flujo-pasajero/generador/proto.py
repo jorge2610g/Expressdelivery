@@ -12,6 +12,7 @@ import registro
 import vehdoc
 import esqueletos
 import portada
+import inicio4
 import cerca
 import en_curso
 import arranque
@@ -145,11 +146,13 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 <div style="position:absolute;inset:0;bottom:0;background:#FFFFFF;display:flex;flex-direction:column;overflow-y:auto;padding-bottom:104px;box-sizing:border-box">
 <div style="padding:22px 18px 0;display:flex;align-items:center;justify-content:space-between;gap:8px"><p style="margin:0;font-size:26px;font-weight:800;letter-spacing:-0.02em">Express</p><button type="button" onClick="{{{{cycleSvcs}}}}" style="min-height:32px;padding:0 10px;border-radius:16px;border:1px dashed #6B7280;background:#FFFFFF;font-size:11px;font-weight:700;color:#374151;cursor:pointer;margin-left:auto">{{{{svcSimLabel}}}}</button>{soporte.bell()}</div>
 {en_curso.home(VEH, TILE_D)}
-<div style="padding:14px 18px 0;display:flex;flex-direction:column;gap:4px">
+<div style="position:sticky;top:0;z-index:4;background:#FFFFFF;padding:14px 18px 8px;flex:none">
 <div style="display:flex;align-items:center;gap:8px;min-height:58px;border-radius:29px;background:#F1F3F6;padding:0 6px 0 0">
 <button type="button" onClick="{{{{openPlan}}}}" style="flex:1;min-height:58px;border:none;background:transparent;display:flex;align-items:center;gap:12px;padding:0 0 0 18px;cursor:pointer;text-align:left">{ic("search",22)}<span style="font-size:18px;font-weight:700">¿A dónde vas?</span></button>
 <button type="button" onClick="{{{{openSchedule}}}}" style="min-height:44px;padding:0 14px;border-radius:22px;border:none;background:#FFFFFF;display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;cursor:pointer">{ic("clock",16)}{{{{whenLabel}}}}</button>
 </div>
+</div>
+<div style="padding:0 18px;display:flex;flex-direction:column;gap:4px">
 <div style="display:flex;flex-direction:column">{row('home','Casa','{{plHome}}','pickCasa')}{row('work','Trabajo','{{plWork}}','pickTrabajo')}{row('clock','Mall Zofri','Recinto Amurallado, Zona Franca','pickZofri')}</div>
 </div>
 <sc-if value="{{{{showServices}}}}" hint-placeholder-val="{{{{true}}}}"><div style="padding:12px 18px 0;display:flex;flex-direction:column;gap:10px">
@@ -162,6 +165,7 @@ a{{color:{BLUE}}}a:hover{{color:#083f99}}
 <div style="padding:12px 18px 0">
 {arranque.banner(ic("gift",30,"#FFFFFF",1.8))}
 </div>
+{inicio4.HTML}
 </div>
 </sc-if>
 
@@ -1073,7 +1077,7 @@ class Component extends DCLogic {{
       mkCount: mkList.length + (mkList.length === 1 ? ' disponible' : ' disponibles'), mkNone: !mkList.length, mkBig: () => set({{ mkSmall: false }}), mkSmall: () => set({{ mkSmall: true }}), mkBigSt: mkTg(!st.mkSmall), mkSmallSt: mkTg(!!st.mkSmall),
       mkShops: mkList.map((m) => ({{ food: m[0] !== 'markets', sup: m[0] === 'markets', name: m[1], rating: m[2], eta: m[3].join('-') + ' min', fee: m[4] ? money(m[4]) : 'Envío según zona', feeLong: m[4] ? 'Envío ' + money(m[4]) : 'Envío según zona', feeIcon: m[4] ? 'delivery_dining' : 'local_shipping', promo: m[5], plus: m[6], tags: m[5] || m[6], big: !st.mkSmall, small: !!st.mkSmall, open: mkOpen(m[1]) }})),
     }});
-{pedidos.JS}{soporte.JS}{lugares.JS}{beneficios.JS}{portada.JS}{perfil.JS}{pagos.JS}{cuenta.JS}{registro.JS}{vehdoc.JS}{cerca.JS}{arranque.JS}{esqueletos.JS}{en_curso.JS}    // Billetera (datos de ejemplo): [tipo que muestra la app, referencia, monto]
+{pedidos.JS}{soporte.JS}{lugares.JS}{beneficios.JS}{portada.JS}{inicio4.JS}{perfil.JS}{pagos.JS}{cuenta.JS}{registro.JS}{vehdoc.JS}{cerca.JS}{arranque.JS}{esqueletos.JS}{en_curso.JS}    // Billetera (datos de ejemplo): [tipo que muestra la app, referencia, monto]
     const wS = st.wlSim || 0;
     const WM = [[], [['Ajuste de billetera', 'Ajuste administrativo: deuda pendiente', -2000]]];
     const WR = wS === 1 ? WM[0] : wS === 2 ? WM[1] : [

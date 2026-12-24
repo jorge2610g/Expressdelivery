@@ -159,6 +159,18 @@ En la app hoy: `PassengerMapHome` y `_PassengerInitialPanel` (`lib/video_style_h
   - **Se oculta al deslizar** (propietario, 2026-12-22, según su video): al deslizar para ver más abajo, la barra baja y sale de la pantalla (0,24 s); al deslizar hacia arriba vuelve (captura `13b-barra-oculta`). Al cambiar de pestaña o de pantalla siempre se ve. Si el contenido no se desliza, no se oculta. No se oculta con lector de pantalla. En la app: `PassengerBarAutoHide` (`lib/passenger_service_bar.dart`).
   - Ver la decisión pendiente D2 sobre la convivencia con la barra de servicios.
 
+#### 4.1.0a Inicio con los 4 servicios: sigue hacia abajo (captura `01p-inicio-4-servicios-abajo`)
+
+**Pedido del propietario (2026-12-24, con video). Visto bueno dado el mismo día; en la app desde #1179.**
+
+- Solo con Viajes, Envíos, Restaurante y Súper **activos**. Si falta uno, o está en «Muy pronto», el inicio queda como en 4.1.
+- El buscador «¿A dónde vas?» queda fijo arriba al bajar.
+- Después del banner de viaje gratis, en este orden de fábrica: banners principales; «¿Qué se te antoja?» (categorías de Restaurante); «Restaurantes destacados»; «Descuentos en restaurantes»; banner publicitario; «Ofertas del súper»; «Pasillos del súper»; «Supermercados cerca de ti».
+- Tarjetas de `lib/market_cover.dart`, sin diseño nuevo. Los productos van sin «+»: se tocan y se agregan desde su ficha.
+- «Ver todo» abre la portada de ese servicio con el filtro puesto; una categoría la abre con esa categoría.
+- Una sección sin datos no se muestra.
+- Orden, títulos y qué se ve: panel, «Restaurantes y Súper › Portada y categorías › General» (maqueta del panel, R16), por ciudad y por Prueba/Producción.
+
 #### 4.1.0 «En curso» en el inicio (capturas `01i-en-curso-uno`, `01j-en-curso-mezcla`, `01k-en-curso-varios`, `01l-en-curso-todos`)
 
 Pedido del propietario (2026-12-22): al volver al inicio con algo en marcha, verlo ahí, sin ir a Historial. **Aprobado y pasado a la app el 2026-12-22.** Fuente: `generador/en_curso.py`; en la app, `lib/passenger_in_progress.dart`.

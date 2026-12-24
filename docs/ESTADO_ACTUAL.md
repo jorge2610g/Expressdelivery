@@ -17,7 +17,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## En espera del próximo APK
 
-- **Express 1.6.20 (209), pedida el 2026-12-24 solo para Prueba interna.** Falta la prueba en teléfono; no se promueve a Producción sin orden del propietario. Lleva #1177 y además: #1118 a #1121, #1124 a #1129, #1131, #1132, #1137 y #1138, el ícono navideño, #1161 (la app se cerraba al elegir el destino en Android 14 o superior; arreglo probable, falta confirmarlo en un teléfono) y #1162 (esqueleto del Inicio del conductor).
+- **Express 1.6.20 (209), subida el 2026-12-24 a Prueba interna.** El inicio con los 4 servicios (#1179) no va en ella: está en la web y saldrá en el próximo build. Falta la prueba en teléfono; no se promueve a Producción sin orden del propietario. Lleva #1177 y además: #1118 a #1121, #1124 a #1129, #1131, #1132, #1137 y #1138, el ícono navideño, #1161 (la app se cerraba al elegir el destino en Android 14 o superior; arreglo probable, falta confirmarlo en un teléfono) y #1162 (esqueleto del Inicio del conductor).
 - **Panel y Restaurantes:** nada pendiente. El rediseño igual a la maqueta va en Express Admin 1.1.6 (54) y en Express Restaurante 2.0.4 (2004), generados el 2026-12-24. Qué quedó distinto en el panel y por qué: `Adminexpress/docs/CONTINUAR_MAQUETA_PANEL.md`.
 
 ## Servicios por ciudad
