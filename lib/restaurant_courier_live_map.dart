@@ -41,7 +41,6 @@ String courierEtaText(int minutes) => 'Llega en $minutes min';
 const courierQuickReplies = ['¿Dónde estás?', 'Ya está listo', 'Espera 5 min'];
 
 /// «Moto», «Auto» según el tipo de vehículo guardado.
-@visibleForTesting
 String courierVehicleLabel(Object? type) {
   switch ('$type') {
     case 'motorcycle':

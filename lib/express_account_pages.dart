@@ -1,6 +1,7 @@
 import 'dart:math' show max, min;
 
 import 'design/express_skeleton.dart';
+import 'delivery_photo_card.dart';
 import 'driver_service_sheets.dart';
 import 'driver_work_permissions_page.dart';
 import 'friendly_app_error.dart';
@@ -672,6 +673,8 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
               ],
             ),
           ),
+          if (pax && isParcel && entry.trip && status == 'completed')
+            DeliveryPhotoCard.trip(id),
           const SizedBox(height: 22),
           Text(
             isParcel ? 'Detalles del envío' : 'Detalles del viaje',

@@ -25,6 +25,14 @@ import 'restaurant_printer.dart';
 import 'restaurant_receipt.dart';
 import 'restaurant_ui.dart';
 import 'restaurant_web_tools.dart';
+import 'shipping_addresses_page.dart';
+import 'shipping_controller.dart';
+import 'shipping_data.dart';
+import 'shipping_home_page.dart';
+import 'shipping_list_page.dart';
+import 'shipping_new_page.dart';
+import 'shipping_profile_page.dart';
+import 'shipping_reports_page.dart';
 import 'services/express_service.dart';
 import 'map_provider.dart';
 
@@ -39,6 +47,10 @@ enum RestaurantSection {
   home('Inicio', Icons.dashboard_outlined),
   orders('Pedidos', Icons.receipt_long_outlined),
   courier('Solicitar repartidor', Icons.delivery_dining_outlined),
+  // Solo para empresas de envíos (`companies`).
+  newShipment('Nuevo envío', Icons.add_circle_outline_rounded),
+  shipments('Mis envíos', Icons.history_rounded),
+  addresses('Direcciones de recogida', Icons.place_outlined),
   requests('Mis solicitudes', Icons.history_rounded),
   products('Productos', Icons.restaurant_menu_outlined),
   categories('Categorías', Icons.category_outlined),
@@ -72,6 +84,24 @@ const _activeStatuses = {
   'picked_up',
   'delivering',
 };
+
+/// Secciones que solo existen en el módulo de envíos.
+const _shippingOnly = {
+  RestaurantSection.newShipment,
+  RestaurantSection.shipments,
+  RestaurantSection.addresses,
+};
+
+/// Menú de una empresa de envíos.
+const _shippingSections = [
+  RestaurantSection.home,
+  RestaurantSection.newShipment,
+  RestaurantSection.shipments,
+  RestaurantSection.addresses,
+  RestaurantSection.reports,
+  RestaurantSection.profile,
+  RestaurantSection.support,
+];
 
 /// Panel cargando, con la forma de Inicio: barra, saludo, asignación, accesos,
 /// tarjetas y tablero. Se usa desde que se revisa el acceso hasta que llegan los
@@ -261,7 +291,11 @@ class RestaurantPortalShell extends StatelessWidget {
     this.debugSection,
     this.debugProfile,
     this.debugAlarm = false,
+    this.shipping,
   });
+
+  /// Lo que el módulo de envíos pide fuera de la pantalla; en las pruebas se reemplaza.
+  final ShippingDeps? shipping;
 
   /// Solo para capturas de diseño: datos fijos, sin llamadas al servidor.
   final Map<String, dynamic>? debugState;
@@ -332,6 +366,28 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
   // Interruptor «Pagos del comercio»: sin respuesta afirmativa del servidor, la sección no existe.
   bool _paymentsFeature = false;
 
+  // Empresa de envíos: su propio módulo (lista, direcciones, seguimiento).
+  ShippingController? _shippingController;
+  final _shippingList = GlobalKey<State<ShippingListPage>>();
+
+  bool get _company => isCompanyCategory(_categoryKey);
+
+  ShippingController get _envios => _shippingController ??= ShippingController(
+        repo: ShippingRepo(_shell.shipping ?? ShippingDeps(), _merchantId),
+        profile: {..._profileData, 'name': _name},
+        role: _state['role']?.toString() ?? 'staff',
+      )..addListener(_onShipping);
+
+  /// El teléfono cambia la barra de arriba cuando hay un envío abierto.
+  void _onShipping() {
+    if (mounted) setState(() {});
+  }
+
+  void _disposeShipping() {
+    _shippingController?.dispose();
+    _shippingController = null;
+  }
+
   @override
   void initState() {
     super.initState();
@@ -375,6 +431,7 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
     _timer?.cancel();
     _courierTimer?.cancel();
     _adminTimer?.cancel();
+    _disposeShipping();
     super.dispose();
   }
 
@@ -404,11 +461,11 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
   /// Qué ofrece el restaurante, definido por el administrador:
   /// «menu» (pedidos con menú), «courier» (solo solicitar repartidor) o «both».
   String get _mode => _profileData['courier_mode']?.toString() ?? 'menu';
-  bool get _menuOn => _mode != 'courier';
+  bool get _menuOn => !_company && _mode != 'courier';
 
-  List<RestaurantSection> get _sections => [
+  List<RestaurantSection> get _sections => _company ? _shippingSections : [
         for (final s in RestaurantSection.values)
-          if (switch (_mode) {
+          if (!_shippingOnly.contains(s) && switch (_mode) {
             'courier' => const {
                 RestaurantSection.courier,
                 RestaurantSection.requests,
@@ -627,6 +684,12 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
   /// Aviso en vivo: el pedido suena al entrar, sin esperar la recarga de cada 20 segundos.
   void _subscribeLive() {
     _unsubscribeLive();
+    if (isCompanyCategory(_shell.access
+        .firstWhere((r) => r['merchant_id'].toString() == _merchantId,
+            orElse: () => _shell.access.first)['category_key']
+        ?.toString())) {
+      return;
+    }
     _liveChannel = supabase
         .channel('market-shell-$_merchantId')
         .onPostgresChanges(
@@ -883,7 +946,7 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
   /// Avisa (mensaje y sonido) cuando cambia el estado de una solicitud de repartidor: el
   /// restaurante se entera aquí, no en una app de pasajero.
   Future<void> _watchCourier() async {
-    if (!mounted || _mode == 'menu') return;
+    if (!mounted || _company || _mode == 'menu') return;
     try {
       final rows = await fetchCourierRequests(_merchantId);
       if (!mounted) return;
@@ -891,7 +954,7 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
       for (final r in rows) {
         final id = r['id']?.toString();
         if (id == null) continue;
-        final label = courierRequestStatusLabel(r);
+        final label = courierRequestStatusLabel(r, categoryKey: _categoryKey);
         final before = _courierStatus[id];
         _courierStatus[id] = label;
         if (!_courierFirstLoad && before != null && before != label) {
@@ -958,11 +1021,13 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
       if (!mounted || id != _merchantId || gen != _loadGen) return;
       setState(() {
         _state = raw is Map ? Map<String, dynamic>.from(raw) : {};
-        _orders = orders;
+        // Una empresa de envíos no tiene pedidos: ni alarma ni boletas.
+        _orders = _company ? const [] : orders;
         _alertSignals(orders);
         _error = null;
         _loading = false;
       });
+      if (_company) return;
       _syncAlarm();
       unawaited(_handleTickets(orders));
     } catch (e) {
@@ -970,7 +1035,7 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
       setState(() {
         if (!quiet) {
           _error = ExpressRuntimeChannel.userSafeError(e,
-              fallback: 'No se pudo cargar el ${merchantNoun(_categoryKey)}.');
+              fallback: 'No se pudo cargar ${merchantNounThe(_categoryKey)}.');
         }
         _loading = false;
       });
@@ -998,6 +1063,8 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
   }
 
   void _go(RestaurantSection s) {
+    // Al entrar por el menú no queda abierto el envío anterior.
+    _shippingController?.openId = null;
     setState(() => _section = s);
     if (Scaffold.maybeOf(context)?.isDrawerOpen == true) Navigator.pop(context);
   }
@@ -1013,6 +1080,7 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
     setState(() {
       _merchantId = id;
       _paymentsFeature = false;
+      _disposeShipping();
       _state = {};
       _profileData = {};
       _signals = null;
@@ -1062,7 +1130,7 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
           Expanded(
             child: Column(children: [
               _adminBanner(),
-              _alarmBanners(),
+              if (!_company) _alarmBanners(),
               _topBar(wide: true),
               Expanded(child: body),
             ]),
@@ -1070,10 +1138,23 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
         ]),
       );
     }
-    return Scaffold(
+    final shipment = _company && _current == RestaurantSection.shipments
+        ? _shippingController?.row(_shippingController?.openId)
+        : null;
+    final openShipment =
+        _company && _current == RestaurantSection.shipments && _shippingController?.openId != null;
+    final scaffold = Scaffold(
       backgroundColor: ExpressColors.ground,
       appBar: AppBar(
-        title: Text(_current.label),
+        leading: openShipment
+            ? IconButton(
+                tooltip: 'Volver',
+                onPressed: () => _envios.close(),
+                icon: const Icon(Icons.arrow_back))
+            : null,
+        title: Text(openShipment
+            ? 'Envío${shipment == null ? '' : ' #${shipment['code']}'}'
+            : _current.label),
         titleSpacing: 0,
         titleTextStyle: TextStyle(
             fontFamily: ExpressType.family,
@@ -1083,14 +1164,41 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
         shape: const Border(bottom: BorderSide(color: ExpressColors.border)),
         actions: [
           if (_menuOn) ...[_soundButton(), _printButton(), _openChip()],
+          if (openShipment)
+            IconButton(
+                tooltip: 'Actualizar',
+                onPressed: _refreshAll,
+                icon: const Icon(Icons.refresh_rounded)),
           const SizedBox(width: 8),
         ],
       ),
       drawer: Drawer(
           child: ColoredBox(
               color: _navy, child: SafeArea(child: _sidebar(phone: true)))),
-      body: Column(children: [_adminBanner(), _alarmBanners(), Expanded(child: body)]),
+      body: Column(children: [
+        _adminBanner(),
+        if (!_company) _alarmBanners(),
+        Expanded(child: body),
+      ]),
     );
+    if (!_company) return scaffold;
+    // «Atrás» del teléfono vuelve a la lista, no sale del portal.
+    return PopScope(
+      canPop: !openShipment,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _envios.close();
+      },
+      child: scaffold,
+    );
+  }
+
+  Future<void> _refreshAll() async {
+    await _load(quiet: true);
+    final envios = _shippingController;
+    if (envios == null) return;
+    await Future.wait([envios.refresh(), envios.loadAddresses()]);
+    final list = _shippingList.currentState;
+    if (list != null) await (list as dynamic).reload();
   }
 
   Widget _soundButton() => IconButton(
@@ -1156,6 +1264,8 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
       RestaurantSection.home,
       RestaurantSection.orders,
       RestaurantSection.courier,
+      RestaurantSection.newShipment,
+      RestaurantSection.shipments,
       RestaurantSection.requests,
     }),
     ('MENÚ', {
@@ -1164,6 +1274,7 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
       RestaurantSection.hours,
     }),
     ('NEGOCIO', {
+      RestaurantSection.addresses,
       RestaurantSection.balance,
       RestaurantSection.payments,
       RestaurantSection.reports,
@@ -1222,14 +1333,15 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(_name,
-                          maxLines: 1,
+                          maxLines: _company ? 2 : 1,
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                               fontWeight: FontWeight.w800,
                               fontSize: 15,
                               height: 1.2,
                               color: Colors.white)),
-                      const SizedBox(height: 5),
+                      if (!_company) const SizedBox(height: 5),
+                      if (!_company)
                       Container(
                         padding: const EdgeInsets.symmetric(
                             horizontal: 9, vertical: 3),
@@ -1429,7 +1541,7 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
           ],
           IconButton(
               tooltip: 'Actualizar',
-              onPressed: _load,
+              onPressed: _company ? _refreshAll : _load,
               icon: const Icon(Icons.refresh_rounded)),
         ]),
       );
@@ -1451,6 +1563,7 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
       );
     }
     final key = ValueKey('$_merchantId-${_current.name}');
+    if (_company && _current != RestaurantSection.support) return _shipping(key);
     return switch (_current) {
       RestaurantSection.home => _home(),
       RestaurantSection.orders => MarketplaceMerchantPanelPage(
@@ -1466,7 +1579,8 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
           merchantId: _merchantId,
           onSent: () => _go(RestaurantSection.requests)),
       RestaurantSection.requests =>
-        RestaurantCourierRequestsPage(key: key, merchantId: _merchantId),
+        RestaurantCourierRequestsPage(
+            key: key, merchantId: _merchantId, categoryKey: _categoryKey),
       RestaurantSection.categories =>
         RestaurantCategoriesPage(key: key, merchantId: _merchantId),
       RestaurantSection.hours =>
@@ -1486,6 +1600,54 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
           : RestaurantProfilePage(key: key, merchantId: _merchantId),
       RestaurantSection.support =>
         RestaurantSupportPage(key: key, service: _shell.service),
+      // Solo las tiene una empresa de envíos, que se dibuja en [_shipping].
+      RestaurantSection.newShipment ||
+      RestaurantSection.shipments ||
+      RestaurantSection.addresses =>
+        const SizedBox.shrink(),
+    };
+  }
+
+  void _openShipment(String id) {
+    _envios.open(id);
+    setState(() => _section = RestaurantSection.shipments);
+  }
+
+  void _repeatShipment(Map<String, dynamic> detail) {
+    _envios.repeatDraft = detail;
+    _go(RestaurantSection.newShipment);
+  }
+
+  /// Pantallas de una empresa de envíos (maqueta J1–J20).
+  Widget _shipping(Key key) {
+    final c = _envios;
+    return switch (_current) {
+      RestaurantSection.newShipment => ShippingNewPage(
+          key: key,
+          controller: c,
+          onCreated: _openShipment),
+      RestaurantSection.shipments => KeyedSubtree(
+          key: key,
+          child: ShippingListPage(
+              key: _shippingList,
+              controller: c,
+              onNew: () => _go(RestaurantSection.newShipment),
+              onRepeat: _repeatShipment),
+        ),
+      RestaurantSection.addresses => ShippingAddressesPage(key: key, controller: c),
+      RestaurantSection.reports => ShippingReportsPage(key: key, controller: c),
+      RestaurantSection.profile => ShippingProfilePage(
+          key: key, controller: c, onAddresses: () => _go(RestaurantSection.addresses)),
+      _ => ShippingHomePage(
+          key: key,
+          controller: c,
+          name: _name,
+          logo: _logo,
+          onNew: () => _go(RestaurantSection.newShipment),
+          onList: () => _go(RestaurantSection.shipments),
+          onAddresses: () => _go(RestaurantSection.addresses),
+          onReports: () => _go(RestaurantSection.reports),
+          onOpen: _openShipment),
     };
   }
 

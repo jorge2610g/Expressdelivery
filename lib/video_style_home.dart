@@ -58,6 +58,8 @@ import 'package:url_launcher/url_launcher.dart';
 import 'android_exit_report.dart';
 import 'app_error_reporter.dart';
 import 'merchant_courier_cash.dart';
+import 'driver_shipment_proof.dart';
+import 'delivery_photo_card.dart';
 import 'cancellation_debt_messages.dart';
 import 'core/supabase_client.dart';
 import 'core/runtime_channel.dart';
@@ -4892,6 +4894,7 @@ class _PassengerMapHomeState extends State<PassengerMapHome>
             results[0] as Map<String, dynamic>?,
           ),
           askUmbrella: askUmbrella,
+          deliveryPhoto: DeliveryPhotoCard.trip(tripId),
           onRate: (score) => widget.service.submitRating(
             tripId: tripId,
             deliveryId: null,
@@ -11295,11 +11298,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
     // Envío pedido por un restaurante: el cobro depende de si es «cobrar» o «solo entregar».
     final cash = isParcel ? MerchantCourierCash.fromRide(ride, fee: fare) : null;
     final cashChange = cash?.change;
+    final shipment = cash?.isShipment ?? false;
     final cashLabel = cash == null
         ? null
         : cash.isCollect
-            ? 'Monto a cobrar al cliente'
-            : 'No cobrar al cliente';
+            ? 'Monto a cobrar al ${shipment ? 'destinatario' : 'cliente'}'
+            : 'No cobrar al ${shipment ? 'destinatario' : 'cliente'}';
     final cashBig = cash == null
         ? (freeByCoupon
             ? (couponCredit > 0 ? 'Viaje gratis' : 'Ya está pagado')
@@ -11310,6 +11314,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
             : 'Ya está pagado';
     final cashDetail = cash == null
         ? null
+        : shipment
+            ? merchantShipmentDeliveryDetail(
+                cash, (amount) => _rideMoney(amount, currency))
         : cash.isCollect
             ? 'Pedido ${_rideMoney(cash.order, currency)} + delivery $fareLabel.'
                 '${cash.paysWith != null && cash.paysWith! > 0 ? ' El cliente paga con ${_rideMoney(cash.paysWith, currency)}' : ''}'
@@ -13649,7 +13656,18 @@ class _DriverMapHomeState extends State<DriverMapHome>
       final previousData = cachedData;
       setState(() => driverRideActionBusy = true);
       try {
+        // Envío: foto de la entrega antes de cerrar.
+        Future<void> Function()? sendPhotoLater;
+        final finishRide = trip['ride_requests'];
+        if (shipmentNeedsPhotos(finishRide)) {
+          final photo = await captureDriverShipmentPhoto(context,
+              widget.service, trip['id'].toString(), ShipmentPhotoStage.delivery);
+          if (!mounted || !photo.proceed) return;
+          sendPhotoLater = photo.sendLater;
+        }
         await widget.service.advanceTrip(trip['id'].toString(), 'completed');
+        // Sin red al entregar: la foto se vuelve a enviar sin frenar el cierre.
+        if (sendPhotoLater != null) unawaited(retryShipmentPhoto(sendPhotoLater));
         if (!mounted) return;
         final zoneExtra =
             zoneExtras.ensureTrip(trip['id'].toString(), 'completed');
@@ -13726,6 +13744,9 @@ class _DriverMapHomeState extends State<DriverMapHome>
         final pickupText = pickupCash == null
             ? 'Confirma únicamente cuando hayas recibido físicamente '
                 'el paquete del remitente. Después irás al destinatario.'
+            : pickupCash.isShipment
+                ? merchantShipmentPickupConfirm(
+                    pickupCash, (amount) => _rideMoney(amount, pickupCurrency))
             : pickupCash.isCollect
                 ? 'Paga al local el pedido: ${_rideMoney(pickupCash.order, pickupCurrency)}. '
                     'Confirma cuando tengas el paquete en tus manos. Después cobrarás al cliente '
@@ -13740,6 +13761,14 @@ class _DriverMapHomeState extends State<DriverMapHome>
           okLabel: 'Paquete recogido',
         );
         if (!confirmed || !mounted) return;
+        if (shipmentNeedsPhotos(pickupRide)) {
+          setState(() => driverRideActionBusy = true);
+          final photo = await captureDriverShipmentPhoto(context,
+              widget.service, trip['id'].toString(), ShipmentPhotoStage.pickup);
+          if (!mounted) return;
+          setState(() => driverRideActionBusy = false);
+          if (!photo.proceed) return;
+        }
       } else {
         pin = await _askBoardingPin();
         if (pin == null || !mounted) return;
@@ -16163,6 +16192,9 @@ class _DriverRequestPopup extends StatelessWidget {
         scheduledAt == null ? null : _driverScheduleLabel(scheduledAt);
     final walletNote = _driverWalletNote(ride, fare);
     final couponNote = _driverCouponNote(ride);
+    // Envío pedido por un local: cuánto adelanta o quién le paga, antes de aceptar.
+    final shopNote = merchantCourierOfferText(
+        ride, (amount) => _rideMoney(amount, currency));
     final window = automatic && windowDeadline != null;
 
     return DriverRequestView(
@@ -16242,6 +16274,19 @@ class _DriverRequestPopup extends StatelessWidget {
             icon: Icons.account_balance_wallet_rounded,
             tone: DriverRequestNoteTone.money,
             text: walletNote,
+          ),
+        if (shopNote != null)
+          DriverRequestNote(
+            key: const ValueKey('merchant-courier-offer-line'),
+            icon: Icons.payments_rounded,
+            tone: DriverRequestNoteTone.money,
+            text: shopNote,
+          ),
+        if (merchantShipmentParcel(ride) case final shipmentParcel?)
+          DriverRequestNote(
+            key: const ValueKey('merchant-shipment-offer-parcel'),
+            icon: Icons.inventory_2_outlined,
+            text: shipmentParcel,
           ),
         if (couponFree)
           DriverRequestNote(
@@ -20869,6 +20914,22 @@ class _DriverActiveTripCard extends StatelessWidget {
             (isParcel || promotionCredit > 0
                 ? null
                 : _driverWalletNote(ride, fare ?? 0, walletPaid: walletPaid));
+    // Envío pedido por un local: dinero, hora en que está listo y su nota.
+    final shopMoney = isParcel
+        ? merchantCourierTripText(
+            ride,
+            (amount) => _rideMoney(amount, currency),
+            toPickup: goesToPickup,
+            fee: fare,
+          )
+        : null;
+    final shopReady =
+        isParcel && goesToPickup ? merchantCourierReadyAt(ride) : null;
+    final shopNote = isParcel ? merchantCourierNote(ride) : null;
+    final shipmentSender = isParcel ? merchantShipmentSender(ride) : null;
+    final shipmentParcel = isParcel ? merchantShipmentParcel(ride) : null;
+    final shipmentReference =
+        isParcel ? merchantShipmentReference(ride) : null;
 
     return DriverServiceCard(
       avatar: TripTappablePhoto(
@@ -20928,6 +20989,45 @@ class _DriverActiveTripCard extends StatelessWidget {
             icon: Icons.account_balance_wallet_rounded,
             tone: DriverRequestNoteTone.money,
             text: moneyNote,
+          ),
+        if (shopMoney != null)
+          DriverRequestNote(
+            key: const ValueKey('merchant-courier-money-line'),
+            icon: Icons.payments_rounded,
+            tone: DriverRequestNoteTone.money,
+            text: shopMoney,
+          ),
+        if (shopReady != null)
+          DriverRequestNote(
+            key: const ValueKey('merchant-courier-ready-line'),
+            icon: Icons.schedule_rounded,
+            text: 'El paquete está listo a las '
+                '${_driverScheduleLabel(shopReady).replaceFirst('mañana ', '')}.',
+          ),
+        if (shipmentSender != null && goesToPickup)
+          DriverRequestNote(
+            key: const ValueKey('merchant-shipment-sender-line'),
+            icon: Icons.storefront_rounded,
+            text: shipmentSender,
+          ),
+        if (shipmentParcel != null)
+          DriverRequestNote(
+            key: const ValueKey('merchant-shipment-parcel-line'),
+            icon: Icons.inventory_2_outlined,
+            text: shipmentParcel,
+          ),
+        if (shipmentReference != null)
+          DriverRequestNote(
+            key: const ValueKey('merchant-shipment-reference-line'),
+            icon: Icons.place_outlined,
+            text: 'Referencia: $shipmentReference',
+          ),
+        if (shopNote != null)
+          DriverRequestNote(
+            key: const ValueKey('merchant-courier-note-line'),
+            icon: Icons.sticky_note_2_outlined,
+            text: 'Nota ${shipmentParcel != null ? 'de la empresa' : 'del local'}: '
+                '$shopNote',
           ),
         ...orderNotes,
       ],
@@ -23350,6 +23450,8 @@ String? _driverOfferNoteText(Map<String, dynamic> ride) {
     if (rain > 0) 'Incluye adicional por lluvia: ${_rideMoney(rain, ride['currency'])}.',
     ?_driverWalletNote(ride, asDouble(ride['proposed_fare']) ?? 0),
     ?_driverCouponNote(ride),
+    ?merchantCourierOfferText(
+        ride, (amount) => _rideMoney(amount, ride['currency'])),
   ];
   return lines.isEmpty ? null : lines.join('\n');
 }

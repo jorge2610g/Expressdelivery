@@ -1,3 +1,4 @@
+import 'merchant_courier_cash.dart';
 import 'package:flutter/material.dart';
 
 import 'private_voice_call.dart';
@@ -247,6 +248,14 @@ Future<void> openTripContact({
   if (choice == null || !context.mounted) return;
 
   final voice = ExpressPrivateVoiceCall.instance;
+  // Envío de empresa: quien entrega es el contacto del punto de recogida, no la cuenta que
+  // lo pidió desde el portal.
+  final senderPhone = asDriver &&
+          !toRecipient &&
+          merchantShipment(contacts) != null
+      ? contacts['parcel_sender_phone']?.toString().trim() ?? ''
+      : '';
+
   switch (choice) {
     case TripContactOption.internet:
       await voice.startTripCall(
@@ -257,7 +266,9 @@ Future<void> openTripContact({
         allowPhoneFallback: switches.phone,
       );
     case TripContactOption.phone:
-      if (toRecipient) {
+      if (senderPhone.isNotEmpty) {
+        await voice.dialExternalNumber(context, senderPhone);
+      } else if (toRecipient) {
         await voice.dialExternalNumber(context, recipientPhone);
       } else {
         await voice.callCounterpartByPhone(context: context, trip: trip);
@@ -267,7 +278,9 @@ Future<void> openTripContact({
         context,
         trip,
         asDriver: asDriver,
-        phoneOverride: toRecipient ? recipientPhone : null,
+        phoneOverride: senderPhone.isNotEmpty
+            ? senderPhone
+            : toRecipient ? recipientPhone : null,
         toRecipient: toRecipient,
       );
   }

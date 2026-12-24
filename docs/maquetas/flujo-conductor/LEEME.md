@@ -58,6 +58,8 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 
 ## Pantalla 3: el servicio, de principio a fin
 
+**Envíos: datos, dinero y fotos (propietario, 2026-12-24).** En «Envío» hay además: los cuatro casos de dinero de un envío de empresa (avisos, «Confirmar recogida» y la ventana final), lo que se ve del envío (de quién recoge y su teléfono, qué es y tamaño, referencia, nota) y las dos fotos, al recoger y al entregar, en TODO envío (de empresa o pedido en la app; no en viajes, fletes ni pedidos de restaurante). Solo cámara. Si no puede, «No puedo tomar la foto» y elige un motivo. En la app: `lib/merchant_courier_cash.dart` y `lib/driver_shipment_proof.dart`.
+
 **Una sola tarjeta para los cuatro servicios** (pedido del propietario, 2026-12-22): cambian los datos y el botón. El mismo cuadro está en `proyecto/Flujos.dc.html`.
 
 | Etapa | Viaje | Envío | Restaurante y supermercado |
@@ -77,6 +79,7 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 - **Guía de navegación (3d):** 5 pasos, solo la primera vez que toca «Navegar». En la app, además, un aro marca el botón del que habla.
 - **Cambia el diseño:** la dirección del punto al que va está siempre visible (hoy hay que desplegar); el tramo siguiente se ve en gris; todas las confirmaciones usan la misma hoja inferior.
 - **La ruta nunca queda debajo de la tarjeta:** misma regla de la pantalla 2, dejando libres también los botones del mapa. Reemplaza el margen fijo de 330.
+- **Envío de un local o empresa** (propietario, 2026-12-24): antes de aceptar dice cuánto adelanta o quién le paga (2q); en curso, el mismo aviso de dinero según el tramo, la hora en que está listo el paquete y la nota del local. En la app: `lib/merchant_courier_cash.dart`.
 - Detalles sin dibujar que se conservan: teléfono del destinatario, envío de un local que solo se entrega («NO COBRAR AL CLIENTE»), pago en parte con billetera, cancelar con cobro y ampliar la foto.
 - **Cupón parcial en efectivo, comprobado (2026-12-22):** en los viajes reales con cupón, `final_fare` ya es lo que debe el pasajero, así que la ventana de cobro muestra el monto correcto.
 - **En la app:** sin navegar, el mapa muestra la ruta completa y se acerca al avanzar. «Mi ubicación» acerca el mapa al conductor 10 segundos y después vuelve a la ruta. La calificación empieza en 5 estrellas, como antes. Con SOS activo se sigue pudiendo navegar. Si el conductor cancela sin elegir motivo, queda «Cancelado por el conductor» (antes decía «por el pasajero»).
