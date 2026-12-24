@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- 2026-12-24: Pedir otra foto (perfil, documento o vehículo) desconecta al conductor hasta que la mande; la app le dice cuál y lo lleva a subirla. El aviso «Documento por revisar» sale solo por fotos nuevas. Migración `20261226090000` (sin aplicar).
 - (PR #1182) **Adicionales por zona y hora en el modo conductor** (maqueta, pantalla 12). Selector «Calor / Adicionales» en el Inicio, barra de horas y ayuda; aviso en la solicitud a precio fijo, el viaje y el cobro; «Adicional de zona» en la Billetera. Solo se ve con el interruptor `driver_zone_extras_enabled` encendido y horarios hoy. Sin probar en teléfono.
 - (PR #1180) **Las motos ya no parecen moverse con el mapa en «Fija tu destino».** En Android el mapa va un instante detrás del dedo; las motos y el punto azul se esconden al arrastrar y vuelven a su calle al soltar. Llega con el próximo build de Android. Sin probar en teléfono.
 - (PR #1180) **Maqueta del conductor, pantalla 12: adicionales por zona y hora.** Propuesta sin aprobar; no existe en la app. Solo documentación.

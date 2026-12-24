@@ -135,6 +135,10 @@ class _DriverProfileBody extends StatelessWidget {
               email: email,
               onPhoto: onPhoto,
             ),
+            DriverPhotoReuploadBanner(
+              key: ValueKey('photo-requests-$refresh'),
+              service: service,
+            ),
             _ProfileChangeRequestsCard(
               key: ValueKey('profile-requests-$refresh'),
               service: service,
