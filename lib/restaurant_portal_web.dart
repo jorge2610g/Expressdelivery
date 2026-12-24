@@ -48,11 +48,15 @@ Future<void> main() async {
 }
 
 /// El panel de administración abre `/restaurantes/?admin_access=<código>`: el código inicia
-/// sesión como el dueño del restaurante por 30 minutos y se quita de la dirección.
+/// sesión con la cuenta temporal del entorno elegido por 30 minutos y se quita de la dirección.
 Future<void> _enterWithAdminAccess() async {
   final code = Uri.base.queryParameters['admin_access'];
   if (code == null || code.isEmpty) return;
   restaurantCleanUrl();
+  try {
+    // Si el código falla se ve la pantalla de entrada, nunca el local que estaba abierto antes.
+    await supabase.auth.signOut(scope: SignOutScope.local);
+  } catch (_) {}
   try {
     await supabase.auth.verifyOTP(tokenHash: code, type: OtpType.magiclink);
     final prefs = await SharedPreferences.getInstance();

@@ -71,6 +71,34 @@ void main() {
     }
   });
 
+  testWidgets('acceso temporal vencido con la página cerrada: cierra la sesión y ofrece volver', (t) async {
+    SharedPreferences.setMockInitialValues({restaurantAdminAccessPrefsKey: 1000});
+    addTearDown(() => SharedPreferences.setMockInitialValues({}));
+    var closed = 0;
+    await t.pumpWidget(MaterialApp(
+      home: RestaurantPortalShell(
+        service: _Service(),
+        access: const [
+          {'merchant_id': 'm1', 'merchant_name': 'La Brasa'}
+        ],
+        onLogout: () async {
+          closed++;
+          throw StateError('sin conexión');
+        },
+        debugState: const {'role': 'owner', 'currency': 'CLP', 'merchant': {}},
+      ),
+    ));
+    await t.pump();
+    await t.pump();
+    expect(closed, 1);
+    expect(find.text('El acceso temporal terminó'), findsOneWidget);
+    expect(find.text('Volver al panel'), findsOneWidget);
+    // Si el cierre falló, al recargar se vuelve a intentar.
+    final prefs = await SharedPreferences.getInstance();
+    expect(prefs.getInt(restaurantAdminAccessPrefsKey), 0);
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('la alarma tapa el portal; «Ver pedido» la silencia y deja el aviso', (t) async {
     t.view.physicalSize = const Size(1280, 900);
     t.view.devicePixelRatio = 1;
