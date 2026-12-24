@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'design/express_skeleton.dart';
 import 'design/passenger_palette.dart';
 import 'driver_notice_sheet.dart';
 import 'driver_portrait.dart';
@@ -213,6 +214,114 @@ class DriverHomeCard extends StatelessWidget {
               ),
             ),
           ),
+        ),
+      );
+}
+
+/// Mientras se carga el Inicio: la misma barra de una fila que aparece después
+/// («Buscando viajes», «Solicitudes»), con su tamaño y en su lugar, para que la
+/// tarjeta y los botones del mapa no salten al llegar los datos.
+class DriverHomeCardSkeleton extends StatelessWidget {
+  const DriverHomeCardSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        // 62 con letra normal; con letra grande crece igual que la barra real.
+        height: 20 +
+            math.max(
+              42,
+              MediaQuery.textScalerOf(context).scale(16) * 1.43 +
+                  2 +
+                  MediaQuery.textScalerOf(context).scale(13) * 1.3,
+            ),
+        padding: const EdgeInsets.fromLTRB(10, 9, 20, 11),
+        decoration: BoxDecoration(
+          color: PassengerPalette.surface(context),
+          borderRadius: BorderRadius.circular(30),
+          boxShadow: driverFloatShadow,
+        ),
+        child: ExpressSkeleton.shimmer(
+          child: const Row(
+            children: [
+              SkeletonBone(width: 42, height: 42, radius: 21),
+              SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SkeletonBone(width: 128, height: 13, radius: 6),
+                    SizedBox(height: 8),
+                    SkeletonBone(width: 150, height: 11, radius: 6),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+/// El Inicio del conductor antes de saber quién es: el fondo del mapa, los
+/// botones de arriba y las dos barras de abajo, cada cosa donde va a quedar.
+class DriverHomeSkeleton extends StatelessWidget {
+  const DriverHomeSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        extendBody: true,
+        backgroundColor: PassengerPalette.isDark(context)
+            ? const Color(0xFF2A2A2A)
+            : const Color(0xFFE9EDF3),
+        body: Builder(
+          builder: (context) => Stack(
+            children: [
+              const Positioned(
+                top: 8,
+                left: 12,
+                right: 12,
+                child: SafeArea(
+                  bottom: false,
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _PillSkeleton(width: 48, height: 48),
+                      _PillSkeleton(width: 96, height: 44),
+                      _PillSkeleton(width: 104, height: 44),
+                    ],
+                  ),
+                ),
+              ),
+              Positioned(
+                left: 12,
+                right: 12,
+                bottom: passengerBarInset(context) - 4,
+                child: const DriverHomeCardSkeleton(),
+              ),
+            ],
+          ),
+        ),
+        bottomNavigationBar: ExcludeSemantics(
+          child: IgnorePointer(
+            child: DriverTabBar(selected: 0, onSelect: (_) {}),
+          ),
+        ),
+      );
+}
+
+class _PillSkeleton extends StatelessWidget {
+  final double width;
+  final double height;
+  const _PillSkeleton({required this.width, required this.height});
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: width,
+        height: height,
+        decoration: BoxDecoration(
+          color: PassengerPalette.surface(context),
+          borderRadius: BorderRadius.circular(height / 2),
+          boxShadow: driverFloatShadow,
         ),
       );
 }
