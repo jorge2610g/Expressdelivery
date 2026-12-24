@@ -1,7 +1,7 @@
 // Piezas comunes: las mismas del portal (lib/restaurant_ui.dart).
 const h=t=>String(t??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const mil=n=>String(Math.round(Math.abs(n))).replace(/\B(?=(\d{3})+(?!\d))/g,'.');
-const $m=n=>'CLP '+(n<0?'-':'')+mil(n);
+const $m=n=>(emp()?'Bs ':'CLP ')+(n<0?'-':'')+mil(n);
 const ic=(n,z,c)=>`<i class="ic" aria-hidden="true" style="${z?`font-size:${z}px;`:''}${c?`color:${c}`:''}">${IC[n]?`&#${IC[n]};`:'?'}</i>`;
 const AZ='#01339e',VE='#15803d',AM='#d97706',MO='#7c3aed',RO='#c2413b',GR='#64748b';
 const act=(a,d)=>` data-a="${h(a)}"${d?' disabled':''}`;

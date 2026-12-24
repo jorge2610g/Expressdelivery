@@ -1,6 +1,6 @@
 // LO QUE VE EL CLIENTE, sin panel: seguimiento compartido (ya en el código) y menú propio del local.
 const cab2=(t,at)=>`<div class="barra" style="padding-left:${at?8:18}px">${at?ib('arrow_back',at,'Volver'):''}<h2>${h(t)}</h2></div>`;
-const descarga=()=>card(`<div style="text-align:center;color:#fff"><b class="b9" style="font-size:19px">Tu pedido, más rápido en Express</b><div style="margin-top:12px">${btn('Descarga Express','nada',{i:'download_rounded',s:'background:#fff;color:#0b57d0'})}</div></div>`,{s:'background:#0b57d0'});
+const descarga=(t='Tu pedido, más rápido en Express')=>card(`<div style="text-align:center;color:#fff"><b class="b9" style="font-size:19px">${t}</b><div style="margin-top:12px">${btn('Descarga Express','nada',{i:'download_rounded',s:'background:#fff;color:#0b57d0'})}</div></div>`,{s:'background:#0b57d0'});
 const pasos=(L,n)=>`<div style="display:flex;gap:6px;margin:14px 0 6px">${L.map((t,i)=>`<div style="flex:1;text-align:center;font-size:11.5px;font-weight:${i===n?800:500};color:${i<=n?'#101828':'#667085'}"><i style="display:block;height:6px;border-radius:3px;margin-bottom:5px;background:${i<=n?'#16a34a':'#e4e7ec'}"></i>${t}</div>`).join('')}</div>`;
 const linC=(i,l,v)=>card(`<div class="fila" style="gap:12px">${ic(i,24,'#0b57d0')}<div><div class="f12 mu b7">${l}</div><b>${h(v)}</b></div></div>`,{s:'padding:12px 16px'});
 // Seguimiento de un repartidor: lib/public_trip_share_page.dart
