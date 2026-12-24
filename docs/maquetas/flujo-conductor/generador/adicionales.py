@@ -1,4 +1,4 @@
-"""Pantalla 12 del conductor: adicionales por zona y hora («panal»). PROPUESTA (2026-12-24): falta que el propietario la apruebe; no existe en la app.
+"""Pantalla 12 del conductor: adicionales por zona y hora («panal»). APROBADA por el propietario y aplicada en la app (2026-12-24).
 
 El mapa del Inicio cambia de «Calor» a «Adicionales». Cada zona se dibuja como un polígono y se rellena con hexágonos pequeños: todos los de una zona pagan el mismo extra por viaje recogido ahí.
 Se dibuja en bolivianos (Trinidad). Usa las mismas piezas de inicio.py, solicitudes.py, servicio.py y paginas.py.
