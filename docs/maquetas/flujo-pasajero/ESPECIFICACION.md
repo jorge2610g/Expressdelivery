@@ -724,10 +724,10 @@ Seguimiento: Pedido ▶ Preparando ▶ Repartidor ▶ En camino ▶ Entregado �
 4. **Carrito** (`19-carrito`; `_DeliveryCartPage`): local, productos con opciones y nota, + y −, productos sugeridos del mismo local, «Volver al local y agregar más», subtotal e «Ir a pagar · total». Vacío: «Tu carrito está vacío». El carrito es de un solo local: al agregar de otro, se reemplaza (así funciona hoy).
 5. **Último paso** (`20-ultimo-paso`, `20a-factura`, `20b-resumen`, `20j-direccion`; `_DeliveryCheckoutV2Page`), en este orden:
    - Compra mínima (propietario, 2026-12-24): si los productos no llegan al mínimo del local, en el carrito y aquí sale «Te faltan {monto} para la compra mínima» y el botón de continuar o pedir queda deshabilitado. El servidor también lo rechaza. No cuentan el envío, la propina ni la prioridad.
-   - Entrega: mapa pequeño de 150 px con la ruta real por calles, siempre completa y centrada, e íconos de 26 px (local azul, casa verde) que no la tapan; sin ruta, una línea de puntos (`lib/delivery_route_mini_map.dart`). Debajo, dirección y «Cambiar» (direcciones guardadas o «Agregar nueva dirección», que abre el mapa).
+   - Entrega: mapa pequeño de 150 px con la ruta real por calles, siempre completa y centrada, e íconos de 26 px (local azul, casa verde) que no la tapan; sin ruta, solo los dos íconos (nunca una línea recta) y se vuelve a pedir sola a los 5, 15, 45 s y luego cada 60 s (`lib/delivery_route_mini_map.dart`, `lib/road_route.dart`; igual en el mapa del seguimiento). Debajo, dirección y «Cambiar» (direcciones guardadas o «Agregar nueva dirección», que abre el mapa).
    - Cómo entregar: En puerta, Llamarme, Conserjería, Dejar afuera; e indicaciones al repartidor.
    - Nota para el local, propina, entrega prioritaria y cupón.
-   - Método de pago. Chile: Efectivo, Transferencia y Mercado Pago (si el local lo tiene). Bolivia: Efectivo y QR.
+   - Método de pago. Solo los que la cotización trae activos para ese local. Chile: Efectivo, Transferencia y Mercado Pago. Bolivia: Efectivo y QR. La maqueta no dibuja la carga: en la app, sin cotización no sale ningún método (esqueleto mientras carga; si falla, «No pudimos cargar los métodos de pago» con «Reintentar») y «Confirmar» queda deshabilitado.
    - Facturación, donación y resumen (productos, descuentos, envío, prioridad, propina, donación y total).
    - Botón «Confirmar · total» o «Pagar con QR · total».
 6. **Paga con QR** (`20c-qr`, `20d-qr-pagado`, `20e-qr-vencido`; `lib/market_qr_payment_page.dart`): se paga antes de enviar el pedido al local. El pago se detecta solo; «¡Pago recibido!» abre el seguimiento a los 3 segundos o al tocar «Ver mi pedido» (la maqueta solo usa el botón). Vencido o cancelado: volver a intentar o cambiar forma de pago.
@@ -752,7 +752,7 @@ Seguimiento: Pedido ▶ Preparando ▶ Repartidor ▶ En camino ▶ Entregado �
 | Entregado | Pedido entregado | Entrega completada |
 | Cancelado | Pedido cancelado | El pedido fue cancelado |
 
-   Con repartidor: Chat, Llamar y Código («Código de entrega»). El cliente no elige repartidor ni oferta: se asigna solo. Abierta, la tarjeta muestra repartidor, local, dirección, productos y pago.
+   Con repartidor: Chat, Chat local y Código («Código de entrega»). **«Llamar» aparece desde «Pedido en camino»** (propietario, 2026-12-25): antes, mientras va al local, espera o recoge, no se muestra (tampoco en gris) y queda solo el chat; vale igual en restaurante y súper. El repartidor puede llamar al cliente siempre. El servidor lo exige también a las versiones ya instaladas. Viajes, fletes y envíos no cambian. El cliente no elige repartidor ni oferta: se asigna solo. Abierta, la tarjeta muestra repartidor, local, dirección, productos y pago.
 9. **Entregado y calificar** (`21f`, `21g`, `21h`): resumen y «Calificar pedido»: el comercio o un producto, 1 a 5 estrellas y opinión.
 
 Diferencias con la app de hoy, a propósito:

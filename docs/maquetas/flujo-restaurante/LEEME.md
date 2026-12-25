@@ -82,6 +82,8 @@ Pedido y aclarado por el propietario el 23 de diciembre. Es la **misma app mostr
 - Carrito, dirección, pago y seguimiento son las pantallas de la app (`lib/express_delivery_v2_page.dart`), con los métodos de pago de ese local. H6 a H9 las resumen: para el detalle manda la maqueta de pasajero.
 - El pedido llega al panel del local y el repartidor se asigna automáticamente, como en la app.
 - Nunca se muestran otros locales, tampoco en «Mis pedidos».
+- **Sesión aparte:** todos los menús `/local/` comparten una sesión propia, distinta de la de expressviajes.online y de la de `/restaurantes/` (`lib/local_store_session.dart`, `web/index.html`). Entrar o salir en uno no afecta a los otros, ni su caché de cuenta, ni los avisos del navegador.
+- **No se sale a la web normal:** Google y el correo vuelven al menú (`?local=<nombre>`), recargar se queda en él, y desde Mercado Pago el botón dice «Volver al menú» y lleva a `/local/<nombre>`.
 - El enlace no cambia aunque cambie el nombre del local. Si el local no está publicado, dice «Este local no está disponible por ahora».
 
 ## Qué no es igual al código

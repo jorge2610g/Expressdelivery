@@ -24,6 +24,7 @@ import 'whatsapp_verification_gate.dart';
 import 'local_store_link.dart';
 import 'local_store_login.dart';
 import 'local_store_page.dart';
+import 'local_store_session.dart';
 import 'public_trip_share_page.dart';
 import 'services/express_service.dart';
 import 'startup_permission_gate.dart';
@@ -83,17 +84,20 @@ Future<void> main() async {
       initialFragment.contains('type=recovery') ||
       initialQuery.contains('type=recovery');
 
+  final initialTripShareToken = expressTripShareTokenFromUri(initialUri);
+  // Web propia de un local, o la vuelta de Google de quien empezó en ella.
+  final storeLogin = takeLocalStoreLogin();
+  final storeReturn = isAuthReturnUri(initialUri) ? storeLogin : null;
+  final initialStoreSlug = localStoreSlugFromUri(initialUri) ?? storeReturn?.slug;
+  // Antes de guardar nada: el menú no comparte sesión ni datos con la web.
+  if (initialStoreSlug != null) isolateLocalStore(initialStoreSlug);
+
   // Enlace del QR de un asesor de ventas: se guarda el código para el registro.
   final initialSalesCode = salesCodeFromUri(initialUri);
   if (initialSalesCode != null) {
     await SalesCodeStore.save(initialSalesCode);
   }
 
-  final initialTripShareToken = expressTripShareTokenFromUri(initialUri);
-  // Web propia de un local, o la vuelta de Google de quien empezó en ella.
-  final storeLogin = takeLocalStoreLogin();
-  final storeReturn = isAuthReturnUri(initialUri) ? storeLogin : null;
-  final initialStoreSlug = localStoreSlugFromUri(initialUri) ?? storeReturn?.slug;
   final initialWhatsAppRide = whatsAppRideRequestId(initialUri);
   final initialDriverRegistrationMode = expressShouldUseDriverRegistrationMode(
     initialUri,
@@ -105,13 +109,16 @@ Future<void> main() async {
 
   // Retorno de OAuth de un acceso iniciado en /restaurantes/ (el verifier PKCE está en el
   // almacenamiento del portal): se completa allí, sin inicializar la sesión de pasajeros.
-  if (forwardRestaurantOAuthReturnIfPending()) return;
+  if (initialStoreSlug == null && forwardRestaurantOAuthReturnIfPending()) return;
 
   Object? startupError;
   try {
     await Supabase.initialize(
       url: supabaseUrl,
       publishableKey: supabasePublishableKey,
+      authOptions: initialStoreSlug != null
+          ? localStoreAuthOptions
+          : const FlutterAuthClientOptions(),
     );
   } catch (e) {
     startupError = e;
@@ -191,8 +198,9 @@ class _ExpressWebAppState extends State<ExpressWebApp> {
     super.initState();
     _passwordRecoveryMode =
         widget.initialPasswordRecovery || _uriIndicatesPasswordRecovery();
-    _driverRegistrationMode = widget.initialDriverRegistrationMode ||
-        expressIsDriverRegistrationUri(Uri.base);
+    _driverRegistrationMode = widget.initialStoreSlug == null &&
+        (widget.initialDriverRegistrationMode ||
+            expressIsDriverRegistrationUri(Uri.base));
 
     if (_driverRegistrationMode && supabase.auth.currentSession != null) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -238,11 +246,15 @@ class _ExpressWebAppState extends State<ExpressWebApp> {
     await SalesPortalIntent.clear();
     if (widget.startupError != null) return;
     final session = supabase.auth.currentSession;
-    if (session != null) {
-      await stopPushBeforeSignOut();
-      await supabase.auth.signOut();
-    }
+    if (session != null) await _signOut();
     ExpressRuntimeChannel.resetForSignedOutUser();
+  }
+
+  Future<void> _signOut() async {
+    // El menú propio nunca registra avisos: la suscripción del navegador es de
+    // la web de Express y salir del menú no la borra.
+    if (widget.initialStoreSlug == null) await stopPushBeforeSignOut();
+    await supabase.auth.signOut();
   }
 
   @override
@@ -326,10 +338,7 @@ class _ExpressWebAppState extends State<ExpressWebApp> {
       themeMode: ThemeMode.system,
       builder: (context, child) {
         return WhatsAppVerificationGate(
-          onSignOut: () async {
-            await stopPushBeforeSignOut();
-            await supabase.auth.signOut();
-          },
+          onSignOut: _signOut,
           child: Stack(
           children: [
             Positioned.fill(child: child ?? const SizedBox.shrink()),

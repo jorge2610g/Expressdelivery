@@ -31,8 +31,11 @@ typedef ShipmentPhotoResult = ({
 /// La foto es necesaria para avanzar, pero nunca deja trabado el envío: si no se puede tomar,
 /// se elige un motivo; si no se puede enviar, se reintenta con la misma foto o se sigue.
 /// [noPhoto] devuelve el motivo, `''` para volver a la cámara o `null` para no avanzar.
+/// [review] muestra la foto antes de enviarla: `true` la usa, `false` toma otra y `null`
+/// no avanza.
 Future<ShipmentPhotoResult> captureShipmentPhoto<T>({
   required Future<T?> Function() take,
+  required Future<bool?> Function(T photo) review,
   required Future<void> Function(T photo) save,
   required Future<void> Function(String reason) skip,
   required Future<String?> Function() noPhoto,
@@ -44,13 +47,18 @@ Future<ShipmentPhotoResult> captureShipmentPhoto<T>({
     } catch (_) {} // Sin red el motivo se pierde, el envío no.
   }
 
-  T? photo;
-  while (true) {
-    if (photo == null) {
-      try {
-        photo = await take();
-      } catch (_) {}
+  Future<T?> shoot() async {
+    try {
+      return await take();
+    } catch (_) {
+      return null;
     }
+  }
+
+  T? photo;
+  var accepted = false; // Al reintentar el envío no se vuelve a revisar.
+  while (true) {
+    photo ??= await shoot();
     final taken = photo;
     if (taken == null) {
       final reason = await noPhoto();
@@ -58,6 +66,16 @@ Future<ShipmentPhotoResult> captureShipmentPhoto<T>({
       if (reason.isEmpty) continue;
       await record(reason);
       return (proceed: true, sendLater: null);
+    }
+    if (!accepted) {
+      final use = await review(taken);
+      if (use == null) return (proceed: false, sendLater: null);
+      if (!use) {
+        // Si cancela la cámara, se queda la foto anterior.
+        photo = await shoot() ?? taken;
+        continue;
+      }
+      accepted = true;
     }
     try {
       await save(taken);
@@ -93,6 +111,7 @@ Future<ShipmentPhotoResult> captureDriverShipmentPhoto(BuildContext context,
     _captureDriverPhoto(
       context,
       stage,
+      order: false,
       save: (bytes) => service.saveShipmentPhoto(tripId, stage.name, bytes),
       skip: (reason) => service.skipShipmentPhoto(tripId, stage.name, reason),
     );
@@ -103,6 +122,7 @@ Future<ShipmentPhotoResult> captureDriverOrderPhoto(BuildContext context,
     _captureDriverPhoto(
       context,
       stage,
+      order: true,
       save: (bytes) => service.saveOrderPhoto(deliveryId, stage.name, bytes),
       skip: (reason) => service.skipOrderPhoto(deliveryId, stage.name, reason),
     );
@@ -110,6 +130,7 @@ Future<ShipmentPhotoResult> captureDriverOrderPhoto(BuildContext context,
 Future<ShipmentPhotoResult> _captureDriverPhoto(
   BuildContext context,
   ShipmentPhotoStage stage, {
+  required bool order,
   required Future<void> Function(Uint8List bytes) save,
   required Future<void> Function(String reason) skip,
 }) {
@@ -122,6 +143,19 @@ Future<ShipmentPhotoResult> _captureDriverPhoto(
       imageQuality: 70,
       maxWidth: 1600,
     ),
+    review: (photo) async {
+      Uint8List? bytes;
+      try {
+        bytes = await photo.readAsBytes();
+      } catch (_) {} // Sin vista previa igual puede usarla o tomar otra.
+      if (!context.mounted) return null;
+      return showDriverPhotoReview(
+        context,
+        title: pickup ? 'Revisa la foto de recogida' : 'Revisa la foto de entrega',
+        message: 'Comprueba que se vea bien el ${order ? 'pedido' : 'paquete'}.',
+        photo: bytes,
+      );
+    },
     save: (photo) async =>
         save(await photo.readAsBytes()).timeout(const Duration(seconds: 40)),
     skip: (reason) => skip(reason).timeout(const Duration(seconds: 15)),

@@ -62,7 +62,18 @@ Si el panel rechaza o pide de nuevo una foto (perfil, documento o vehículo), el
 
 ## Pantalla 3: el servicio, de principio a fin
 
-**Envíos: datos, dinero y fotos (propietario, 2026-12-24).** En «Envío» hay además: los cuatro casos de dinero de un envío de empresa (avisos, «Confirmar recogida» y la ventana final), lo que se ve del envío (de quién recoge y su teléfono, qué es y tamaño, referencia, nota) y las dos fotos, al recoger y al entregar, en TODO envío (de empresa, pedido en la app o repartidor que pide un restaurante, «Envío de un local») y en los pedidos con menú de restaurante y súper; no en viajes ni fletes. En el del restaurante y en los pedidos con menú, la de entrega la ven el cliente y el local; las dos, solo el administrador. En los pedidos con menú la de recogida se toma al retirar (después de confirmar el pago con el local) y la de entrega antes del código del cliente; si el código falla no se vuelve a pedir. Solo cámara. Si no puede, «No puedo tomar la foto» y elige un motivo. En la app: `lib/merchant_courier_cash.dart` y `lib/driver_shipment_proof.dart`.
+**Envíos: datos, dinero y fotos (propietario, 2026-12-24).** En «Envío» hay además: los cuatro casos de dinero de un envío de empresa (avisos, «Confirmar recogida» y la ventana final), lo que se ve del envío (de quién recoge y su teléfono, qué es y tamaño, referencia, nota) y las dos fotos, al recoger y al entregar, en TODO envío (de empresa, pedido en la app o repartidor que pide un restaurante, «Envío de un local») y en los pedidos con menú de restaurante y súper; no en viajes ni fletes. En el del restaurante y en los pedidos con menú, la de entrega la ven el cliente y el local; las dos, solo el administrador. En los pedidos con menú la de recogida se toma al retirar (después de confirmar el pago con el local) y la de entrega antes del código del cliente; si el código falla no se vuelve a pedir. Solo cámara. Antes de enviarla, el conductor ve la foto («Revisa la foto de recogida» o «de entrega») y elige **Usar esta foto** o **Quitar y tomar otra** (vuelve a la cámara; si la cancela, queda la anterior); cerrar la hoja no envía nada ni avanza, y un reintento por mala señal no vuelve a pedirla. Pasos «Revisar la foto al recoger» y «al entregar», en envíos y en pedidos; capturas `03-envio-revisar-*` (2026-12-25). Si no puede, «No puedo tomar la foto» y elige un motivo. En la app: `lib/merchant_courier_cash.dart` y `lib/driver_shipment_proof.dart`.
+
+**«Llegué» pregunta antes (propietario, 2026-12-25).** Los cuatro botones de llegada abren una hoja con **Cancelar** (o cerrar), que no hace nada:
+
+| Botón | Pregunta | Texto | Confirmar | A quién avisa |
+|---|---|---|---|---|
+| Llegué | ¿Ya estás en la ubicación del pasajero? | Le avisaremos que llegaste. | Avisar | Al pasajero (empiezan los 5 minutos) |
+| Llegué a recoger | ¿Ya estás en el punto de recogida? | Avisaremos que llegaste. | Avisar | A quien pidió el envío |
+| Llegué al local | ¿Ya estás en el local? | Pasarás a retirar el pedido. No se avisa a nadie. | Sí, llegué | A nadie |
+| Llegué con el cliente | ¿Ya estás en la ubicación del cliente? | Le avisaremos que llegaste. | Avisar | Al cliente del pedido (una sola vez) |
+
+Se pregunta antes de enviar nada; si el servicio se canceló o cambió con la hoja abierta, no se envía. La regla de cercanía sigue igual y se comprueba al confirmar.
 
 **Una sola tarjeta para los cuatro servicios** (pedido del propietario, 2026-12-22): cambian los datos y el botón. El mismo cuadro está en `proyecto/Flujos.dc.html`.
 

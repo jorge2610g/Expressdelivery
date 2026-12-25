@@ -18,6 +18,9 @@ String? localStoreSlugFromUri(Uri uri) {
   return path.isEmpty ? _clean(uri.queryParameters['local']) : null;
 }
 
+/// Local del menú propio abierto en esta página; null en la web y en la app.
+String? activeLocalStoreSlug;
+
 /// Lo que se comparte.
 String localStoreUrl(String slug) => 'https://expressviajes.online/local/$slug';
 

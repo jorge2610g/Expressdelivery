@@ -8639,10 +8639,15 @@ class _PassengerBottomPanel extends StatelessWidget {
                 ),
               ),
             ),
-            onCall: () => callExpressNumber(
-              context,
-              data.counterpart?['phone']?.toString(),
-            ),
+            // «Llamar» solo cuando ya lleva el pedido; antes se oculta.
+            hideUnavailableActions: true,
+            onCall: customerCanCallCourier(
+                    data.activeDelivery!['status']?.toString())
+                ? () => callExpressNumber(
+                      context,
+                      data.counterpart?['phone']?.toString(),
+                    )
+                : null,
             dangerLabel: data.activeDelivery!['status'] == 'accepted'
                 ? 'Cancelar'
                 : null,
@@ -13756,6 +13761,21 @@ class _DriverMapHomeState extends State<DriverMapHome>
       return;
     }
 
+    if (next == 'driver_waiting') {
+      var confirmed = false;
+      await arrivalGate.run(
+        context,
+        isParcel ? DriverArrival.parcelPickup : DriverArrival.ride,
+        stillValid: () {
+          final now = cachedData?.activeTrip;
+          return now?['id'] == trip['id'] &&
+              _nextTripStatus(now?['status']?.toString()) == next;
+        },
+        send: () async => confirmed = true,
+      );
+      if (!confirmed || !mounted) return;
+    }
+
     String? pin;
     if (next == 'in_progress') {
       if (isParcel) {
@@ -13901,8 +13921,12 @@ class _DriverMapHomeState extends State<DriverMapHome>
     return showExpressBoardingPinDialog(context);
   }
 
+  // «Llegué» de viajes, envíos y pedidos: se confirma antes de enviar.
+  final DriverArrivalGate arrivalGate = DriverArrivalGate();
+
   // Pasos de pantalla del pedido de restaurante que no cambian el estado del
-  // servidor: «Llegué al local» y «Llegué con el cliente».
+  // servidor: «Llegué al local» y «Llegué con el cliente» (este avisa al
+  // cliente desde `driver_delivery_arrival_v1`).
   final Set<String> restaurantSteps = <String>{};
   String? serviceNextLegKey;
   // Tramo de A a B, en gris hasta recoger.
@@ -13929,7 +13953,20 @@ class _DriverMapHomeState extends State<DriverMapHome>
     return restaurantSteps.contains('$id:customer') ? 4 : 3;
   }
 
-  Future<void> _restaurantMarkStep(Map<String, dynamic> d, String step) async {
+  Future<void> _restaurantMarkStep(Map<String, dynamic> d, String step) =>
+      arrivalGate.run(
+        context,
+        step == 'local' ? DriverArrival.store : DriverArrival.customer,
+        stillValid: () {
+          final now = cachedData?.activeDelivery;
+          return now != null &&
+              now['id'] == d['id'] &&
+              _restaurantStepOf(now) == (step == 'local' ? 1 : 3);
+        },
+        send: () => _sendRestaurantStep(d, step),
+      );
+
+  Future<void> _sendRestaurantStep(Map<String, dynamic> d, String step) async {
     // Con la regla encendida en el panel, solo cerca del local o del cliente.
     final block = await widget.service
         .deliveryArrivalBlock(d['id'].toString(), pickup: step == 'local');

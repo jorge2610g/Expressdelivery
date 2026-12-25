@@ -5,6 +5,7 @@ import 'private_voice_call.dart';
 import 'driver_service_sheets.dart';
 import 'services/express_service.dart';
 import 'trip_whatsapp.dart';
+import 'voice_call_error_message.dart';
 
 /// Las tres formas de contactar a la otra persona de un viaje o envío.
 enum TripContactOption { internet, phone, whatsapp }
@@ -286,6 +287,13 @@ Future<void> openTripContact({
   }
 }
 
+/// El cliente llama al repartidor solo cuando ya tiene su pedido y va hacia él;
+/// antes, solo chat. Vale para el estado del delivery (`picked_up`,
+/// `in_transit`) y el del pedido (`picked_up`, `delivering`). El repartidor
+/// llama siempre, y los viajes y envíos (`trips`) no usan esta regla.
+bool customerCanCallCourier(String? status) =>
+    const {'picked_up', 'in_transit', 'delivering'}.contains(status);
+
 /// Botón «Llamar» de un pedido de restaurante / envío activo (cliente <-> repartidor):
 /// mismas opciones y mismos interruptores que el taxi (internet y llamada normal;
 /// sin WhatsApp). Sirve para ambos sentidos: [asDriver] solo indica quién llama.
@@ -297,8 +305,25 @@ Future<void> openDeliveryContact({
   required String courierId,
   TripContactSwitches switches = TripContactSwitches.beforeLoad,
   bool asDriver = false,
+  Future<String?> Function()? loadStatus,
 }) async {
   if (deliveryId.isEmpty || customerId.isEmpty || courierId.isEmpty) return;
+  // La pantalla puede haber quedado vieja: si quien llama es el cliente se mira
+  // el estado de ahora. Sin respuesta, decide el servidor.
+  if (service.userId == customerId) {
+    String? status;
+    try {
+      status = await (loadStatus?.call() ?? service.deliveryStatus(deliveryId))
+          .timeout(const Duration(seconds: 4));
+    } catch (_) {}
+    if (!context.mounted) return;
+    if (status != null && !customerCanCallCourier(status)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text(customerCallTooEarlyMessage)),
+      );
+      return;
+    }
+  }
   final target = deliveryCallTarget(
     deliveryId: deliveryId,
     customerId: customerId,

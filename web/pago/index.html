@@ -35,6 +35,13 @@ a{display:block;background:#0B57D0;color:#fff;text-decoration:none;font-weight:8
     document.getElementById('t').textContent = 'El pago no se completó';
     document.getElementById('p').textContent = 'Vuelve a Express para intentarlo de nuevo.';
   }
+  // Menú propio de un local (mismo formato que local_store_link.dart).
+  var local = (q.get('l') || '').trim().toLowerCase();
+  if (local.length <= 64 && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(local)) {
+    var back = document.getElementById('b');
+    back.href = 'https://expressviajes.online/local/' + local;
+    back.textContent = 'Volver al menú';
+  }
   if (q.get('o') === 'app' && /Android/i.test(navigator.userAgent)) {
     var app = 'intent://login-callback/pago#Intent;scheme=com.express.usuario1;' +
       'package=com.express.usuario1;S.browser_fallback_url=' +

@@ -67,7 +67,9 @@ void main() {
     expect(src, contains("route.provider == 'direct'"));
     expect(src, contains("routeStage = 'to_store'"));
     expect(src, contains("routeStage = 'to_customer'"));
-    expect(src, contains('moved < 0.08'));
+    expect(src, contains('_road.request(routeStage, routeFrom, routeTo)'));
+    expect(File('lib/road_route.dart').readAsStringSync(),
+        contains('.as(LengthUnit.Meter, _askedFrom!, from) < 80'));
     // Botón de pantalla completa y panel inferior montado como el taxi
     // (Align abajo, sin hoja deslizable que le robe el gesto a la tarjeta).
     expect(src, contains('Icons.fullscreen_rounded'));
@@ -121,7 +123,9 @@ void main() {
     expect(src, contains('Timer.periodic(\n      const Duration(seconds: 4)'));
     expect(src, contains('_pollDriver'));
     expect(src, contains('_driverLive ?? data'));
-    expect(src, contains('moved < 0.08'));
+    expect(src, contains('_road.request(routeStage, routeFrom, routeTo)'));
+    expect(File('lib/road_route.dart').readAsStringSync(),
+        contains('.as(LengthUnit.Meter, _askedFrom!, from) < 80'));
     // La lectura de ubicación ya cubría al cliente de un envío activo: no se amplía.
     expect(sql, isNot(contains('create or replace function public.can_read_driver_profile')));
   });

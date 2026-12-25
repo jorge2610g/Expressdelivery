@@ -22,7 +22,7 @@ void main() {
     );
   });
 
-  test('sin métodos activos queda vacío y sin cotización no cambia', () {
+  test('sin métodos activos o sin cotización no queda ninguno', () {
     expect(
       marketPaymentMethodFor({
         'cash_enabled': false,
@@ -30,7 +30,9 @@ void main() {
       }, 'cash'),
       '',
     );
-    expect(marketPaymentMethodFor(null, 'cash'), 'cash');
+    expect(marketPaymentMethodsOf(null), isEmpty);
+    expect(marketPaymentMethodsOf(const {}), isEmpty);
+    expect(marketPaymentMethodFor(null, 'cash'), '');
   });
 
   test('la pantalla de pago escucha los cambios del local', () {

@@ -4,6 +4,7 @@ import 'package:latlong2/latlong.dart';
 
 import 'design/passenger_palette.dart';
 import 'map_provider.dart';
+import 'road_route.dart';
 
 /// Ruta por calles entre dos puntos; vacía si no se pudo calcular.
 typedef DeliveryRouteLoader =
@@ -33,17 +34,25 @@ class DeliveryRouteMiniMap extends StatefulWidget {
 }
 
 class _DeliveryRouteMiniMapState extends State<DeliveryRouteMiniMap> {
-  /// Null mientras se calcula; vacía si no se pudo.
-  List<LatLng>? _road;
-  int _request = 0;
+  late final RoadRoute _route = RoadRoute(
+    load: (from, to) => widget.loadRoute(from, to),
+    onChanged: () {
+      if (!mounted) return;
+      setState(() {});
+      _fit();
+    },
+  );
+
+  String get _stage => '${widget.store}>${widget.home}';
+  List<LatLng> get _road => _route.pointsFor(_stage);
   final MapController _map = MapController();
   bool _ready = false;
 
-  bool get _hasRoad => (_road?.length ?? 0) >= 2;
+  bool get _hasRoad => _road.length >= 2;
 
   List<LatLng> get _points => [
     widget.store,
-    if (_hasRoad) ..._road!,
+    ..._road,
     widget.home,
   ];
 
@@ -66,6 +75,7 @@ class _DeliveryRouteMiniMapState extends State<DeliveryRouteMiniMap> {
 
   @override
   void dispose() {
+    _route.dispose();
     _map.dispose();
     super.dispose();
   }
@@ -80,27 +90,21 @@ class _DeliveryRouteMiniMapState extends State<DeliveryRouteMiniMap> {
   void didUpdateWidget(covariant DeliveryRouteMiniMap old) {
     super.didUpdateWidget(old);
     if (old.store != widget.store || old.home != widget.home) {
-      _road = null;
       WidgetsBinding.instance.addPostFrameCallback((_) => _fit());
       _load();
     }
   }
 
-  Future<void> _load() async {
-    final request = ++_request;
-    var road = const <LatLng>[];
-    try {
-      road = await widget.loadRoute(widget.store, widget.home);
-    } catch (_) {}
-    if (!mounted || request != _request) return;
-    setState(() => _road = road);
-    _fit();
+  void _load() {
+    if (widget.store == widget.home) {
+      _route.cancel();
+    } else {
+      _route.request(_stage, widget.store, widget.home);
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final road = _road;
-    final hasRoad = _hasRoad;
     final points = _points;
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
@@ -122,27 +126,19 @@ class _DeliveryRouteMiniMapState extends State<DeliveryRouteMiniMap> {
           ),
           children: [
             const ExpressBaseTileLayer(),
-            if (road != null)
+            // Sin ruta por calles no se dibuja ninguna línea.
+            if (_hasRoad)
               PolylineLayer(
                 polylines: [
-                  if (hasRoad)
-                    Polyline(
-                      points: points,
-                      color: PassengerPalette.blue,
-                      strokeWidth: 4,
-                      borderColor: Colors.white,
-                      borderStrokeWidth: 1.5,
-                      strokeCap: StrokeCap.round,
-                      strokeJoin: StrokeJoin.round,
-                    )
-                  else
-                    // Sin ruta: puntos, para no fingir un camino.
-                    Polyline(
-                      points: points,
-                      color: PassengerPalette.blue,
-                      strokeWidth: 3,
-                      pattern: const StrokePattern.dotted(spacingFactor: 2.5),
-                    ),
+                  Polyline(
+                    points: points,
+                    color: PassengerPalette.blue,
+                    strokeWidth: 4,
+                    borderColor: Colors.white,
+                    borderStrokeWidth: 1.5,
+                    strokeCap: StrokeCap.round,
+                    strokeJoin: StrokeJoin.round,
+                  ),
                 ],
               ),
             MarkerLayer(

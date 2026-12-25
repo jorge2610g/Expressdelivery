@@ -19,6 +19,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'phone_country_location.dart';
 import 'edit_profile_dialog.dart';
 import 'passenger_photo.dart';
+import 'road_route.dart';
 import 'passenger_support_pages.dart';
 import 'edit_profile_flow.dart';
 import 'profile_phone_save.dart';
@@ -347,7 +348,23 @@ class ExpressTripDetailPage extends StatefulWidget {
 class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
   Map<String, dynamic>? counterpart;
   Map<String, dynamic>? payment;
-  List<LatLng> roadRoute = const <LatLng>[];
+  late final RoadRoute _road = RoadRoute(
+    load: (from, to) async {
+      final route = await ExpressMapProvider.drivingRoute(from: from, to: to);
+      return route.provider == 'direct' ? const <LatLng>[] : route.points;
+    },
+    onChanged: () {
+      if (mounted) setState(() {});
+    },
+  );
+
+  List<LatLng> get roadRoute => _road.pointsFor('trip');
+
+  @override
+  void dispose() {
+    _road.dispose();
+    super.dispose();
+  }
 
   @override
   void initState() {
@@ -362,7 +379,7 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
     if (changed && mounted) setState(() {});
   }
 
-  Future<void> _loadRoadRoute() async {
+  void _loadRoadRoute() {
     final route = widget.entry.route;
     final aLat = _hubDouble(route['pickup_latitude']);
     final aLng = _hubDouble(route['pickup_longitude']);
@@ -370,11 +387,7 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
     final bLng = _hubDouble(route['destination_longitude']);
     if (aLat == null || aLng == null || bLat == null || bLng == null) return;
 
-    final from = LatLng(aLat, aLng);
-    final to = LatLng(bLat, bLng);
-    final resolved = await ExpressMapProvider.drivingRoute(from: from, to: to);
-    if (!mounted) return;
-    setState(() => roadRoute = resolved.points);
+    _road.request('trip', LatLng(aLat, aLng), LatLng(bLat, bLng));
   }
 
   Future<void> _loadExtra() async {
@@ -603,17 +616,16 @@ class _ExpressTripDetailPageState extends State<ExpressTripDetailPage> {
                   children: [
                     const ExpressBaseTileLayer(),
                     const ExpressMapAttribution(),
-                    PolylineLayer(
-                      polylines: [
-                        Polyline(
-                          points: roadRoute.length >= 2
-                              ? roadRoute
-                              : <LatLng>[pickupPoint, destinationPoint],
-                          strokeWidth: 5,
-                          color: pax ? PassengerPalette.blue : _hubBlue,
-                        ),
-                      ],
-                    ),
+                    if (roadRoute.length >= 2)
+                      PolylineLayer(
+                        polylines: [
+                          Polyline(
+                            points: roadRoute,
+                            strokeWidth: 5,
+                            color: pax ? PassengerPalette.blue : _hubBlue,
+                          ),
+                        ],
+                      ),
                     MarkerLayer(
                       markers: [
                         Marker(

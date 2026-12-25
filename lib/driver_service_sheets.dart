@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 
 import 'design/passenger_palette.dart';
@@ -86,6 +89,121 @@ Future<bool> showDriverConfirm(
     ],
   );
   return result ?? false;
+}
+
+/// La foto recién tomada, antes de enviarla. `true` = usarla, `false` = quitarla y
+/// tomar otra, `null` = cerró la hoja.
+Future<bool?> showDriverPhotoReview(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required Uint8List? photo,
+}) =>
+    showDriverSheet<bool>(
+      context,
+      plain: true,
+      builder: (context) {
+        // Con pantalla chica o letra grande la foto se encoge para que se vean
+        // los botones.
+        final scale = MediaQuery.textScalerOf(context).scale(10) / 10;
+        final height = math.max(120.0,
+            math.min(360.0, MediaQuery.sizeOf(context).height - 300 * scale));
+        final unreadable =
+            _text(context, 'No se puede ver la vista previa de la foto.');
+        return [
+          _title(context, title),
+          const SizedBox(height: 10),
+          _text(context, message),
+          const SizedBox(height: 14),
+          if (photo == null)
+            unreadable
+          else
+            Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: height),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(20),
+                  child: Image.memory(
+                    photo,
+                    fit: BoxFit.contain,
+                    cacheWidth: 1080,
+                    semanticLabel: 'Foto que tomaste',
+                    errorBuilder: (_, __, ___) => unreadable,
+                  ),
+                ),
+              ),
+            ),
+          const SizedBox(height: 16),
+          DriverSheetButton(
+            label: 'Usar esta foto',
+            onPressed: () => Navigator.pop(context, true),
+          ),
+          const SizedBox(height: 10),
+          DriverSheetButton(
+            label: 'Quitar y tomar otra',
+            outlined: true,
+            onPressed: () => Navigator.pop(context, false),
+          ),
+        ];
+      },
+    );
+
+/// Los botones de llegada del conductor.
+enum DriverArrival { ride, parcelPickup, store, customer }
+
+/// «Llegué» pregunta antes de enviar nada: un toque sin querer no avisa. Admite
+/// una sola hoja y un solo envío a la vez.
+class DriverArrivalGate {
+  bool _busy = false;
+
+  /// [stillValid] se mira al confirmar: si el servicio se canceló o cambió con
+  /// la hoja abierta, no se envía.
+  Future<void> run(
+    BuildContext context,
+    DriverArrival arrival, {
+    required bool Function() stillValid,
+    required Future<void> Function() send,
+  }) async {
+    if (_busy) return;
+    _busy = true;
+    try {
+      // «Llegué al local» no avisa a nadie; los otros tres sí.
+      final (title, message, ok) = switch (arrival) {
+        DriverArrival.ride => (
+            '¿Ya estás en la ubicación del pasajero?',
+            'Le avisaremos que llegaste.',
+            'Avisar'
+          ),
+        DriverArrival.parcelPickup => (
+            '¿Ya estás en el punto de recogida?',
+            'Avisaremos que llegaste.',
+            'Avisar'
+          ),
+        DriverArrival.store => (
+            '¿Ya estás en el local?',
+            'Pasarás a retirar el pedido. No se avisa a nadie.',
+            'Sí, llegué'
+          ),
+        DriverArrival.customer => (
+            '¿Ya estás en la ubicación del cliente?',
+            'Le avisaremos que llegaste.',
+            'Avisar'
+          ),
+      };
+      final confirmed = await showDriverConfirm(
+        context,
+        icon: Icons.location_on_rounded,
+        title: title,
+        message: message,
+        okLabel: ok,
+        noLabel: 'Cancelar',
+      );
+      if (!confirmed || !context.mounted || !stillValid()) return;
+      await send();
+    } finally {
+      _busy = false;
+    }
+  }
 }
 
 /// Cuadro celeste con el monto grande de la ventana de cobro.

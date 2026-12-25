@@ -1,6 +1,9 @@
 import 'dart:io';
+import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:expressdelivery/delivery_photo_card.dart';
+import 'package:expressdelivery/driver_service_sheets.dart';
 import 'package:expressdelivery/driver_shipment_proof.dart';
 import 'package:expressdelivery/merchant_courier_cash.dart';
 import 'package:expressdelivery/public_trip_share_page.dart';
@@ -103,11 +106,13 @@ void main() {
     Future<void> Function(int)? save,
     List<String>? skipped,
     List<String?> choices = const [],
+    Future<bool?> Function(int)? review,
     List<bool> retries = const [],
   }) {
     var c = 0, r = 0;
     return captureShipmentPhoto<int>(
       take: take,
+      review: review ?? (_) async => true,
       save: save ?? (_) async {},
       skip: (reason) async => skipped?.add(reason),
       noPhoto: () async => choices[c++],
@@ -136,10 +141,11 @@ void main() {
   });
 
   test('foto: sin red reintenta la misma y no traba el envío', () async {
-    var takes = 0, sends = 0;
+    var takes = 0, sends = 0, reviews = 0;
     final skipped = <String>[];
     final result = await capture(
       take: () async => ++takes,
+      review: (_) async => ++reviews > 0,
       save: (photo) async {
         expect(photo, 1);
         if (++sends < 3) throw StateError('sin red');
@@ -149,10 +155,141 @@ void main() {
     );
     expect(result.proceed, isTrue);
     expect(takes, 1);
+    expect(reviews, 1, reason: 'reintentar el envío no repite la revisión');
     expect(skipped, ['No hay señal']);
     await retryShipmentPhoto(result.sendLater!, waits: const [Duration.zero]);
     expect(sends, 3);
+    expect(reviews, 1);
   });
+
+  test('revisión: «Usar esta foto» la guarda una sola vez', () async {
+    var takes = 0;
+    final saved = <int>[], seen = <int>[];
+    final result = await capture(
+      take: () async => ++takes,
+      review: (photo) async {
+        expect(saved, isEmpty, reason: 'nada se envía antes de verla');
+        seen.add(photo);
+        return true;
+      },
+      save: (photo) async => saved.add(photo),
+    );
+    expect(result.proceed, isTrue);
+    expect(seen, [1]);
+    expect(saved, [1]);
+  });
+
+  test('revisión: «Quitar y tomar otra» guarda la segunda y nunca la primera', () async {
+    var takes = 0;
+    final saved = <int>[], seen = <int>[];
+    final result = await capture(
+      take: () async => ++takes,
+      review: (photo) async {
+        seen.add(photo);
+        return photo == 2;
+      },
+      save: (photo) async => saved.add(photo),
+    );
+    expect(result.proceed, isTrue);
+    expect(seen, [1, 2]);
+    expect(saved, [2]);
+  });
+
+  test('revisión: cancelar o fallar la segunda cámara vuelve a la primera', () async {
+    for (final fails in [false, true]) {
+      var takes = 0;
+      final saved = <int>[], seen = <int>[];
+      final result = await capture(
+        take: () async {
+          if (++takes == 1) return 1;
+          if (fails) throw StateError('sin cámara');
+          return null;
+        },
+        review: (photo) async {
+          seen.add(photo);
+          return seen.length > 1;
+        },
+        save: (photo) async => saved.add(photo),
+      );
+      expect(result.proceed, isTrue);
+      expect(takes, 2);
+      expect(seen, [1, 1]);
+      expect(saved, [1]);
+    }
+  });
+
+  test('revisión: cerrar no guarda ni avanza', () async {
+    final skipped = <String>[];
+    var saves = 0;
+    final result = await capture(
+      take: () async => 1,
+      review: (_) async => null,
+      save: (_) async => saves++,
+      skipped: skipped,
+    );
+    expect(result.proceed, isFalse);
+    expect(result.sendLater, isNull);
+    expect(saves, 0);
+    expect(skipped, isEmpty);
+  });
+
+  for (final brightness in Brightness.values) {
+    testWidgets('hoja de revisión en 320x568 con letra grande (${brightness.name})',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      // Foto vertical, como la de la cámara.
+      final photo = (await tester.runAsync(() async {
+        final recorder = ui.PictureRecorder();
+        Canvas(recorder).drawColor(const Color(0xFF8899AA), BlendMode.src);
+        final image = await recorder.endRecording().toImage(1200, 1600);
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        return data!.buffer.asUint8List();
+      }))!;
+      late BuildContext context;
+      await tester.pumpWidget(MaterialApp(
+        theme: ThemeData(brightness: brightness),
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: const TextScaler.linear(1.3)),
+          child: child!,
+        ),
+        home: Builder(builder: (c) {
+          context = c;
+          return const Scaffold();
+        }),
+      ));
+      for (final (bytes, label, expected) in [
+        (photo, 'Usar esta foto', true),
+        (photo, 'Quitar y tomar otra', false),
+        (Uint8List.fromList([1, 2, 3]), 'Usar esta foto', true),
+      ]) {
+        final result = showDriverPhotoReview(context,
+            title: 'Revisa la foto de recogida',
+            message: 'Comprueba que se vea bien el paquete.',
+            photo: bytes);
+        await tester.pump();
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(find.text('Comprueba que se vea bien el paquete.'), findsOneWidget);
+        if (bytes.length > 3) {
+          final size = tester.getSize(find.byType(Image));
+          expect(size.height, greaterThan(100));
+          expect(size.width / size.height, closeTo(.75, .02), reason: 'entera, sin recortar');
+        } else {
+          expect(find.text('No se puede ver la vista previa de la foto.'), findsOneWidget);
+        }
+        for (final button in ['Usar esta foto', 'Quitar y tomar otra']) {
+          expect(tester.getRect(find.text(button)).bottom, lessThanOrEqualTo(568));
+        }
+        await tester.tap(find.text(label));
+        await tester.pumpAndSettle();
+        expect(await result, expected);
+      }
+    });
+  }
 
   test('foto de recogida antes de iniciar y de entrega antes de terminar', () {
     final home = File('lib/video_style_home.dart').readAsStringSync();
