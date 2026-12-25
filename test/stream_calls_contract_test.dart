@@ -93,7 +93,7 @@ void main() {
     expect(fn, contains("provider: 'zegocloud',\n        ...publicConfig(),"));
   });
 
-  test('Android: solo el núcleo de Stream y ningún permiso nuevo', () {
+  test('Android: solo el núcleo de Stream y un permiso para el micrófono', () {
     final pubspec = read('pubspec.yaml');
     expect(pubspec, contains('stream_video: ^1.9.1'));
     expect(pubspec, isNot(contains('stream_video_flutter')));
@@ -102,8 +102,15 @@ void main() {
     expect(script, contains('android:name=".CallDeclineReceiver"'));
     expect(script, contains('android:exported="false"'));
     expect(RegExp('uses-permission').allMatches(script).length, 1);
-    expect(script, isNot(contains('FOREGROUND_SERVICE_MICROPHONE')));
-    expect(script, isNot(contains('USE_FULL_SCREEN_INTENT')));
+    final workflow = read('.github/workflows/build-android.yml');
+    expect(workflow,
+        contains('android.permission.FOREGROUND_SERVICE_MICROPHONE" />'));
+    expect(workflow, isNot(contains('MANAGE_OWN_CALLS')));
+    expect(script, isNot(contains('MANAGE_OWN_CALLS')));
+    expect(script, contains('android:name=".CallService" android:exported="false"'));
+    expect(script, contains('android:foregroundServiceType="microphone"'));
+    expect(script, contains('android:name=".IncomingCallActivity"'));
+    expect(script, contains('android:enableOnBackInvokedCallback="false"'));
   });
 
   test('la web no compila la librería nativa de Stream', () {
@@ -133,7 +140,9 @@ void main() {
     expect(notifier, contains('"Te está llamando por Express"'));
     expect(notifier, contains('isAppVisible()) return'));
     expect(notifier, contains('if (remaining <= 0L) return'));
-    expect(notifier, isNot(contains('setFullScreenIntent')));
+    expect(notifier, contains('CallStyle.forIncomingCall('));
+    expect(notifier, contains('.setFullScreenIntent(screen, true)'));
+    expect(notifier, contains('.setOngoing(true)'));
     // El token nunca va al registro.
     expect(RegExp(r'Log\.\w\([^)]*\$token').hasMatch(notifier), isFalse);
     expect(read('$base/FloatingOfferPlugin.kt'), contains('consumeCallAction'));
@@ -145,6 +154,56 @@ void main() {
     // Con la app abierta no se duplica el aviso.
     expect(read('lib/push_notifications_native.dart'),
         contains("callType == 'incoming_call' || callType == 'call_ended'"));
+  });
+
+  test('la llamada sobre el bloqueo y en segundo plano', () {
+    const base = 'android_overlay/kotlin/com/express/usuario1';
+    final incoming = read('$base/IncomingCallActivity.kt');
+    final window = read('$base/CallWindow.kt');
+    final service = read('$base/CallService.kt');
+    final plugin = read('$base/FloatingOfferPlugin.kt');
+
+    expect(incoming, contains('setShowWhenLocked(true)'));
+    expect(incoming, contains('setTurnScreenOn(true)'));
+    expect(incoming, contains('override fun onBackPressed() = Unit'));
+    expect(incoming, contains('CallDeclineReceiver::class.java'));
+    expect(incoming, contains('openAppIntent(this, id, "accept")'));
+    // Bloqueado y sin micrófono, primero se desbloquea; con él, se contesta ya.
+    expect(incoming, contains('keyguard?.isKeyguardLocked == true &&'));
+    expect(incoming,
+        contains('checkSelfPermission(Manifest.permission.RECORD_AUDIO) !='));
+    expect(incoming, contains('requestDismissKeyguard('));
+    expect(incoming,
+        contains('if (!isFinishing && callId == id) openExpress(id)'));
+    expect(incoming, isNot(contains('onDismissCancelled')));
+    // «Contestar» del aviso pasa por esta misma comprobación.
+    expect(incoming, contains('window.decorView.post { answer() }'));
+    for (final text in ['Te está llamando', 'Rechazar', 'Contestar']) {
+      expect(incoming, contains(text), reason: text);
+    }
+    // El tono es solo del aviso.
+    expect(incoming, isNot(contains('Ringtone')));
+    // MainActivity solo está sobre el bloqueo mientras hay llamada.
+    expect(window, contains('setShowWhenLocked(on)'));
+    expect(window, contains('setOverLock(host, false)'));
+    expect(window, contains('ANSWER_LIMIT_MS = 20_000L'));
+    expect(window, contains('"Conectando…"'));
+    expect(read('.github/scripts/apply_floating_overlay.py'),
+        isNot(contains('MainActivity" android:showWhenLocked')));
+    expect(plugin, contains('if (action == "accept") CallWindow.answer()'));
+    expect(RegExp(r'CallService\.stop\(').allMatches(plugin).length, 2);
+
+    expect(service, contains('FOREGROUND_SERVICE_TYPE_MICROPHONE'));
+    expect(service, contains('CallStyle.forOngoingCall('));
+    expect(service, contains('setUsesChronometer(true)'));
+    expect(service, contains('"Llamada en curso"'));
+    expect(service, contains('IMPORTANCE_LOW'));
+    expect(service, contains('Manifest.permission.RECORD_AUDIO'));
+    expect(service, contains('START_NOT_STICKY'));
+    expect(service, contains('override fun onTaskRemoved'));
+    expect(service, contains('postDelayed(limit'));
+    expect(read('lib/private_voice_call.dart'),
+        contains("call.method == 'hangUp'"));
   });
 
   test('el micrófono denegado se explica con claridad', () {

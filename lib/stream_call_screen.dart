@@ -30,13 +30,14 @@ class ExpressStreamCallScreen with WidgetsBindingObserver {
 
   static void show(
     GlobalKey<NavigatorState> navigator,
-    StreamCallSession session,
-  ) {
+    StreamCallSession session, {
+    VoidCallback? onShown,
+  }) {
     if (session.closed) return;
     final overlay = navigator.currentState?.overlay;
     if (overlay == null) {
       WidgetsBinding.instance.addPostFrameCallback(
-        (_) => show(navigator, session),
+        (_) => show(navigator, session, onShown: onShown),
       );
       WidgetsBinding.instance.scheduleFrame();
       return;
@@ -54,6 +55,7 @@ class ExpressStreamCallScreen with WidgetsBindingObserver {
             elapsed: session.elapsed,
             muted: session.muted,
             speakerOn: session.speakerOn,
+            lockClock: session.onLockScreen,
             onCancel: session.cancel,
             onDecline: session.decline,
             onAccept: session.accept,
@@ -66,6 +68,7 @@ class ExpressStreamCallScreen with WidgetsBindingObserver {
     );
     _open++;
     overlay.insert(entry);
+    onShown?.call();
     final tone = _CallTone();
     void sound() => tone.play(session.phase);
     session.addListener(sound);

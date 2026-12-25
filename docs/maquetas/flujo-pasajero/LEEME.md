@@ -18,6 +18,7 @@ Copia en el repositorio de la maqueta interactiva «Express · Editar origen y d
 | `proyecto/canvas.json` | Posición de cada tablero en el lienzo. Lo guarda la propia página: no editar a mano. |
 | `generador/proto.py` | Genera `proyecto/Prototipo.dc.html`. Es la fuente: los cambios del prototipo se hacen aquí. |
 | `generador/pedidos.py` | Pedidos de Restaurante y Súper (menú, carrito, pago y seguimiento). Lo usa `proto.py`; aquí las llaves van normales. |
+| `generador/llamada.py` | Llamada con el teléfono bloqueado y en segundo plano (también la usa la maqueta del conductor). |
 | `generador/soporte.py` | Avisos, Ayuda y soporte, chat, Calificaciones, Contactos de confianza y Privacidad. |
 | `generador/lugares.py` | Lugares guardados. |
 | `generador/pagos.py` | Métodos de pago (preferido para viajes). |

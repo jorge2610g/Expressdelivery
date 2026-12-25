@@ -38,6 +38,22 @@ PAYMENT_ACTIVITY = (
 CALL_DECLINE_RECEIVER = (
     '<receiver android:name=".CallDeclineReceiver" android:exported="false" />'
 )
+# Llamada entrante a pantalla completa sobre el bloqueo (nativa, sin Flutter). El atrás
+# predictivo de Android 16 se desactiva para que «atrás» no la cierre.
+INCOMING_CALL_ACTIVITY = (
+    '<activity android:name=".IncomingCallActivity" android:exported="false"'
+    ' android:showWhenLocked="true" android:turnScreenOn="true"'
+    ' android:excludeFromRecents="true" android:autoRemoveFromRecents="true"'
+    ' android:launchMode="singleInstance" android:screenOrientation="portrait"'
+    ' android:taskAffinity="com.express.usuario1.llamada"'
+    ' android:enableOnBackInvokedCallback="false"'
+    ' android:theme="@android:style/Theme.Black.NoTitleBar" />'
+)
+# Aviso fijo de la llamada en curso; mantiene el micrófono en segundo plano.
+CALL_SERVICE = (
+    '<service android:name=".CallService" android:exported="false"'
+    ' android:foregroundServiceType="microphone" />'
+)
 REGISTER = 'flutterEngine.plugins.add(FloatingOfferPlugin())'
 
 
@@ -90,6 +106,10 @@ def patch_manifest(manifest: Path) -> None:
         text = text.replace('</application>', '    ' + PAYMENT_ACTIVITY + '\n    </application>', 1)
     if 'CallDeclineReceiver' not in text:
         text = text.replace('</application>', '    ' + CALL_DECLINE_RECEIVER + '\n    </application>', 1)
+    if 'IncomingCallActivity' not in text:
+        text = text.replace('</application>', '    ' + INCOMING_CALL_ACTIVITY + '\n    </application>', 1)
+    if 'android:name=".CallService"' not in text:
+        text = text.replace('</application>', '    ' + CALL_SERVICE + '\n    </application>', 1)
     if 'ExpressMessagingService' not in text:
         text = text.replace('</application>', '    ' + MESSAGING_SERVICE + '\n    </application>', 1)
     manifest.write_text(text)
@@ -133,6 +153,10 @@ def copy_sources(overlay: Path, package_dir: Path, res_dir: Path) -> None:
     layout_dir = res_dir / 'layout'
     layout_dir.mkdir(parents=True, exist_ok=True)
     (layout_dir / layout_src.name).write_text(layout_src.read_text())
+    drawable_dir = res_dir / 'drawable'
+    drawable_dir.mkdir(parents=True, exist_ok=True)
+    for icon in (overlay / 'res' / 'drawable').glob('*.xml'):
+        (drawable_dir / icon.name).write_text(icon.read_text())
     values_src = overlay / 'res' / 'values-es' / 'strings.xml'
     values_dir = res_dir / 'values-es'
     values_dir.mkdir(parents=True, exist_ok=True)

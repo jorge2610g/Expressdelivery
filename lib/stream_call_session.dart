@@ -80,6 +80,9 @@ class StreamCallSession extends ChangeNotifier {
   String? status;
   bool muted = false;
   bool speakerOn = false;
+
+  /// La llamada se ve sobre el bloqueo: la pantalla muestra la hora.
+  bool onLockScreen = false;
   int _seconds = 0;
   bool _asking = false;
   bool _answered = false;
@@ -160,6 +163,12 @@ class StreamCallSession extends ChangeNotifier {
   Future<void> toggleSpeaker() async {
     if (!await _engine.setSpeaker(!speakerOn) || _closed) return;
     speakerOn = !speakerOn;
+    notifyListeners();
+  }
+
+  void setOnLockScreen(bool locked) {
+    if (_closed || onLockScreen == locked) return;
+    onLockScreen = locked;
     notifyListeners();
   }
 

@@ -99,6 +99,8 @@ Si el panel rechaza o pide de nuevo una foto (perfil, documento o vehículo), el
 - **«Ventana flotante»:** la ventana de ajustes de hoy pasa a pantalla, con los mismos permisos.
 - En la web y en iPhone no existe burbuja ni tarjeta flotante. Todo esto exige una versión nueva de Android; no llega por la web.
 
+**Llamadas (4k a 4n).** Al empezar el viaje, una sola vez: cuadro de Android de notificaciones y hoja «Ver las llamadas con el teléfono bloqueado». La pantalla de llamada es la de la app (`lib/express_call_page.dart`). Con el teléfono bloqueado entra a pantalla completa con la hora arriba y se contesta sin desbloquear; la primera vez que contesta, Android pide el micrófono. Usando otra app sale el aviso con «Rechazar» y «Contestar»; en llamada con la app en segundo plano queda un aviso fijo con el cronómetro y «Colgar» (tocarlo vuelve a la llamada). Capturas `04-llamada-*`. En `../flujo-pasajero/generador/llamada.py`.
+
 ## Pantallas 5 a 10: Historial, Ganancias, Billetera, Perfil, Trabajo y Menú
 
 La barra inferior ya navega entre las cinco pantallas y se oculta al bajar, como en el pasajero. «Ver detalle diario y semanal» del Inicio abre Ganancias en «Semana».
@@ -198,7 +200,7 @@ https://claude.ai/artifact/GLw4nstMTvdeNeRK713n3t (privada del propietario)
 
 ## Archivos
 
-- `generador/inicio.py`: la pantalla 1 (modelo A). `generador/solicitudes.py`: la pantalla 2. `generador/servicio.py`: la 3. `generador/fuera.py`: la 4. `generador/paginas.py`: de la 5 a la 10. `generador/flujos.py`: el cuadro de los cuatro servicios (`proyecto/Flujos.dc.html`). `generador/modelos.py`: los prediseños del Inicio; `generador/calor.py` pinta el mapa de calor de ejemplo. `generador/proto.py`: el marco. Usa piezas de `../flujo-pasajero/generador/`.
+- `generador/inicio.py`: la pantalla 1 (modelo A). `generador/solicitudes.py`: la pantalla 2. `generador/servicio.py`: la 3. `generador/fuera.py`: la 4 (las llamadas, en `../flujo-pasajero/generador/llamada.py`). `generador/paginas.py`: de la 5 a la 10. `generador/flujos.py`: el cuadro de los cuatro servicios (`proyecto/Flujos.dc.html`). `generador/modelos.py`: los prediseños del Inicio; `generador/calor.py` pinta el mapa de calor de ejemplo. `generador/proto.py`: el marco. Usa piezas de `../flujo-pasajero/generador/`.
 - `proyecto/Prototipo.dc.html`: se genera con `python3 -I docs/maquetas/flujo-conductor/generador/proto.py`; no se edita a mano.
 - `capturas/`: una imagen por estado.
 - Los datos (ganancias, viajes, calles) son de ejemplo.

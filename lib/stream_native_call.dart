@@ -6,6 +6,7 @@ import 'package:flutter/widgets.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:stream_video/stream_video.dart';
 
+import 'stream_call_android.dart';
 import 'stream_call_screen.dart';
 import 'stream_call_session.dart';
 
@@ -22,6 +23,7 @@ class ExpressStreamNativeCall {
   String _token = '';
   Duration _maxDuration = const Duration(minutes: 5);
   StreamCallSession? _session;
+  final _android = StreamCallAndroid();
   final Set<String> _receiving = <String>{};
   // Conectar y soltar van en fila: nunca se cruzan.
   Future<void> _queue = Future<void>.value();
@@ -125,7 +127,12 @@ class ExpressStreamNativeCall {
         _receiving.remove(callID);
       }
     }
-    if (accept && _session?.callID == callID) await _session!.accept();
+    final ringing = _session;
+    if (accept && ringing != null && ringing.callID == callID) {
+      // Si ya estaba en pantalla, se avisa otra vez para quitar la cubierta.
+      _android.screenShown(ringing);
+      await ringing.accept();
+    }
     return null;
   }
 
@@ -173,10 +180,23 @@ class ExpressStreamNativeCall {
     session.done.then((_) {
       if (identical(_session, session)) _session = null;
     });
+    _android.watch(session);
     final navigator = _navigator;
-    if (navigator != null) ExpressStreamCallScreen.show(navigator, session);
+    if (navigator != null) {
+      ExpressStreamCallScreen.show(
+        navigator,
+        session,
+        onShown: () => _android.screenShown(session),
+      );
+    }
     return session;
   }
+
+  /// «Colgar» del aviso fijo de Android.
+  Future<void> hangUp(String callID) => _android.hangUp(callID);
+
+  /// «Contestar» no llegó a abrir la pantalla de llamada.
+  Future<void> callFailed() => _android.failed();
 
   Future<String?> _askMicrophone() async {
     var status = await Permission.microphone.status;

@@ -485,6 +485,7 @@ jobs:
               <uses-permission android:name="android.permission.WAKE_LOCK" />
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
               <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+              <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
               <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" tools:replace="android:maxSdkVersion" />
               <uses-feature android:name="android.hardware.location.gps" android:required="false" />
               <uses-feature android:name="android.hardware.camera" android:required="false" />
@@ -692,6 +693,9 @@ jobs:
           grep -q 'android.permission.ACCESS_FINE_LOCATION' "$MANIFEST"
           grep -q 'android.permission.POST_NOTIFICATIONS' "$MANIFEST"
           grep -q 'android.permission.USE_FULL_SCREEN_INTENT' "$MANIFEST"
+          # El aviso fijo de la llamada mantiene el micrófono en segundo plano.
+          grep -q 'android.permission.FOREGROUND_SERVICE_MICROPHONE' "$MANIFEST"
+          grep -q 'android:foregroundServiceType="microphone"' "$MANIFEST"
           # ZEGO shows background calls only while "display over other apps"
           # is granted; without this declaration the grant can never be given.
           grep -q 'android.permission.SYSTEM_ALERT_WINDOW' "$MANIFEST"
@@ -960,7 +964,7 @@ jobs:
           # A successful signaling connection without Android microphone access
           # results in a connected but silent private voice call.
           APK_PERMISSIONS="$("$AAPT" dump permissions "$APK")"
-          for REQUIRED_PERMISSION in android.permission.RECORD_AUDIO android.permission.MODIFY_AUDIO_SETTINGS android.permission.SYSTEM_ALERT_WINDOW; do
+          for REQUIRED_PERMISSION in android.permission.RECORD_AUDIO android.permission.MODIFY_AUDIO_SETTINGS android.permission.SYSTEM_ALERT_WINDOW android.permission.FOREGROUND_SERVICE_MICROPHONE; do
             if ! grep -Fq "$REQUIRED_PERMISSION" <<< "$APK_PERMISSIONS"; then
               echo "::error::APK sin permiso de audio requerido: $REQUIRED_PERMISSION"
               exit 1

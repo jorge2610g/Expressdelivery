@@ -26,6 +26,7 @@ class ExpressCallPage extends StatelessWidget {
     this.status,
     this.muted = false,
     this.speakerOn = false,
+    this.lockClock = false,
     this.onCancel,
     this.onDecline,
     this.onAccept,
@@ -43,6 +44,9 @@ class ExpressCallPage extends StatelessWidget {
   final String? status;
   final bool muted;
   final bool speakerOn;
+
+  /// Sobre el bloqueo (Android): hora y fecha arriba.
+  final bool lockClock;
   final VoidCallback? onCancel;
   final VoidCallback? onDecline;
   final VoidCallback? onAccept;
@@ -59,6 +63,25 @@ class ExpressCallPage extends StatelessWidget {
         ExpressCallPagePhase.incoming => status ?? 'Te está llamando',
         ExpressCallPagePhase.active => status ?? 'En llamada',
       };
+
+  static const _days = [
+    'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo' //
+  ];
+  static const _months = [
+    'enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto',
+    'septiembre', 'octubre', 'noviembre', 'diciembre' //
+  ];
+
+  static List<Widget> _clock(DateTime now) => [
+        Text(
+            '${now.hour.toString().padLeft(2, '0')}:'
+            '${now.minute.toString().padLeft(2, '0')}',
+            style: const TextStyle(
+                color: Colors.white, fontSize: 64, height: 1.05)),
+        Text(
+            '${_days[now.weekday - 1]}, ${now.day} de ${_months[now.month - 1]}',
+            style: const TextStyle(color: Color(0xFFCFD6E2), fontSize: 15)),
+      ];
 
   Widget _action({
     required IconData icon,
@@ -169,12 +192,18 @@ class ExpressCallPage extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('EXPRESS · LLAMADA DE VOZ',
-                    style: TextStyle(
-                        color: _muted,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 2)),
+                Column(mainAxisSize: MainAxisSize.min, children: [
+                  if (lockClock && !compact) ...[
+                    ..._clock(DateTime.now()),
+                    const SizedBox(height: 28),
+                  ],
+                  const Text('EXPRESS · LLAMADA DE VOZ',
+                      style: TextStyle(
+                          color: _muted,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 2)),
+                ]),
                 Column(mainAxisSize: MainAxisSize.min, children: [
                   Container(
                     width: avatar,

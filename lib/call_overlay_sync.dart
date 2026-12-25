@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -10,6 +11,9 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'core/supabase_client.dart';
 import 'driver_floating_offers.dart';
 import 'services/express_service.dart';
+import 'stream_call_android.dart';
+import 'stream_native_call_stub.dart'
+    if (dart.library.io) 'stream_native_call.dart';
 
 /// Último estado confirmado por el servidor. Evita escrituras repetidas en cada
 /// vuelta a primer plano; se refresca como máximo cada 6 horas.
@@ -170,6 +174,38 @@ Future<bool> expressZegoCallsEnabled() async {
   }
 }
 
+/// Llamadas con Stream en este teléfono Android para esta cuenta. Si no se puede
+/// leer, se asume apagado y no se pide nada nuevo.
+Future<bool> expressStreamCallsEnabled() async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
+  if (!await expressZegoCallsEnabled()) return false;
+  try {
+    final on = await supabase
+        .rpc('feature_switch_enabled_v1', params: {'p_key': 'stream_calls_enabled'});
+    return on == true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Permisos de la llamada al empezar un viaje: primero las notificaciones y
+/// después la pantalla completa. El micrófono no: se pide al llamar o contestar.
+/// Devuelve true si salió la hoja.
+Future<bool> promptStreamCallPermissions(
+  BuildContext context, {
+  Future<bool> Function() notificationsGranted = callNotificationsGranted,
+  Future<void> Function()? requestNotifications,
+  bool Function()? callActive,
+}) async {
+  if (!await notificationsGranted()) {
+    await (requestNotifications ?? () => Permission.notification.request())();
+  }
+  // Nunca encima de una llamada.
+  final active = callActive ?? () => ExpressStreamNativeCall.instance.isActive;
+  if (!context.mounted || active()) return false;
+  return offerCallLockScreen(context);
+}
+
 /// Pregunta al usuario si quiere activar la sobreposición, explicando para qué
 /// sirve. Es opcional: «No» deja el viaje normal. «Sí» abre los ajustes para que
 /// el usuario la active él mismo. Solo se llama al empezar un viaje.
@@ -178,6 +214,14 @@ Future<void> promptOverlayIfNeeded(
   ExpressService service, {
   bool driver = false,
 }) async {
+  if (await expressStreamCallsEnabled()) {
+    if (!context.mounted) return;
+    final shown = await promptStreamCallPermissions(context);
+    if (context.mounted) unawaited(syncOverlayCallPreference(service));
+    // Conductor: con la hoja ya puesta, en este viaje no se suma la burbuja.
+    if (shown || !driver) return;
+    if (!context.mounted) return;
+  }
   // Pasajero: ya no se pide sobreposición. La llamada en segundo plano llega como
   // notificación del teléfono; solo se pide el permiso de notificaciones (cuadro
   // normal del sistema, una vez por viaje). El conductor conserva su burbuja.
