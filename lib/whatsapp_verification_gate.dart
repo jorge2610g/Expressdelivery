@@ -81,12 +81,16 @@ class WhatsAppVerificationGate extends StatefulWidget {
     this.onSignOut,
     this.statusLoader,
     this.interval = const Duration(minutes: 5),
+    this.invoker,
   });
 
   final Widget child;
   final Future<void> Function()? onSignOut;
   final Future<WhatsAppVerificationStatus> Function()? statusLoader;
   final Duration interval;
+  // Para pruebas: reemplaza la llamada a la función whatsapp-verify.
+  final Future<Map<String, dynamic>> Function(Map<String, dynamic> body)?
+  invoker;
 
   @override
   State<WhatsAppVerificationGate> createState() =>
@@ -154,20 +158,26 @@ class _WhatsAppVerificationGateState extends State<WhatsAppVerificationGate> {
         widget.child,
         if (blocked)
           Positioned.fill(
-            child: WhatsAppVerificationPage(
-              phone: status.phone ?? '',
-              onVerified: _check,
-              onSignOut: widget.onSignOut,
-              onNotConfigured: () {
-                if (mounted) {
-                  setState(
-                    () => _status = const WhatsAppVerificationStatus(
-                      required: false,
-                      verified: false,
-                    ),
-                  );
-                }
-              },
+            // La compuerta vive en MaterialApp.builder, encima del Navigator, donde
+            // no hay Overlay. Sin uno propio, tocar o escribir en el campo del código
+            // falla con "Null check operator" en Overlay.of (TextSelectionOverlay).
+            child: Overlay.wrap(
+              child: WhatsAppVerificationPage(
+                phone: status.phone ?? '',
+                onVerified: _check,
+                onSignOut: widget.onSignOut,
+                invoker: widget.invoker,
+                onNotConfigured: () {
+                  if (mounted) {
+                    setState(
+                      () => _status = const WhatsAppVerificationStatus(
+                        required: false,
+                        verified: false,
+                      ),
+                    );
+                  }
+                },
+              ),
             ),
           ),
       ],
