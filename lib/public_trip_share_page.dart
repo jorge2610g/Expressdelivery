@@ -9,6 +9,7 @@ import 'design/express_skeleton.dart';
 import 'core/supabase_client.dart';
 import 'express_branding.dart';
 import 'map_provider.dart';
+import 'money_format.dart';
 
 class PublicTripSharePage extends StatefulWidget {
   final String token;
@@ -37,6 +38,10 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
   bool _loading = true;
   bool _activeInForeground = true;
   int _requestRevision = 0;
+
+  /// Envío de empresa entregado: enlace temporal de la foto (se pide una vez).
+  String? _proofUrl;
+  bool _proofRequested = false;
 
   @override
   void initState() {
@@ -94,6 +99,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
         _loading = false;
       });
       WidgetsBinding.instance.addPostFrameCallback((_) => _fitMap());
+      if (_state?['has_proof'] == true && !_proofRequested) _loadProof();
     } catch (error) {
       if (!mounted || revision != _requestRevision) return;
       if (!silent || _state == null) {
@@ -105,6 +111,20 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
     }
   }
 
+
+  /// El bucket es privado: la Edge `shipment-proof` comprueba el enlace y firma la foto.
+  Future<void> _loadProof() async {
+    _proofRequested = true;
+    try {
+      final response = await supabase.functions
+          .invoke('shipment-proof', body: {'token': widget.token});
+      final data = response.data;
+      final url = data is Map ? data['url']?.toString() : null;
+      if (mounted && url != null) setState(() => _proofUrl = url);
+    } catch (_) {
+      _proofRequested = false;
+    }
+  }
 
   /// Mantiene en cuadro al conductor y al punto al que va (recogida o destino).
   /// El mapa ya no se vuelve a crear en cada actualización: se mueve la cámara
@@ -218,7 +238,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
         _ => 0,
       };
 
-  Widget _courierBar(int step) => Row(
+  Widget _courierBar(int step, [List<String>? labels]) => Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (var i = 0; i < _courierSteps.length; i++)
@@ -237,7 +257,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
                   ),
                   const SizedBox(height: 5),
                   Text(
-                    _courierSteps[i].$1,
+                    labels?[i] ?? _courierSteps[i].$1,
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontSize: 11.5,
@@ -253,16 +273,16 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
         ],
       );
 
-  /// Invitación al final del seguimiento de un pedido.
-  Widget _downloadCard() => Card(
+  /// Invitación al final del seguimiento de un pedido o de un envío.
+  Widget _downloadCard([String title = 'Tu pedido, más rápido en Express']) => Card(
         color: const Color(0xFF0B57D0),
         child: Padding(
           padding: const EdgeInsets.all(18),
           child: Column(children: [
-            const Text(
-              'Tu pedido, más rápido en Express',
+            Text(
+              title,
               textAlign: TextAlign.center,
-              style: TextStyle(
+              style: const TextStyle(
                 color: Colors.white,
                 fontSize: 19,
                 fontWeight: FontWeight.w900,
@@ -346,6 +366,282 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
     );
   }
 
+  Widget _shareMap({
+    required LatLng center,
+    required String status,
+    required bool courier,
+    required double? driverLat,
+    required double? driverLng,
+    required double? pickupLat,
+    required double? pickupLng,
+    required double? destinationLat,
+    required double? destinationLng,
+  }) =>
+      ClipRRect(
+                borderRadius: BorderRadius.circular(22),
+                child: SizedBox(
+                  height: 330,
+                  child: FlutterMap(
+                    mapController: _mapController,
+                    options: MapOptions(
+                      initialCenter: center,
+                      initialZoom: 14.5,
+                      onPositionChanged: (camera, hasGesture) {
+                        // Si la persona mueve el mapa, no se lo quitamos.
+                        if (hasGesture) _userMovedMap = true;
+                      },
+                      onMapReady: _fitMap,
+                    ),
+                    children: [
+                      const ExpressBaseTileLayer(),
+                      MarkerLayer(
+                        markers: [
+                          if (driverLat != null && driverLng != null)
+                            Marker(
+                              point: LatLng(driverLat, driverLng),
+                              width: 52,
+                              height: 52,
+                              child: Container(
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFF0B57D0),
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: Colors.white,
+                                    width: 3,
+                                  ),
+                                  boxShadow: const [
+                                    BoxShadow(
+                                      blurRadius: 10,
+                                      color: Color(0x33000000),
+                                    ),
+                                  ],
+                                ),
+                                child: Icon(
+                                  courier
+                                      ? Icons.delivery_dining_rounded
+                                      : Icons.directions_car_filled_rounded,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          if (status != 'in_progress' &&
+                              pickupLat != null &&
+                              pickupLng != null)
+                            Marker(
+                              point: LatLng(pickupLat, pickupLng),
+                              width: 42,
+                              height: 42,
+                              child: const Icon(
+                                Icons.trip_origin_rounded,
+                                color: Color(0xFF16A34A),
+                                size: 36,
+                              ),
+                            ),
+                          if ((status == 'in_progress' || status == 'emergency') &&
+                              destinationLat != null &&
+                              destinationLng != null)
+                            Marker(
+                              point: LatLng(destinationLat, destinationLng),
+                              width: 42,
+                              height: 42,
+                              child: const Icon(
+                                Icons.location_on_rounded,
+                                color: Color(0xFFD92D20),
+                                size: 40,
+                              ),
+                            ),
+                        ],
+                      ),
+                      const ExpressMapAttribution(),
+                    ],
+                  ),
+                ),
+              );
+
+  /// Envío de empresa, visto por quien lo recibe (maqueta J13).
+  Widget _shipmentView(Map<String, dynamic> data) {
+    final status = data['status']?.toString() ?? '';
+    final merchant = data['merchant_name']?.toString().trim() ?? '';
+    final recipient = data['recipient_name']?.toString().trim() ?? '';
+    final cancelled = status == 'cancelled';
+    final delivered = status == 'completed';
+    final active = data['active'] == true;
+    final step = switch (status) {
+      'driver_waiting' => 1,
+      'in_progress' || 'emergency' => 2,
+      'completed' => 3,
+      _ => 0,
+    };
+    final title = cancelled
+        ? 'Este envío fue cancelado'
+        : const [
+            'El repartidor va a recoger tu paquete',
+            'El repartidor está recogiendo tu paquete',
+            'Tu paquete va en camino',
+            'Tu paquete fue entregado',
+          ][step];
+    final driverLocation = _map(data['driver_location']);
+    final pickup = _map(data['pickup']);
+    final destination = _map(data['destination']);
+    final vehicle = _map(data['vehicle']);
+    final driver = data['driver_name']?.toString().trim() ?? '';
+    final driverLat = _asDouble(driverLocation['latitude']);
+    final driverLng = _asDouble(driverLocation['longitude']);
+    final pickupLat = _asDouble(pickup['latitude']);
+    final pickupLng = _asDouble(pickup['longitude']);
+    final destinationLat = _asDouble(destination['latitude']);
+    final destinationLng = _asDouble(destination['longitude']);
+    final deliveredAt =
+        DateTime.tryParse(data['delivered_at']?.toString() ?? '')?.toLocal();
+    String two(int n) => n.toString().padLeft(2, '0');
+    final sub = delivered
+        ? (deliveredAt == null || recipient.isEmpty
+            ? null
+            : 'Recibió $recipient a las ${two(deliveredAt.hour)}:${two(deliveredAt.minute)}')
+        : active
+            ? _approachLabel(status, driverLocation,
+                status == 'in_progress' ? destination : pickup,
+                courier: true)
+            : null;
+    final vehicleText = [
+      [vehicle['color'], vehicle['brand'], vehicle['model']]
+          .map((v) => v?.toString().trim() ?? '')
+          .where((v) => v.isNotEmpty)
+          .join(' '),
+      if ((vehicle['plate']?.toString().trim() ?? '').isNotEmpty)
+        'Placa ${vehicle['plate']}',
+    ].where((v) => v.isNotEmpty).join(' · ');
+    final collect = _asDouble(data['collect_amount']);
+    final center = driverLat != null && driverLng != null
+        ? LatLng(driverLat, driverLng)
+        : destinationLat != null && destinationLng != null
+            ? LatLng(destinationLat, destinationLng)
+            : null;
+    const muted = TextStyle(color: Color(0xFF667085));
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(mainAxisSize: MainAxisSize.min, children: [
+          const ExpressOfficialLogo(size: 32, radius: 9),
+          const SizedBox(width: 10),
+          Flexible(
+            child: Text(
+              merchant.isEmpty ? 'Tu envío' : 'Envío de $merchant',
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ]),
+        centerTitle: true,
+      ),
+      body: RefreshIndicator(
+        onRefresh: _refresh,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
+          children: [
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(18),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title,
+                        style: const TextStyle(
+                            fontSize: 22, fontWeight: FontWeight.w900)),
+                    if (sub != null) ...[
+                      const SizedBox(height: 4),
+                      Text(sub,
+                          style: const TextStyle(
+                              color: Color(0xFF0B57D0),
+                              fontWeight: FontWeight.w800)),
+                    ],
+                    if (!cancelled) ...[
+                      const SizedBox(height: 14),
+                      _courierBar(step, const [
+                        'Va a recoger',
+                        'En la recogida',
+                        'En camino',
+                        'Entregado',
+                      ]),
+                      if (driver.isNotEmpty) ...[
+                        const SizedBox(height: 10),
+                        Text('Repartidor: $driver',
+                            style:
+                                const TextStyle(fontWeight: FontWeight.w700)),
+                        if (vehicleText.isNotEmpty)
+                          Text(vehicleText, style: muted),
+                      ],
+                      if (active) ...[
+                        const SizedBox(height: 8),
+                        Row(children: [
+                          const Icon(Icons.my_location_rounded,
+                              size: 18, color: Color(0xFF0B57D0)),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              _locationFreshness(driverLocation['updated_at']),
+                              style: muted.copyWith(fontSize: 13),
+                            ),
+                          ),
+                        ]),
+                      ],
+                    ],
+                  ],
+                ),
+              ),
+            ),
+            if (collect != null && collect > 0 && !cancelled && !delivered) ...[
+              const SizedBox(height: 8),
+              _RouteCard(
+                icon: Icons.payments_rounded,
+                label: 'Al recibir pagas',
+                value: expressMoney(collect, data['currency']),
+              ),
+            ],
+            if (!cancelled && center != null && widget.debugState == null) ...[
+              const SizedBox(height: 12),
+              _shareMap(
+                center: center,
+                status: status,
+                courier: true,
+                driverLat: driverLat,
+                driverLng: driverLng,
+                pickupLat: pickupLat,
+                pickupLng: pickupLng,
+                destinationLat: destinationLat,
+                destinationLng: destinationLng,
+              ),
+            ],
+            if (delivered && _proofUrl != null) ...[
+              const SizedBox(height: 12),
+              _proofCard(_proofUrl!),
+            ],
+            const SizedBox(height: 12),
+            _RouteCard(
+              icon: Icons.storefront_rounded,
+              label: 'Envía',
+              value: merchant.isEmpty ? 'Empresa' : merchant,
+            ),
+            const SizedBox(height: 8),
+            _RouteCard(
+              icon: Icons.location_on_rounded,
+              label: 'Entrega',
+              value: destination['address']?.toString() ?? '',
+            ),
+            const SizedBox(height: 12),
+            _downloadCard('Tus envíos, más rápidos en Express'),
+            const SizedBox(height: 18),
+            const Text(
+              'Este enlace es temporal: deja de mostrar la ubicación cuando el paquete se entrega.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                  color: Color(0xFF667085), fontSize: 12, height: 1.45),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   static String _locationFreshness(Object? raw) {
     final updated = DateTime.tryParse(raw?.toString() ?? '')?.toUtc();
     if (updated == null) return 'Ubicación aún no disponible';
@@ -363,8 +659,37 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
     return 'Última ubicación disponible hace ' + age.inHours.toString() + ' h';
   }
 
+  Widget _proofCard(String url) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text('Foto de la entrega',
+                  style: TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Image.network(
+                  url,
+                  height: 220,
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                  semanticLabel: 'Foto de la entrega',
+                  errorBuilder: (_, _, _) => const Text(
+                      'No se pudo cargar la foto.',
+                      style: TextStyle(color: Color(0xFF667085))),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+
   Widget _ended(String reason) {
     final expired = reason == 'expired';
+    // Envío pedido en la app ya entregado: quien lo recibe ve la foto.
+    final delivered = !expired && _state?['has_proof'] == true;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -372,7 +697,11 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
             constraints: const BoxConstraints(maxWidth: 560),
             child: Padding(
               padding: const EdgeInsets.all(24),
-              child: Card(
+              child: SingleChildScrollView(
+              child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+              Card(
                 child: Padding(
                   padding: const EdgeInsets.all(28),
                   child: Column(
@@ -391,7 +720,9 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
                       Text(
                         expired
                             ? 'Este enlace ya venció'
-                            : 'Este viaje ya terminó',
+                            : delivered
+                                ? 'El paquete fue entregado'
+                                : 'Este viaje ya terminó',
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontSize: 24,
@@ -410,6 +741,10 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
                     ],
                   ),
                 ),
+              ),
+              if (delivered && _proofUrl != null) _proofCard(_proofUrl!),
+              ],
+              ),
               ),
             ),
           ),
@@ -504,6 +839,7 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
 
     final data = _state ?? const <String, dynamic>{};
     if (data['ok'] != true) return _invalid();
+    if (data['shipment'] == true) return _shipmentView(data);
     final courier = data['kind'] == 'courier';
     if (data['active'] != true) {
       if (courier) return _courierEnded(data);
@@ -639,85 +975,16 @@ class _PublicTripSharePageState extends State<PublicTripSharePage>
             ),
             const SizedBox(height: 12),
             if (mapCenter != null && widget.debugState == null)
-              ClipRRect(
-                borderRadius: BorderRadius.circular(22),
-                child: SizedBox(
-                  height: 330,
-                  child: FlutterMap(
-                    mapController: _mapController,
-                    options: MapOptions(
-                      initialCenter: mapCenter,
-                      initialZoom: 14.5,
-                      onPositionChanged: (camera, hasGesture) {
-                        // Si la persona mueve el mapa, no se lo quitamos.
-                        if (hasGesture) _userMovedMap = true;
-                      },
-                      onMapReady: _fitMap,
-                    ),
-                    children: [
-                      const ExpressBaseTileLayer(),
-                      MarkerLayer(
-                        markers: [
-                          if (driverLat != null && driverLng != null)
-                            Marker(
-                              point: LatLng(driverLat, driverLng),
-                              width: 52,
-                              height: 52,
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF0B57D0),
-                                  shape: BoxShape.circle,
-                                  border: Border.all(
-                                    color: Colors.white,
-                                    width: 3,
-                                  ),
-                                  boxShadow: const [
-                                    BoxShadow(
-                                      blurRadius: 10,
-                                      color: Color(0x33000000),
-                                    ),
-                                  ],
-                                ),
-                                child: Icon(
-                                  courier
-                                      ? Icons.delivery_dining_rounded
-                                      : Icons.directions_car_filled_rounded,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ),
-                          if (status != 'in_progress' &&
-                              pickupLat != null &&
-                              pickupLng != null)
-                            Marker(
-                              point: LatLng(pickupLat, pickupLng),
-                              width: 42,
-                              height: 42,
-                              child: const Icon(
-                                Icons.trip_origin_rounded,
-                                color: Color(0xFF16A34A),
-                                size: 36,
-                              ),
-                            ),
-                          if ((status == 'in_progress' || status == 'emergency') &&
-                              destinationLat != null &&
-                              destinationLng != null)
-                            Marker(
-                              point: LatLng(destinationLat, destinationLng),
-                              width: 42,
-                              height: 42,
-                              child: const Icon(
-                                Icons.location_on_rounded,
-                                color: Color(0xFFD92D20),
-                                size: 40,
-                              ),
-                            ),
-                        ],
-                      ),
-                      const ExpressMapAttribution(),
-                    ],
-                  ),
-                ),
+              _shareMap(
+                center: mapCenter,
+                status: status,
+                courier: courier,
+                driverLat: driverLat,
+                driverLng: driverLng,
+                pickupLat: pickupLat,
+                pickupLng: pickupLng,
+                destinationLat: destinationLat,
+                destinationLng: destinationLng,
               ),
             const SizedBox(height: 12),
             _RouteCard(

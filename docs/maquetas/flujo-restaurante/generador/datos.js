@@ -40,6 +40,10 @@ const DE=2500; // tarifa fija de ejemplo del repartidor
 const edita=()=>S.rol==='owner';
 const emp=()=>S.cat==='companies'; // empresa de envíos (envios.js)
 const noun=()=>emp()?'empresa':S.cat==='markets'?'supermercado':'restaurante';
+const nounDe=()=>emp()?'de la empresa':'del '+noun();
+// Una empresa manda un paquete a un destinatario (courierWording en lib/merchant_noun.dart). Solo toca el texto, no los atributos.
+const PAL={pedido:'paquete',pedidos:'paquetes',cliente:'destinatario',clientes:'destinatarios'};
+const habla=x=>!emp()?x:x.replace(/>[^<]+/g,t=>t.replace(/\b(pedidos?|clientes?)\b/gi,w=>{const p=PAL[w.toLowerCase()];return w[0]===w[0].toUpperCase()?p[0].toUpperCase()+p.slice(1):p}));
 const ini=()=>S.modo==='courier'&&!emp()?'solicitar':'inicio';
 const sols=()=>emp()?S.env:S.sols;
 const sub=p=>p.items.reduce((a,i)=>a+i.p,0);

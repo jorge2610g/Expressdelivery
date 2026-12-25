@@ -107,6 +107,25 @@ Pedido del propietario: la solicitud de restaurante es de precio fijo, sin «Ped
 - La tarjeta de restaurante nunca muestra «Pedir más» (con o sin interruptor) y conserva «TARIFA DEL PEDIDO». Los pedidos uno a uno no se listan en «Solicitudes».
 - «Solicitar repartidor» del portal del local ya era precio fijo uno a uno (va por `ride_requests`) y no cambia.
 
+## Empresas de envíos (2026-12-24)
+
+Una empresa de paquetes usa el mismo portal, sin menú ni pedidos:
+
+- **Panel:** crear el local con el tipo «Empresas de envíos» (`companies`) y su ubicación. En «Servicios y tarifas», «Solo solicitar repartidor», por distancia o con tarifa fija. En «Accesos», crear la cuenta.
+- **Precio por distancia:** `marketplace_courier_fee_internal` cotiza Envíos a precio fijo de la ciudad.
+- **Textos:** `courierWording` y `merchantNoun` (`lib/merchant_noun.dart`) dicen «empresa», «paquete» y «destinatario». No pasar por ahí lo que escribe una persona.
+- **Conductor:** `lib/merchant_courier_cash.dart` arma el aviso de dinero, la hora en que está listo y la nota del local. Los dos últimos se leen de `parcel_details`: si cambia ese texto en `marketplace_merchant_request_courier`, cambiarlo también ahí.
+- **Módulo de envíos en la app (2026-12-24)**, migraciones `20261226100000_modulo_envios_empresas` y `20261226110000_fotos_de_envio` (sin aplicar todavía):
+
+- Solo comercios «companies», sin interruptor nuevo. RPC `merchant_shipment_*` y `merchant_shipments_v1`: cotizar, crear (con `client_id` contra el doble envío y código correlativo EN-1001 por comercio), lista, detalle, direcciones e informe.
+- Dinero: paga la empresa o el destinatario, con o sin valor del paquete. Las apps viejas cobran bien porque se guardan las columnas de siempre; por eso, si paga la empresa, el valor no puede ser menor que el envío.
+- El conductor ve contacto de recogida, qué es, tamaño, referencia y nota.
+- Fotos al recoger y al entregar en TODO envío (`service_mode='parcel'`), de empresa o pedido en la app; no en viajes, fletes ni «Solicitar repartidor» de restaurante. Solo cámara; si no puede, queda el motivo. El servidor no las exige.
+- Quién ve cada foto (lo hace cumplir el servidor): empresa (sus envíos) y administrador con permiso, las dos; pasajero que pidió el envío y destinatario del enlace, solo la de entrega al terminar.
+- Seguimiento público del envío con lo que paga quien recibe; la foto se firma con la Edge `shipment-proof`.
+
+**No tiene todavía:** varias entregas en un recorrido, cuenta mensual ni código de entrega.
+
 ## Local: aceptar, asignar, cancelar y cobrar (2026-12-23 y 24)
 
 - **Alarma:** un pedido nuevo tapa el portal y suena en bucle hasta aceptarlo (`lib/restaurant_order_alarm.dart`). Con la app cerrada avisa `merchant-push`.

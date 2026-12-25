@@ -383,7 +383,7 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
 
   Widget _locationCard(Map<String, dynamic> p) => RCard(
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          RSectionTitle('Ubicación del ${merchantNoun(p['category_key']?.toString())}', size: 16),
+          RSectionTitle('Ubicación ${merchantNounOf(p['category_key']?.toString())}', size: 16),
           Text(
               _canEdit
                   ? 'Busca la dirección y elige una sugerencia, o toca el mapa para ajustar el punto. Esta es la ubicación que se usa para distancia, envío y ruta.'
@@ -480,7 +480,7 @@ class _RestaurantProfilePageState extends State<RestaurantProfilePage> {
     final currency = p['currency']?.toString() ?? 'BOB';
     final wide = _wide(context);
     return RPage(maxWidth: 1100, children: [
-      RSectionTitle('Perfil del ${merchantNoun(p['category_key']?.toString())}',
+      RSectionTitle('Perfil ${merchantNounOf(p['category_key']?.toString())}',
           sub: _canEdit
               ? 'Lo que escribas aquí lo ven tus clientes.'
               : 'Solo el dueño o el encargado pueden editar el perfil.',

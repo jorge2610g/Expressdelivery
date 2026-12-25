@@ -25,6 +25,12 @@ void main() {
         'Luis llegó al local');
     expect(courierRequestStatusLabel({..._row('a', 'driver_selected', 'in_progress'), 'driver_name': 'Luis'}),
         'Luis va en camino al cliente');
+    expect(
+        courierRequestStatusLabel({
+          ..._row('a', 'driver_selected', 'in_progress'),
+          'driver_name': 'Cliente Pérez',
+        }, categoryKey: 'companies'),
+        'Cliente Pérez va en camino al destinatario');
     expect(courierRequestStatusLabel(_row('a', 'driver_selected', 'completed')), 'Entregado');
     expect(courierRequestStatusLabel(_row('a', 'cancelled')), 'Cancelada');
     expect(courierRequestStatusLabel(_row('a', 'expired')), 'Sin repartidor');

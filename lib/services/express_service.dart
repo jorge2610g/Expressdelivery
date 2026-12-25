@@ -2517,6 +2517,31 @@ class ExpressService {
     });
   }
 
+  /// Foto de recogida o de entrega de un envío de empresa: bucket privado y su RPC.
+  /// [stage] es `pickup` o `delivery`.
+  Future<void> saveShipmentPhoto(
+      String tripId, String stage, Uint8List bytes) async {
+    final path = '$userId/shipment-proof/'
+        '$tripId-$stage-${DateTime.now().microsecondsSinceEpoch}.jpg';
+    await supabase.storage.from('parcel-evidence').uploadBinary(path, bytes,
+        fileOptions: const FileOptions(upsert: false, contentType: 'image/jpeg'));
+    await supabase.rpc('driver_shipment_photo_v1', params: {
+      'p_trip_id': tripId,
+      'p_stage': stage,
+      'p_path': path,
+    });
+  }
+
+  /// Motivo por el que no se pudo tomar la foto; lo ve la empresa.
+  Future<void> skipShipmentPhoto(
+      String tripId, String stage, String reason) async {
+    await supabase.rpc('driver_shipment_photo_v1', params: {
+      'p_trip_id': tripId,
+      'p_stage': stage,
+      'p_skip_reason': reason,
+    });
+  }
+
   Future<void> startTripWithPin({
     required String tripId,
     required String pin,

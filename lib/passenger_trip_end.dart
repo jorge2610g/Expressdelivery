@@ -61,12 +61,16 @@ class PassengerArrivedPage extends StatefulWidget {
   final Future<void> Function(int score) onRate;
   final Future<void> Function(bool had)? onUmbrella;
 
+  /// Envío: la foto de la entrega (no ocupa espacio si no hay).
+  final Widget? deliveryPhoto;
+
   const PassengerArrivedPage({
     super.key,
     required this.summary,
     required this.askUmbrella,
     required this.onRate,
     this.onUmbrella,
+    this.deliveryPhoto,
   });
 
   @override
@@ -295,6 +299,8 @@ class _PassengerArrivedPageState extends State<PassengerArrivedPage> {
                         ],
                       ),
                     ),
+                    if (s.parcel && widget.deliveryPhoto != null)
+                      widget.deliveryPhoto!,
                     const SizedBox(height: 22),
                     Text(
                       s.parcel

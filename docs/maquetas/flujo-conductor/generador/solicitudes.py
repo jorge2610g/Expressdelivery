@@ -46,7 +46,7 @@ LIST = IF('isList', BT('closeList', 'position:absolute;inset:0;width:100%;border
 
 WAIT = big(WAIT)
 HTML = POP + WAIT + LIST
-STEPS = [('list', '2. Solicitudes activas (solo ofertados)'), ('empty', '2b. No hay solicitudes'), ('offer', '2c. Llega un viaje ofertado'), ('counter', '2d. El conductor pide más'), ('wait', '2e. Esperando al pasajero'), ('fixed', '2f. Llega un viaje a precio fijo'), ('coupon', '2g. Precio fijo con cupón'), ('gratis', '2h. Viaje gratis con cupón'), ('wallet', '2i. Pagado con billetera'), ('sched', '2j. Viaje programado'), ('wet', '2k. Con adicional por lluvia'), ('queued', '2l. Viaje en espera'), ('parcel', '2m. Llega un envío ofertado'), ('parcelfix', '2n. Llega un envío a precio fijo'), ('market', '2o. Llega un pedido de restaurante'), ('super', '2p. Llega un pedido de supermercado')]
+STEPS = [('list', '2. Solicitudes activas (solo ofertados)'), ('empty', '2b. No hay solicitudes'), ('offer', '2c. Llega un viaje ofertado'), ('counter', '2d. El conductor pide más'), ('wait', '2e. Esperando al pasajero'), ('fixed', '2f. Llega un viaje a precio fijo'), ('coupon', '2g. Precio fijo con cupón'), ('gratis', '2h. Viaje gratis con cupón'), ('wallet', '2i. Pagado con billetera'), ('sched', '2j. Viaje programado'), ('wet', '2k. Con adicional por lluvia'), ('queued', '2l. Viaje en espera'), ('parcel', '2m. Llega un envío ofertado'), ('parcelfix', '2n. Llega un envío a precio fijo'), ('market', '2o. Llega un pedido de restaurante'), ('super', '2p. Llega un pedido de supermercado'), ('parcelshop', '2q. Llega un envío de un local')]
 
 JS = r"""
     // ---- Solicitudes ---- metros en el mapa; go: del conductor a la recogida, trip: de A a B
@@ -69,6 +69,7 @@ JS = r"""
       market: { ...F, r: 'd', title: 'Solicitud de restaurante', name: 'La Caleta', ok: false, sub: 'Recoger un pedido', kind: 'Restaurante', fare: 1800, priceL: 'Tarifa del pedido', shop: true } };
     J.super = { ...J.market, r: 'b', title: 'Solicitud de supermercado', name: 'Súper Norte', kind: 'Supermercado', fare: 1600 };
     J.parcelfix = { ...J.parcel, free: false, fixed: true };
+    J.parcelshop = { ...J.parcelfix, name: 'La Caleta', secs: 15, note: ['payments', 'Adelantas $ 9.500 al local al recoger. Al entregar cobras $ 10.700.', 1] };
     J.offer2 = { ...P, r: 'c', name: 'Rosa T.', ok: false, sub: 'Sin calificaciones aún', kind: 'Confort', fare: 3200 };
     J.sched.r = 'd';
     const job = J[st.job], r = job && R[job.r], tot = job ? job.fare + (job.extra || 0) : 0, up = st.bs ? [1, 2, 3] : [250, 500, 750], ask = st.ask == null ? tot : tot + up[st.ask];
@@ -79,7 +80,7 @@ JS = r"""
     const tag = (t, hot) => ({ t, st: 'min-height:26px;padding:1px 11px;border-radius:14px;display:flex;align-items:center;font-size:' + px(12.5) + ';font-weight:800;' + (hot ? 'background:#0B3E91;color:#FFFFFF' : 'background:#E6EEFC;color:#0B3E91') });
     const D = (p) => 'M' + p.map(([x, y]) => (x * .36).toFixed(1) + ' ' + (y * .36).toFixed(1)).join('L'), at = ([x, y]) => 'position:absolute;width:0;height:0;left:' + x * .36 + 'px;top:' + y * .36 + 'px';
     // el servicio aceptado sigue en servicio.py con el mismo pasajero, ruta y precio
-    const enter = (fare) => set({ ...base, bs: st.bs, adi: st.adi, on: true, sv: job.shop ? (job.kind === 'Restaurante' ? 'food' : 'market') : job.drop ? 'parcel' : 'ride', n: 1, jb: st.job, fare, vr: { gratis: 'free', wallet: 'wallet', coupon: 'coupon' }[st.job] || null, toast: job.shop ? null : ['¡Viaje confirmado!', ''] });
+    const enter = (fare) => set({ ...base, bs: st.bs, adi: st.adi, on: true, sv: job.shop ? (job.kind === 'Restaurante' ? 'food' : 'market') : job.drop ? 'parcel' : 'ride', n: 1, jb: st.job, fare, vr: { gratis: 'free', wallet: 'wallet', coupon: 'coupon', parcelshop: 'shop' }[st.job] || null, toast: job.shop ? null : ['¡Viaje confirmado!', ''] });
     Object.assign(v, { letra: '--f:' + f, cardMax: '644px', nameW: st.big ? '120px' : '0', priceBox: st.big ? 'width:100%;display:flex;align-items:baseline;justify-content:space-between' : 'flex:none;display:flex;flex-direction:column;align-items:flex-end;gap:1px', fade: st.more ? '-webkit-mask-image:linear-gradient(#000 82%,transparent);mask-image:linear-gradient(#000 82%,transparent)' : '', w9: '9', w5: '5', w4: '4', wd: '1 8', isJob: !!job && !st.wait, isWait: !!job && st.wait, isList: st.list, onRoute: !!job, dGo: '', dTrip: '', rA: '', rB: '', tA: 'A', tB: 'B', unturn: 'transform:rotate(' + (st.north ? 0 : 8) + 'deg)',
       j: { tags: [], notes: [] }, steps: [], left: slow ? Math.floor(mm / 60) + ':' + String(mm % 60).padStart(2, '0') : open && !st.wait ? 'Abierta' : String(sec), ringTx: 'color:#111827;font-size:' + (st.wait ? 24 : slow ? 15 : open ? 12 : 20) + 'px',
       ring: 'flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;width:' + (st.wait ? 72 : 56) + 'px;height:' + (st.wait ? 72 : 56) + 'px;background:conic-gradient(' + (slow || (open && !st.wait) ? '#0B57D0 100%' : (red ? '#D92D20 ' : '#0B57D0 ') + (sec / full * 100).toFixed(1) + '%') + ',#E5E7EB 0)',

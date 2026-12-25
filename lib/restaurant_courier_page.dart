@@ -151,6 +151,9 @@ class _CourierForm extends StatefulWidget {
 
 class _CourierFormState extends State<_CourierForm> {
   String? get _categoryKey => widget.profile['category_key']?.toString();
+
+  /// Texto fijo con las palabras de este comercio (una empresa manda paquetes).
+  String _w(String text) => courierWording(text, _categoryKey);
   final _customerPhone = TextEditingController();
   final _customerName = TextEditingController();
   final _address = TextEditingController();
@@ -347,37 +350,19 @@ class _CourierFormState extends State<_CourierForm> {
   }
 
   Future<void> _openBigMap() async {
-    final size = MediaQuery.of(context).size;
-    final full = size.width < 700;
-    final res = await showDialog<({LatLng point, String label})>(
-      context: context,
-      builder: (ctx) => Dialog(
-        constraints: const BoxConstraints(),
-        insetPadding: full ? EdgeInsets.zero : const EdgeInsets.all(28),
-        shape: full
-            ? const RoundedRectangleBorder()
-            : RoundedRectangleBorder(borderRadius: BorderRadius.circular(RUi.radius)),
-        clipBehavior: Clip.antiAlias,
-        child: SizedBox(
-          width: full ? size.width : 1000,
-          height: full ? size.height : 700,
-          child: RepaintBoundary(
-            key: const ValueKey('courier_big_map'),
-            child: _BigMapPicker(
-            origin: _origin,
-            country: _country,
-            currency: _currency,
-            initialPoint: _destination,
-            initialLabel: _address.text,
-            initialRoute: _route,
-            initialKm: _km,
-            initialMinutes: _minutes,
-            initialFee: _fee,
-            placeholder: widget.placeholderMap,
-            fetchQuote: _fetchQuote,
-          )),
-        ),
-      ),
+    final res = await showCourierPointPicker(
+      context,
+      origin: _origin,
+      country: _country,
+      currency: _currency,
+      initialPoint: _destination,
+      initialLabel: _address.text,
+      initialRoute: _route,
+      initialKm: _km,
+      initialMinutes: _minutes,
+      initialFee: _fee,
+      placeholder: widget.placeholderMap,
+      fetchQuote: _fetchQuote,
     );
     if (res != null && mounted) {
       await _setDestination(res.point, label: res.label);
@@ -404,14 +389,14 @@ class _CourierFormState extends State<_CourierForm> {
       return;
     }
     if (_serviceType == 'collect' && (_num(_collect) ?? 0) <= 0) {
-      _msg('Escribe el monto del pedido a cobrar.');
+      _msg(_w('Escribe el monto del pedido a cobrar.'));
       return;
     }
     if (_serviceType == 'collect' && _payment == 'cash') {
       final b = courierCollectBreakdown(
           order: _num(_collect) ?? 0, fee: _fee!, paysWith: _num(_changeFor));
       if (!b.enough) {
-        _msg('El cliente debe pagar con al menos ${expressMoney(b.total, _currency)} (pedido + delivery).');
+        _msg(_w('El cliente debe pagar con al menos ${expressMoney(b.total, _currency)} (pedido + delivery).'));
         return;
       }
     }
@@ -637,7 +622,7 @@ class _CourierFormState extends State<_CourierForm> {
               for (final l in notes)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 2),
-                  child: Text(l,
+                  child: Text(_w(l),
                       style: const TextStyle(fontSize: 13, color: ExpressColors.textSoft)),
                 ),
             ]),
@@ -716,21 +701,21 @@ class _CourierFormState extends State<_CourierForm> {
             _mapBox(230),
           ],
         ]),
-        _step(2, 'Datos del cliente', [
+        _step(2, _w('Datos del cliente'), [
           LayoutBuilder(builder: (context, c) {
             final phone = TextField(
               controller: _customerPhone,
               keyboardType: TextInputType.phone,
-              decoration: const InputDecoration(
-                  labelText: 'Teléfono del cliente',
-                  prefixIcon: Icon(Icons.phone_outlined, size: 20)),
+              decoration: InputDecoration(
+                  labelText: _w('Teléfono del cliente'),
+                  prefixIcon: const Icon(Icons.phone_outlined, size: 20)),
             );
             final name = TextField(
               controller: _customerName,
               textCapitalization: TextCapitalization.words,
-              decoration: const InputDecoration(
-                  labelText: 'Nombre del cliente *',
-                  prefixIcon: Icon(Icons.person_outline, size: 20)),
+              decoration: InputDecoration(
+                  labelText: _w('Nombre del cliente *'),
+                  prefixIcon: const Icon(Icons.person_outline, size: 20)),
             );
             if (c.maxWidth < 460) {
               return Column(children: [name, const SizedBox(height: 12), phone]);
@@ -742,12 +727,12 @@ class _CourierFormState extends State<_CourierForm> {
             ]);
           }),
         ]),
-        _step(3, '¿El repartidor cobra al cliente?', [
+        _step(3, _w('¿El repartidor cobra al cliente?'), [
           LayoutBuilder(builder: (context, c) {
             final yes = _Choice(
               icon: Icons.payments_outlined,
               title: 'Sí, entregar y cobrar',
-              sub: 'Cobra pedido + delivery',
+              sub: _w('Cobra pedido + delivery'),
               selected: _serviceType == 'collect',
               onTap: () => setState(() => _serviceType = 'collect'),
             );
@@ -769,9 +754,9 @@ class _CourierFormState extends State<_CourierForm> {
           }),
           const SizedBox(height: 12),
           Text(
-              _serviceType == 'collect'
+              _w(_serviceType == 'collect'
                   ? 'Pedido contra entrega: escribe el monto del pedido. El repartidor cobra al cliente el pedido más el delivery, te paga el pedido al retirar y se queda con el delivery.'
-                  : 'El cliente ya pagó al local. Tú le pagas el delivery al repartidor cuando retire el pedido; no se cobra nada al cliente.',
+                  : 'El cliente ya pagó al local. Tú le pagas el delivery al repartidor cuando retire el pedido; no se cobra nada al cliente.'),
               style: const TextStyle(color: ExpressColors.textMuted)),
           if (_serviceType == 'collect') ...[
             const SizedBox(height: 14),
@@ -780,7 +765,7 @@ class _CourierFormState extends State<_CourierForm> {
               keyboardType: TextInputType.number,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
-                  labelText: 'Monto del pedido a cobrar ($_currency) *',
+                  labelText: _w('Monto del pedido a cobrar ($_currency) *'),
                   helperText: 'No incluyas el delivery: se suma solo.'),
             ),
             const SizedBox(height: 12),
@@ -801,11 +786,11 @@ class _CourierFormState extends State<_CourierForm> {
                 keyboardType: TextInputType.number,
                 onChanged: (_) => setState(() {}),
                 decoration: InputDecoration(
-                    labelText: 'Con cuánto paga el cliente ($_currency, opcional)',
+                    labelText: _w('Con cuánto paga el cliente ($_currency, opcional)'),
                     // Menos relleno: la etiqueta entra entera en el teléfono.
                     contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
                     helperText:
-                        'Debe cubrir pedido + delivery. Para que el repartidor lleve el vuelto.'),
+                        _w('Debe cubrir pedido + delivery. Para que el repartidor lleve el vuelto.')),
               ),
             ],
           ],
@@ -822,7 +807,7 @@ class _CourierFormState extends State<_CourierForm> {
             controller: _senderPhone,
             keyboardType: TextInputType.phone,
             decoration: InputDecoration(
-                labelText: 'Teléfono del ${merchantNoun(_categoryKey)} *',
+                labelText: 'Teléfono ${merchantNounOf(_categoryKey)} *',
                 prefixIcon: const Icon(Icons.storefront_outlined, size: 20),
                 helperText: 'El repartidor lo usa para contactarte.'),
           ),
@@ -831,9 +816,11 @@ class _CourierFormState extends State<_CourierForm> {
             controller: _notes,
             maxLines: 3,
             maxLength: 400,
-            decoration: const InputDecoration(
+            decoration: InputDecoration(
                 labelText: 'Nota para el repartidor (opcional)',
-                hintText: 'Referencias, piso, color del portón, mesa…'),
+                hintText: isCompanyCategory(_categoryKey)
+                    ? 'Referencias, piso, color del portón…'
+                    : 'Referencias, piso, color del portón, mesa…'),
           ),
         ]),
       ]);
@@ -844,8 +831,9 @@ class _CourierFormState extends State<_CourierForm> {
       final wide = c.maxWidth >= 900;
       return RPage(maxWidth: 1180, children: [
         RSectionTitle('Solicitar repartidor',
-            sub:
-                'Para pedidos de clientes que te escriben o llaman. Express conecta a tu ${merchantNoun(_categoryKey)} con un repartidor; el pago se hace entre ustedes.'),
+            sub: isCompanyCategory(_categoryKey)
+                ? 'Para llevar un paquete a un destinatario. Express conecta a tu empresa con un repartidor; el pago se hace entre ustedes.'
+                : 'Para pedidos de clientes que te escriben o llaman. Express conecta a tu ${merchantNoun(_categoryKey)} con un repartidor; el pago se hace entre ustedes.'),
         if (wide)
           Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Expanded(child: _formSteps(withMap: true)),
@@ -859,6 +847,59 @@ class _CourierFormState extends State<_CourierForm> {
       ]);
     });
   }
+}
+
+/// Mapa grande «Elige el punto de entrega» (también lo usa «Nuevo envío»).
+/// Devuelve el punto y su dirección al aceptar.
+Future<({LatLng point, String label})?> showCourierPointPicker(
+  BuildContext context, {
+  required LatLng origin,
+  required String country,
+  required String currency,
+  LatLng? initialPoint,
+  String initialLabel = '',
+  List<LatLng> initialRoute = const [],
+  double? initialKm,
+  double? initialMinutes,
+  double? initialFee,
+  bool placeholder = false,
+  required Future<({List<LatLng> route, double? km, double? minutes, double? fee, String? error})>
+          Function(LatLng point, {void Function(List<LatLng>)? onRoute})
+      fetchQuote,
+}) {
+  final size = MediaQuery.of(context).size;
+  final full = size.width < 700;
+  return showDialog<({LatLng point, String label})>(
+    context: context,
+    builder: (ctx) => Dialog(
+      constraints: const BoxConstraints(),
+      insetPadding: full ? EdgeInsets.zero : const EdgeInsets.all(28),
+      shape: full
+          ? const RoundedRectangleBorder()
+          : RoundedRectangleBorder(borderRadius: BorderRadius.circular(RUi.radius)),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        width: full ? size.width : 1000,
+        height: full ? size.height : 700,
+        child: RepaintBoundary(
+          key: const ValueKey('courier_big_map'),
+          child: _BigMapPicker(
+            origin: origin,
+            country: country,
+            currency: currency,
+            initialPoint: initialPoint,
+            initialLabel: initialLabel,
+            initialRoute: initialRoute,
+            initialKm: initialKm,
+            initialMinutes: initialMinutes,
+            initialFee: initialFee,
+            placeholder: placeholder,
+            fetchQuote: fetchQuote,
+          ),
+        ),
+      ),
+    ),
+  );
 }
 
 typedef _QuoteFetcher = Future<({List<LatLng> route, double? km, double? minutes, double? fee, String? error})>
@@ -1246,7 +1287,7 @@ class _Choice extends StatelessWidget {
 }
 
 /// Texto del estado de una solicitud de repartidor, tal como lo ve el restaurante.
-String courierRequestStatusLabel(Map<String, dynamic> r) {
+String courierRequestStatusLabel(Map<String, dynamic> r, {String? categoryKey}) {
   final status = r['status']?.toString() ?? '';
   final trip = r['trip_status']?.toString();
   final driver = r['driver_name']?.toString();
@@ -1254,7 +1295,7 @@ String courierRequestStatusLabel(Map<String, dynamic> r) {
   if (trip == 'completed') return 'Entregado';
   if (trip == 'cancelled' || (trip == null && status == 'cancelled')) return 'Cancelada';
   if (trip == null && status == 'expired') return 'Sin repartidor';
-  if (trip == 'in_progress') return '$who va en camino al cliente';
+  if (trip == 'in_progress') return '$who ${courierWording('va en camino al cliente', categoryKey)}';
   if (trip == 'driver_waiting') return '$who llegó al local';
   if (trip != null) return '$who va hacia el local';
   if (status == 'searching' || status == 'offers_received') return 'Buscando repartidor…';
@@ -1312,20 +1353,24 @@ CourierRequestFilter courierRequestBucket(Map<String, dynamic> r) {
 /// «Mis solicitudes»: historial de repartidores pedidos, con filtros por estado.
 class RestaurantCourierRequestsPage extends StatelessWidget {
   const RestaurantCourierRequestsPage(
-      {super.key, required this.merchantId, this.debugRows});
+      {super.key, required this.merchantId, this.categoryKey, this.debugRows});
   final String merchantId;
+  final String? categoryKey;
 
   /// Solo para pruebas: filas fijas, sin llamadas al servidor.
   final List<Map<String, dynamic>>? debugRows;
 
   @override
   Widget build(BuildContext context) =>
-      _CourierRequests(merchantId: merchantId, debugRows: debugRows);
+      _CourierRequests(
+          merchantId: merchantId, categoryKey: categoryKey, debugRows: debugRows);
 }
 
 class _CourierRequests extends StatefulWidget {
-  const _CourierRequests({required this.merchantId, this.debugRows});
+  const _CourierRequests(
+      {required this.merchantId, this.categoryKey, this.debugRows});
   final String merchantId;
+  final String? categoryKey;
 
   /// Solo para pruebas: filas fijas, sin llamadas al servidor.
   final List<Map<String, dynamic>>? debugRows;
@@ -1377,7 +1422,10 @@ class _CourierRequestsState extends State<_CourierRequests> {
     }
   }
 
-  String _label(Map<String, dynamic> r) => courierRequestStatusLabel(r);
+  String _w(String text) => courierWording(text, widget.categoryKey);
+
+  String _label(Map<String, dynamic> r) =>
+      courierRequestStatusLabel(r, categoryKey: widget.categoryKey);
 
   Color _color(Map<String, dynamic> r) {
     final label = _label(r);
@@ -1401,7 +1449,8 @@ class _CourierRequestsState extends State<_CourierRequests> {
       setState(() => _sharing = false);
       await showDialog<void>(
           context: context,
-          builder: (_) => CourierShareDialog(row: r, token: token));
+          builder: (_) => CourierShareDialog(
+              row: r, token: token, categoryKey: widget.categoryKey));
     } catch (e) {
       if (!mounted) return;
       setState(() => _sharing = false);
@@ -1415,7 +1464,7 @@ class _CourierRequestsState extends State<_CourierRequests> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Cancelar solicitud'),
-        content: const Text('Se dejará de buscar un repartidor para este pedido.'),
+        content: Text(_w('Se dejará de buscar un repartidor para este pedido.')),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -1498,7 +1547,9 @@ class _CourierRequestsState extends State<_CourierRequests> {
   }
 
   void _showDetails(Map<String, dynamic> r) => showDialog<void>(
-      context: context, builder: (_) => CourierDetailsDialog(row: r));
+      context: context,
+      builder: (_) =>
+          CourierDetailsDialog(row: r, categoryKey: widget.categoryKey));
 
   Widget _card(Map<String, dynamic> r) {
     final color = _color(r);
@@ -1542,7 +1593,7 @@ class _CourierRequestsState extends State<_CourierRequests> {
                   _Pill(
                       collects
                           ? 'Entregar y cobrar ${expressMoney(total, r['currency'])}'
-                          : 'Solo entregar · sin cobro al cliente',
+                          : _w('Solo entregar · sin cobro al cliente'),
                       color: collects ? RUi.amber : null,
                       icon: collects ? Icons.payments_outlined : Icons.check_circle_outline),
                   _Pill('Delivery ${expressMoney(r['delivery_fee'], r['currency'])}',
@@ -1550,7 +1601,10 @@ class _CourierRequestsState extends State<_CourierRequests> {
                 ]),
                 if (courierTrackStep(r) != null) ...[
                   const SizedBox(height: 14),
-                  _TrackBar(step: courierTrackStep(r)!, who: courierDriverName(r)),
+                  _TrackBar(
+                      step: courierTrackStep(r)!,
+                      who: courierDriverName(r),
+                      categoryKey: widget.categoryKey),
                   if (courierTrackStep(r)! < 3) ...[
                     const SizedBox(height: 10),
                     SizedBox(
@@ -1781,18 +1835,19 @@ String courierDriverName(Map<String, dynamic> r) {
 
 /// Frase del aviso bajo la barra de seguimiento.
 @visibleForTesting
-String courierTrackMessage(int step, String who) => switch (step) {
+String courierTrackMessage(int step, String who, {String? categoryKey}) => switch (step) {
       0 => '$who va hacia el local',
       1 => '$who ya llegó al local',
       2 => '$who ya está en camino',
-      _ => '$who ya entregó el pedido',
+      _ => '$who ${courierWording('ya entregó el pedido', categoryKey)}',
     };
 
 /// Barra de seguimiento del repartidor: cuatro pasos; el actual parpadea.
 class _TrackBar extends StatefulWidget {
-  const _TrackBar({required this.step, required this.who});
+  const _TrackBar({required this.step, required this.who, this.categoryKey});
   final int step;
   final String who;
+  final String? categoryKey;
 
   @override
   State<_TrackBar> createState() => _TrackBarState();
@@ -1852,7 +1907,9 @@ class _TrackBarState extends State<_TrackBar> with SingleTickerProviderStateMixi
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
             color: ExpressColors.raised, borderRadius: BorderRadius.circular(12)),
-        child: Text(courierTrackMessage(widget.step, widget.who),
+        child: Text(
+            courierTrackMessage(widget.step, widget.who,
+                categoryKey: widget.categoryKey),
             style: const TextStyle(fontWeight: FontWeight.w700)),
       ),
     ]);
@@ -1892,11 +1949,12 @@ class _TrackBarState extends State<_TrackBar> with SingleTickerProviderStateMixi
 /// Mensaje que recibe el cliente. El primer enlace es el del seguimiento: es el que
 /// WhatsApp muestra con vista previa.
 @visibleForTesting
-String courierShareText(Map<String, dynamic> r, String token) {
+String courierShareText(Map<String, dynamic> r, String token, {String? categoryKey}) {
   final name = r['customer_name']?.toString().trim() ?? '';
   final url = Uri.https('expressviajes.online', '/', {'trip_share': token});
-  return '${name.isEmpty ? 'Hola' : 'Hola, $name'}. Sigue tu pedido en vivo: $url\n\n'
-      'Tu pedido, más rápido en Express. Descarga la app: $expressPlayStoreUrl';
+  final item = courierWording('pedido', categoryKey);
+  return '${name.isEmpty ? 'Hola' : 'Hola, $name'}. Sigue tu $item en vivo: $url\n\n'
+      'Tu $item, más rápido en Express. Descarga la app: $expressPlayStoreUrl';
 }
 
 const expressPlayStoreUrl =
@@ -1904,7 +1962,6 @@ const expressPlayStoreUrl =
 
 /// Dirección de WhatsApp con el mensaje escrito. Si el teléfono trae el código del país
 /// abre el chat del cliente; si no, WhatsApp deja elegir el contacto.
-@visibleForTesting
 Uri courierShareWhatsApp(Map<String, dynamic> r, String text) {
   final phone = r['customer_phone']?.toString().trim() ?? '';
   final digits = phone.startsWith('+') ? phone.replaceAll(RegExp(r'\D'), '') : '';
@@ -1912,21 +1969,24 @@ Uri courierShareWhatsApp(Map<String, dynamic> r, String text) {
 }
 
 class CourierShareDialog extends StatelessWidget {
-  const CourierShareDialog({super.key, required this.row, required this.token});
+  const CourierShareDialog(
+      {super.key, required this.row, required this.token, this.categoryKey});
   final Map<String, dynamic> row;
   final String token;
+  final String? categoryKey;
 
   Future<void> _copy(BuildContext context, String text) async {
     final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
     await Clipboard.setData(ClipboardData(text: text));
     messenger.showSnackBar(
-        const SnackBar(content: Text('Mensaje copiado. Pégalo en el chat del cliente.')));
+        SnackBar(content: Text(courierWording(
+            'Mensaje copiado. Pégalo en el chat del cliente.', categoryKey))));
   }
 
   @override
   Widget build(BuildContext context) {
-    final text = courierShareText(row, token);
+    final text = courierShareText(row, token, categoryKey: categoryKey);
     return AlertDialog(
       title: const Text('Compartir seguimiento'),
       content: SizedBox(
@@ -1936,10 +1996,12 @@ class CourierShareDialog extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                  'Tu cliente verá en el mapa cuándo el repartidor llega al local y cuándo '
-                  'le entrega el pedido. El enlace dura 12 horas y no muestra teléfonos ni montos.',
-                  style: TextStyle(color: ExpressColors.textSoft)),
+              Text(
+                  courierWording(
+                      'Tu cliente verá en el mapa cuándo el repartidor llega al local y cuándo '
+                      'le entrega el pedido. El enlace dura 12 horas y no muestra teléfonos ni montos.',
+                      categoryKey),
+                  style: const TextStyle(color: ExpressColors.textSoft)),
               const SizedBox(height: 12),
               Container(
                 padding: const EdgeInsets.all(12),
@@ -1988,8 +2050,9 @@ class CourierShareDialog extends StatelessWidget {
 
 /// Pop-up con los detalles de un pedido ya entregado.
 class CourierDetailsDialog extends StatelessWidget {
-  const CourierDetailsDialog({super.key, required this.row});
+  const CourierDetailsDialog({super.key, required this.row, this.categoryKey});
   final Map<String, dynamic> row;
+  final String? categoryKey;
 
   @override
   Widget build(BuildContext context) {
@@ -2003,13 +2066,14 @@ class CourierDetailsDialog extends StatelessWidget {
           child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
             SizedBox(
                 width: 130,
-                child: Text(k, style: const TextStyle(color: ExpressColors.textMuted))),
+                child: Text(courierWording(k, categoryKey),
+                    style: const TextStyle(color: ExpressColors.textMuted))),
             const SizedBox(width: 12),
             Expanded(child: Text(v, style: const TextStyle(fontWeight: FontWeight.w800))),
           ]),
         );
     return AlertDialog(
-      title: const Text('Detalles del pedido'),
+      title: Text(courierWording('Detalles del pedido', categoryKey)),
       content: SingleChildScrollView(
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           line('Cliente', r['customer_name']?.toString() ?? ''),
