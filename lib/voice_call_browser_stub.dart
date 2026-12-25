@@ -17,6 +17,21 @@ Future<bool> sendExpressBrowserVoice({
 
 void releaseExpressBrowserVoice() {}
 
+Future<bool> initializeExpressStreamVoice({
+  required String apiKey,
+  required String token,
+  required String userID,
+  required String userName,
+}) async => false;
+
+Future<bool> startExpressStreamVoice({
+  required String callType,
+  required String callID,
+  required String peerUserName,
+}) async => false;
+
+void releaseExpressStreamVoice() {}
+
 void setExpressBrowserVoiceEventHandler(
     void Function(String event, String detail, String callID)? handler) {}
 

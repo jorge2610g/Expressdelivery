@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1192) **Llamadas con Stream en la web (solo con `stream_calls_enabled`: Prueba encendido, Producción apagado).** Misma pantalla de llamada; sin claves en el servidor, con el interruptor apagado o en Android sigue ZEGO. Migración `20261229080000_llamadas_stream` aplicada. Timbre, contestar, rechazar, cancelar y colgar comprobados contra Stream entre dos navegadores automáticos; el audio falta comprobarlo en teléfonos.
 - (PR #909) **Reserva de viajes solo por el servidor, código de WhatsApp y registro de conductor.** Un pasajero ya no puede asignarse un conductor reservado (migración `20261212060000`, aplicada el 2026-12-25). Escribir el código de WhatsApp ya no da error y el registro de conductor no falla al aparecer pasos nuevos. En Android, con el próximo APK.
 - (PR #1190) **Estado actual al día.** Express Admin 1.1.8 (56), generado y publicado en la web del panel. Solo documentación.
 - (PR #1189) **Estado actual al día.** La 211 ya está en Prueba interna y Express Restaurante 2.0.6, generado. Solo documentación.

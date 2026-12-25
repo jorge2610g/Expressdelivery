@@ -121,6 +121,9 @@
   let cancelOutgoing = null;
   let cancelRequested = false;
   const peerConnections = [];
+  // Otro proveedor (Stream) que usa esta misma pantalla. Mientras está puesto,
+  // los toques van a él y no al kit de ZEGO.
+  let callEngine = null;
 
   function usableName(value) {
     const text = String(value == null ? '' : value).trim();
@@ -441,7 +444,8 @@
       const ended = await window.expressWebVoiceCallEnded(id);
       if (ended === true && endPollTimer !== null && lastCallID === id) {
         stopEndPoll();
-        endCall(true);
+        if (callEngine) callEngine.hangup(true);
+        else endCall(true);
       }
     } catch (_) {
     } finally {
@@ -533,6 +537,10 @@
       el = el.parentNode;
     }
     const act = el && el.getAttribute ? el.getAttribute('data-act') : '';
+    if (callEngine) {
+      onEngineAct(callEngine, act);
+      return;
+    }
     if (act === 'accept') {
       if (clickKitButton(['accept', 'aceptar'])) {
         emitCallEvent('accepted');
@@ -558,6 +566,26 @@
       const next = !speakerOn;
       applySpeaker(next).then((ok) => {
         if (ok) speakerOn = next;
+        paintCallScreen();
+      });
+    }
+  }
+
+  function onEngineAct(engine, act) {
+    if (act === 'accept' || act === 'decline' || act === 'cancel' ||
+        act === 'hangup') {
+      engine[act]();
+    } else if (act === 'mute' || act === 'speaker') {
+      const next = act === 'mute' ? !micMuted : !speakerOn;
+      Promise.resolve(engine[act](next)).then((ok) => {
+        if (callEngine !== engine) return;
+        if (act === 'speaker') {
+          if (ok) speakerOn = next;
+        } else if (ok) {
+          micMuted = next; micNote = '';
+        } else {
+          micNote = 'No se pudo cambiar el micrófono';
+        }
         paintCallScreen();
       });
     }
@@ -1037,6 +1065,47 @@
     hideRingBanner();
     throw new Error('voice_zim_not_connected');
   }
+
+  // La parte visible (pantalla, timbre, reloj y eventos) para otro proveedor.
+  let noticeTimer = null;
+  window.expressCallUi = {
+    registerEngine(engine) { callEngine = engine || null; },
+    open(phase, name, callID) {
+      if (noticeTimer !== null) { clearTimeout(noticeTimer); noticeTimer = null; }
+      hideRingBanner();
+      removePhoneView();
+      peerName = usableName(name) || GENERIC_PEER;
+      activeCallID = String(callID || '');
+      lastCallID = activeCallID;
+      return showCallScreen(phase);
+    },
+    phase(phase) { return showCallScreen(phase); },
+    setName(name) {
+      const clean = usableName(name);
+      if (!clean || peerName !== GENERIC_PEER) return;
+      peerName = clean;
+      if (callScreen) paintCallScreen();
+    },
+    // Audio en marcha: arranca el reloj una sola vez.
+    connected() {
+      if (!phoneView) displayPhoneView();
+      updatePhoneStatus(true);
+    },
+    reconnecting(on) { setReconnecting(!!on); },
+    hide() {
+      lastCallID = '';
+      removePhoneView();
+      hideRingBanner();
+    },
+    emit: emitCallEvent,
+    applySpeaker,
+    notice(text) {
+      showRingBanner(text);
+      if (typeof setTimeout === 'function') {
+        noticeTimer = setTimeout(hideRingBanner, 6000);
+      }
+    },
+  };
 
   window.expressWebVoiceInit = initialize;
   window.expressWebVoiceSend = send;

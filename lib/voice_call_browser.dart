@@ -14,6 +14,17 @@ external JSPromise<JSBoolean> _sendVoice(JSString callID,
 @JS('expressWebVoiceRelease')
 external JSBoolean _releaseVoice();
 
+@JS('expressStreamVoiceInit')
+external JSPromise<JSBoolean> _initializeStream(
+    JSString apiKey, JSString token, JSString userID, JSString userName);
+
+@JS('expressStreamVoiceStart')
+external JSPromise<JSBoolean> _startStream(
+    JSString callType, JSString callID, JSString peerUserName);
+
+@JS('expressStreamVoiceRelease')
+external JSBoolean _releaseStream();
+
 /// The JavaScript Web Call Kit uses the same signed server Token04
 /// and 32-character identity as the native Flutter SDK.
 Future<bool> initializeExpressBrowserVoice({
@@ -44,6 +55,36 @@ Future<bool> sendExpressBrowserVoice({
 
 void releaseExpressBrowserVoice() => _releaseVoice();
 
+/// Stream (getstream.io): solo cuando el servidor responde provider 'stream'.
+/// Usa la misma pantalla y los mismos eventos que ZEGO.
+Future<bool> initializeExpressStreamVoice({
+  required String apiKey,
+  required String token,
+  required String userID,
+  required String userName,
+}) async {
+  await _ensureScript('expressCallUi', 'express_voice_call.js');
+  await _ensureScript('expressStreamVoiceInit', 'express_stream_call.js');
+  final value = await _initializeStream(
+      apiKey.toJS, token.toJS, userID.toJS, userName.toJS).toDart;
+  return value.toDart;
+}
+
+/// El servidor ya creó la llamada y la hizo sonar: aquí se entra a ella.
+Future<bool> startExpressStreamVoice({
+  required String callType,
+  required String callID,
+  required String peerUserName,
+}) async {
+  final value = await _startStream(
+      callType.toJS, callID.toJS, peerUserName.toJS).toDart;
+  return value.toDart;
+}
+
+void releaseExpressStreamVoice() {
+  if (globalContext.has('expressStreamVoiceRelease')) _releaseStream();
+}
+
 /// Receives call events (accepted, declined, missed, cancelled, ended,
 /// network) from the browser call script.
 void setExpressBrowserVoiceEventHandler(
@@ -59,11 +100,13 @@ external JSObject get _document;
 
 /// A stale cached page can lack express_voice_call.js. When the bridge is
 /// missing, load a cache-busted copy before calling it.
-Future<void> _ensureVoiceScript() async {
-  if (globalContext.has('expressWebVoiceInit')) return;
+Future<void> _ensureVoiceScript() =>
+    _ensureScript('expressWebVoiceInit', 'express_voice_call.js');
+
+Future<void> _ensureScript(String bridge, String file) async {
+  if (globalContext.has(bridge)) return;
   final script = _document.callMethod<JSObject>('createElement'.toJS, 'script'.toJS);
-  script['src'] =
-      'express_voice_call.js?v=${DateTime.now().millisecondsSinceEpoch}'.toJS;
+  script['src'] = '$file?v=${DateTime.now().millisecondsSinceEpoch}'.toJS;
   final done = Completer<void>();
   script['onload'] = (() { if (!done.isCompleted) done.complete(); }).toJS;
   script['onerror'] = (() { if (!done.isCompleted) done.complete(); }).toJS;
