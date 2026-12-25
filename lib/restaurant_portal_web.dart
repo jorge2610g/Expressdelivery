@@ -7,6 +7,7 @@ import 'core/runtime_channel.dart';
 import 'core/runtime_access.dart';
 import 'design/express_tokens.dart';
 import 'push_notifications.dart';
+import 'restaurant_account_links.dart';
 import 'restaurant_login_intent.dart';
 import 'restaurant_portal_storage.dart';
 import 'restaurant_web_tools.dart';
@@ -372,6 +373,8 @@ class _RestaurantLoginState extends State<RestaurantPortalLogin> {
                       padding: const EdgeInsets.all(7),
                       child: Text(feedback!, textAlign: TextAlign.center),
                     ),
+                  const SizedBox(height: 10),
+                  const MerchantAccountLinks(),
                 ],
               ),
             ),

@@ -8,7 +8,7 @@ Todo el panel de comercios tal como está en el código al 24 de diciembre de 20
 
 - Abrir `proyecto/index.html` en un navegador. No necesita internet ni lienzo de diseño.
 - Arriba: **Web / Teléfono / Las dos**, «Simular pedido nuevo» y «Simular el otro lado» (hace lo que harían el cliente o el repartidor en el pedido abierto).
-- Al costado: las 122 pantallas y ventanas con su código (A1, C4, E5…). Se puede entrar directo con `index.html#c4`.
+- Al costado: las 123 pantallas y ventanas con su código (A1, C4, E5…). Se puede entrar directo con `index.html#c4`.
 - Abajo del índice, **Casos**: vacía, cargando, con error; solo menú, solo repartidor o ambos; dueño o personal; restaurante o supermercado; Pagos, Mercado Pago y efectivo encendidos o no; mapa en vivo del repartidor encendido o apagado; varios locales.
 - `capturas/`: una imagen por código, con las dos vistas.
 
@@ -52,6 +52,7 @@ Todo el panel de comercios tal como está en el código al 24 de diciembre de 20
 
 ## Cambios de diseño ya pasados al código
 
+- **A1, A7 y B3 · política de privacidad y «Eliminar mi cuenta»** (pedido del propietario, 25 de diciembre): están en el ingreso y al pie del menú lateral. A7 explica qué se elimina y abre la página donde se pide; en la app no se borra nada. Faltan rehacer las capturas de A1 y B3 y sacar la de A7.
 - **B1 · accesos rápidos arriba, en Web y Teléfono** (pedido del propietario, 23 de diciembre): los cinco accesos pasan de tarjetas al final de la página a una fila de iconos con su nombre debajo, justo bajo el saludo. Llevan a lo mismo y respetan qué secciones tiene el local. En Web la fila va dentro de una tarjeta blanca.
 
 - **F5b · Transferencia sin cuenta bancaria** (pedido del propietario, 25 de diciembre): si el local no tiene una cuenta activa, el cliente no ve «Transferencia» (solo Producción y fuera de Bolivia) y «Pagos» avisa bajo «Transferencia bancaria». El aviso de «ningún método disponible» también cuenta Mercado Pago.
