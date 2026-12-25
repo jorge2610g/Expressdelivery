@@ -14,6 +14,7 @@ import 'marketplace_merchant_page.dart';
 import 'marketplace_merchant_settlements.dart';
 import 'merchant_noun.dart';
 import 'money_format.dart';
+import 'restaurant_account_links.dart';
 import 'restaurant_alarm_player.dart';
 import 'restaurant_courier_page.dart';
 import 'restaurant_courier_profile.dart';
@@ -1430,6 +1431,10 @@ class _RestaurantPortalShellState extends State<_PortalShellBody> {
             child: Column(children: [
               _sideAction(Icons.key_rounded, 'Cambiar contraseña', _navyMuted,
                   () => showMerchantPasswordDialog(context)),
+              _sideAction(Icons.info_outline, 'Política de privacidad', _navyMuted,
+                  () => openMerchantAccountPage(context, kMerchantPrivacyUrl)),
+              _sideAction(Icons.delete_outline_rounded, 'Eliminar mi cuenta', _navyMuted,
+                  () => showMerchantDeleteAccountDialog(context)),
               _sideAction(Icons.logout_rounded, 'Cerrar sesión', const Color(0xFFFCA5A5), _shell.onLogout),
             ]),
           ),
