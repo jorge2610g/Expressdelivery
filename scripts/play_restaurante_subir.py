@@ -71,8 +71,10 @@ def main() -> None:
         if not pedido["publicar"]:
             print("Solo comprobación: no se sube nada.")
             return
-        if pedido["codigo"] <= max(usados, default=0):
-            raise ValueError("Ese número de versión ya se usó.")
+        # Google guarda paquetes de la app anterior (2024) con números mucho más altos: solo cuenta la pista.
+        actuales = {int(c) for r in pista.get("releases", []) for c in r.get("versionCodes", [])}
+        if pedido["codigo"] in usados or pedido["codigo"] <= max(actuales, default=0):
+            raise ValueError("Ese número de versión ya se usó o es menor que el de la prueba interna.")
         with aab.open("rb") as datos:
             subido = request_json(google, "POST", f"{SUBIDA}/edits/{edicion.rsplit('/', 1)[1]}/bundles?uploadType=media",
                                   headers={"Content-Type": "application/octet-stream"}, data=datos)
