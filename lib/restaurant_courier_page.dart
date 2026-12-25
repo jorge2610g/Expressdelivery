@@ -2176,7 +2176,6 @@ class _DeliveryProofState extends State<DeliveryProof> {
 }
 
 /// Fecha y hora en la zona del dispositivo (no en UTC), como «2026-12-17 01:28».
-@visibleForTesting
 String courierLocalTime(Object? iso, {bool utcOut = false}) {
   final d = DateTime.tryParse('${iso ?? ''}');
   if (d == null) return '';
