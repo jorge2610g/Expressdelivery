@@ -1,5 +1,7 @@
 import {createClient} from 'npm:@supabase/supabase-js@2.95.0';
 
+import {sendCallPush} from './call_push.ts';
+
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers':
@@ -21,7 +23,7 @@ const tokenTtlSeconds = 6 * 60 * 60;
 const callInviteTimeoutSeconds = 30;
 const maxCallSeconds = 5 * 60;
 
-// Stream (getstream.io Video): solo web y solo con el interruptor stream_calls_enabled.
+// Stream (getstream.io Video): web y Android, solo con el interruptor stream_calls_enabled.
 const streamApiBase = 'https://video.stream-io-api.com/api/v2';
 const streamTimeoutMs = 8000;
 // Quien recibe debe haberse conectado a Stream hace poco para que le suene.
@@ -266,7 +268,7 @@ async function resolveUseStream(
 ) {
   try {
     if (!Array.isArray(body?.supports) || !body.supports.includes('stream')) return false;
-    if (body?.platform !== 'web' || !streamConfigured()) return false;
+    if (!['web', 'android'].includes(body?.platform) || !streamConfigured()) return false;
     const {data, error} = await admin.rpc('feature_switch_enabled_v1', {
       p_key: 'stream_calls_enabled',
       p_user: userId,
@@ -288,7 +290,7 @@ async function noteVoiceSession(
   try {
     const row = {
       provider,
-      platform: platform === 'web' ? 'web' : null,
+      platform: platform === 'web' || platform === 'android' ? platform : null,
       last_seen_at: new Date().toISOString(),
     };
     const {error} = provider === 'stream'
@@ -298,6 +300,18 @@ async function noteVoiceSession(
   } catch (_) {
     console.warn('voice_call_sessions no disponible');
   }
+}
+
+// El aviso nunca retrasa la respuesta ni rompe la llamada.
+function pushCall(
+  admin: ReturnType<typeof adminClient>,
+  userId: string,
+  channel: string,
+  data: Record<string, string>,
+) {
+  const task = sendCallPush(admin, userId, channel, data)
+    .catch(() => console.warn('call push no disponible'));
+  (globalThis as any).EdgeRuntime?.waitUntil(task);
 }
 
 async function userSummary(
@@ -728,6 +742,13 @@ Deno.serve(async (req: Request) => {
           (e as any).code = 'stream_unavailable';
           throw e;
         }
+        // Con la app en segundo plano o cerrada, el timbre lo pone este aviso.
+        pushCall(admin, peerId, channel, {
+          type: 'incoming_call',
+          call_id: zCallId,
+          caller_name: callerLabel,
+          expires_at_millis: String(Date.now() + callInviteTimeoutSeconds * 1000),
+        });
         return json({
           ok: true,
           provider: 'stream',
@@ -857,6 +878,22 @@ Deno.serve(async (req: Request) => {
         .update(update)
         .eq('id', callLogId);
       if (updateError) throw updateError;
+      if (row.provider === 'stream' && !row.answered_at) {
+        // Rechazada (quizá desde el aviso, sin Stream abierto): quien llama
+        // deja de esperar.
+        if (event === 'declined') {
+          try {
+            await streamPost(`/video/call/default/${row.call_id}/mark_ended`, {});
+          } catch (_) {
+            console.warn('stream mark_ended no disponible');
+          }
+        }
+        // Contestada o cerrada: se quita el aviso en quien recibe.
+        pushCall(admin, row.callee_id, row.channel, {
+          type: 'call_ended',
+          call_id: row.call_id,
+        });
+      }
       return json({ok: true});
     }
 

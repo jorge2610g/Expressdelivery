@@ -50,6 +50,11 @@ class ExpressMessagingService : FirebaseMessagingService() {
          */
         fun handleOffer(context: Context, data: Map<String, String>) {
             val eventType = data["type"]
+            // Llamada entrante de Stream (y su retiro).
+            if (eventType == "incoming_call" || eventType == "call_ended") {
+                CallNotifier.handle(context, data)
+                return
+            }
             // Seguimiento fijo del viaje del pasajero: también con la app abierta.
             if (eventType == "trip_tracking") {
                 TripTrackingNotifier.handle(context, data)
@@ -165,7 +170,7 @@ class ExpressMessagingService : FirebaseMessagingService() {
 
         // Solo la actividad visible cuenta como app abierta. Un servicio en primer plano
         // (IMPORTANCE_FOREGROUND_SERVICE) o un proceso en segundo plano no lo es.
-        private fun isAppVisible(): Boolean {
+        fun isAppVisible(): Boolean {
             val info = ActivityManager.RunningAppProcessInfo()
             ActivityManager.getMyMemoryState(info)
             return info.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND ||

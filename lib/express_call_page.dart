@@ -38,7 +38,8 @@ class ExpressCallPage extends StatelessWidget {
   final String name;
   final String elapsed;
 
-  /// Texto de estado de la fase activa («En llamada», «Reconectando…»…).
+  /// Texto de estado de la fase activa («En llamada», «Reconectando…»…); en la
+  /// entrante, por qué no se pudo contestar.
   final String? status;
   final bool muted;
   final bool speakerOn;
@@ -55,7 +56,7 @@ class ExpressCallPage extends StatelessWidget {
 
   String get statusText => switch (phase) {
         ExpressCallPagePhase.calling => 'Llamando… esperando que conteste',
-        ExpressCallPagePhase.incoming => 'Te está llamando',
+        ExpressCallPagePhase.incoming => status ?? 'Te está llamando',
         ExpressCallPagePhase.active => status ?? 'En llamada',
       };
 

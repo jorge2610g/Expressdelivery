@@ -167,6 +167,7 @@ class _ExpressMobileAppState extends State<ExpressMobileApp> with WidgetsBinding
       ),
     );
     unawaited(_syncPrivateVoiceCallSafely());
+    unawaited(ExpressPrivateVoiceCall.instance.consumeCallAction());
   }
 
   @override
@@ -204,6 +205,7 @@ class _ExpressMobileAppState extends State<ExpressMobileApp> with WidgetsBinding
       // Android can leave ZIM disconnected after a background/foreground cycle.
       // The sync operation is serialized; it never blocks normal Taxi UI.
       unawaited(_syncPrivateVoiceCallSafely());
+      unawaited(ExpressPrivateVoiceCall.instance.consumeCallAction());
     }
   }
 

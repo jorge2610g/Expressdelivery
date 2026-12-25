@@ -15,6 +15,7 @@ import 'core/account_device_cache.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'app_error_reporter.dart';
+import 'call_push_bus.dart';
 import 'core/runtime_channel.dart';
 import 'core/supabase_client.dart';
 import 'push_deduplication.dart';
@@ -174,6 +175,13 @@ int _androidNotificationId(RemoteMessage message) {
 }
 
 Future<void> _handleForegroundMessage(RemoteMessage message) async {
+  // Llamadas con Stream: con la app abierta suena su pantalla, sin aviso.
+  final callType = _messageType(message);
+  if (callType == 'incoming_call' || callType == 'call_ended') {
+    expressCallPushHandler?.call(message.data);
+    return;
+  }
+
   if (!await _claimPushMessage(message)) {
     unawaited(
       AppErrorReporter.event(
