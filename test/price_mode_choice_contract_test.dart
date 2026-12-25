@@ -7,13 +7,27 @@ void main() {
   final card = File('lib/passenger_route_card.dart').readAsStringSync();
   final service = File('lib/services/express_service.dart').readAsStringSync();
 
-  test('si el servicio admite ambos precios se muestran dos tarjetas', () {
+  test('con ambos precios se cotizan los dos y se dibuja una sola fila', () {
     expect(home, contains("quote['price_mode']?.toString() == 'both'"));
     expect(home, contains("priceMode: 'fixed'"));
     expect(card, contains("ValueKey('route-card-offer')"));
     expect(card, contains("ValueKey('route-card-fixed')"));
     expect(card, contains("'Tú eliges tu precio'"));
     expect(card, contains("'Precio fijo'"));
+    expect(card, contains('offerSelected ? offerRow : fixedRow,'));
+  });
+
+  test('en viajes el precio fijo sale solo de un motivo, en cada setState', () {
+    expect(home, contains('void _applyRidePriceMode() {'));
+    expect(
+        home,
+        contains('void setState(VoidCallback fn) => super.setState(() {\n'
+            '        fn();\n'
+            '        _applyRidePriceMode();'));
+    // No queda elección a mano; los envíos van siempre a precio fijo.
+    expect(home, isNot(contains('_choosePriceMode')));
+    expect(home,
+        contains("final mode = serviceType == 'delivery'\n        ? 'fixed'"));
   });
 
   test('la fila elegida se resalta con borde y se anuncia como elegida', () {
@@ -25,7 +39,9 @@ void main() {
     expect(home, isNot(contains('_couponInOfferAllowed')));
     expect(home, contains("couponsAllowed: _couponAllowed"));
     expect(card, contains("if (!parcel && p.couponsAllowed)"));
-    expect(card, contains("'Cupones solo con precio fijo'"));
+    expect(card, isNot(contains("'Cupones solo con precio fijo'")));
+    expect(home, contains('!_fixedChosen) {\n      return null;'));
+    expect(home, contains("'Con un cupón, el viaje va a precio fijo.'"));
   });
 
   test('la billetera cubre solo lo que falta después del cupón', () {
@@ -33,7 +49,7 @@ void main() {
     expect(card, isNot(contains('fare: p.fare,')));
   });
 
-  test('el viaje se crea con el precio fijo solo si el pasajero lo eligió', () {
+  test('el viaje se crea con el precio fijo solo si la tarjeta lo muestra', () {
     // También en envíos (orden del propietario, 2026-12-22).
     expect(home, contains("pricingMode: _fixedChosen ? 'fixed' : null,"));
     expect(service, contains("if (pricingMode == 'fixed') 'pricing_mode': 'fixed'"));

@@ -14,4 +14,12 @@ void main() {
     expect(sql, isNot(contains("new.service_mode = 'parcel' or new.zone_id")));
     expect("new.dispatch_style := 'sequential'".allMatches(sql), hasLength(2));
   });
+
+  test('los envíos quedan solo a precio fijo, sin ofertar ni cupones', () {
+    final sql = File(
+            'supabase/migrations/20261231130000_envios_solo_precio_fijo.sql')
+        .readAsStringSync();
+    expect(sql, contains("set price_mode = 'fixed'"));
+    expect(sql, contains("'parcel', 'parcel_moto', 'parcel_auto', 'parcel_carga'"));
+  });
 }

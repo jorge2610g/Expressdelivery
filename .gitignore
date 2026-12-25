@@ -15,3 +15,6 @@ build/
 
 # Generated files
 coverage/
+
+# Python
+__pycache__/

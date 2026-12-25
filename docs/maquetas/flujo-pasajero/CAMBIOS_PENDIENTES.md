@@ -31,6 +31,7 @@ Estados: ✅ hecho · ⬜ pendiente · ❓ falta una decisión del propietario.
 | 23 | 2026-12-24 | Confirmar antes de cerrar sesión (pasajero y conductor) | ✅ | ✅ | No aplica |
 | 24 | 2026-12-24 | Cambiar y borrar contactos de confianza | ✅ | ✅ | No aplica |
 | 25 | 2026-12-24 | Inicio con los 4 servicios: secciones debajo del mapa, editables en «General» del panel (`ESPECIFICACION.md` 4.1.0a) | ✅ visto bueno 2026-12-24 | ✅ #1179 | ✅ `20261226060000` |
+| 26 | 2026-12-25 | Viajes: solo «Tú eliges tu precio»; con cupón (u otro motivo) la tarjeta pasa a precio fijo. Envíos: solo precio fijo, sin cupones | ✅ (4, 4c, 4d, Envío 2) | ✅ (PR pendiente) | ✅ envíos `20261231130000` aplicada; viajes sin cambios |
 
 ## 1. Llegada y demanda sobre el mapa
 
