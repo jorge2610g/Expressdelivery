@@ -27,6 +27,8 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
     // Canal aparte para los botones de la notificación de seguimiento del pasajero,
     // así no compite con el manejador del canal de ofertas del conductor.
     private var tripChannel: MethodChannel? = null
+    // Aviso de llamada entrante: «Contestar» o tocar abre la app.
+    private var callChannel: MethodChannel? = null
     private var context: Context? = null
     private var activityBinding: ActivityPluginBinding? = null
 
@@ -62,6 +64,16 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
                 }
             }
         }
+        callChannel = MethodChannel(binding.binaryMessenger, CallNotifier.CHANNEL).also { calls ->
+            calls.setMethodCallHandler { call, result ->
+                val ctx = context
+                if (call.method == "consumeCallAction" && ctx != null) {
+                    result.success(CallNotifier.consume(ctx))
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
         active = this
         ExitReport.install(binding.applicationContext)
     }
@@ -71,6 +83,8 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
         channel = null
         tripChannel?.setMethodCallHandler(null)
         tripChannel = null
+        callChannel?.setMethodCallHandler(null)
+        callChannel = null
         context = null
         if (active === this) active = null
     }
@@ -96,6 +110,7 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
     override fun onNewIntent(intent: Intent): Boolean {
         // false: otros oyentes de Intent siguen recibiéndolo.
         captureTripAction(activityBinding?.activity ?: context, intent)
+        captureCallAction(activityBinding?.activity ?: context, intent)
         return false
     }
 
@@ -104,6 +119,12 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
         activityBinding = binding
         binding.addOnNewIntentListener(this)
         captureTripAction(binding.activity, binding.activity.intent)
+        captureCallAction(binding.activity, binding.activity.intent)
+    }
+
+    private fun captureCallAction(ctx: Context?, intent: Intent?) {
+        if (ctx == null || intent == null || !CallNotifier.capture(ctx, intent)) return
+        mainHandler.post { callChannel?.invokeMethod("callActionAvailable", null) }
     }
 
     private fun detachActivity() {

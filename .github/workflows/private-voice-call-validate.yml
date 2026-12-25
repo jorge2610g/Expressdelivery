@@ -6,6 +6,12 @@ on:
       - feature/private-voice-calls
     paths:
       - 'lib/private_voice_call.dart'
+      - 'lib/stream_*.dart'
+      - 'lib/express_call_page.dart'
+      - 'android_overlay/**'
+      - '.github/scripts/apply_floating_overlay.py'
+      - 'test/stream_call_session_test.dart'
+      - 'test/vector_tile_decode_test.dart'
       - 'lib/voice_call_browser*.dart'
       - 'web/express_voice_call.js'
       - 'web/express_stream_call.js'
@@ -23,6 +29,12 @@ on:
   pull_request:
     paths:
       - 'lib/private_voice_call.dart'
+      - 'lib/stream_*.dart'
+      - 'lib/express_call_page.dart'
+      - 'android_overlay/**'
+      - '.github/scripts/apply_floating_overlay.py'
+      - 'test/stream_call_session_test.dart'
+      - 'test/vector_tile_decode_test.dart'
       - 'lib/voice_call_browser*.dart'
       - 'web/express_voice_call.js'
       - 'web/express_stream_call.js'
@@ -61,10 +73,10 @@ jobs:
       - name: Simulate browser telephone UI and keep ZEGO controls
         run: node --test test/web_voice_phone_ui.test.cjs test/web_stream_call.test.cjs
       - name: Verify Chrome call SDK contract
-        run: flutter test test/voice_web_sdk_contract_test.dart test/stream_calls_contract_test.dart
+        run: flutter test test/voice_web_sdk_contract_test.dart test/stream_calls_contract_test.dart test/stream_call_session_test.dart test/vector_tile_decode_test.dart
       - name: Analyze private call integration
         run: |
-          flutter analyze --no-fatal-warnings --no-fatal-infos             lib/private_voice_call.dart             lib/mobile_main.dart             lib/connected_experience.dart
+          flutter analyze --no-fatal-warnings --no-fatal-infos             lib/private_voice_call.dart             lib/stream_native_call.dart             lib/stream_call_session.dart             lib/stream_call_screen.dart             lib/mobile_main.dart             lib/connected_experience.dart
       - name: Verify privacy and backend guards
         run: |
           grep -q "phoneNumbersShared: false" supabase/functions/zego-call/index.ts

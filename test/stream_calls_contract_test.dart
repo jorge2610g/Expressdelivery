@@ -29,9 +29,12 @@ void main() {
     expect(sql, isNot(contains('create policy')));
   });
 
-  test('la Edge solo usa Stream con claves, interruptor y un cliente web', () {
+  test('la Edge solo usa Stream con claves, interruptor y web o Android', () {
     expect(fn, contains("p_key: 'stream_calls_enabled'"));
-    expect(fn, contains("body?.platform !== 'web' || !streamConfigured()"));
+    expect(
+        fn,
+        contains(
+            "!['web', 'android'].includes(body?.platform) || !streamConfigured()"));
     expect(fn, contains("Deno.env.get('STREAM_API_KEY')"));
     expect(fn, contains("Deno.env.get('STREAM_API_SECRET')"));
     expect(fn, contains("code: 'peer_calls_unavailable'"));
@@ -49,10 +52,14 @@ void main() {
     expect(fn, contains(".select('id,full_name,account_status')"));
   });
 
-  test('la app elige proveedor según la respuesta; Android no cambia', () {
+  test('la app elige proveedor según la respuesta, en web y en Android', () {
     expect(dart, contains("'supports': ['stream']"));
+    expect(dart, contains("'platform': kIsWeb ? 'web' : 'android'"));
     expect(dart, contains("result['provider'] == 'stream'"));
-    expect(dart, contains(': const {};'));
+    // Fuera de web y Android no se manda nada.
+    expect(dart, contains('return const {};'));
+    expect(dart, contains('ExpressStreamNativeCall.instance.isActive'));
+    expect(dart, contains("contains('stream_unavailable')"));
     expect(dart, contains('initializeExpressStreamVoice'));
     expect(dart, contains('startExpressStreamVoice'));
     expect(dart, contains('releaseExpressStreamVoice'));
@@ -66,8 +73,92 @@ void main() {
     expect(read('web/index.html'), isNot(contains('stream-io')));
   });
 
+  test('el aviso FCM es solo de datos, sin teléfono y para la build que lo lee',
+      () {
+    final push = read('supabase/functions/zego-call/call_push.ts');
+    expect(push, contains('streamCallMinBuild = 212'));
+    expect(push, contains(".gte('app_build', streamCallMinBuild)"));
+    expect(push, contains(".eq('channel', channel)"));
+    expect(push, contains("android: {priority: 'HIGH', ttl: '30s'}"));
+    expect(push, contains("Deno.env.get('FIREBASE_SERVICE_ACCOUNT_JSON')"));
+    expect(push, isNot(contains('notification:')));
+    expect(push.toLowerCase(), isNot(contains("select('phone")));
+    expect(fn, contains("type: 'incoming_call'"));
+    expect(fn, contains('caller_name: callerLabel'));
+    expect(fn, contains("type: 'call_ended'"));
+    expect(fn, contains('/mark_ended'));
+    expect(fn, contains("row.provider === 'stream' && !row.answered_at"));
+    expect(fn, contains('EdgeRuntime?.waitUntil'));
+    // ZEGO responde igual que antes.
+    expect(fn, contains("provider: 'zegocloud',\n        ...publicConfig(),"));
+  });
+
+  test('Android: solo el núcleo de Stream y ningún permiso nuevo', () {
+    final pubspec = read('pubspec.yaml');
+    expect(pubspec, contains('stream_video: ^1.9.1'));
+    expect(pubspec, isNot(contains('stream_video_flutter')));
+    expect(pubspec, isNot(contains('stream_video_push_notification')));
+    final script = read('.github/scripts/apply_floating_overlay.py');
+    expect(script, contains('android:name=".CallDeclineReceiver"'));
+    expect(script, contains('android:exported="false"'));
+    expect(RegExp('uses-permission').allMatches(script).length, 1);
+    expect(script, isNot(contains('FOREGROUND_SERVICE_MICROPHONE')));
+    expect(script, isNot(contains('USE_FULL_SCREEN_INTENT')));
+  });
+
+  test('la web no compila la librería nativa de Stream', () {
+    expect(
+        dart,
+        contains("import 'stream_native_call_stub.dart'\n"
+            "    if (dart.library.io) 'stream_native_call.dart';"));
+    final importers = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.readAsStringSync().contains('package:stream_video/'))
+        .map((f) => f.path)
+        .toList();
+    expect(importers, ['lib/stream_native_call.dart']);
+  });
+
+  test('el aviso nativo de llamada', () {
+    const base = 'android_overlay/kotlin/com/express/usuario1';
+    final notifier = read('$base/CallNotifier.kt');
+    final service = read('$base/ExpressMessagingService.kt');
+    expect(service, contains('CallNotifier.handle(context, data)'));
+    expect(notifier, contains('"express_calls"'));
+    expect(notifier, contains('CATEGORY_CALL'));
+    expect(notifier, contains('IMPORTANCE_HIGH'));
+    expect(notifier, contains('VISIBILITY_PUBLIC'));
+    expect(notifier, contains('setTimeoutAfter(remaining)'));
+    expect(notifier, contains('"Te está llamando por Express"'));
+    expect(notifier, contains('isAppVisible()) return'));
+    expect(notifier, contains('if (remaining <= 0L) return'));
+    expect(notifier, isNot(contains('setFullScreenIntent')));
+    // El token nunca va al registro.
+    expect(RegExp(r'Log\.\w\([^)]*\$token').hasMatch(notifier), isFalse);
+    expect(read('$base/FloatingOfferPlugin.kt'), contains('consumeCallAction'));
+    // El mismo proyecto y clave pública que la app.
+    final client = read('lib/core/supabase_client.dart');
+    final key = RegExp(r"sb_publishable_[^']+").firstMatch(client)![0]!;
+    expect(notifier, contains(key));
+    expect(client, contains('https://zgpijrznvaskgcmauwxx.supabase.co'));
+    // Con la app abierta no se duplica el aviso.
+    expect(read('lib/push_notifications_native.dart'),
+        contains("callType == 'incoming_call' || callType == 'call_ended'"));
+  });
+
   test('el micrófono denegado se explica con claridad', () {
     expect(expressVoiceCallMessage(Exception('Error: voice_microphone_denied')),
         contains('micrófono'));
+  });
+
+  test('con Stream la ruta por internet sirve con la otra app cerrada', () {
+    final sql = File(
+            'supabase/migrations/20261230080000_llamadas_stream_app_cerrada.sql')
+        .readAsStringSync();
+    expect(sql, contains("'stream_calls_enabled', v_uid"));
+    expect(sql, contains("'stream_calls_enabled', p_counterpart_id"));
+    expect(sql, contains('n.app_build >= 212'));
+    expect(sql, contains("'reason', 'counterpart_away'"));
   });
 }

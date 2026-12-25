@@ -34,6 +34,10 @@ PAYMENT_ACTIVITY = (
     ' android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden|uiMode"'
     ' android:theme="@android:style/Theme.Translucent.NoTitleBar" />'
 )
+# «Rechazar» del aviso de llamada: avisa al servidor sin abrir la app.
+CALL_DECLINE_RECEIVER = (
+    '<receiver android:name=".CallDeclineReceiver" android:exported="false" />'
+)
 REGISTER = 'flutterEngine.plugins.add(FloatingOfferPlugin())'
 
 
@@ -84,6 +88,8 @@ def patch_manifest(manifest: Path) -> None:
         text = text.replace('</application>', '    ' + LOCK_ACTIVITY + '\n    </application>', 1)
     if 'PaymentTabActivity' not in text:
         text = text.replace('</application>', '    ' + PAYMENT_ACTIVITY + '\n    </application>', 1)
+    if 'CallDeclineReceiver' not in text:
+        text = text.replace('</application>', '    ' + CALL_DECLINE_RECEIVER + '\n    </application>', 1)
     if 'ExpressMessagingService' not in text:
         text = text.replace('</application>', '    ' + MESSAGING_SERVICE + '\n    </application>', 1)
     manifest.write_text(text)
