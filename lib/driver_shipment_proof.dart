@@ -4,19 +4,15 @@ import 'package:image_picker/image_picker.dart';
 import 'driver_service_sheets.dart';
 import 'services/express_service.dart';
 
-/// Las dos fotos de un envío de empresa: al recoger y al entregar.
+/// Las dos fotos de un envío: al recoger y al entregar.
 enum ShipmentPhotoStage { pickup, delivery }
 
-/// Fotos en cualquier envío (de empresa o pedido en la app); no en viajes, fletes ni en las
-/// solicitudes de repartidor de un restaurante.
+/// Fotos en cualquier envío (de empresa, pedido en la app o repartidor que pide un
+/// restaurante); no en viajes ni fletes.
 bool shipmentNeedsPhotos(Object? ride) =>
-    ride is Map &&
-    ride['service_mode'] == 'parcel' &&
-    (ride['merchant_shipment'] != null ||
-        (ride['merchant_courier'] != true &&
-            ride['merchant_service_type'] == null));
+    ride is Map && ride['service_mode'] == 'parcel';
 
-/// Motivos cuando no se puede tomar la foto; los ve la empresa.
+/// Motivos cuando no se puede tomar la foto; los ve quien tiene derecho a ver esa etapa.
 const shipmentPhotoSkipReasons = [
   'La cámara no funciona',
   'No me dejan tomar la foto',

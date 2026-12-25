@@ -62,7 +62,7 @@ Si el panel rechaza o pide de nuevo una foto (perfil, documento o vehículo), el
 
 ## Pantalla 3: el servicio, de principio a fin
 
-**Envíos: datos, dinero y fotos (propietario, 2026-12-24).** En «Envío» hay además: los cuatro casos de dinero de un envío de empresa (avisos, «Confirmar recogida» y la ventana final), lo que se ve del envío (de quién recoge y su teléfono, qué es y tamaño, referencia, nota) y las dos fotos, al recoger y al entregar, en TODO envío (de empresa o pedido en la app; no en viajes, fletes ni pedidos de restaurante). Solo cámara. Si no puede, «No puedo tomar la foto» y elige un motivo. En la app: `lib/merchant_courier_cash.dart` y `lib/driver_shipment_proof.dart`.
+**Envíos: datos, dinero y fotos (propietario, 2026-12-24).** En «Envío» hay además: los cuatro casos de dinero de un envío de empresa (avisos, «Confirmar recogida» y la ventana final), lo que se ve del envío (de quién recoge y su teléfono, qué es y tamaño, referencia, nota) y las dos fotos, al recoger y al entregar, en TODO envío (de empresa, pedido en la app o repartidor que pide un restaurante, «Envío de un local»; no en viajes, fletes ni pedidos con menú). En el del restaurante, la de entrega la ven el cliente y el local; las dos, solo el administrador. Solo cámara. Si no puede, «No puedo tomar la foto» y elige un motivo. En la app: `lib/merchant_courier_cash.dart` y `lib/driver_shipment_proof.dart`.
 
 **Una sola tarjeta para los cuatro servicios** (pedido del propietario, 2026-12-22): cambian los datos y el botón. El mismo cuadro está en `proyecto/Flujos.dc.html`.
 

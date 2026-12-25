@@ -2517,7 +2517,7 @@ class ExpressService {
     });
   }
 
-  /// Foto de recogida o de entrega de un envío de empresa: bucket privado y su RPC.
+  /// Foto de recogida o de entrega de un envío: bucket privado y su RPC.
   /// [stage] es `pickup` o `delivery`.
   Future<void> saveShipmentPhoto(
       String tripId, String stage, Uint8List bytes) async {
@@ -2532,7 +2532,7 @@ class ExpressService {
     });
   }
 
-  /// Motivo por el que no se pudo tomar la foto; lo ve la empresa.
+  /// Motivo por el que no se pudo tomar la foto.
   Future<void> skipShipmentPhoto(
       String tripId, String stage, String reason) async {
     await supabase.rpc('driver_shipment_photo_v1', params: {

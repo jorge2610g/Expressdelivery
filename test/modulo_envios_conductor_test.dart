@@ -164,13 +164,13 @@ void main() {
         isNot(contains('ImageSource.gallery')));
   });
 
-  test('fotos en todo envío, no en viajes ni en pedidos de restaurante', () {
+  test('fotos en todo envío, también en pedidos de restaurante; no en viajes ni fletes', () {
     expect(shipmentNeedsPhotos({'service_mode': 'parcel'}), isTrue);
     expect(shipmentNeedsPhotos({'service_mode': 'parcel', 'merchant_courier': false}), isTrue);
     expect(shipmentNeedsPhotos({'service_mode': 'parcel', 'merchant_courier': true,
       'merchant_service_type': 'collect', 'merchant_shipment': {'payer': 'company'}}), isTrue);
     expect(shipmentNeedsPhotos({'service_mode': 'parcel', 'merchant_courier': true,
-      'merchant_service_type': 'collect'}), isFalse);
+      'merchant_service_type': 'collect'}), isTrue);
     expect(shipmentNeedsPhotos({'service_mode': 'ride'}), isFalse);
     expect(shipmentNeedsPhotos({'service_mode': 'freight'}), isFalse);
     expect(shipmentNeedsPhotos(null), isFalse);
