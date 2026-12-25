@@ -13,7 +13,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 | Panel `https://admin.expressviajes.online/` | 1.1.8+56 | Al unir en Adminexpress con `[deploy-admin-central]` |
 | Android Express `com.express.usuario1` | 1.6.19 (208), en Google Play Producción al 100 % desde el 2026-12-22, marcada crítica y avisada | Solo si el propietario escribe «genera APK» |
 | Android del panel `com.expressdelivery.admin` | 1.1.8 (56) | Se ofrece dentro de la app. No está en Google Play |
-| Android de comercios «Express Aliados» (antes Express Restaurante) `com.expressdelivery.restaurante` | 2.0.7 (2007), APK y AAB firmados el 2026-12-25, todavía con el nombre anterior; el nuevo sale con la siguiente | 2.0.7 en Producción de Google Play |
+| Android de comercios «Express Aliados» (antes Express Restaurante) `com.expressdelivery.restaurante` | 2.0.8 (2008), con el nombre nuevo, en prueba interna desde el 2026-12-25 | 2.0.7 (2007) en Producción de Google Play, todavía con el nombre anterior bajo el icono |
 
 ## En espera del próximo APK
 
