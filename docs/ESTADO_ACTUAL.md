@@ -8,7 +8,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 | Qué | Versión | Cómo llega |
 |---|---|---|
-| Web de pasajeros y conductores `https://expressviajes.online/` | 1.6.23+212, con todo lo de `main` | Sola, al unir en `main` |
+| Web de pasajeros y conductores `https://expressviajes.online/` | 1.6.24+213, con todo lo de `main` | Sola, al unir en `main` |
 | Portal de comercios `https://expressviajes.online/restaurantes/` y menú propio `/local/<nombre>` | El mismo despliegue de la web | Sola, al unir en `main` |
 | Panel `https://admin.expressviajes.online/` | 1.1.8+56 | Al unir en Adminexpress con `[deploy-admin-central]` |
 | Android Express `com.express.usuario1` | 1.6.19 (208), en Google Play Producción al 100 % desde el 2026-12-22, marcada crítica y avisada | Solo si el propietario escribe «genera APK» |
@@ -17,6 +17,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## En espera del próximo APK
 
+- **Express 1.6.24 (213), pedida el 2026-12-25; reemplaza a la 212.** Corrige «Conectando…» al terminar una llamada con el teléfono bloqueado. Las llamadas de Stream entre dos Android ya conectan (dos seguidas con la 212, tras publicar `zego-call` v107); falta del pasajero al conductor y el bloqueo con la 213.
 - **Express 1.6.23 (212), compilada y firmada el 2026-12-25; todavía NO está en Prueba interna.** Google rechazó la subida automática: pide declarar el permiso nuevo `FOREGROUND_SERVICE_MICROPHONE` (servicio `CallService`, llamada en curso). Falta que el propietario suba el AAB a mano en Play Console y complete esa declaración. APK y AAB: release `single-app-android-qa-v1.6.23-build212-sha7b165aadc402-job17e8cb2e`. `build_jobs` quedó en `failed` solo por la subida. Lleva #909, #1194, #1195, #1196 y #1197. Falta la prueba en teléfono; no se promueve a Producción sin orden del propietario.
 - **Express 1.6.22 (211), subida el 2026-12-24 a Prueba interna.** Lleva #1188: las fotos en los pedidos de restaurante y súper. Falta la prueba en teléfono; no se promueve a Producción sin orden del propietario.
 - **Después de la 211 (#909):** el campo del código de WhatsApp y el registro de conductor ya no fallan. En la web, ya; en Android llega con el próximo APK.

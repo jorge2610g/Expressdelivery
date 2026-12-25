@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1202) **Android 1.6.24+213 para Prueba interna.** Lleva #1201 (al colgar con el teléfono bloqueado dice «Llamada finalizada») y todo lo de la 212.
 - (PR #1201) **Al colgar con el otro teléfono bloqueado ya no aparece «Conectando…».** La cubierta dice «Llamada finalizada» y se quita enseguida. Es código de Android: llega con la próxima APK (después de la 212). Falta probarlo en teléfonos.
 - (PR #1200) **Llamadas de Prueba en Android: ya no se quedan en «Conectando…».** La librería de Stream no podía leer la llamada porque el servidor no mandaba el dato de cámara (`camera_facing`). Se corrige en `zego-call`; no hace falta otra APK. Falta probarlo en teléfonos.
 - (PR #1199) **Estado actual al día.** La 212, compilada y firmada, espera la declaración de micrófono en Play Console; Express Restaurante 2.0.7, generado. Solo documentación.
