@@ -1,5 +1,5 @@
 {
-  "version_name": "1.6.24",
-  "build_number": 213,
-  "changelog": "Express 1.6.24 build 213 para Prueba interna. Al terminar una llamada con el teléfono bloqueado dice «Llamada finalizada» y vuelve al bloqueo. Incluye todo lo de la 212: foto que se revisa antes de enviar, «Llegué» con confirmación, ruta por calles, pagos del local corregidos y llamadas con Stream solo en cuentas de Prueba. QA manual en Android pendiente."
+  "version_name": "1.6.25",
+  "build_number": 214,
+  "changelog": "Express 1.6.25 build 214 para Prueba interna. Abrir la app ya no corta la música: el modo llamada se activa solo durante una llamada. La ruta, los puntos y los vehículos se mueven junto con el mapa. Incluye todo lo de la 213. QA manual en Android pendiente."
 }
