@@ -15580,8 +15580,11 @@ class _DriverMapHomeState extends State<DriverMapHome>
                         driverMapUserMovedAt = DateTime.now();
                         _scheduleDriverFollowResume();
                       }
-                      if ((camera.zoom - driverMapZoom).abs() < .15) return;
-                      setState(() => driverMapZoom = camera.zoom);
+                      // Nada de la pantalla se dibuja con este valor: redibujarla
+                      // entera en pleno pellizco hacía temblar el mapa.
+                      if ((camera.zoom - driverMapZoom).abs() >= .15) {
+                        driverMapZoom = camera.zoom;
+                      }
                     },
                   ),
                   children: [
