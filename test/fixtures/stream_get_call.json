@@ -1,0 +1,253 @@
+{
+ "call": {
+  "type": "default",
+  "id": "diag_20261225_camera",
+  "cid": "default:diag_20261225_camera",
+  "current_session_id": "",
+  "created_by": {
+   "id": "persona_de_prueba",
+   "name": "X",
+   "custom": {},
+   "language": "",
+   "role": "user",
+   "teams": [],
+   "created_at": "2026-12-25T07:06:36.784572Z",
+   "updated_at": "2026-12-25T07:06:36.784572Z",
+   "banned": false,
+   "online": false,
+   "last_active": "2026-12-25T14:47:02.840718861Z",
+   "blocked_user_ids": []
+  },
+  "custom": {},
+  "created_at": "2026-12-25T14:50:43.906231Z",
+  "updated_at": "2026-12-25T14:50:43.906231Z",
+  "recording": false,
+  "transcribing": false,
+  "captioning": false,
+  "translating": false,
+  "ended_at": null,
+  "starts_at": null,
+  "backstage": false,
+  "settings": {
+   "audio": {
+    "access_request_enabled": false,
+    "opus_dtx_enabled": false,
+    "redundant_coding_enabled": false,
+    "mic_default_on": true,
+    "speaker_default_on": false,
+    "default_device": "earpiece",
+    "noise_cancellation": {
+     "mode": "auto-on"
+    },
+    "hifi_audio_enabled": false
+   },
+   "backstage": {
+    "enabled": false
+   },
+   "broadcasting": {
+    "enabled": true,
+    "hls": {
+     "auto_on": false,
+     "enabled": true,
+     "quality_tracks": [
+      "720p"
+     ],
+     "follow_recording": false
+    },
+    "rtmp": {
+     "enabled": true,
+     "quality": "720p"
+    }
+   },
+   "geofencing": {
+    "names": []
+   },
+   "recording": {
+    "audio_only": false,
+    "mode": "available",
+    "quality": "720p"
+   },
+   "individual_recording": {
+    "mode": "available"
+   },
+   "raw_recording": {
+    "mode": "available"
+   },
+   "frame_recording": {
+    "mode": "available",
+    "quality": "720p",
+    "capture_interval_in_seconds": 3
+   },
+   "ring": {
+    "incoming_call_timeout_ms": 15000,
+    "auto_cancel_timeout_ms": 15000,
+    "missed_call_timeout_ms": 18000
+   },
+   "screensharing": {
+    "enabled": true,
+    "access_request_enabled": true,
+    "target_resolution": {
+     "width": 1920,
+     "height": 1080,
+     "bitrate": 1500000
+    }
+   },
+   "transcription": {
+    "mode": "available",
+    "closed_caption_mode": "available",
+    "languages": [
+     "en"
+    ],
+    "language": "en",
+    "translation": {
+     "enabled": false,
+     "languages": [
+      "en"
+     ]
+    },
+    "speech_segment_config": {
+     "max_speech_caption_ms": 9000,
+     "silence_duration_ms": 700
+    }
+   },
+   "video": {
+    "enabled": false,
+    "access_request_enabled": false,
+    "target_resolution": {
+     "width": 240,
+     "height": 240,
+     "bitrate": 0
+    },
+    "camera_default_on": false,
+    "camera_facing": "front"
+   },
+   "thumbnails": {
+    "enabled": false
+   },
+   "limits": {
+    "max_participants": null,
+    "max_participants_exclude_roles": [],
+    "max_duration_seconds": 300
+   },
+   "session": {
+    "inactivity_timeout_seconds": 30
+   },
+   "encryption": {
+    "mode": "disabled"
+   },
+   "transcoding": {
+    "mode": "disabled"
+   },
+   "lifecycle": {
+    "mode": "reusable"
+   }
+  },
+  "blocked_user_ids": [],
+  "ingress": {
+   "rtmp": {
+    "address": "X"
+   },
+   "whip": {
+    "address": "X"
+   },
+   "srt": {
+    "address": "X"
+   }
+  },
+  "session": null,
+  "egress": {
+   "broadcasting": false,
+   "hls": null,
+   "rtmps": [],
+   "frame_recording": null,
+   "composite_recording": null,
+   "individual_recording": null,
+   "raw_recording": null
+  },
+  "thumbnails": null,
+  "join_ahead_time_seconds": 0,
+  "channel_cid": null,
+  "routing_number": "0"
+ },
+ "members": [
+  {
+   "user": {
+    "id": "persona_de_prueba",
+    "name": "X",
+    "custom": {},
+    "language": "",
+    "role": "user",
+    "teams": [],
+    "created_at": "2026-12-25T07:06:36.784572Z",
+    "updated_at": "2026-12-25T07:06:36.784572Z",
+    "banned": false,
+    "online": false,
+    "last_active": "2026-12-25T14:47:02.840718861Z",
+    "blocked_user_ids": []
+   },
+   "user_id": "persona_de_prueba",
+   "custom": {},
+   "created_at": "2026-12-25T14:50:43.915269Z",
+   "updated_at": "2026-12-25T14:50:43.915269Z"
+  }
+ ],
+ "membership": {
+  "user": {
+   "id": "persona_de_prueba",
+   "name": "X",
+   "custom": {},
+   "language": "",
+   "role": "user",
+   "teams": [],
+   "created_at": "2026-12-25T07:06:36.784572Z",
+   "updated_at": "2026-12-25T07:06:36.784572Z",
+   "banned": false,
+   "online": false,
+   "last_active": "2026-12-25T14:47:02.840718861Z",
+   "blocked_user_ids": []
+  },
+  "user_id": "persona_de_prueba",
+  "custom": {},
+  "created_at": "2026-12-25T14:50:43.915269Z",
+  "updated_at": "2026-12-25T14:50:43.915269Z"
+ },
+ "own_capabilities": [
+  "block-users",
+  "change-max-duration",
+  "create-call",
+  "create-reaction",
+  "enable-noise-cancellation",
+  "end-call",
+  "join-call",
+  "join-ended-call",
+  "kick-user",
+  "mute-users",
+  "pin-for-everyone",
+  "read-call",
+  "remove-call-member",
+  "screenshare",
+  "send-audio",
+  "send-closed-captions-call",
+  "send-data",
+  "start-broadcast-call",
+  "start-closed-captions-call",
+  "start-frame-record-call",
+  "start-individual-record-call",
+  "start-raw-record-call",
+  "start-record-call",
+  "start-transcription-call",
+  "stop-broadcast-call",
+  "stop-closed-captions-call",
+  "stop-frame-record-call",
+  "stop-individual-record-call",
+  "stop-raw-record-call",
+  "stop-record-call",
+  "stop-transcription-call",
+  "update-call",
+  "update-call-member",
+  "update-call-permissions",
+  "update-call-settings"
+ ],
+ "blocked_users": [],
+ "duration": "3.74ms"
+}
