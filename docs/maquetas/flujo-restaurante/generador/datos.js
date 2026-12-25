@@ -3,9 +3,11 @@ let W=true; // true mientras se dibuja la vista web
 let LOCAL='La Brasa Iquique'; // cambia a la empresa de envíos al dibujar
 const ped=(id,st,pay,ps,cli,min,items,o={})=>({id,st,pay,ps,cli,min,items,tel:'+56 9 '+(4000+min*37)+' '+(1200+min*53),mail:cli.toLowerCase().normalize('NFD').replace(/[^a-z ]/g,'').replace(' ','.')+'@ejemplo.cl',chat:[],envio:2000,prio:0,serv:300,prop:0,dir:'Barros Arana 123, Iquique',km:2.1,...o});
 const it=(n,t,p,o={})=>({n,t,p,...o});
+// Repartidor de ejemplo de los pedidos: nombre, teléfono, estrellas, vehículo, placa.
+const REPP=['Carlos Pinto','+56 9 7001 4012','4.9','Roja Honda CB125','KTRP42'];
 const nuevoEstado=()=>({
  v:{},car:{},cuentaC:false,mio:null,mpg:'cash',cli:2,ses:'login',sec:'inicio',ped:null,filtro:'active',edit:null,dg:[],snk:null,caja:false,
- modo:'both',rol:'owner',cat:'restaurants',pagos:true,admin:false,varios:false,est:'normal',mpdisp:true,zefe:true,dir:false,
+ modo:'both',rol:'owner',cat:'restaurants',pagos:true,admin:false,varios:false,est:'normal',mpdisp:true,zefe:true,vivo:true,dir:false,
  abierto:true,sonido:true,son:'campanas',alr:[],pausa:false,bloq:false,auto:false,imp:'ask',papel:80,tildes:true,impr:null,kind:'bluetooth',hall:null,
  peds:[
   ped('A1B2C3','pending','cash','pending','María Suárez',2,[it(2,'Pollo 1/4 a la leña',11800),it(1,'Coca-Cola 1 L',2500)],{prio:800,nota:'Sin cebolla por favor, tocar timbre'}),
@@ -56,6 +58,8 @@ const grupo=s=>NUE.includes(s)?'new':PRE.includes(s)?'preparing':s==='ready'?'re
 const COL={new:AM,preparing:AZ,ready:VE,delivery:MO,done:GR,cancelled:RO};
 const LST={awaiting_payment:'Esperando pago QR',pending:'Nuevo',awaiting_merchant:'Nuevo',awaiting_transfer:'Pago por revisar',payment_review:'Pago por revisar',confirmed:'Confirmado',preparing:'En preparación',ready:'Listo para recoger',searching_driver:'Buscando repartidor',driver_assigned:'Repartidor asignado',picked_up:'Pedido recogido',delivering:'En camino',delivered:'Entregado',cancelled:'Cancelado'};
 const LPS={pending:'Pendiente',paid:'Pagado',cancelled:'Cancelado',refunded:'Reembolsado',awaiting_receipt:'Esperando comprobante',under_review:'En revisión',rejected:'Rechazado',awaiting_merchant:'awaiting merchant'};
+// Sin cuenta activa el cliente no ve Transferencia (solo Producción y fuera de Bolivia).
+const sinCuenta=()=>!S.bo&&!S.ctas.some(a=>a.a);
 const LPA={cash:'Efectivo',transfer:'Transferencia',mercado_pago:'Mercado Pago'};
 // Reembolso: ok (hecho), pend (en proceso), falla (Mercado Pago no pudo) o no (se canceló sin reembolsar).
 const esMP=p=>p.pay==='mercado_pago'&&p.ps==='paid',conRep=p=>p.st==='driver_assigned';

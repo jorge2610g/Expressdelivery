@@ -236,7 +236,8 @@ class _ShippingNewPageState extends State<ShippingNewPage> {
     final meters = r.meters;
     if (meters == null || meters <= 0) {
       return (
-        route: r.points,
+        // Sin ruta por calles no se dibuja la recta de respaldo.
+        route: const <LatLng>[],
         km: null,
         minutes: null,
         fee: null,

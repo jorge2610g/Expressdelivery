@@ -14,6 +14,7 @@ import 'marketplace_merchant_settlements.dart';
 import 'marketplace_merchant_catalogue.dart';
 import 'marketplace_order_chat.dart';
 import 'marketplace_settlement_cards.dart';
+import 'merchant_order_courier.dart';
 import 'restaurant_courier_page.dart' show DeliveryProof, courierLocalTime;
 import 'shipping_data.dart' show ShippingDeps;
 import 'restaurant_order_alarm.dart';
@@ -779,6 +780,10 @@ class MarketplaceMerchantOrderPage extends StatefulWidget {
   final Map<String, dynamic>? debugPhoto;
   final Future<String?> Function(String path)? proofUrl;
 
+  /// Solo para capturas/pruebas: de dónde sale el repartidor
+  /// (`marketplace_order_courier_v1`), sus rutas y el mapa sin fondo.
+  final ShippingDeps? debugCourierDeps;
+
   const MarketplaceMerchantOrderPage({
     super.key,
     required this.service,
@@ -793,6 +798,7 @@ class MarketplaceMerchantOrderPage extends StatefulWidget {
     this.debugRelease,
     this.debugPhoto,
     this.proofUrl,
+    this.debugCourierDeps,
   });
 
   @override
@@ -804,6 +810,10 @@ class _MarketplaceMerchantOrderPageState
     extends State<MarketplaceMerchantOrderPage> {
   late Future<Map<String, dynamic>> future;
   bool busy = false;
+
+  /// Nulo en capturas sin red: sin repartidor.
+  late final ShippingDeps? _courierDeps =
+      widget.debugCourierDeps ?? (widget.debugDetail == null ? ShippingDeps() : null);
 
   /// Pagos del local (cuentas, mensajes rápidos). Vacío o sin interruptor = chat como siempre.
   Map<String, dynamic> _pay = const {};
@@ -2166,6 +2176,18 @@ class _MarketplaceMerchantOrderPageState
                       padding: const EdgeInsets.all(18),
                       children: [
                         headerCard,
+                        if (_courierDeps != null)
+                          MerchantOrderCourier(
+                            orderId: widget.orderId,
+                            code: code,
+                            detail: data,
+                            status: status,
+                            deps: _courierDeps,
+                            onStatusChanged: () {
+                              _refresh();
+                              widget.onChanged?.call();
+                            },
+                          ),
                         if (status == 'cancelled' &&
                             order['cancelled_by'] == 'merchant') ...[
                           const SizedBox(height: 14),

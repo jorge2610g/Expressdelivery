@@ -6,16 +6,16 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 
 import 'design/express_skeleton.dart';
 import 'design/express_tokens.dart';
 import 'restaurant_courier_page.dart' show courierShareWhatsApp;
-import 'restaurant_courier_live_map.dart' show courierQuickReplies, courierVehicleLabel;
+import 'restaurant_courier_live_map.dart' show courierQuickReplies;
 import 'restaurant_ui.dart';
 import 'shipping_controller.dart';
 import 'shipping_data.dart';
+import 'shipping_tracking.dart';
 import 'shipping_widgets.dart';
 
 class ShippingDetail extends StatefulWidget {
@@ -46,10 +46,10 @@ class ShippingDetailState extends State<ShippingDetail> {
   bool _sharing = false;
   bool _cancelling = false;
 
-  List<LatLng> _route = const [];
-  List<LatLng> _toPickup = const [];
-  String? _routeKey;
-  DateTime? _liveRouteAt;
+  late final ShipRoadRoute _route = _road();
+  late final ShipRoadRoute _toPickup = _road();
+  LatLng? _framed;
+  bool _bigMap = false;
   /// Enlace temporal de cada foto, por su ruta.
   final Map<String, String> _photoUrls = {};
   int _messages = 0;
@@ -83,6 +83,8 @@ class ShippingDetailState extends State<ShippingDetail> {
   @override
   void dispose() {
     _c.removeListener(_onController);
+    _route.dispose();
+    _toPickup.dispose();
     _poll?.cancel();
     _tick?.cancel();
     _messageSub?.cancel();
@@ -107,7 +109,7 @@ class ShippingDetailState extends State<ShippingDetail> {
         _detail = d;
         _error = null;
       });
-      unawaited(_loadRoute(d));
+      _loadRoute(d);
       unawaited(_loadLive(d));
       unawaited(_loadPhotos(d));
       _watchMessages(d);
@@ -128,22 +130,35 @@ class ShippingDetailState extends State<ShippingDetail> {
     return shipPoint(o['lat'], o['lng']);
   }
 
-  Future<void> _loadRoute(Map<String, dynamic> d) async {
+  ShipRoadRoute _road() => ShipRoadRoute(
+        deps: _deps,
+        active: () => mounted && _detail != null && !shipmentStage(_detail!).finished,
+        visible: () => mounted && _visible,
+        onRoute: () {
+          if (!mounted) return;
+          setState(() {});
+          _mapChanges.value++;
+        },
+      );
+
+  bool get _visible {
+    final app = WidgetsBinding.instance.lifecycleState;
+    if (app != null && app != AppLifecycleState.resumed) return false;
+    // El mapa grande tapa esta pantalla, pero se sigue mirando.
+    if (_bigMap) return true;
+    return TickerMode.valuesOf(context).enabled && (ModalRoute.of(context)?.isCurrent ?? true);
+  }
+
+  void _loadRoute(Map<String, dynamic> d) {
     final from = _originOf(d), to = _destOf(d);
-    if (from == null || to == null) return;
-    final key = '$from$to';
-    if (key == _routeKey) return;
-    _routeKey = key;
-    var points = [from, to];
-    try {
-      final r = await _deps.route(from, to);
-      if (r.points.length > 1) points = r.points;
-    } catch (_) {}
-    if (!mounted) return;
-    setState(() {
-      _route = points;
-    });
-    _mapChanges.value++;
+    final stage = shipmentStage(d);
+    if (from == null ||
+        to == null ||
+        stage == ShipmentStage.cancelled) {
+      _route.stop();
+      return;
+    }
+    _route.request(from, to);
   }
 
   Future<void> _loadLive(Map<String, dynamic> d) async {
@@ -152,6 +167,7 @@ class ShippingDetailState extends State<ShippingDetail> {
         stage == ShipmentStage.waiting ||
         stage == ShipmentStage.onWay;
     if (!moving || d['ride_request_id'] == null) {
+      _toPickup.stop();
       if (_live != null && mounted) setState(() => _live = null);
       return;
     }
@@ -161,21 +177,13 @@ class ShippingDetailState extends State<ShippingDetail> {
       final on = live['feature_enabled'] != false && live['active'] == true;
       setState(() => _live = on ? live : null);
       _mapChanges.value++;
-      if (!on || stage != ShipmentStage.accepted) return;
       final driver = shipPoint(live['driver_latitude'], live['driver_longitude']);
       final from = _originOf(d);
-      final now = _deps.now();
-      if (driver == null || from == null) return;
-      if (_liveRouteAt != null && now.difference(_liveRouteAt!).inSeconds < 30) return;
-      _liveRouteAt = now;
-      var points = [driver, from];
-      try {
-        final r = await _deps.route(driver, from);
-        if (r.points.length > 1) points = r.points;
-      } catch (_) {}
-      if (!mounted) return;
-      setState(() => _toPickup = points);
-      _mapChanges.value++;
+      if (!on || stage != ShipmentStage.accepted || driver == null || from == null) {
+        _toPickup.stop();
+        return;
+      }
+      _toPickup.request(driver, from, every: const Duration(seconds: 30));
     } catch (_) {}
   }
 
@@ -403,10 +411,6 @@ class ShippingDetailState extends State<ShippingDetail> {
     final live = _live;
     final driver =
         live == null ? null : shipPoint(live['driver_latitude'], live['driver_longitude']);
-    final points = _route.length > 1 ? _route : [from, to];
-    final lineColor = stage == ShipmentStage.onWay || stage == ShipmentStage.completed
-        ? shipGreen
-        : shipLineGray;
     String? big, small;
     if (driver != null) {
       switch (stage) {
@@ -424,47 +428,23 @@ class ShippingDetailState extends State<ShippingDetail> {
           break;
       }
     }
-    return ShipMap(
+    _framed = shipFramed(_framed, [from, to, ..._route.points], driver);
+    return ShipTrackingMap(
       tiles: _deps.tiles,
       radius: radius,
-      fit: [from, to, ..._route],
-      lines: [
-        if (stage == ShipmentStage.accepted && driver != null)
-          Polyline(
-              points: _toPickup.length > 1 ? _toPickup : [driver, from],
-              strokeWidth: 6,
-              color: shipOrange),
-        if (stage != ShipmentStage.searching && stage != ShipmentStage.expired)
-          Polyline(points: points, strokeWidth: 6, color: lineColor),
-      ],
-      markers: [
-        shipPin(from, Icons.storefront_rounded, shipOrange),
-        shipPin(to, Icons.home_rounded, shipGreen),
-        if (driver != null) shipPin(driver, Icons.two_wheeler_rounded, RUi.blue),
-      ],
-      overlays: [
-        if (big != null) ...[
-          Positioned(
-            left: 12,
-            top: 12,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-              decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(12),
-                  boxShadow: const [BoxShadow(color: Color(0x33000000), blurRadius: 8)]),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(big, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                Text(small!,
-                    style: const TextStyle(fontSize: 12, color: ExpressColors.textMuted)),
-              ]),
-            ),
-          ),
-          const Positioned(right: 12, top: 12, child: _LiveChip()),
-        ],
-        if (onBig != null)
-          Positioned(right: 8, bottom: 8, child: ShipBigMapButton(onTap: onBig)),
-      ],
+      from: from,
+      to: to,
+      route: _route.points,
+      alsoFit: [if (_framed != null) _framed!],
+      driver: driver,
+      toPickup: stage == ShipmentStage.accepted && driver != null ? _toPickup.points : null,
+      showRoute: stage != ShipmentStage.searching && stage != ShipmentStage.expired,
+      routeColor: stage == ShipmentStage.onWay || stage == ShipmentStage.completed
+          ? shipGreen
+          : shipLineGray,
+      big: big,
+      small: small,
+      onBig: onBig,
     );
   }
 
@@ -512,71 +492,19 @@ class ShippingDetailState extends State<ShippingDetail> {
     );
   }
 
-  void _openBigMap() {
-    final wide = shipWide(context);
-    showDialog<void>(
-      context: context,
-      builder: (context) => Dialog(
-        constraints: const BoxConstraints(),
-        insetPadding: wide ? const EdgeInsets.all(28) : EdgeInsets.zero,
-        shape: wide
-            ? RoundedRectangleBorder(borderRadius: BorderRadius.circular(18))
-            : const RoundedRectangleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1000),
-          child: Column(children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
-              child: Row(children: [
-                Expanded(
-                  child: Text('Envío #${_detail!['code']}',
-                      style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                ),
-                IconButton(
-                    tooltip: 'Cerrar',
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close)),
-              ]),
-            ),
-            Expanded(
-              child: ValueListenableBuilder(
-                valueListenable: _mapChanges,
-                builder: (_, __, ___) => _map(_detail!, radius: 0),
-              ),
-            ),
-          ]),
-        ),
-      ),
-    );
+  Future<void> _openBigMap() async {
+    _bigMap = true;
+    await showShipBigMap(context,
+        title: 'Envío #${_detail!['code']}',
+        changes: _mapChanges,
+        map: (_) => _map(_detail!, radius: 0));
+    _bigMap = false;
   }
 
   Widget _driverCard(Map<String, dynamic> d, Map<String, dynamic> driver) {
     final name = shipText(driver['name']);
-    final phone = shipText(driver['phone']);
-    final rating = shipNum(driver['rating']);
-    final sub = [
-      if (rating != null && rating > 0) '★ ${rating.toStringAsFixed(1)}',
-      shipText(driver['vehicle']).isNotEmpty
-          ? shipText(driver['vehicle'])
-          : shipText(driver['vehicle_type']).isEmpty
-              ? ''
-              : courierVehicleLabel(driver['vehicle_type']),
-      if (shipText(driver['plate']).isNotEmpty) 'Placa ${shipText(driver['plate'])}',
-    ].where((s) => s.isNotEmpty).join(' · ');
     final canChat = d['can_chat'] == true && shipText(d['trip_id']).isNotEmpty;
-    final buttons = <Widget>[
-      if (phone.isNotEmpty) ...[
-        OutlinedButton.icon(
-            onPressed: () => _deps.open(Uri(scheme: 'tel', path: phone)),
-            icon: const Icon(Icons.call_rounded, size: 18),
-            label: const Text('Llamar')),
-        OutlinedButton.icon(
-            onPressed: () => _deps.open(
-                Uri.https('wa.me', '/${phone.replaceAll(RegExp(r'\D'), '')}')),
-            icon: const Icon(Icons.chat_rounded, size: 18),
-            label: const Text('WhatsApp')),
-      ],
+    return ShipDriverCard(driver: driver, open: _deps.open, actions: [
       if (canChat)
         OutlinedButton.icon(
             onPressed: () => showDialog<void>(
@@ -586,44 +514,7 @@ class ShippingDetailState extends State<ShippingDetail> {
                 ),
             icon: const Icon(Icons.forum_outlined, size: 18),
             label: Text(_messages > 0 ? 'Chat · $_messages' : 'Chat')),
-    ];
-    return RCard(
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        const ShipCap('REPARTIDOR'),
-        Row(children: [
-          Container(
-            width: 46,
-            height: 46,
-            alignment: Alignment.center,
-            decoration: const BoxDecoration(shape: BoxShape.circle, gradient: RUi.heroGradient),
-            child: Text(name.substring(0, 1).toUpperCase(),
-                style: const TextStyle(
-                    color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900)),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(name, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-              Text(sub, style: shipMuted13),
-            ]),
-          ),
-        ]),
-        if (buttons.isNotEmpty) ...[
-          const SizedBox(height: 12),
-          if (shipWide(context))
-            Row(children: [
-              for (final (i, b) in buttons.indexed) ...[
-                if (i > 0) const SizedBox(width: 8),
-                Expanded(child: b),
-              ],
-            ])
-          else
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              for (final (i, b) in buttons.indexed) ...[if (i > 0) const SizedBox(height: 8), b],
-            ]),
-        ],
-      ]),
-    );
+    ]);
   }
 
   String _when(Object? at) {
@@ -808,23 +699,6 @@ class ShippingDetailState extends State<ShippingDetail> {
   }
 }
 
-class _LiveChip extends StatelessWidget {
-  const _LiveChip();
-
-  @override
-  Widget build(BuildContext context) => Container(
-        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-        decoration:
-            BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(99)),
-        child: const Row(mainAxisSize: MainAxisSize.min, children: [
-          Icon(Icons.circle, size: 8, color: shipGreen),
-          SizedBox(width: 4),
-          Text('En vivo',
-              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: shipGreen)),
-        ]),
-      );
-}
-
 /// Una foto del envío, o el motivo por el que el repartidor no pudo tomarla.
 typedef ShipmentPhoto = ({String label, String path, Object? at, String skipReason});
 
@@ -934,79 +808,16 @@ class ShipmentTimeline extends StatelessWidget {
     };
     return Column(children: [
       for (var i = 0; i < steps.length; i++)
-        _step(
-          steps[i],
+        ShipTimelineStep(
+          title: steps[i].$1,
+          time: steps[i].$2,
+          place: steps[i].$3,
           last: i == steps.length - 1,
           now: i == current,
           bad: stopped && i == 1,
           done: stopped ? i == 0 : i != current && (current < 0 || i < current),
         ),
     ]);
-  }
-
-  Widget _step((String, String, String) s,
-      {required bool last, required bool now, required bool bad, required bool done}) {
-    final (title, time, place) = s;
-    final lit = done || now || bad;
-    return IntrinsicHeight(
-      child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        SizedBox(
-          width: 22,
-          child: Column(children: [
-            Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: bad
-                    ? RUi.red
-                    : done
-                        ? shipGreen
-                        : now
-                            ? RUi.blue
-                            : shipSoftGray,
-                boxShadow:
-                    now ? const [BoxShadow(color: Color(0xFFC6D6F8), spreadRadius: 4)] : null,
-              ),
-              child: done
-                  ? const Icon(Icons.check, size: 13, color: Colors.white)
-                  : bad
-                      ? const Icon(Icons.close, size: 13, color: Colors.white)
-                      : null,
-            ),
-            if (!last)
-              Expanded(child: Container(width: 3, color: done ? shipGreen : shipSoftGray)),
-          ]),
-        ),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Padding(
-            padding: EdgeInsets.only(bottom: last ? 0 : 16),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Expanded(
-                  child: Text(title,
-                      style: TextStyle(
-                          fontWeight: FontWeight.w700,
-                          color: bad
-                              ? RUi.red
-                              : now
-                                  ? RUi.blue
-                                  : done
-                                      ? ExpressColors.text
-                                      : shipLineGray)),
-                ),
-                if (lit)
-                  Text(time, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-              ]),
-              Text(place,
-                  style: TextStyle(
-                      fontSize: 13, color: lit ? ExpressColors.textMuted : shipLineGray)),
-            ]),
-          ),
-        ),
-      ]),
-    );
   }
 }
 
