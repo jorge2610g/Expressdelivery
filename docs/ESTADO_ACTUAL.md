@@ -13,7 +13,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 | Panel `https://admin.expressviajes.online/` | 1.1.8+56 | Al unir en Adminexpress con `[deploy-admin-central]` |
 | Android Express `com.express.usuario1` | 1.6.19 (208), en Google Play Producción al 100 % desde el 2026-12-22, marcada crítica y avisada | Solo si el propietario escribe «genera APK» |
 | Android del panel `com.expressdelivery.admin` | 1.1.8 (56) | Se ofrece dentro de la app. No está en Google Play |
-| Android de comercios «Express Aliados» (antes Express Restaurante) `com.expressdelivery.restaurante` | 2.0.7 (2007), APK y AAB firmados el 2026-12-25, todavía con el nombre anterior; el nuevo sale con la siguiente | Se instala a mano hasta que Google acepte la clave nueva |
+| Android de comercios «Express Aliados» (antes Express Restaurante) `com.expressdelivery.restaurante` | 2.0.7 (2007), APK y AAB firmados el 2026-12-25, todavía con el nombre anterior; el nuevo sale con la siguiente | 2.0.7 en Producción de Google Play |
 
 ## En espera del próximo APK
 
@@ -82,7 +82,7 @@ Las cuatro están completas en el repositorio: pasajero, conductor y restaurante
    - Textos del restaurante copiados tal cual del código (al final de `docs/maquetas/flujo-restaurante/LEEME.md`).
    - Si el servidor bloquea las acciones de conductor de cuentas de Producción desde la web, la prioridad de conductores en Prueba, y qué pasa con las ofertas pendientes al desconectarse.
 2. **Panel nuevo:** probarlo con sesiones reales (super administrador y operador de ciudad), en la web y en Express Admin 1.1.6.
-3. **Restaurantes en Google Play:** falta que Google acepte la clave de subida nueva y dar acceso a la cuenta que publica (el 2026-12-25 Google aún respondía 403, sin permiso). La ficha de Play también debe cambiar de nombre a «Express Aliados». También permitir `online.expressviajes.express_restaurante://login-callback/` en Supabase Auth para entrar con Google desde la app.
+3. **Restaurantes en Google Play:** la 2.0.7 es pública y la ficha ya se llama «Express Aliados». La cuenta que publica tiene acceso solo a pruebas; las versiones nuevas se suben a prueba interna con `.github/play-restaurante-subir.json`. Producción la decide el propietario. También permitir `online.expressviajes.express_restaurante://login-callback/` en Supabase Auth para entrar con Google desde la app.
 4. **Falta en el servidor:** verificación automática de la foto y los documentos renovados del conductor. Hoy van a revisión.
 5. **Falta probar en teléfono:** avisos de Express Admin y de Restaurantes con la app cerrada, impresión con una impresora real, PIN del cliente en un pedido real, y la app 208 en Android 14 o superior.
 6. **Llamadas por internet (ZEGO): cupo mensual agotado.** Plan gratis de 100 usuarios al mes (MAU); el 2026-12-25 marcaba 101 y ZEGO rechaza a los demás (`exceed user mau limit`). Cuenta desde el día 1 de cada mes. La 211 conecta solo con un servicio en curso; revisar el contador a mediados de enero y decidir con el propietario si se paga un plan. Los PR antiguos #1003, #880 y #879 y Adminexpress #356 y #353 se cerraron sin unir por orden del propietario (2026-12-25).

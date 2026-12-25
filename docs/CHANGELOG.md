@@ -1,6 +1,7 @@
 # Registro de cambios de Express
 
 - (PR #1206) **Android: abrir la app ya no corta la música, y la ruta y los vehículos no se despegan del mapa al moverlo.** (1) Stream ponía el teléfono en modo llamada al conectarse; ahora solo durante una llamada. (2) El mapa de Mapbox va 50 ms por detrás (medido en un vídeo del propietario); se compensa en cada cuadro (`lib/map_camera_lag.dart`). Llega con la próxima APK (214). Falta probarlo en teléfonos.
+- (PR #1208) **Express Aliados se sube a la prueba interna de Google Play desde GitHub.** Se pide con `.github/play-restaurante-subir.json` (versión, número, ejecución que la firmó y sha256). Nunca toca Producción y se detiene si Google está revisando otros cambios de la app.
 - (PR #1205) **La app de restaurantes pasa a llamarse Express Aliados.** Cambia el nombre en el portal web de comercios, la app y la maqueta. No cambian el identificador `com.expressdelivery.restaurante`, la firma ni el repositorio. En los teléfonos llega con la próxima APK.
 - (PR #1204) **Express Aliados tiene su propia política de privacidad y su página para eliminar la cuenta.** Quedan en `/aliados/privacidad/` y `/aliados/eliminar-cuenta/`; reemplazan en Google Play los enlaces de otra app y usan el correo `soporte@expressviajes.online`. Falta ponerlas en Play Console y añadir los accesos dentro de la app.
 - (PR #1203) **La 213 ya está en Prueba interna de Google Play.** Migración `20261231100000_reserva_android_213`: reserva el número 213, porque el contador seguía en la 212 que Google rechazó. No cambia Producción.
