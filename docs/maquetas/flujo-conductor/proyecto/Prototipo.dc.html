@@ -121,7 +121,7 @@ class Component extends DCLogic {
   zStep(f) { const m = this.zEl(); if (!m) return; const g = this.zGeom(m), from = this.zTo || this.cam; this.zGo(this.zAt(from, f, [g.cx, g.cy], g)); }
   zMount() { const P = this.zP = new Map(), mid = () => { const [a, b] = [...P.values()]; return { p: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1 }; };
     const rebase = () => { this.zB = P.size > 1 ? { cam: this.cam, ...mid() } : P.size ? { cam: this.cam, p: [...P.values()][0] } : null; };
-    const down = (e) => { if (e.isPrimary) P.clear(); const m = e.target.closest && e.target.closest('[data-zmap="1"]'); if (!m || e.button > 0 || P.size > 1) return; this.zStop(); this.zPaint(); P.set(e.pointerId, this.zPoint(e, this.zGeom(m))); if (P.size === 1) this.zMoved = false; else this.zMoved = true; rebase(); };
+    const down = (e) => { if (e.isPrimary) { P.clear(); this.zDragT = null; } const m = e.target.closest && e.target.closest('[data-zmap="1"]'); if (!m || e.button > 0 || P.size > 1) return; this.zStop(); this.zPaint(); P.set(e.pointerId, this.zPoint(e, this.zGeom(m))); if (P.size === 1) this.zMoved = false; else this.zMoved = true; rebase(); };
     const move = (e) => { if (!P.has(e.pointerId)) return; const m = this.zEl(); if (!m) return; const g = this.zGeom(m); P.set(e.pointerId, this.zPoint(e, g)); const b = this.zB;
       if (P.size > 1) { const n = mid(); this.zSet(this.zAt(b.cam, n.d / b.d, b.p, g, n.p)); return; }
       const p = P.get(e.pointerId), dx = p[0] - b.p[0], dy = p[1] - b.p[1]; if (!this.zMoved) { if (Math.hypot(dx, dy) < 6) return; this.zMoved = true; }
