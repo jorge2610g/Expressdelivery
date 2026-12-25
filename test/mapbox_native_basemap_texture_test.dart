@@ -20,6 +20,23 @@ void main() {
     expect(body, contains('_repaint?.cancel();'));
   });
 
+  test('compensa el retraso sin cambiar la forma del árbol', () {
+    // Solo el árbol devuelto, sin los avisos del mapa.
+    final build = src.substring(src.indexOf('return IgnorePointer('));
+    expect(src, contains('lagCompensation(shown, _sample(widget), view)'));
+    expect(build, contains('transform: _compensation(constraints.biggest)'));
+    expect(build, contains('alignment: Alignment.center'));
+    expect(build, contains('clipBehavior: Clip.hardEdge'));
+    expect(src, contains('const double _overscan = 48;'));
+    for (final side in ['left', 'top', 'right', 'bottom']) {
+      expect(build, contains('$side: -_overscan'));
+    }
+    // Sin ramas: Transform siempre presente y un solo MapWidget.
+    expect(RegExp(r'\bif \(').hasMatch(build), isFalse);
+    expect(RegExp(r'\bMapWidget\(').allMatches(src).length, 1);
+    expect(src, contains('?? Matrix4.identity()'));
+  });
+
   test('ningún mapa de la app crea el nativo por su cuenta', () {
     final users = Directory('lib')
         .listSync(recursive: true)
