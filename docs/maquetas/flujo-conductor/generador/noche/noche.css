@@ -1,0 +1,82 @@
+.noche .phone{container-type:inline-size;flex:1;position:relative;overflow:hidden;background:#EEF1F5;min-height:0;user-select:none;-webkit-user-select:none}
+.noche canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab;display:block}
+.noche canvas:active{cursor:grabbing}
+.noche canvas:focus-visible{outline-offset:-3px}
+.noche .ui{position:absolute;background:rgba(255,255,255,.97);box-shadow:0 4px 16px rgba(15,23,42,.13),0 1px 3px rgba(15,23,42,.08)}
+.noche .rnd{width:44px;height:44px;border-radius:50%;display:grid;place-items:center}
+.noche svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.noche .menu{left:10px;top:10px}
+.noche .money{left:50%;top:10px;transform:translateX(-50%);height:44px;border-radius:22px;padding:0 16px;display:flex;align-items:center;gap:6px;white-space:nowrap}
+.noche .money b{font-size:18px;letter-spacing:-.3px}.noche .money span{font-size:12px;color:#64748B}.noche .money svg{width:15px;height:15px}
+.noche .online{right:10px;top:10px;height:40px;margin-top:2px;border-radius:20px;background:#0F7B3A;color:#fff;padding:0 13px;display:flex;align-items:center;gap:7px;font-size:13px;font-weight:700}
+.noche .online i{width:8px;height:8px;border-radius:50%;background:#fff}
+@container (max-width:380px){.noche .head p{font-size:10.5px}.noche .money{padding:0 10px;left:calc(50% - 16px);gap:4px}.noche .money b{font-size:15.5px}.noche .money svg{display:none}.noche .online{padding:0 10px;font-size:12px;gap:5px}}
+.noche .bottom{position:absolute;left:10px;right:10px;bottom:8px;pointer-events:none;display:flex;flex-direction:column;gap:8px}
+.noche .bottom>*{pointer-events:auto}
+.noche .row{display:flex;align-items:flex-end;justify-content:space-between;pointer-events:none}
+.noche .row>*{pointer-events:auto}
+.noche .bottom .ui{position:static}
+.noche .seg{display:flex;padding:4px;border-radius:24px;gap:2px}
+.noche .seg>*{height:34px;padding:0 14px;border-radius:17px;display:grid;place-items:center;font-size:13px;font-weight:700;color:#475569}
+.noche .seg .on{background:#0B57D0;color:#fff}
+.noche .side{display:flex;flex-direction:column;gap:8px;align-items:center}
+.noche .zoom{width:44px;border-radius:22px;overflow:hidden;display:flex;flex-direction:column}
+.noche .zoom button{height:42px;display:grid;place-items:center}
+.noche .zoom button+button{border-top:1px solid #E8EDF3}
+.noche .card{border-radius:20px;padding:11px 10px 9px}
+.noche .head{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 5px}
+.noche .head h2{font-size:15.5px;letter-spacing:-.2px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.noche .head p{font-size:11.5px;color:#64748B;margin-top:1px;white-space:nowrap}
+.noche .q{flex:none;width:24px;height:24px;border-radius:50%;border:1.7px solid #94A3B8;color:#64748B;display:grid;place-items:center;font-size:13px;font-weight:700}
+.noche .bands{display:flex;margin-top:8px;background:#F1F4F8;border-radius:14px;padding:3px}
+.noche .bands button{flex:1;height:34px;border-radius:11px;font-size:12px;font-weight:700;color:#334155;white-space:nowrap;transition:background .25s,color .25s}
+.noche .bands button[aria-pressed=true]{background:#0B57D0;color:#fff;box-shadow:0 2px 8px rgba(11,87,208,.35)}
+.noche nav{border-radius:22px;display:flex;padding:5px}
+.noche nav span{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:10px;font-weight:600;color:#475569;padding:5px 0 4px;border-radius:17px}
+.noche nav span.on{background:#E7F0FD;color:#0B57D0;font-weight:750}
+.noche nav svg{width:20px;height:20px}
+.noche .attr{position:absolute;right:62px;font-size:9px;color:#64748B;background:rgba(255,255,255,.7);padding:1px 5px;border-radius:5px;pointer-events:none;white-space:nowrap}
+.noche footer{display:none}
+.noche .ui{background:rgba(19,26,40,.95);color:#E8EDF7;box-shadow:0 4px 18px rgba(0,0,0,.45),0 0 0 1px rgba(255,255,255,.07)}
+.noche .ui.online{background:#0F7B3A;color:#fff}
+.noche .money span,.noche .head p{color:#93A1BC}
+.noche .seg>*{color:#B7C2D8}.noche .seg .on{background:#2F74EA;color:#fff}
+.noche .zoom button+button{border-color:#2A3650}
+.noche .q{border-color:#56658A;color:#93A1BC}
+.noche .bands{background:#232D43}.noche .bands button{color:#C5CFE2}
+.noche .bands button[aria-pressed=true]{background:#2F74EA;color:#fff}
+.noche nav span{color:#8E9BB5}.noche nav span.on{background:#1F2E4D;color:#7FB0FF}
+.noche .attr{background:rgba(19,26,40,.7);color:#8E9BB5}
+.noche .play{display:flex;align-items:center;justify-content:center;pointer-events:auto;height:42px;padding:0 17px;border-radius:21px;font-size:13px;font-weight:750;color:#0B57D0;white-space:nowrap}
+.noche .ui.play{color:#8FBCFF}
+.noche .counts,.noche .simbar{display:none}
+.noche .playing .head p,.noche .playing .q,.noche .playing .bands{display:none}
+.noche .playing .head h2{white-space:normal;font-size:14.5px;line-height:1.25;min-height:36px;display:flex;align-items:center}
+.noche .playing .counts{display:flex;gap:6px;margin-top:6px}
+.noche .counts span{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;background:#F1F4F8;border-radius:11px;height:32px;font-size:11.5px;font-weight:600;color:#475569;white-space:nowrap}
+.noche .counts b{font-size:15px;color:#0F172A;min-width:17px;text-align:left}
+.noche .counts i{width:11px;height:11px;border-radius:50%;flex:none}
+.noche .counts i.req{border:3px solid #2F74EA;background:#fff}.noche .counts i.drv{background:#0F172A;border:2px solid #fff;box-shadow:0 0 0 1px #0F172A}
+.noche .playing .simbar{display:flex;align-items:center;gap:10px;margin-top:7px;padding:0 4px}
+.noche .prog{flex:1;display:flex;gap:4px}
+.noche .prog i{flex:1;height:5px;border-radius:3px;background:linear-gradient(#2F74EA,#2F74EA) 0/var(--p,0%) 100% no-repeat #E2E8F0}
+.noche .simbar button{font-size:12px;font-weight:700;color:#64748B;height:28px;padding:0 6px}
+.noche .counts span{background:#232D43;color:#AEBAD2}.noche .counts b{color:#fff}
+.noche .counts i.drv{background:#fff;border-color:#0F172A;box-shadow:0 0 0 1px #fff}
+.noche .prog i{background-color:#2A3650}.noche .simbar button{color:#AEBAD2}
+@container (max-width:380px){.noche .head h2{font-size:14px}.noche .counts span{font-size:10.5px;gap:3px}.noche .playing .head h2{font-size:13.5px}}
+.noche{position:absolute;inset:0;z-index:20;background:#1E2636;font-family:system-ui,-apple-system,Roboto,"Segoe UI",sans-serif;color:#0F172A;-webkit-font-smoothing:antialiased}
+.noche *{box-sizing:border-box;margin:0;padding:0}
+.noche button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+.noche .phone{position:absolute;inset:0}
+.noche .menu,.noche .money{top:26px}
+.noche .online{top:26px}
+.noche button.q{background:transparent;width:28px;height:28px}
+.noche .ayuda{position:absolute;inset:0;z-index:5}
+.noche .ayuda[hidden]{display:none}
+.noche .velo{position:absolute;inset:0;width:100%;background:rgba(5,10,20,.55)}
+.noche .hoja{position:absolute;left:0;right:0;bottom:0;max-height:92%;overflow:auto;background:#131A28;color:#E8EDF7;border-radius:28px 28px 0 0;padding:20px;display:flex;flex-direction:column;gap:14px}
+.noche .hoja h3{font-size:20px}
+.noche .hoja div{display:flex;flex-direction:column;gap:2px}
+.noche .hoja b{font-size:15px}.noche .hoja span{font-size:13.5px;line-height:1.4;color:#93A1BC}
+.noche .hoja .ok{min-height:52px;border-radius:26px;background:#2F74EA;color:#fff;font-weight:800}

@@ -19,7 +19,7 @@ Pedido del propietario (2026-12-22). Va aparte de la del pasajero (`../flujo-pas
 | 9 | Trabajo: vehículo y documentos, servicios, nivel, campeonato y suscripción (se abren desde Perfil) | `lib/driver_setup.dart`, `lib/driver_work_permissions_page.dart`, `lib/driver_level_page.dart`, `lib/driver_championship_page.dart`, `lib/driver_subscription_page.dart` | **En la app** desde el 2026-12-22 (también `lib/driver_documents_view.dart` y `lib/driver_priority_page.dart`). Renovar carnet o licencia usa la misma verificación automática (`lib/driver_setup.dart`). Con la aprobación automática apagada en la ciudad va a revisión. Sin probar en teléfono |
 | 10 | Menú: retos, referidos, tutoriales, Centro Express, permisos y ventana flotante | `lib/driver_benefits_pages.dart` (retos y referidos), `lib/driver_tutorials_page.dart`, `lib/connected_center.dart`, `lib/avisos_page.dart`, `lib/driver_permissions_page.dart` | **En la app** desde el 2026-12-22 |
 | 11 | Avisos al conectarse: documentos, suscripción, deuda, videos, Moto Plus, WhatsApp, GPS, zona, revisión y suspensión | `_toggleOnline`, `_chooseMotoMode`, `_checkIntegrityStatus`, `_showSubscriptionExpiredDialog` (`lib/video_style_home.dart`), `lib/driver_blocker_actions.dart`, `lib/whatsapp_verification_gate.dart` | **En la app** desde el 2026-12-22 (`lib/driver_notice_sheet.dart`) |
-| 12 | Adicionales por zona y hora («panal») | `lib/driver_zone_extras.dart`, `lib/driver_zone_extras_ui.dart` | **Aprobada y aplicada** (2026-12-24). En `generador/adicionales.py` |
+| 12 | Calor y adicionales en un solo mapa («Noche») | `lib/driver_zone_extras.dart`, `lib/driver_zone_extras_ui.dart` | **Aprobada** (2026-12-25). En `generador/adicionales.py` y `generador/noche/` |
 
 ## Pantalla 1: Inicio, modelo A
 
@@ -172,16 +172,14 @@ La barra inferior ya navega entre las cinco pantallas y se oculta al bajar, como
 
 Los montos cuadran entre pantallas: hoy $ 18.400 en Inicio, Historial y Ganancias.
 
-## Pantalla 12: adicionales por zona y hora (aprobada y aplicada; aspecto nuevo solo en la maqueta)
+## Pantalla 12: calor y adicionales en un solo mapa («Noche», aprobada 2026-12-25)
 
-- El Inicio cambia entre «Calor» y «Adicionales». Toda la zona paga un solo extra (Bs 1, 2 o 3) por viaje recogido ahí; la barra de horas muestra cómo cambia.
-- **Zonas como polígonos con panal** (propietario, 2026-12-25; referencia: mapa de zonas de Yango). Siete zonas grandes pegadas, de lados rectos que siguen calles, con borde fino y relleno azul translúcido según el monto; la elegida tiene el borde más marcado. De lejos solo los polígonos. Al acercar aparece dentro un panal pequeño de líneas blancas, recortado por el borde; cada celda se ve entre unos 10 y 22 px y al pasar de ahí se funde con uno de la mitad de tamaño (dos `<pattern>`, sin miles de piezas).
-- **Falta en la app:** la app y el panel todavía usan cuadritos de 50 m como borde de la zona y para decidir el pago. Pasarlos a polígono está pendiente hasta que el propietario vea esta maqueta.
-- **El mapa se acerca y se aleja de verdad**, en «Adicionales» y en «Calor»: pellizco con dos dedos, rueda o trackpad y botones «+» y «−» (también con el teclado); se arrastra con un dedo o el ratón. «Mi ubicación» vuelve a la vista de entrada. Los pasos «12. Zonas de lejos», «12a. De cerca», etc. llevan a su nivel con una animación corta (sin ella si el teléfono pide menos movimiento). Calles, montos, marcador y líneas conservan su tamaño; de lejos se muestran menos nombres. El acercamiento se conserva al cambiar de horario o de vista. Arrastrar no toca la zona; un toque sí. Solo en la pantalla 12; los demás mapas no cambian. El código está en `generador/adicionales.py` (`CLASS`).
-- El monto va dentro de su zona, en un sitio fijo que no tapa al conductor.
-- **Solo viajes a precio fijo; los ofertados no suman adicional** (propietario, 2026-12-24).
-- Aprobado: lo paga Express (el pasajero paga lo mismo), cuenta la zona de recogida, se acredita al completar el viaje y no se puede retirar.
-- El conductor lo ve en la solicitud, en el viaje, al cobrar y en la Billetera. Los montos se ponen en el panel (R35 de su maqueta).
+- **Un solo mapa.** Con los adicionales encendidos se quita el selector «Calor / Adicionales». El azul muestra dónde piden; si en un barrio faltan conductores, el adicional se enciende solo y se apaga cuando llegan. También puede haber horarios fijos. Apagado (hoy Producción), el Inicio y el mapa de calor quedan como siempre.
+- **Aspecto:** mapa oscuro aunque la app esté en claro, mar azul profundo, barrios con su forma real y línea clara fina, mancha azul donde hay calor, panal pequeño de cerca, monto en blanco («+$300») solo donde hay adicional. Sin calor ni monto, solo la línea. Globo «Estás en Mercado · +$300» sobre el conductor.
+- **Tarjeta:** «Estás en Mercado · + $300 por viaje» y «Ahora, de 17:00 a 19:00 · Precio fijo y ofertados» (o «Ahora · Piden mucho aquí · …» si viene por demanda). Sin adicional: «Barrio Brasil · sin adicional ahora» y «Más cerca: Mercado + $300». La barra de horas solo sale si hay horarios.
+- **Cuenta en precio fijo y en ofertados.** Si coinciden horario y demanda, se paga el mayor. Se paga al terminar el viaje y tiene tope diario. Al conductor nunca se le muestran cantidades de pasajeros.
+- **En la maqueta** el mapa es el modelo 1 aprobado, con los 11 barrios de Iquique en pesos: se acerca y se aleja (pellizco, rueda, «+» y «−»), se arrastra y se toca un barrio. «▶ Ver cómo funciona» es una explicación solo de la maqueta (muestra pasajeros y conductores de ejemplo); **la app no lo tiene**, ni los botones «+» y «−». Los pasos de solicitud, viaje, cobro y billetera (12g a 12k) siguen dibujados en bolivianos. Capturas `12*.png`.
+- **En la app:** se refresca cada 45 segundos con el mapa a la vista y al volver a la app. El mapa base es el oscuro de la app (no el dibujo de la maqueta). Falta probarlo en teléfono.
 
 ## Pantalla 1: lo que tiene hoy la app (`capturas/hoy/`)
 
