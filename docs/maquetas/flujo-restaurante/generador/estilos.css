@@ -47,7 +47,7 @@ p,h1,h2,h3{margin:0}
 .nv em{margin-left:auto;background:#f59e0b;color:#1f1300;font:900 11.5px/1 RobotoE,Arial;border-radius:99px;padding:5px 8px}
 .lado .pie{border-top:1px solid #1c2c52;padding:8px 12px 14px}
 .lado .pie button{display:flex;gap:11px;align-items:center;min-height:46px;width:100%;padding:0 12px;font-weight:700;color:#93a3c4}
-.lado .pie button+button{color:#fca5a5}
+.lado .pie button:last-child{color:#fca5a5}
 .barra{height:64px;flex:none;background:#fff;border-bottom:1px solid var(--ln);display:flex;align-items:center;gap:6px;padding:0 20px 0 24px}
 .barra h2{font-size:20px;font-weight:700;flex:1;white-space:nowrap}
 .tel .barra{height:56px;padding:0 8px 0 4px}.tel .barra h2{font-size:18px;font-weight:800;overflow:hidden;text-overflow:ellipsis}
