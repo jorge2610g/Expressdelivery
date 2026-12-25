@@ -62,7 +62,7 @@ void main() {
 
   testWidgets('login: correo o Google, sin registro', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: RestaurantPortalLogin()));
-    expect(find.text('Panel de comercios Express'), findsOneWidget);
+    expect(find.text('Express Aliados'), findsOneWidget);
     expect(find.text('Correo electrónico'), findsOneWidget);
     expect(find.text('Contraseña'), findsOneWidget);
     expect(find.text('Ingresar'), findsOneWidget);

@@ -9,7 +9,7 @@ Todo se escribe en español, incluidos los PRs, los commits y los informes.
 - **Una sola app Android:** `com.express.usuario1`, entrypoint `lib/mobile_main.dart`.
 - **Una sola web de pasajeros y conductores:** `https://expressviajes.online/`, entrypoint `lib/web_main.dart`. El modo conductor en la web es solo para cuentas de Prueba.
 - **Un solo panel:** `https://admin.expressviajes.online/` (repositorio `jorge2610g/Adminexpress`).
-- **Express Restaurante** es la única app aparte: es para el comercio y vive en el repositorio `jorge2610g/Express_Restaurante`.
+- **Express Aliados** (antes Express Restaurante) es la única app aparte: es para el comercio y vive en el repositorio `jorge2610g/Express_Restaurante`.
 - No hay app de repartidor: los repartidores usan Express con las mismas pantallas del conductor.
 - **Prueba y Producción** son contextos de **cuenta** (`account_runtime_bindings.environment`), no binarios ni URLs.
   - Comparten la configuración de ciudades, zonas, tarifas y servicios.

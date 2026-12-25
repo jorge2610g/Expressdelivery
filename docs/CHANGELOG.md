@@ -1,5 +1,6 @@
 # Registro de cambios de Express
 
+- (PR #1205) **La app de restaurantes pasa a llamarse Express Aliados.** Cambia el nombre en el portal web de comercios, la app y la maqueta. No cambian el identificador `com.expressdelivery.restaurante`, la firma ni el repositorio. En los teléfonos llega con la próxima APK.
 - (PR #1204) **Express Aliados tiene su propia política de privacidad y su página para eliminar la cuenta.** Quedan en `/aliados/privacidad/` y `/aliados/eliminar-cuenta/`; reemplazan en Google Play los enlaces de otra app y usan el correo `soporte@expressviajes.online`. Falta ponerlas en Play Console y añadir los accesos dentro de la app.
 - (PR #1203) **La 213 ya está en Prueba interna de Google Play.** Migración `20261231100000_reserva_android_213`: reserva el número 213, porque el contador seguía en la 212 que Google rechazó. No cambia Producción.
 - (PR #1202) **Android 1.6.24+213 para Prueba interna.** Lleva #1201 (al colgar con el teléfono bloqueado dice «Llamada finalizada») y todo lo de la 212.

@@ -27,7 +27,7 @@ Plataforma de movilidad y reparto en **Trinidad (Bolivia, BOB)** e **Iquique (Ch
 |---|---|---|
 | App y web de pasajeros y conductores | `jorge2610g/Expressdelivery` (este) | Android `com.express.usuario1` (entrypoint `lib/mobile_main.dart`) y web `https://expressviajes.online/` (`lib/web_main.dart`) |
 | Panel de administración | `jorge2610g/Adminexpress` | `https://admin.expressviajes.online/` y app Android `com.expressdelivery.admin` (mismo código; se actualiza desde la propia app) |
-| App del restaurante | `jorge2610g/Express_Restaurante` | Android `com.expressdelivery.restaurante`, con las pantallas del portal `https://expressviajes.online/restaurantes/` (se traen con `tool/sincronizar_portal.py`) |
+| App de comercios, Express Aliados (antes Express Restaurante) | `jorge2610g/Express_Restaurante` | Android `com.expressdelivery.restaurante`, con las pantallas del portal `https://expressviajes.online/restaurantes/` (se traen con `tool/sincronizar_portal.py`) |
 | Backend | Supabase `zgpijrznvaskgcmauwxx` | Postgres, RLS, RPC, Edge Functions y cron |
 
 **Hay una sola app y una sola web de pasajeros y conductores.** El panel y el restaurante son productos aparte. No crear APKs, dominios ni pipelines de «Preview» o «QA».

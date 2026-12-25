@@ -15,7 +15,7 @@ Un pedido de restaurante es **el mismo flujo y las mismas pantallas que un viaje
 
 - «No quiero que te inventes tarjetas ni módulos»: se reutilizan las tarjetas, el mapa, la llamada y el chat del taxi.
 - El repartidor usa la app Express de siempre. No existe una app «Express_Repartidor».
-- El local opera desde el portal `/restaurantes/` (y la app separada Express Restaurante, repo `jorge2610g/Express_Restaurante`).
+- El local opera desde el portal `/restaurantes/` (y la app separada Express Aliados, antes Express Restaurante, repo `jorge2610g/Express_Restaurante`).
 
 ## Archivos principales
 

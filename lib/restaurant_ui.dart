@@ -41,7 +41,7 @@ class RUi {
       ? const EdgeInsets.fromLTRB(24, 20, 24, 40)
       : const EdgeInsets.fromLTRB(16, 16, 16, 32);
 
-  /// Tema solo del portal de restaurantes (web y app Express Restaurante), con
+  /// Tema solo del portal de restaurantes (web y app Express Aliados), con
   /// las medidas de `docs/maquetas/flujo-restaurante/generador/estilos.css`.
   /// Parte del tema claro de Express sin cambiarlo para pasajeros ni conductores.
   static ThemeData theme() {
