@@ -207,6 +207,11 @@ class ExpressPrivateVoiceCall {
       expressCallPushHandler = _onCallPush;
       _callActions.setMethodCallHandler((call) async {
         if (call.method == 'callActionAvailable') await consumeCallAction();
+        if (call.method == 'hangUp') {
+          final args = call.arguments;
+          final callID = args is Map ? args['callId']?.toString() ?? '' : '';
+          await ExpressStreamNativeCall.instance.hangUp(callID);
+        }
       });
     }
   }
@@ -270,6 +275,9 @@ class ExpressPrivateVoiceCall {
         eventName: 'stream_incoming_call_failed',
         fatal: false,
       ));
+    }
+    if (action == 'accept' && problem != null) {
+      await ExpressStreamNativeCall.instance.callFailed();
     }
     final context = _navigatorKey?.currentContext;
     if (action != null && problem != null && context != null && context.mounted) {

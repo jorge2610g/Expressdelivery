@@ -1019,6 +1019,16 @@ Los botones «Simular» no pasan a la app.
 - «Cargando más…» del Historial muestra dos filas de esqueleto, sin círculo.
 - Una pantalla nueva que carga datos debe usar `ExpressSkeleton`; la prueba `express_skeleton_test.dart` falla si vuelve el círculo centrado.
 
+### 4.30 Llamada con el teléfono bloqueado y en segundo plano (capturas `35` a `35d`)
+
+La pantalla de llamada es la de la app (`lib/express_call_page.dart`), sin cambios de textos, colores ni botones. El conductor tiene los mismos estados (4k a 4n de su maqueta). En la maqueta, `generador/llamada.py`; la usan las dos.
+
+- **Entrante con el teléfono bloqueado (`35`):** pantalla completa, con la hora y la fecha del teléfono arriba. «Rechazar» y «Contestar». Al contestar pasa a «En llamada» sin desbloquear (`35a`).
+- **Usando otra app (`35b`):** aviso de llamada de Android arriba, con el nombre, «Te está llamando por Express», «Rechazar» y «Contestar».
+- **En llamada con la app en segundo plano (`35c`):** aviso fijo con el nombre, el cronómetro y «Colgar». Tocarlo vuelve a la llamada.
+- **Permiso (`35d`):** hoja que sale una sola vez, al terminar una llamada, si falta el permiso. «Ver las llamadas con el teléfono bloqueado», «Permite que Express encienda la pantalla para contestar sin desbloquear el teléfono.», «Permitir» y «Ahora no».
+- Solo Android. «Simular: salir de la app» es de la maqueta y no va en la app.
+
 ## 5. Decisiones pendientes (preguntar antes de implementar)
 
 - **D1 – Letra.** La maqueta usa Inter en el inicio y el mapa, y Roboto en el resto; la app usa la letra del sistema. ¿Se agrega Inter o todo queda con la del sistema?

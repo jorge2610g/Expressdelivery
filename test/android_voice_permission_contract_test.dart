@@ -8,6 +8,8 @@ void main() {
     expect(workflow, contains('android.permission.RECORD_AUDIO'));
     expect(workflow, contains('android.permission.MODIFY_AUDIO_SETTINGS'));
     expect(workflow, contains('android.permission.USE_FULL_SCREEN_INTENT'));
+    // Sin él, Android 14 corta el micrófono con la app en segundo plano.
+    expect(workflow, contains('android.permission.FOREGROUND_SERVICE_MICROPHONE'));
     // The overlay permission must be declared in the generated manifest and
     // checked by the guard, so a regenerated android/ folder cannot lose it.
     expect(

@@ -67,10 +67,38 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
         callChannel = MethodChannel(binding.binaryMessenger, CallNotifier.CHANNEL).also { calls ->
             calls.setMethodCallHandler { call, result ->
                 val ctx = context
-                if (call.method == "consumeCallAction" && ctx != null) {
-                    result.success(CallNotifier.consume(ctx))
-                } else {
-                    result.notImplemented()
+                if (ctx == null) return@setMethodCallHandler result.success(null)
+                val callId = call.argument<String>("callId")
+                val maxSeconds = call.argument<Int>("maxSeconds") ?: 300
+                when (call.method) {
+                    "consumeCallAction" -> result.success(CallNotifier.consume(ctx))
+                    // La pantalla de llamada ya está puesta: se ve sobre el bloqueo.
+                    "callScreenShown" -> {
+                        if (callId != null) CallNotifier.cancel(ctx, callId)
+                        CallWindow.screenShown(maxSeconds)
+                        // Con el teléfono bloqueado, la pantalla muestra la hora.
+                        result.success(CallWindow.isLocked(ctx))
+                    }
+                    // Arranca o actualiza el aviso fijo (y el micrófono en segundo plano).
+                    "callOngoing" -> result.success(
+                        !callId.isNullOrBlank() && CallService.show(
+                            ctx,
+                            callId,
+                            call.argument<String>("name").orEmpty(),
+                            call.argument<String>("status").orEmpty(),
+                            call.argument<Number>("connectedAtMillis")?.toLong() ?: 0L,
+                            maxSeconds,
+                        ),
+                    )
+                    // Colgada o fallida: nada queda encendido ni sobre el bloqueo.
+                    "callEnded" -> {
+                        CallService.stop(ctx)
+                        CallWindow.release()
+                        if (callId != null) CallNotifier.cancel(ctx, callId)
+                        result.success(null)
+                    }
+                    "isDeviceLocked" -> result.success(CallWindow.isLocked(ctx))
+                    else -> result.notImplemented()
                 }
             }
         }
@@ -79,6 +107,9 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        // Sin Flutter no hay llamada.
+        CallService.stop(binding.applicationContext)
+        CallWindow.release()
         channel?.setMethodCallHandler(null)
         channel = null
         tripChannel?.setMethodCallHandler(null)
@@ -118,12 +149,17 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
         activityBinding?.removeOnNewIntentListener(this)
         activityBinding = binding
         binding.addOnNewIntentListener(this)
+        CallWindow.attach(binding.activity)
         captureTripAction(binding.activity, binding.activity.intent)
         captureCallAction(binding.activity, binding.activity.intent)
     }
 
     private fun captureCallAction(ctx: Context?, intent: Intent?) {
-        if (ctx == null || intent == null || !CallNotifier.capture(ctx, intent)) return
+        if (ctx == null || intent == null) return
+        val action = intent.getStringExtra(CallNotifier.EXTRA_CALL_ACTION)
+        if (!CallNotifier.capture(ctx, intent)) return
+        // Arranque en frío o nuevo Intent con «Contestar».
+        if (action == "accept") CallWindow.answer()
         mainHandler.post { callChannel?.invokeMethod("callActionAvailable", null) }
     }
 
@@ -436,6 +472,13 @@ class FloatingOfferPlugin : FlutterPlugin, MethodChannel.MethodCallHandler,
         fun completeShow(offerId: String, shown: Boolean) {
             val result = pendingShows.remove(offerId) ?: return
             mainHandler.post { result.success(shown) }
+        }
+
+        /** «Colgar» del aviso fijo de la llamada. */
+        fun emitCallHangUp(callId: String) {
+            mainHandler.post {
+                active?.callChannel?.invokeMethod("hangUp", mapOf("callId" to callId))
+            }
         }
 
         /** Eventos de la burbuja hacia Dart: "open_app" o "dismissed". */

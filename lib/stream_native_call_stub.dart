@@ -30,4 +30,8 @@ class ExpressStreamNativeCall {
   Future<String?> receive(String callID, {bool accept = false}) async => null;
 
   Future<void> release() async {}
+
+  Future<void> hangUp(String callID) async {}
+
+  Future<void> callFailed() async {}
 }

@@ -12,6 +12,7 @@ import android.os.Build
 import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.core.app.Person
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -19,10 +20,12 @@ import java.net.URL
 /**
  * Aviso de llamada entrante de Stream con la app en segundo plano o cerrada.
  *
- * El servidor manda FCM de solo datos (`incoming_call` / `call_ended`). «Contestar»
- * (o tocar) abre Express con `call_id` y la acción; «Rechazar» avisa al servidor sin
- * abrir la app. Sin pantalla completa ni permisos nuevos. Con la app visible no hay
- * aviso: suena la pantalla de Flutter.
+ * El servidor manda FCM de solo datos (`incoming_call` / `call_ended`). El aviso usa el
+ * estilo de llamada de Android; con el teléfono bloqueado abre [IncomingCallActivity] a
+ * pantalla completa (Android 14 o más: solo si la persona lo permitió; si no, queda como
+ * aviso). «Contestar» pasa por esa actividad y abre Express con `call_id` y la acción;
+ * «Rechazar» avisa al servidor sin abrir la app. Con la app visible no hay aviso: suena
+ * la pantalla de Flutter.
  */
 object CallNotifier {
     private const val TAG = "ExpressCall"
@@ -53,36 +56,50 @@ object CallNotifier {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         ensureChannel(manager)
 
-        val answer = openApp(context, callId, "accept", 1)
+        val name = data["caller_name"]?.takeIf { it.isNotBlank() } ?: "Express"
+        val until = System.currentTimeMillis() + remaining
+        val screen = incomingScreen(context, callId, name, until, "open", 0)
+        val answer = incomingScreen(context, callId, name, until, "accept", 1)
         val decline = PendingIntent.getBroadcast(
             context,
             callId.hashCode() + 2,
             Intent(context, CallDeclineReceiver::class.java).putExtra(EXTRA_CALL_ID, callId),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
-        val notification = NotificationCompat.Builder(context, CHANNEL_ID)
+        fun base() = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_express)
             .setColor(0xFF0B57D0.toInt())
-            .setContentTitle(data["caller_name"]?.takeIf { it.isNotBlank() } ?: "Express")
+            .setContentTitle(name)
             .setContentText("Te está llamando por Express")
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
             .setSound(RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE))
             .setTimeoutAfter(remaining)
-            .setAutoCancel(true)
-            .setContentIntent(openApp(context, callId, "open", 0))
-            .addAction(0, "Rechazar", decline)
-            .addAction(0, "Contestar", answer)
-            .build()
-        // El tono se repite hasta que se atienda, se rechace o venza.
-        notification.flags = notification.flags or android.app.Notification.FLAG_INSISTENT
-        runCatching { manager.notify(TAG_PREFIX + callId, 0, notification) }
-            .onFailure { Log.w(TAG, "no se pudo mostrar la llamada", it) }
+            .setOngoing(true)
+            .setContentIntent(screen)
+            .setFullScreenIntent(screen, true)
+
+        fun post(builder: NotificationCompat.Builder): Boolean = runCatching {
+            val notification = builder.build()
+            // El tono se repite hasta que se atienda, se rechace o venza.
+            notification.flags = notification.flags or android.app.Notification.FLAG_INSISTENT
+            manager.notify(TAG_PREFIX + callId, 0, notification)
+        }.onFailure { Log.w(TAG, "no se pudo mostrar la llamada", it) }.isSuccess
+
+        val person = Person.Builder().setName(name).setImportant(true).build()
+        val asCall = base().setStyle(
+            NotificationCompat.CallStyle.forIncomingCall(person, decline, answer),
+        )
+        // Si Android rechaza el estilo de llamada, sale como aviso con botones.
+        if (!post(asCall)) {
+            post(base().addAction(0, "Rechazar", decline).addAction(0, "Contestar", answer))
+        }
     }
 
     fun cancel(context: Context, callId: String) {
         context.getSystemService(NotificationManager::class.java)?.cancel(TAG_PREFIX + callId, 0)
+        IncomingCallActivity.finishFor(callId)
     }
 
     /**
@@ -135,20 +152,26 @@ object CallNotifier {
     }
 
     // No se limpia la pila: la actividad es singleInstance.
-    private fun openApp(context: Context, callId: String, action: String, code: Int): PendingIntent {
-        val launch = context.packageManager.getLaunchIntentForPackage(context.packageName)
-            ?.apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
-                putExtra(EXTRA_CALL_ID, callId)
-                putExtra(EXTRA_CALL_ACTION, action)
-            } ?: Intent()
-        return PendingIntent.getActivity(
-            context,
-            callId.hashCode() + code,
-            launch,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-        )
-    }
+    fun openAppIntent(context: Context, callId: String, action: String): Intent? =
+        context.packageManager.getLaunchIntentForPackage(context.packageName)?.apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            putExtra(EXTRA_CALL_ID, callId)
+            putExtra(EXTRA_CALL_ACTION, action)
+        }
+
+    private fun incomingScreen(
+        context: Context,
+        callId: String,
+        name: String,
+        until: Long,
+        action: String,
+        code: Int,
+    ): PendingIntent = PendingIntent.getActivity(
+        context,
+        callId.hashCode() + code,
+        IncomingCallActivity.intent(context, callId, name, until, action),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
 }
 
 /**
