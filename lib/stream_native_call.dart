@@ -10,6 +10,9 @@ import 'stream_call_android.dart';
 import 'stream_call_screen.dart';
 import 'stream_call_session.dart';
 
+/// En reposo, audio en modo normal: conectar no corta la música.
+const _idleAudioPolicy = AudioConfigurationPolicy.viewer();
+
 class ExpressStreamNativeCall {
   ExpressStreamNativeCall._();
 
@@ -67,6 +70,12 @@ class ExpressStreamNativeCall {
         options: StreamVideoOptions(
           autoConnect: false,
           clientEventsReportingEnabled: false,
+          audioConfigurationPolicy: _idleAudioPolicy,
+          // El modo llamada se pone solo al unirse a una llamada.
+          defaultCallPreferences: DefaultCallPreferences(
+            audioConfigurationPolicy:
+                const AudioConfigurationPolicy.broadcaster(),
+          ),
         ),
         pushNotificationManagerProvider: (_, __) => _NoStreamPush(),
       );
@@ -179,6 +188,7 @@ class ExpressStreamNativeCall {
     _session = session;
     session.done.then((_) {
       if (identical(_session, session)) _session = null;
+      Future<void>.delayed(const Duration(seconds: 1), _restoreIdleAudio);
     });
     _android.watch(session);
     final navigator = _navigator;
@@ -190,6 +200,16 @@ class ExpressStreamNativeCall {
       );
     }
     return session;
+  }
+
+  /// El SDK deja guardado el modo llamada: al colgar se vuelve al reposo.
+  Future<void> _restoreIdleAudio() async {
+    if (_session != null || _client == null) return;
+    try {
+      await RtcMediaDeviceNotifier.instance.reinitializeAudioConfiguration(
+        _idleAudioPolicy,
+      );
+    } catch (_) {}
   }
 
   /// «Colgar» del aviso fijo de Android.

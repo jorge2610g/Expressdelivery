@@ -2,8 +2,12 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
-import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart';
+// Mapbox trae su propio Size; aquí se usa el de Flutter.
+import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' hide Size;
+
+import 'map_camera_lag.dart';
 
 /// Android usa el SDK oficial de Mapbox (el mismo motor y los mismos estilos
 /// que la web). iOS no está en este alcance y sigue con las teselas de siempre.
@@ -12,6 +16,10 @@ final bool expressMapboxNativeSupported =
 
 const String _darkStyle = 'mapbox://styles/mapbox/dark-v11';
 const String _lightStyle = 'mapbox://styles/mapbox/streets-v12';
+
+/// Cuánto sobresale el mapa nativo por cada lado, para que al compensar el
+/// retraso no se vean bordes vacíos.
+const double _overscan = 48;
 
 /// Mapa de Mapbox dibujado por el SDK nativo, detrás de flutter_map. Hace lo
 /// mismo que la web: flutter_map sigue dibujando marcadores, rutas y gestos,
@@ -48,9 +56,15 @@ class ExpressMapboxNativeBasemap extends StatefulWidget {
       _ExpressMapboxNativeBasemapState();
 }
 
-class _ExpressMapboxNativeBasemapState
-    extends State<ExpressMapboxNativeBasemap> {
+class _ExpressMapboxNativeBasemapState extends State<ExpressMapboxNativeBasemap>
+    with SingleTickerProviderStateMixin {
   MapboxMap? _map;
+
+  /// El mapa nativo va por detrás de flutter_map (ver map_camera_lag.dart):
+  /// mientras hay movimiento, cada cuadro se redibuja su transformación.
+  final _history = MapCameraHistory();
+  final _frame = ValueNotifier<int>(0);
+  late final Ticker _ticker;
   late final Stopwatch _clock = Stopwatch()..start();
   bool _loadedReported = false;
   bool _failedReported = false;
@@ -68,6 +82,8 @@ class _ExpressMapboxNativeBasemapState
   void dispose() {
     _watchdog?.cancel();
     _repaint?.cancel();
+    _ticker.dispose();
+    _frame.dispose();
     // Nada le habla al mapa nativo después de quitarlo de la pantalla.
     _map = null;
     super.dispose();
@@ -76,6 +92,7 @@ class _ExpressMapboxNativeBasemapState
   @override
   void initState() {
     super.initState();
+    _ticker = createTicker(_onTick);
     _watchdog = Timer(const Duration(seconds: 12), _fail);
     // El token debe estar puesto antes de crear el mapa.
     MapboxOptions.setAccessToken(widget.token);
@@ -87,6 +104,47 @@ class _ExpressMapboxNativeBasemapState
         bearing: (-widget.rotation) % 360,
         pitch: 0,
       );
+
+  MapCameraSample _sample(ExpressMapboxNativeBasemap w) => MapCameraSample(
+        latitude: w.latitude,
+        longitude: w.longitude,
+        zoom: w.zoom,
+        rotation: w.rotation,
+      );
+
+  // Se usa la marca del cuadro, no el tiempo transcurrido del Ticker.
+  Duration get _frameTime => SchedulerBinding.instance.currentFrameTimeStamp;
+
+  void _trackCamera(ExpressMapboxNativeBasemap previous) {
+    final t = _frameTime;
+    if (_history.isEmpty) {
+      _history.record(t - const Duration(milliseconds: 16), _sample(previous));
+    }
+    _history.record(t, _sample(widget));
+    if (!_ticker.isActive) _ticker.start();
+  }
+
+  void _onTick(Duration _) {
+    if (_history.settled(_frameTime)) {
+      _history.clear();
+      _ticker.stop();
+      // Ya quieto: el TextureView se queda un cuadro atrás.
+      unawaited(_repaintNative());
+    }
+    _frame.value++;
+  }
+
+  Future<void> _repaintNative() async {
+    try {
+      await _map?.triggerRepaint();
+    } catch (_) {}
+  }
+
+  Matrix4 _compensation(Size view) {
+    final shown = _history.isEmpty ? null : _history.shownAt(_frameTime);
+    if (shown == null) return Matrix4.identity();
+    return lagCompensation(shown, _sample(widget), view) ?? Matrix4.identity();
+  }
 
   /// Modo oscuro: la misma paleta azul marino/grafito que pinta la web sobre
   /// dark-v11 (fondo, agua, edificios, calles y letras). Se repite cada vez
@@ -172,11 +230,7 @@ class _ExpressMapboxNativeBasemapState
     final map = _map;
     if (map == null) return;
     _repaint?.cancel();
-    _repaint = Timer(const Duration(milliseconds: 120), () async {
-      try {
-        await _map?.triggerRepaint();
-      } catch (_) {}
-    });
+    _repaint = Timer(const Duration(milliseconds: 120), _repaintNative);
     try {
       await map.setCamera(_camera());
     } catch (_) {
@@ -227,40 +281,64 @@ class _ExpressMapboxNativeBasemapState
         oldWidget.longitude != widget.longitude ||
         oldWidget.zoom != widget.zoom ||
         oldWidget.rotation != widget.rotation) {
+      _trackCamera(oldWidget);
       unawaited(_moveNativeCamera());
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final map = MapWidget(
+      // Cambiar de token rehace el mapa; claro/oscuro solo cambia el estilo.
+      key: ValueKey<String>(widget.token),
+      styleUri: widget.dark ? _darkStyle : _lightStyle,
+      // Obligatorio con TLHC_VD. Sin esto, Android 14 o superior usa
+      // SurfaceView, Flutter lo mete en una pantalla virtual y la app se
+      // cierra si el mapa cambia de tamaño justo antes de quitarse (al elegir
+      // el destino: se cierra el teclado y se van el buscador y la tarjeta
+      // «Cerca de ti»). Ver mapbox-maps-flutter #887.
+      textureView: true,
+      // ignore: experimental_member_use
+      androidHostingMode: AndroidPlatformViewHostingMode.TLHC_VD,
+      // Sin reconocedores: el mapa nativo no se queda con los gestos.
+      gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{},
+      onMapCreated: _onCreated,
+      onStyleLoadedListener: (_) {
+        // Estilo cargado: ya no hay riesgo de pantalla en blanco.
+        _styleLoaded = true;
+        _watchdog?.cancel();
+        _paintDark();
+      },
+      onMapLoadedListener: (_) {
+        if (_loadedReported) return;
+        _loadedReported = true;
+        _watchdog?.cancel();
+        widget.onLoaded?.call(_clock.elapsedMilliseconds);
+      },
+    );
+    // La forma del árbol no cambia nunca: el mapa nativo no se recrea.
     return IgnorePointer(
-      child: MapWidget(
-        // Cambiar de token rehace el mapa; claro/oscuro solo cambia el estilo.
-        key: ValueKey<String>(widget.token),
-        styleUri: widget.dark ? _darkStyle : _lightStyle,
-        // Obligatorio con TLHC_VD. Sin esto, Android 14 o superior usa
-        // SurfaceView, Flutter lo mete en una pantalla virtual y la app se
-        // cierra si el mapa cambia de tamaño justo antes de quitarse (al elegir
-        // el destino: se cierra el teclado y se van el buscador y la tarjeta
-        // «Cerca de ti»). Ver mapbox-maps-flutter #887.
-        textureView: true,
-        // ignore: experimental_member_use
-        androidHostingMode: AndroidPlatformViewHostingMode.TLHC_VD,
-        // Sin reconocedores: el mapa nativo no se queda con los gestos.
-        gestureRecognizers: const <Factory<OneSequenceGestureRecognizer>>{},
-        onMapCreated: _onCreated,
-        onStyleLoadedListener: (_) {
-          // Estilo cargado: ya no hay riesgo de pantalla en blanco.
-          _styleLoaded = true;
-          _watchdog?.cancel();
-          _paintDark();
-        },
-        onMapLoadedListener: (_) {
-          if (_loadedReported) return;
-          _loadedReported = true;
-          _watchdog?.cancel();
-          widget.onLoaded?.call(_clock.elapsedMilliseconds);
-        },
+      child: LayoutBuilder(
+        builder: (context, constraints) => Stack(
+          clipBehavior: Clip.hardEdge,
+          children: [
+            Positioned(
+              left: -_overscan,
+              top: -_overscan,
+              right: -_overscan,
+              bottom: -_overscan,
+              child: AnimatedBuilder(
+                animation: _frame,
+                child: map,
+                builder: (context, child) => Transform(
+                  alignment: Alignment.center,
+                  transform: _compensation(constraints.biggest),
+                  child: child,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

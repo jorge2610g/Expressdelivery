@@ -127,6 +127,26 @@ void main() {
     expect(importers, ['lib/stream_native_call.dart']);
   });
 
+  test('conectar no pone el teléfono en modo llamada', () {
+    final src = read('lib/stream_native_call.dart');
+    expect(src,
+        contains('const _idleAudioPolicy = AudioConfigurationPolicy.viewer();'));
+    expect(src, contains('audioConfigurationPolicy: _idleAudioPolicy,'));
+    expect(
+        src,
+        matches(RegExp(r'defaultCallPreferences: DefaultCallPreferences\(\s*'
+            r'audioConfigurationPolicy:\s*'
+            r'const AudioConfigurationPolicy\.broadcaster\(\)')));
+    // Al terminar la llamada se vuelve al reposo, si no empezó otra.
+    final done = src.substring(src.indexOf('session.done.then'));
+    expect(done.substring(0, done.indexOf('_android.watch')),
+        contains('Duration(seconds: 1), _restoreIdleAudio'));
+    final restore = src.substring(src.indexOf('Future<void> _restoreIdleAudio'));
+    expect(restore, contains('if (_session != null || _client == null) return;'));
+    expect(restore,
+        matches(RegExp(r'reinitializeAudioConfiguration\(\s*_idleAudioPolicy')));
+  });
+
   test('el aviso nativo de llamada', () {
     const base = 'android_overlay/kotlin/com/express/usuario1';
     final notifier = read('$base/CallNotifier.kt');
