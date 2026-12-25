@@ -1,5 +1,5 @@
 {
-  "version_name": "1.6.22",
-  "build_number": 211,
-  "changelog": "Express 1.6.22 build 211 para Prueba interna. En los pedidos de restaurante y súper el repartidor también toma una foto al retirar y otra al entregar. El cliente ve la foto de la entrega en su pedido. QA manual en Android pendiente."
+  "version_name": "1.6.23",
+  "build_number": 212,
+  "changelog": "Express 1.6.23 build 212 para Prueba interna. El conductor revisa la foto antes de enviarla y puede tomar otra, y «Llegué» pide confirmar. El cliente llama solo cuando el repartidor ya lleva su pedido. La ruta ya no sale en línea recta. Pagos del local corregidos. Llamadas con Stream solo en cuentas de Prueba. QA manual en Android pendiente."
 }

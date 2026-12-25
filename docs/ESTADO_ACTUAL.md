@@ -8,7 +8,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 | Qué | Versión | Cómo llega |
 |---|---|---|
-| Web de pasajeros y conductores `https://expressviajes.online/` | 1.6.22+211, con todo lo de `main` | Sola, al unir en `main` |
+| Web de pasajeros y conductores `https://expressviajes.online/` | 1.6.23+212, con todo lo de `main` | Sola, al unir en `main` |
 | Portal de comercios `https://expressviajes.online/restaurantes/` y menú propio `/local/<nombre>` | El mismo despliegue de la web | Sola, al unir en `main` |
 | Panel `https://admin.expressviajes.online/` | 1.1.8+56 | Al unir en Adminexpress con `[deploy-admin-central]` |
 | Android Express `com.express.usuario1` | 1.6.19 (208), en Google Play Producción al 100 % desde el 2026-12-22, marcada crítica y avisada | Solo si el propietario escribe «genera APK» |
@@ -17,6 +17,7 @@ Cuando cambie el estado (unión, publicación, build, migración), actualizar es
 
 ## En espera del próximo APK
 
+- **Express 1.6.23 (212), pedida el 2026-12-25 para Prueba interna.** Lleva #909, #1194, #1195, #1196 y #1197. Falta la prueba en teléfono; no se promueve a Producción sin orden del propietario.
 - **Express 1.6.22 (211), subida el 2026-12-24 a Prueba interna.** Lleva #1188: las fotos en los pedidos de restaurante y súper. Falta la prueba en teléfono; no se promueve a Producción sin orden del propietario.
 - **Después de la 211 (#909):** el campo del código de WhatsApp y el registro de conductor ya no fallan. En la web, ya; en Android llega con el próximo APK.
 - **Express 1.6.21 (210), subida el 2026-12-24 a Prueba interna.** Lleva #1179, #1180, #1182, #1184 y #1185. Falta la prueba en teléfono; no se promueve a Producción sin orden del propietario.
