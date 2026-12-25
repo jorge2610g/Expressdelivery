@@ -59,12 +59,12 @@ JS = '''class Component extends DCLogic {
   componentDidMount() { this.tick = setInterval(() => { const s = this.state; if (s.toast && ++this.t2 > 4) { this.t2 = 0; this.setState({ toast: null }); } if (s.sv === 'ride' && s.n === 2 && s.w > 0) this.setState({ w: s.w - 1 }); if (!s.job) return; const f = s.wait ? 30 : ['fixed', 'coupon', 'gratis', 'wallet', 'parcelfix', 'parcelshop', 'market', 'super'].includes(s.job) ? 15 : 30, n = s.sec == null ? f : s.sec; this.setState({ sec: n <= 1 ? f : n - 1 }); }, 1000); this.t2 = 0;
     // la barra inferior se oculta al bajar y vuelve al subir, igual que en la app del pasajero
     this.navSc = (e) => { const t = e.target; if (!t.dataset || !t.dataset.pg) return; const y = Math.max(0, Math.min(t.scrollTop, t.scrollHeight - t.clientHeight)), d = y - (t.navY || 0); if (!d || (y > 0 && Math.abs(d) < 6)) return; t.navY = y; if ((d > 0) !== !!this.navHid) { this.navHid = d > 0; this.setState({ navT: Date.now() }); } };
-    document.addEventListener('scroll', this.navSc, true); }
+    document.addEventListener('scroll', this.navSc, true); this.zMount(); }
   // mide la tarjeta cada vez que cambia (letra, aviso, botones) para que el mapa se acomode al espacio libre
   fitCard() { const c = document.querySelector('[data-card]'), m = document.querySelector('[data-mid]'), h = c ? c.offsetHeight : 0, more = !!m && m.scrollHeight - m.clientHeight > 3; if (Math.abs(h - (this.state.cardH || 0)) > 1 || more !== !!this.state.more) this.setState({ cardH: h, more }); }
-  componentDidUpdate() { this.fitCard(); if (this.state.dw) { const q = document.querySelector('[data-pg]'); this.setState({ dw: false }); if (q) setTimeout(() => { q.scrollTop = 760; }, 60); } }
-  componentWillUnmount() { clearInterval(this.tick); clearInterval(this.callI); document.removeEventListener('scroll', this.navSc, true); }
-  renderVals() {
+  componentDidUpdate() { this.fitCard(); this.zUpdate(); if (this.state.dw) { const q = document.querySelector('[data-pg]'); this.setState({ dw: false }); if (q) setTimeout(() => { q.scrollTop = 760; }, 60); } }
+  componentWillUnmount() { this.zUnmount(); clearInterval(this.tick); clearInterval(this.callI); document.removeEventListener('scroll', this.navSc, true); }
+''' + inicio.ZCLASS + '''  renderVals() {
     if (this.navPg !== this.state.pg) { this.navPg = this.state.pg; this.navHid = false; const q = document.querySelector('[data-pg]'); if (q) { q.scrollTop = 0; q.navY = 0; } }
     const st = this.state, set = (p) => this.setState(p), v = {};
 ''' + inicio.JS + solicitudes.JS + servicio.JS + fuera.JS + paginas.JS + adicionales.JS + '''
@@ -86,4 +86,4 @@ JS = '''class Component extends DCLogic {
   }
 }'''
 if __name__ == '__main__':
-    save('Prototipo.dc.html', page('Prototipo del conductor', inicio.CSS + fuera.CSS + paginas.CSS, LEFT, inicio.HTML + solicitudes.HTML + servicio.HTML + fuera.HTML + paginas.HTML + llamada.HTML, JS, '#111827'))
+    save('Prototipo.dc.html', page('Prototipo del conductor', inicio.CSS + fuera.CSS + paginas.CSS + adicionales.CSS, LEFT, inicio.HTML + solicitudes.HTML + servicio.HTML + fuera.HTML + paginas.HTML + llamada.HTML, JS, '#111827'))

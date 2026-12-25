@@ -172,15 +172,13 @@ La barra inferior ya navega entre las cinco pantallas y se oculta al bajar, como
 
 Los montos cuadran entre pantallas: hoy $ 18.400 en Inicio, Historial y Ganancias.
 
-## Pantalla 12: adicionales por zona y hora (aprobada y aplicada)
+## Pantalla 12: adicionales por zona y hora (aprobada y aplicada; aspecto nuevo solo en la maqueta)
 
-- El Inicio cambia entre «Calor» y «Adicionales». Cada zona es un polígono relleno de cuadritos de panal (propietario, 2026-12-24) y toda la zona paga un solo extra (Bs 1, 2 o 3) por viaje recogido ahí; la barra de horas muestra cómo cambia.
-- **Cuadritos pequeños y dos niveles** (propietario, 2026-12-25). La zona es un polígono que sigue calles y barrios, con cuadritos de 50 m. Según el ancho del cuadrito en pantalla:
-  - menos de 12 px (lejos): solo el polígono relleno (el borde dentado se alisa) y borde fino de 1,5;
-  - de 12 a 24 px: aparecen poco a poco los bordes blancos de los cuadritos;
-  - más de 24 px (cerca): cuadritos con borde de 1 y borde de la zona de 2,5.
-- Relleno al 45 % para que se lean calles y nombres. El monto va dentro de su zona (30 de alto, se toca en 44), no tapa al conductor; de lejos se achica o se oculta, y si dos se pisan queda el mayor.
-- En la maqueta: pasos «12. Zonas de lejos» y «12a. De cerca», y «Simular: acercar/alejar el mapa» (en la app es con dos dedos).
+- El Inicio cambia entre «Calor» y «Adicionales». Toda la zona paga un solo extra (Bs 1, 2 o 3) por viaje recogido ahí; la barra de horas muestra cómo cambia.
+- **Zonas como polígonos con panal** (propietario, 2026-12-25; referencia: mapa de zonas de Yango). Siete zonas grandes pegadas, de lados rectos que siguen calles, con borde fino y relleno azul translúcido según el monto; la elegida tiene el borde más marcado. De lejos solo los polígonos. Al acercar aparece dentro un panal pequeño de líneas blancas, recortado por el borde; cada celda se ve entre unos 10 y 22 px y al pasar de ahí se funde con uno de la mitad de tamaño (dos `<pattern>`, sin miles de piezas).
+- **Falta en la app:** la app y el panel todavía usan cuadritos de 50 m como borde de la zona y para decidir el pago. Pasarlos a polígono está pendiente hasta que el propietario vea esta maqueta.
+- **El mapa se acerca y se aleja de verdad**, en «Adicionales» y en «Calor»: pellizco con dos dedos, rueda o trackpad y botones «+» y «−» (también con el teclado); se arrastra con un dedo o el ratón. «Mi ubicación» vuelve a la vista de entrada. Los pasos «12. Zonas de lejos», «12a. De cerca», etc. llevan a su nivel con una animación corta (sin ella si el teléfono pide menos movimiento). Calles, montos, marcador y líneas conservan su tamaño; de lejos se muestran menos nombres. El acercamiento se conserva al cambiar de horario o de vista. Arrastrar no toca la zona; un toque sí. Solo en la pantalla 12; los demás mapas no cambian. El código está en `generador/adicionales.py` (`CLASS`).
+- El monto va dentro de su zona, en un sitio fijo que no tapa al conductor.
 - **Solo viajes a precio fijo; los ofertados no suman adicional** (propietario, 2026-12-24).
 - Aprobado: lo paga Express (el pasajero paga lo mismo), cuenta la zona de recogida, se acredita al completar el viaje y no se puede retirar.
 - El conductor lo ve en la solicitud, en el viaje, al cobrar y en la Billetera. Los montos se ponen en el panel (R35 de su maqueta).
