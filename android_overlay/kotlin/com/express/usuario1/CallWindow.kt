@@ -9,7 +9,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.TypedValue
 import android.view.Gravity
-import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.TextView
@@ -25,9 +24,10 @@ import java.lang.ref.WeakReference
 object CallWindow {
     private const val ANSWER_LIMIT_MS = 20_000L
     private const val SAFETY_MARGIN_SECONDS = 90
+    private const val LOCK_RETURN_MS = 1_200L
 
     private var activity: WeakReference<Activity>? = null
-    private var cover: View? = null
+    private var cover: TextView? = null
     private var overLock = false
     private val handler = Handler(Looper.getMainLooper())
     private val expire = Runnable { release() }
@@ -46,7 +46,7 @@ object CallWindow {
         setOverLock(host, true)
         if (isLocked(host)) {
             // Después de onCreate: tocar la ventana antes rompe el arranque de Flutter.
-            handler.post { if (overLock) addCover(host) }
+            handler.post { if (overLock) addCover(host, "Conectando…") }
         }
         arm(ANSWER_LIMIT_MS)
     }
@@ -64,8 +64,17 @@ object CallWindow {
         val host = liveActivity() ?: return
         if (!overLock) return
         // Sin un instante de la app entre quitar la llamada y volver el bloqueo.
-        if (isLocked(host)) addCover(host) else removeCover()
+        val locked = isLocked(host)
+        if (locked) addCover(host, "Llamada finalizada") else removeCover()
         setOverLock(host, false)
+        // Si el teléfono tarda en volver al bloqueo, la cubierta no se queda a la vista.
+        if (locked) {
+            handler.postDelayed({
+                if (!overLock && cover != null && isLocked(host) && host.hasWindowFocus()) {
+                    host.moveTaskToBack(true)
+                }
+            }, LOCK_RETURN_MS)
+        }
     }
 
     fun isLocked(context: Context): Boolean =
@@ -91,8 +100,12 @@ object CallWindow {
         }
     }
 
-    private fun addCover(host: Activity) {
-        if (cover != null || host.isDestroyed) return
+    private fun addCover(host: Activity, message: String) {
+        cover?.let {
+            it.text = message
+            return
+        }
+        if (host.isDestroyed) return
         val decor = host.window.decorView as? ViewGroup ?: return
         val view = object : TextView(host) {
             // Sin llamada, se quita sola al volver con el teléfono desbloqueado.
@@ -109,7 +122,7 @@ object CallWindow {
                 }, 300L)
             }
         }.apply {
-            text = "Conectando…"
+            text = message
             gravity = Gravity.CENTER
             setTextColor(Color.rgb(159, 179, 218))
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
