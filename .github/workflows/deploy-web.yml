@@ -161,6 +161,13 @@ jobs:
           cp web/terms.html build/web/terminos/index.html
           cp web/delete-account.html build/web/eliminar-cuenta/index.html
 
+          # Páginas de Express Aliados (app del local) que enlaza su ficha de Google Play.
+          mkdir -p build/web/aliados/privacidad build/web/aliados/eliminar-cuenta
+          cp web/aliados/privacidad.html build/web/aliados/privacidad/index.html
+          cp web/aliados/eliminar-cuenta.html build/web/aliados/eliminar-cuenta/index.html
+          test -s build/web/aliados/privacidad/index.html
+          test -s build/web/aliados/eliminar-cuenta/index.html
+
           # Ruta de registro de conductores: GitHub Pages responde 404 para rutas sin archivo.
           # Una copia física de la app devuelve 200 y la app decide por la ruta (Uri.base).
           mkdir -p build/web/registro/conductor
