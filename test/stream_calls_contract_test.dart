@@ -187,7 +187,10 @@ void main() {
     expect(window, contains('setShowWhenLocked(on)'));
     expect(window, contains('setOverLock(host, false)'));
     expect(window, contains('ANSWER_LIMIT_MS = 20_000L'));
-    expect(window, contains('"Conectando…"'));
+    expect(window, contains('addCover(host, "Conectando…")'));
+    // Al terminar no dice «Conectando…» ni se queda sobre el bloqueo.
+    expect(window, contains('addCover(host, "Llamada finalizada")'));
+    expect(window, contains('host.moveTaskToBack(true)'));
     expect(read('.github/scripts/apply_floating_overlay.py'),
         isNot(contains('MainActivity" android:showWhenLocked')));
     expect(plugin, contains('if (action == "accept") CallWindow.answer()'));
