@@ -1,10 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'driver_service_sheets.dart';
 import 'services/express_service.dart';
 
-/// Las dos fotos de un envío: al recoger y al entregar.
+/// Las dos fotos de un envío o de un pedido: al recoger y al entregar.
 enum ShipmentPhotoStage { pickup, delivery }
 
 /// Fotos en cualquier envío (de empresa, pedido en la app o repartidor que pide un
@@ -87,7 +89,30 @@ Future<void> retryShipmentPhoto(
 }
 
 Future<ShipmentPhotoResult> captureDriverShipmentPhoto(BuildContext context,
-    ExpressService service, String tripId, ShipmentPhotoStage stage) {
+        ExpressService service, String tripId, ShipmentPhotoStage stage) =>
+    _captureDriverPhoto(
+      context,
+      stage,
+      save: (bytes) => service.saveShipmentPhoto(tripId, stage.name, bytes),
+      skip: (reason) => service.skipShipmentPhoto(tripId, stage.name, reason),
+    );
+
+/// Las mismas fotos en un pedido de restaurante o súper.
+Future<ShipmentPhotoResult> captureDriverOrderPhoto(BuildContext context,
+        ExpressService service, String deliveryId, ShipmentPhotoStage stage) =>
+    _captureDriverPhoto(
+      context,
+      stage,
+      save: (bytes) => service.saveOrderPhoto(deliveryId, stage.name, bytes),
+      skip: (reason) => service.skipOrderPhoto(deliveryId, stage.name, reason),
+    );
+
+Future<ShipmentPhotoResult> _captureDriverPhoto(
+  BuildContext context,
+  ShipmentPhotoStage stage, {
+  required Future<void> Function(Uint8List bytes) save,
+  required Future<void> Function(String reason) skip,
+}) {
   final pickup = stage == ShipmentPhotoStage.pickup;
   return captureShipmentPhoto<XFile>(
     // Solo cámara: no se puede elegir una foto de la galería.
@@ -97,12 +122,9 @@ Future<ShipmentPhotoResult> captureDriverShipmentPhoto(BuildContext context,
       imageQuality: 70,
       maxWidth: 1600,
     ),
-    save: (photo) async => service
-        .saveShipmentPhoto(tripId, stage.name, await photo.readAsBytes())
-        .timeout(const Duration(seconds: 40)),
-    skip: (reason) => service
-        .skipShipmentPhoto(tripId, stage.name, reason)
-        .timeout(const Duration(seconds: 15)),
+    save: (photo) async =>
+        save(await photo.readAsBytes()).timeout(const Duration(seconds: 40)),
+    skip: (reason) => skip(reason).timeout(const Duration(seconds: 15)),
     noPhoto: () async {
       if (!context.mounted) return null;
       final retake = await showDriverOptions<bool>(

@@ -4,29 +4,43 @@ import 'core/supabase_client.dart';
 import 'design/passenger_palette.dart';
 import 'trip_photo_viewer.dart';
 
-/// Foto con la que se entregó el envío, para quien lo pidió. El servidor solo la da al
-/// terminar; sin foto no ocupa espacio.
+/// Foto con la que se entregó el envío o el pedido, para quien lo pidió. El servidor solo
+/// la da al terminar; sin foto no ocupa espacio.
 class DeliveryPhotoCard extends StatefulWidget {
   /// Devuelve la URL firmada y la hora, o `null` si no hay foto.
   final Future<({String url, DateTime? at})?> Function() load;
 
-  const DeliveryPhotoCard({super.key, required this.load});
+  /// Texto bajo la foto en grande.
+  final String caption;
+
+  const DeliveryPhotoCard(
+      {super.key, required this.load, this.caption = 'Así se entregó tu paquete'});
 
   factory DeliveryPhotoCard.trip(String tripId) => DeliveryPhotoCard(
         key: ValueKey('delivery-photo-$tripId'),
-        load: () async {
-          final data = await supabase.rpc('my_shipment_delivery_photo_v1',
-              params: {'p_trip_id': tripId});
-          final path = data is Map ? data['path']?.toString() : null;
-          if (path == null || path.isEmpty) return null;
-          return (
-            url: await supabase.storage
-                .from('parcel-evidence')
-                .createSignedUrl(path, 3600),
-            at: DateTime.tryParse(data['at']?.toString() ?? '')?.toLocal(),
-          );
-        },
+        load: () => _signed('my_shipment_delivery_photo_v1', {'p_trip_id': tripId}),
       );
+
+  /// Pedido de restaurante o súper.
+  factory DeliveryPhotoCard.order(String orderId) => DeliveryPhotoCard(
+        key: ValueKey('delivery-photo-order-$orderId'),
+        caption: 'Así se entregó tu pedido',
+        load: () => _signed(
+            'marketplace_order_delivery_photo_v1', {'p_order_id': orderId}),
+      );
+
+  static Future<({String url, DateTime? at})?> _signed(
+      String function, Map<String, dynamic> params) async {
+    final data = await supabase.rpc(function, params: params);
+    final path = data is Map ? data['path']?.toString() : null;
+    if (path == null || path.isEmpty) return null;
+    return (
+      url: await supabase.storage
+          .from('parcel-evidence')
+          .createSignedUrl(path, 3600),
+      at: DateTime.tryParse(data['at']?.toString() ?? '')?.toLocal(),
+    );
+  }
 
   @override
   State<DeliveryPhotoCard> createState() => _DeliveryPhotoCardState();
@@ -81,7 +95,7 @@ class _DeliveryPhotoCardState extends State<DeliveryPhotoCard> {
                 context,
                 title: 'Foto de la entrega',
                 icon: Icons.photo_camera_rounded,
-                caption: 'Así se entregó tu paquete',
+                caption: widget.caption,
                 networkUrl: photo.url,
               ),
               child: ClipRRect(

@@ -12,6 +12,7 @@ import 'core/runtime_channel.dart';
 
 import 'location_service.dart';
 import 'location_picker.dart';
+import 'delivery_photo_card.dart';
 import 'marketplace_chat_attachments.dart';
 import 'services/express_service.dart';
 
@@ -1215,6 +1216,8 @@ class _MarketplaceOrderPageState extends State<MarketplaceOrderPage> {
             padding: const EdgeInsets.all(16),
             children: [
               _trackingCard(order, merchant, currency),
+              if (order['status'] == 'delivered')
+                DeliveryPhotoCard.order(widget.orderId),
               const SizedBox(height: 12),
               _itemsCard(items, currency),
               if (items.isNotEmpty) const SizedBox(height: 12),
