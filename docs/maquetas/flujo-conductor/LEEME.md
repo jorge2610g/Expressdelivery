@@ -175,6 +175,12 @@ Los montos cuadran entre pantallas: hoy $ 18.400 en Inicio, Historial y Ganancia
 ## Pantalla 12: adicionales por zona y hora (aprobada y aplicada)
 
 - El Inicio cambia entre «Calor» y «Adicionales». Cada zona es un polígono relleno de cuadritos de panal (propietario, 2026-12-24) y toda la zona paga un solo extra (Bs 1, 2 o 3) por viaje recogido ahí; la barra de horas muestra cómo cambia.
+- **Cuadritos pequeños y dos niveles** (propietario, 2026-12-25). La zona es un polígono que sigue calles y barrios, con cuadritos de 50 m. Según el ancho del cuadrito en pantalla:
+  - menos de 12 px (lejos): solo el polígono relleno (el borde dentado se alisa) y borde fino de 1,5;
+  - de 12 a 24 px: aparecen poco a poco los bordes blancos de los cuadritos;
+  - más de 24 px (cerca): cuadritos con borde de 1 y borde de la zona de 2,5.
+- Relleno al 45 % para que se lean calles y nombres. El monto va dentro de su zona (30 de alto, se toca en 44), no tapa al conductor; de lejos se achica o se oculta, y si dos se pisan queda el mayor.
+- En la maqueta: pasos «12. Zonas de lejos» y «12a. De cerca», y «Simular: acercar/alejar el mapa» (en la app es con dos dedos).
 - **Solo viajes a precio fijo; los ofertados no suman adicional** (propietario, 2026-12-24).
 - Aprobado: lo paga Express (el pasajero paga lo mismo), cuenta la zona de recogida, se acredita al completar el viaje y no se puede retirar.
 - El conductor lo ve en la solicitud, en el viaje, al cobrar y en la Billetera. Los montos se ponen en el panel (R35 de su maqueta).
