@@ -26,7 +26,7 @@ Punto de partida: `docs/START_HERE.md`. Estado publicado, trabajo en curso y pen
 ## Android y web
 
 - Paquete `com.express.usuario1`, entrypoint `lib/mobile_main.dart`. Versión (`pubspec.yaml`) y build (`.github/build-requests/android-internal.json`) suben juntos. No reutilizar UUID de build ni cambiar la fuente de una candidata ya compilada.
-- Último build: 1.6.16+205, verificado en Play Producción y publicado en `app_releases` como actualización obligatoria el 2026-12-18 (aviso enviado a 272 usuarios). QA en teléfono aprobado por el propietario. En Prueba interna, sin promover: 1.6.17+206, 1.6.18+207 y 1.6.19+208 (2026-12-22; falta QA en teléfono de la 208). 1.6.20+209 subida a Prueba interna el 2026-12-24. 1.6.21+210 subida a Prueba interna el 2026-12-24. 1.6.22+211 pedida para Prueba interna el 2026-12-24. Siguiente build: 212. GPS real y llamadas Zego confirmados por el propietario el 2026-12-19.
+- Último build: 1.6.16+205, verificado en Play Producción y publicado en `app_releases` como actualización obligatoria el 2026-12-18 (aviso enviado a 272 usuarios). QA en teléfono aprobado por el propietario. En Prueba interna, sin promover: 1.6.17+206, 1.6.18+207 y 1.6.19+208 (2026-12-22; falta QA en teléfono de la 208). 1.6.20+209 subida a Prueba interna el 2026-12-24. 1.6.21+210 subida a Prueba interna el 2026-12-24. 1.6.22+211 subida a Prueba interna el 2026-12-24. Siguiente build: 212. GPS real y llamadas Zego confirmados por el propietario el 2026-12-19.
 - Web de pasajeros y conductores: `https://expressviajes.online/`; panel: `https://admin.expressviajes.online/`. Confirmar con `version.json`. Modo conductor web solo para cuentas de Prueba.
 
 ## Base de datos (Supabase `zgpijrznvaskgcmauwxx`)
