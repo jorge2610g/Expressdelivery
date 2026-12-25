@@ -1,6 +1,8 @@
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'session_closed_guard.dart';
 import 'supabase_client.dart';
 
 String expressSupabaseSessionKey() =>
@@ -143,6 +145,7 @@ Future<void> initializeExpressSupabase() {
   return Supabase.initialize(
     url: supabaseUrl,
     publishableKey: supabasePublishableKey,
+    httpClient: SessionClosedHttpClient(http.Client()),
     authOptions: FlutterAuthClientOptions(
       localStorage: ResilientExpressLocalStorage(
         persistSessionKey: expressSupabaseSessionKey(),

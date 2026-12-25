@@ -18,6 +18,7 @@ import 'package:zego_uikit_signaling_plugin/zego_uikit_signaling_plugin.dart';
 import 'app_error_reporter.dart';
 import 'call_push_bus.dart';
 import 'core/runtime_channel.dart';
+import 'core/session_closed_guard.dart';
 import 'core/supabase_client.dart';
 import 'services/express_service.dart';
 import 'voice_call_error_message.dart';
@@ -70,6 +71,7 @@ class ExpressPrivateVoiceCall {
   bool _systemCallingUiReady = false;
   // Preview +155: call-start feedback is Dart-only and safe for Shorebird OTA.
   bool _startingTripCall = false;
+  bool _sessionClosed = false;
   OverlayEntry? _connectingCallOverlay;
   Timer? _connectingCallTimeoutTimer;
   int _tripCallAttempt = 0;
@@ -654,6 +656,7 @@ class ExpressPrivateVoiceCall {
       } catch (error, stack) {
         // Calls are additive. A provider/configuration problem must never block
         // the main Express ride experience.
+        if (isSessionClosedError(error)) _sessionClosed = true;
         await _reportConnectionFailure(error, stack);
         await uninitialize();
       } finally {
@@ -1235,7 +1238,9 @@ class ExpressPrivateVoiceCall {
       if (context.mounted) {
         _message(
             context,
-            error is TimeoutException
+            isSessionClosedError(error)
+                ? kSessionClosedCallNotice
+                : error is TimeoutException
                 ? 'Tu conexión está lenta. Intenta de nuevo o escríbele por el chat.'
                 : 'No pudimos preparar la llamada. Intenta de nuevo.');
       }
@@ -1342,6 +1347,10 @@ class ExpressPrivateVoiceCall {
     // Plan B: con el cupo agotado o sin conexión, la llamada normal de siempre.
     Future<void> phonePlanB() async {
       if (!context.mounted) return;
+      if (_sessionClosed) {
+        _message(context, kSessionClosedCallNotice);
+        return;
+      }
       if (!allowPhoneFallback) {
         _message(context,
             'La llamada por internet no está disponible ahora. Escríbele por el chat.');
@@ -1357,6 +1366,7 @@ class ExpressPrivateVoiceCall {
     }
 
     final attempt = ++_tripCallAttempt;
+    _sessionClosed = false;
     _startingTripCall = true;
     _activeCallLogID = null;
     _showConnectingCallOverlay(

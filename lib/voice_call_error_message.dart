@@ -11,6 +11,9 @@ const customerCallTooEarlyMessage =
 String expressVoiceCallMessage(Object error) {
   final raw = error.toString();
   final normalized = raw.toLowerCase();
+  if (normalized.contains('session_closed')) {
+    return 'Tu sesión se cerró. Vuelve a entrar para llamar.';
+  }
   if (normalized.contains('voice_microphone_denied')) {
     return 'Para hablar en una llamada, permite el acceso al micrófono en el navegador e inténtalo otra vez.';
   }

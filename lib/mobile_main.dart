@@ -15,6 +15,7 @@ import 'core/account_device_cache.dart';
 import 'core/express_supabase_bootstrap.dart';
 import 'core/runtime_access.dart';
 import 'core/runtime_channel.dart';
+import 'core/session_closed_guard.dart';
 import 'core/supabase_client.dart';
 import 'express_motion.dart';
 import 'express_splash.dart';
@@ -152,6 +153,7 @@ class ExpressMobileApp extends StatefulWidget {
 
 class _ExpressMobileAppState extends State<ExpressMobileApp> with WidgetsBindingObserver {
   final GlobalKey<NavigatorState> _navigatorKey = expressNavigatorKey;
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
   StreamSubscription<AuthState>? _authSubscription;
   bool _passwordRecoveryMode = false;
   bool _startupServicesReady = false;
@@ -176,6 +178,15 @@ class _ExpressMobileAppState extends State<ExpressMobileApp> with WidgetsBinding
     WidgetsBinding.instance.addObserver(this);
     ExpressPrivateVoiceCall.instance.attachNavigator(_navigatorKey);
     if (widget.startupError == null) {
+      SessionClosedGuard.instance.attach(
+        navigatorKey: _navigatorKey,
+        messengerKey: _messengerKey,
+        // Lo mismo que [_logout].
+        beforeSignOut: const [
+          clearDriverPushOverlayStateWith,
+          stopPushBeforeSignOut,
+        ],
+      );
       _authSubscription = supabase.auth.onAuthStateChange.listen((state) {
         if (!mounted) return;
         if (state.event == AuthChangeEvent.passwordRecovery) {
@@ -212,6 +223,7 @@ class _ExpressMobileAppState extends State<ExpressMobileApp> with WidgetsBinding
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    SessionClosedGuard.instance.detach();
     _authSubscription?.cancel();
     unawaited(ExpressPrivateVoiceCall.instance.uninitialize());
     super.dispose();
@@ -237,6 +249,7 @@ class _ExpressMobileAppState extends State<ExpressMobileApp> with WidgetsBinding
   Widget build(BuildContext context) {
     return MaterialApp(
       navigatorKey: _navigatorKey,
+      scaffoldMessengerKey: _messengerKey,
       title: 'Express',
       debugShowCheckedModeBanner: false,
       builder: (context, child) {
