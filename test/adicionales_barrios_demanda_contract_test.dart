@@ -72,9 +72,11 @@ void main() {
       contains("cron.schedule('driver-zone-extra-demand', '* * * * *'"),
     );
     expect(
-      body('my_driver_heat_glow_v1'),
+      body('driver_zone_extra_heat_v1'),
       contains('distinct on (passenger_id)'),
     );
+    // El mapa de calor de siempre (Producción) no se toca aquí.
+    expect(sql, isNot(contains('function public.my_driver_heat_glow_v1')));
   });
 
   test('el conductor no recibe cantidades y el panel es solo super_admin', () {
